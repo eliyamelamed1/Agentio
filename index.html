@@ -163,7 +163,7 @@
     <div class="srow"><div class="lb">חכה לי: מיקרופון<small>מקשיב לפסנתר. עובד הכי טוב על תו אחד ובחדר שקט</small></div><button id="wmic" class="sw"></button></div>
     <div class="srow"><div class="lb">חכה לי: MIDI / Bluetooth<small>קלידים עם USB, או Bluetooth אחרי שהתאמת אותם למחשב. Chrome במחשב; לא באייפון</small></div><button id="wmidi" class="sw"></button></div>
     <div class="srow"><div class="lb">מקלדת<small>מלאה = 88 קלידים. מותאמת = רק הטווח של השיר</small></div><button id="full" class="sw"></button></div>
-    <div class="srow"><div class="lb">אריחים לא בטוחים<small>מסגרת צהובה מקווקוות = ייתכן שהתו לא קיים</small></div><button id="unsure" class="sw"></button></div>
+    <div class="srow"><div class="lb">אריחים לא בטוחים<small>מסומנים (צהוב מקווקו) · רגילים (כמו כל תו) · מוסתרים</small></div><button id="unsure" class="sw"></button></div>
     <div class="srow"><div class="lb">עלייה אוטומטית במהירות<small>בלופ: אחרי 3 סבבים המהירות עולה ב‑5% עד 100%</small></div><button id="ramp" class="sw"></button></div>
     <div class="srow"><div class="lb">סנכרון<small id="synctxt"></small></div><button id="syncadv">כיוון ידני</button></div>
     <div class="srow" id="syncrow" hidden><div class="lb">תיקון ידני<small>אריחים לפני הצליל? ימינה. אחרי? שמאלה</small></div><input id="sync" type="range" min="-300" max="300" step="10" value="0"><b id="syncv" style="min-width:52px;direction:ltr">0ms</b></div>
@@ -348,7 +348,7 @@ const HANDS={both:'שתי הידיים',R:'יד ימין',L:'יד שמאל'},LEV
 const store={get(k,d){try{const v=localStorage.getItem('fn.'+k);return v===null?d:JSON.parse(v);}catch(e){return d;}},set(k,v){try{localStorage.setItem('fn.'+k,JSON.stringify(v));}catch(e){}}};
 let song=null,view=[],range=FULL,t=-LEAD,playing=false,speed=1,loopOn=false,A=0,B=0,hand='both',level='full',useOrig=true;
 let soundOn=true,ac=null,last=0,W=0,H=0,aud=null,waiting=false,clk=null,master=null,laps=0,rects=[],sel=null,dirty=false;
-let fullKeys=store.get('full',window.innerWidth>=760),hideUnsure=store.get('hideUnsure',false),ramp=store.get('ramp',false),manualSync=store.get('sync2',0);
+let fullKeys=store.get('full',window.innerWidth>=760),hideUnsure=store.get('hideUnsure',false),plainUnsure=store.get('plainUnsure',false),ramp=store.get('ramp',false),manualSync=store.get('sync2',0);
 window.__beeps=0;
 
 // ================= drawing =================
@@ -408,7 +408,7 @@ function draw(){
     rects.push({n,x,y:top,w,h:bot-top});
     const h=n.hand;
     if(!mine){cx.globalAlpha=0.16;cx.fillStyle=T.cols[h];rr(x,top,w,bot-top,99);cx.fill();cx.globalAlpha=1;continue;}
-    if(n.unsure){ // doubtful tile: hollow and dashed
+    if(n.unsure&&!plainUnsure){ // doubtful tile: hollow and dashed
       cx.globalAlpha=on?0.5:0.22;cx.fillStyle=T.cols[h];rr(x,top,w,bot-top,99);cx.fill();cx.globalAlpha=1;
       cx.setLineDash([5,3]);cx.lineWidth=2;cx.strokeStyle='#fbbf24';cx.stroke();cx.setLineDash([]);
     }else{
@@ -421,7 +421,7 @@ function draw(){
         cx.fillStyle='rgba(255,255,255,.85)';cx.fillRect(x+1,bot-2.5,Math.max(1,w-2),1.5);}
     }
     if(sel===n){cx.lineWidth=2.5;cx.strokeStyle='#f87171';rr(x-2,top-2,w+4,bot-top+4,99);cx.stroke();}
-    if(k.w>=9&&bot-top>=20)labels.push([NAMES[n.midi%12],k.x+k.w/2,bot-7,k.w>=15?11:9,n.unsure]);
+    if(k.w>=9&&bot-top>=20)labels.push([NAMES[n.midi%12],k.x+k.w/2,bot-7,k.w>=15?11:9,n.unsure&&!plainUnsure]);
   }
   for(const [hx,h,hw] of hits){const r=hw*2.2,gr=cx.createRadialGradient(hx,fh,0,hx,fh,r);gr.addColorStop(0,'rgba(255,255,255,.9)');gr.addColorStop(0.25,T.shadow[h]+'aa');gr.addColorStop(1,'rgba(0,0,0,0)');cx.fillStyle=gr;cx.fillRect(hx-r,fh-r,r*2,r);}
   cx.textAlign='center';
@@ -629,7 +629,7 @@ function ui(){
   $('rampchip').hidden=!(ramp&&loopOn&&speed<1);$('rampchip').textContent='סבב '+Math.min(laps+1,3)+'/3 → '+Math.min(100,Math.round(speed*100)+5)+'%';
   $('sound').textContent=soundOn?'פועל':'כבוי';$('sound').classList.toggle('on',soundOn);
   $('full').textContent=fullKeys?'88 קלידים':'רק הטווח';$('full').classList.toggle('on',fullKeys);
-  $('unsure').textContent=hideUnsure?'מוסתרים':'מוצגים';$('unsure').classList.toggle('on',!hideUnsure);
+  $('unsure').textContent=hideUnsure?'מוסתרים':plainUnsure?'רגילים':'מסומנים';$('unsure').classList.toggle('on',!hideUnsure);
   $('ramp').textContent=ramp?'פועל':'כבוי';$('ramp').classList.toggle('on',ramp);
   const lat=Math.round((syncOffset()-manualSync/1000)*1000);
   $('synctxt').textContent='אוטומטי לפי המכשיר: '+lat+'ms'+(manualSync?' · ידני '+(manualSync>0?'+':'')+manualSync+'ms':'')+(ac&&ac.outputLatency===undefined?' (המכשיר לא מדווח השהיה)':'');
@@ -737,7 +737,7 @@ async function readAudio(buf,name,file,my){
 function showResult(){
   const s=matchSummary(song.match),uns=song.notes.filter(n=>n.unsure).length;
   $('rtitle').textContent='זוהו '+song.notes.length+' תווים';
-  $('rtxt').textContent=(s?'התאמה להקלטה: '+s.pct+'%. '+(s.bad?s.bad+' קטעים לא תואמים כדאי לבדוק.':'אין קטעים חשודים.'):'')+(uns?' '+uns+' אריחים לא בטוחים מוצגים מקווקו.':'');
+  $('rtxt').textContent=(s?'התאמה להקלטה: '+s.pct+'%. '+(s.bad?s.bad+' קטעים לא תואמים כדאי לבדוק.':'אין קטעים חשודים.'):'')+(uns?' '+uns+' אריחים לא בטוחים (⚙ להצגה רגילה).':'');
   $('rcheck').hidden=!(s&&(s.bad||s.warn));$('result').hidden=false;
 }
 function readFile(f){
@@ -935,7 +935,9 @@ $('sclose').onclick=()=>{$('sheet').hidden=true;};
 $('sheet').onclick=e=>{if(e.target===$('sheet'))$('sheet').hidden=true;};
 $('sound').onclick=()=>{soundOn=!soundOn;syncAudio();ui();};
 $('full').onclick=()=>{fullKeys=!fullKeys;store.set('full',fullKeys);range=fullKeys||!song?FULL:song.fit;ui();draw();};
-$('unsure').onclick=()=>{hideUnsure=!hideUnsure;store.set('hideUnsure',hideUnsure);rebuildView();ui();};
+$('unsure').onclick=()=>{ // cycle: marked -> plain -> hidden
+  if(hideUnsure){hideUnsure=false;plainUnsure=false;}else if(plainUnsure){hideUnsure=true;}else plainUnsure=true;
+  store.set('hideUnsure',hideUnsure);store.set('plainUnsure',plainUnsure);rebuildView();ui();};
 $('ramp').onclick=()=>{ramp=!ramp;store.set('ramp',ramp);laps=0;ui();};
 $('syncadv').onclick=()=>{$('syncrow').hidden=!$('syncrow').hidden;};
 $('sync').oninput=e=>{manualSync=parseInt(e.target.value,10)||0;store.set('sync2',manualSync);ui();draw();};
