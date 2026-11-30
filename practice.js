@@ -99,6 +99,7 @@ function songChs(){ // detected chords of the open song, with manual fixes
   effCache={key:ek,v};return v;
 }
 window.__songChs=songChs;
+window.__chPool=()=>poolList();window.__chStart=()=>start();window.__chS=S;
 function poolList(){
   if(S.pool==='song'){const p=CH.songPool(songChs());if(p.length)return p;}
   if(S.pool==='more')return CH.POOLS.more;
@@ -109,7 +110,7 @@ function poolList(){
 // ---------------- options per mode ----------------
 function mkSel(id,opts,val,on){const s=el('select',{id});for(const [v,t] of opts){const o=el('option',{value:v},esc(t));if(String(v)===String(val))o.selected=true;s.append(o);}s.onchange=()=>on(s.value);return s;}
 const KEYNM=k=>CH.chordName({root:k,q:'maj'},{flat:k===10});
-function renderOpts(){const o=$('chopts');o.textContent='';const ob=el('b',{class:'ohead'},'אפשרויות');o.append(ob);setTimeout(()=>{const cb=el('button',{class:'oclose primary'},'סגור');cb.onclick=()=>cview.classList.remove('opts');o.append(cb);},0);
+function renderOpts(){const o=$('chopts');o.textContent='';const ob=el('b',{class:'ohead'},'אפשרויות');o.append(ob);setTimeout(()=>{if(o.querySelector('.oclose'))return;const cb=el('button',{class:'oclose primary'},'סגור');cb.onclick=()=>cview.classList.remove('opts');o.append(cb);},0);
   const songOk=!!(song&&CH.songPool(songChs()).length);
   if(['flash','changes','inv'].includes(S.mode))o.append(mkSel('chpoolsel',[['basic','בסיסיים: C G Am F (+1 כשיודעים)'],['more','מורחב: 9 אקורדים'],['weak','החלשים שלי']].concat(songOk?[['song','מהשיר: '+(song.name||'')]]:[]),S.pool==='song'&&!songOk?'basic':S.pool,v=>{S.pool=v;store.set('chpool',v);start();}));
   if(S.mode==='changes'){const pl=poolList(),pairs=[];for(let i=0;i<pl.length;i++)for(let j=i+1;j<pl.length;j++)pairs.push(pl[i]+'|'+pl[j]);if(!pairs.includes(S.pair))pairs.unshift(S.pair);
@@ -126,7 +127,11 @@ function renderOpts(){const o=$('chopts');o.textContent='';const ob=el('b',{clas
 }
 // ---------------- drill engine ----------------
 function setMode(m){stopMetro();S.mode=m;for(const b of mbox.children)b.classList.toggle('sel',b.dataset.m===m);msel.value=m;cview.classList.remove('opts');renderOpts();start();}
-function chordStep(c,inv,lo,exact){const v=CH.voicing(c,inv||0,lo===undefined?60:lo);return {type:'chord',c:Object.assign({},c,{inv:inv||0}),v,needInv:!!exact,fing:CH.fingers(inv||0,(lo||60)<55)};}
+// hand for chord practice (window.__chHand): R = right hand (default) · L = same chord an octave lower, left-hand fingers · both = right chord + left bass root
+function chordStep(c,inv,lo,exact){const H=window.__chHand||'R';let L=lo===undefined?60:lo;if(H==='L'&&L>=55)L=Math.max(36,L-17);
+  let v=CH.voicing(c,inv||0,L),fing=CH.fingers(inv||0,L<55);
+  if(H==='both'&&L>=55){const b=CH.voicing({root:c.root,q:c.q},0,43)[0];v=[b].concat(v);fing=[5].concat(fing);exact=false;}
+  return {type:'chord',c:Object.assign({},c,{inv:inv||0}),v,needInv:!!exact,fing};}
 function noteStep(m,f,label){return {type:'note',midi:m,fing:[f],label};}
 function start(){
   stopMetro();clearTimeout(settleT);S.laps=0;S.steps=null;S.idx=0;S.missed=false;S.ch=null;S.prev=null;S.loopClean=true;S.fb='';S.taps.clear();
@@ -245,7 +250,7 @@ function renderAll(){if(cview.hidden)return;renderConn();const t=S.target,nameEl
     for(const [q,l] of [['maj','מז׳ור (שמח)'],['min','מינור (עצוב)']]){const b=el('button',{'data-q':q},l);b.onclick=()=>earAnswer(q);btns.append(b);}
     const a=el('button',{id:'chagain'},'🔊 שוב');a.onclick=playEar;btns.append(a);}
   else if(t){if(t.type==='chord'){nameEl.innerHTML=esc(nm(t.c))+(t.c.inv?'<small>'+esc(nm2(t.c))+'</small>':'');
-      const h=curHint();sub.textContent=(h>=1?'\u2066'+t.v.map(noteNm).join('‑')+'\u2069 · אצבעות \u2066'+t.fing.join('‑')+'\u2069 ('+(t.v[0]<55?'יד שמאל':'יד ימין')+')':h===0&&!S.blind?'נגן מהזיכרון':'')+(t.keep&&t.keep.length?' · \u2066'+t.keep.map(noteNm).join(', ')+'\u2069 נשאר במקום':'');}
+      const h=curHint();sub.textContent=(h>=1?'\u2066'+t.v.map(noteNm).join('‑')+'\u2069 · אצבעות \u2066'+t.fing.join('‑')+'\u2069 ('+(window.__chHand==='both'?'ימין אקורד + שמאל בס':t.v[0]<55?'יד שמאל':'יד ימין')+')':h===0&&!S.blind?'נגן מהזיכרון':'')+(t.keep&&t.keep.length?' · \u2066'+t.keep.map(noteNm).join(', ')+'\u2069 נשאר במקום':'');}
     else if(t.find){nameEl.textContent=t.find;sub.textContent='לחץ על '+t.find+' בפסנתר (באיזה גובה שתרצה)';}
     else{nameEl.textContent=noteNm(t.midi);sub.textContent=(t.label?t.label+' · ':'')+'אצבע '+t.fing[0]+' ('+(S.mode==='lh'?'יד שמאל':'יד ימין')+')';}}
   const hl=S.mode==='ear'||!t?'':S.blind?'בלי לראות':['רמז: בלי · מהזיכרון','רמז: חלקי','רמז: מלא'][curHint()];$('chhint').textContent=hl+(hl&&(S.mode==='flash'||S.mode==='changes')?' · הרמז נעלם ככל שאתה מצליח':'');
@@ -262,9 +267,9 @@ function renderAll(){if(cview.hidden)return;renderConn();const t=S.target,nameEl
     if(S.steps&&S.mode!=='changes')st+=(st?' · ':'')+(S.steps[0].type==='note'?'תו ':'אקורד ')+(S.idx+1)+' מ‑'+S.steps.length+(S.laps?' · סבבים נקיים '+S.laps:'');}
   $('chstat').textContent=st;drawKb();}
 const kc=$('chcv'),kx=kc.getContext('2d');let krects=[];
-function kbRange(){const w=kc.clientWidth||360,span=w<520?24:36;let lo=S.mode==='lh'?(w<520?43:36):(w<520?55:48);
+function kbRange(){const w=kc.clientWidth||360;let span=w<520?24:36;let lo=S.mode==='lh'?(w<520?43:36):(w<520?55:48);
   const ns=[];for(const st of (S.steps||[]).concat(S.target?[S.target]:[]))if(st.type==='chord')ns.push(...st.v);else if(st.type==='note')ns.push(st.midi);
-  if(ns.length){const a=Math.min(...ns),b=Math.max(...ns);if(a<lo)lo=a-2;if(b>lo+span)lo=b-span;if(a<lo)lo=a;}
+  if(ns.length){const a=Math.min(...ns),b=Math.max(...ns);if(b-a+2>span)span=b-a+2;if(a<lo)lo=a-2;if(b>lo+span)lo=b-span;if(a<lo)lo=a;}
   while(isBlack(lo))lo--;let hi=lo+span;while(isBlack(hi))hi++;return {lo,hi};}
 window.__kbRange=()=>kbRange();
 function drawKb(){if(cview.hidden)return;const dpr=window.devicePixelRatio||1,w=kc.clientWidth,h=kc.clientHeight;if(!w||!h)return;if(kc.width!==Math.round(w*dpr)){kc.width=Math.round(w*dpr);kc.height=Math.round(h*dpr);}kx.setTransform(dpr,0,0,dpr,0,0);

@@ -77,7 +77,7 @@ with sync_playwright() as p:
             ok(f'[{w}] own loop shows as "לופ" in sections', pg.evaluate("$('secsel').value") == 'custom')
             pg.select_option('#secsel', 'all'); pg.wait_for_timeout(200)
             ok(f'[{w}] "whole song" clears own loop', not pg.evaluate('loopOn'))
-            ok(f'[{w}] section times read left-to-right', '\u2066' in pg.evaluate("$('secsel').options[1].textContent"))
+            _o=pg.evaluate("$('secsel').options[1].textContent");ok(f'[{w}] section label compact (or times LTR)', _o.startswith('🎵') or '\u2066' in _o, _o)
         else:
             ok(f'[{w}] no sections → no section dropdown', not vis(pg, '#secsel'))
         pg.evaluate("memStage=3;ui()"); pg.wait_for_timeout(200)

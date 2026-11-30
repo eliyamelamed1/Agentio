@@ -26,7 +26,7 @@ for(const k of Object.keys(LHN))lhs.append(el('option',{value:k},'יד שמאל:
 const mine=[F.dd&&hs,F.lh&&lhs,F.sec&&ss].filter(Boolean);chips.prepend(...mine);
 hs.onchange=()=>setHand(hs.value);
 const lhNow=()=>{if(typeof window.__lhMode==='function')return window.__lhMode();const b=$('lhbtn');if(!b)return 'orig';const t=b.textContent.split(':').pop().trim();return Object.keys(LHN).find(k=>LHN[k]===t)||'orig';};
-lhs.onchange=()=>{let n=0;while(lhNow()!==lhs.value&&n++<4)$('lhbtn').click();};
+lhs.onchange=()=>{const want=lhs.value;let n=0;while(lhNow()!==want&&n++<4)$('lhbtn').click();sync();};
 ss.onchange=()=>{const v=ss.value;
   if(v==='all'||v==='custom'){if(loopOn)toggleLoop();memStage=0;if(typeof waitActive==='function'&&waitActive())buildWait();syncAudio();renderSections();}
   else if(v==='next')$('secnext').click();
