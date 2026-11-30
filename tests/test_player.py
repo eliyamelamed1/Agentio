@@ -26,7 +26,7 @@ with sync_playwright() as p:
         ctx = b.new_context(viewport={'width': w, 'height': h}, is_mobile=mob, has_touch=mob)
         pg = ctx.new_page(); errs = []
         pg.on('pageerror', lambda e: errs.append(str(e)[:200]))
-        pg.goto(os.environ.get('URL') or 'file://' + PAGE); pg.wait_for_timeout(4000)
+        pg.goto(os.environ.get('URL') or 'file://' + PAGE); pg.wait_for_timeout(4000); pg.evaluate("store.set('onb',true);document.getElementById('onb')&&document.getElementById('onb').remove()")
         ok(f'[{w}] home list shows', pg.is_visible('#home'))
         ok(f'[{w}] no horizontal overflow on home', pg.evaluate('document.documentElement.scrollWidth<=innerWidth'))
         pg.set_input_files('#file', mid); pg.wait_for_timeout(2500)
@@ -46,7 +46,7 @@ with sync_playwright() as p:
         if os.path.exists(mp3) and w == 1526:
             pg2 = ctx.new_page(); e2 = []; pg2.on('pageerror', lambda e: e2.append(str(e)[:200]))
             pg2.add_init_script("""(()=>{for(const C of [window.WebGL2RenderingContext,window.WebGLRenderingContext]){if(!C)continue;const g=C.prototype.getShaderParameter;C.prototype.getShaderParameter=function(s,p){if(p===0x8B81){window.__sc=(window.__sc||0)+1;if(window.__sc>4)return false;}return g.call(this,s,p);};}})()""")
-            pg2.goto(os.environ.get('URL') or 'file://' + PAGE); pg2.wait_for_timeout(3000); pg2.set_input_files('#file', mp3)
+            pg2.goto(os.environ.get('URL') or 'file://' + PAGE); pg2.wait_for_timeout(3000); pg2.evaluate("store.set('onb',true);document.getElementById('onb')&&document.getElementById('onb').remove()"); pg2.set_input_files('#file', mp3)
             for _ in range(90):
                 pg2.wait_for_timeout(1000)
                 if pg2.evaluate("document.getElementById('busy').hidden"): break

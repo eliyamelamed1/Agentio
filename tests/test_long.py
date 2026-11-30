@@ -21,7 +21,7 @@ with sync_playwright() as p:
     for w, h, mob, rng in ((1526, 900, False, (30, 72)), (390, 844, True, (0, 12))):
         pg = b.new_context(viewport={'width': w, 'height': h}, is_mobile=mob, has_touch=mob).new_page(); errs = []
         pg.on('pageerror', lambda e: errs.append(str(e)[:200])); pg.add_init_script(BREAK)
-        pg.goto(URL); pg.wait_for_timeout(3500); pg.set_input_files('#file', F)
+        pg.goto(URL); pg.wait_for_timeout(3500); pg.evaluate("store.set('onb',true);document.getElementById('onb')&&document.getElementById('onb').remove()"); pg.set_input_files('#file', F)
         pg.wait_for_selector('#secpick:not([hidden])', timeout=60000)
         ok(f'[{w}] long song asks for a part', pg.is_visible('#secpick'))
         ok(f'[{w}] shows song length', ':' in pg.evaluate("$('spdur').textContent"))

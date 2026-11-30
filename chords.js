@@ -113,6 +113,52 @@ function lhNotes(chs,mode,lo){lo=lo===undefined?43:lo;const out=[];
     else if(mode==='arp'){const pat=[v[0],v[1],v[2],v[1]],step=Math.max(0.18,Math.min(0.5,len/4));let k=0;
       for(let tt=c.t0;tt<c.t1-0.05;tt+=step,k++)out.push({midi:pat[k%4],start:tt,dur:step*0.9,vel:0.5,hand:'L',gen:1});}}
   return out;}
-const api={rootName,scaleFingers,PC,QUAL,parseChord,chordName,voicing,identify,matches,heldPart,nearest,common,fingers,degreeChord,PROGS,progChords,KEYS,POOLS,scale,SCALE_FINGERS_R,grade,known,hintLevel,pickNext,growPool,songChords,songPool,lhNotes,UNSURE,same};
+
+// ---- falling exercises (generated notes; R = track 0, L = track 1) ----
+const FINDORDER=['C','G','E','D','F','A','B'];
+function rng(seed){let x=seed>>>0||1;return ()=>{x^=x<<13;x>>>=0;x^=x>>17;x^=x<<5;x>>>=0;return x/4294967296;};}
+function exFind(lvl,seed){const pool=FINDORDER.slice(0,Math.max(1,Math.min(7,lvl))),r=rng(seed||7),ns=[];let last=null;
+  for(let i=0;i<12;i++){let n=pool[Math.floor(r()*pool.length)];if(pool.length>1)while(n===last)n=pool[Math.floor(r()*pool.length)];last=n;
+    ns.push({midi:60+PC.indexOf(n),start:0.6+i*1.6,dur:0.9,vel:0.75,track:0,ch:0});}
+  return {notes:ns,duration:0.6+12*1.6+0.6,pool};}
+// chords falling: right hand chord, left hand pattern ('root' | 'none' | 'bass' | 'block' | 'arp'); vl = nearest voicings
+function exChords(names,o){o=o||{};const gap=o.gap||2.2,reps=o.reps||2,lh=o.lh||'root',ns=[];let prev=null,k=0;
+  for(let r=0;r<reps;r++)for(const nm of names){const c=typeof nm==='string'?parseChord(nm):nm,t0=0.6+k*gap;k++;
+    let v;if(o.vl){const nn=nearest(prev,c,55,79);v=nn.notes;prev=v;}else v=voicing(c,c.inv||0,o.lo||60);
+    for(const m of v)ns.push({midi:m,start:t0,dur:gap*0.75,vel:0.7,track:0,ch:0});
+    const b=voicing({root:c.root,q:c.q},0,48);
+    if(lh==='root'||lh==='bass')ns.push({midi:b[0],start:t0,dur:gap*0.75,vel:0.6,track:1,ch:0});
+    else if(lh==='block')for(const m of b)ns.push({midi:m,start:t0,dur:gap*0.75,vel:0.55,track:1,ch:0});
+    else if(lh==='arp'){const pat=[b[0],b[1],b[2],b[1]],st=gap/4;pat.forEach((m,j)=>ns.push({midi:m,start:t0+j*st,dur:st*0.9,vel:0.5,track:1,ch:0}));}}
+  return {notes:ns,duration:0.6+k*gap+0.4};}
+function exInv(name){const c=parseChord(name),ns=[];[0,1,2,1,0].forEach((inv,i)=>{for(const m of voicing(c,inv,55))ns.push({midi:m,start:0.6+i*2.2,dur:1.6,vel:0.7,track:0,ch:0});});return {notes:ns,duration:0.6+5*2.2+0.4};}
+const EXERCISES=[
+ {id:'find',g:'בסיס',t:'מצא את התו',s:'תווים בודדים נופלים'},
+ {id:'basic4',g:'בסיס',t:'C G Am F',s:'4 האקורדים הבסיסיים'},
+ {id:'pair:C|G',g:'החלפות',t:'C ↔ G',s:'מעבר בין שני אקורדים'},
+ {id:'pair:G|Am',g:'החלפות',t:'G ↔ Am',s:'מעבר בין שני אקורדים'},
+ {id:'pair:Am|F',g:'החלפות',t:'Am ↔ F',s:'מעבר בין שני אקורדים'},
+ {id:'pair:C|F',g:'החלפות',t:'C ↔ F',s:'מעבר בין שני אקורדים'},
+ {id:'pair:C|Am',g:'החלפות',t:'C ↔ Am',s:'מעבר בין שני אקורדים'},
+ {id:'inv:C',g:'היפוכים',t:'C · Ci · Cii',s:'אותם תווים, סדר אחר'},
+ {id:'inv:G',g:'היפוכים',t:'G · Gi · Gii',s:'אותם תווים, סדר אחר'},
+ {id:'inv:Am',g:'היפוכים',t:'Am · Am i · Am ii',s:'אותם תווים, סדר אחר'},
+ {id:'inv:F',g:'היפוכים',t:'F · Fi · Fii',s:'אותם תווים, סדר אחר'},
+ {id:'vl:0',g:'יד קרובה',t:'C G Am F ביד קרובה',s:'היד כמעט לא זזה'},
+ {id:'vl:7',g:'יד קרובה',t:'G D Em C ביד קרובה',s:'אותו רצף בסולם G'},
+ {id:'vl:5',g:'יד קרובה',t:'F C Dm Bb ביד קרובה',s:'אותו רצף בסולם F'},
+ {id:'lh:block',g:'יד שמאל',t:'יד שמאל: אקורד',s:'C G Am F, יד שמאל מנגנת אקורד'},
+ {id:'lh:arp',g:'יד שמאל',t:'יד שמאל: ארפג׳ו',s:'C G Am F, יד שמאל תו אחרי תו'},
+];
+function exBuild(id,opt){opt=opt||{};
+  if(id==='find')return exFind(opt.lvl||1,opt.seed);
+  if(id==='basic4')return exChords(['C','G','Am','F'],{lh:'none'});
+  if(id.startsWith('pair:')){const [a,b]=id.slice(5).split('|');return exChords([a,b],{reps:4,gap:2,lh:'none'});}
+  if(id.startsWith('inv:'))return exInv(id.slice(4));
+  if(id.startsWith('vl:'))return exChords(progChords('pop',+id.slice(3)),{vl:true,lh:'root'});
+  if(id.startsWith('lh:'))return exChords(['C','G','Am','F'],{lh:id.slice(3)});
+  if(id==='song')return exChords((opt.chords||['C','G','Am','F']).slice(0,4));
+  return null;}
+const api={EXERCISES,exBuild,exFind,exChords,exInv,FINDORDER,rootName,scaleFingers,PC,QUAL,parseChord,chordName,voicing,identify,matches,heldPart,nearest,common,fingers,degreeChord,PROGS,progChords,KEYS,POOLS,scale,SCALE_FINGERS_R,grade,known,hintLevel,pickNext,growPool,songChords,songPool,lhNotes,UNSURE,same};
 G.CH=api;if(typeof module!=='undefined')module.exports=api;
 })(typeof window!=='undefined'?window:globalThis);
