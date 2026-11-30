@@ -62,6 +62,9 @@
   .rbox{background:#161920f2;border:1px solid var(--line);border-radius:14px;padding:14px 16px;max-width:520px;width:100%;text-align:center}
   .rbox h3{margin:0 0 6px;font-size:18px}.rbox p{color:var(--mute);margin:6px 0 14px}
   .rbox .row{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
+  #secpick{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:10px;direction:rtl;z-index:6;background:rgba(0,0,0,.55)}
+  #secpick .spr{display:grid;grid-template-columns:auto 1fr 52px;gap:8px 10px;align-items:center;margin:0 0 14px;text-align:right}
+  #secpick input{width:100%}#secpick b{direction:ltr}
   #chips{display:flex;gap:6px;padding:6px 10px 0;background:var(--panel);overflow-x:auto;scrollbar-width:none}
   #chips>button,#chips>span{font-size:14px;min-height:40px;padding:4px 11px;white-space:nowrap;flex:none}
   .seg{display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden;flex:none}
@@ -150,6 +153,9 @@
     <div id="tilepop" hidden><button id="deltile" class="danger">מחק אריח</button><button id="canceltile">ביטול</button></div>
     <div id="toast" hidden><span id="toasttxt"></span><button id="toastbtn" hidden></button></div>
     <div id="busy" class="ovl" hidden><div class="spin"></div><div id="busytxt"></div></div>
+    <div id="secpick" hidden><div class="rbox"><h3>השיר ארוך (<span id="spdur"></span>)</h3><p>לזהות רק קטע? מהיר יותר וקל יותר למחשב. אפשר להעלות שוב ולבחור קטע אחר.</p>
+      <div class="spr"><span>מ־</span><input id="spa" type="range" min="0" step="1"><b id="spav"></b><span>עד</span><input id="spb" type="range" min="0" step="1"><b id="spbv"></b></div>
+      <div class="row"><button id="spall">כל השיר</button><button id="spgo" class="primary">רק הקטע</button></div></div></div>
     <div id="result" hidden><div class="rbox"><h3 id="rtitle"></h3><p id="rtxt"></p><div class="row"><button id="rlisten">האזן להקלטה</button><button id="rcheck" hidden>קפוץ לקטע חשוד</button><button id="rgo" class="primary">התחל לתרגל</button></div></div></div>
   </div>
   <div id="passcard" hidden><div id="pctxt"></div><div id="pcbtns" hidden><button data-g="clean">נקי</button><button data-g="almost">כמעט</button><button data-g="bad">הרבה טעויות</button></div><button id="pcdone" hidden class="primary">סמן כנלמד ✓</button></div>
@@ -778,6 +784,49 @@ async function analyse(mono,notes,dur,my,label){ // spectrum in small steps so t
   while(!spectrumStep(ps,mono,250)){if(my!==loadSeq)return null;if(label)busy(label+' '+Math.round(ps.done/ps.frames*100)+'%');await new Promise(r=>setTimeout(r,0));}
   return ps;
 }
+const LONG_SONG=90,CHUNK_S=30,OVER_S=1;
+let gpuOk=true;
+// transcribe in 30 s parts (+1 s overlap): less memory at once, shows "part i of n", and if the graphics card fails on
+// any part (shader error, lost context, out of memory) that part and the rest run on the processor
+async function transcribeChunks(mono,my){
+  const SR=22050,CH=CHUNK_S*SR,OV=OVER_S*SR,n=Math.max(1,Math.ceil(mono.length/CH)),opts={onset:0.6,frame:0.4,melodia:false},out=[];
+  for(let i=0;i<n;i++){
+    const a=i*CH,part=mono.slice(a,Math.min(mono.length,a+CH+OV)),t0=a/SR;
+    const prog=p=>{if(my===loadSeq)busy('מזהה תווים… '+Math.round((i+Math.min(1,p))/n*100)+'%'+(n>1?' · חלק '+(i+1)+' מ־'+n:'')+(gpuOk?'':' · במעבד'));};
+    let r;
+    try{r=await window.audioToNotes(part,prog,opts);}
+    catch(err){
+      if(!gpuOk||!window.audioToNotesSetBackend)throw err;
+      if(my!==loadSeq)return null;gpuOk=false;busy('הכרטיס הגרפי לא הצליח, ממשיך במעבד (איטי יותר)…');
+      await window.audioToNotesSetBackend('cpu');r=await window.audioToNotes(part,prog,opts);
+    }
+    if(my!==loadSeq)return null;
+    for(const x of r){
+      if(i<n-1&&x.start>=CHUNK_S)continue; // the overlap belongs to the next part
+      const st=x.start+t0;
+      if(i>0&&x.start<0.15){ // a note held over the cut shows up again at the start of the part: join it to the earlier one
+        const prev=out.find(y=>y.midi===x.midi&&y.start<t0&&y.start+y.dur>=t0-0.1);
+        if(prev){prev.dur=Math.max(prev.dur,st+x.dur-prev.start);continue;}
+      }
+      out.push(Object.assign({},x,{start:st}));
+    }
+  }
+  return out;
+}
+function pickRange(dur){return new Promise(res=>{
+  const a=$('spa'),b=$('spb'),D=Math.floor(dur);a.max=b.max=D;a.value=0;b.value=Math.min(D,60);$('spdur').textContent=fmt(dur);
+  const u=e=>{if(+a.value>=+b.value-5){if(e&&e.target===a)a.value=Math.max(0,+b.value-5);else b.value=Math.min(D,+a.value+5);}$('spav').textContent=fmt(+a.value);$('spbv').textContent=fmt(+b.value);};
+  a.oninput=b.oninput=u;u();$('secpick').hidden=false;
+  const done=v=>{$('secpick').hidden=true;res(v);};
+  $('spall').onclick=()=>done(null);$('spgo').onclick=()=>done([+a.value,+b.value]);
+});}
+function sliceBuffer(dec,s,e){const sr=dec.sampleRate,a=Math.floor(s*sr),b=Math.min(dec.length,Math.floor(e*sr)),o=new AudioBuffer({length:b-a,numberOfChannels:dec.numberOfChannels,sampleRate:sr});
+  for(let c=0;c<dec.numberOfChannels;c++)o.copyToChannel(dec.getChannelData(c).subarray(a,b),c);return o;}
+function wavBlob(buf){ // 16-bit mono wav of a (short) part, so the part can be saved and played like any song
+  const sr=buf.sampleRate,n=buf.length,ch=buf.numberOfChannels,dv=new DataView(new ArrayBuffer(44+n*2)),w=(o,s)=>{for(let i=0;i<s.length;i++)dv.setUint8(o+i,s.charCodeAt(i));};
+  w(0,'RIFF');dv.setUint32(4,36+n*2,true);w(8,'WAVE');w(12,'fmt ');dv.setUint32(16,16,true);dv.setUint16(20,1,true);dv.setUint16(22,1,true);dv.setUint32(24,sr,true);dv.setUint32(28,sr*2,true);dv.setUint16(32,2,true);dv.setUint16(34,16,true);w(36,'data');dv.setUint32(40,n*2,true);
+  const cs=[...Array(ch)].map((_,c)=>buf.getChannelData(c));for(let i=0;i<n;i++){let v=0;for(const c of cs)v+=c[i];v=Math.max(-1,Math.min(1,v/ch));dv.setInt16(44+i*2,v<0?v*32768:v*32767,true);}
+  return new Blob([dv.buffer],{type:'audio/wav'});}
 async function readAudio(buf,name,file,my){
   try{
     show('player');$('ptitle').textContent=name;busy('מפענח אודיו…');
@@ -785,21 +834,20 @@ async function readAudio(buf,name,file,my){
     const dec=await ac.decodeAudioData(buf);
     if(my!==loadSeq)return;
     if(dec.duration>600)throw new Error('קובץ ארוך מדי (עד 10 דקות)');
-    const mono=await toMono(dec);
+    let src=dec;
+    if(dec.duration>LONG_SONG){ // long song: let him pick a part (smaller job for the computer)
+      busy('');$('busy').hidden=true;const r=await pickRange(dec.duration);if(my!==loadSeq)return;
+      if(r){src=sliceBuffer(dec,r[0],r[1]);file=new File([wavBlob(src)],name.replace(/\.[^.]+$/,'')+' ('+fmt(r[0])+'–'+fmt(r[1])+').wav',{type:'audio/wav'});name=file.name;$('ptitle').textContent=name;}
+    }
+    busy('מכין אודיו…');
+    const mono=await toMono(src);
     if(my!==loadSeq)return;
     busy('טוען מנוע זיהוי…');await loadScript('transcribe.js',()=>window.audioToNotes);
     if(my!==loadSeq)return;
     busy('מזהה תווים… 0%');
-    const prog=p=>{if(my===loadSeq)busy('מזהה תווים… '+Math.round(p*100)+'%');},opts={onset:0.6,frame:0.4,melodia:false};
-    let raw;
-    try{raw=await window.audioToNotes(mono,prog,opts);}
-    catch(err){ // some graphics cards can't run the engine's WebGL shaders: run it on the processor instead (slower, same result)
-      if(!/shader|webgl|gl context|texture/i.test(String(err&&err.message||err))||!window.audioToNotesSetBackend)throw err;
-      if(my!==loadSeq)return;busy('הכרטיס הגרפי לא תומך, ממשיך במעבד (איטי יותר)…');
-      await window.audioToNotesSetBackend('cpu');raw=await window.audioToNotes(mono,prog,opts);
-    }
-    if(my!==loadSeq)return;
-    const duration=Math.max(dec.duration,raw.reduce((m,n)=>Math.max(m,n.start+n.dur),0));
+    const raw=await transcribeChunks(mono,my);
+    if(!raw||my!==loadSeq)return;
+    const duration=Math.max(src.duration,raw.reduce((m,n)=>Math.max(m,n.start+n.dur),0));
     const packed=packSong({raw,notes:[],duration,fromAudio:true},name),sg=unpackSong(packed); // same rounding as a saved song
     if(!sg.notes.length)throw new Error('לא זוהו תווים');
     const ps=await analyse(mono,sg.notes,duration,my,'בודק התאמה להקלטה…');if(!ps)return;
