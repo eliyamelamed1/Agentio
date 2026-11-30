@@ -83,8 +83,6 @@
   .lh b{position:absolute;top:-1px;left:50%;transform:translateX(-50%);font-size:10px;line-height:12px;padding:0 4px;border-radius:3px;background:var(--warn);color:#1a1204;pointer-events:none}
   #ctrl{display:flex;align-items:center;justify-content:center;gap:8px;padding:6px 10px 10px;background:var(--panel)}
   #ctrl button{min-height:48px;min-width:48px;font-size:16px}
-  #waitbtn{white-space:nowrap}#waitbtn.on{background:#1f6f43;color:#fff}
-  #waitchip{text-align:center;font-size:13px;color:#9fe3b8;padding:0 10px 8px;background:var(--panel)}
   #play{min-width:76px!important;font-size:20px!important}
   #rew{direction:ltr}
   .spd{direction:ltr;display:flex;align-items:center;border:1px solid var(--line);border-radius:10px;overflow:hidden}
@@ -97,12 +95,29 @@
   .sbox h3 span{flex:1}
   .srow{display:flex;align-items:center;gap:10px;padding:10px 0;border-top:1px solid var(--line)}
   .srow .lb{flex:1}.srow .lb small{display:block;color:var(--mute);font-size:13px}
+  #secrow{display:flex;align-items:center;gap:6px;padding:6px 10px 0;background:var(--panel);overflow-x:auto;scrollbar-width:none}
+  #secrow .sl{color:var(--mute);font-size:13px;flex:none}
+  #seclist{display:flex;gap:5px;flex:none}
+  #seclist button{min-height:36px;min-width:40px;padding:2px 9px;font-size:14px}
+  #seclist button.l{background:#173524;border-color:#23573a;color:var(--acc)}
+  #seclist button.cur{background:#3a2d12;border-color:var(--warn);color:#fde68a}
+  #secnext{min-height:36px;font-size:14px;padding:2px 10px;flex:none;background:#1f3a2a;border-color:#23573a;color:var(--acc)}
+  #tlsec{position:absolute;left:0;right:0;top:17px;height:16px;pointer-events:none}
+  #tlsec i{position:absolute;top:0;bottom:0;width:2px;margin-left:-1px;background:#e8eaf0;opacity:.55;border-radius:1px}
+  #passcard{display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap;padding:8px 12px;background:#2a2112;border-top:2px solid var(--warn);font-size:16px;text-align:center}
+  #passcard.clean{background:#12291c;border-top-color:var(--acc)}
+  #pctxt b{font-size:22px}
+  #pcbtns{display:flex;gap:8px}#pcbtns button{min-height:48px;min-width:72px;font-size:16px}
+  #pcdone{min-height:44px}
+  #membtn.on{background:#1c2a44;border-color:#2c4372;color:var(--blue)}
+  #waitbtn.on{background:#173524;border-color:#23573a;color:var(--acc)}
   .sw{min-width:86px}.sw.on{background:#173524;border-color:#23573a;color:var(--acc)}
   .srow input[type=range]{width:130px;accent-color:var(--acc);direction:ltr}
   .keys{color:var(--mute);font-size:13px}
   .kgrid{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;align-items:center;width:100%}.kgrid span:nth-child(odd){direction:ltr;text-align:right;white-space:nowrap}
   kbd{display:inline-block;min-width:22px;padding:0 6px;border:1px solid #475066;border-bottom-width:3px;border-radius:5px;font:12px ui-monospace,monospace;color:var(--text);text-align:center}
   .danger{color:#fca5a5!important;border-color:#5b2c31!important}
+  @media(max-width:759px){#chips{flex-wrap:wrap;overflow:visible}}
   @media(min-width:760px){#ctrl{gap:12px}#chips{justify-content:center}.sbox{border-radius:16px;margin-bottom:20px}#sheet{align-items:center}}
 </style>
 </head>
@@ -137,15 +152,19 @@
     <div id="busy" class="ovl" hidden><div class="spin"></div><div id="busytxt"></div></div>
     <div id="result" hidden><div class="rbox"><h3 id="rtitle"></h3><p id="rtxt"></p><div class="row"><button id="rlisten">האזן להקלטה</button><button id="rcheck" hidden>קפוץ לקטע חשוד</button><button id="rgo" class="primary">התחל לתרגל</button></div></div></div>
   </div>
+  <div id="passcard" hidden><div id="pctxt"></div><div id="pcbtns" hidden><button data-g="clean">נקי</button><button data-g="almost">כמעט</button><button data-g="bad">הרבה טעויות</button></div><button id="pcdone" hidden class="primary">סמן כנלמד ✓</button></div>
   <div id="chips">
     <div id="handseg" class="seg" role="group" aria-label="איזו יד מתרגלים (H)"><button data-h="R"><span class="dot" style="background:#fff"></span>ימין</button><button data-h="both">שתיים</button><button data-h="L"><span class="dot" style="background:#9db8ff"></span>שמאל</button></div>
     <button id="lvlbtn" title="רמת קושי (D)"></button>
     <button id="srcbtn" hidden title="מה שומעים: ההקלטה או האריחים בפסנתר (S)"></button>
+    <button id="waitbtn" title="השיר מחכה שתנגן את התו הנכון (W)">⏸ המתנה</button>
+    <button id="membtn" title="מבחן זיכרון: האריחים מופיעים מאוחר יותר, עד מסך ריק (M)">🧠 זיכרון</button>
     <span id="rampchip" hidden></span>
   </div>
+  <div id="secrow" hidden><span class="sl">קטעים</span><div id="seclist"></div><button id="secnext"></button></div>
   <div id="seekrow">
     <span class="tm" id="tcur">0:00</span>
-    <div id="tl" class="off"><div id="tlmatch"></div><div id="tltrack"><div id="tlprog"></div><div id="tlloop" hidden></div></div><div id="hA" class="lh" hidden><b>A</b></div><div id="hB" class="lh" hidden><b>B</b></div><div id="tlknob"></div></div>
+    <div id="tl" class="off"><div id="tlmatch"></div><div id="tlsec"></div><div id="tltrack"><div id="tlprog"></div><div id="tlloop" hidden></div></div><div id="hA" class="lh" hidden><b>A</b></div><div id="hB" class="lh" hidden><b>B</b></div><div id="tlknob"></div></div>
     <span class="tm" id="tdur" style="text-align:end">0:00</span>
   </div>
   <div id="ctrl">
@@ -153,25 +172,25 @@
     <button id="rew" aria-label="5 שניות אחורה" title="5 שניות אחורה (←)">⟲5</button>
     <div class="spd"><button id="spdn" aria-label="לאט יותר">−</button><b id="speedv">100%</b><button id="spup" aria-label="מהר יותר">+</button></div>
     <button id="loop" title="לופ (L). גרור את A ו-B על פס הזמן">לופ</button>
-    <button id="waitbtn" title="האריחים עוצרים עד שתנגן את התו הנכון (W)">חכה לי</button>
   </div>
-  <div id="waitchip" hidden></div>
 
   <div id="sheet" hidden><div class="sbox">
     <h3><span>הגדרות</span><button id="sclose">סגור</button></h3>
+    <div class="srow" id="connrow"><div class="lb">חיבור לפסנתר<small id="conntxt">לא מחובר. במצב המתנה השיר נעצר עד שתנגן את התו הנכון</small></div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end"><button id="cmidi">🎹 פסנתר (Bluetooth / USB)</button><button id="cmic">🎤 מיקרופון</button><button id="cdisc" hidden>נתק</button></div></div>
     <div class="srow"><div class="lb">צליל</div><button id="sound" class="sw">פועל</button></div>
-    <div class="srow"><div class="lb">חכה לי: מיקרופון<small>מקשיב לפסנתר. עובד הכי טוב על תו אחד ובחדר שקט</small></div><button id="wmic" class="sw"></button></div>
-    <div class="srow"><div class="lb">חכה לי: MIDI / Bluetooth<small>קלידים עם USB, או Bluetooth אחרי שהתאמת אותם למחשב. Chrome במחשב; לא באייפון</small></div><button id="wmidi" class="sw"></button></div>
     <div class="srow"><div class="lb">מקלדת<small>מלאה = 88 קלידים. מותאמת = רק הטווח של השיר</small></div><button id="full" class="sw"></button></div>
     <div class="srow"><div class="lb">אריחים לא בטוחים<small>מסומנים (צהוב מקווקו) · רגילים (כמו כל תו) · מוסתרים</small></div><button id="unsure" class="sw"></button></div>
+    <div class="srow"><div class="lb">הקליד הבא מואר מראש<small>נדלק חלש לפני שצריך ללחוץ, ונחלש ככל שהקטע הולך טוב</small></div><button id="nextkey" class="sw"></button></div>
     <div class="srow"><div class="lb">עלייה אוטומטית במהירות<small>בלופ: אחרי 3 סבבים המהירות עולה ב‑5% עד 100%</small></div><button id="ramp" class="sw"></button></div>
     <div class="srow"><div class="lb">סנכרון<small id="synctxt"></small></div><button id="syncadv">כיוון ידני</button></div>
     <div class="srow" id="syncrow" hidden><div class="lb">תיקון ידני<small>אריחים לפני הצליל? ימינה. אחרי? שמאלה</small></div><input id="sync" type="range" min="-300" max="300" step="10" value="0"><b id="syncv" style="min-width:52px;direction:ltr">0ms</b></div>
     <div class="srow"><div class="lb">למדתי את השיר<small id="knowntxt"></small></div><button id="known"></button></div>
-    <div class="srow keys" id="keyshelp"><div class="kgrid"><span><kbd>Space</kbd></span><span>נגן / עצור</span><span><kbd>←</kbd> <kbd>→</kbd></span><span>2 שניות אחורה / קדימה</span><span><kbd>[</kbd> <kbd>]</kbd></span><span>תחילת / סוף לופ במקום הנוכחי</span><span><kbd>L</kbd></span><span>לופ</span><span><kbd>-</kbd> <kbd>+</kbd></span><span>מהירות</span><span><kbd>H</kbd></span><span>יד</span><span><kbd>D</kbd></span><span>רמה</span><span><kbd>S</kbd></span><span>הקלטה / פסנתר</span><span><kbd>N</kbd></span><span>קטע חשוד הבא</span></div></div>
+    <div class="srow keys" id="keyshelp"><div class="kgrid"><span><kbd>Space</kbd></span><span>נגן / עצור</span><span><kbd>←</kbd> <kbd>→</kbd></span><span>2 שניות אחורה / קדימה</span><span><kbd>[</kbd> <kbd>]</kbd></span><span>תחילת / סוף לופ במקום הנוכחי</span><span><kbd>L</kbd></span><span>לופ</span><span><kbd>-</kbd> <kbd>+</kbd></span><span>מהירות</span><span><kbd>H</kbd></span><span>יד</span><span><kbd>D</kbd></span><span>רמה</span><span><kbd>S</kbd></span><span>הקלטה / פסנתר</span><span><kbd>N</kbd></span><span>קטע חשוד הבא</span><span><kbd>W</kbd></span><span>מצב המתנה</span><span><kbd>M</kbd></span><span>מבחן זיכרון</span><span><kbd>1</kbd>–<kbd>9</kbd></span><span>קטע</span></div></div>
   </div></div>
 </div>
 
+<script src="chords.js"></script>
 <script>
 /*PARSER_START*/
 function parseMidi(buf){
@@ -336,6 +355,26 @@ function findChecklistLine(text,name){
   }
   return null;
 }
+// split a song into practice sections: cut at natural pauses once a section is >= 4 s; never longer than ~10 s
+function sectionize(notes,dur){
+  const on=[...new Set(notes.map(n=>Math.round(n.start*100)/100))].sort((a,b)=>a-b);
+  if(on.length<4)return[{a:0,b:Math.max(dur,0.1)}];
+  const io=[];for(let i=1;i<on.length;i++)io.push(on[i]-on[i-1]);
+  const med=io.slice().sort((a,b)=>a-b)[io.length>>1],gapT=Math.max(0.3,1.8*med),bounds=[0];
+  for(let i=1;i<on.length;i++){
+    const s0=on[bounds[bounds.length-1]],len=on[i]-s0;
+    if(io[i-1]>=gapT&&len>=4){bounds.push(i);continue;}
+    if(len>=10){let best=i,bg=-1;for(let j=bounds[bounds.length-1]+1;j<=i;j++){if(on[j]-s0<4)continue;if(io[j-1]>bg){bg=io[j-1];best=j;}}bounds.push(best);}
+  }
+  if(bounds.length>1&&on[on.length-1]-on[bounds[bounds.length-1]]<2.5)bounds.pop();
+  return bounds.map((bi,k)=>({a:Math.max(0,on[bi]-0.12),b:k+1<bounds.length?Math.max(0,on[bounds[k+1]]-0.12):dur}));
+}
+// forward chaining: learn section i alone, then join it to everything before it (1, 2, 1-2, 3, 1-3, ...)
+function nextStep(stat,chain){
+  const n=stat.length;
+  for(let i=0;i<n;i++)if(!stat[i].l)return i===0||chain>=i-1?{from:i,to:i}:{from:0,to:i-1};
+  return chain<n-1?{from:0,to:n-1}:null;
+}
 /*PARSER_END*/
 
 const $=id=>document.getElementById(id);
@@ -348,6 +387,8 @@ const HANDS={both:'שתי הידיים',R:'יד ימין',L:'יד שמאל'},LEV
 const store={get(k,d){try{const v=localStorage.getItem('fn.'+k);return v===null?d:JSON.parse(v);}catch(e){return d;}},set(k,v){try{localStorage.setItem('fn.'+k,JSON.stringify(v));}catch(e){}}};
 let song=null,view=[],range=FULL,t=-LEAD,playing=false,speed=1,loopOn=false,A=0,B=0,hand='both',level='full',useOrig=true;
 let soundOn=true,ac=null,last=0,W=0,H=0,aud=null,waiting=false,clk=null,master=null,laps=0,rects=[],sel=null,dirty=false;
+let secs=[],pass=null,memStage=0,memClean=0,waitClean=0,missed=new Set(),passNo=0,rampJust=false,nextKey=store.get('nextKey',true),pendingCard=null;window.__passes=[];
+let input=null,inputName='',waitOn=false,wnotes=[],wpos=0,whit=new Set(),wWaiting=false,wSince=0,keyFx=new Map();window.__wait={cleared:0,waits:0,wrong:0};
 let fullKeys=store.get('full',window.innerWidth>=760),hideUnsure=store.get('hideUnsure',false),plainUnsure=store.get('plainUnsure',false),ramp=store.get('ramp',false),manualSync=store.get('sync2',0);
 window.__beeps=0;
 
@@ -363,26 +404,30 @@ function layout(){
 }
 function rr(x,y,w,h,r){r=Math.max(0,Math.min(r,w/2,h/2));cx.beginPath();cx.moveTo(x+r,y);cx.arcTo(x+w,y,x+w,y+h,r);cx.arcTo(x+w,y+h,x,y+h,r);cx.arcTo(x,y+h,x,y,r);cx.arcTo(x,y,x+w,y,r);cx.closePath();}
 function kbH(){return Math.max(60,Math.min(150,H*0.24));}
-function drawKeys(pos,ww,fh,kh,active){
+function drawKeys(pos,ww,fh,kh,active,pre){
+  pre=pre||{};
+  const now=performance.now(),fx={};for(const [m,f] of keyFx){if(now-f.at<(f.ok?350:450)||f.held)fx[m]=f.ok?'#4ade80':'#fb923c';else keyFx.delete(m);}
   const top=fh+4,h=kh-4,bh=h*0.63;
   cx.fillStyle='#050506';cx.fillRect(0,fh,W,kh);
   let g=cx.createLinearGradient(0,fh,0,top);g.addColorStop(0,'#5a0f18');g.addColorStop(1,'#2a060b');cx.fillStyle=g;cx.fillRect(0,fh,W,4);
   for(let m=range.lo;m<=range.hi;m++){const k=pos[m];if(k.b)continue;
-    const on=active[m],x=k.x+0.5,w=Math.max(1,k.w-1),hh=on?h-1:h-3;
+    const on=active[m]||fx[m],c=fx[m]||T.key[on],x=k.x+0.5,w=Math.max(1,k.w-1),hh=on?h-1:h-3;
     g=cx.createLinearGradient(0,top,0,top+hh);
-    if(on){g.addColorStop(0,'#ffffff');g.addColorStop(0.25,T.key[on]);g.addColorStop(1,T.key[on]);}
+    if(on){g.addColorStop(0,'#ffffff');g.addColorStop(0.25,c);g.addColorStop(1,c);}
     else{g.addColorStop(0,'#d9dbe2');g.addColorStop(0.06,'#fbfbfd');g.addColorStop(0.86,'#f1f2f5');g.addColorStop(1,'#c9ccd6');}
     cx.fillStyle=g;cx.beginPath();const r=Math.min(3,w/3);
     cx.moveTo(x,top);cx.lineTo(x+w,top);cx.lineTo(x+w,top+hh-r);cx.arcTo(x+w,top+hh,x+w-r,top+hh,r);cx.lineTo(x+r,top+hh);cx.arcTo(x,top+hh,x,top+hh-r,r);cx.closePath();cx.fill();
+    if(!on&&pre[m]>0.04){cx.globalAlpha=0.25+pre[m]*0.6;cx.fillStyle='#7da2ff';cx.fill();cx.globalAlpha=1;cx.lineWidth=2;cx.strokeStyle='rgba(79,125,255,'+(0.4+pre[m]*0.6)+')';cx.stroke();}
     if(m%12===0&&ww>=14){cx.fillStyle=on?'#1f2937':'#8b90a0';cx.font='10px system-ui,sans-serif';cx.textAlign='center';cx.fillText('C'+(Math.floor(m/12)-1),k.x+k.w/2,top+hh-7);}
   }
   for(let m=range.lo;m<=range.hi;m++){const k=pos[m];if(!k.b)continue;
-    const on=active[m],x=k.x,w=k.w,hh=on?bh-2:bh;
+    const on=active[m]||fx[m],c=fx[m]||T.key[on],x=k.x,w=k.w,hh=on?bh-2:bh;
     cx.fillStyle='rgba(0,0,0,.35)';cx.fillRect(x+1,top,w+1.5,hh+2);
     g=cx.createLinearGradient(0,top,0,top+hh);
-    if(on){g.addColorStop(0,'#111');g.addColorStop(0.5,T.key[on]);g.addColorStop(1,T.key[on]);}
+    if(on){g.addColorStop(0,'#111');g.addColorStop(0.5,c);g.addColorStop(1,c);}
     else{g.addColorStop(0,'#3a3b42');g.addColorStop(0.12,'#17181c');g.addColorStop(1,'#030304');}
     cx.fillStyle=g;rr(x,top-2,w,hh+2,Math.min(2.5,w/3));cx.fill();
+    if(!on&&pre[m]>0.04){cx.globalAlpha=0.3+pre[m]*0.6;cx.fillStyle='#7da2ff';cx.fill();cx.globalAlpha=1;}
     if(!on&&w>=5){g=cx.createLinearGradient(0,top,0,top+hh);g.addColorStop(0,'rgba(255,255,255,.16)');g.addColorStop(0.8,'rgba(255,255,255,.04)');g.addColorStop(1,'rgba(255,255,255,.2)');cx.fillStyle=g;cx.fillRect(x+w*0.22,top,w*0.56,hh-3);}
   }
   g=cx.createLinearGradient(0,top,0,top+10);g.addColorStop(0,'rgba(0,0,0,.45)');g.addColorStop(1,'rgba(0,0,0,0)');cx.fillStyle=g;cx.fillRect(0,top,W,10);
@@ -393,21 +438,26 @@ function syncOffset(){ // auto: what the device reports as its output delay (+ o
 }
 function draw(){
   if(!W||!H)return;
-  const tv=t-syncOffset(),kh=kbH(),fh=H-kh,pps=fh/WINDOW,{pos,ww}=layout();
+  const tv=waitOn&&input?t:t-syncOffset(),kh=kbH(),fh=H-kh,pps=fh/WINDOW,{pos,ww}=layout();
   cx.fillStyle='#000';cx.fillRect(0,0,W,H);
-  const active={},hits=[],labels=[];rects=[];
+  const active={},hits=[],labels=[],pre={};rects=[];
+  const vis=[1e9,1.2,0.5,-1][memStage]||1e9;
+  let preFade=0;if(nextKey&&memStage===0&&song){const si=secAt(Math.max(0,tv)),st=si>=0?secStats()[si]:null;preFade=Math.max(0,1-((st&&st.c)||0)/4);}
   for(const n of view){
     if(n.start>tv+WINDOW)break;
     if(n.start+n.dur<tv)continue;
     const k=pos[n.midi];if(!k)continue;
-    const mine=hand==='both'||n.hand===hand;
+    const mine=(hand==='both'||n.hand===hand)&&inLoop(n);if(!mine)continue;
+    const miss=missed.size&&missed.has(noteKey(n));
+    if(preFade>0&&n.start>tv&&n.start-tv<=0.6)pre[n.midi]=Math.max(pre[n.midi]||0,(1-(n.start-tv)/0.6)*preFade);
+    if(memStage>0&&!miss&&(memStage===3||(n.start>tv&&n.start-tv>vis)))continue; // memory test: tile not shown yet
     const hh=n.dur*pps,gap=Math.min(9,Math.max(3,hh*0.3)),yb=fh-(n.start-tv)*pps,yt=yb-hh+gap,on=n.start<=tv&&tv<n.start+n.dur;
     if(on&&mine){active[n.midi]=n.hand;hits.push([k.x+k.w/2,n.hand,Math.max(10,k.w)]);}
     const inset=Math.min(3,k.w*0.14),x=k.x+inset,w=Math.max(3,k.w-2*inset),top=Math.max(-20,yt),bot=Math.min(fh,yb);
     if(bot<=top)continue;
     rects.push({n,x,y:top,w,h:bot-top});
     const h=n.hand;
-    if(!mine){cx.globalAlpha=0.16;cx.fillStyle=T.cols[h];rr(x,top,w,bot-top,99);cx.fill();cx.globalAlpha=1;continue;}
+    if(!mine)continue; // one-hand practice: the other hand is not shown at all
     if(n.unsure&&!plainUnsure){ // doubtful tile: hollow and dashed
       cx.globalAlpha=on?0.5:0.22;cx.fillStyle=T.cols[h];rr(x,top,w,bot-top,99);cx.fill();cx.globalAlpha=1;
       cx.setLineDash([5,3]);cx.lineWidth=2;cx.strokeStyle='#fbbf24';cx.stroke();cx.setLineDash([]);
@@ -420,6 +470,7 @@ function draw(){
         cx.fillStyle=T.cols[h];cx.shadowColor=T.shadow[h];cx.shadowBlur=T.glow;rr(x,bot-hd,w,hd,5);cx.fill();cx.shadowBlur=0;
         cx.fillStyle='rgba(255,255,255,.85)';cx.fillRect(x+1,bot-2.5,Math.max(1,w-2),1.5);}
     }
+    if(miss){cx.lineWidth=3.5;cx.strokeStyle='#fb923c';cx.shadowColor='#fb923c';cx.shadowBlur=10;rr(x-2,top-2,w+4,bot-top+4,99);cx.stroke();cx.shadowBlur=0;}
     if(sel===n){cx.lineWidth=2.5;cx.strokeStyle='#f87171';rr(x-2,top-2,w+4,bot-top+4,99);cx.stroke();}
     if(k.w>=9&&bot-top>=20)labels.push([NAMES[n.midi%12],k.x+k.w/2,bot-7,k.w>=15?11:9,n.unsure&&!plainUnsure]);
   }
@@ -427,9 +478,11 @@ function draw(){
   cx.textAlign='center';
   for(const [txt,lx,ly,fs,u] of labels){cx.font='700 '+fs+'px system-ui,sans-serif';if(u){cx.fillStyle='#e8eaf0';cx.fillText(txt,lx,ly);continue;}cx.lineWidth=2.5;cx.strokeStyle='rgba(255,255,255,.85)';cx.strokeText(txt,lx,ly);cx.fillStyle=T.text;cx.fillText(txt,lx,ly);}
   cx.fillStyle='rgba(255,255,255,.35)';cx.fillRect(0,fh-2,W,2);
-  if(wt.on&&wt.need){const nw=performance.now();for(const m of wt.need.m){const k=pos[m];if(!k)continue;if(!active[m])active[m]=(view.find(n=>n.midi===m&&Math.abs(n.start-wt.need.start)<0.07)||{}).hand||'R';cx.fillStyle=wt.got.has(m)?'rgba(70,210,120,.9)':'rgba(255,255,255,.18)';cx.fillRect(k.x,fh-6,k.w,6);}
-    for(const m in wt.wrong){if(nw-wt.wrong[m]>400){delete wt.wrong[m];continue;}const k=pos[m];if(k){cx.fillStyle='rgba(255,80,80,.85)';cx.fillRect(k.x,fh-6,k.w,6);}}}
-  drawKeys(pos,ww,fh,kh,active);
+  drawKeys(pos,ww,fh,kh,active,pre);
+  if(memStage>0){const lab=['','🧠 מבחן זיכרון 1/3 · אריחים מופיעים מאוחר','🧠 מבחן זיכרון 2/3 · עוד יותר מאוחר','🧠 מבחן זיכרון 3/3 · נגן מהזיכרון'][memStage];
+    cx.font='600 14px system-ui,sans-serif';cx.direction='rtl';const tw=cx.measureText(lab).width+20;cx.fillStyle='rgba(28,42,68,.92)';rr(W-tw-10,10,tw,28,8);cx.fill();cx.fillStyle='#c7d6ff';cx.textAlign='right';cx.fillText(lab,W-20,29);cx.direction='ltr';cx.textAlign='center';}
+  if(wWaiting&&memStage<2&&performance.now()-wSince>350){const c=curCluster();if(c){const need=c.notes.filter((n,i)=>!whit.has(c.i0+i)).map(n=>NAMES[n.midi%12]+(Math.floor(n.midi/12)-1));
+    const txt='נגן: '+need.join(' · ');cx.font='600 15px system-ui,sans-serif';const tw=cx.measureText(txt).width+24;cx.fillStyle='rgba(22,25,32,.9)';rr(W/2-tw/2,10,tw,30,10);cx.fill();cx.fillStyle='#e8eaf0';cx.textAlign='center';cx.direction='rtl';cx.fillText(txt,W/2,30);cx.direction='ltr';}}
 }
 
 // ================= sound =================
@@ -469,10 +522,13 @@ function voice(midi,dur,vel){
   for(const [mult,lvl] of [[1,1],[2,0.35],[3,0.12]]){const o=ac.createOscillator(),og=ac.createGain();o.type=mult===1?'triangle':'sine';o.frequency.value=f*mult;og.gain.value=lvl;o.connect(og).connect(g);o.start(now);o.stop(now+d+0.05);}
   g.connect(lp).connect(g0);window.__lastVoice='fallback';
 }
-function hearOrig(){return !!(aud&&song&&song.url&&useOrig&&soundOn&&hand==='both'&&!wt.on);}
+function hearOrig(){return !!(aud&&song&&song.url&&useOrig&&soundOn&&hand==='both'&&input!=='mic'&&!(waitOn&&input));}
+const mine=n=>hand==='both'||n.hand===hand;
+const inLoop=n=>!loopOn||(n.start>=A-0.02&&n.start<B); // section/loop practice: notes outside it are neither shown nor played
 function beep(n){
-  if(wt.on||!soundOn||!ac||ac.state!=='running'||hearOrig())return;
-  if(hand!=='both'&&n.hand!==hand)return;
+  if(!soundOn||!ac||ac.state!=='running'||hearOrig())return;
+  if(!mine(n)||!inLoop(n))return;     // one-hand / section practice: the other hand is never played
+  if(input==='mic'||(waitOn&&input))return;            // wait mode: you make the sound (the piano itself, or the mic must not hear the tool)
   try{voice(n.midi,n.dur/speed,n.vel);window.__beeps++;window.__lastVel=n.vel;}catch(e){}
 }
 function stopSrc(){waiting=false;clk=null;if(aud){try{aud.pause();}catch(e){}}}
@@ -482,90 +538,51 @@ function syncAudio(){ // original recording via <audio>: playbackRate changes te
   clk=null;
   try{
     aud.playbackRate=speed;aud.preservesPitch=true;aud.webkitPreservesPitch=true;
-    if(t>=0){waiting=false;aud.muted=false;if(Math.abs(aud.currentTime-t)>0.08)aud.currentTime=t;const p=aud.play();if(p)p.catch(()=>{});}
+    if(t>=0){waiting=false;aud.muted=loopOn&&t<A-0.01;if(Math.abs(aud.currentTime-t)>0.08)aud.currentTime=t;const p=aud.play();if(p)p.catch(()=>{});}
     else{waiting=true;aud.muted=true;const p=aud.play();if(p)p.then(()=>{if(waiting){aud.pause();aud.currentTime=0;}},()=>{});}
   }catch(e){}
 }
 
-// ================= wait for me: the tiles stop until you play the right keys =================
-// Listens to a MIDI keyboard (USB, or Bluetooth once paired with the computer) and/or the microphone.
-const wt={on:false,groups:[],gi:0,hold:false,need:null,got:new Set(),wrong:{},midi:null,midiNames:[],mic:null,micAn:null,micBuf:null,micBase:{},micErr:'',useMic:store.get('wMic',true),useMidi:store.get('wMidi',true),held:new Set()};
-const nm=m=>NAMES[m%12]+(Math.floor(m/12)-1);
-function waitGroups(){ // chords = notes of the practised hand that start within 60ms of each other
-  const ns=view.filter(n=>hand==='both'||n.hand===hand),g=[];
-  for(const n of ns){const l=g[g.length-1];if(l&&n.start-l.start<0.06){if(!l.m.includes(n.midi))l.m.push(n.midi);}else g.push({start:n.start,m:[n.midi]});}
-  return g;
-}
-function waitReset(){wt.groups=waitGroups();wt.gi=wt.groups.findIndex(x=>x.start>=t-0.01);if(wt.gi<0)wt.gi=wt.groups.length;wt.hold=false;wt.need=null;wt.got=new Set();}
-function needCount(g){return wt.viaMidi()?g.m.length:Math.max(1,Math.ceil(g.m.length/2));} // a microphone can't pick out every note of a chord
-wt.viaMidi=()=>wt.useMidi&&wt.midiNames.length>0; // a connected keyboard reports every key, so the whole chord is needed
-function waitStep(prev){
-  const g=wt.groups[wt.gi];if(!g)return;
-  if(!wt.hold&&t>=g.start){wt.hold=true;wt.need=g;wt.got=new Set([...wt.held].filter(m=>g.m.includes(m)));micMark(g);}
-  if(wt.hold){
-    t=g.start;
-    if(wt.got.size>=needCount(g)){wt.hold=false;wt.need=null;wt.got=new Set();wt.gi++;window.__waitPassed=(window.__waitPassed||0)+1;}
-  }
-}
-function heard(m,src){ // a key was played
-  window.__heard=(window.__heard||[]).concat([[m,src]]).slice(-50);
-  if(!wt.on)return;
-  const g=wt.need;
-  if(g&&g.m.includes(m))wt.got.add(m);
-  else{wt.wrong[m]=performance.now();}
-}
-async function midiInit(){
-  if(wt.midi||!navigator.requestMIDIAccess)return;
-  try{
-    wt.midi=await navigator.requestMIDIAccess();
-    const hook=()=>{wt.midiNames=[];for(const i of wt.midi.inputs.values()){wt.midiNames.push(i.name||'MIDI');i.onmidimessage=e=>{const[a,b,c]=e.data;const st=a&0xf0;
-      if(st===0x90&&c>0){wt.held.add(b);if(wt.useMidi)heard(b,'midi');}else if(st===0x80||(st===0x90&&c===0))wt.held.delete(b);};}waitUi();};
-    hook();wt.midi.onstatechange=hook;
-  }catch(e){wt.midi=null;}
-}
-async function micInit(){
-  if(wt.mic||!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)return;
-  try{
-    ensureAc();if(ac.state!=='running')await ac.resume().catch(()=>{});
-    const st=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});
-    const src=ac.createMediaStreamSource(st),an=ac.createAnalyser();an.fftSize=16384;an.smoothingTimeConstant=0;src.connect(an);
-    wt.mic=st;wt.micAn=an;wt.micBuf=new Float32Array(an.frequencyBinCount);wt.micErr='';micLoop();
-  }catch(e){wt.micErr='אין גישה למיקרופון';}
-  waitUi();
-}
-function micLevel(m){ // strongest of the fundamental and 2 harmonics, in dB above the spectrum's median
-  const an=wt.micAn,b=wt.micBuf,hz=ac.sampleRate/an.fftSize,f=440*Math.pow(2,(m-69)/12);let best=-200;
-  for(const h of[1,2,3]){const i=Math.round(f*h/hz);if(i<2||i>=b.length-2)continue;best=Math.max(best,b[i-1],b[i],b[i+1]);}
-  const v=best-wt.micFloor;return isFinite(v)?v:-200;
-}
-function micPeakAt(m){ // the fundamental or a harmonic is a local maximum (a real tone, not leakage from a nearby note)
-  const b=wt.micBuf,hz=ac.sampleRate/wt.micAn.fftSize,f=440*Math.pow(2,(m-69)/12);
-  for(const h of[1,2]){const i=Math.round(f*h/hz);if(i<4||i>=b.length-4)continue;let j=i;for(const k of[i-1,i+1])if(b[k]>b[j])j=k;if(b[j]>=b[j-3]+6&&b[j]>=b[j+3]+6&&b[j]>=wt.micFloor+wt.micPeak-10)return true;}
-  return false;
-}
-function micMark(g){if(!wt.micAn)return;wt.micBase={};for(const m of g.m)wt.micBase[m]=micLevel(m);}
-function micLoop(){
-  if(!wt.micAn)return;
-  wt.micAn.getFloatFrequencyData(wt.micBuf);
-  const sorted=Array.from(wt.micBuf.subarray(20,4000)).sort((a,b)=>a-b);wt.micFloor=sorted[sorted.length>>1];wt.micPeak=sorted[sorted.length-1]-wt.micFloor;if(!isFinite(wt.micFloor))wt.micFloor=-160; // silence reads as -Infinity
-  if(wt.on&&wt.useMic&&wt.need){for(const m of wt.need.m){if(wt.got.has(m))continue;const lv=micLevel(m),b0=isFinite(wt.micBase[m])?wt.micBase[m]:-200;if(lv>24&&lv-b0>8&&lv>=wt.micPeak-10&&micPeakAt(m))heard(m,'mic');}}
-  setTimeout(micLoop,30);
-}
-function setWait(on){
-  wt.on=on;store.set('wait',on);
-  if(on){if(wt.useMidi)midiInit();if(wt.useMic)micInit();waitReset();toast(wt.useMic||wt.useMidi?'חכה לי: האריחים יעצרו עד שתנגן את התו הנכון':'חכה לי: בחר בהגדרות מיקרופון או MIDI');}
-  else{wt.hold=false;wt.need=null;}
-  syncAudio();ui();
-}
-function waitUi(){
-  if(!$('waitbtn'))return;
-  $('waitbtn').classList.toggle('on',wt.on);$('waitbtn').textContent=wt.on?'חכה לי ✓':'חכה לי';
-  $('wmic').textContent=wt.useMic?(wt.mic?'פועל':wt.micErr||'יופעל כשתדליק'):'כבוי';$('wmic').classList.toggle('on',wt.useMic);
-  $('wmidi').textContent=wt.useMidi?(wt.midiNames.length?'מחובר: '+wt.midiNames.join(', '):navigator.requestMIDIAccess?'לא מחובר':'הדפדפן לא תומך'):'כבוי';$('wmidi').classList.toggle('on',wt.useMidi);
-  const w=$('waitchip');w.hidden=!(wt.on&&wt.hold&&wt.need);if(!w.hidden)w.innerHTML='מחכה ל: <bdi dir="ltr">'+wt.need.m.map(m=>(wt.got.has(m)?'✓':'')+nm(m)).join(' ')+'</bdi>';
-}
-
 // ================= playback =================
+// ================= wait mode: the song stops at each note until you play it =================
+function buildWait(){
+  wnotes=view.filter(mine);whit.clear();wWaiting=false;
+  let lo=0,hi=wnotes.length;const at=Math.max(t,loopOn?A:t)-0.02;while(lo<hi){const m=(lo+hi)>>1;if(wnotes[m].start<at)lo=m+1;else hi=m;}wpos=lo;
+}
+function curCluster(){
+  if(wpos>=wnotes.length)return null;const s=wnotes[wpos].start;let j=wpos;
+  while(j<wnotes.length&&wnotes[j].start-s<=0.06)j++;
+  return{i0:wpos,i1:j,start:s,notes:wnotes.slice(wpos,j)};
+}
+function waitActive(){return waitOn&&!!input&&!!song;}
+function pressKey(m,src){ // a key you played (from the piano) or a note heard (from the mic)
+  const now=performance.now();
+  if(!waitActive()){scoreLive(m,src,now);return;}
+  let c=curCluster();if(c&&loopOn&&c.start>=B)c=null;let ok=false;
+  if(!playing||!pass||!c||c.start-t>0.35*Math.max(speed,0.5)){keyFx.set(m,{ok:true,at:now,held:src==='midi'});return;} // count-in / paused / far ahead: not a mistake
+  if(c&&c.start-t<=0.35*Math.max(speed,0.5)){c.notes.forEach((n,i)=>{if(!ok&&n.midi===m&&!whit.has(c.i0+i)){whit.add(c.i0+i);ok=true;}});}
+  if(!ok&&c&&src==='midi'&&c.notes.some(n=>n.midi===m))ok=true; // already counted (e.g. held twice)
+  keyFx.set(m,{ok,at:now,held:src==='midi'});
+  if(!ok&&src==='midi'){window.__wait.wrong++;if(pass){pass.wrong++;if(c)pass.err.add(c.i0);}}
+  window.__lastPress={m,ok,src};
+}
+// real-time play (no waiting): a press counts if it is the right key within ±150 ms (scaled by speed) of the note
+function scoreLive(m,src,now){
+  if(!pass||!playing){if(src==='midi')keyFx.set(m,{ok:true,at:now,held:true});return;}
+  const tv=t-syncOffset(),tol=0.15*speed+0.04,late=src==='mic'?0.3:0;let best=null,bd=1e9;
+  if(tv<pass.from-tol){keyFx.set(m,{ok:true,at:now,held:src==='midi'});return;} // still in the count-in
+  for(const n of pass.notes){if(n.midi!==m||pass.hit.has(noteKey(n)))continue;const d=tv-n.start;if(d<-tol||d>tol+late)continue;if(Math.abs(d)<bd){bd=Math.abs(d);best=n;}}
+  if(best)pass.hit.add(noteKey(best));else if(src==='midi')pass.wrong++;
+  keyFx.set(m,{ok:!!best,at:now,held:src==='midi'});window.__lastPress={m,ok:!!best,src};
+}
+function releaseKey(m){const f=keyFx.get(m);if(f){f.held=false;f.at=Math.min(f.at,performance.now()-200);}}
+function waitStep(nt){ // returns the time playback may move to
+  let c=curCluster();
+  while(c&&c.notes.every((n,i)=>whit.has(c.i0+i))){if(pass&&!pass.err.has(c.i0))for(const n of c.notes)pass.hit.add(noteKey(n));wpos=c.i1;whit.clear();if(wWaiting)window.__wait.cleared++;wWaiting=false;c=curCluster();}
+  if(c&&loopOn&&c.start>=B)c=null;
+  if(c&&nt>=c.start){if(!wWaiting){wWaiting=true;wSince=performance.now();window.__wait.waits++;}return Math.max(t,c.start);}
+  return nt;
+}
 function frame(ts){
   const dt=Math.min(0.1,(ts-last)/1000);last=ts;
   if(playing&&song){
@@ -575,57 +592,116 @@ function frame(ts){
       if(!clk||ct!==clk.ct)clk={ct,wall:now};
       const est=clk.ct+(now-clk.wall)/1000*speed;
       t=Math.abs(est-t)>0.25?est:Math.max(t,Math.min(est,t+dt*speed*1.5));
-    }else{clk=null;t+=dt*speed;if(waiting&&t>=0)syncAudio();}
-    if(wt.on)waitStep(prev);
+    }else{clk=null;const nt=t+dt*speed;t=waitActive()?waitStep(nt):nt;if(waiting&&t>=0)syncAudio();}
+    if(aud&&hearOrig()&&!waiting){const mu=loopOn&&t<A-0.01;if(aud.muted!==mu)aud.muted=mu;}
+    if(!pass&&t>=-LEAD)startPass();
+    if(input==='mic')micTick();
     for(const n of view){if(n.start>t)break;if(n.start>prev)beep(n);}
     const end=loopOn?B:song.duration+0.6;
     if(t>=end){
-      if(prev<end&&prev>=(loopOn?A-1:0))bestSpeed();
+      let res=null;if(prev<end&&prev>=(loopOn?A-1:0)){bestSpeed();res=endPass();}else pass=null;
       if(loopOn){
-        laps++;
-        if(ramp&&speed<1&&laps>=3){speed=Math.min(1,Math.round(speed*100+5)/100);laps=0;toast('המהירות עלתה ל‑'+Math.round(speed*100)+'%');}
-        t=A-Math.min(LEAD,0.8);if(wt.on)waitReset();syncAudio();
+        if(res){if(res.clean){laps++;rampJust=false;}else{laps=0;if(ramp&&rampJust&&speed>0.25){speed=Math.max(0.25,Math.round(speed*100-5)/100);toast('חוזרים ל‑'+Math.round(speed*100)+'%');}rampJust=false;}}else laps++;
+        if(ramp&&speed<1&&laps>=3){speed=Math.min(1,Math.round(speed*100+5)/100);laps=0;rampJust=!!input;toast('המהירות עלתה ל‑'+Math.round(speed*100)+'%');}
+        t=A-Math.min(LEAD,0.8);syncAudio();if(waitActive())buildWait();
       }else{playing=false;t=song.duration;stopSrc();}
       savePractice();
     }
     ui();
   }
+  else if(input==='mic')micTick();
   draw();requestAnimationFrame(frame);
 }
+// ================= practice passes: score, sections, memory test =================
+function secStats(){const pr=song.pr||(song.pr={}),sig=secs.map(x=>Math.round(x.a*10)).join(',');
+  if(!Array.isArray(pr.sec)||pr.sec.length!==secs.length||pr.secSig!==sig){pr.sec=secs.map(()=>({c:0,l:0}));pr.secSig=sig;delete pr.chain;}return pr.sec;}
+function secAt(x){for(let i=0;i<secs.length;i++)if(x>=secs[i].a&&x<secs[i].b)return i;return secs.length?secs.length-1:-1;}
+function startPass(){
+  const from=loopOn?Math.max(A,t):Math.max(0,t),to=loopOn?B:song.duration+0.01;
+  pass={from,to,notes:view.filter(n=>mine(n)&&n.start>=from-0.01&&n.start<to),hit:new Set(),wrong:0,err:new Set(),hinted:memStage>0&&missed.size>0,full:hand==='both'&&level==='full'};
+}
+function endPass(){
+  const p=pass;pass=null;if(!p||!input||!p.notes.length||!song)return null;
+  const total=p.notes.length,miss=p.notes.filter(n=>!p.hit.has(noteKey(n))),ok=total-miss.length,clean=!miss.length&&p.wrong===0;
+  missed=new Set(miss.map(noteKey));
+  let worst=null;if(miss.length){let bc=0;for(const m of miss){const c=miss.filter(q=>q.start>=m.start&&q.start<m.start+2).length;if(c>bc){bc=c;worst=m.start;}}}
+  const st=secStats(),inP=i=>secs[i].a>=p.from-0.25&&secs[i].b<=p.to+0.25;let extra='';
+  secs.forEach((x,i)=>{if(inP(i)&&clean&&p.full){st[i].c++;if(st[i].c>=3&&!st[i].l){st[i].l=1;extra='קטע '+(i+1)+' נלמד ✓';}}});
+  if(clean&&p.full&&secs.length&&inP(0)){let k=-1;for(let i=0;i<secs.length&&inP(i);i++)k=i;if(k>=0)song.pr.chain=Math.max(song.pr.chain==null?-1:song.pr.chain,k);}
+  if(memStage>0){if(clean&&!p.hinted){memClean++;if(memClean>=2&&memStage<3){memStage++;memClean=0;extra='זיכרון: שלב '+memStage+(memStage===3?' (מסך ריק)':'');}}else memClean=0;}
+  if(waitOn&&loopOn){if(clean){waitClean++;if(waitClean>=3){waitOn=false;wWaiting=false;waitClean=0;extra='3 סבבים נקיים: ממשיכים בזמן אמת, בלי המתנה';}}else waitClean=0;}
+  passNo++;const res={ok,total,wrong:p.wrong,clean,worst};window.__passes.push(res);
+  const finale=clean&&memStage===3&&p.from<=0.3&&p.to>=song.duration-0.3;
+  song.pr.mem=memStage;showPassCard(res,finale?'🏁 ניגנת את כל השיר מהזיכרון!':extra);
+  if(finale&&song.id&&song.status!=='known'){clearTimeout(showPassCard.t);$('pcdone').hidden=false;}renderSections();markDirty();
+  return res;
+}
+function showPassCard(r,extra){
+  if(!$('pcbtns').hidden&&!$('passcard').hidden)return; // still waiting for your guess on the previous pass
+  const blind=passNo%4===0&&!r.clean;
+  const txt=(r.clean?'<b>נקי ✓ '+r.total+'/'+r.total+'</b>':'<b>'+r.ok+'/'+r.total+'</b>')+(r.total-r.ok?' · פספסת '+(r.total-r.ok):'')+(r.wrong?' · '+r.wrong+' לחיצות שגויות':'')+(r.worst!=null?' · הכי קשה: '+fmt(r.worst):'')+(extra?'<br>'+extra:'');
+  $('passcard').className=r.clean?'clean':'';$('passcard').hidden=false;$('pcdone').hidden=true;requestAnimationFrame(resize);
+  if(blind){pendingCard=txt;$('pctxt').textContent='איך היה? נחש:';$('pcbtns').hidden=false;clearTimeout(showPassCard.t);
+    showPassCard.t=setTimeout(()=>{if(!$('pcbtns').hidden){$('pcbtns').hidden=true;$('pctxt').innerHTML=pendingCard;showPassCard.t=setTimeout(hideCard,3000);}},7000);return;} // not answered: show the score anyway
+  $('pcbtns').hidden=true;$('pctxt').innerHTML=txt;clearTimeout(showPassCard.t);showPassCard.t=setTimeout(hideCard,3500);
+}
+function hideCard(){if(!$('pcdone').hidden)return;$('passcard').hidden=true;$('pcbtns').hidden=true;requestAnimationFrame(resize);}
+for(const b of document.querySelectorAll('#pcbtns button'))b.onclick=()=>{$('pcbtns').hidden=true;$('pctxt').innerHTML='ניחשת: '+b.textContent+' · בפועל: '+(pendingCard||'');clearTimeout(showPassCard.t);showPassCard.t=setTimeout(hideCard,4000);};
+function loopTo(a,b){A=Math.max(0,a);B=Math.min(song.duration,b);loopOn=true;laps=0;memClean=0;waitClean=0;rampJust=false;t=Math.max(-LEAD,A-0.8);pass=null;syncAudio();if(waitActive())buildWait();ui();renderSections();markDirty();}
+function renderSections(){
+  const show=!!song&&secs.length>1;$('secrow').hidden=!show;$('tlsec').innerHTML='';
+  if(!show)return;
+  const st=secStats(),list=$('seclist');list.textContent='';
+  secs.forEach((x,i)=>{const b=document.createElement('button');b.textContent=(i+1)+' '+(st[i].l?'✓':'●'.repeat(Math.min(3,st[i].c))+'○'.repeat(3-Math.min(3,st[i].c)));
+    b.className=(st[i].l?'l ':'')+(loopOn&&Math.abs(A-x.a)<0.05&&Math.abs(B-x.b)<0.05?'cur':'');b.title=fmt(x.a)+'–'+fmt(x.b);
+    b.onclick=()=>loopTo(x.a,x.b);list.append(b);
+    if(i>0){const tk=document.createElement('i');tk.style.left=(x.a/song.duration*100)+'%';$('tlsec').append(tk);}});
+  const nx=nextStep(st,song.pr.chain==null?-1:song.pr.chain);
+  const allDone=!nx;$('secnext').hidden=false;
+  if(nx){$('secnext').textContent='▶ הבא: '+(nx.from===nx.to?'קטע '+(nx.from+1):'חבר \u2066'+(nx.from+1)+'–'+(nx.to+1)+'\u2069');$('secnext').onclick=()=>loopTo(secs[nx.from].a,secs[nx.to].b);}
+  else{$('secnext').textContent='🏁 מבחן סופי: כל השיר מהזיכרון';$('secnext').onclick=()=>{memStage=3;memClean=0;loopTo(0,song.duration);toast('כל השיר, מסך ריק. סבב נקי = אתה יודע אותו');};}
+}
+function cycleMem(){memStage=(memStage+1)%4;memClean=0;if(song)song.pr.mem=memStage;ui();markDirty();toast(memStage?'זיכרון שלב '+memStage+': '+['','האריחים מופיעים רק שנייה לפני','רק חצי שנייה לפני','מסך ריק, נגן מהזיכרון'][memStage]+(input?' · אחרי 2 סבבים נקיים עולים שלב':''):'מבחן זיכרון כבוי');}
+$('membtn').onclick=cycleMem;
+$('pcdone').onclick=()=>{$('pcdone').hidden=true;hideCard();if(song&&song.id)setKnown(song.id,true);};
 function bestSpeed(){if(!song||!song.pr)return;song.pr.best=Math.max(song.pr.best||0,speed);song.pr.plays=(song.pr.plays||0)+1;}
 function toggle(){
   if(!song||!$('busy').hidden)return;
   $('result').hidden=true;
   ensureAc();sel=null;$('tilepop').hidden=true;
   if(!playing&&t>=song.duration)t=-LEAD;
-  playing=!playing;if(playing&&wt.on&&!wt.hold)waitReset();
+  playing=!playing;
   if(ac&&ac.state!=='running')ac.resume().catch(()=>{});
   if(ac)loadSamples();
   syncAudio();ui();
   if(!playing)savePractice();
 }
-function seekTo(x){t=Math.max(0,Math.min(song?song.duration:0,x));sel=null;$('tilepop').hidden=true;if(wt.on)waitReset();syncAudio();ui();}
-function setSpeed(v){speed=Math.max(0.25,Math.min(1.5,Math.round(v*100)/100));laps=0;syncAudio();ui();markDirty();}
+function seekTo(x){pass=null;rampJust=false;t=Math.max(0,Math.min(song?song.duration:0,x));sel=null;$('tilepop').hidden=true;syncAudio();if(waitActive())buildWait();ui();}
+function setSpeed(v){rampJust=false;speed=Math.max(0.25,Math.min(1.5,Math.round(v*100)/100));laps=0;syncAudio();ui();markDirty();}
 
 // ================= view / ui =================
 function rebuildView(){
-  sel=null;$('tilepop').hidden=true;
+  pass=null;sel=null;$('tilepop').hidden=true;
   if(!song){view=[];return;}
   const del=song.del||new Set();
   let ns=song.notes.filter(n=>!del.has(noteKey(n)));
   if(hideUnsure)ns=ns.filter(n=>!n.unsure);
   view=levelFilter(ns,level);
-  if(wt.on)waitReset();
+  if(waitActive())buildWait();
 }
 function fmt(s){s=Math.max(0,s);return Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0');}
 function ui(){
   $('play').textContent=playing?'❚❚':'▶';$('play').setAttribute('aria-label',playing?'עצור':'נגן');
-  $('loop').classList.toggle('on',loopOn);$('loop').textContent=loopOn&&song?'לופ '+fmt(A)+'–'+fmt(B)+' ✕':'לופ';
-  $('speedv').textContent=Math.round(speed*100)+'%';waitUi();
+  $('loop').classList.toggle('on',loopOn);$('loop').textContent=loopOn&&song?'לופ \u2066'+fmt(A)+'–'+fmt(B)+'\u2069 ✕':'לופ';
+  $('speedv').textContent=Math.round(speed*100)+'%';
   for(const b of document.querySelectorAll('#handseg button'))b.classList.toggle('sel',b.dataset.h===hand);
   $('lvlbtn').textContent='רמה: '+LEVELS[level];$('lvlbtn').classList.toggle('on',level!=='full');
   const hasRec=!!(song&&song.url);$('srcbtn').hidden=!hasRec;
   if(hasRec){$('srcbtn').textContent=hand!=='both'?'שומעים: פסנתר (יד אחת)':useOrig?'שומעים: הקלטה':'שומעים: פסנתר';$('srcbtn').classList.toggle('on',!useOrig||hand!=='both');$('srcbtn').disabled=hand!=='both';}
+  $('membtn').classList.toggle('on',memStage>0);$('membtn').textContent='🧠 זיכרון'+(memStage?' '+memStage+'/3':'');
+  $('nextkey').textContent=nextKey?'פועל':'כבוי';$('nextkey').classList.toggle('on',nextKey);
+  $('waitbtn').classList.toggle('on',waitOn&&!!input);$('waitbtn').textContent=(input==='midi'?'🎹 ':input==='mic'?'🎤 ':'')+(waitOn&&input?'המתנה'+(loopOn&&waitClean?' · נקי '+waitClean+'/3':''):'⏸ המתנה');
+  $('cdisc').hidden=!input;$('cmidi').classList.toggle('on',input==='midi');$('cmic').classList.toggle('on',input==='mic');
   $('rampchip').hidden=!(ramp&&loopOn&&speed<1);$('rampchip').textContent='סבב '+Math.min(laps+1,3)+'/3 → '+Math.min(100,Math.round(speed*100)+5)+'%';
   $('sound').textContent=soundOn?'פועל':'כבוי';$('sound').classList.toggle('on',soundOn);
   $('full').textContent=fullKeys?'88 קלידים':'רק הטווח';$('full').classList.toggle('on',fullKeys);
@@ -674,8 +750,9 @@ function load(s,name,id){
   speed=pr.speed||1;hand=pr.hand||'both';level=pr.level||'full';useOrig=pr.useOrig!==false;
   loopOn=!!pr.loopOn;A=pr.A||0;B=pr.B||song.duration;if(B>song.duration||B<=A){B=song.duration;loopOn=false;}
   t=pr.pos?Math.max(-LEAD,Math.min(song.duration,pr.pos)-LEAD):-LEAD;
-  playing=false;laps=0;sel=null;
-  range=fullKeys?FULL:song.fit;rebuildView();
+  playing=false;laps=0;sel=null;missed=new Set();memStage=pr.mem||0;memClean=0;waitClean=0;passNo=0;
+  secs=sectionize(song.notes.filter(n=>!song.del.has(noteKey(n))),song.duration);
+  range=fullKeys?FULL:song.fit;rebuildView();renderSections();
   $('tl').classList.remove('off');$('ptitle').textContent=name||'';
   $('busy').hidden=true;$('result').hidden=true;$('tilepop').hidden=true;
   renderMatch();show('player');ui();draw();
@@ -684,7 +761,7 @@ let saveT=null;
 function markDirty(){if(!song||!song.id)return;dirty=true;clearTimeout(saveT);saveT=setTimeout(savePractice,1500);}
 function savePractice(){
   clearTimeout(saveT);if(!song||!song.id)return;
-  const pr=Object.assign({},song.pr,{pos:Math.max(0,t),speed,hand,level,useOrig,loopOn,A,B});
+  const pr=Object.assign({},song.pr,{pos:Math.max(0,t),speed,hand,level,useOrig,loopOn,A,B,mem:memStage});
   song.pr=pr;dirty=false;
   libUpdate(song.id,{pr,lastPlayed:Date.now()});
 }
@@ -844,7 +921,7 @@ function renderHome(){
   if(lib.err)$('herr').textContent=lib.err;
   const lastId=store.get('last',null),lastIt=lib.items.find(x=>x.id===lastId)||lib.items.find(x=>x.pr&&x.pr.pos);
   $('cont').hidden=!lastIt;
-  if(lastIt){$('contname').textContent='המשך: '+lastIt.name;const p=lastIt.pr||{};$('contmeta').textContent=(p.loopOn?'קטע '+fmt(p.A||0)+'–'+fmt(p.B||0):'מ‑'+fmt(p.pos||0))+' · מהירות '+Math.round((p.speed||1)*100)+'%';$('cont').onclick=()=>libOpen(lastIt.id);}
+  if(lastIt){$('contname').textContent='המשך: '+lastIt.name;const p=lastIt.pr||{};$('contmeta').textContent=(p.loopOn?'קטע \u2066'+fmt(p.A||0)+'–'+fmt(p.B||0)+'\u2069':'מ‑'+fmt(p.pos||0))+' · מהירות '+Math.round((p.speed||1)*100)+'%';$('cont').onclick=()=>libOpen(lastIt.id);}
   for(const it of lib.items){
     const c=document.createElement('div');c.className='card';
     const r1=document.createElement('div');r1.className='row1';
@@ -903,6 +980,82 @@ function demo(){
   notes.sort((a,b)=>a.start-b.start);loadSeq++;load({notes,duration:sc.length*0.5},'דמו',null);
 }
 
+// ================= piano connection =================
+let midiAcc=null,mic=null;
+function connMsg(x,ok){$('conntxt').textContent=x;$('conntxt').style.color=ok===false?'#fca5a5':'';}
+function setInput(kind,name){
+  input=kind;inputName=name||'';if(kind)store.set('input',kind);
+  if(kind&&!waitOn){waitOn=true;buildWait();}
+  if(!kind){waitOn=false;wWaiting=false;}
+  syncAudio();ui();
+}
+function onMidiMsg(e){
+  const d=e.data;if(!d||d.length<2)return;const hi=d[0]&0xf0,m=d[1],v=d.length>2?d[2]:0;
+  if(hi===0x90&&v>0)pressKey(m,'midi');else if(hi===0x80||(hi===0x90&&v===0))releaseKey(m);
+}
+async function connectMidi(){
+  if(!navigator.requestMIDIAccess){connMsg('הדפדפן הזה לא מקבל פסנתר. באייפון: פתח את האתר באפליקציה MIDIWeb Browser. במחשב: Chrome או Edge',false);return false;}
+  try{
+    connMsg('מתחבר…');
+    midiAcc=await withTimeout(navigator.requestMIDIAccess({sysex:false}),20000);
+    const attach=()=>{const ins=[...midiAcc.inputs.values()];for(const i of ins)i.onmidimessage=onMidiMsg;
+      if(ins.length){connMsg('מחובר: '+ins.map(i=>i.name||'MIDI').join(', '),true);setInput('midi',ins[0].name||'פסנתר');}
+      else{connMsg('אין פסנתר מחובר. הדלק Bluetooth ב‑FP‑30 (או חבר כבל USB) וחבר אותו',false);if(input==='midi')setInput(null);}};
+    midiAcc.onstatechange=attach;attach();return true;
+  }catch(e){connMsg(/security|permission|policy|denied|allowed/i.test(String(e&&(e.name+e.message)))?'הגישה לפסנתר חסומה כאן. בתוך Claude זה לא עובד: פתח את גרסת האתר':'החיבור נכשל: '+(e&&e.message||e),false);return false;}
+}
+// microphone: a waited-for note counts when, 3 frames in a row, the spectrum has a clear peak at that pitch
+// (or its 2nd/3rd harmonic for low notes, >= 16 dB over the local median), it is a main part of the sound now
+// (within 30 dB of the loudest), and it rose >= 10 dB above its level 0.1-0.35 s earlier (a new strike, not a ringing note).
+// Offline on rendered piano recordings with reverb + noise (2 songs, quiet and noisy room): right notes 64/64, noise only 0,
+// a note 1-2 semitones off wrongly accepted about 1 in 16.
+function micPeak(db,f,binHz,n){
+  const b=f/binHz;if(b+8>=n||b<2)return[-200,0];
+  const w=Math.max(1,b*0.015),W=Math.max(6,b*0.08);let pk=-200;
+  for(let i=Math.floor(b-w);i<=Math.ceil(b+w);i++)if(db[i]>pk)pk=db[i];
+  const a=[];for(let i=Math.max(1,Math.floor(b-W));i<=Math.min(n-1,Math.ceil(b+W));i++)if(Math.abs(i-b)>w+1)a.push(db[i]);
+  a.sort((x,y)=>x-y);return[pk,pk-(a.length?a[a.length>>1]:-200)];
+}
+function micNote(db,m,binHz,n){const f0=440*Math.pow(2,(m-69)/12);let best=[-200,0];for(const h of(m<48?[1,2,3]:m<60?[1,2]:[1])){const r=micPeak(db,f0*h,binHz,n);if(r[1]>best[1])best=r;}return best;}
+function micTick(){
+  if(!mic||!ac)return;
+  const an=mic.an,n=an.frequencyBinCount,binHz=ac.sampleRate/an.fftSize,db=new Float32Array(n);an.getFloatFrequencyData(db);
+  const lo=Math.floor(60/binHz),hi=Math.min(n-1,Math.ceil(4000/binHz));let e=-200;for(let i=lo;i<=hi;i++)if(db[i]>e)e=db[i];
+  window.__mic={level:Math.round(e)};
+  const c=waitActive()?curCluster():null;let exp=c&&c.start-t<=0.35*Math.max(speed,0.5)&&!(loopOn&&c.start>=B)?c.notes.map((x,i)=>whit.has(c.i0+i)?null:x.midi).filter(x=>x!==null):[];
+  if(!waitActive()&&pass&&playing){const tv=t-syncOffset(),tol=0.15*speed+0.04;exp=[...new Set(pass.notes.filter(x=>!pass.hit.has(noteKey(x))&&x.start-tv<=0.1&&tv-x.start<=tol+0.3).map(x=>x.midi))];}
+  for(const m of exp){
+    const [pk,prom]=micNote(db,m,binHz,n);let ok=prom>=16&&pk>=e-30;
+    if(ok){let low=1e9;for(let j=mic.hist.length-21;j<=mic.hist.length-6;j++){if(j<0)continue;const v=micNote(mic.hist[j],m,binHz,n)[0];if(v<low)low=v;}ok=low<1e8&&pk-low>=10;}
+    mic.streak[m]=ok?(mic.streak[m]||0)+1:0;
+    if(mic.streak[m]>=3){mic.streak[m]=0;pressKey(m,'mic');}
+  }
+  for(const k in mic.streak)if(!exp.includes(+k))delete mic.streak[k];
+  mic.hist.push(db);if(mic.hist.length>22)mic.hist.shift();
+}
+async function connectMic(){
+  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){connMsg('אין גישה למיקרופון בדפדפן הזה',false);return false;}
+  try{
+    ensureAc();if(ac.state!=='running')await ac.resume().catch(()=>{});
+    connMsg('מבקש מיקרופון…');
+    const st=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});
+    const src=ac.createMediaStreamSource(st),an=ac.createAnalyser();an.fftSize=8192;an.smoothingTimeConstant=0;src.connect(an);
+    mic={st,src,an,hist:[],streak:{}};
+    connMsg('מיקרופון פועל. טוב לתווים בודדים; לאקורדים עדיף חיבור פסנתר (Bluetooth / USB)',true);setInput('mic','מיקרופון');return true;
+  }catch(e){connMsg(/NotAllowed|Security|denied|policy/i.test(String(e&&(e.name+e.message)))?'הגישה למיקרופון חסומה כאן. בתוך Claude זה לא עובד: פתח את גרסת האתר':'המיקרופון לא נפתח: '+(e&&e.message||e),false);return false;}
+}
+function disconnect(){
+  if(midiAcc){for(const i of midiAcc.inputs.values())i.onmidimessage=null;midiAcc.onstatechange=null;midiAcc=null;}
+  if(mic){try{mic.st.getTracks().forEach(x=>x.stop());mic.src.disconnect();}catch(e){}mic=null;}
+  connMsg('לא מחובר',null);setInput(null);
+}
+$('cmidi').onclick=async()=>{if(mic)disconnect();await connectMidi();};
+$('cmic').onclick=async()=>{if(midiAcc)disconnect();await connectMic();};
+$('cdisc').onclick=disconnect;
+function toggleWait(){pass=null;waitClean=0;if(!input){$('sheet').hidden=false;playing=false;stopSrc();ui();connMsg('קודם חבר פסנתר או מיקרופון',false);return;}waitOn=!waitOn;wWaiting=false;if(waitOn)buildWait();syncAudio();ui();}
+$('waitbtn').onclick=toggleWait;
+$('nextkey').onclick=()=>{nextKey=!nextKey;store.set('nextKey',nextKey);ui();draw();};
+
 // ================= input =================
 $('file').onchange=e=>{const f=e.target.files[0];e.target.value='';readFile(f);};
 $('demo').onclick=demo;
@@ -911,18 +1064,14 @@ $('play').onclick=toggle;
 $('rew').onclick=()=>{if(song)seekTo((t<0?0:t)-5);};
 $('spdn').onclick=()=>setSpeed(speed-0.05);$('spup').onclick=()=>setSpeed(speed+0.05);
 function toggleLoop(){
-  if(!song)return;loopOn=!loopOn;laps=0;
+  if(!song)return;loopOn=!loopOn;laps=0;pass=null;
   if(loopOn&&(B<=A||(A===0&&B>=song.duration))){A=Math.max(0,Math.min(t,song.duration-0.3));B=Math.min(song.duration,A+4);if(B-A<0.3)A=Math.max(0,B-4);}
   ui();markDirty();
 }
 $('loop').onclick=toggleLoop;
-$('waitbtn').onclick=()=>setWait(!wt.on);
-$('wmic').onclick=()=>{wt.useMic=!wt.useMic;store.set('wMic',wt.useMic);if(wt.useMic&&wt.on)micInit();waitUi();};
-$('wmidi').onclick=()=>{wt.useMidi=!wt.useMidi;store.set('wMidi',wt.useMidi);if(wt.useMidi)midiInit();waitUi();};
-if(navigator.requestMIDIAccess&&store.get('wMidi',true))midiInit();
-function setHand(h){if(h===hand)return;hand=h;sel=null;$('tilepop').hidden=true;syncAudio();ui();markDirty();if(hand!=='both'&&song&&song.url)toast(HANDS[hand]+': היד השנייה עמומה, ושומעים רק אותה בפסנתר');}
+function setHand(h){if(h===hand)return;hand=h;pass=null;memClean=0;waitClean=0;if(waitActive())buildWait();sel=null;$('tilepop').hidden=true;syncAudio();ui();markDirty();if(hand!=='both'&&song&&song.url)toast(HANDS[hand]+': רואים ושומעים רק אותה');}
 function cycleHand(){const k=Object.keys(HANDS);setHand(k[(k.indexOf(hand)+1)%k.length]);}
-function cycleLevel(){const k=Object.keys(LEVELS);level=k[(k.indexOf(level)+1)%k.length];rebuildView();ui();markDirty();toast('רמה: '+LEVELS[level]+' · '+view.length+' תווים');}
+function cycleLevel(){memClean=0;waitClean=0;const k=Object.keys(LEVELS);level=k[(k.indexOf(level)+1)%k.length];rebuildView();ui();markDirty();toast('רמה: '+LEVELS[level]+' · '+view.length+' תווים');}
 function toggleSrc(){if(hand!=='both')return;useOrig=!useOrig;syncAudio();ui();markDirty();}
 for(const b of document.querySelectorAll('#handseg button'))b.onclick=()=>setHand(b.dataset.h);
 $('lvlbtn').onclick=cycleLevel;$('srcbtn').onclick=toggleSrc;
@@ -948,7 +1097,7 @@ function tlTime(e){const r=tl.getBoundingClientRect();return Math.max(0,Math.min
 function tlMove(e){const x=tlTime(e);if(drag==='seek')seekTo(x);else{if(drag==='A')A=Math.max(0,Math.min(x,B-0.3));else B=Math.min(song.duration,Math.max(x,A+0.3));ui();}}
 tl.addEventListener('pointerdown',e=>{if(!song)return;const h=e.target.closest('.lh');drag=h?(h.id==='hA'?'A':'B'):'seek';try{tl.setPointerCapture(e.pointerId);}catch(x){}tlMove(e);e.preventDefault();});
 tl.addEventListener('pointermove',e=>{if(drag)tlMove(e);});
-function tlEnd(){if(!drag)return;const d=drag;drag=null;if(d!=='seek'){laps=0;if(loopOn&&(t<A-1||t>B)){t=Math.max(-LEAD,A-0.8);syncAudio();}ui();}markDirty();}
+function tlEnd(){if(!drag)return;const d=drag;drag=null;if(d!=='seek'){laps=0;pass=null;if(loopOn&&(t<A-1||t>B)){t=Math.max(-LEAD,A-0.8);syncAudio();}ui();}markDirty();}
 tl.addEventListener('pointerup',tlEnd);tl.addEventListener('pointercancel',tlEnd);
 // canvas: tap = play/pause; while paused, tap a tile to select it (delete)
 cv.addEventListener('pointerup',e=>{
@@ -974,13 +1123,15 @@ document.addEventListener('keydown',e=>{
   const k=e.key;let done=true;
   if(e.code==='Space')toggle();
   else if(k==='ArrowLeft')seekTo(t-2);else if(k==='ArrowRight')seekTo(t+2);
-  else if(k==='['){A=Math.max(0,Math.min(t,(loopOn?B:song.duration)-0.3));if(!loopOn)B=Math.min(song.duration,A+4);loopOn=true;laps=0;ui();markDirty();}
-  else if(k===']'){const b=Math.max(t,A+0.3);B=Math.min(song.duration,b);loopOn=true;laps=0;ui();markDirty();}
+  else if(k==='['){pass=null;laps=0;memClean=0;waitClean=0;A=Math.max(0,Math.min(t,(loopOn?B:song.duration)-0.3));if(!loopOn)B=Math.min(song.duration,A+4);loopOn=true;laps=0;ui();markDirty();}
+  else if(k===']'){pass=null;laps=0;memClean=0;waitClean=0;const b=Math.max(t,A+0.3);B=Math.min(song.duration,b);loopOn=true;laps=0;ui();markDirty();}
   else if(k==='l'||k==='L'||k==='ך')toggleLoop();
   else if(k==='+'||k==='=')setSpeed(speed+0.05);else if(k==='-'||k==='_')setSpeed(speed-0.05);
   else if(k==='h'||k==='H'||k==='י')cycleHand();else if(k==='d'||k==='D'||k==='ג')cycleLevel();else if(k==='s'||k==='S'||k==='ד')toggleSrc();
   else if(k==='n'||k==='N'||k==='מ')nextSuspect();
-  else if(k==='w'||k==='W'||k==='\'')setWait(!wt.on);
+  else if(k==='w'||k==='W'||k==='\'')toggleWait();
+  else if(k==='m'||k==='M'||k==='צ')cycleMem();
+  else if(/^[1-9]$/.test(k)&&secs[+k-1])loopTo(secs[+k-1].a,secs[+k-1].b);
   else if(k==='Escape'){$('sheet').hidden=true;}
   else done=false;
   if(done)e.preventDefault();
@@ -991,8 +1142,9 @@ home.addEventListener('dragleave',()=>home.classList.remove('drag'));
 home.addEventListener('drop',e=>{e.preventDefault();home.classList.remove('drag');readFile(e.dataTransfer.files[0]);});
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&song){if(playing){playing=false;stopSrc();ui();}savePractice();}});
 $('keyshelp').hidden=window.matchMedia('(pointer:coarse)').matches;
-libInit();ui();show('home');
+window.__libReady=libInit();ui();show('home');
 resize();requestAnimationFrame(ts=>{last=ts;requestAnimationFrame(frame);});
 </script>
+<script src="practice.js"></script>
 </body>
 </html>
