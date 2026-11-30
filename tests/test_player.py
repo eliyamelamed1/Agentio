@@ -26,13 +26,22 @@ with sync_playwright() as p:
         ctx = b.new_context(viewport={'width': w, 'height': h}, is_mobile=mob, has_touch=mob)
         pg = ctx.new_page(); errs = []
         pg.on('pageerror', lambda e: errs.append(str(e)[:200]))
-        pg.goto('http://127.0.0.1:8099/index.html' if os.environ.get('SERVE') else 'file://' + PAGE); pg.wait_for_timeout(4000)
+        pg.goto(os.environ.get('URL') or 'file://' + PAGE); pg.wait_for_timeout(4000)
         ok(f'[{w}] home list shows', pg.is_visible('#home'))
         ok(f'[{w}] no horizontal overflow on home', pg.evaluate('document.documentElement.scrollWidth<=innerWidth'))
         pg.set_input_files('#file', mid); pg.wait_for_timeout(2500)
         ok(f'[{w}] loading a MIDI opens the player', pg.is_visible('#player'))
         ok(f'[{w}] piano + tiles canvas drawn', pg.evaluate("[...document.querySelectorAll('canvas')].some(c=>c.width>0&&c.height>0)"))
         ok(f'[{w}] no horizontal overflow in player', pg.evaluate('document.documentElement.scrollWidth<=innerWidth'))
+        # audio: a short MP3 must turn into tiles (needs transcribe.js next to index.html)
+        mp3 = os.path.join(HERE, 'fixtures', 'three-notes.mp3')
+        if os.path.exists(mp3):
+            pg.click('#back') if pg.locator('#back').count() and pg.is_visible('#back') else None
+            pg.evaluate("show('home')"); pg.set_input_files('#file', mp3)
+            for _ in range(60):
+                pg.wait_for_timeout(1000)
+                if pg.evaluate("document.getElementById('busy').hidden"): break
+            ok(f'[{w}] loading an MP3 makes tiles', pg.evaluate("!!(song&&song.notes.length)"), pg.evaluate("(document.getElementById('herr')||{}).textContent"))
         pg.reload(); pg.wait_for_timeout(4000)
         ok(f'[{w}] song stays in the list after reload (works without Claude)', 'test-song' in pg.inner_text('#home'), pg.inner_text('#home')[:120].replace('\n', ' | '))
         ok(f'[{w}] no JavaScript errors', not errs, '; '.join(errs[:3]))
