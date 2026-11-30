@@ -377,7 +377,7 @@ const _draw=draw;
 draw=function(){laneRects=[];_draw();rects=rects.filter(r=>!r.n.gen); // generated left-hand tiles cannot be deleted
   if(!song||!lane||!W||!H||$('player').hidden)return;if(memStage>=2)return;
   const chs=songChs();if(!chs.some(c=>c.conf>=CH.UNSURE||c.manual))return;
-  const tv=waitOn&&input?t:t-syncOffset(),kh=kbH(),fh=H-kh,pps=fh/WINDOW;laneRects=[];
+  const tv=waitOn&&input?t:t-(typeof visLag==='function'?visLag():syncOffset()),kh=kbH(),fh=H-kh,pps=fh/WINDOW;laneRects=[];
   cx.save();cx.textAlign='left';cx.direction='ltr';
   // the lowest note of each chord decides its inversion: outline it
   const bassKeys=new Set();for(const c of chs){if(c.t0>tv+WINDOW||c.t1<tv)continue;let lo=null;for(const r of rects){const n=r.n;if(n.start>=c.t0-0.03&&n.start<c.t0+0.15&&(!lo||n.midi<lo.n.midi))lo=r;}if(lo&&c.inv)bassKeys.add(lo);}

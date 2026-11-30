@@ -438,13 +438,16 @@ function drawKeys(pos,ww,fh,kh,active,pre){
   }
   g=cx.createLinearGradient(0,top,0,top+10);g.addColorStop(0,'rgba(0,0,0,.45)');g.addColorStop(1,'rgba(0,0,0,0)');cx.fillStyle=g;cx.fillRect(0,top,W,10);
 }
+// sound leaves the speaker syncOffset() seconds of REAL time after it is played; in song time that is ×speed
+// (at 50% speed the tiles must lag only half as much song time, or the sound arrives before the tile)
+function visLag(){return syncOffset()*speed;}
 function syncOffset(){ // auto: what the device reports as its output delay (+ optional manual fine-tune)
   let lat=0;if(ac){lat=(ac.outputLatency||0)+(ac.baseLatency||0);if(!(lat>=0&&lat<0.6))lat=0;}
   return lat+manualSync/1000;
 }
 function draw(){
   if(!W||!H)return;
-  const tv=waitOn&&input?t:t-syncOffset(),kh=kbH(),fh=H-kh,pps=fh/WINDOW,{pos,ww}=layout();
+  const tv=waitOn&&input?t:t-visLag(),kh=kbH(),fh=H-kh,pps=fh/WINDOW,{pos,ww}=layout();
   cx.fillStyle='#000';cx.fillRect(0,0,W,H);
   const active={},hits=[],labels=[],pre={};rects=[];
   const vis=[1e9,1.2,0.5,-1][memStage]||1e9;
@@ -575,7 +578,7 @@ function pressKey(m,src){ // a key you played (from the piano) or a note heard (
 // real-time play (no waiting): a press counts if it is the right key within ±150 ms (scaled by speed) of the note
 function scoreLive(m,src,now){
   if(!pass||!playing){if(src==='midi')keyFx.set(m,{ok:true,at:now,held:true});return;}
-  const tv=t-syncOffset(),tol=0.15*speed+0.04,late=src==='mic'?0.3:0;let best=null,bd=1e9;
+  const tv=t-visLag(),tol=0.15*speed+0.04,late=src==='mic'?0.3:0;let best=null,bd=1e9;
   if(tv<pass.from-tol){keyFx.set(m,{ok:true,at:now,held:src==='midi'});return;} // still in the count-in
   for(const n of pass.notes){if(n.midi!==m||pass.hit.has(noteKey(n)))continue;const d=tv-n.start;if(d<-tol||d>tol+late)continue;if(Math.abs(d)<bd){bd=Math.abs(d);best=n;}}
   if(best)pass.hit.add(noteKey(best));else if(src==='midi')pass.wrong++;
@@ -1071,7 +1074,7 @@ function micTick(){
   const lo=Math.floor(60/binHz),hi=Math.min(n-1,Math.ceil(4000/binHz));let e=-200;for(let i=lo;i<=hi;i++)if(db[i]>e)e=db[i];
   window.__mic={level:Math.round(e)};
   const c=waitActive()?curCluster():null;let exp=c&&c.start-t<=0.35*Math.max(speed,0.5)&&!(loopOn&&c.start>=B)?c.notes.map((x,i)=>whit.has(c.i0+i)?null:x.midi).filter(x=>x!==null):[];
-  if(!waitActive()&&pass&&playing){const tv=t-syncOffset(),tol=0.15*speed+0.04;exp=[...new Set(pass.notes.filter(x=>!pass.hit.has(noteKey(x))&&x.start-tv<=0.1&&tv-x.start<=tol+0.3).map(x=>x.midi))];}
+  if(!waitActive()&&pass&&playing){const tv=t-visLag(),tol=0.15*speed+0.04;exp=[...new Set(pass.notes.filter(x=>!pass.hit.has(noteKey(x))&&x.start-tv<=0.1&&tv-x.start<=tol+0.3).map(x=>x.midi))];}
   for(const m of exp){
     const [pk,prom]=micNote(db,m,binHz,n);let ok=prom>=16&&pk>=e-30;
     if(ok){let low=1e9;for(let j=mic.hist.length-21;j<=mic.hist.length-6;j++){if(j<0)continue;const v=micNote(mic.hist[j],m,binHz,n)[0];if(v<low)low=v;}ok=low<1e8&&pk-low>=10;}
