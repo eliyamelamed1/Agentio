@@ -42,6 +42,16 @@ with sync_playwright() as p:
                 pg.wait_for_timeout(1000)
                 if pg.evaluate("document.getElementById('busy').hidden"): break
             ok(f'[{w}] loading an MP3 makes tiles', pg.evaluate("!!(song&&song.notes.length)"), pg.evaluate("(document.getElementById('herr')||{}).textContent"))
+        # some graphics cards fail to compile the engine's shaders mid-run: it must switch to the processor and still work
+        if os.path.exists(mp3) and w == 1526:
+            pg2 = ctx.new_page(); e2 = []; pg2.on('pageerror', lambda e: e2.append(str(e)[:200]))
+            pg2.add_init_script("""(()=>{for(const C of [window.WebGL2RenderingContext,window.WebGLRenderingContext]){if(!C)continue;const g=C.prototype.getShaderParameter;C.prototype.getShaderParameter=function(s,p){if(p===0x8B81){window.__sc=(window.__sc||0)+1;if(window.__sc>4)return false;}return g.call(this,s,p);};}})()""")
+            pg2.goto(os.environ.get('URL') or 'file://' + PAGE); pg2.wait_for_timeout(3000); pg2.set_input_files('#file', mp3)
+            for _ in range(90):
+                pg2.wait_for_timeout(1000)
+                if pg2.evaluate("document.getElementById('busy').hidden"): break
+            ok(f'[{w}] graphics card fails mid-run → falls back to processor and still makes tiles', pg2.evaluate("!!(song&&song.notes.length)") and pg2.evaluate("audioToNotesBackend()") == 'cpu', pg2.evaluate("(document.getElementById('herr')||{}).textContent"))
+            pg2.close()
         pg.reload(); pg.wait_for_timeout(4000)
         ok(f'[{w}] song stays in the list after reload (works without Claude)', 'test-song' in pg.inner_text('#home'), pg.inner_text('#home')[:120].replace('\n', ' | '))
         ok(f'[{w}] no JavaScript errors', not errs, '; '.join(errs[:3]))

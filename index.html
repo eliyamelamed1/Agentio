@@ -713,7 +713,14 @@ async function readAudio(buf,name,file,my){
     busy('טוען מנוע זיהוי…');await loadScript('transcribe.js',()=>window.audioToNotes);
     if(my!==loadSeq)return;
     busy('מזהה תווים… 0%');
-    const raw=await window.audioToNotes(mono,p=>{if(my===loadSeq)busy('מזהה תווים… '+Math.round(p*100)+'%');},{onset:0.6,frame:0.4,melodia:false});
+    const prog=p=>{if(my===loadSeq)busy('מזהה תווים… '+Math.round(p*100)+'%');},opts={onset:0.6,frame:0.4,melodia:false};
+    let raw;
+    try{raw=await window.audioToNotes(mono,prog,opts);}
+    catch(err){ // some graphics cards can't run the engine's WebGL shaders: run it on the processor instead (slower, same result)
+      if(!/shader|webgl|gl context|texture/i.test(String(err&&err.message||err))||!window.audioToNotesSetBackend)throw err;
+      if(my!==loadSeq)return;busy('הכרטיס הגרפי לא תומך, ממשיך במעבד (איטי יותר)…');
+      await window.audioToNotesSetBackend('cpu');raw=await window.audioToNotes(mono,prog,opts);
+    }
     if(my!==loadSeq)return;
     const duration=Math.max(dec.duration,raw.reduce((m,n)=>Math.max(m,n.start+n.dur),0));
     const packed=packSong({raw,notes:[],duration,fromAudio:true},name),sg=unpackSong(packed); // same rounding as a saved song
