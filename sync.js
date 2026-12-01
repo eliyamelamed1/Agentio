@@ -158,7 +158,7 @@ async function attachRec(f){
     // squeezed stretches = written but not played (e.g. a skipped repeat): mark them too
     let squeezed=0;sc.forEach((n,i)=>{const sl=(al.warp(n.start+1)-al.warp(n.start-1))/2;if(sl<0.2&&sg.notes[i]){unsSet.add(noteKey(sg.notes[i]));squeezed++;}});
     const uns=[...unsSet],match=matchSegments(ps,sg.notes,duration);
-    const patch=Object.assign({notes:packed.notes,duration:packed.duration,fromAudio:true,kind:'notes',match,uns,score:scoreRows,scoreDur:it.scoreDur||it.duration},usedAlt?{}:remapPractice(it,oldN,sg.notes));
+    const patch=Object.assign({notes:packed.notes,duration:packed.duration,fromAudio:true,kind:'notes',match,uns,prefix:'',score:scoreRows,scoreDur:it.scoreDur||it.duration},usedAlt?{}:remapPractice(it,oldN,sg.notes));
     if(patch.notes.length+patch.score.length>230000&&lib.db&&!it._local)toast('השיר גדול: ייתכן שיישמר רק במכשיר הזה');
     const put=await idb('audio','readwrite',st=>st.put(store,id));
     if(put===undefined)throw new Error('אין מספיק מקום במכשיר לשמור את ההקלטה');
@@ -169,22 +169,114 @@ async function attachRec(f){
     $('rtitle').textContent='🎤 התווים מסונכרנים להקלטה';
     $('rtxt').textContent=(s?'התאמה '+s.pct+'%. ':'')+(uns.length?uns.length+' תווים כתובים שלא שומעים בהקלטה סומנו ❓ לבדיקה. ':'כל התווים נשמעים בהקלטה. ')
       +(usedAlt?'בהקלטה דילגו על החזרות, אז גם התווים בלי חזרות. ':'')+(squeezed>3?'נראה שקטע מהתווים לא נוגן בהקלטה. ':'')+'⚙ ← מה שומעים: הקלטה, כדי לנגן עם המקור.';
-    $('rcheck').hidden=!(s&&(s.bad||s.warn));$('result').hidden=false;
+    $('rcheck').hidden=!(s&&(s.bad||s.warn));$('result').hidden=false;$('rfix').hidden=false;
   }catch(e){if(my===loadSeq){$('busy').hidden=true;toast(e&&e.message||'הסנכרון נכשל');try{await libOpen(id);}catch(x){}}}
 }
 window.__attachRec=attachRec;window.__align=align;window.__notHeard=notHeard;
+
+// ---- "fix by the recording": the recording decides ----
+// W = the song's tiles (already in the recording's time), Hd = notes transcribed from the recording.
+// A tile is kept when the recording plays that note name at that moment; notes the recording plays with no tile are added
+// (with the hand of the notes around them); a held tile that the recording strikes again is cut where it is struck again.
+function attackAt(midi,t,ps){ // the key's sound clearly starts here (not a long note heard again)
+  const fps=fpsOf(ps),m=midi<40?midi-9:midi-21,f=Math.round((t-ctrOf(ps))*fps);
+  let a=0;for(let k=f-1;k<=f+2;k++)a=Math.max(a,lvl(ps,k,m));const b=Math.min(lvl(ps,f-2,m),lvl(ps,f-3,m));
+  return a>=1.3*b+1e-9;}
+function fixNotes(W,Hd,Raw,ps){
+  const tol=0.12,near=(a,b)=>Math.abs(a.start-b.start)<=tol,same=(a,b)=>a.midi===b.midi,oct=(a,b)=>Math.abs(a.midi-b.midi)===12;
+  const H=Hd.filter(h=>!h.unsure&&(h.vel===undefined||h.vel>=0.25)),R=Raw&&Raw.length?Raw:Hd;
+  if(!W.length||!H.length)return null;
+  let lo=127,hi=0,t0=Infinity,t1=0;for(const w of W){lo=Math.min(lo,w.midi);hi=Math.max(hi,w.midi);t0=Math.min(t0,w.start);t1=Math.max(t1,w.start+w.dur);}lo-=5;hi+=5;
+  const written=ps?new Set(W.flatMap(n=>[-1,0,1].map(d=>n.midi+'@'+(Math.round(n.start*10)+d)))):null;
+  const OVER=[12,19,24,28,31];
+  // a raw note that is just an overtone (much quieter than a note below it at an overtone interval) does not count as played
+  const ghost=r=>R.some(g=>g!==r&&OVER.includes(r.midi-g.midi)&&g.start<=r.start+0.07&&g.start+g.dur>=r.start&&(r.amp||1)<0.35*(g.amp||1));
+  const RR=R.filter(r=>!ghost(r));
+  const keep=[],removed=[],octOnly=[];
+  for(const w0 of W){const w=Object.assign({},w0);
+    if(Hd.some(h=>same(h,w)&&near(h,w))||RR.some(h=>same(h,w)&&near(h,w))){keep.push(w);continue;}
+    if(RR.some(h=>oct(h,w)&&near(h,w))){keep.push(w);octOnly.push(w);continue;}           // heard only an octave away: keep, ❓
+    // the transcriber may miss a quiet note: trust the spectrum, unless the note sits on an overtone of a lower written note (then the spectrum can't tell)
+    const onOvertone=W.some(o=>o!==w0&&OVER.includes(w.midi-o.midi)&&o.start<=w.start+0.05&&o.start+o.dur>=w.start);
+    if(ps&&!onOvertone&&!notHeard(w,ps,written)){keep.push(w);continue;}
+    removed.push(w);}
+  const handFor=h=>{const ctx=keep.filter(k=>Math.abs(k.start-h.start)<2),Rr=ctx.filter(k=>k.hand!=='L'),L=ctx.filter(k=>k.hand==='L');
+    if(Rr.length&&L.length){const split=(Math.min(...Rr.map(k=>k.midi))+Math.max(...L.map(k=>k.midi)))/2;return h.midi<split?'L':'R';}
+    if(Rr.length)return h.midi<Math.min(...Rr.map(k=>k.midi))-7?'L':'R';
+    if(L.length)return h.midi>Math.max(...L.map(k=>k.midi))+7?'R':'L';
+    return h.midi<60?'L':'R';};
+  const added=[];
+  for(const h of H){
+    if(h.midi<lo||h.midi>hi||h.start<t0-0.5||h.start>t1+0.3)continue;                       // only inside the song
+    if(keep.some(k=>(same(k,h)||oct(k,h))&&near(k,h))||added.some(a=>a.midi===h.midi&&near(a,h)))continue;
+    const all=keep.concat(added);
+    if(all.some(k=>OVER.includes(h.midi-k.midi)&&Math.abs(k.start-h.start)<=0.1)&&!(ps&&attackAt(h.midi,h.start,ps)&&Hd.some(x=>x===h)))continue;   // an overtone that starts with a lower note
+    const held=all.filter(k=>k.midi===h.midi&&k.start<h.start-tol&&k.start+k.dur>h.start);
+    if(held.length&&ps&&!attackAt(h.midi,h.start,ps))continue;                                // a long note heard in pieces, not struck again
+    for(const k of held)k.dur=Math.max(0.05,h.start-k.start-0.02);
+    const hand=handFor(h);
+    added.push({midi:h.midi,start:h.start,dur:Math.max(0.08,h.dur),hand,track:hand==='L'?1:0,ch:0,vel:0.7});
+  }
+  const notes=keep.concat(added).sort((a,b)=>a.start-b.start||a.midi-b.midi);
+  const last={};for(const n of notes){const p=last[n.midi];if(p&&p.start+p.dur>n.start-0.02)p.dur=Math.max(0.05,n.start-p.start-0.02);last[n.midi]=n;}   // same key never overlaps
+  return {notes,removed,added,octOnly};
+}
+window.__fixNotes=fixNotes;
+async function fixByRec(){
+  if(!song||!song.id)return;
+  const id=song.id,it=lib.items.find(x=>x.id===id);if(!it||!it.score){toast('קודם חבר הקלטה');return;}
+  const blob=await idb('audio','readonly',st=>st.get(id));if(!blob){toast('ההקלטה שמורה במכשיר אחר: חבר אותה כאן קודם');return;}
+  const my=++loadSeq;playing=false;try{stopSrc();}catch(e){}
+  $('result').hidden=true;$('sheet')&&($('sheet').hidden=true);busy('מקשיב להקלטה…');
+  try{
+    ensureAc();let dec=await ac.decodeAudioData(await blob.arrayBuffer());if(my!==loadSeq)return;
+    const duration=dec.duration;let mono=await toMono(dec);dec=null;if(my!==loadSeq)return;
+    busy('טוען מנוע זיהוי…');await loadScript('transcribe.js',()=>window.audioToNotes);if(my!==loadSeq)return;
+    const raw=await transcribeChunks(mono,my);if(!raw||my!==loadSeq)return;
+    const heard=cleanAudioNotes(raw);
+    const ps=await analyse(mono,[],duration,my,'בודק התאמה…');mono=null;if(!ps)return;
+    const W=_unpack({notes:it.notes,kind:'notes',duration:it.duration}).notes;for(const n of W)n.hand=n.track===1?'L':'R';
+    const r=fixNotes(W,heard,raw,ps);
+    if(!r)throw new Error('לא שמעתי תווים בהקלטה');
+    if(r.removed.length>W.length*0.4||r.added.length>W.length*0.6)throw new Error('ההקלטה שונה מדי מהתווים, לא שיניתי כלום');
+    const packed=packSong({notes:r.notes,duration,fromAudio:true},it.name),sg=_unpack(packed);
+    const oc=new Set(r.octOnly.map(n=>n.midi+'@'+n.start.toFixed(2)));
+    const uns=sg.notes.filter(n=>[...oc].some(k=>{const [m,t]=k.split('@');return +m===n.midi&&Math.abs(+t-n.start)<0.01;})).map(noteKey);
+    const match=matchSegments(ps,sg.notes,duration);
+    await libUpdate(id,{notes:packed.notes,match,uns,prefix:it.prefix||it.notes,prefixUns:it.prefix?(it.prefixUns||[]):(it.uns||[]),prefixMatch:it.prefix?(it.prefixMatch||null):(it.match||null)});
+    if(my!==loadSeq)return;
+    $('busy').hidden=true;psCache={id,ps};await libOpen(id);
+    const s=matchSummary(match);
+    $('rtitle').textContent='🔧 תוקן לפי ההקלטה';
+    $('rtxt').textContent=(r.removed.length?'הוסרו '+r.removed.length+' אריחים שלא מנגנים בהקלטה. ':'')+(r.added.length?'נוספו '+r.added.length+' נקישות שמנגנים בהקלטה. ':'')
+      +(uns.length?uns.length+' תווים נשמעים באוקטבה אחרת: סומנו ❓. ':'')+(!r.removed.length&&!r.added.length?'הכל כבר תאם להקלטה. ':'')+(s?'התאמה '+s.pct+'%. ':'')+'⚙ ← ↩ בטל תיקון, להחזיר.';
+    $('rcheck').hidden=!(s&&(s.bad||s.warn));$('result').hidden=false;$('rfix').hidden=true;
+  }catch(e){if(my===loadSeq){$('busy').hidden=true;toast(e&&e.message||'התיקון נכשל');try{await libOpen(id);}catch(x){}}}
+}
+async function undoFix(){
+  const id=song&&song.id,it=id&&lib.items.find(x=>x.id===id);if(!it||!it.prefix)return;
+  await libUpdate(id,{notes:it.prefix,uns:it.prefixUns||[],match:it.prefixMatch||it.match,prefix:'',prefixUns:[],prefixMatch:null});
+  await libOpen(id);toast('↩ חזרו האריחים לפי התווים');
+}
+window.__fixByRec=fixByRec;
 
 // ---- UI: a picker for the recording, a button on the result card, a row in ⚙ ----
 const pick=document.createElement('input');pick.type='file';pick.id='recfile';pick.accept='audio/*,video/*';pick.hidden=true;document.body.append(pick);
 pick.onchange=e=>{const f=e.target.files[0];e.target.value='';attachRec(f);};
 const canAttach=()=>{if(!song||!song.id||song.ex||document.body.classList.contains('exmode'))return false;const it=lib.items.find(x=>x.id===song.id);return !!it&&(!it.fromAudio||!!it.score);};
 const rb=document.createElement('button');rb.id='rrec';rb.textContent='🎤 חבר הקלטה';rb.hidden=true;rb.onclick=()=>pick.click();
-const rrow=$('rgo')&&$('rgo').parentNode;if(rrow)rrow.insertBefore(rb,$('rgo'));
+const rf=document.createElement('button');rf.id='rfix';rf.textContent='🔧 תקן לפי ההקלטה';rf.hidden=true;rf.onclick=()=>fixByRec();
+const rrow=$('rgo')&&$('rgo').parentNode;if(rrow){rrow.insertBefore(rb,$('rgo'));rrow.insertBefore(rf,$('rgo'));}
 const row=document.createElement('div');row.className='srow';row.id='rowrec';
-row.innerHTML='<div class="lb">הקלטה מקורית<small>אודיו או סרטון: התווים יזוזו לפי הביצוע, ותוכל לשמוע אותו</small></div>';
+row.innerHTML='<div class="lb">הקלטה מקורית<small>אודיו או סרטון: התווים יזוזו לפי הביצוע. 🔧 תקן = ההקלטה קובעת: מוחק מה שלא מנגנים ומוסיף מה שכן</small></div>';
 const btn=document.createElement('button');btn.id='recbtn';btn.style.cssText='min-height:44px;border-radius:10px';btn.onclick=()=>{const sh=$('sheet');if(sh)sh.hidden=true;pick.click();};
-row.append(btn);const anchor=$('rowver')||$('rowhear')||$('connrow');if(anchor)anchor.after(row);
+const fixb=document.createElement('button');fixb.id='fixbtn';fixb.style.cssText='min-height:44px;border-radius:10px;margin-inline-start:6px';
+fixb.onclick=()=>{const sh=$('sheet');if(sh)sh.hidden=true;const it=song&&lib.items.find(x=>x.id===song.id);(it&&it.prefix?undoFix:fixByRec)();};
+row.append(btn,fixb);const anchor=$('rowver')||$('rowhear')||$('connrow');if(anchor)anchor.after(row);
 function refresh(){const ok=canAttach();row.hidden=!ok;rb.hidden=!ok||!!(song&&song.url);
-  if(ok){const it=lib.items.find(x=>x.id===song.id);btn.textContent=it&&it.score?'🎤 החלף':'🎤 חבר';}}
+  const it=ok&&lib.items.find(x=>x.id===song.id),synced=!!(it&&it.score);
+  if(ok)btn.textContent=synced?'🎤 החלף':'🎤 חבר';
+  fixb.hidden=!synced;fixb.textContent=it&&it.prefix?'↩ בטל תיקון':'🔧 תקן';
+  if(!synced||(it&&it.prefix))rf.hidden=true;}
 const _ui=ui;ui=function(){const r=_ui.apply(this,arguments);try{refresh();}catch(e){}return r;};
 })();
