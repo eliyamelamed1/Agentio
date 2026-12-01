@@ -57,14 +57,26 @@ function findSystems(cv){
     const mean=a=>a.length?a.reduce((x,y)=>x+y)/a.length:0;
     const pair=staves.length%2===0&&staves.length>=2&&(!od.length||mean(ev)<mean(od)*0.75);
     for(let i=0;i<staves.length;i+=pair?2:1)groups.push(staves.slice(i,i+(pair?2:1)));}
-  const sys=groups.map(g=>({top:g[0].top,bot:g[g.length-1].bot,sp:g[0].sp,staves:g.length}));
+  const sys=groups.map(g=>({top:g[0].top,bot:g[g.length-1].bot,sp:g[0].sp,staves:g.length,sts:g.map(x=>[x.top,x.bot])}));
   return sys.map((s,i)=>{const pad=s.sp*4.5,prev=sys[i-1],next=sys[i+1];
     const y0=Math.max(0,prev?Math.max(s.top-pad,(prev.bot+s.top)/2):s.top-pad*1.6);
     const y1=Math.min(H,next?Math.min(s.bot+pad,(s.bot+next.top)/2):s.bot+pad*1.5);
-    return {y0:Math.round(y0),y1:Math.round(y1),staves:s.staves};});
+    return {y0:Math.round(y0),y1:Math.round(y1),staves:s.staves,sts:s.sts};});
 }
-function crop(cv,y0,y1){const c=document.createElement('canvas');c.width=cv.width;c.height=y1-y0;
-  const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(cv,0,y0,cv.width,y1-y0,0,0,cv.width,y1-y0);
+// x of the bar line closest to the middle of the system (a full-height line through every staff), or -1
+function barNearMid(cv,sts){
+  const W=cv.width,y0=Math.floor(sts[0][0]),y1=Math.ceil(sts[sts.length-1][1]),d=cv.getContext('2d').getImageData(0,y0,W,y1-y0+1).data,H=y1-y0+1;
+  const dark=(x,y)=>{const o=((y-y0)*W+x)*4;return d[o]+d[o+1]+d[o+2]<600;};
+  let L=W,R=0;{const y=Math.round(sts[0][0]);for(let x=0;x<W;x++)if(dark(x,y)){L=Math.min(L,x);R=Math.max(R,x);}}
+  if(R-L<W*0.5)return -1;
+  const mid=(L+R)/2;let best=-1;
+  for(let x=Math.round(L+(R-L)*0.3);x<=L+(R-L)*0.7;x++){
+    const full=sts.every(([a,b])=>{let n=0,t=0;for(let y=Math.ceil(a);y<=Math.floor(b);y++){t++;if(dark(x,y))n++;}return t>0&&n/t>=0.97;});
+    if(full&&(best<0||Math.abs(x-mid)<Math.abs(best-mid)))best=x;}
+  return best;
+}
+function crop(cv,y0,y1,x0,x1){x0=x0||0;x1=x1||cv.width;const c=document.createElement('canvas');c.width=x1-x0;c.height=y1-y0;
+  const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(cv,x0,y0,x1-x0,y1-y0,0,0,x1-x0,y1-y0);
   return new Promise(r=>c.toBlob(b=>{c.width=c.height=0;r(b);},'image/png'));}
 
 const MAXP=12;
@@ -72,19 +84,23 @@ async function pdfToStrips(buf,onPage,alive){
   const pj=await getPdfjs(),doc=await pj.getDocument({data:new Uint8Array(buf)}).promise,out=[];
   try{const N=Math.min(doc.numPages,MAXP);
     for(let p=1;p<=N;p++){if(alive&&!alive())return null;onPage&&onPage(p,N);
-      const pg=await doc.getPage(p),v1=pg.getViewport({scale:1}),sc=1800/v1.width,vp=pg.getViewport({scale:sc});
+      const pg=await doc.getPage(p),v1=pg.getViewport({scale:1}),sc=2600/v1.width,vp=pg.getViewport({scale:sc});
       let cv=document.createElement('canvas');cv.width=Math.round(vp.width);cv.height=Math.round(vp.height);
       const cx=cv.getContext('2d');cx.fillStyle='#fff';cx.fillRect(0,0,cv.width,cv.height);
       await pg.render({canvasContext:cx,viewport:vp}).promise;pg.cleanup();
       const r=deskew(cv);if(r!==cv){cv.width=cv.height=0;cv=r;}
-      for(const s of findSystems(cv))out.push({page:p,staves:s.staves,blob:await crop(cv,s.y0,s.y1)});
+      for(const s of findSystems(cv)){
+        // a long system is read in two halves (each twice as large for Claude), cut at the bar line nearest the middle
+        const bx=s.sts?barNearMid(cv,s.sts):-1;
+        if(bx>0){out.push({page:p,staves:s.staves,half:1,blob:await crop(cv,s.y0,s.y1,0,bx+6)});out.push({page:p,staves:s.staves,half:2,blob:await crop(cv,s.y0,s.y1,bx-6,cv.width)});}
+        else out.push({page:p,staves:s.staves,blob:await crop(cv,s.y0,s.y1)});}
       cv.width=cv.height=0;}
     return {strips:out,pages:doc.numPages};
   }finally{try{await doc.destroy();}catch(e){}}
 }
 
 // ---- ask Claude ----
-const PROMPT=(ctx,staves)=>`You read piano sheet music. The ${staves.length} image(s) are consecutive systems (lines) of one score, in reading order${ctx.first?', starting at the beginning of the piece':''}. Staves per image (detected, may be off): ${staves.map((n,i)=>'image '+(i+1)+': '+(n||'?')).join(', ')}.
+const PROMPT=(ctx,staves)=>`You read piano sheet music. The ${staves.length} image(s) are consecutive systems (lines) of one score, in reading order${ctx.first?', starting at the beginning of the piece':''}. Staves per image (detected, may be off): ${staves.map((n,i)=>'image '+(i+1)+': '+(n.staves||'?')+(n.half===1?', LEFT half of a system':n.half===2?', RIGHT half of the same system (continues the previous image: same clefs, key and time; it may show no clef)':'')).join(', ')}.
 In a 2-staff piano system the TOP staff is the RIGHT hand ("R") and the BOTTOM staff is the LEFT hand ("L"). In a 3-staff system the top staff is a vocal line: skip it and use the two piano staves below. A single staff is one melody line: use "R" (treble clef) or "L" (bass clef).
 ${ctx.first?'':`Context from the systems before these: key ${ctx.key}, time ${ctx.time}, tempo ${ctx.bpm} quarter notes per minute, ${ctx.count} measures so far. If the first measure here continues a tie from the previous system, do NOT repeat the tied note.`}
 Transcribe EVERY note of every measure.
@@ -145,7 +161,7 @@ function toSong(ms,bpm0,time0){
   notes.sort((a,b)=>a.start-b.start||a.midi-b.midi);
   return {notes,duration:notes.reduce((m,n)=>Math.max(m,n.start+n.dur),0)};
 }
-window.__pdfToSong=toSong;window.__findSystems=findSystems;window.__deskew=deskew;window.__pdfPrompt=PROMPT;
+window.__pdfToSong=toSong;window.__findSystems=findSystems;window.__deskew=deskew;window.__pdfToStrips=pdfToStrips;window.__pdfPrompt=PROMPT;
 
 async function readPdf(f){
   $('herr').textContent='';
@@ -166,12 +182,14 @@ async function readPdf(f){
   if(my!==loadSeq)return;
   if(!strips.length){fail('לא מצאתי תווים ב־PDF');return;}
   const per=Math.max(1,Math.min(6,lim.images.maxCount||4)),ms=[];let ctx={first:true,key:'C',time:'4/4',bpm:0,count:0},bpm0=0,time0='',curTime='4/4',curBpm=0;
-  for(let i=0;i<strips.length;i+=per){
-    const part=strips.slice(i,i+per),from=i+1,to=i+part.length;
-    const lbl='קורא תווים · שורות '+from+(to>from?'–'+to:'')+' מתוך '+strips.length;busy(lbl+'…');
+  const nSys=strips.filter(x=>x.half!==2).length;let sysDone=0;
+  for(let i=0,n;i<strips.length;i+=n){
+    n=Math.min(per,strips.length-i);if(n>1&&strips[i+n-1].half===1)n--;   // keep both halves of a line in one call
+    const part=strips.slice(i,i+n),k=part.filter(x=>x.half!==2).length,from=sysDone+1,to=sysDone+k;sysDone+=k;
+    const lbl='קורא תווים · שורות '+from+(to>from?'–'+to:'')+' מתוך '+nSys;busy(lbl+'…');
     const ctl=new AbortController(),watch=setInterval(()=>{if(my!==loadSeq)ctl.abort();},300);
     let r;
-    try{r=await sample.json(PROMPT(ctx,part.map(s=>s.staves)),{images:part.map(s=>s.blob),modelTier:'complex',signal:ctl.signal,
+    try{r=await sample.json(PROMPT(ctx,part),{images:part.map(s=>s.blob),modelTier:'complex',signal:ctl.signal,
         onText:({text})=>{if(my===loadSeq)busy(lbl+' · '+((text.match(/"n"\s*:/g)||[]).length)+' תיבות');}});}
     catch(e){clearInterval(watch);if(my!==loadSeq)return;fail('קריאת התווים נכשלה: '+(ERR[e&&e.code]||e&&e.message||'שגיאה'));return;}
     clearInterval(watch);if(my!==loadSeq)return;

@@ -28,8 +28,9 @@ with sync_playwright() as p:
             if pg.evaluate("!!song&&song.notes&&song.notes.length>0&&!$('result').hidden"):break
             pg.wait_for_timeout(500)
         calls=pg.evaluate("window.__calls")
-        ok(f'[{name}] page cut into 2 systems',calls and calls[0]['imgs']==2,calls and [x['imgs'] for x in calls])
-        ok(f'[{name}] strips are wide + sharp',calls and all(w>=1500 and 150<h<900 for w,h in calls[0]['sizes']),calls and calls[0]['sizes'])
+        ok(f'[{name}] page cut into lines, long line in 2 halves (3 images)',calls and calls[0]['imgs']==3,calls and [x['imgs'] for x in calls])
+        ok(f'[{name}] prompt tells Claude about halves','RIGHT half of the same system' in calls[0]['input'])
+        ok(f'[{name}] images large + sharp',calls and all(w>=1000 and 300<h<900 and w*h<=1.6e6 for w,h in calls[0]['sizes']),calls and calls[0]['sizes'])
         ok(f'[{name}] uses strongest model',calls and calls[0]['tier']=='complex')
         ok(f'[{name}] prompt says top=R bottom=L',calls and 'TOP staff is the RIGHT hand' in calls[0]['input'])
         n=pg.evaluate("song?song.notes.length:0");ok(f'[{name}] repeat played twice (38+11=49 notes)',n==49,n)
