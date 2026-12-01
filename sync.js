@@ -198,7 +198,9 @@ function fixNotes(W,Hd,Raw,ps){
     if(RR.some(h=>oct(h,w)&&near(h,w))){keep.push(w);octOnly.push(w);continue;}           // heard only an octave away: keep, ❓
     // the transcriber may miss a quiet note: trust the spectrum, unless the note sits on an overtone of a lower written note (then the spectrum can't tell)
     const onOvertone=W.some(o=>o!==w0&&OVER.includes(w.midi-o.midi)&&o.start<=w.start+0.05&&o.start+o.dur>=w.start);
-    if(ps&&!onOvertone&&!notHeard(w,ps,written)){keep.push(w);continue;}
+    // …but if the transcriber did hear the other notes struck with it, it heard that chord: this one is really not there
+    const heardWith=W.some(o=>o!==w0&&Math.abs(o.start-w.start)<0.06&&RR.some(h=>(same(h,o)||oct(h,o))&&near(h,o)));
+    if(ps&&!onOvertone&&!heardWith&&!notHeard(w,ps,written)){keep.push(w);continue;}
     removed.push(w);}
   const handFor=h=>{const ctx=keep.filter(k=>Math.abs(k.start-h.start)<2),Rr=ctx.filter(k=>k.hand!=='L'),L=ctx.filter(k=>k.hand==='L');
     if(Rr.length&&L.length){const split=(Math.min(...Rr.map(k=>k.midi))+Math.max(...L.map(k=>k.midi)))/2;return h.midi<split?'L':'R';}
