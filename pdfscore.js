@@ -186,7 +186,11 @@ async function readPdf(f){
   }
   const sg=toSong(ms,bpm0||ctx.bpm,time0||ctx.time);
   if(!sg.notes.length){fail('לא זוהו תווים ב־PDF');return;}
-  try{const packed=packSong(sg,name),s2=unpackSong(packed);const id=await libSave(packed,null,{});if(my!==loadSeq)return;
+  try{const packed=packSong(sg,name),s2=unpackSong(packed);// the same piece played without its repeats (many recordings skip them): kept so a recording can be matched to either
+    const hasRep=ms.some(m=>m.rs||m.re||m.e!=null||m.dc||m.ds);let extra={};
+    if(hasRep){const E=m=>m.e==null?[]:[].concat(m.e).map(Number);const plain=ms.filter(m=>{const e=E(m);return !(e.length&&!e.includes(Math.max(...ms.map(x=>Math.max(0,...E(x))))));})
+      .map(m=>Object.assign({},m,{rs:false,re:false,e:null,dc:false,ds:false}));extra={alt:packSong(toSong(plain,bpm0||ctx.bpm,time0||ctx.time),name).notes};}
+    const id=await libSave(packed,null,extra);if(my!==loadSeq)return;
     $('busy').hidden=true;load(s2,withSaved(s2,id)||name,id);
     $('rtitle').textContent='זוהו '+sg.notes.length+' תווים ב־'+ms.length+' תיבות';
     $('rtxt').textContent='יד ימין = מפתח עליון, יד שמאל = מפתח תחתון. כדאי להאזין ולבדוק מול התווים.'+(pages>MAXP?' נקראו '+MAXP+' עמודים ראשונים מתוך '+pages+'.':'');
