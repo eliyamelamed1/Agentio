@@ -159,6 +159,7 @@ if (verb === 'task') {
   state.current = rest[0]; done('Current task: ' + rest[0]);
 }
 if (verb === 'red') {
+  if (!isCode()) fail('a research task has no red test: it has no code step. Do the work, then STATE next.');
   const task = L.currentTask(state);
   if (!task) fail('no current task.');
   if (!['tests', 'build'].includes(state.phase)) fail('red is recorded in the tests and build phases only.');

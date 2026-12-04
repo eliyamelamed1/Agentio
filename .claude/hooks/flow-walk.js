@@ -79,10 +79,10 @@ function dirFlags(words) {
 }
 
 const base = (w) => String(w || '').replace(/^.*[\\/]/, '');
-/** Is this script the kit's installer? The path as written, or with .js added (node runs "install" as install.js), next to flow/hooks/. */
+/** Is this script the kit's installer? The path as written, or with .js added (node runs "install" as install.js), next to workflow/hooks/. */
 function kitInstaller(word, cwd, R) {
   const p = R.dir(word, cwd); if (!p) return true; // unreadable path to something named install*: assume the worst
-  return [p, p + '.js'].some((f) => { try { return fs.statSync(f).isFile() && fs.existsSync(path.dirname(f) + '/flow/hooks/agentio-user-hooks.js'); } catch (e) { return false; } });
+  return [p, p + '.js'].some((f) => { try { return fs.statSync(f).isFile() && fs.existsSync(path.dirname(f) + '/workflow/hooks/agentio-user-hooks.js'); } catch (e) { return false; } });
 }
 /** A run of the installer that rewrites hooks or settings. Two rules, so a copy or a new name does not slip by:
  *  the kit's own install.js (with or without .js) with any mode but the read-only ones, and any script named install* given

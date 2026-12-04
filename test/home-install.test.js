@@ -24,7 +24,7 @@ function snapshot(dir, rel, acc) {
 function kitCopy() {
   const k = tmp('agentiokit-');
   for (const f of ['install.js', 'agentio.config.example.json']) fs.copyFileSync(path.join(ROOT, f), path.join(k, f));
-  fs.cpSync(path.join(ROOT, 'flow'), path.join(k, 'flow'), { recursive: true });
+  fs.cpSync(path.join(ROOT, 'workflow'), path.join(k, 'workflow'), { recursive: true });
   return k;
 }
 
@@ -54,12 +54,12 @@ test('--home with no folder installs into the kit\'s own root; --check passes, t
   r = w.runAt(k + '/install.js', '--home', '--check'); assert.equal(r.status, 0, r.stderr + r.stdout);
   fs.appendFileSync(k + '/.claude/skills/flow/LESSONS.md', '- a lesson written in place\n');
   assert.equal(w.runAt(k + '/install.js', '--home', '--check').status, 0, 'LESSONS.md is edited in place: exempt');
-  fs.appendFileSync(k + '/flow/hooks/flow-turn.js', '\n// changed\n');
+  fs.appendFileSync(k + '/workflow/hooks/flow-turn.js', '\n// changed\n');
   r = w.runAt(k + '/install.js', '--home', '--check'); assert.equal(r.status, 1);
   assert.match(r.stdout + r.stderr, /\.claude\/hooks\/flow-turn\.js/);
   assert.equal(w.runAt(k + '/install.js', '--home').status, 0);
   assert.equal(w.runAt(k + '/install.js', '--home', '--check').status, 0, 'reinstall fixes the drift');
-  fs.writeFileSync(k + '/flow/vendor/mattpocock/NEW.md', 'x'); fs.writeFileSync(k + '/.claude/skills/flow/extra.md', 'x');
+  fs.writeFileSync(k + '/workflow/vendor/mattpocock/NEW.md', 'x'); fs.writeFileSync(k + '/.claude/skills/flow/extra.md', 'x');
   r = w.runAt(k + '/install.js', '--home', '--check'); assert.equal(r.status, 1);
   assert.match(r.stdout + r.stderr, /vendor\/mattpocock\/NEW\.md/); assert.match(r.stdout + r.stderr, /skills\/flow\/extra\.md/);
 });

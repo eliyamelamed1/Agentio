@@ -2,14 +2,14 @@
  "title": "Agentio = /flow + the zbite kit",
  "spec": {
   "title": "One kit, six parts, for code, other tasks and artifacts",
-  "why": "Your working setup lives inside zbite, mixed with zbite facts: 50 skills, 22 roles, the factory, hooks and gates. Nobody else can use it, it fits only code in that repo, and nothing tells you if a change to it helped.",
+  "why": "50 skills, 22 roles, hooks and gates sit inside zbite, mixed with its facts. Nobody else can use them.",
   "today": [
-   "The kit is inside zbite's .claude/ and scripts/",
-   "/flow is a second, separate system",
-   "A change to a skill is never measured"
+   "Kit sits in zbite's .claude/ and scripts/",
+   "/flow is a second system",
+   "No change is measured"
   ],
   "todayEnd": "Locked in zbite, code only, unmeasured",
-  "how": "Split everything into six parts by the question each answers. Mark each item \"any task\" or \"code only\". zbite facts go into one config file per repo. An eval set scores every change to the kit, before and after.",
+  "how": "Split by the question each part answers. Tag each item \"any task\" or \"code only\". zbite facts move to one config file per repo.",
   "howPic": [
    {
     "t": "factory"
@@ -32,24 +32,24 @@
    }
   ],
   "after": [
-   "Agentio holds the whole kit, with no zbite facts",
-   "Works in a code repo, on a research task, and on an artifact like Life Dashboard",
-   "A kit change stays only if the eval score does not drop"
+   "Agentio holds the kit, with no zbite facts",
+   "Runs on code, research, and an artifact like Life Dashboard",
+   "A change stays only if the eval score holds"
   ],
   "afterEnd": "One measured kit that others can inherit",
   "proof": [
-   "Each part has tests; a scan fails the build if a zbite fact is left in Agentio",
-   "Install into an empty repo; one code task and one research task pass every gate",
-   "zbite's own checks and CI stay green after it switches"
+   "Each part has tests; a scan fails if a zbite fact is left in Agentio",
+   "An empty repo passes one code and one research task through every gate",
+   "zbite's own checks and CI stay green after the switch"
   ],
-  "check": "Open the guide page: 6 parts, every item listed with where it came from. Then install into a small repo and describe a task.",
+  "check": "Open the guide page: 6 parts, every item with its source. Install into a small repo, describe a task.",
   "watch": [
    "Big: 50 skills, 22 roles, about 50 scripts (7,500 lines) plus 9,300 lines of tests. Several sessions, not one.",
-   "The zbite switch (T10) changes your app repo and its CI. It stays a branch until you say yes; I can read zbite but not push to it.",
+   "T10 changes your app repo and its CI: 1 PR in zbite that waits for your yes. The other 9 PRs stack in Agentio and merge when tests pass and a review agent approves.",
    "More rules is not better: the context budget (T5) and the token score (T8) keep the kit from growing unchecked.",
    "Private material stays in zbite: its rulebook, lessons, owner rules and review cases never go to the public repo."
   ],
-  "tail": "Decided: names factory, workflow, team, guides, guards, evals. 9 stacked PRs in Agentio, merged when tests pass and a review agent approves, plus 1 PR in zbite that waits for your yes. Not in this task: new factory features, a plugin package.",
+  "tail": "New factory features. A plugin package.",
   "tests": [
    "A zbite fact anywhere in Agentio outside a config file fails the build",
    "Install into an empty repo, then a code task passes every gate",
@@ -71,6 +71,18 @@
    "guide page",
    "chat pack",
    "zbite switch"
+  ],
+  "short": {
+   "problem": "Your kit is locked inside zbite, fits only code, and nothing measures a change to it.",
+   "fix": "Six parts in Agentio, one config per project, and evals that score every change.",
+   "first": "T1: clone the repo and it works; projects live in projects/."
+  },
+  "canBreak": [
+   "zbite's CI and pre-push hook call scripts that move → T10 runs zbite's CI on a branch first",
+   "A reworded skill changes agent behaviour → T8 scores the kit before and after",
+   "Merged hooks run a rule twice or drop one → flow and zbite hook tests must pass, same meaning",
+   "A private zbite fact leaks into the public repo → the fact scan in T3 fails the build and names the line",
+   "The installed .claude/ copy drifts from the sources → install.js --home --check fails the tests"
   ]
  },
  "tasks": [
@@ -79,16 +91,16 @@
    "map": "Installer",
    "size": "M",
    "needs": [],
-   "title": "Installer: kit into any repo, the cloud, or a chat",
+   "title": "Installer + home repo: clone and it works; projects live in projects/",
    "why": "/flow installs into ~/.claude, so teammates and cloud sessions do not get it. There is no place for a repo's own values, and no pack for app chats like Life Dashboard.",
    "today": [
     "install.js writes to ~/.claude",
     "No config file per repo, no pack for app chats"
    ],
    "todayEnd": "Per machine only",
-   "how": "Create the six folders. install.js gets three targets: a repo's .claude/, the cloud setup script, and a chat pack (skill + project rules file). One agentio.config.json holds commands, paths, branches, language.",
+   "how": "Create the six folders. install.js: a home repo (clone it, projects live in projects/), a repo's .claude/, the cloud setup script, a chat pack. One agentio.config.json holds commands, paths, branches, language.",
    "after": [
-    "node install.js <repo> → kit in <repo>/.claude/",
+    "node install.js --home: clone and it works",
     "Chat pack: one skill + one rules file per project",
     "Re-run updates in place, keeps the config"
    ],
@@ -122,7 +134,7 @@
     "Chat pack builds a .skill file that holds the project rules template",
     "Install removes the old ~/.claude flow hooks, so nothing fires twice"
    ],
-   "does": "Create the six folders and one installer for a repo, the cloud, and app chats.",
+   "does": "Create the six folders and one installer: a home repo you clone, a repo, the cloud, app chats.",
    "covers": [
     "installer",
     "chat pack"
@@ -136,14 +148,14 @@
     "T1"
    ],
    "model": "Sonnet · high",
-   "title": "workflow: one engine for the phases of a task",
+   "title": "workflow: one engine for every task",
    "why": "zbite's feature-flow and /flow do the same job in two ways: clarify, red test first, build, verify. Two engines drift apart.",
    "today": [
     "/flow: 9 phases with hooks",
     "feature-flow: 139 lines, no hooks"
    ],
    "todayEnd": "Two engines",
-   "how": "Move /flow into workflow/ as the one engine. Fold in what feature-flow has and /flow lacks: a plan must say what else the change can break, and the care-for-the-codebase rules. Use the plan page format you picked.",
+   "how": "Move /flow into workflow/ as the one engine. Fold in what feature-flow has and /flow lacks: the plan says what else the change can break, plus the care-for-the-codebase rules. Plan pages use the short format you picked.",
    "after": [
     "One engine: workflow/",
     "feature-flow is gone; its extra rules live in workflow",
@@ -157,17 +169,18 @@
    ],
    "check": "",
    "watch": [
-    "Your 3 stops stay: questions, plan, explain. The command stays /flow."
+    "Your 3 stops stay: questions, plan, explain. The command stays /flow.",
+    "Research tasks now stop for a plan too, so they need a plan page before the work starts."
    ],
    "files": [
     "workflow/**",
     "test/workflow/**"
    ],
    "tests": [
-    "A plan with no note on what else can break is refused",
-    "All 98 existing tests pass from workflow/",
-    "The plan page is built in the short format: rows, 3 lines, a stop line",
-    "A research task runs questions → work → review → explain with no code step"
+    "A plan with no note on what else can break is refused (feature, bug, refactor); research may leave it out",
+    "All existing tests pass from workflow/, and install copies from workflow/",
+    "The plan page is built in the short format: In short, the open spec, ticket rows, a stop line, Depth folded",
+    "A research task runs questions → plan → work → review → explain with no code step"
    ],
    "does": "Move /flow into workflow/ as the one engine; fold in feature-flow's extra rules.",
    "covers": [
@@ -228,7 +241,7 @@
    "needs": [
     "T1"
    ],
-   "title": "team: move 22 roles, block reviewing your own work",
+   "title": "team: 22 roles, no reviewing your own work",
    "why": "\"The writer does not review their own work\" is only text, spread over flow, the factory and role files. Nothing enforces it. Model choice sits in one skill full of zbite examples.",
    "today": [
     "22 roles, 21 with zbite facts",
@@ -278,7 +291,7 @@
     "T2",
     "T4"
    ],
-   "title": "guards: merge both hook systems, cap text per turn",
+   "title": "guards: one hook system, capped text per turn",
    "why": "zbite's hooks and the workflow hooks listen to the same events, so together they would run twice and disagree. And every rule, skill and hook message adds text to each turn; nothing measures how much.",
    "today": [
     "zbite: 10 hook files, 1,385 lines, plus the pre-push gate",
@@ -384,7 +397,7 @@
    "needs": [
     "T1"
    ],
-   "title": "vendor: copy others' skills only where licensed",
+   "title": "vendor: others' skills, only where licensed",
    "why": "18 skills in zbite were written by others, and some were edited there. A public repo may copy only what the license allows.",
    "today": [
     "Copied into zbite, some edited, source noted for few"
@@ -483,7 +496,7 @@
     "T7",
     "T8"
    ],
-   "title": "Guide page: lists everything in the kit",
+   "title": "Guide page: everything in the kit",
    "why": "With 6 parts and a few hundred files, nobody (you included) can see what exists, what it is for, and when it applies.",
    "today": [
     "The /flow guide covers flow only"
@@ -531,7 +544,7 @@
     "T7",
     "T8"
    ],
-   "title": "zbite: delete its kit copy, install from Agentio",
+   "title": "zbite: swap its kit copy for Agentio's",
    "why": "Until zbite uses Agentio, there are two copies and every fix is made twice.",
    "today": [
     "zbite holds the original kit",

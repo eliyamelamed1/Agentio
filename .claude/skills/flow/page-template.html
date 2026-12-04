@@ -163,6 +163,7 @@ pre{margin:0;background:var(--bg);border:1px solid var(--line);border-radius:8px
 var SEM_L={'--gate':'#a8400a','--gate-bg':'#fdeee2','--ok':'#1f7a4d','--ok-bg':'#e4f3ea','--no':'#a3262a','--no-bg':'#fbe9e9'};
 var SEM_D={'--gate':'#f2a063','--gate-bg':'#3a2617','--ok':'#63c796','--ok-bg':'#17301f','--no':'#f08a8d','--no-bg':'#3a1c1e'};
 var THEMES=[
+ {k:'paper',n:'Paper',l:['#ffffff','#f5f5f3','#1c1c1c','#666666','#dddddd','#2f5a5c','#2f5a5c'],d:['#151515','#1e1e1e','#e8e8e8','#a0a0a0','#383838','#9fcacb','#9fcacb']}, // the plan page's look, so the three pages share one
  {k:'graphite',n:'Graphite',l:['#f0f0ef','#fcfcfb','#1c1c1c','#5c5c5a','#dadad7','#1c1c1c','#1c1c1c'],d:['#131313','#1d1d1d','#ececec','#a0a09c','#333333','#ececec','#ececec']},
  {k:'stone',n:'Stone',l:['#f1ede6','#fdfbf7','#2a2420','#685d53','#dfd7ca','#4f463d','#4f463d'],d:['#1a1714','#24201c','#efe8df','#ab9f92','#3a332c','#d6cbbd','#d6cbbd']},
  {k:'plum',n:'Plum',l:['#f1eef4','#fcfbfd','#221a2b','#63586e','#dcd5e3','#6b2f8f','#6b2f8f'],d:['#15111a','#1f1a26','#ece6f2','#a69bb3','#352d40','#c79be8','#c79be8']},
@@ -172,7 +173,7 @@ var THEMES=[
 var A={},QZ={};
 var KEYS=['--bg','--card','--ink','--muted','--line','--accent','--accent-ink'];
 var STAGES=FLOW.filter(function(f){return f[0]}).map(function(f){return f[0]});
-var S={t:'pine',st:STAGES[0],cur:{plan:PLAN.length?PLAN[0].id:'',x:X.length?X[0].id:''}};
+var S={t:'paper',st:STAGES[0],cur:{x:X.length?X[0].id:''}};
 try{var sv=JSON.parse(localStorage.getItem(KEY)||'{}');if(sv.st&&STAGES.indexOf(sv.st)>=0)S.st=sv.st;if(sv.cur)S.cur=sv.cur;if(sv.A)A=sv.A}catch(e){}
 function save(){try{localStorage.setItem(KEY,JSON.stringify({st:S.st,cur:S.cur,A:A}))}catch(e){}}
 function isDark(){var a=document.documentElement.getAttribute('data-theme');if(a==='dark')return true;if(a==='light')return false;return window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches}
@@ -182,8 +183,8 @@ new MutationObserver(applyTheme).observe(document.documentElement,{attributes:tr
 function h(t){return String(t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;')}
 function ul(c,a){return '<ul class="'+c+'">'+a.map(function(x){return '<li>'+h(x)+'</li>'}).join('')+'</ul>'}
 function pan(cls,label,steps,end,pic){return '<div class="panel '+cls+'"><span class="lbl">'+label+'</span>'+steps.map(function(s,i){return '<div class="pstep"><i>'+(i+1)+'</i><span>'+h(s)+'</span></div>'}).join('')+'<div class="pend">'+(cls==='b'?'✕ ':'✓ ')+h(end)+'</div>'+(pic||'')+'</div>'}
-var LB={plan:['1 · What we solve','2 · Today','3 · What I suggest','4 · After','5 · Proof: how it will be verified','Watch out'],x:['1 · What we solved','2 · Before','3 · What changed','4 · Now','5 · Proof: what ran','Know before you approve']};
-function items(){return S.st==='x'?X:PLAN}
+var LB={x:['1 · What we solved','2 · Before','3 · What changed','4 · Now','5 · Proof: what ran','Know before you approve']};
+function items(){return S.st==='x'?X:[]}
 function cur(){var I=items(),id=S.cur[S.st];return I.filter(function(x){return x.id===id})[0]||I[0]}
 function qcur(q){return A[q.k]||q.o.filter(function(o){return o[3]})[0][0]}
 function proofHtml(it){return (it.test?'<p style="margin:0 0 4px"><span class="tname">'+h(it.test[0])+'</span>: when '+h(it.test[1])+', should '+h(it.test[2])+'.</p>':'')+(it.proof.length?ul('u-auto',it.proof):'')+(it.check?ul('u-chk',[it.check]):'<p class="muted">No hand check.</p>')}

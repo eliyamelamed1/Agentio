@@ -8,7 +8,8 @@
 const fs = require('fs');
 const path = require('path');
 
-const LIM = { title: 100, map: 24, why: 260, how: 240, step: 90, steps: 3, end: 80, proofs: 4, proof: 130, check: 190, watches: 4, watch: 190, codeLines: 6, tail: 240, tasks: 9, changes: 7, questions: 5, card: 320 };
+// tasks: the plan page lists tickets as plain rows now (it used to draw one block each on a one-screen map), so 10 to 12 stay readable.
+const LIM = { title: 100, map: 24, why: 260, how: 240, step: 90, steps: 3, end: 80, proofs: 4, proof: 130, check: 190, watches: 4, watch: 190, codeLines: 6, tail: 240, tasks: 12, changes: 7, questions: 5, card: 320, model: 40, does: 140, tests: 10, testLine: 180, short: 120, canBreak: 5, breakItem: 160 };
 const str = (v) => typeof v === 'string' && v.trim().length > 0;
 
 function checkItem(it, name, problems, opts) {
@@ -31,6 +32,11 @@ function checkItem(it, name, problems, opts) {
   if (it.tail !== undefined && String(it.tail).length > LIM.tail) bad('tail', 'is too long (limit ' + LIM.tail + ')');
   for (const p of ['todayPic', 'afterPic', 'howPic']) if (it[p] !== undefined && (!Array.isArray(it[p]) || it[p].length > 9 || it[p].some((c) => c !== '→' && !(c && str(c.t) && c.t.length <= 60)))) bad(p, 'must be up to 9 entries: {"t": "text", "warn": true} or "→"');
   if (opts.files && !(Array.isArray(it.files) && it.files.length && it.files.every(str))) bad('files', 'is missing: list the files this item touches');
+  else if (it.files !== undefined && !(Array.isArray(it.files) && it.files.every(str))) bad('files', 'must be a list of paths'); // research steps may have none
+  // Shown on the plan page only; optional so an older plan still builds.
+  if (it.model !== undefined && (!str(it.model) || it.model.length > LIM.model)) bad('model', 'is too long or empty (limit ' + LIM.model + ' characters), e.g. "Sonnet · high"');
+  if (it.does !== undefined && (!str(it.does) || it.does.length > LIM.does)) bad('does', 'is too long or empty (limit ' + LIM.does + ' characters)');
+  if (it.tests !== undefined) list('tests', LIM.tests, LIM.testLine, false);
   if (opts.mustCheck && !str(it.check)) bad('check', 'is missing: the summary needs one "check by hand" step for the user');
   if (opts.mustProof && !(it.proof || []).length) bad('proof', 'is missing: list what actually ran, with real numbers');
 }
@@ -47,8 +53,34 @@ function ids(list, what, problems) {
     seen.add(id);
   });
 }
-function validate(kind, d) {
+/** What else the change can break (spec.canBreak): 1 to 5 lines "what could break → how we will notice", or the single line "nothing: <reason>". */
+// "Nothing in X changes → test Y" is a normal item: only the colon form is the escape.
+const NOTHING = /^nothing:/i; const ARROW = /^\s*(\S[\s\S]*?)\s*(?:→|->)\s*(\S[\s\S]*)$/;
+function checkCanBreak(c, type, problems) {
+  if (c === undefined && type === 'research') return; // a research task changes no code: optional
+  const how = 'spec: canBreak ';
+  if (Array.isArray(c) && !c.length && type === 'research') return; // research: an empty list is the same as leaving it out
+  if (Array.isArray(c) && !c.length) return problems.push(how + 'is empty: say what else the change can break and how we will notice, 1 to ' + LIM.canBreak + ' lines "what could break → how we will notice", or one line "nothing: <reason>"');
+  if (!Array.isArray(c)) return problems.push(how + 'is missing: say what else the change can break and how we will notice, 1 to ' + LIM.canBreak + ' lines "what could break → how we will notice", or one line "nothing: <reason>"');
+  if (c.length > LIM.canBreak) problems.push(how + 'has ' + c.length + ' items, limit ' + LIM.canBreak + '. Keep the worst ones');
+  c.forEach((x, i) => {
+    if (!str(x)) return problems.push(how + 'item ' + (i + 1) + ' is empty or not text');
+    if (x.length > LIM.breakItem) return problems.push(how + 'item ' + (i + 1) + ' is too long (' + x.length + ' characters, limit ' + LIM.breakItem + ')');
+    if (NOTHING.test(x.trim())) {
+      if (!/^nothing:\s*\S/i.test(x.trim())) problems.push(how + 'item ' + (i + 1) + ': "nothing: <reason>" needs the reason after the colon');
+      else if (c.length > 1) problems.push(how + 'item ' + (i + 1) + ': "nothing: <reason>" must stand alone, not next to real items');
+    } else if (!ARROW.test(x)) problems.push(how + 'item ' + (i + 1) + (/^nothing\b/i.test(x.trim()) ? ': "nothing: <reason>" needs the colon and the reason' : ' must read "what could break → how we will notice" (needs the → and text on both sides)'));
+  });
+}
+function checkShort(sh, problems) {
+  if (sh === undefined) return;
+  if (!sh || typeof sh !== 'object') return problems.push('spec: short must be {"problem", "fix", "first"}');
+  for (const k of ['problem', 'fix', 'first']) { if (!str(sh[k])) problems.push('spec: short.' + k + ' is missing'); else if (sh[k].length > LIM.short) problems.push('spec: short.' + k + ' is too long (' + sh[k].length + ' characters, limit ' + LIM.short + ')'); }
+}
+/** opts.type decides what a plan needs: research is not code, so it needs no files per step and no can-break note. Else the plan's own "type", else feature (the strict one). */
+function validate(kind, d, opts) {
   const problems = [];
+  const type = (opts && opts.type) || (d && d.type) || 'feature';
   if (!d || typeof d !== 'object' || Array.isArray(d)) return [kind + '.json is not a JSON object'];
   if (!str(d.title)) problems.push('title is missing');
   if (kind === 'questions') {
@@ -67,7 +99,7 @@ function validate(kind, d) {
       if (o.filter((x) => x.default).length !== 1) problems.push(n + ': exactly one option must be the default (your recommendation)');
     });
   } else if (kind === 'plan') {
-    if (!d.spec) problems.push('spec is missing'); else checkItem(Object.assign({ id: 'spec', map: 'Full spec' }, d.spec), 'spec', problems, {});
+    if (!d.spec) problems.push('spec is missing'); else { checkItem(Object.assign({ id: 'spec', map: 'Full spec' }, d.spec), 'spec', problems, {}); checkCanBreak(d.spec.canBreak, type, problems); checkShort(d.spec.short, problems); }
     // Coverage: everything the spec promises must be built by a task, and every task must build something promised.
     const delivers = d.spec && d.spec.delivers;
     if (!Array.isArray(delivers) || !delivers.length || !delivers.every(str)) problems.push('spec: delivers is missing: list every thing this plan promises to deliver (each part, page, tool), one short name each');
@@ -84,7 +116,7 @@ function validate(kind, d) {
     else {
       if (d.tasks.length > LIM.tasks) problems.push('tasks: ' + d.tasks.length + ' tasks, limit ' + LIM.tasks + '. Split the work into two plans.');
       ids(d.tasks, 'task', problems);
-      d.tasks.forEach((t, i) => { if (!t || typeof t !== 'object') return problems.push('task ' + (i + 1) + ': is not an object'); checkItem(t, t.id || 'task ' + (i + 1), problems, { files: true }); if (t.needs !== undefined && !(Array.isArray(t.needs) && t.needs.every(str))) problems.push((t.id || 'task ' + (i + 1)) + ': needs must be a list of task ids'); });
+      d.tasks.forEach((t, i) => { if (!t || typeof t !== 'object') return problems.push('task ' + (i + 1) + ': is not an object'); checkItem(t, t.id || 'task ' + (i + 1), problems, { files: type !== 'research' }); if (t.needs !== undefined && !(Array.isArray(t.needs) && t.needs.every(str))) problems.push((t.id || 'task ' + (i + 1)) + ': needs must be a list of task ids'); });
     }
   } else if (kind === 'explain') {
     if (!d.summary) problems.push('summary is missing'); else checkItem(Object.assign({ id: 'sum', map: 'Summary' }, d.summary), 'summary', problems, { mustCheck: true, mustProof: true });
@@ -117,16 +149,12 @@ function pageItem(it, extra) {
 function hash(text) { let h = 0; for (const c of text) h = (h * 31 + c.charCodeAt(0)) | 0; return (h >>> 0).toString(36); }
 
 function render(kind, d) {
-  const v = { NOTE: '', FLOW: [], ANS: {}, H1: {}, QS: [], PLAN: [], X: [], KEY: 'flow-' + kind + '-' + hash(d.title) };
+  if (kind === 'plan') return require('./plan-page.js').renderPlan(d, { esc, chips }); // the short format has its own static template
+  const v = { NOTE: '', FLOW: [], ANS: {}, H1: {}, QS: [], X: [], KEY: 'flow-' + kind + '-' + hash(d.title) };
   if (kind === 'questions') {
     v.FLOW = [['q', '1', 'Questions']]; v.H1.q = 'Questions: ' + d.title;
     v.ANS.q = ['You answer: ' + d.questions.length + ' question' + (d.questions.length > 1 ? 's' : '') + '.', 'Pick, copy the line, paste it in the chat.'];
     v.QS = d.questions.map((q) => ({ k: q.key, s: q.label, q: q.question, o: q.options.map((o) => [o.id, o.title, o.why, o.default ? 1 : 0, bars(o.bars)]) }));
-  } else if (kind === 'plan') {
-    const n = d.tasks.length;
-    v.FLOW = [['plan', '2', 'Plan']]; v.H1.plan = 'Plan: ' + d.title;
-    v.ANS.plan = ['You answer: approve the spec and ' + n + ' task' + (n > 1 ? 's' : '') + '?', 'Reply /flow ok, or the item to change.'];
-    v.PLAN = [pageItem(Object.assign({}, d.spec, { id: 'spec', map: 'Full spec' }), { tag: 'SPEC', kind: 'Spec', meta: '1 min' })].concat(d.tasks.map((t, i) => pageItem(t, { tag: t.id + (t.size ? ' · ' + t.size : ''), kind: 'Task ' + (i + 1) + ' of ' + n, meta: ((t.needs || []).length ? 'needs ' + t.needs.join(', ') : 'starts first') + (t.size ? ' · size ' + t.size : '') })));
   } else {
     const n = d.changes.length;
     v.FLOW = [['x', '3', 'Explain']]; v.H1.x = 'Explain: ' + d.title;
@@ -138,7 +166,9 @@ function render(kind, d) {
   }
   const js = Object.keys(v).map((k) => 'var ' + k + '=' + JSON.stringify(v[k]).replace(/</g, '\\u003c').replace(/[\u2028\u2029]/g, ' ') + ';').join('\n');
   const tpl = fs.readFileSync(path.join(__dirname, 'page-template.html'), 'utf8');
-  return tpl.replace('/*FLOW_TITLE*/', () => esc(v.H1[v.FLOW[0][0]])).replace('/*FLOW_DATA*/', () => js);
+  // One pass: text put in by the first placeholder is never searched for the second, and a function keeps $& and $1 literal.
+  const fill = { FLOW_TITLE: esc(v.H1[v.FLOW[0][0]]), FLOW_DATA: js };
+  return tpl.replace(/\/\*(FLOW_TITLE|FLOW_DATA)\*\//g, (m, k) => fill[k]);
 }
 
 /** Same fingerprint as planHash in the hooks: the approval only counts for the plan this page shows. */
@@ -157,7 +187,13 @@ if (require.main === module) {
   if (!['questions', 'plan', 'explain'].includes(kind)) { process.stderr.write('usage: node build-page.js <questions|plan|explain> [--dir <project>]\n'); process.exit(1); }
   const src = dir + '/.flow/' + kind + '.json';
   let data; try { data = JSON.parse(fs.readFileSync(src, 'utf8')); } catch (e) { process.stderr.write('Cannot read ' + src + ': ' + e.message + '\n'); process.exit(1); }
-  const problems = validate(kind, data);
+  // The flow's own state (written by the hooks) is the truth about the task type: a plan cannot pick a lighter type for itself.
+  // plan.type is used only when there is no flow state (stand-alone use, tests, chat).
+  let stateType; try { const t = JSON.parse(fs.readFileSync(dir + '/.flow/state.json', 'utf8')).type; if (str(t)) stateType = t; } catch (e) { /* no flow state */ }
+  const planType = data && typeof data === 'object' ? data.type : undefined;
+  if (stateType && planType !== undefined && planType !== stateType) { process.stderr.write('[build-page] ' + kind + ' page NOT built. plan.json says type "' + planType + '" but the open flow is "' + stateType + '". Remove "type" from plan.json or make it match; the flow decides what the plan needs.\n'); process.exit(1); }
+  const type = stateType || planType;
+  const problems = validate(kind, data, { type });
   if (problems.length) { process.stderr.write('[build-page] ' + kind + ' page NOT built. Fix these, then run again:\n- ' + problems.join('\n- ') + '\n'); process.exit(1); }
   let html = render(kind, data);
   if (kind === 'plan') html = html.replace('<head>', () => '<head>\n<meta name="flow-plan" content="' + planHash(dir + '/.flow') + '">');

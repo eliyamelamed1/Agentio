@@ -7,14 +7,14 @@
 const fs = require('fs'); const path = require('path'); const crypto = require('crypto'); const os = require('os');
 const L = require('./flow-lib'); const U = require('./agentio-user-hooks');
 
-const KIT = path.resolve(__dirname, '..'); // .claude/ in an install, flow/ in the sources: hooks/ and skills/flow/ sit under both
+const KIT = path.resolve(__dirname, '..'); // .claude/ in an install, workflow/ in the sources: hooks/ and skills/flow/ sit under both
 const sha = (x) => crypto.createHash('sha1').update(x).digest('hex').slice(0, 16);
 const label = (abs) => L.norm(path.relative(KIT, abs));
 
-/** The kit's files: every hook script, the page builder and its template. */
+/** The kit's files: every hook script, the page builders and their templates. */
 function kitFiles() {
   let hooks = []; try { hooks = fs.readdirSync(__dirname).filter((f) => f.endsWith('.js')).sort(); } catch (e) { /* none */ }
-  return hooks.map((f) => path.join(__dirname, f)).concat(['build-page.js', 'page-template.html'].map((f) => path.join(KIT, 'skills', 'flow', f)));
+  return hooks.map((f) => path.join(__dirname, f)).concat(['build-page.js', 'plan-page.js', 'page-template.html', 'plan-template.html'].map((f) => path.join(KIT, 'skills', 'flow', f)));
 }
 // Hashes are cached by mtime and size, out of the repo, so a prompt costs about ten stat calls.
 const cacheFile = () => L.stateHome() + '/kit-cache.json';

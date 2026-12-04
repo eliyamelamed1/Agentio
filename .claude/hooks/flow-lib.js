@@ -9,7 +9,7 @@ const TYPES = {
   feature: ['questions', 'plan', 'tests', 'build', 'verify', 'simplify', 'review', 'retro', 'explain'],
   bug: ['reproduce', 'tests', 'build', 'verify', 'review', 'retro', 'explain'],
   refactor: ['plan', 'tests', 'build', 'verify', 'review', 'retro', 'explain'],
-  research: ['questions', 'work', 'review', 'retro', 'explain'],
+  research: ['questions', 'plan', 'work', 'review', 'retro', 'explain'], // a plan stop like any task, and no red test or build
 };
 const LABEL = { questions: 'Questions', reproduce: 'Reproduce', plan: 'Plan', tests: 'Tests first', build: 'Build', work: 'Work', verify: 'Verify', simplify: 'Simplify', review: 'Review', retro: 'Retro', explain: 'Explain' };
 // Phases where the hook runs tests + typecheck + lint before the agent may stop.

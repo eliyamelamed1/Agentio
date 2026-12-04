@@ -2,4 +2,23 @@
 
 Question it answers: which phases does one task pass, in what order?
 
-Filled by a later ticket (ticket T2). Nothing here yet.
+One engine, the `/flow` command. You stop three times (questions, plan, explain); hooks make sure no phase is skipped.
+
+| Task type | Phases |
+|---|---|
+| `feature` | questions → plan → tests → build → verify → simplify → review → retro → explain |
+| `bug` | reproduce → tests → build → verify → review → retro → explain |
+| `refactor` | plan → tests → build → verify → review → retro → explain |
+| `research` | questions → plan → work → review → retro → explain (no red test, no build) |
+
+A plan names what else the change can break and how we will notice (`spec.canBreak`); the page builder refuses a feature, bug or refactor plan without it. A plan and a result are reviewed by an agent that did not write them.
+
+| Where | What |
+|---|---|
+| `hooks/` | The three hooks (turn, guard, proof), `flow-state.js` (phase changes) and their helpers |
+| `skills/flow/` | The skill: `SKILL.md` (the phases), `pages.md`, `review.md`, `retro.md`, the page builders and their tests |
+| `skills/flow-chat/` | The same flow for Claude app chats (no hooks there) |
+| `vendor/` | Method skills reused from others, with their licenses |
+| `INSTALL.md` | Install, commands, protection, limits |
+
+Installed into a target these become `.claude/hooks/flow-*.js` and `.claude/skills/flow/`. Engine tests sit beside their code (`hooks/test/`, `skills/flow/test/`); tests for the move and the plan page are in `test/workflow/`; `node run-tests.js` at the repo root runs all of them.

@@ -1,0 +1,152 @@
+'use strict';
+// The result check ("camera") behind flow-guard. The guard blocks what it can read BEFORE a command runs; this module catches,
+// AFTER the fact, any change to a sealed file, whichever command made it (git revert, npx prettier --write ., a script ...).
+// A seal is a fingerprint (sha256 per file, with size and mtime as a cache) kept in the out-of-repo state, never in the repo:
+//   tests  each locked test file, sealed when its red is recorded (STATE red). A deleted file counts as changed.
+//   tree   the whole project while no project file may change (questions, plan, reproduce), sealed at phase entry.
+//          Tracked + untracked files that git does not ignore; .flow/, the skill's .md text and, in a home, projects/ are left out.
+//   plan   plan.json + tasks.json after the user approved them (state.approvedPlan, from flow-lib planHash).
+// Checked by flow-turn (every prompt), flow-proof (every stop) and the flow-state commands that move on or record red/verify.
+// Dependency lockfiles are left out of the tree seal: a plain install writes them. A seal record that is missing counts as broken.
+// A broken seal heals by itself when the file is back to its sealed bytes; else only the user's own "seal ok" re-seals.
+// Known limit: a file is hashed again only when its size or mtime changed, so an edit that keeps both (touch -r, same length)
+// is not seen. Commands that do this on purpose are rare; the guard still blocks the obvious ones before they run.
+const fs = require('fs'); const cp = require('child_process'); const crypto = require('crypto');
+const L = require('./flow-lib'); const M = require('./flow-match');
+
+const TREE_PHASES = ['questions', 'plan', 'reproduce'];
+const SKIP = /^(\.flow|\.git|node_modules)(\/|$)/;
+const SKILL_TEXT = /^(\.claude|workflow)\/skills\/flow\/[^/]+\.md$/i; // the retro edits it in every phase
+const SCRATCH = /\.(log|txt|out)$/i; // a NEW one is the guard's allowed scratch output ("npm test > out.txt")
+const LOCKFILE = /(^|\/)(package-lock\.json|npm-shrinkwrap\.json|pnpm-lock\.yaml|yarn\.lock|bun\.lockb|bun\.lock)$/; // a plain install writes these, and the guard says it is fine
+const SHOWN = 3;
+const TEXT_PROBE = 8192; // a file with no NUL byte in its first 8k is text
+
+/** sha256 of the bytes. Text is hashed with \r\n read as \n, so git's autocrlf (LF in the repo, CRLF on disk) is not a change. */
+function sha(buf) {
+  const text = !buf.subarray(0, TEXT_PROBE).includes(0);
+  return crypto.createHash('sha256').update(text && buf.includes(13) ? Buffer.from(buf.toString('latin1').replace(/\r\n/g, '\n'), 'latin1') : buf).digest('hex');
+}
+const sealPath = (dir) => L.statePath(dir).replace(/\.json$/, '.seal.json');
+const read = (dir) => L.readJson(sealPath(dir), null) || {};
+function write(dir, seal) {
+  fs.mkdirSync(L.stateHome(), { recursive: true });
+  const f = sealPath(dir); const tmp = f + '.' + process.pid + '.tmp';
+  fs.writeFileSync(tmp, JSON.stringify(seal)); fs.renameSync(tmp, f);
+}
+const drop = (dir) => fs.rmSync(sealPath(dir), { force: true });
+const treePhase = (state) => TREE_PHASES.includes(state.phase);
+const isHome = (dir) => !!(L.readJson(dir + '/agentio.config.json', {}) || {}).home;
+
+/** One file now: { s, m, h } or null when it is gone. Hashes only when size or mtime moved since `old`. */
+function look(abs, old) {
+  let st; try { st = fs.statSync(abs); } catch (e) { return null; }
+  if (st.isDirectory()) return { s: -1, m: 0, h: 'dir' };
+  if (old && old.s === st.size && old.m === st.mtimeMs) return old;
+  return { s: st.size, m: st.mtimeMs, h: sha(fs.readFileSync(abs)) };
+}
+/** The project's files the tree seal covers, relative, forward slashes. Git lists them when the project is its own repo. */
+function treeFiles(dir) {
+  const home = isHome(dir); let files = null;
+  if (fs.existsSync(dir + '/.git')) {
+    const r = cp.spawnSync('git', ['ls-files', '-co', '--exclude-standard', '-z'], { cwd: dir, encoding: 'utf8', maxBuffer: 256 * 1024 * 1024 });
+    if (r.status === 0) files = r.stdout.split('\0').filter(Boolean);
+  }
+  if (!files) files = walk(dir, '', []);
+  // What the guard lets change in every phase is left out: build output, .env files, ignored files, the skill's text.
+  return files.filter((f) => !SKIP.test(f) && !SKILL_TEXT.test(f) && !LOCKFILE.test(f) && !(home && /^projects\//.test(f)) && !/(^|\/)LESSONS\.md$/.test(f) && !M.localOnly(dir, f));
+}
+/** Without git: every file, minus build output, local-only files and what the project's .gitignore ignores. */
+function walk(dir, rel, acc) {
+  let entries = []; try { entries = fs.readdirSync(rel ? dir + '/' + rel : dir, { withFileTypes: true }); } catch (e) { return acc; }
+  for (const e of entries) {
+    const r = rel ? rel + '/' + e.name : e.name;
+    if (SKIP.test(r) || M.localOnly(dir, r)) continue;
+    if (e.isDirectory()) walk(dir, r, acc); else acc.push(r);
+  }
+  return acc;
+}
+function fingerprint(dir, files, old) {
+  const out = {};
+  for (const f of files) { const x = look(dir + '/' + f, old && old[f]); if (x) out[f] = x; }
+  return out;
+}
+/** Locked test files of a task, as they exist now. */
+function testFilesOf(dir, task) {
+  const globs = task.tests || []; const plain = globs.filter((g) => !/[*?{[]/.test(g)).map((g) => L.norm(g).replace(/^\.\//, ''));
+  const found = plain.filter((g) => fs.existsSync(dir + '/' + g) && !fs.statSync(dir + '/' + g).isDirectory());
+  const rest = globs.length > plain.length || found.length < plain.length ? walk(dir, '', []).filter((r) => L.matchAny(globs, r)) : [];
+  return Array.from(new Set(found.concat(rest)));
+}
+
+/** Seal the tree now (phase entry). */
+function sealTree(dir, state) { const s = read(dir); s.tree = { phase: state.phase, files: fingerprint(dir, treeFiles(dir)) }; write(dir, s); }
+/** Seal a task's test files now (red recorded). */
+function sealTests(dir, task) { const s = read(dir); s.tests = s.tests || {}; s.tests[task.id] = fingerprint(dir, testFilesOf(dir, task)); write(dir, s); }
+/** After a phase change: a tree phase gets a seal if it has none (only when `create`: a hook that only checks never makes one,
+ *  or a deleted seal file would turn the seal off); any other phase drops it. */
+function sync(dir, state, create) {
+  if (!L.isOn(state)) return;
+  const s = read(dir);
+  if (treePhase(state) && !s.tree) { if (create) sealTree(dir, state); }
+  else if (!treePhase(state) && s.tree) { delete s.tree; write(dir, s); }
+}
+
+const SAME = (a, b) => (process.platform === 'win32' ? a.toLowerCase() === b.toLowerCase() : a === b);
+const planApproved = (state) => { const pi = state.phases.indexOf('plan'); return pi >= 0 && state.phases.indexOf(state.phase) > pi && !!(state.approvals && state.approvals.plan && state.approvedPlan); };
+/** What is broken now: a list of names (relative paths, ".flow/plan.json or tasks.json" or "seal record for ..."); the array's
+ *  `kinds` says per name: changed, deleted, new or missing. Empty = every seal holds. */
+function check(dir, state) {
+  const bad = []; Object.defineProperty(bad, 'kinds', { value: {}, enumerable: false });
+  if (!L.isOn(state)) return bad;
+  const s = read(dir); let dirty = false;
+  const add = (f, kind) => { if (!(f in bad.kinds)) { bad.push(f); bad.kinds[f] = kind; } };
+  const compare = (sealed) => {
+    for (const [f, old] of Object.entries(sealed)) {
+      const now = look(dir + '/' + f, old);
+      if (!now) add(f, 'deleted'); else if (now.h !== old.h) add(f, 'changed');
+      else if (now !== old) { sealed[f] = now; dirty = true; } // same bytes, new mtime: cache it so the next check is a stat only
+    }
+  };
+  if (treePhase(state)) {
+    if (!s.tree || !s.tree.files) add('seal record for the tree', 'missing');
+    else { compare(s.tree.files); for (const f of treeFiles(dir)) if (!s.tree.files[f] && !SCRATCH.test(f)) add(f, 'new'); }
+  }
+  for (const t of state.tasks || []) if (t.locked) { if (s.tests && s.tests[t.id]) compare(s.tests[t.id]); else add('seal record for the tests of ' + t.id, 'missing'); }
+  if (planApproved(state)) {
+    if (!s.plan) add('seal record for the plan', 'missing');
+    else if (L.planHash(dir) !== state.approvedPlan) add('.flow/plan.json or tasks.json', 'changed');
+  }
+  if (dirty) { try { write(dir, s); } catch (e) { /* the cache only saves time */ } }
+  return bad;
+}
+/** Files the tree seal reports as new (not there when it was taken). Only these may be deleted in a tree-sealed phase. */
+function newFiles(dir, state) {
+  if (!L.isOn(state) || !treePhase(state)) return [];
+  const s = read(dir); if (!s.tree || !s.tree.files) return [];
+  const old = Object.keys(s.tree.files);
+  return treeFiles(dir).filter((f) => !SCRATCH.test(f) && !old.some((o) => SAME(o, f)));
+}
+/** The plan was approved: its hash is recorded here too (a missing record is a broken seal). */
+function sealPlan(dir, state) { const s = read(dir); s.plan = { h: state.approvedPlan }; write(dir, s); }
+/** The user said "seal ok": every seal of this flow is taken again from the files as they are now. */
+function reseal(dir, state) {
+  const s = read(dir);
+  if (treePhase(state)) s.tree = { phase: state.phase, files: fingerprint(dir, treeFiles(dir)) };
+  for (const t of state.tasks || []) if (t.locked) { s.tests = s.tests || {}; s.tests[t.id] = fingerprint(dir, testFilesOf(dir, t)); }
+  if (state.approvals && state.approvals.plan && state.approvedPlan) { state.approvedPlan = L.planHash(dir); s.plan = { h: state.approvedPlan }; }
+  write(dir, s);
+}
+const list = (files) => files.slice(0, SHOWN).join(', ') + (files.length > SHOWN ? ' and ' + (files.length - SHOWN) + ' more' : '');
+/** The one loud line. The advice fits each case: a changed or deleted file is restored, a new one deleted, a missing record is the user's. */
+function loudLine(name, files) {
+  const kinds = files.kinds || {}; const of = (...k) => files.filter((f) => k.includes(kinds[f] || 'changed'));
+  const ch = of('changed', 'deleted'); const nw = of('new'); const ms = of('missing'); const parts = []; const advice = [];
+  if (ch.length) { parts.push(list(ch) + ' changed after it was locked'); advice.push('Restore it (git checkout/restore)'); }
+  if (nw.length) { parts.push(list(nw) + (nw.length > 1 ? ' are' : ' is') + ' new since it was locked'); advice.push('Delete ' + (nw.length > 1 ? 'them' : 'it') + ' (rm ' + nw.slice(0, SHOWN).join(' ') + ')'); }
+  if (ms.length) parts.push('seal record missing (' + ms.map((m) => m.replace(/^seal record for /, '')).join(', ') + ')');
+  const tail = advice.length ? advice.join(', ') + ' or the user must say "seal ok".' : 'Only the user can fix that: they must say "seal ok".';
+  return 'SEAL BROKEN in ' + name + ': ' + parts.join('; ') + '. ' + tail;
+}
+
+module.exports = { TREE_PHASES, sealPath, sealTree, sealTests, sealPlan, sync, check, newFiles, reseal, drop, loudLine, treeFiles };
