@@ -7,6 +7,8 @@
 const fs = require('fs'); const path = require('path'); const cp = require('child_process');
 
 const GUIDE_SCOPE = ['guides/**', '.claude/skills/**', 'README.md', 'AGENTS*.md', 'CLAUDE*.md', '*.md'];
+// The team roles came from a private team's role files: its rulebook numbers, card ids, gate names and host stay out of them.
+const ROLE_SCOPE = ['team/**', '.claude/agents/**'];
 const re = (...parts) => new RegExp(parts.join(''), 'i');
 const PATTERNS = [
   { name: 'private-app-name', re: re('zb', 'ite'), why: 'the name of the private app' },
@@ -23,7 +25,11 @@ const PATTERNS = [
   { name: 'private-test-db', re: re('\\bPG', 'lite\\b'), why: 'a test database of the private app' },
   // Stack choices and domain words are ordinary words elsewhere; inside a guide or a root doc they read as a rule of one app.
   { name: 'stack-choice', scope: GUIDE_SCOPE, re: re('\\b(ne', 'on|r', '2|hai', 'ku|fasti', 'fy|driz', 'zle)\\b'), why: 'a stack choice of the private app, prescribed in a guide or root doc' },
-  { name: 'private-domain', scope: ['guides/**', '.claude/skills/**'], re: re('\\b(reci', 'pes?|co', 'ok(s|ing|ed)?|ch', 'efs?|ingre', 'dients?)\\b'), why: 'the private app\'s domain words; use a neutral example' },
+  { name: 'private-domain', scope: ['guides/**', '.claude/skills/**'].concat(ROLE_SCOPE), re: re('\\b(reci', 'pes?|co', 'ok(s|ing|ed)?|ch', 'efs?|ingre', 'dients?)\\b'), why: 'the private app\'s domain words; use a neutral example' },
+  { name: 'private-rule-number', scope: ROLE_SCOPE, re: /\brules? \d+\b/i, why: 'a numbered rule of a private rulebook; say the rule itself' },
+  { name: 'private-card-id', scope: ROLE_SCOPE, re: /\bcards? \d{3,}\b/i, why: 'a card id of a private backlog' },
+  { name: 'private-gate-name', scope: ROLE_SCOPE, re: /\bGate [AB]\b/, why: 'a private gate name; say "the review gate" or "the user\'s approval"' },
+  { name: 'private-site', scope: ROLE_SCOPE, re: re('\\.onren', 'der\\.com'), why: 'the private app\'s test site; it belongs in urls.testSite' },
   { name: 'hebrew', re: /[\u0590-\u05FF]/, why: 'Hebrew letters (product copy of the private app)' },
 ];
 /** Not scanned: the license and copies of other people's skills. The public plan docs are listed one by one in the allowlist. */

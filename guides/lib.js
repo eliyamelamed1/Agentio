@@ -87,10 +87,11 @@ function render(text, config, opts) {
 }
 /** A guide file as a repo install writes it: the project's values filled in. */
 function repoCopy(text, config, known) { return render(text, config, { known }); }
-/** A guide file as a home install writes it: tokens kept, one header line after the frontmatter. Files with no frontmatter are untouched. */
-function homeCopy(text) {
+/** A guide file as a home install writes it: tokens kept, one header line after the frontmatter. Files with no frontmatter are untouched.
+ *  A role (team/roles) passes its own header line, worded for a role. */
+function homeCopy(text, header) {
   const p = parse(text);
-  return p.end ? text.slice(0, p.end) + HOME_HEADER + '\n\n' + p.body : text;
+  return p.end ? text.slice(0, p.end) + (header || HOME_HEADER) + '\n\n' + p.body : text;
 }
 
 const esc = (s) => s.replace(/\|/g, '\\|');

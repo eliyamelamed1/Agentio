@@ -26,6 +26,7 @@ function kitCopy() {
   for (const f of ['install.js', 'agentio.config.example.json']) fs.copyFileSync(path.join(ROOT, f), path.join(k, f));
   fs.cpSync(path.join(ROOT, 'workflow'), path.join(k, 'workflow'), { recursive: true });
   fs.cpSync(path.join(ROOT, 'guides'), path.join(k, 'guides'), { recursive: true }); // install.js loads guides/lib.js and installs the guides
+  for (const d of ['team', 'guards']) fs.cpSync(path.join(ROOT, d), path.join(k, d), { recursive: true }); // and the roles, the model table, the independence guard
   return k;
 }
 
@@ -77,7 +78,7 @@ test('--home --cloud: setup script at the home .claude/, the marker, no hooks in
   assert.equal(json(w.dir + '/agentio.config.json').home, true);
   assert.equal(fs.existsSync(w.dir + '/.claude/settings.json'), false);
 });
-test('--check without --home is refused', () => {
+test('--check on a repo with nothing installed fails (it lists the missing kit)', () => {
   const w = world(); assert.equal(w.run('--check', w.dir).status, 1);
 });
 

@@ -3,7 +3,7 @@
 // is caught on the next user prompt and the next stop: approval and proof are void until the user types "kit ok".
 const test = require('node:test'); const assert = require('node:assert');
 const path = require('path'); const os = require('os'); const cp = require('child_process');
-const { fs, L, state, page, TASKS } = require('./helper');
+const { fs, L, state, page, critic, TASKS } = require('./helper');
 const SRC = path.resolve(__dirname, '..');
 const U = require('../agentio-user-hooks');
 
@@ -13,6 +13,10 @@ function kitRepo() {
   fs.mkdirSync(d + '/.claude/hooks', { recursive: true }); fs.mkdirSync(d + '/.claude/skills/flow', { recursive: true });
   for (const f of fs.readdirSync(SRC)) if (f.endsWith('.js')) fs.copyFileSync(SRC + '/' + f, d + '/.claude/hooks/' + f);
   for (const f of ['build-page.js', 'page-template.html']) fs.copyFileSync(SRC + '/../skills/flow/' + f, d + '/.claude/skills/flow/' + f);
+  // install.js also puts the independence guard beside the hooks, the model table in .claude/team/ and the roles in .claude/agents/.
+  const KIT = path.resolve(SRC, '..', '..'); fs.copyFileSync(KIT + '/guards/independence.js', d + '/.claude/hooks/independence.js');
+  fs.mkdirSync(d + '/.claude/team'); for (const f of ['lib.js', 'models.json']) fs.copyFileSync(KIT + '/team/' + f, d + '/.claude/team/' + f);
+  fs.cpSync(KIT + '/team/roles', d + '/.claude/agents', { recursive: true });
   const s = {}; U.put(s, U.wanted('${CLAUDE_PROJECT_DIR}/.claude/hooks')); fs.writeFileSync(d + '/.claude/settings.json', JSON.stringify(s, null, 2));
   fs.writeFileSync(d + '/check.js', "process.exit(require('fs').existsSync('green') ? 0 : 1)");
   fs.writeFileSync(d + '/package.json', JSON.stringify({ name: 'k', scripts: { test: 'node check.js' } }));
@@ -31,7 +35,7 @@ function atPlan(d) {
   assert.equal(cli(d, 'start', 'feature', 'x').code, 0);
   fs.writeFileSync(d + '/.flow/tasks.json', JSON.stringify(TASKS));
   fs.writeFileSync(d + '/.flow/plan.json', JSON.stringify({ title: 'x', tasks: TASKS.map((t) => ({ id: t.id, files: t.files.concat(t.tests) })) }));
-  page(d); const s = state(d); s.phase = 'plan'; L.writeState(d, s);
+  page(d); critic(d); const s = state(d); s.phase = 'plan'; L.writeState(d, s);
 }
 const LOUD = /KIT CHANGED DURING A FLOW: (.*)\. Approval and proof are void until the user says `kit ok`\./;
 

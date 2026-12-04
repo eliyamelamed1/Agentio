@@ -37,6 +37,7 @@ test('install --home --check: this repo passes, and a changed source in workflow
   const kit = tmp('t2kit-'); fs.copyFileSync(path.join(ROOT, 'install.js'), kit + '/install.js'); fs.copyFileSync(path.join(ROOT, 'agentio.config.example.json'), kit + '/agentio.config.example.json');
   fs.cpSync(path.join(ROOT, 'workflow'), kit + '/workflow', { recursive: true });
   fs.cpSync(path.join(ROOT, 'guides'), kit + '/guides', { recursive: true }); // install.js loads guides/lib.js
+  for (const d of ['team', 'guards']) fs.cpSync(path.join(ROOT, d), kit + '/' + d, { recursive: true }); // and installs the roles and the independence guard
   assert.equal(w.run(kit + '/install.js', '--home', kit).status, 0);
   assert.equal(w.run(kit + '/install.js', '--home', '--check', kit).status, 0);
   fs.appendFileSync(kit + '/workflow/skills/flow/SKILL.md', '\nchanged\n');

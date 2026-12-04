@@ -14,7 +14,9 @@ const label = (abs) => L.norm(path.relative(KIT, abs));
 /** The kit's files: every hook script, the page builders and their templates. */
 function kitFiles() {
   let hooks = []; try { hooks = fs.readdirSync(__dirname).filter((f) => f.endsWith('.js')).sort(); } catch (e) { /* none */ }
-  return hooks.map((f) => path.join(__dirname, f)).concat(['build-page.js', 'plan-page.js', 'page-template.html', 'plan-template.html'].map((f) => path.join(KIT, 'skills', 'flow', f)));
+  // The independence guard and the model table: installed under .claude/ (hooks/, team/); in the kit's sources (and a home) beside workflow/.
+  const more = ['team/lib.js', 'team/models.json', 'team/roles.json', '../guards/independence.js', '../team/lib.js', '../team/models.json', '../team/roles.json'].map((f) => path.join(KIT, f)).filter((f) => fs.existsSync(f));
+  return hooks.map((f) => path.join(__dirname, f)).concat(['build-page.js', 'plan-page.js', 'page-template.html', 'plan-template.html'].map((f) => path.join(KIT, 'skills', 'flow', f)), more);
 }
 // Hashes are cached by mtime and size, out of the repo, so a prompt costs about ten stat calls.
 const cacheFile = () => L.stateHome() + '/kit-cache.json';

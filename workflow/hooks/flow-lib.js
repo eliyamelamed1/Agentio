@@ -200,6 +200,8 @@ function planHash(dir) {
 function damaged(dir, name, inHome) {
   return "the flow state of " + name + " is damaged (" + statePath(dir) + "), so the hooks block changes there. Only the user can clear it: tell them to type /flow reset" + (inHome ? " " + name : "") + " (or fix or delete that file). You cannot clear it yourself.";
 }
+/** A guard module: beside the hooks once installed (.claude/hooks/<name>.js), under guards/ in the kit's sources. */
+function guard(name) { const p = path.join(__dirname, name + '.js'); return require(fs.existsSync(p) ? p : path.join(__dirname, '..', '..', 'guards', name + '.js')); }
 function readStdin() { try { return JSON.parse(fs.readFileSync(0, 'utf8') || '{}'); } catch (e) { return {}; } }
 
-module.exports = { damaged, real, stateHome, mirrorPath, planHash, isType, walkFiles, TYPES, LABEL, PROOF_PHASES, MAX_ROUNDS, norm, lower, clean, projectDir, flowDir, statePath, readJson, readState, writeState, isOn, rel, globToRe, matchAny, isTestFile, taskOf, currentTask, readConfig, detectConfig, run, tail, runChecks, treeHash, writeVerify, stepList, waiting, readStdin, home: () => norm(os.homedir()) };
+module.exports = { guard, damaged, real, stateHome, mirrorPath, planHash, isType, walkFiles, TYPES, LABEL, PROOF_PHASES, MAX_ROUNDS, norm, lower, clean, projectDir, flowDir, statePath, readJson, readState, writeState, isOn, rel, globToRe, matchAny, isTestFile, taskOf, currentTask, readConfig, detectConfig, run, tail, runChecks, treeHash, writeVerify, stepList, waiting, readStdin, home: () => norm(os.homedir()) };

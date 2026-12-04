@@ -1,5 +1,5 @@
 {
-  "_help": "Guide skills installed by Agentio (node install.js). Other folders in .claude/skills/ are yours and are never touched.",
+  "_help": "Guide skills and team agents installed by Agentio (node install.js). Other folders in .claude/skills/ and files in .claude/agents/ are yours and are never touched.",
   "guides": [
     "a11y",
     "a11y-scan",
@@ -27,5 +27,29 @@
     "testing",
     "typescript",
     "ux-audit"
+  ],
+  "agents": [
+    "backend-engineer",
+    "ceo",
+    "codebase-owner",
+    "cto",
+    "definition-checker",
+    "frontend-engineer",
+    "kit-keeper",
+    "knowledge-lead",
+    "miss-investigator",
+    "orchestrator",
+    "product",
+    "project-manager",
+    "qa-explorer",
+    "quality-lead",
+    "research-auditor",
+    "researcher",
+    "staging-patrol",
+    "tester",
+    "token-keeper",
+    "ui-ux-designer",
+    "user-advocate",
+    "ux-researcher"
   ]
 }

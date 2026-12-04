@@ -50,8 +50,12 @@ test('install, then a toy bug task passes every gate and produces the explain an
   assert.equal(cli('next').code, 0);                                          // → verify
   assert.equal(cli('next').code, 0, 'verified by the stop hook on the same files'); // → review
   assert.match(cli('next').err, /REVIEW\.md/);
-  fs.writeFileSync(dir + '/.flow/REVIEW.md', 'RESULT: PASS\n## Fixed\n## Skipped\n- name of the test — reason: style only\n');
-  assert.equal(cli('next').code, 0);                                          // → retro
+  // A fresh reviewer sub-agent writes the review (its tool call carries agent_id, as the hooks reference says) and signs the tree it read.
+  const hash = /^code ([0-9a-f]+)$/m.exec(cli('hash').out)[1];
+  const review = 'Reviewer: codebase-owner\nModel: sonnet\nI did not write this.\nReviewed: code ' + hash + '\nRESULT: PASS\n## Fixed\n## Skipped\n- name of the test — reason: style only\n';
+  assert.equal(hook('flow-guard.js', { hook_event_name: 'PreToolUse', tool_name: 'Write', tool_input: { file_path: dir + '/.flow/REVIEW.md', content: review }, agent_id: 'agent-rev1', agent_type: 'codebase-owner' }).code, 0);
+  fs.writeFileSync(dir + '/.flow/REVIEW.md', review);
+  { const r = cli('next'); assert.equal(r.code, 0, r.err); assert.match(r.out, /strong mode/); } // → retro, the author (main) did not review
   fs.writeFileSync(dir + '/.flow/RETRO.md', '- Reproduce with a failing test before touching the code.\n');
   assert.equal(cli('next').code, 0);                                          // → explain
   assert.match(say('status?').out, /NEED YOU: check the explain page/);

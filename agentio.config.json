@@ -1,10 +1,31 @@
 {
   "home": true,
-  "_help": "Agentio settings for this repo. Fill in what you use, leave the rest. commands: how to run checks (null = not used). paths: where code and tests live. branches: your trunk and your integration branch. language: language of what the agent writes to you. tracker: null, or the name of your ticket tool. contextBudget.alwaysLoadedChars: the most text the always-loaded rule files may hold.",
-  "commands": { "test": "node run-tests.js", "typecheck": null, "lint": null, "testFile": null },
-  "paths": { "source": "src", "tests": "test" },
-  "branches": { "main": "main", "develop": "develop" },
+  "_help": "Agentio settings for this repo. Fill in what you use, leave the rest. commands: how to run checks (null = not used); smoke: the scripted check against the test site after a merge. urls.testSite: the site the QA roles walk (null = none). paths: where code, tests and docs (decisions, plans, the system guide) live. branches: your trunk and your integration branch. language: language of what the agent writes to you. tracker: null, or the name of your ticket tool. contextBudget.alwaysLoadedChars: the most text the always-loaded rule files may hold. contextBudget.skillDescriptionChars: the most characters the names and descriptions of all installed skills (flow + guides) may total, since they load in every session. contextBudget.agentDescriptionChars: the same for the names and descriptions of the team roles installed as agents in .claude/agents/, listed to the model in every session. contextBudget.alwaysLoadedTotalChars: the most all of that may total together (every skill and agent name + description, plus the flow hook's line on a prompt with no flow open); node install.js --check prints the current total against it, as a warning only. The guides in .claude/skills/ and the roles in .claude/agents/ read these values as {{config.<key>}}: a null value shows as (not set).",
+  "commands": {
+    "test": "node run-tests.js",
+    "typecheck": null,
+    "lint": null,
+    "testFile": null,
+    "smoke": null
+  },
+  "paths": {
+    "source": "src",
+    "tests": "test",
+    "docs": null
+  },
+  "branches": {
+    "main": "main",
+    "develop": "develop"
+  },
   "language": "English",
   "tracker": null,
-  "contextBudget": { "alwaysLoadedChars": 12000 }
+  "urls": {
+    "testSite": null
+  },
+  "contextBudget": {
+    "alwaysLoadedChars": 12000,
+    "skillDescriptionChars": 4500,
+    "agentDescriptionChars": 3700,
+    "alwaysLoadedTotalChars": 8600
+  }
 }
