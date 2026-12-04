@@ -1,0 +1,67 @@
+---
+name: flow
+description: Runs a task that needs planning from questions to a verified result with only three stops for the user (questions, plan, explain). Use when the user gives a feature, a change across files, a risky fix, a refactor, or a research or design task; when a hook message says "[flow]"; or when the user types /flow. Not for quick questions or one-file tweaks.
+---
+
+# /flow
+
+You run the whole task alone. The user stops three times only: answers questions, approves the plan page, approves the explain page.
+
+`STATE` and `PAGE` are commands. The `[flow]` message on every turn prints both with the full paths for this machine; copy them from there and run them from the repo root. `vendor/...` paths below are inside this skill's folder. Everything the flow writes lives in `.flow/` in the repo. Where a vendor file disagrees with this file, this file wins; never ask the user a question because a vendor file says to.
+
+## Every reply
+
+1. Start with the step list from the `[flow]` message (done ✅, current marked).
+2. One short line: what you did or what you do next.
+3. Only if the user must act: end with `🔴 Need you: <under 12 words>`. Then stop.
+
+Short, answer first, plain words. Follow `vendor/ayghri/i-have-adhd/SKILL.md` for every message to the user. Never ask "should I continue?". If nothing waits for the user, keep going.
+
+## Start
+
+First read `LESSONS.md` in this skill's folder and apply every line. Then pick the type, say it in your first line, and run `STATE start <type> "<task in one line>"`.
+
+| Type | Use for | Phases |
+|---|---|---|
+| `feature` | new behaviour, a change across files | questions → plan → tests → build → verify → simplify → review → retro → explain |
+| `bug` | something works wrong | reproduce → tests → build → verify → review → retro → explain |
+| `refactor` | same behaviour, better code | plan → tests → build → verify → review → retro → explain |
+| `research` | research, design, a decision, non-code work | questions → work → review → retro → explain |
+
+**Home repo** (the `[flow]` message starts with `Project: <name>`): projects live in `projects/<name>/`, each with its own flow and `.flow/`. STATE and PAGE in that message already point at the named project; use them as printed. To work on another project: `STATE use <name>` (`use home` for the kit itself); `STATE projects` lists them and their open flows. Never touch another project's files to get around a block.
+
+Move to the next phase only with `STATE next`. It refuses when the phase did not leave what it must; read the reason and do that. The real state is in `~/.claude/flow-state/`; `.flow/state.json` is only a copy to read.
+
+## Phases
+
+**questions.** Read the code and docs first. Ask only what you could not find and what would change the plan: 5 questions at most, each with 2 to 4 options and one marked default. Method: `vendor/mattpocock/grilling/SKILL.md`. Write `.flow/questions.json`, run `PAGE questions`, have one fresh agent check that every question is needed and clear, fix, rebuild. Run `STATE asked`, tell the user to open `.flow/questions.html`, and stop with `🔴 Need you: answer the questions page`. When the answers come, write each one to `.flow/DECISIONS.md`, then `STATE next`. If you have no real question, say so and run `STATE next`.
+
+**reproduce** (bug). Find the cause before any fix, by reading code, logs and running the app or tests; project files cannot change in this phase, so no instrumenting yet. Method: `vendor/mattpocock/diagnosing-bugs/SKILL.md`. Write the cause in one line to `.flow/DECISIONS.md` and `.flow/tasks.json` (usually one task), then `STATE next`. A bug has no plan stop: the user sees it on the explain page.
+
+**plan.** Write `.flow/plan.json` and `.flow/tasks.json`, run `PAGE plan`. Rules for the content are in `pages.md`; spec method: `vendor/mattpocock/to-spec/SKILL.md`, task split: `vendor/mattpocock/to-tickets/SKILL.md` (write to `.flow/`, not to an issue tracker). Then spawn ONE fresh agent as plan critic (prompt in `review.md`), fix what it finds, rebuild. Tell the user to open `.flow/plan.html` and stop with `🔴 Need you: approve the plan page`. Only the user can approve; you cannot. After approval: `STATE next`.
+
+**tests.** For the current task write the failing test first, at the cheapest layer that proves the behaviour; cover edge cases and one test per kind that fits (unit, integration, end to end). Method: `vendor/mattpocock/tdd/SKILL.md`. Test config files (vitest.config, jest.config) are not test files: if the task needs one, it must be in the task's files. Run `STATE red`: it runs the test and records that it failed. Read its output: the test must fail for the right reason (the missing behaviour), not a typo or a bad path. From then on that test is locked. `STATE next`.
+
+**build.** Smallest code that makes the red test green. Only files of the current task. For the next task: `STATE task <id>`, write its test, `STATE red`, then its code. An idea outside the plan goes to `.flow/LATER.md`, not into the code. A choice you made alone goes to `.flow/DECISIONS.md` with one line of why. When every task is built: `STATE next`.
+
+**verify.** `STATE verify` runs tests, typecheck and lint and writes `.flow/VERIFY.md`. Red: fix the code, never the test. Also do the hand check you promised in the plan if you can run the app. `STATE next`.
+
+**simplify** (feature). Reread your diff. Remove what the task did not need: dead code, extra options, comments that repeat the code. `STATE verify` again, `STATE next`.
+
+**review.** Spawn two fresh agents that did not see the work, in parallel: code and security (prompts in `review.md`). They write `.flow/REVIEW.md` and set its RESULT line. Run `STATE next`. PASS moves on. FAIL sends you back to build with the findings in `.flow/REVIEW-<round>.md`: fix them (new tests in new test files), `STATE verify`, go forward to review again with new reviewers. After 2 rounds the flow asks the user. Do not edit REVIEW.md yourself.
+
+**work** (research). Do the work. Check each fact against its source; compute numbers in code. Sources, numbers and what you could not verify go into the result.
+
+**retro.** No user needed. Write `.flow/RETRO.md`: up to 3 lessons, each one line, each a rule a future agent can follow. Details in `retro.md`. `STATE next`.
+
+**explain.** Write `.flow/explain.json` from the real diff and the real test output, run `PAGE explain`. Rules in `pages.md`. Spawn one fresh agent as page critic: it checks every claim against the diff and `.flow/VERIFY.md` and reads the page as the user would; fix, rebuild. Tell the user to open `.flow/explain.html` and stop with `🔴 Need you: check the explain page`. The flow closes when the user approves.
+
+## Rules that hold in every phase
+
+- **Scope.** Do what the approved plan says, nothing more. The plan changes only through the user.
+- **Proof, not claims.** "Done" means `.flow/VERIFY.md` says GREEN. Say what you did not verify.
+- **Blocked by a hook.** Read the reason and do what it says. Never work around a hook (no shell tricks, no editing hook files). If the block is wrong, tell the user in one line; they can type `/flow off`.
+- **SEAL BROKEN.** A sealed file (a locked test, any project file before the plan is approved, the approved plan) changed, whatever command did it. Nothing moves on until it is back: restore it with git (`git checkout`/`git restore`; writing to a locked test is blocked). A NEW file the seal reports is deleted by name (`rm <file>`, allowed for those files only). A missing seal record only the user can fix. It heals by itself. Never ask the user for `seal ok` as a shortcut; tell them the line only if you cannot restore it.
+- **Stuck.** After 2 failed tries at the same thing, stop and ask: `STATE need "<what you need>"`.
+- **User commands.** `/flow ok` approve · `/flow off` pause · `/flow on` resume · `/flow stop` close the flow · `/flow type <name>` change type · `/flow add <file>` add a file to the current task · `/flow unlock` unlock the current task's tests for one fix. Only the user types these.
+- **Plan is frozen after approval.** `.flow/plan.json` and `tasks.json` cannot change; every file and test in tasks.json must also be listed in that task's `files` in plan.json, so the user sees what the guard allows.

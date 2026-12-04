@@ -2,15 +2,57 @@
 'use strict';
 // The one way to open a flow and to move between phases. Not a Claude Code event: the agent calls it.
 //   start <type> "<task>" | asked | next | task <id> | red | verify | status | need "<text>"
+// In a home (flow-home.js) also: use <name> | projects, and --project <name> anywhere to pick the project.
 const fs = require('fs');
 const L = require('./flow-lib');
-const dir = L.projectDir({ cwd: process.cwd() });
-const F = L.flowDir(dir);
-const [verb, ...rest] = process.argv.slice(2);
-let state = L.readState(dir);
-if (state && state.corrupt) { process.stderr.write('[flow-state] .flow/state.json is damaged. Ask the user to fix or delete it.\n'); process.exit(1); }
+const H = require('./flow-home');
+const K = require('./flow-kit');
+const S = require('./flow-seal');
+// No verb here approves, accepts a kit ("kit ok"), re-seals ("seal ok") or resets: those come only from the user's prompt (flow-turn).
 const fail = (msg) => { process.stderr.write('[flow-state] ' + msg + '\n'); process.exit(1); };
-const done = (msg) => { L.writeState(dir, state); process.stdout.write((msg ? msg + '\n' : '') + L.stepList(state) + '\n'); process.exit(0); };
+const argv = process.argv.slice(2);
+const pi = argv.indexOf('--project'); const pick = pi >= 0 ? argv.splice(pi, 2)[1] : null;
+const root = L.projectDir({ cwd: process.cwd() });
+const homeRepo = H.isHome(root) ? root : null;
+const [verb, ...rest] = argv;
+if (!homeRepo && (pick !== null || verb === 'use' || verb === 'projects')) fail('--project, use and projects work only in a home (agentio.config.json with "home": true).');
+// A folder named like the home alias is never a project; say so wherever a project is picked.
+const note = () => { const n = homeRepo && H.reservedNote(homeRepo); if (n) process.stderr.write('[flow-state] ' + n + '\n'); };
+if (homeRepo && pick === null && verb !== 'use' && verb !== 'projects' && H.inReserved(homeRepo, process.cwd())) fail('this folder is under projects/' + H.inReserved(homeRepo, process.cwd()) + ', which is not a project: the name is reserved for the home itself. Rename the folder, or add --project <name>.');
+if (homeRepo && verb === 'projects') {
+  note();
+  const active = H.activeProject(homeRepo, process.cwd());
+  process.stdout.write(H.projects(homeRepo).map((p) => { const s = L.readState(p); return H.nameOf(homeRepo, p) + '  ' + (s && s.corrupt ? 'state damaged' : L.isOn(s) ? 'open: ' + s.type + ' "' + s.task + '" (phase ' + s.phase + ')' : 'no flow') + (active && H.same(active, p) ? '  <- active' : ''); }).join('\n') + '\n');
+  process.exit(0);
+}
+if (homeRepo && verb === 'use') {
+  const to = H.byName(homeRepo, rest[0]);
+  if (!to) fail('no project "' + rest[0] + '". Projects: ' + ['home'].concat(H.names(homeRepo)).join(', '));
+  note();
+  H.writePointer(homeRepo, H.same(to, homeRepo) ? '.' : H.nameOf(homeRepo, to));
+  process.stdout.write('Active project: ' + H.nameOf(homeRepo, to) + ' (' + to + ')\n'); process.exit(0);
+}
+let dir = root;
+if (homeRepo) {
+  dir = pick !== null ? H.byName(homeRepo, pick) : H.activeProject(homeRepo, process.cwd());
+  if (pick !== null && H.same(dir || '', homeRepo)) note();
+  if (pick !== null && !dir) fail('no project "' + pick + '". Projects: ' + ['home'].concat(H.names(homeRepo)).join(', '));
+  if (!dir) fail('flows are open in ' + H.openProjects(homeRepo).map((p) => H.nameOf(homeRepo, p)).join(', ') + '. Pick one: use <name>, or add --project <name>.');
+}
+const F = L.flowDir(dir);
+let state = L.readState(dir);
+const projName = homeRepo ? H.nameOf(homeRepo, dir) : require('path').basename(dir);
+if (state && state.corrupt) fail(L.damaged(dir, projName, !!homeRepo));
+/** A broken seal stops every command that moves the flow on or records red or verify. */
+function sealGate(what) {
+  const broken = S.check(dir, state);
+  if (!broken.length) return;
+  if (state.verified) { state.verified = false; L.writeState(dir, state); }
+  fail(S.loudLine(projName, broken) + ' ' + what + ' Tell the user this line as it is if you cannot restore it.');
+}
+// In a home every answer names its project, so the agent sees which one it changed.
+const where = homeRepo ? 'Project: ' + H.nameOf(homeRepo, dir) + '\n' : '';
+const done = (msg) => { L.writeState(dir, state); process.stdout.write(where + (msg ? msg + '\n' : '') + L.stepList(state) + '\n'); process.exit(0); };
 const exists = (f) => fs.existsSync(F + '/' + f);
 const read = (f) => { try { return fs.readFileSync(F + '/' + f, 'utf8'); } catch (e) { return ''; } };
 const isCode = () => state.type !== 'research';
@@ -100,6 +142,8 @@ if (verb === 'start') {
   const old = ['VERIFY.md', 'REVIEW.md', 'RETRO.md', 'DECISIONS.md', 'LATER.md', 'plan.html', 'explain.html', 'questions.html', 'tasks.json', 'plan.json', 'explain.json', 'questions.json'].filter((f) => fs.existsSync(F + '/' + f)).concat(fs.existsSync(F) ? fs.readdirSync(F).filter((f) => /^REVIEW-\d+\.md$/.test(f)) : []);
   if (old.length) { const h = F + '/history/' + new Date().toISOString().replace(/[:.]/g, '-'); fs.mkdirSync(h, { recursive: true }); for (const f of old) fs.renameSync(F + '/' + f, h + '/' + f); }
   state = { active: true, paused: false, type, task: words.join(' ').trim(), phases: L.TYPES[type], phase: L.TYPES[type][0], approvals: { plan: false, explain: false }, tasks: [], current: null, proofRounds: 0, reviewRounds: 0, verified: false, started: new Date().toISOString() };
+  state.kitBase = K.snapshot(root); // the tamper check compares against the kit as it is when the flow opens
+  S.drop(dir); S.sync(dir, state, true); // the first phase changes no project file: seal the tree now
   done('Flow opened. Type: ' + type + '.');
 }
 if (!state || !state.active) fail('no flow is open. Run: start <type> "<task>"');
@@ -118,6 +162,7 @@ if (verb === 'red') {
   const task = L.currentTask(state);
   if (!task) fail('no current task.');
   if (!['tests', 'build'].includes(state.phase)) fail('red is recorded in the tests and build phases only.');
+  sealGate('Red cannot be recorded.');
   const files = testFiles(task);
   if (!files.length) fail('no test file of ' + task.id + ' exists yet (' + task.tests.join(', ') + ').');
   const cfg = L.readConfig(dir);
@@ -125,10 +170,11 @@ if (verb === 'red') {
   if (!cmd) fail('no test command. Set "test" in .flow/config.json');
   const r = L.run(cmd, dir, cfg.timeoutSec);
   if (r.ok) fail('the tests pass. A new test must fail before the code is written. Output:\n' + L.tail(r.out, 15));
-  task.redSeen = true; task.locked = true;
+  task.redSeen = true; task.locked = true; S.sealTests(dir, task);
   done('Red recorded for ' + task.id + '. Its tests are now locked. Last lines:\n' + L.tail(r.out, 8));
 }
 if (verb === 'verify') {
+  sealGate('Verify cannot pass.');
   const checks = verify(); L.writeState(dir, state);
   const lines = checks.results.map((r) => r.key + ': ' + (r.ok ? 'pass' : 'FAIL')).concat(checks.notRun.map((k) => k + ': not run'));
   process.stdout.write(lines.join('\n') + '\nSee .flow/VERIFY.md\n');
@@ -136,14 +182,19 @@ if (verb === 'verify') {
   process.exit(0);
 }
 if (verb === 'next') {
+  if (K.audit(state, root)) L.writeState(dir, state);
+  if (state.kitChanged) fail(K.loudLine(state.kitChanged) + ' The flow cannot move on. Tell the user this line as it is.');
+  S.sync(dir, state); sealGate('The flow cannot move on.'); // no create: a tree seal that is gone is a broken seal, not a new one
   const why = GATES[state.phase]();
   if (state.phase === 'review' && why === 'FAIL') {
     if (state.reviewRounds >= L.MAX_ROUNDS) { state.needBy = 'hook'; state.needKind = 'review'; state.needYou = 'the review still fails after ' + L.MAX_ROUNDS + ' fix rounds. See .flow/REVIEW.md and decide.'; L.writeState(dir, state); fail(state.needYou + ' Stop and ask the user.'); }
     state.reviewRounds += 1; state.phase = isCode() ? 'build' : 'work'; state.verified = false; fs.renameSync(F + '/REVIEW.md', F + '/REVIEW-' + state.reviewRounds + '.md');
+    S.sync(dir, state, true);
     done('Review failed. Back to ' + state.phase + ', round ' + state.reviewRounds + ' of ' + L.MAX_ROUNDS + '. Fix the findings under "## Fix" in .flow/REVIEW-' + state.reviewRounds + '.md. New tests go in new test files. Then verify, go forward, and spawn new reviewers.');
   }
   if (why) fail('Cannot leave "' + state.phase + '": ' + why);
   state.phase = state.phases[state.phases.indexOf(state.phase) + 1]; state.needYou = null; state.proofRounds = 0;
+  S.sync(dir, state, true);
   done('Now in: ' + L.LABEL[state.phase]);
 }
 fail('usage: start <type> "<task>" | next | task <id> | red | verify | status | need "<text>"');

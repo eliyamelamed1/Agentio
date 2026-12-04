@@ -1,0 +1,166 @@
+#!/usr/bin/env node
+'use strict';
+// Builds the three pages the user sees: questions, plan, explain.
+//   node build-page.js <questions|plan|explain> [--dir <project>]
+// Reads .flow/<kind>.json, writes .flow/<kind>.html (one offline file). Exits 1 and lists every problem when
+// a required part is missing or an item is too long to fit one screen. Length is checked by character and
+// line limits, which stand in for "one desktop screen".
+const fs = require('fs');
+const path = require('path');
+
+const LIM = { title: 100, map: 24, why: 260, how: 240, step: 90, steps: 3, end: 80, proofs: 4, proof: 130, check: 190, watches: 4, watch: 190, codeLines: 6, tail: 240, tasks: 9, changes: 7, questions: 5, card: 320 };
+const str = (v) => typeof v === 'string' && v.trim().length > 0;
+
+function checkItem(it, name, problems, opts) {
+  const bad = (field, why) => problems.push(name + ': ' + field + ' ' + why);
+  const text = (field, max) => { if (!str(it[field])) bad(field, 'is missing'); else if (it[field].length > max) bad(field, 'is too long (' + it[field].length + ' characters, limit ' + max + ')'); };
+  const list = (field, maxItems, maxLen, required) => {
+    const v = it[field];
+    if (!Array.isArray(v) || (required && v.length === 0)) return bad(field, 'is missing');
+    if (v.length > maxItems) bad(field, 'has ' + v.length + ' lines, limit ' + maxItems);
+    else if (v.some((s) => !str(s) || s.length > maxLen)) bad(field, 'has an empty line or one over ' + maxLen + ' characters');
+  };
+  text('title', LIM.title); text('map', LIM.map); text('why', LIM.why); text('how', LIM.how); text('todayEnd', LIM.end); text('afterEnd', LIM.end);
+  list('today', LIM.steps, LIM.step, true); list('after', LIM.steps, LIM.step, true); list('watch', LIM.watches, LIM.watch, false);
+  if (it.proof !== undefined) list('proof', LIM.proofs, LIM.proof, false);
+  const hasTest = Array.isArray(it.test) && it.test.length === 3 && it.test.every(str);
+  if (it.test !== undefined && !hasTest) bad('test', 'must be [name, when, should]');
+  if (it.check !== undefined && typeof it.check !== 'string') bad('check', 'must be text'); else if ((it.check || '').length > LIM.check) bad('check', 'is too long (limit ' + LIM.check + ')');
+  if (!hasTest && !(it.proof || []).length && !str(it.check)) bad('proof', 'is missing: give a test, a proof line or a hand check');
+  if (it.code !== undefined && (!str(it.code) || it.code.split('\n').length > LIM.codeLines)) bad('code', 'is empty or over ' + LIM.codeLines + ' lines');
+  if (it.tail !== undefined && String(it.tail).length > LIM.tail) bad('tail', 'is too long (limit ' + LIM.tail + ')');
+  for (const p of ['todayPic', 'afterPic', 'howPic']) if (it[p] !== undefined && (!Array.isArray(it[p]) || it[p].length > 9 || it[p].some((c) => c !== '→' && !(c && str(c.t) && c.t.length <= 60)))) bad(p, 'must be up to 9 entries: {"t": "text", "warn": true} or "→"');
+  if (opts.files && !(Array.isArray(it.files) && it.files.length && it.files.every(str))) bad('files', 'is missing: list the files this item touches');
+  if (opts.mustCheck && !str(it.check)) bad('check', 'is missing: the summary needs one "check by hand" step for the user');
+  if (opts.mustProof && !(it.proof || []).length) bad('proof', 'is missing: list what actually ran, with real numbers');
+}
+
+const ID = /^[A-Za-z0-9_-]{1,20}$/;
+const RESERVED = ['spec', 'sum', 'rev', 'les'];
+function ids(list, what, problems) {
+  const seen = new Set();
+  list.forEach((x, i) => {
+    const id = x && x.id;
+    if (!ID.test(String(id || ''))) problems.push(what + ' ' + (i + 1) + ': id must be letters, digits, - or _ (got ' + JSON.stringify(id) + ')');
+    else if (RESERVED.includes(String(id).toLowerCase())) problems.push(what + ' ' + (i + 1) + ': id "' + id + '" is reserved');
+    else if (seen.has(id)) problems.push(what + ' ' + (i + 1) + ': id "' + id + '" is used twice');
+    seen.add(id);
+  });
+}
+function validate(kind, d) {
+  const problems = [];
+  if (!d || typeof d !== 'object' || Array.isArray(d)) return [kind + '.json is not a JSON object'];
+  if (!str(d.title)) problems.push('title is missing');
+  if (kind === 'questions') {
+    const qs = d.questions;
+    if (!Array.isArray(qs) || !qs.length) return problems.concat('questions is missing');
+    const keys = qs.map((q) => q && q.key); if (new Set(keys).size !== keys.length) problems.push('questions: every key must be different');
+    if (qs.length > LIM.questions) problems.push('questions: ' + qs.length + ' questions, limit ' + LIM.questions + '. Ask only what changes the plan.');
+    qs.forEach((q, i) => {
+      const n = 'question ' + (i + 1);
+      if (!q || typeof q !== 'object') return problems.push(n + ': is not an object');
+      if (!ID.test(String(q.key || ''))) problems.push(n + ': key must be letters, digits, - or _');
+      for (const f of ['key', 'label', 'question']) if (!str(q[f])) problems.push(n + ': ' + f + ' is missing');
+      const o = q.options;
+      if (!Array.isArray(o) || o.length < 2 || o.length > 4) return problems.push(n + ': options must be 2 to 4');
+      if (o.some((x) => !x || !ID.test(String(x.id || '')) || !str(x.title) || !str(x.why))) problems.push(n + ': every option needs an id (letters, digits, - or _), a title and a why');
+      if (o.filter((x) => x.default).length !== 1) problems.push(n + ': exactly one option must be the default (your recommendation)');
+    });
+  } else if (kind === 'plan') {
+    if (!d.spec) problems.push('spec is missing'); else checkItem(Object.assign({ id: 'spec', map: 'Full spec' }, d.spec), 'spec', problems, {});
+    // Coverage: everything the spec promises must be built by a task, and every task must build something promised.
+    const delivers = d.spec && d.spec.delivers;
+    if (!Array.isArray(delivers) || !delivers.length || !delivers.every(str)) problems.push('spec: delivers is missing: list every thing this plan promises to deliver (each part, page, tool), one short name each');
+    else if (Array.isArray(d.tasks)) {
+      const covered = new Set(d.tasks.flatMap((t) => (t && Array.isArray(t.covers) ? t.covers : [])));
+      for (const x of delivers) if (!covered.has(x)) problems.push('spec promises "' + x + '" but no task covers it: add it to a task\'s "covers", or add a task');
+      d.tasks.forEach((t, i) => {
+        const c = t && t.covers;
+        if (!Array.isArray(c) || !c.length) problems.push(((t && t.id) || 'task ' + (i + 1)) + ': covers is missing: name which promised thing this task builds');
+        else for (const x of c) if (!delivers.includes(x)) problems.push(((t && t.id) || 'task ' + (i + 1)) + ': covers "' + x + '", which the spec does not promise (out of scope, or missing from delivers)');
+      });
+    }
+    if (!Array.isArray(d.tasks) || !d.tasks.length) problems.push('tasks is missing');
+    else {
+      if (d.tasks.length > LIM.tasks) problems.push('tasks: ' + d.tasks.length + ' tasks, limit ' + LIM.tasks + '. Split the work into two plans.');
+      ids(d.tasks, 'task', problems);
+      d.tasks.forEach((t, i) => { if (!t || typeof t !== 'object') return problems.push('task ' + (i + 1) + ': is not an object'); checkItem(t, t.id || 'task ' + (i + 1), problems, { files: true }); if (t.needs !== undefined && !(Array.isArray(t.needs) && t.needs.every(str))) problems.push((t.id || 'task ' + (i + 1)) + ': needs must be a list of task ids'); });
+    }
+  } else if (kind === 'explain') {
+    if (!d.summary) problems.push('summary is missing'); else checkItem(Object.assign({ id: 'sum', map: 'Summary' }, d.summary), 'summary', problems, { mustCheck: true, mustProof: true });
+    if (!Array.isArray(d.changes) || !d.changes.length) problems.push('changes is missing: list each change in the order a request runs through the code');
+    else {
+      if (d.changes.length > LIM.changes) problems.push('changes: ' + d.changes.length + ', limit ' + LIM.changes + '. Merge small ones.');
+      ids(d.changes, 'change', problems);
+      d.changes.forEach((c, i) => { if (!c || typeof c !== 'object') return problems.push('change ' + (i + 1) + ': is not an object'); checkItem(c, c.id || 'change ' + (i + 1), problems, { files: true }); });
+    }
+    const r = d.review;
+    if (!r || !Array.isArray(r.fixed) || !Array.isArray(r.left)) problems.push('review is missing: {"fixed": [{finding, fix}], "left": [{finding, why}]}');
+    else if (r.fixed.some((x) => !str(x.finding) || !str(x.fix)) || r.left.some((x) => !str(x.finding) || !str(x.why))) problems.push('review: every line needs both of its texts');
+    const l = d.lesson;
+    if (!l || !str(l.title) || !str(l.card) || l.card.length > LIM.card) problems.push('lesson is missing a title or a card (limit ' + LIM.card + ' characters)');
+    if (!l || !Array.isArray(l.quiz) || l.quiz.length < 2 || l.quiz.length > 4) problems.push('lesson: quiz must have 2 to 4 questions');
+    else l.quiz.forEach((q, i) => {
+      if (!str(q.q) || !Array.isArray(q.options) || q.options.length < 2 || !str(q.why)) problems.push('lesson quiz ' + (i + 1) + ': needs q, options and why');
+      else if (!Number.isInteger(q.answer) || q.answer < 0 || q.answer >= q.options.length) problems.push('lesson quiz ' + (i + 1) + ': answer must be the index of the right option');
+    });
+  } else problems.push('unknown page kind "' + kind + '"');
+  return problems;
+}
+
+const esc = (t) => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+const chips = (list) => (list ? '<div class="mock">' + list.map((c) => (c === '→' ? '<b>→</b>' : '<span class="mb' + (c.warn ? ' am' : '') + '">' + esc(c.t) + '</span>')).join('') + '</div>' : undefined);
+const bars = (list) => (Array.isArray(list) ? '<span class="mini">' + list.slice(0, 5).map((b) => '<i' + (b === 'warn' ? ' class="am"' : '') + '></i>').join('') + '</span>' : undefined);
+function pageItem(it, extra) {
+  return Object.assign({ id: it.id, map: it.map, title: it.title, why: it.why, today: it.today, todayEnd: it.todayEnd, how: it.how, after: it.after, afterEnd: it.afterEnd, proof: it.proof || [], check: it.check || '', watch: it.watch || [], test: it.test, code: it.code, todayPic: chips(it.todayPic), afterPic: chips(it.afterPic), howPic: chips(it.howPic), tail: it.tail || (it.files ? (it.files.length > 1 ? 'Files: ' : 'File: ') + it.files.join(' · ') : '') }, extra);
+}
+function hash(text) { let h = 0; for (const c of text) h = (h * 31 + c.charCodeAt(0)) | 0; return (h >>> 0).toString(36); }
+
+function render(kind, d) {
+  const v = { NOTE: '', FLOW: [], ANS: {}, H1: {}, QS: [], PLAN: [], X: [], KEY: 'flow-' + kind + '-' + hash(d.title) };
+  if (kind === 'questions') {
+    v.FLOW = [['q', '1', 'Questions']]; v.H1.q = 'Questions: ' + d.title;
+    v.ANS.q = ['You answer: ' + d.questions.length + ' question' + (d.questions.length > 1 ? 's' : '') + '.', 'Pick, copy the line, paste it in the chat.'];
+    v.QS = d.questions.map((q) => ({ k: q.key, s: q.label, q: q.question, o: q.options.map((o) => [o.id, o.title, o.why, o.default ? 1 : 0, bars(o.bars)]) }));
+  } else if (kind === 'plan') {
+    const n = d.tasks.length;
+    v.FLOW = [['plan', '2', 'Plan']]; v.H1.plan = 'Plan: ' + d.title;
+    v.ANS.plan = ['You answer: approve the spec and ' + n + ' task' + (n > 1 ? 's' : '') + '?', 'Reply /flow ok, or the item to change.'];
+    v.PLAN = [pageItem(Object.assign({}, d.spec, { id: 'spec', map: 'Full spec' }), { tag: 'SPEC', kind: 'Spec', meta: '1 min' })].concat(d.tasks.map((t, i) => pageItem(t, { tag: t.id + (t.size ? ' · ' + t.size : ''), kind: 'Task ' + (i + 1) + ' of ' + n, meta: ((t.needs || []).length ? 'needs ' + t.needs.join(', ') : 'starts first') + (t.size ? ' · size ' + t.size : '') })));
+  } else {
+    const n = d.changes.length;
+    v.FLOW = [['x', '3', 'Explain']]; v.H1.x = 'Explain: ' + d.title;
+    v.ANS.x = ['You answer: approve the result?', 'Do the hand check on the Summary, then /flow ok.'];
+    v.X = [pageItem(Object.assign({}, d.summary, { id: 'sum', map: 'Summary' }), { tag: 'START', kind: 'Summary', meta: d.summary.meta || '' })]
+      .concat(d.changes.map((c, i) => pageItem(c, { tag: c.id, kind: 'Change ' + (i + 1) + ' of ' + n + (c.from ? ' · ' + c.from : ''), meta: c.where || '' })))
+      .concat([{ id: 'rev', map: 'Review', tag: 'REVIEW', special: 'rev', title: 'Review: ' + d.review.fixed.length + ' fixed' + (d.review.left.length ? ', ' + d.review.left.length + ' left out' : ''), fixed: d.review.fixed.map((r) => [r.finding, r.fix]), left: d.review.left.map((r) => [r.finding, r.why]) },
+        { id: 'les', map: 'Lesson', tag: 'LESSON', special: 'les', title: 'Lesson: ' + d.lesson.title, card: d.lesson.card, quiz: d.lesson.quiz.map((q) => [q.q, q.options, q.answer, q.why]) }]);
+  }
+  const js = Object.keys(v).map((k) => 'var ' + k + '=' + JSON.stringify(v[k]).replace(/</g, '\\u003c').replace(/[\u2028\u2029]/g, ' ') + ';').join('\n');
+  const tpl = fs.readFileSync(path.join(__dirname, 'page-template.html'), 'utf8');
+  return tpl.replace('/*FLOW_TITLE*/', () => esc(v.H1[v.FLOW[0][0]])).replace('/*FLOW_DATA*/', () => js);
+}
+
+/** Same fingerprint as planHash in the hooks: the approval only counts for the plan this page shows. */
+function planHash(flowDir) {
+  const h = require('crypto').createHash('sha1');
+  for (const f of ['plan.json', 'tasks.json']) { try { h.update(f + '\n' + fs.readFileSync(flowDir + '/' + f, 'utf8')); } catch (e) { h.update(f + ' missing'); } }
+  return h.digest('hex');
+}
+module.exports = { validate, render, LIM, planHash };
+
+if (require.main === module) {
+  const args = process.argv.slice(2);
+  const di = args.indexOf('--dir');
+  const kind = args.find((a, i) => di < 0 || (i !== di && i !== di + 1)); // --dir may come first: in a home, PAGE already carries it
+  const dir = (di >= 0 ? args[di + 1] : process.env.CLAUDE_PROJECT_DIR || process.cwd()).replace(/\\/g, '/');
+  if (!['questions', 'plan', 'explain'].includes(kind)) { process.stderr.write('usage: node build-page.js <questions|plan|explain> [--dir <project>]\n'); process.exit(1); }
+  const src = dir + '/.flow/' + kind + '.json';
+  let data; try { data = JSON.parse(fs.readFileSync(src, 'utf8')); } catch (e) { process.stderr.write('Cannot read ' + src + ': ' + e.message + '\n'); process.exit(1); }
+  const problems = validate(kind, data);
+  if (problems.length) { process.stderr.write('[build-page] ' + kind + ' page NOT built. Fix these, then run again:\n- ' + problems.join('\n- ') + '\n'); process.exit(1); }
+  let html = render(kind, data);
+  if (kind === 'plan') html = html.replace('<head>', () => '<head>\n<meta name="flow-plan" content="' + planHash(dir + '/.flow') + '">');
+  fs.writeFileSync(dir + '/.flow/' + kind + '.html', html);
+  process.stdout.write('Built ' + dir + '/.flow/' + kind + '.html\n');
+}

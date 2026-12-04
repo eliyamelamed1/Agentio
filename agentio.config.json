@@ -1,0 +1,10 @@
+{
+  "home": true,
+  "_help": "Agentio settings for this repo. Fill in what you use, leave the rest. commands: how to run checks (null = not used). paths: where code and tests live. branches: your trunk and your integration branch. language: language of what the agent writes to you. tracker: null, or the name of your ticket tool. contextBudget.alwaysLoadedChars: the most text the always-loaded rule files may hold.",
+  "commands": { "test": "node run-tests.js", "typecheck": null, "lint": null, "testFile": null },
+  "paths": { "source": "src", "tests": "test" },
+  "branches": { "main": "main", "develop": "develop" },
+  "language": "English",
+  "tracker": null,
+  "contextBudget": { "alwaysLoadedChars": 12000 }
+}

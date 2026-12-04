@@ -18,6 +18,25 @@ const MAX_ROUNDS = 2;
 
 const norm = (p) => String(p || '').replace(/\\/g, '/');
 const lower = (p) => (process.platform === 'win32' ? p.toLowerCase() : p);
+// Windows ignores trailing dots and spaces and reads "file::$DATA" as the file itself: strip both before any check.
+const clean = (p) => norm(p).split('/').map((part, i) => (i === 0 && /^[A-Za-z]:$/.test(part) ? part : part.replace(/:.*$/, '').replace(/[. ]+$/, (m) => (part === m ? m : '')))).join('/');
+/** The real path: symlinks resolved on the deepest folder that exists, the rest appended. A link inside one project that points
+ *  into another would otherwise make a file of the second look like a file of the first.
+ *  Linear: each folder is looked up once per hook run (cached), and below a folder that does not exist nothing is looked up again.
+ *  The old walk up from every level cost about n^2.4 on a long "cd x && cd x ..." chain (17 s for 1,300 levels). */
+const realCache = new Map(); // norm path -> { r: real path, there: exists }
+function realInfo(p) {
+  const todo = []; let cur = p;
+  while (!realCache.has(cur)) { const up = norm(path.dirname(cur)); if (up === cur) { realCache.set(cur, { r: lookup(cur) || cur, there: true }); break; } todo.push(cur); cur = up; }
+  for (let i = todo.length - 1; i >= 0; i--) {
+    const q = todo[i]; const parent = realCache.get(norm(path.dirname(q))); const tail = parent.r.replace(/\/$/, "") + "/" + path.basename(q);
+    const hit = parent.there ? lookup(q) : null; // nothing exists below a folder that is not there
+    realCache.set(q, hit ? { r: hit, there: true } : { r: tail, there: false });
+  }
+  return realCache.get(p);
+}
+function lookup(q) { try { return norm(fs.realpathSync(q)); } catch (e) { return null; } }
+function real(p) { return realInfo(norm(p)).r; }
 /** The project root: CLAUDE_PROJECT_DIR, else the nearest folder up from cwd that has .flow/state.json, else .git, else cwd. */
 function projectDir(input) {
   if (process.env.CLAUDE_PROJECT_DIR) return norm(process.env.CLAUDE_PROJECT_DIR);
@@ -78,7 +97,8 @@ function globToRe(glob) {
   if (plain) g = g.replace(/\/+$/, '');
   return new RegExp('^' + globBody(g) + (plain ? '(?:/.*)?' : '') + '$', process.platform === 'win32' ? 'i' : '');
 }
-function matchAny(globs, relPath) { return (globs || []).some((g) => globToRe(g).test(relPath)); }
+// Linear-time matching (flow-match.js): a task glob is written by the agent and must not be able to hang the guard.
+function matchAny(globs, relPath) { return (globs || []).some((g) => require('./flow-match').globMatch(g, relPath)); }
 const TEST_RE = /(^|\/)(_tests?|__tests__|__mocks__|__fixtures__|fixtures|tests?|e2e|spec)\/|\.(test|spec|journey|e2e)\.[cm]?[jt]sx?$|(^|\/)(test-?utils|setup-?tests)\.[cm]?[jt]sx?$/i;
 function isTestFile(relPath) { return TEST_RE.test(relPath); }
 function taskOf(state, relPath) { return (state.tasks || []).find((t) => matchAny(t.files, relPath) || matchAny(t.tests, relPath)); }
@@ -95,7 +115,15 @@ function detectConfig(dir) {
   else if (['eslint.config.js', 'eslint.config.mjs', 'eslint.config.cjs', '.eslintrc', '.eslintrc.js', '.eslintrc.json', '.eslintrc.cjs'].some(has)) cfg.lint = 'npx --no-install eslint .';
   return cfg;
 }
-function readConfig(dir) { return Object.assign(detectConfig(dir), readJson(flowDir(dir) + '/config.json', {})); }
+/** Commands from agentio.config.json (null or empty = not set). The user's .flow/config.json still wins. */
+function repoCommands(dir) {
+  const c = (readJson(dir + '/agentio.config.json', {}) || {}).commands;
+  const out = {};
+  if (c && typeof c === 'object') for (const k of ['test', 'typecheck', 'lint', 'testFile']) if (typeof c[k] === 'string' && c[k].trim()) out[k] = c[k];
+  if (c && Number(c.timeoutSec) > 0) out.timeoutSec = Number(c.timeoutSec);
+  return out;
+}
+function readConfig(dir) { return Object.assign(detectConfig(dir), repoCommands(dir), readJson(flowDir(dir) + '/config.json', {})); }
 
 function run(cmd, dir, timeoutSec) {
   const env = Object.assign({}, process.env, { CI: '1', FLOW_HOOK: '1' }); delete env.NODE_TEST_CONTEXT; // a hook started from inside a test run must still run the project's tests
@@ -133,7 +161,9 @@ function treeHash(dir) {
   const diff = git('diff HEAD');
   const diff2 = diff.status === 0 ? diff : git('diff'); // a repo with no commit yet
   const others = git('ls-files -o --exclude-standard');
-  if (diff2.status === 0 && others.status === 0) {
+  // A plain folder that an outer repo ignores (a project in a home's gitignored projects/) shows nothing to git: walk it instead.
+  const ignored = cp.spawnSync('git check-ignore -q .', { cwd: dir, shell: true }).status === 0;
+  if (diff2.status === 0 && others.status === 0 && !ignored) {
     h.update(diff2.stdout);
     for (const f of others.stdout.split(/\r?\n/).filter(Boolean)) { try { const st = fs.statSync(dir + '/' + f); h.update(f + ':' + st.size + ':' + st.mtimeMs + '\n'); } catch (e) { /* gone */ } }
     return h.digest('hex');
@@ -166,6 +196,10 @@ function planHash(dir) {
   for (const f of ['plan.json', 'tasks.json']) { try { h.update(f + '\n' + fs.readFileSync(flowDir(dir) + '/' + f, 'utf8')); } catch (e) { h.update(f + ' missing'); } }
   return h.digest('hex');
 }
+/** One message for a damaged state file, the same from every hook and from a home. */
+function damaged(dir, name, inHome) {
+  return "the flow state of " + name + " is damaged (" + statePath(dir) + "), so the hooks block changes there. Only the user can clear it: tell them to type /flow reset" + (inHome ? " " + name : "") + " (or fix or delete that file). You cannot clear it yourself.";
+}
 function readStdin() { try { return JSON.parse(fs.readFileSync(0, 'utf8') || '{}'); } catch (e) { return {}; } }
 
-module.exports = { stateHome, mirrorPath, planHash, isType, walkFiles, TYPES, LABEL, PROOF_PHASES, MAX_ROUNDS, norm, lower, projectDir, flowDir, statePath, readJson, readState, writeState, isOn, rel, globToRe, matchAny, isTestFile, taskOf, currentTask, readConfig, detectConfig, run, tail, runChecks, treeHash, writeVerify, stepList, waiting, readStdin, home: () => norm(os.homedir()) };
+module.exports = { damaged, real, stateHome, mirrorPath, planHash, isType, walkFiles, TYPES, LABEL, PROOF_PHASES, MAX_ROUNDS, norm, lower, clean, projectDir, flowDir, statePath, readJson, readState, writeState, isOn, rel, globToRe, matchAny, isTestFile, taskOf, currentTask, readConfig, detectConfig, run, tail, runChecks, treeHash, writeVerify, stepList, waiting, readStdin, home: () => norm(os.homedir()) };

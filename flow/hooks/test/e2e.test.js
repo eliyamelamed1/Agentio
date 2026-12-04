@@ -3,20 +3,21 @@
 // The hooks are called the way Claude Code calls them (JSON on stdin); Claude Code itself is not part of this test.
 const test = require('node:test'); const assert = require('node:assert');
 const fs = require('fs'); const os = require('os'); const path = require('path'); const cp = require('child_process');
-const PACK = path.resolve(__dirname, '..', '..');
+const PACK = path.resolve(__dirname, '..', '..'); // flow/
+const ROOT = path.resolve(PACK, '..');
 
 test('install, then a toy bug task passes every gate and produces the explain and lesson page', () => {
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'flowhome-')).replace(/\\/g, '/');
   const env = Object.assign({}, process.env, { HOME: home, USERPROFILE: home }); delete env.FLOW_HOOK; delete env.CLAUDE_PROJECT_DIR;
-  fs.mkdirSync(home + '/.claude'); fs.writeFileSync(home + '/.claude/settings.json', JSON.stringify({ model: 'x', hooks: { Stop: [{ hooks: [{ type: 'command', command: 'echo mine' }] }] } }));
-  const inst = () => cp.spawnSync(process.execPath, [path.join(PACK, 'install.js')], { encoding: 'utf8', env });
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'flowproj-')).replace(/\\/g, '/');
+  fs.mkdirSync(dir + '/.claude'); fs.writeFileSync(dir + '/.claude/settings.json', JSON.stringify({ model: 'x', hooks: { Stop: [{ hooks: [{ type: 'command', command: 'echo mine' }] }] } }));
+  const inst = () => cp.spawnSync(process.execPath, [path.join(ROOT, 'install.js'), dir], { encoding: 'utf8', env });
   assert.equal(inst().status, 0); assert.equal(inst().status, 0); // twice: no duplicates
-  const s = JSON.parse(fs.readFileSync(home + '/.claude/settings.json', 'utf8'));
+  const s = JSON.parse(fs.readFileSync(dir + '/.claude/settings.json', 'utf8'));
   assert.equal(s.model, 'x'); assert.equal(s.hooks.Stop.length, 2); assert.equal(s.hooks.PreToolUse.length, 1); assert.equal(s.hooks.UserPromptSubmit.length, 1);
-  const H = home + '/.claude/hooks'; const SK = home + '/.claude/skills/flow';
+  const H = dir + '/.claude/hooks'; const SK = dir + '/.claude/skills/flow';
   for (const f of [H + '/flow-turn.js', H + '/flow-lib.js', SK + '/SKILL.md', SK + '/build-page.js', SK + '/page-template.html', SK + '/vendor/mattpocock/LICENSE', SK + '/vendor/mattpocock/tdd/SKILL.md']) assert.ok(fs.existsSync(f), f);
 
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'flowproj-')).replace(/\\/g, '/');
   fs.mkdirSync(dir + '/src/_tests', { recursive: true });
   fs.writeFileSync(dir + '/package.json', JSON.stringify({ name: 'toy', scripts: { test: 'node --test src/_tests/sum.test.js' } }));
   fs.writeFileSync(dir + '/src/sum.js', 'module.exports = (a, b) => a - b;\n');
@@ -24,7 +25,7 @@ test('install, then a toy bug task passes every gate and produces the explain an
   const penv = Object.assign({}, env, { CLAUDE_PROJECT_DIR: dir });
   const hook = (name, input) => { const r = cp.spawnSync(process.execPath, [H + '/' + name], { input: JSON.stringify(Object.assign({ cwd: dir }, input)), encoding: 'utf8', env: penv }); return { code: r.status, out: r.stdout, err: r.stderr }; };
   const cli = (...a) => { const r = cp.spawnSync(process.execPath, [H + '/flow-state.js', ...a], { cwd: dir, encoding: 'utf8', env: penv }); return { code: r.status, out: r.stdout, err: r.stderr }; };
-  const say = (prompt) => hook('flow-turn.js', { hook_event_name: 'UserPromptSubmit', prompt });
+  const say = (prompt) => hook('flow-turn.js', { hook_event_name: 'UserPromptSubmit', session_id: 'test-session', prompt });
   const edit = (file) => hook('flow-guard.js', { tool_name: 'Edit', tool_input: { file_path: dir + '/' + file } });
   const stop = () => hook('flow-proof.js', { hook_event_name: 'Stop' });
   const st = () => JSON.parse(fs.readFileSync(dir + '/.flow/state.json', 'utf8'));
@@ -64,23 +65,23 @@ test('install, then a toy bug task passes every gate and produces the explain an
   assert.equal(st().active, false); assert.equal(st().approvals.explain, true);
   assert.equal(edit('src/anything.js').code, 0);                              // hooks are quiet again
 
-  assert.equal(cp.spawnSync(process.execPath, [path.join(PACK, 'install.js'), '--remove'], { encoding: 'utf8', env }).status, 0);
-  const s2 = JSON.parse(fs.readFileSync(home + '/.claude/settings.json', 'utf8'));
+  assert.equal(cp.spawnSync(process.execPath, [path.join(ROOT, 'install.js'), '--remove', dir], { encoding: 'utf8', env }).status, 0);
+  const s2 = JSON.parse(fs.readFileSync(dir + '/.claude/settings.json', 'utf8'));
   assert.deepEqual(s2.hooks, { Stop: [{ hooks: [{ type: 'command', command: 'echo mine' }] }] });
 });
 
 test('install keeps other hooks, even in a shared group, and refuses a broken settings.json before copying', () => {
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'flowhome-')).replace(/\\/g, '/');
   const env = Object.assign({}, process.env, { HOME: home, USERPROFILE: home });
-  const inst = (...a) => cp.spawnSync(process.execPath, [path.join(PACK, 'install.js'), ...a], { encoding: 'utf8', env });
-  fs.mkdirSync(home + '/.claude');
+  const inst = (repo, ...a) => cp.spawnSync(process.execPath, [path.join(ROOT, 'install.js'), ...a, repo], { encoding: 'utf8', env });
+  const repo = fs.mkdtempSync(path.join(os.tmpdir(), 'flowproj-')).replace(/\\/g, '/'); fs.mkdirSync(repo + '/.claude');
   const mine = { hooks: [{ type: 'command', command: 'node workflow-guard.js' }, { type: 'command', command: 'node mine.js' }] };
-  fs.writeFileSync(home + '/.claude/settings.json', '﻿' + JSON.stringify({ hooks: { PreToolUse: [mine] } }));
-  assert.equal(inst().status, 0); assert.equal(inst('--remove').status, 0);
-  assert.deepEqual(JSON.parse(fs.readFileSync(home + '/.claude/settings.json', 'utf8')).hooks.PreToolUse, [mine]);
+  fs.writeFileSync(repo + '/.claude/settings.json', '\uFEFF' + JSON.stringify({ hooks: { PreToolUse: [mine] } }));
+  assert.equal(inst(repo).status, 0); assert.equal(inst(repo, '--remove').status, 0);
+  assert.deepEqual(JSON.parse(fs.readFileSync(repo + '/.claude/settings.json', 'utf8')).hooks.PreToolUse, [mine]);
   for (const bad of ['null', '{"hooks":{"Stop":{}}}', '{oops']) {
-    const h2 = fs.mkdtempSync(path.join(os.tmpdir(), 'flowhome-')); fs.mkdirSync(h2 + '/.claude'); fs.writeFileSync(h2 + '/.claude/settings.json', bad);
-    const r = cp.spawnSync(process.execPath, [path.join(PACK, 'install.js')], { encoding: 'utf8', env: Object.assign({}, env, { HOME: h2, USERPROFILE: h2 }) });
-    assert.equal(r.status, 1, bad); assert.equal(fs.existsSync(h2 + '/.claude/hooks'), false, 'nothing copied for ' + bad);
+    const r2 = fs.mkdtempSync(path.join(os.tmpdir(), 'flowproj-')); fs.mkdirSync(r2 + '/.claude'); fs.writeFileSync(r2 + '/.claude/settings.json', bad);
+    const r = inst(r2);
+    assert.equal(r.status, 1, bad); assert.equal(fs.existsSync(r2 + '/.claude/hooks'), false, 'nothing copied for ' + bad);
   }
 });

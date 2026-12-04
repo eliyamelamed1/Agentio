@@ -5,7 +5,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node \"C:/Users/YOU/.claude/hooks/flow-turn.js\"",
+            "command": "node \"${CLAUDE_PROJECT_DIR}/.claude/hooks/flow-turn.js\"",
             "timeout": 15
           }
         ]
@@ -17,7 +17,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node \"C:/Users/YOU/.claude/hooks/flow-guard.js\"",
+            "command": "node \"${CLAUDE_PROJECT_DIR}/.claude/hooks/flow-guard.js\"",
             "timeout": 15
           }
         ]
@@ -28,7 +28,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node \"C:/Users/YOU/.claude/hooks/flow-proof.js\"",
+            "command": "node \"${CLAUDE_PROJECT_DIR}/.claude/hooks/flow-proof.js\"",
             "timeout": 900
           }
         ]
