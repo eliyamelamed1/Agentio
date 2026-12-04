@@ -150,8 +150,9 @@ function planHash(flowDir) {
 module.exports = { validate, render, LIM, planHash };
 
 if (require.main === module) {
-  const args = process.argv.slice(2); const kind = args[0];
+  const args = process.argv.slice(2);
   const di = args.indexOf('--dir');
+  const kind = args.find((a, i) => di < 0 || (i !== di && i !== di + 1)); // --dir may come first: in a home, PAGE already carries it
   const dir = (di >= 0 ? args[di + 1] : process.env.CLAUDE_PROJECT_DIR || process.cwd()).replace(/\\/g, '/');
   if (!['questions', 'plan', 'explain'].includes(kind)) { process.stderr.write('usage: node build-page.js <questions|plan|explain> [--dir <project>]\n'); process.exit(1); }
   const src = dir + '/.flow/' + kind + '.json';

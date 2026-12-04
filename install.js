@@ -1,0 +1,228 @@
+#!/usr/bin/env node
+'use strict';
+// Agentio installer. Offline, no dependencies, Node 18+. Safe to run again.
+//   node install.js <repo>          kit into <repo>/.claude/ and hooks into <repo>/.claude/settings.json
+//   node install.js --cloud <repo>  same files, hooks go to the USER settings through a setup script (cloud sessions ignore a repo's hooks)
+//   node install.js --chat <dir>    chat pack for Claude app conversations (no hooks there)
+//   node install.js --home [dir]    a home repo: kit + hooks in <dir> (default: this kit's own folder), projects/ beside it
+//   node install.js --home --check  exit 1 when the committed .claude/ copy differs from flow/ (so it never drifts)
+//   node install.js --remove <repo> take our hooks out of the repo's settings.json (files stay)
+//   node install.js --print         print the hooks block
+const fs = require('fs'); const os = require('os'); const path = require('path'); const zlib = require('zlib');
+const KIT = path.join(__dirname, 'flow');
+const U = require(path.join(KIT, 'hooks', 'agentio-user-hooks.js'));
+const { fwd } = U;
+const REPO_HOOKS_DIR = '${CLAUDE_PROJECT_DIR}/.claude/hooks'; // Claude Code fills this in with the repo root at run time
+const USAGE = `Agentio installer
+
+  node install.js <repo>            install the kit into <repo>/.claude/ and add its 3 hooks to <repo>/.claude/settings.json
+  node install.js --cloud <repo>    same files, but no hooks in the repo; writes .claude/agentio-cloud-setup.sh for the cloud environment's setup step
+  node install.js --home [dir]      a home repo: open Claude Code there, projects live in <dir>/projects/<name>/ (dir: this kit's folder by default; add --cloud for cloud sessions)
+  node install.js --home --check [dir]  exit 1 and list the files when <dir>/.claude/ differs from the kit sources
+  node install.js --chat <out-dir>  build flow-chat.skill and PROJECT-RULES.template.md for Claude app chats
+  node install.js --remove <repo>   take our hooks out of <repo>/.claude/settings.json (files stay)
+  node install.js --print           print the hooks block
+  node install.js --help            this text
+
+Safe to run again: your own hooks and settings stay, the config file and LESSONS.md are never overwritten.`;
+const die = (msg) => { console.error(msg); process.exit(1); };
+
+function copyDir(from, to, skip) {
+  fs.mkdirSync(to, { recursive: true });
+  for (const e of fs.readdirSync(from, { withFileTypes: true })) {
+    if (skip && skip(e.name, from)) continue;
+    const a = path.join(from, e.name), b = path.join(to, e.name);
+    if (e.isDirectory()) copyDir(a, b, skip); else fs.copyFileSync(a, b);
+  }
+}
+function repoArg(p) {
+  if (!p) die('Give the path of the repo.\n\n' + USAGE);
+  const repo = path.resolve(p);
+  if (!fs.existsSync(repo) || !fs.statSync(repo).isDirectory()) die('Not a folder: ' + repo + '. Nothing was installed.');
+  return repo;
+}
+function readRepoSettings(repo) {
+  const file = path.join(repo, '.claude', 'settings.json');
+  const r = U.readSettings(file);
+  if (r.error) die(r.error + ' Nothing was changed. Fix it first, or add the block from "node install.js --print" by hand.');
+  return Object.assign({ file }, r);
+}
+/** Where each kit source goes under .claude/, and what is not copied. Shared by the install and by --check. */
+const noTests = (n) => n === 'test';
+const KIT_PARTS = [
+  { from: path.join(KIT, 'hooks'), to: path.join('hooks'), skip: noTests },
+  { from: path.join(KIT, 'skills', 'flow'), to: path.join('skills', 'flow'), skip: noTests },
+  { from: path.join(KIT, 'vendor'), to: path.join('skills', 'flow', 'vendor'), skip: null },
+];
+/** The kit's files into the repo. LESSONS.md and the config are the repo's own once they exist. */
+function copyKit(repo) {
+  const c = path.join(repo, '.claude');
+  const keepLessons = fs.existsSync(path.join(c, 'skills', 'flow', 'LESSONS.md'));
+  for (const p of KIT_PARTS) copyDir(p.from, path.join(c, p.to), (n, from) => (p.skip && p.skip(n)) || (keepLessons && n === 'LESSONS.md' && from === p.from && p.to === path.join('skills', 'flow')));
+  const cfg = path.join(repo, 'agentio.config.json');
+  if (!fs.existsSync(cfg)) { fs.copyFileSync(path.join(__dirname, 'agentio.config.example.json'), cfg); return true; }
+  return false;
+}
+/** Old installs put the same three hooks in ~/.claude. Left there they would fire a second time, so only those handlers come out. */
+function removeOldGlobal() {
+  const file = path.join(os.homedir(), '.claude', 'settings.json');
+  const r = U.readSettings(file);
+  if (r.error) { console.log('Note: could not check ' + fwd(file) + ' for old flow hooks (' + r.error + ')'); return 0; }
+  const old = fwd(path.join(os.homedir(), '.claude', 'hooks')).toLowerCase() + '/flow-';
+  const n = U.strip(r.s, (cmd) => fwd(cmd).toLowerCase().includes(old) && U.OURS.test(cmd));
+  if (n) U.save(file, r.s, r.raw);
+  return n;
+}
+
+/** The home's config, read before anything is written: a broken one stops the install with nothing changed. Null when there is none yet. */
+function readConfig(dir) {
+  const cfg = path.join(dir, 'agentio.config.json');
+  if (!fs.existsSync(cfg)) return null;
+  const raw = fs.readFileSync(cfg, 'utf8');
+  let c; try { c = JSON.parse(raw.replace(/^\uFEFF/, '')); } catch (e) { die(fwd(cfg) + ' is not valid JSON (' + e.message + '). Nothing was changed. Fix it first.'); }
+  if (!c || typeof c !== 'object' || Array.isArray(c)) die(fwd(cfg) + ' is not a JSON object. Nothing was changed. Fix it first.');
+  return { raw, c };
+}
+/** A home is a repo install plus the "home": true marker, an empty projects/ folder, and projects/ kept out of the home's git.
+ *  The marker is added as one line so the rest of the file keeps its bytes. */
+function markHome(dir) {
+  const cfg = path.join(dir, 'agentio.config.json'); const { raw, c } = readConfig(dir);
+  if (c.home !== true) fs.writeFileSync(cfg, 'home' in c ? JSON.stringify(Object.assign(c, { home: true }), null, 2) + '\n' : raw.replace(/\{\s*/, (m) => '{\n  "home": true' + (Object.keys(c).length ? ',\n  ' : '\n')));
+  fs.mkdirSync(path.join(dir, 'projects'), { recursive: true });
+  if (!fs.existsSync(path.join(dir, 'projects', '.gitkeep'))) fs.writeFileSync(path.join(dir, 'projects', '.gitkeep'), '');
+  // Each project has its own remote: the home's git must not pick them up. Missing lines are appended; existing ones stay.
+  const gi = path.join(dir, '.gitignore'); const old = fs.existsSync(gi) ? fs.readFileSync(gi, 'utf8') : '';
+  const missing = HOME_IGNORE.filter((l) => !old.split(/\r?\n/).includes(l));
+  if (missing.length) fs.writeFileSync(gi, old + (old && !/\n$/.test(old) ? '\n' : '') + missing.join('\n') + '\n');
+}
+const HOME_IGNORE = ['projects/*', '!projects/.gitkeep'];
+function listRel(dir, skip, rel, acc) {
+  if (!fs.existsSync(dir)) return acc;
+  for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+    if (skip && skip(e.name)) continue;
+    const r = rel ? rel + '/' + e.name : e.name;
+    if (e.isDirectory()) listRel(path.join(dir, e.name), skip, r, acc); else acc.push(r);
+  }
+  return acc;
+}
+/** Lists every file of <dir>/.claude/ that is missing, different or extra against the kit sources. LESSONS.md is edited in place, so only its presence counts. */
+function checkHome(dir) {
+  const c = path.join(dir, '.claude'); const problems = [];
+  for (const p of KIT_PARTS) {
+    const to = path.join(c, p.to); const shown = (f) => '.claude/' + fwd(p.to) + '/' + f;
+    const src = listRel(p.from, p.skip, '', []);
+    for (const f of src) {
+      const dst = path.join(to, f);
+      if (!fs.existsSync(dst)) problems.push('missing  ' + shown(f));
+      else if (!(p.to === path.join('skills', 'flow') && f === 'LESSONS.md') && !fs.readFileSync(dst).equals(fs.readFileSync(path.join(p.from, f)))) problems.push('differs  ' + shown(f));
+    }
+    // Extra files: the hooks folder may hold the user's own hooks, so only ours count there; the vendor folder is checked on its own.
+    const ours = p.to === 'hooks' ? (f) => /^(flow-[^/]*|agentio-[^/]*)$/.test(f) : (f) => !(p.to === path.join('skills', 'flow') && /^vendor(\/|$)/.test(f));
+    for (const f of listRel(to, null, '', [])) if (ours(f) && !src.includes(f)) problems.push('extra    ' + shown(f));
+  }
+  // The copy alone does nothing: the hooks must be wired (or the cloud setup script present) and the config must say "home".
+  const cfg = U.readSettings(path.join(dir, 'agentio.config.json'));
+  if (cfg.error || !cfg.s || cfg.s.home !== true) problems.push('marker   agentio.config.json has no "home": true');
+  // Weaker settings count as drift too: a narrower matcher, a shorter timeout, disableAllHooks (also in settings.local.json).
+  const want = U.wanted(REPO_HOOKS_DIR); const cloud = fs.existsSync(path.join(c, 'agentio-cloud-setup.sh'));
+  for (const [f, hooks] of [['settings.json', !cloud], ['settings.local.json', false]]) {
+    const rs = U.readSettings(path.join(c, f));
+    if (rs.error) problems.push('settings ' + rs.error); else problems.push(...U.problems(rs.s, '.claude/' + f, want, hooks));
+  }
+  return problems;
+}
+
+function installRepo(repo, cloud, home) {
+  const rs = cloud ? null : readRepoSettings(repo); // checked before anything is copied
+  if (home) readConfig(repo); // so is the home's config
+  const madeConfig = copyKit(repo);
+  if (home) markHome(repo);
+  const lines = ['Installed into ' + fwd(repo) + '/.claude/ (hooks, skill, vendor).', madeConfig ? 'Created agentio.config.json: fill in your commands.' : 'Kept your agentio.config.json.'];
+  if (home) lines.push('Home repo: open Claude Code in ' + fwd(repo) + ' and put projects in projects/<name>/ (git clone <url> projects/<name>).');
+  if (cloud) {
+    const sh = path.join(repo, '.claude', 'agentio-cloud-setup.sh');
+    fs.writeFileSync(sh, '#!/bin/sh\n# Agentio cloud setup. Cloud sessions ignore hooks in a repo\'s settings.json, so this adds them to the user settings,\n# pointing at this repo copy. Run it from the cloud environment\'s setup step. Safe to run again.\nset -e\nHERE="$(cd "$(dirname "$0")" && pwd)"\nexec node "$HERE/hooks/agentio-user-hooks.js"\n', { mode: 0o755 });
+    fs.chmodSync(sh, 0o755);
+    lines.push('No hooks were added to the repo settings.', 'Cloud setup: add this one line to the environment\'s setup script (run from the repo root):', '  sh .claude/agentio-cloud-setup.sh');
+  } else {
+    U.put(rs.s, U.wanted(REPO_HOOKS_DIR));
+    lines.push(U.save(rs.file, rs.s, rs.raw) ? 'Hooks added to .claude/settings.json (first original kept as settings.json.before-agentio).' : 'Hooks already in .claude/settings.json.');
+    for (const f of ['settings.json', 'settings.local.json']) {
+      const r = U.readSettings(path.join(repo, '.claude', f));
+      if (!r.error && r.s.disableAllHooks === true) lines.push('NOT FIXED: .claude/' + f + ' has "disableAllHooks": true, so no hook runs. You set it; delete that line by hand to turn the hooks on.');
+    }
+    const n = removeOldGlobal();
+    if (n) lines.push('Removed ' + n + ' old flow hook(s) from ~/.claude/settings.json so nothing fires twice. Old files in ~/.claude were left in place.');
+    lines.push('Commit .claude/ and agentio.config.json with your code. Restart Claude Code.');
+  }
+  console.log(lines.join('\n'));
+}
+function removeRepo(repo) {
+  const r = readRepoSettings(repo);
+  if (r.raw === null) { console.log('No .claude/settings.json in ' + fwd(repo) + ': nothing to remove.'); return; }
+  const n = U.strip(r.s, (cmd) => U.OURS.test(cmd));
+  U.save(r.file, r.s, r.raw);
+  console.log('Removed ' + n + ' Agentio hook(s) from .claude/settings.json. Files were left in place.');
+}
+
+// ---- chat pack: a .skill is a ZIP with one top folder. Written by hand (store or deflate), no dependency. ----
+const CRC_TABLE = (() => { const t = []; for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; t.push(c >>> 0); } return t; })();
+function crc32(buf) { let c = 0xffffffff; for (let i = 0; i < buf.length; i++) c = CRC_TABLE[(c ^ buf[i]) & 0xff] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; }
+/** entries: [{ name (forward slashes), data (Buffer) }] -> ZIP Buffer. Fixed time stamp so the same input gives the same bytes. */
+function zip(entries) {
+  const DOS_TIME = 0, DOS_DATE = (0 << 9) | (1 << 5) | 1; // 1980-01-01
+  const parts = []; const central = []; let offset = 0;
+  for (const { name, data } of entries) {
+    const nameBuf = Buffer.from(name, 'utf8'); const packed = zlib.deflateRawSync(data); const useDeflate = packed.length < data.length;
+    const body = useDeflate ? packed : data; const crc = crc32(data);
+    const lh = Buffer.alloc(30);
+    lh.writeUInt32LE(0x04034b50, 0); lh.writeUInt16LE(20, 4); lh.writeUInt16LE(0x0800, 6); lh.writeUInt16LE(useDeflate ? 8 : 0, 8);
+    lh.writeUInt16LE(DOS_TIME, 10); lh.writeUInt16LE(DOS_DATE, 12); lh.writeUInt32LE(crc, 14); lh.writeUInt32LE(body.length, 18); lh.writeUInt32LE(data.length, 22); lh.writeUInt16LE(nameBuf.length, 26); lh.writeUInt16LE(0, 28);
+    const ch = Buffer.alloc(46);
+    ch.writeUInt32LE(0x02014b50, 0); ch.writeUInt16LE(20, 4); ch.writeUInt16LE(20, 6); ch.writeUInt16LE(0x0800, 8); ch.writeUInt16LE(useDeflate ? 8 : 0, 10);
+    ch.writeUInt16LE(DOS_TIME, 12); ch.writeUInt16LE(DOS_DATE, 14); ch.writeUInt32LE(crc, 16); ch.writeUInt32LE(body.length, 20); ch.writeUInt32LE(data.length, 24); ch.writeUInt16LE(nameBuf.length, 28); ch.writeUInt32LE(offset, 42);
+    parts.push(lh, nameBuf, body); central.push(ch, nameBuf);
+    offset += 30 + nameBuf.length + body.length;
+  }
+  const cd = Buffer.concat(central); const end = Buffer.alloc(22);
+  end.writeUInt32LE(0x06054b50, 0); end.writeUInt16LE(entries.length, 8); end.writeUInt16LE(entries.length, 10); end.writeUInt32LE(cd.length, 12); end.writeUInt32LE(offset, 16);
+  return Buffer.concat(parts.concat([cd, end]));
+}
+function listFiles(dir, prefix, acc) {
+  for (const e of fs.readdirSync(dir, { withFileTypes: true }).sort((a, b) => (a.name < b.name ? -1 : 1))) {
+    if (e.isDirectory()) listFiles(path.join(dir, e.name), prefix + e.name + '/', acc); else acc.push({ name: prefix + e.name, data: fs.readFileSync(path.join(dir, e.name)) });
+  }
+  return acc;
+}
+function buildChat(out) {
+  if (!out) die('Give the folder to write the chat pack to.\n\n' + USAGE);
+  const dir = path.resolve(out); fs.mkdirSync(dir, { recursive: true });
+  const rules = fs.readFileSync(path.join(__dirname, 'chat-pack', 'PROJECT-RULES.template.md'));
+  const entries = listFiles(path.join(KIT, 'skills', 'flow-chat'), 'flow-chat/', []).filter((e) => e.name !== 'flow-chat/PROJECT-RULES.template.md');
+  entries.push({ name: 'flow-chat/PROJECT-RULES.template.md', data: rules });
+  fs.writeFileSync(path.join(dir, 'flow-chat.skill'), zip(entries));
+  fs.writeFileSync(path.join(dir, 'PROJECT-RULES.template.md'), rules);
+  console.log('Chat pack in ' + fwd(dir) + ':\n  flow-chat.skill              add it as a skill in the Claude app\n  PROJECT-RULES.template.md    fill it in once per project and paste it into the chat or project instructions');
+}
+
+const args = process.argv.slice(2);
+const flags = args.filter((a) => a.startsWith('--')); const pos = args.filter((a) => !a.startsWith('--'));
+const known = ['--cloud', '--chat', '--remove', '--print', '--help', '--home', '--check'];
+if (flags.some((f) => !known.includes(f))) die('Unknown option: ' + flags.find((f) => !known.includes(f)) + '\n\n' + USAGE);
+// One mode per run. A mixed line (--check --remove) would run the first mode the code tests, which may not be the one meant.
+const modes = flags.filter((f) => ['--remove', '--print', '--chat', '--check', '--help'].includes(f)); const target = flags.filter((f) => f === '--home' || f === '--cloud');
+if (modes.length > 1 || (modes.length && target.length && !(modes[0] === '--check' && target.length === 1 && target[0] === '--home')))
+  die('These options cannot be combined: ' + flags.join(' ') + '. Nothing was changed.\n\n' + USAGE);
+if (!args.length || flags.includes('--help')) console.log(USAGE);
+else if (flags.includes('--print')) console.log(JSON.stringify({ hooks: Object.fromEntries(Object.entries(U.wanted(REPO_HOOKS_DIR)).map(([k, v]) => [k, [v]])) }, null, 2));
+else if (flags.includes('--chat')) buildChat(pos[0]);
+else if (flags.includes('--remove')) removeRepo(repoArg(pos[0]));
+else if (flags.includes('--check') && !flags.includes('--home')) die('--check works with --home: node install.js --home --check [dir]');
+else if (flags.includes('--home') && flags.includes('--check')) {
+  const dir = repoArg(pos[0] || __dirname); const problems = checkHome(dir);
+  // Each line says its own fix: --home repairs files, hooks, matchers and timeouts; a disableAllHooks is the user's to remove by hand.
+  const byHand = problems.every((p) => /^disable/.test(p));
+  if (problems.length) die((byHand ? 'The hooks are switched off in ' + fwd(dir) + '/.claude/ (node install.js --home does not change that):' : 'The kit in ' + fwd(dir) + '/.claude/ is not as installed. Run: node install.js --home' + (pos[0] ? ' ' + pos[0] : '') + ' (fixes everything below except a disableAllHooks):') + '\n  ' + problems.join('\n  '));
+  console.log('The kit copy in ' + fwd(dir) + '/.claude/ matches the sources.');
+} else if (flags.includes('--home')) installRepo(repoArg(pos[0] || __dirname), flags.includes('--cloud'), true);
+else installRepo(repoArg(pos[0]), flags.includes('--cloud'));

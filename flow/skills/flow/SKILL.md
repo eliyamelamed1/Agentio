@@ -28,6 +28,8 @@ First read `LESSONS.md` in this skill's folder and apply every line. Then pick t
 | `refactor` | same behaviour, better code | plan → tests → build → verify → review → retro → explain |
 | `research` | research, design, a decision, non-code work | questions → work → review → retro → explain |
 
+**Home repo** (the `[flow]` message starts with `Project: <name>`): projects live in `projects/<name>/`, each with its own flow and `.flow/`. STATE and PAGE in that message already point at the named project; use them as printed. To work on another project: `STATE use <name>` (`use home` for the kit itself); `STATE projects` lists them and their open flows. Never touch another project's files to get around a block.
+
 Move to the next phase only with `STATE next`. It refuses when the phase did not leave what it must; read the reason and do that. The real state is in `~/.claude/flow-state/`; `.flow/state.json` is only a copy to read.
 
 ## Phases
@@ -59,6 +61,7 @@ Move to the next phase only with `STATE next`. It refuses when the phase did not
 - **Scope.** Do what the approved plan says, nothing more. The plan changes only through the user.
 - **Proof, not claims.** "Done" means `.flow/VERIFY.md` says GREEN. Say what you did not verify.
 - **Blocked by a hook.** Read the reason and do what it says. Never work around a hook (no shell tricks, no editing hook files). If the block is wrong, tell the user in one line; they can type `/flow off`.
+- **SEAL BROKEN.** A sealed file (a locked test, any project file before the plan is approved, the approved plan) changed, whatever command did it. Nothing moves on until it is back: restore it with git (`git checkout`/`git restore`; writing to a locked test is blocked). A NEW file the seal reports is deleted by name (`rm <file>`, allowed for those files only). A missing seal record only the user can fix. It heals by itself. Never ask the user for `seal ok` as a shortcut; tell them the line only if you cannot restore it.
 - **Stuck.** After 2 failed tries at the same thing, stop and ask: `STATE need "<what you need>"`.
 - **User commands.** `/flow ok` approve · `/flow off` pause · `/flow on` resume · `/flow stop` close the flow · `/flow type <name>` change type · `/flow add <file>` add a file to the current task · `/flow unlock` unlock the current task's tests for one fix. Only the user types these.
 - **Plan is frozen after approval.** `.flow/plan.json` and `tasks.json` cannot change; every file and test in tasks.json must also be listed in that task's `files` in plan.json, so the user sees what the guard allows.

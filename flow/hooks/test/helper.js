@@ -24,8 +24,13 @@ function cli(dir, ...args) {
   return { code: r.status, out: r.stdout, err: r.stderr };
 }
 const state = (dir) => JSON.parse(fs.readFileSync(L.statePath(dir), 'utf8'));
-const setState = (dir, patch) => L.writeState(dir, Object.assign(state(dir), patch));
-const say = (dir, prompt) => hook('flow-turn.js', dir, { hook_event_name: 'UserPromptSubmit', prompt });
+const setState = (dir, patch) => {
+  L.writeState(dir, Object.assign(state(dir), patch));
+  // `red` records a seal for each locked task; a test that locks a task by patching the state gets the record `red` would have made.
+  const S = require('../flow-seal'); const st = state(dir); const have = L.readJson(S.sealPath(dir), {}) || {};
+  for (const t of st.tasks || []) if (t.locked && !(have.tests && have.tests[t.id])) S.sealTests(dir, t);
+};
+const say = (dir, prompt) => hook('flow-turn.js', dir, { hook_event_name: 'UserPromptSubmit', session_id: 'test-session', prompt });
 const edit = (dir, file, tool) => hook('flow-guard.js', dir, { hook_event_name: 'PreToolUse', tool_name: tool || 'Edit', tool_input: { file_path: path.isAbsolute(file) ? file : dir + '/' + file } });
 const bash = (dir, command) => hook('flow-guard.js', dir, { hook_event_name: 'PreToolUse', tool_name: 'Bash', tool_input: { command } });
 const TASKS = [{ id: 'T1', title: 'login', files: ['src/login.js'], tests: ['src/_tests/login.test.js'] }, { id: 'T2', title: 'logout', files: ['src/logout.js'], tests: ['src/_tests/logout.test.js'] }];
@@ -38,5 +43,28 @@ function at(dir, phase, patch) {
   if (phase === 'explain') fs.writeFileSync(dir + '/.flow/explain.html', '<html>');
   const approved = phase !== 'questions' && phase !== 'plan';
   setState(dir, Object.assign({ phase, tasks: TASKS.map((t) => Object.assign({ redSeen: false }, t)), current: 'T1', approvals: { plan: approved, explain: false }, approvedPlan: approved ? require('../flow-lib').planHash(dir) : null }, patch || {}));
+  if (approved) require('../flow-seal').sealPlan(dir, state(dir)); // the turn hook records this when the user approves
 }
-module.exports = { page, HOME, L, project, hook, cli, state, setState, say, edit, bash, at, TASKS, fs };
+// ---- home repo: Claude Code opens at <home>; projects live in <home>/projects/<name>/ ----
+/** A home with the marker and two toy projects, a and b. */
+function homeRepo() {
+  const h = fs.mkdtempSync(path.join(os.tmpdir(), 'flowhomerepo-')).replace(/\\/g, '/');
+  fs.writeFileSync(h + '/agentio.config.json', JSON.stringify({ home: true, commands: { test: null } }));
+  for (const n of ['a', 'b']) { const p = h + '/projects/' + n; fs.mkdirSync(p + '/src', { recursive: true }); fs.writeFileSync(p + '/check.js', "process.exit(require('fs').existsSync('green') ? 0 : 1)"); fs.writeFileSync(p + '/package.json', JSON.stringify({ name: n, scripts: { test: 'node check.js' } })); }
+  return { home: h, a: h + '/projects/a', b: h + '/projects/b' };
+}
+/** A hook called the way Claude Code calls it in a home: CLAUDE_PROJECT_DIR is the home, cwd is wherever the shell is. */
+function hhook(name, home, cwd, input) {
+  const env = Object.assign({}, process.env, { CLAUDE_PROJECT_DIR: home }); delete env.FLOW_HOOK;
+  const r = cp.spawnSync(process.execPath, [path.join(HOOKS, name)], { input: JSON.stringify(Object.assign({ cwd }, input || {})), encoding: 'utf8', env });
+  return { code: r.status, out: r.stdout, err: r.stderr };
+}
+function hcli(home, cwd, ...args) {
+  const env = Object.assign({}, process.env, { CLAUDE_PROJECT_DIR: home }); delete env.FLOW_HOOK;
+  const r = cp.spawnSync(process.execPath, [path.join(HOOKS, 'flow-state.js'), ...args], { cwd, encoding: 'utf8', env });
+  return { code: r.status, out: r.stdout, err: r.stderr };
+}
+const hedit = (home, cwd, file, tool) => hhook('flow-guard.js', home, cwd, { hook_event_name: 'PreToolUse', tool_name: tool || 'Edit', tool_input: { file_path: file } });
+const hbash = (home, cwd, command) => hhook('flow-guard.js', home, cwd, { hook_event_name: 'PreToolUse', tool_name: 'Bash', tool_input: { command } });
+const hsay = (home, cwd, prompt) => hhook('flow-turn.js', home, cwd, { hook_event_name: 'UserPromptSubmit', session_id: 'test-session', prompt });
+module.exports = { page, HOME, L, project, hook, cli, state, setState, say, edit, bash, at, TASKS, fs, homeRepo, hhook, hcli, hedit, hbash, hsay };

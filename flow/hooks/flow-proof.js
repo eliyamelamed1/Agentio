@@ -2,40 +2,73 @@
 'use strict';
 // Stop hook. From the build phase on, the agent cannot end its turn while tests, typecheck or lint are red.
 // Exit 2 blocks the stop; stderr goes back to the agent. After MAX_ROUNDS red rounds it lets go and asks the user.
+// In a home (flow-home.js) every project with an open flow is checked, each in its own folder with its own commands.
 if (process.env.FLOW_HOOK) process.exit(0); // we are inside a check this hook started
 const L = require('./flow-lib');
+const H = require('./flow-home');
+const K = require('./flow-kit');
+const S = require('./flow-seal');
 const input = L.readStdin();
-const dir = L.projectDir(input);
-const state = L.readState(dir);
-if (!L.isOn(state) || state.type === 'research' || !L.PROOF_PHASES.includes(state.phase)) process.exit(0);
-if (state.needYou && state.needBy === 'hook') process.exit(0); // a hook already asked the user: let it stop
-const tree = L.treeHash(dir);
-if (state.verified && tree && tree === state.verifiedTree) process.exit(0); // nothing changed since the last green run
+const root = L.projectDir(input);
 
-const checks = L.runChecks(dir);
-if (state.needYou && checks.results.length && !checks.green) {
-  // The agent asked the user something itself. It may stop, but once, after saying that the checks are red.
-  L.writeVerify(dir, checks); state.verified = false;
-  if (state.redNoted) { L.writeState(dir, state); process.exit(0); }
-  state.redNoted = true; L.writeState(dir, state);
-  process.stderr.write('[flow-proof] Checks are red. Your reply to the user must also say so in one line: tests red, see .flow/VERIFY.md\n'); process.exit(2);
+/** One project's proof. Returns { code: 0 | 2, err } instead of exiting, so a home can check several. */
+function proof(dir, name) {
+  const ok = { code: 0, err: '' }; const stop = (err) => ({ code: 2, err });
+  const state = L.readState(dir);
+  if (!L.isOn(state)) return ok;
+  // A kit that changed during the flow voids proof in every phase. Said once; then the stop goes through, waiting for the user.
+  if (K.audit(state, root) || state.kitChanged) {
+    if (state.kitChanged && !(state.needBy === 'hook' && state.needKind === 'kit')) {
+      Object.assign(state, { verified: false, needBy: 'hook', needKind: 'kit', needYou: 'the kit changed during the flow (' + state.kitChanged + '). Say `kit ok` if that change is yours.' });
+      L.writeState(dir, state); return stop('[flow-proof] ' + K.loudLine(state.kitChanged) + ' Stop now and tell the user this line as it is.\n');
+    }
+    L.writeState(dir, state); if (state.kitChanged) return ok;
+  }
+  // A broken seal (flow-seal.js) voids proof in every phase. The stop is refused once per breakage, so the agent restores the file;
+  // after that it may stop (to tell the user), but proof stays void until the file is back or the user says "seal ok".
+  S.sync(dir, state); const broken = S.check(dir, state);
+  if (broken.length) {
+    const sig = broken.join('|'); const noted = state.sealNoted === sig;
+    state.verified = false; state.sealNoted = sig; L.writeState(dir, state);
+    return noted ? ok : stop('[flow-proof] ' + S.loudLine(name, broken) + ' Proof fails until then. Restore the file now; if you cannot, stop and tell the user this line as it is.\n');
+  }
+  if (state.sealNoted) { delete state.sealNoted; L.writeState(dir, state); }
+  if (state.type === 'research' || !L.PROOF_PHASES.includes(state.phase)) return ok;
+  if (state.needYou && state.needBy === 'hook') return ok; // a hook already asked the user: let it stop
+  const tree = L.treeHash(dir);
+  if (state.verified && tree && tree === state.verifiedTree) return ok; // nothing changed since the last green run
+
+  const checks = L.runChecks(dir);
+  if (state.needYou && checks.results.length && !checks.green) {
+    // The agent asked the user something itself. It may stop, but once, after saying that the checks are red.
+    L.writeVerify(dir, checks); state.verified = false;
+    if (state.redNoted) { L.writeState(dir, state); return ok; }
+    state.redNoted = true; L.writeState(dir, state);
+    return stop('[flow-proof] Checks are red. Your reply to the user must also say so in one line: tests red, see .flow/VERIFY.md\n');
+  }
+  if (checks.results.length === 0) {
+    state.needBy = 'hook'; state.needYou = 'no test command was found in this repo. Set "test" (and typecheck, lint) in .flow/config.json.';
+    L.writeState(dir, state);
+    return stop('[flow-proof] No test command found. End your reply with: 🔴 Need you: set the test command in .flow/config.json\n');
+  }
+  L.writeVerify(dir, checks);
+  if (checks.green) { state.verified = true; state.verifiedTree = tree; state.proofRounds = 0; L.writeState(dir, state); return ok; }
+  state.verified = false;
+  if ((state.proofRounds || 0) >= L.MAX_ROUNDS) {
+    state.proofRounds = 0; state.needBy = 'hook'; state.needYou = 'tests are still red after ' + L.MAX_ROUNDS + ' fix rounds. See .flow/VERIFY.md and decide.';
+    L.writeState(dir, state);
+    return stop('[flow-proof] Still red after ' + L.MAX_ROUNDS + ' rounds. Stop now and end your reply with: 🔴 Need you: tests still red, see .flow/VERIFY.md\n'); // one more turn to tell the user; the next stop goes through because needYou is set
+  }
+  state.proofRounds = (state.proofRounds || 0) + 1; L.writeState(dir, state);
+  const report = checks.results.map((r) => r.key + ': ' + (r.ok ? 'pass' : r.timedOut ? 'TIMED OUT' : 'FAIL') + (r.ok ? '' : '\n' + L.tail(r.out, 25))).join('\n');
+  return stop('[flow-proof] Not done: checks are red (round ' + state.proofRounds + ' of ' + L.MAX_ROUNDS + '). Fix the code, not the tests.\n' + report + '\n');
 }
-if (checks.results.length === 0) {
-  state.needBy = 'hook'; state.needYou = 'no test command was found in this repo. Set "test" (and typecheck, lint) in .flow/config.json.';
-  L.writeState(dir, state);
-  process.stderr.write('[flow-proof] No test command found. End your reply with: 🔴 Need you: set the test command in .flow/config.json\n');
-  process.exit(2);
+
+if (!H.isHome(root)) { const r = proof(root, require('path').basename(root)); process.stderr.write(r.err); process.exit(r.code); }
+// A home: each red project is named, so the agent knows where .flow/VERIFY.md is.
+let code = 0;
+for (const dir of H.projects(root)) {
+  const r = proof(dir, H.nameOf(root, dir));
+  if (r.code) { code = 2; process.stderr.write('[project ' + (H.same(dir, root) ? 'home' : 'projects/' + H.nameOf(root, dir)) + ': ' + dir + ']\n' + r.err); }
 }
-L.writeVerify(dir, checks);
-if (checks.green) { state.verified = true; state.verifiedTree = tree; state.proofRounds = 0; L.writeState(dir, state); process.exit(0); }
-state.verified = false;
-if ((state.proofRounds || 0) >= L.MAX_ROUNDS) {
-  state.proofRounds = 0; state.needBy = 'hook'; state.needYou = 'tests are still red after ' + L.MAX_ROUNDS + ' fix rounds. See .flow/VERIFY.md and decide.';
-  L.writeState(dir, state);
-  process.stderr.write('[flow-proof] Still red after ' + L.MAX_ROUNDS + ' rounds. Stop now and end your reply with: 🔴 Need you: tests still red, see .flow/VERIFY.md\n');
-  process.exit(2); // one more turn to tell the user; the next stop goes through because needYou is set
-}
-state.proofRounds = (state.proofRounds || 0) + 1; L.writeState(dir, state);
-const report = checks.results.map((r) => r.key + ': ' + (r.ok ? 'pass' : r.timedOut ? 'TIMED OUT' : 'FAIL') + (r.ok ? '' : '\n' + L.tail(r.out, 25))).join('\n');
-process.stderr.write('[flow-proof] Not done: checks are red (round ' + state.proofRounds + ' of ' + L.MAX_ROUNDS + '). Fix the code, not the tests.\n' + report + '\n');
-process.exit(2);
+process.exit(code);

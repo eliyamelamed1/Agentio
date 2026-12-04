@@ -1,0 +1,72 @@
+'use strict';
+// Home repo: Claude Code opens at the home (Agentio itself, its agentio.config.json has "home": true) and the projects live in
+// <home>/projects/<name>/. Each project, and the home itself, keeps its own flow state, keyed by its own path like any repo.
+// This file only answers "which project is this?"; the hooks then apply that project's rules exactly as in a plain repo.
+const fs = require('fs');
+const path = require('path');
+const crypto = require('crypto');
+const L = require('./flow-lib');
+
+const same = (a, b) => L.lower(L.norm(a)) === L.lower(L.norm(b));
+function isHome(dir) { const c = L.readJson(dir + '/agentio.config.json', null); return !!(c && typeof c === 'object' && c.home === true); }
+/** A project name is one plain path segment: no separators, no drive, not only dots or spaces (Windows would drop those). */
+const validName = (n) => typeof n === 'string' && !/[\\/:]/.test(n) && !/^[. ]*$/.test(n) && n === n.replace(/[. ]+$/, '');
+// "home" (and ".") name the home itself in use/--project. A folder projects/home would be a second meaning of the same word,
+// so it is not a project: its files count as the home's, and the commands that pick a project say so.
+const RESERVED = /^home$/i;
+function folders(home) {
+  let entries = []; try { entries = fs.readdirSync(home + '/projects', { withFileTypes: true }); } catch (e) { return []; }
+  return entries.filter((e) => e.isDirectory() && validName(e.name)).map((e) => e.name).sort();
+}
+/** Folders under <home>/projects/, by name. A file named like a project is not a project, nor a folder with a reserved name. */
+const names = (home) => folders(home).filter((n) => !RESERVED.test(n));
+/** Folders that cannot be projects because their name is reserved: a note for the user, never a project. */
+const reserved = (home) => folders(home).filter((n) => RESERVED.test(n));
+const reservedNote = (home) => reserved(home).map((n) => 'projects/' + n + ' is not a project: "' + n + '" is reserved for the home itself. Rename the folder to use it as a project.').join('\n');
+/** The real spelling of a name on disk, so Windows case differences give one project, one state file. */
+const spelled = (home, n) => names(home).find((x) => L.lower(x) === L.lower(n)) || n;
+/** The project a path belongs to: <home>/projects/<name> for anything under it, the home for anything else under home, null outside. */
+function projectOf(home, file) {
+  const abs = L.clean(path.resolve(home, L.norm(String(file))));
+  const r = L.rel(home, abs);
+  if (r === null) return null;
+  const m = /^projects\/([^/]+)/i.exec(r);
+  if (!m || !L.lower(r).startsWith('projects/') || !validName(m[1]) || RESERVED.test(m[1])) return home;
+  return home + '/projects/' + spelled(home, m[1]);
+}
+/** The home itself first, then every project folder. */
+function projects(home) { return [home].concat(names(home).map((n) => home + '/projects/' + n)); }
+const nameOf = (home, dir) => (same(dir, home) ? 'home' : path.basename(dir));
+/** "." or "home" is the home; else a project folder that exists. Null when there is no such project. */
+function byName(home, n) {
+  if (n === '.' || RESERVED.test(String(n))) return home;
+  if (!validName(n)) return null;
+  const real = names(home).find((x) => L.lower(x) === L.lower(n));
+  return real ? home + '/projects/' + real : null;
+}
+/** The reserved folder a path is in (projects/home/...), or null. */
+function inReserved(home, file) {
+  const r = L.rel(home, L.clean(path.resolve(home, L.norm(String(file)))));
+  const m = r === null ? null : /^projects\/([^/]+)/i.exec(r);
+  return m && RESERVED.test(m[1]) ? m[1] : null;
+}
+const isOpen = (dir) => L.isOn(L.readState(dir));
+function openProjects(home) { return projects(home).filter(isOpen); }
+
+// The "use" pointer sits next to the flow states, outside the repo, so nothing written in the repo can move it.
+function pointerPath(home) { return L.stateHome() + '/use-' + crypto.createHash('sha1').update(L.lower(L.norm(path.resolve(home)))).digest('hex').slice(0, 16) + '.json'; }
+function readPointer(home) { const p = L.readJson(pointerPath(home), null); return p && typeof p.project === 'string' ? byName(home, p.project) : null; }
+function writePointer(home, n) { fs.mkdirSync(L.stateHome(), { recursive: true }); fs.writeFileSync(pointerPath(home), JSON.stringify({ home: L.norm(home), project: n }) + '\n'); }
+
+/** The project a turn or a STATE call is about: the cwd when inside a project, else the use pointer, else the only open flow.
+ *  The home when nothing is open. Null when several flows are open and nothing says which: the agent must pick. */
+function activeProject(home, cwd) {
+  const c = cwd ? projectOf(home, cwd) : null;
+  if (c && !same(c, home)) return c;
+  const p = readPointer(home); if (p) return p;
+  const open = openProjects(home);
+  if (open.length === 1) return open[0];
+  return open.length ? null : home;
+}
+
+module.exports = { isOpen, isHome, validName, names, reserved, reservedNote, inReserved, projectOf, projects, nameOf, byName, openProjects, readPointer, writePointer, activeProject, same };

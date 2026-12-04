@@ -22,3 +22,10 @@
 - Plan page, final picks (user, 4 Dec): task rows show the name only; an open task shows 3 lines (does, done when, risk) with the rest folded; the spec is the first row; each task is one stacked PR.
 - workflow gets its own task (T2); 10 tasks: 9 stacked PRs in Agentio + 1 in zbite. (user caught that it had no task, 4 Dec)
 - Plan page: each ticket shows an indicative title and the model that builds it; details only in the spec row. (user)
+
+## Added while building T1 (2026-12-04)
+
+- **Home repo.** Agentio is the folder you open Claude Code in. Projects live in `projects/<name>/` (gitignored), each with its own flow. Installing into a single repo stays as an option. This replaces "install into each repo" as the default.
+- **Two layers of protection.** A small guard blocks the obvious things before they happen; a seal (fingerprints of locked tests, of the project before plan approval, of the approved plan and of the kit) catches any other change after it happens. Chosen after three reviews kept finding new shell commands the guard could not predict.
+- **Working on the kit itself** happens in a second clone at `projects/agentio`; the live copy in the home is locked while any flow is open.
+- **Left for T5 (guards):** a script file that calls a hook to fake the user's "ok"; nested repos inside a project; uneven handling of `bash run.sh` vs `./run.sh`.

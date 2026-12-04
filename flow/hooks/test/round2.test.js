@@ -36,9 +36,10 @@ test('nested shells, xargs and find are checked too', () => {
 });
 test('git with paths is checked like an edit', () => {
   const d = project(); at(d, 'build'); red(d);
-  for (const c of ['git checkout HEAD -- .flow/tasks.json', 'git checkout -- src/_tests/login.test.js', 'git checkout -- src/other.js', 'git restore src/other.js', 'git stash'])
+  for (const c of ['git checkout HEAD -- .flow/tasks.json', 'git checkout -- src/_tests/login.test.js', 'git checkout -- src/other.js', 'git restore src/other.js'])
     assert.equal(bash(d, c).code, 2, c);
   assert.equal(bash(d, 'git checkout -- src/login.js').code, 0);
+  assert.equal(bash(d, 'git stash').code, 0, 'stash in build: allowed now, the seal catches a locked test it changes');
 });
 test('npm pkg cannot rewrite the test command, test configs are not test files', () => {
   const d = project(); at(d, 'build'); red(d);
