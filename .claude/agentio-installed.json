@@ -1,0 +1,31 @@
+{
+  "_help": "Guide skills installed by Agentio (node install.js). Other folders in .claude/skills/ are yours and are never touched.",
+  "guides": [
+    "a11y",
+    "a11y-scan",
+    "artifact-work",
+    "bug-learning",
+    "checking-claims",
+    "claude-md",
+    "code-style",
+    "data-layer",
+    "design-workflow",
+    "error-handling",
+    "git",
+    "mutation-testing",
+    "performance",
+    "playwright-journeys",
+    "react",
+    "readable-plans",
+    "research",
+    "rtl",
+    "ship-pr",
+    "states",
+    "structure",
+    "styling",
+    "system-guide",
+    "testing",
+    "typescript",
+    "ux-audit"
+  ]
+}

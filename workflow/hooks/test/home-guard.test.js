@@ -35,6 +35,21 @@ test('finding 1: kit sources, the installer, the .claude folder and home-wide gi
   const free = kitHome(false);
   for (const c of ['rm -rf .claude', 'node install.js --home', 'echo x > workflow/hooks/flow-lib.js']) assert.equal(hbash(free.home, free.home, c).code, 0, 'no flow anywhere: ' + c);
 });
+test('guides: guides/lib.js is locked like install.js while a flow is open, the guides\' own .md text is not', () => {
+  const w = kitHome(); const h = w.home;
+  for (const f of ['guides/lib.js', 'guides/testing/SKILL.md', 'guides/INDEX.md']) { fs.mkdirSync(path.dirname(h + '/' + f), { recursive: true }); fs.writeFileSync(h + '/' + f, ''); }
+  assert.equal(hedit(h, h, h + '/guides/lib.js', 'Write').code, 2, 'lib.js is loaded by install.js');
+  for (const f of ['guides/testing/SKILL.md', 'guides/INDEX.md', 'guides/new/SKILL.md']) assert.equal(hedit(h, h, h + '/' + f, 'Write').code, 0, 'guide text stays editable: ' + f);
+  assert.equal(hbash(h, h, 'echo x > guides/lib.js').code, 2); assert.equal(hbash(h, h, 'rm -rf guides').code, 2, 'a folder write that reaches lib.js');
+  assert.equal(hbash(h, h, 'node guides/lib.js --check').code, 0, 'running it is fine');
+});
+test('the facts scan and its allowlist are locked like install.js while a flow is open; other scripts are not', () => {
+  const w = kitHome(); const h = w.home;
+  for (const f of ['scripts/facts-scan.js', 'scripts/facts-allow.json', 'scripts/other.js']) { fs.mkdirSync(path.dirname(h + '/' + f), { recursive: true }); fs.writeFileSync(h + '/' + f, ''); }
+  assert.equal(hedit(h, h, h + '/scripts/facts-scan.js', 'Write').code, 2); assert.equal(hedit(h, h, h + '/scripts/facts-allow.json', 'Write').code, 2);
+  assert.equal(hedit(h, h, h + '/scripts/other.js', 'Write').code, 0);
+  assert.equal(hbash(h, h, 'echo x > scripts/facts-allow.json').code, 2); assert.equal(hbash(h, h, 'node scripts/facts-scan.js').code, 0, 'running it is fine');
+});
 test('finding 1: in a plain repo the installer and the .claude folder are locked while its flow is open', () => {
   // research work phase: project files may change, so only the kit rule can block these.
   const d = project(); cli(d, 'start', 'research', 'r'); setState(d, { phase: 'work' }); fs.mkdirSync(d + '/.claude/hooks', { recursive: true });
