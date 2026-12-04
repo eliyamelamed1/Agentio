@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 'use strict';
 // Builds the three pages the user sees: questions, plan, explain.
-//   node build-page.js <questions|plan|explain> [--dir <project>]
+//   node build-page.js <questions|plan|explain> [--dir <project>] [--reply <word>]
+// --reply: what the page tells the user to answer (default "/flow ok"; the chat skill passes "ok").
 // Reads .flow/<kind>.json, writes .flow/<kind>.html (one offline file). Exits 1 and lists every problem when
 // a required part is missing or an item is too long to fit one screen. Length is checked by character and
 // line limits, which stand in for "one desktop screen".
@@ -148,8 +149,10 @@ function pageItem(it, extra) {
 }
 function hash(text) { let h = 0; for (const c of text) h = (h * 31 + c.charCodeAt(0)) | 0; return (h >>> 0).toString(36); }
 
-function render(kind, d) {
-  if (kind === 'plan') return require('./plan-page.js').renderPlan(d, { esc, chips }); // the short format has its own static template
+const REPLY = '/flow ok';
+function render(kind, d, opts) {
+  const reply = (opts && opts.reply) || REPLY;
+  if (kind === 'plan') return require('./plan-page.js').renderPlan(d, { esc, chips, reply }); // the short format has its own static template
   const v = { NOTE: '', FLOW: [], ANS: {}, H1: {}, QS: [], X: [], KEY: 'flow-' + kind + '-' + hash(d.title) };
   if (kind === 'questions') {
     v.FLOW = [['q', '1', 'Questions']]; v.H1.q = 'Questions: ' + d.title;
@@ -158,7 +161,7 @@ function render(kind, d) {
   } else {
     const n = d.changes.length;
     v.FLOW = [['x', '3', 'Explain']]; v.H1.x = 'Explain: ' + d.title;
-    v.ANS.x = ['You answer: approve the result?', 'Do the hand check on the Summary, then /flow ok.'];
+    v.ANS.x = ['You answer: approve the result?', 'Do the hand check on the Summary, then ' + reply + '.'];
     v.X = [pageItem(Object.assign({}, d.summary, { id: 'sum', map: 'Summary' }), { tag: 'START', kind: 'Summary', meta: d.summary.meta || '' })]
       .concat(d.changes.map((c, i) => pageItem(c, { tag: c.id, kind: 'Change ' + (i + 1) + ' of ' + n + (c.from ? ' · ' + c.from : ''), meta: c.where || '' })))
       .concat([{ id: 'rev', map: 'Review', tag: 'REVIEW', special: 'rev', title: 'Review: ' + d.review.fixed.length + ' fixed' + (d.review.left.length ? ', ' + d.review.left.length + ' left out' : ''), fixed: d.review.fixed.map((r) => [r.finding, r.fix]), left: d.review.left.map((r) => [r.finding, r.why]) },
@@ -181,10 +184,12 @@ module.exports = { validate, render, LIM, planHash };
 
 if (require.main === module) {
   const args = process.argv.slice(2);
-  const di = args.indexOf('--dir');
-  const kind = args.find((a, i) => di < 0 || (i !== di && i !== di + 1)); // --dir may come first: in a home, PAGE already carries it
+  const di = args.indexOf('--dir'); const ri = args.indexOf('--reply');
+  const flagIdx = new Set([di, ri].filter((x) => x >= 0).flatMap((x) => [x, x + 1]));
+  const kind = args.find((a, i) => !flagIdx.has(i)); // --dir and --reply may come first: in a home, PAGE already carries --dir
+  const reply = ri >= 0 && str(args[ri + 1]) ? args[ri + 1] : undefined;
   const dir = (di >= 0 ? args[di + 1] : process.env.CLAUDE_PROJECT_DIR || process.cwd()).replace(/\\/g, '/');
-  if (!['questions', 'plan', 'explain'].includes(kind)) { process.stderr.write('usage: node build-page.js <questions|plan|explain> [--dir <project>]\n'); process.exit(1); }
+  if (!['questions', 'plan', 'explain'].includes(kind)) { process.stderr.write('usage: node build-page.js <questions|plan|explain> [--dir <project>] [--reply <word>]\n'); process.exit(1); }
   const src = dir + '/.flow/' + kind + '.json';
   let data; try { data = JSON.parse(fs.readFileSync(src, 'utf8')); } catch (e) { process.stderr.write('Cannot read ' + src + ': ' + e.message + '\n'); process.exit(1); }
   // The flow's own state (written by the hooks) is the truth about the task type: a plan cannot pick a lighter type for itself.
@@ -195,7 +200,7 @@ if (require.main === module) {
   const type = stateType || planType;
   const problems = validate(kind, data, { type });
   if (problems.length) { process.stderr.write('[build-page] ' + kind + ' page NOT built. Fix these, then run again:\n- ' + problems.join('\n- ') + '\n'); process.exit(1); }
-  let html = render(kind, data);
+  let html = render(kind, data, { reply });
   if (kind === 'plan') html = html.replace('<head>', () => '<head>\n<meta name="flow-plan" content="' + planHash(dir + '/.flow') + '">');
   fs.writeFileSync(dir + '/.flow/' + kind + '.html', html);
   process.stdout.write('Built ' + dir + '/.flow/' + kind + '.html\n');

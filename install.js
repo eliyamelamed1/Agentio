@@ -257,11 +257,14 @@ function listFiles(dir, prefix, acc) {
   }
   return acc;
 }
+const CHAT_SHARED = ['build-page.js', 'plan-page.js', 'page-template.html', 'plan-template.html'];
 function buildChat(out) {
   if (!out) die('Give the folder to write the chat pack to.\n\n' + USAGE);
   const dir = path.resolve(out); fs.mkdirSync(dir, { recursive: true });
   const rules = fs.readFileSync(path.join(__dirname, 'chat-pack', 'PROJECT-RULES.template.md'));
   const entries = listFiles(path.join(KIT, 'skills', 'flow-chat'), 'flow-chat/', []).filter((e) => e.name !== 'flow-chat/PROJECT-RULES.template.md');
+  // The page builder and its templates are the flow skill's own files, taken here so the chat can never keep an older copy.
+  for (const f of CHAT_SHARED) entries.push({ name: 'flow-chat/' + f, data: fs.readFileSync(path.join(KIT, 'skills', 'flow', f)) });
   entries.push({ name: 'flow-chat/PROJECT-RULES.template.md', data: rules });
   fs.writeFileSync(path.join(dir, 'flow-chat.skill'), zip(entries));
   fs.writeFileSync(path.join(dir, 'PROJECT-RULES.template.md'), rules);
