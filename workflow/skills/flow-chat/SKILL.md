@@ -27,9 +27,11 @@ Decide alone whether the message needs the flow. If yes, say in the first line: 
 
 ## Phases
 
-**questions.** Look first: the user's memory, past chats, attached files, connected apps, the web. Ask only what you could not find and what changes the plan: up to 5 questions, 2 to 4 options each, one default. Write `questions.json`, build the page (`node build-page.js questions --dir <workdir>`; it reads and writes `<workdir>/.flow/`), publish it as an artifact. Stop: `🔴 Need you: answer the questions page`. No real question → skip the stop and say so.
+Building a page, for every stop: run `node build-page.js <kind> --dir <workdir> --reply ok` from this skill's folder (`<kind>` is questions, plan or explain). It reads and writes `<workdir>/.flow/<kind>.json` and `.html`; no state file is needed.
 
-**plan.** Write `plan.json` by the rules in `pages.md` (what we solve → today → what I suggest → after → proof; every task says how it will be verified). Build the page. Then spawn ONE fresh agent as plan critic and fix what it finds. For a design, first spawn agents that act as the user and say how they would use it, and show 2 to 3 options as choices inside the page. Publish. Stop: `🔴 Need you: approve the plan page`. Only an explicit yes from the user counts.
+**questions.** Look first: the user's memory, past chats, attached files, connected apps, the web. Ask only what you could not find and what changes the plan: up to 5 questions, 2 to 4 options each, one default. Write `questions.json`, build the page, publish it as an artifact. Stop: `🔴 Need you: answer the questions page`. No real question → skip the stop and say so.
+
+**plan.** Write `plan.json` by `pages.md`: `type`, the spec (what we solve → today → what I suggest → after → proof, plus `short`, `delivers`, `canBreak`), tickets with `model`; every ticket says how it is verified. Build the page. Then spawn ONE fresh agent as plan critic and fix what it finds. For a design, first spawn agents that act as the user and say how they would use it, and show 2 to 3 options as choices inside the page. Publish. Stop: `🔴 Need you: approve the plan page`. Only an explicit yes from the user counts.
 
 **tests** (code). Failing test first; run it and see it fail before writing the code. Never change a test to make it pass.
 

@@ -12,7 +12,8 @@ Go through the list for the stop you are about to make. Every line must be true.
 - [ ] The spec starts with what we solve, in the user's terms.
 - [ ] Order of every item: what we solve → today → what I suggest → after → proof.
 - [ ] Only content about this task. No workflow explanation.
-- [ ] Every task is small, lists what it touches, and says how it is verified.
+- [ ] The In-short rows, the spec and `canBreak` (build, code) say what this plan changes, not how the flow works.
+- [ ] Every ticket is small, has a `model`, lists what it touches, and says how it is verified.
 - [ ] What is not in the task is written down.
 - [ ] One fresh agent criticised the plan and I fixed what it found.
 - [ ] For a design: user-acting agents ran first, and the options are choices inside the page.

@@ -16,8 +16,8 @@ const ICONS = {
 const splitBreak = (s) => { const m = /^([\s\S]*?)\s*(?:→|->)\s*([\s\S]*)$/.exec(s); return m && !/^nothing:/i.test(s) ? [m[1], m[2]] : [s]; };
 const doneWhen = (it) => (it.test ? 'when ' + it.test[1] + ', it should ' + it.test[2] + '.' : it.check || (it.proof || [])[0] || it.afterEnd || '');
 
-function renderPlan(d, { esc, chips }) {
-  const e = esc; const s = d.spec; const T = d.tasks; const t0 = T[0] || {};
+function renderPlan(d, { esc, chips, reply }) {
+  const e = esc; const rp = reply || '/flow ok'; const rpJs = JSON.stringify(rp).replace(/</g, '\\u003c').replace(/[\u2028\u2029]/g, ' '); const s = d.spec; const T = d.tasks; const t0 = T[0] || {};
   const ul = (cls, a) => '<ul class="' + cls + '">' + a.map((x) => '<li>' + e(x) + '</li>').join('') + '</ul>';
   const sh = s.short || {};
   const rows = [['p', 'Problem', 'problem', sh.problem || clip(first(s.why), 120)], ['f', 'Fix', 'fix', sh.fix || clip(first(s.how), 120)], ['r', 'First result', 'first', sh.first || (t0.id ? t0.id + ': ' + t0.afterEnd : '')]];
@@ -58,12 +58,12 @@ function renderPlan(d, { esc, chips }) {
     fold('Risks', ul('dl', risks.length ? risks : ['None listed.'])) + fold('How the whole thing is verified', verified.length ? ul('dl', verified) : '<p class="muted">Nothing listed.</p>') + '</section>';
 
   const note = '<label class="note"><span class="lb">Anything to change? (optional)</span><textarea id="note" rows="3"></textarea></label>' +
-    '<div class="reply"><code id="reply">/flow ok</code><button type="button" id="copy">Copy my reply</button></div>' +
+    '<div class="reply"><code id="reply">' + e(rp) + '</code><button type="button" id="copy">Copy my reply</button></div>' +
     '<script>var n=document.getElementById("note"),r=document.getElementById("reply"),b=document.getElementById("copy");' +
-    'n.addEventListener("input",function(){r.textContent=n.value.trim()||"/flow ok"});' +
+    'n.addEventListener("input",function(){r.textContent=n.value.trim()||' + rpJs + '});' +
     'b.addEventListener("click",function(){try{navigator.clipboard.writeText(r.textContent).then(function(){b.textContent="Copied"},function(){b.textContent="Select and copy"})}catch(x){b.textContent="Select and copy"}})</script>';
 
-  const body = '<h1>Plan: ' + e(d.title) + '</h1><p class="need"><b>Need you:</b> approve the plan. Reply <b>/flow ok</b>, or write what to change in the box at the bottom.</p>' +
+  const body = '<h1>Plan: ' + e(d.title) + '</h1><p class="need"><b>Need you:</b> approve the plan. Reply <b>' + e(rp) + '</b>, or write what to change in the box at the bottom.</p>' +
     short + spec + breaks + tickets + stop + depth + note;
   const fill = { PLAN_TITLE: e('Plan: ' + d.title), PLAN_BODY: body }; // one pass: a title that looks like a placeholder is never re-scanned
   return fs.readFileSync(path.join(__dirname, 'plan-template.html'), 'utf8').replace(/\/\*(PLAN_TITLE|PLAN_BODY)\*\//g, (m, k) => fill[k]);
