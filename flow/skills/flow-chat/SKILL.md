@@ -1,0 +1,54 @@
+---
+name: flow-chat
+description: Runs a task that needs planning inside a Claude app conversation, from questions to a verified result, with three stops for the user (questions, plan, explain). Use whenever the user gives a task that needs planning or thought (a feature, a design, a page or tool to build, research, a decision, a plan), or says "flow". Start it without being asked. Not for quick questions, small edits or casual chat.
+---
+
+# flow-chat
+
+The same flow as `/flow` in Claude Code, for conversations. There are no hooks here, so nothing blocks a skipped step: this checklist is the gate. Before each stop, go through `checklists.md` line by line and do not show the user anything that fails a line.
+
+## Every reply while a flow is open
+
+1. The step list of this task's phases: done ✅, the current one marked `(Current)`.
+2. One short line: what you did or do next.
+3. Only if the user must act: `🔴 Need you: <under 12 words>`, then stop.
+
+Short, answer first, plain words (apply the user's i-have-adhd preference). Talk in the user's language; specs and pages are in English. Never ask "should I continue?".
+
+## Start
+
+Decide alone whether the message needs the flow. If yes, say in the first line: `Flow: <type>`. The user can answer "no flow" or "type <name>".
+
+| Type | Use for | Phases |
+|---|---|---|
+| build | a page, tool, script, document or design to make | questions → plan → build → verify → review → retro → explain |
+| research | research, comparison, a decision | questions → plan → work → review → retro → explain |
+| code | code in a repo the conversation can reach | questions → plan → tests → build → verify → simplify → review → retro → explain |
+
+## Phases
+
+**questions.** Look first: the user's memory, past chats, attached files, connected apps, the web. Ask only what you could not find and what changes the plan: up to 5 questions, 2 to 4 options each, one default. Write `questions.json`, build the page (`node build-page.js questions --dir <workdir>`; it reads and writes `<workdir>/.flow/`), publish it as an artifact. Stop: `🔴 Need you: answer the questions page`. No real question → skip the stop and say so.
+
+**plan.** Write `plan.json` by the rules in `pages.md` (what we solve → today → what I suggest → after → proof; every task says how it will be verified). Build the page. Then spawn ONE fresh agent as plan critic and fix what it finds. For a design, first spawn agents that act as the user and say how they would use it, and show 2 to 3 options as choices inside the page. Publish. Stop: `🔴 Need you: approve the plan page`. Only an explicit yes from the user counts.
+
+**tests** (code). Failing test first; run it and see it fail before writing the code. Never change a test to make it pass.
+
+**build / work.** Do exactly the approved plan. An idea outside it goes on a "later" list, not into the work. A choice you made alone goes on a "decisions" list with one line of why.
+
+**verify.** Run it, do not reason about it. Code: run the tests, the typecheck and the linter and keep the output. A page: open it in a browser from the shell, desktop and phone size, light and dark, click every control, read the console, look at the screenshots yourself. Facts: check each against its source. Numbers: compute them in code. Write down what was verified, how, and what was not.
+
+**simplify** (code). Remove what the task did not need. Verify again.
+
+**review.** Fresh agents that did not see the work, in parallel: one for content and correctness, one who acts as the user and consumes the result cold (for anything visual: desktop screenshots, what is unclear in 10 seconds). Security when it touches input, auth, data or secrets. Sort findings into fix and skip with a reason. Fix, verify again. Two rounds at most, then ask the user. If the last fixes got no second review, say so.
+
+**retro.** Alone. Up to 3 lessons as rules. If the user corrected the same thing twice, propose the change to this skill (the user saves skill changes; you cannot).
+
+**explain.** Write `explain.json` by `pages.md`: summary with real proof and one hand check, the changes in the order a request runs through them, the review (fixed, and left out on purpose), the lesson card with a quiz. Build, publish. Stop: `🔴 Need you: check the explain page`.
+
+## Rules
+
+- Nothing reaches the user before it passed verify and review. The point is zero correction rounds.
+- Say plainly what was not verified. Never write "done" for something you did not run.
+- Pictures and diagrams over text. Choices are made inside the page, not in chat.
+- Stuck after 2 tries at the same thing: stop and ask one short question.
+- This is a habit, not a lock. If you notice you skipped a step, say so and go back.
