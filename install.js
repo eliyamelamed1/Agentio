@@ -12,6 +12,7 @@ const fs = require('fs'); const os = require('os'); const path = require('path')
 const KIT = path.join(__dirname, 'workflow'); // the one engine; targets keep the names .claude/hooks/flow-*.js and .claude/skills/flow/
 const U = require(path.join(KIT, 'hooks', 'agentio-user-hooks.js'));
 const { fwd } = U;
+const G = require(path.join(__dirname, 'guides', 'lib.js')); // the guides: installed as skills (see guideOutputs)
 const REPO_HOOKS_DIR = '${CLAUDE_PROJECT_DIR}/.claude/hooks'; // Claude Code fills this in with the repo root at run time
 const USAGE = `Agentio installer
 
@@ -24,6 +25,7 @@ const USAGE = `Agentio installer
   node install.js --print           print the hooks block
   node install.js --help            this text
 
+The guides in guides/ are installed as skills in <target>/.claude/skills/<guide>/: a repo gets them filled in with its agentio.config.json, a home keeps the {{config.*}} values in.
 Safe to run again: your own hooks and settings stay, the config file and LESSONS.md are never overwritten.`;
 const die = (msg) => { console.error(msg); process.exit(1); };
 
@@ -106,7 +108,7 @@ function listRel(dir, skip, rel, acc) {
   return acc;
 }
 /** Lists every file of <dir>/.claude/ that is missing, different or extra against the kit sources. LESSONS.md is edited in place, so only its presence counts. */
-function checkHome(dir) {
+function checkHome(dir, notes) {
   const c = path.join(dir, '.claude'); const problems = [];
   for (const p of KIT_PARTS) {
     const to = path.join(c, p.to); const shown = (f) => '.claude/' + fwd(p.to) + '/' + f;
@@ -120,6 +122,18 @@ function checkHome(dir) {
     const ours = p.to === 'hooks' ? (f) => /^(flow-[^/]*|agentio-[^/]*)$/.test(f) : (f) => !(p.to === path.join('skills', 'flow') && /^vendor(\/|$)/.test(f));
     for (const f of listRel(to, null, '', [])) if (ours(f) && !src.includes(f)) problems.push('extra    ' + shown(f));
   }
+  // The guides: each file as a home install writes it. Extra files inside a guide's own folder count; other skills beside them do not.
+  const gwant = guideOutputs(dir, true); const { ours, kept } = classifyGuides(dir, gwant);
+  for (const [rel, data] of Object.entries(gwant)) {
+    if (!ours.includes(rel.split('/')[0])) continue;
+    const dst = path.join(c, 'skills', rel);
+    if (!fs.existsSync(dst)) problems.push('missing  .claude/skills/' + rel);
+    else if (!fs.readFileSync(dst).equals(data)) problems.push('differs  .claude/skills/' + rel);
+  }
+  for (const g of G.listGuides()) if (ours.includes(g.name)) for (const f of listRel(path.join(c, 'skills', g.name), null, '', [])) if (!(g.name + '/' + f in gwant)) problems.push('extra    .claude/skills/' + g.name + '/' + f);
+  const mf = path.join(c, MANIFEST);
+  if (!fs.existsSync(mf)) problems.push('missing  .claude/' + MANIFEST); else if (fs.readFileSync(mf, 'utf8') !== manifestText(ours)) problems.push('differs  .claude/' + MANIFEST);
+  notes.push(...kept.map(keptLine));
   // The copy alone does nothing: the hooks must be wired (or the cloud setup script present) and the config must say "home".
   const cfg = U.readSettings(path.join(dir, 'agentio.config.json'));
   if (cfg.error || !cfg.s || cfg.s.home !== true) problems.push('marker   agentio.config.json has no "home": true');
@@ -132,12 +146,61 @@ function checkHome(dir) {
   return problems;
 }
 
+/** What the guides become under <target>/.claude/skills/: { 'guide/path': Buffer }. A repo: every .md filled in with that repo's config
+ *  (keys the config lacks but the example has show as "not set"). A home: bytes as they are, plus one header line in each SKILL.md. */
+function guideOutputs(repo, home) {
+  const out = {}; const example = JSON.parse(fs.readFileSync(path.join(__dirname, 'agentio.config.example.json'), 'utf8'));
+  const cfg = home ? null : (readConfig(repo) || { c: example }).c;
+  for (const g of G.listGuides()) {
+    if (G.reservedNames().includes(g.name)) die('Guide ' + g.name + ' has the name of a skill of the kit (flow, flow-chat or a folder under workflow/skills). Rename the guide. Nothing was changed.');
+    for (const f of G.guideFiles(g)) {
+      const bytes = fs.readFileSync(path.join(g.dir, f)); const rel = g.name + '/' + f;
+      if (!/\.md$/.test(f)) { out[rel] = bytes; continue; }
+      let text;
+      try { text = home ? (f === 'SKILL.md' ? G.homeCopy(bytes.toString('utf8')) : bytes.toString('utf8')) : G.repoCopy(bytes.toString('utf8'), cfg, example); }
+      catch (e) { die('Guide ' + rel + ': ' + e.message + '. Nothing was changed.'); }
+      out[rel] = Buffer.from(text, 'utf8');
+    }
+  }
+  return out;
+}
+/** The record of the guide skills THIS installer put in <target>/.claude/ (not the user's own skills). Written only when it changes. */
+const MANIFEST = 'agentio-installed.json';
+function readManifest(repo) {
+  try { const j = JSON.parse(fs.readFileSync(path.join(repo, '.claude', MANIFEST), 'utf8')); return Array.isArray(j.guides) ? j.guides : []; } catch (e) { return []; }
+}
+const manifestText = (names) => JSON.stringify({ _help: 'Guide skills installed by Agentio (node install.js). Other folders in .claude/skills/ are yours and are never touched.', guides: names.slice().sort() }, null, 2) + '\n';
+/** Which guides may be written: a guide's folder is ours when it is not there yet, is in the manifest, or already holds exactly what we would write.
+ *  Anything else is the user's own skill with the same name: kept, never changed. Returns { ours: [names], kept: [names] }. */
+function classifyGuides(repo, outputs) {
+  const ours = []; const kept = []; const listed = readManifest(repo);
+  for (const g of G.listGuides()) {
+    const dir = path.join(repo, '.claude', 'skills', g.name); const skill = path.join(dir, 'SKILL.md');
+    if (!fs.existsSync(dir) || listed.includes(g.name) || (fs.existsSync(skill) && fs.readFileSync(skill).equals(outputs[g.name + '/SKILL.md']))) ours.push(g.name); else kept.push(g.name);
+  }
+  return { ours, kept };
+}
+const keptLine = (n) => 'kept your own skill `' + n + '`; our guide was not installed';
+function writeGuides(repo, outputs) {
+  const { ours, kept } = classifyGuides(repo, outputs);
+  for (const [rel, data] of Object.entries(outputs)) {
+    if (!ours.includes(rel.split('/')[0])) continue;
+    const dst = path.join(repo, '.claude', 'skills', rel); fs.mkdirSync(path.dirname(dst), { recursive: true });
+    if (!fs.existsSync(dst) || !fs.readFileSync(dst).equals(data)) fs.writeFileSync(dst, data);
+  }
+  const mf = path.join(repo, '.claude', MANIFEST); const text = manifestText(ours);
+  if (!fs.existsSync(mf) || fs.readFileSync(mf, 'utf8') !== text) fs.writeFileSync(mf, text);
+  return kept;
+}
+
 function installRepo(repo, cloud, home) {
   const rs = cloud ? null : readRepoSettings(repo); // checked before anything is copied
   if (home) readConfig(repo); // so is the home's config
+  const guides = guideOutputs(repo, home); // and the guides: a bad config or a bad token stops the install before the first copy
   const madeConfig = copyKit(repo);
+  const kept = writeGuides(repo, guides);
   if (home) markHome(repo);
-  const lines = ['Installed into ' + fwd(repo) + '/.claude/ (hooks, skill, vendor).', madeConfig ? 'Created agentio.config.json: fill in your commands.' : 'Kept your agentio.config.json.'];
+  const lines = kept.map(keptLine).concat(['Installed into ' + fwd(repo) + '/.claude/ (hooks, skill, vendor, ' + (G.listGuides().length - kept.length) + ' guides as skills).', madeConfig ? 'Created agentio.config.json: fill in your commands.' : 'Kept your agentio.config.json.']);
   if (home) lines.push('Home repo: open Claude Code in ' + fwd(repo) + ' and put projects in projects/<name>/ (git clone <url> projects/<name>).');
   if (cloud) {
     const sh = path.join(repo, '.claude', 'agentio-cloud-setup.sh');
@@ -222,10 +285,10 @@ else if (flags.includes('--chat')) buildChat(pos[0]);
 else if (flags.includes('--remove')) removeRepo(repoArg(pos[0]));
 else if (flags.includes('--check') && !flags.includes('--home')) die('--check works with --home: node install.js --home --check [dir]');
 else if (flags.includes('--home') && flags.includes('--check')) {
-  const dir = repoArg(pos[0] || __dirname); const problems = checkHome(dir);
+  const dir = repoArg(pos[0] || __dirname); const notes = []; const problems = checkHome(dir, notes);
   // Each line says its own fix: --home repairs files, hooks, matchers and timeouts; a disableAllHooks is the user's to remove by hand.
   const byHand = problems.every((p) => /^disable/.test(p));
   if (problems.length) die((byHand ? 'The hooks are switched off in ' + fwd(dir) + '/.claude/ (node install.js --home does not change that):' : 'The kit in ' + fwd(dir) + '/.claude/ is not as installed. Run: node install.js --home' + (pos[0] ? ' ' + pos[0] : '') + ' (fixes everything below except a disableAllHooks):') + '\n  ' + problems.join('\n  '));
-  console.log('The kit copy in ' + fwd(dir) + '/.claude/ matches the sources.');
+  console.log(notes.concat('The kit copy in ' + fwd(dir) + '/.claude/ matches the sources.').join('\n'));
 } else if (flags.includes('--home')) installRepo(repoArg(pos[0] || __dirname), flags.includes('--cloud'), true);
 else installRepo(repoArg(pos[0]), flags.includes('--cloud'));

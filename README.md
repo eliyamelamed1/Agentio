@@ -17,7 +17,8 @@ flowchart LR
 |---|---|---|
 | [`workflow/`](workflow/) | The one engine, `/flow`: the skill, 3 hooks + a state script, the page builders, a version for Claude app chats | Ready |
 | [`install.js`](install.js) | Installs the kit into a repo, the cloud, or a chat pack | Ready |
-| `factory/` `team/` `guides/` `guards/` `evals/` | The other five parts, each answering one question (see its README) | Empty, filled by later tickets |
+| [`guides/`](guides/) | The how-to guides, tagged `any task` or `code only`, project values from the config, installed as skills | Ready |
+| `factory/` `team/` `guards/` `evals/` | The other four parts, each answering one question (see its README) | Empty, filled by later tickets |
 
 Roadmap: a card-based factory workflow with role agents and gates, and reusable skills and roles.
 
@@ -65,8 +66,8 @@ Agentio itself can be the place you open Claude Code in. Your projects live insi
 Agentio/            <- Claude Code opens here
   .claude/          <- the kit, committed, works right after clone
   projects/         <- gitignored (projects/* in .gitignore)
-    zbite/
-    life-dashboard/
+    my-app/
+    dashboard/
 ```
 
 ```bash

@@ -36,6 +36,7 @@ test('install --home --check: this repo passes, and a changed source in workflow
   // A throwaway kit: sources copied, installed, then one source changed.
   const kit = tmp('t2kit-'); fs.copyFileSync(path.join(ROOT, 'install.js'), kit + '/install.js'); fs.copyFileSync(path.join(ROOT, 'agentio.config.example.json'), kit + '/agentio.config.example.json');
   fs.cpSync(path.join(ROOT, 'workflow'), kit + '/workflow', { recursive: true });
+  fs.cpSync(path.join(ROOT, 'guides'), kit + '/guides', { recursive: true }); // install.js loads guides/lib.js
   assert.equal(w.run(kit + '/install.js', '--home', kit).status, 0);
   assert.equal(w.run(kit + '/install.js', '--home', '--check', kit).status, 0);
   fs.appendFileSync(kit + '/workflow/skills/flow/SKILL.md', '\nchanged\n');
