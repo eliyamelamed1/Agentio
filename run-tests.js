@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 'use strict';
-// Runs every *.test.js under test/ and flow/. Works on Windows shells that do not expand globs. Node 18+.
+// Runs every *.test.js under test/ and workflow/. Works on Windows shells that do not expand globs. Node 18+.
 const fs = require('fs'); const path = require('path'); const cp = require('child_process');
 const SKIP = new Set(['node_modules', '.git', 'fixtures', 'vendor']);
 function find(dir, acc) {
@@ -12,6 +12,6 @@ function find(dir, acc) {
   }
   return acc;
 }
-const files = ['test', 'flow'].reduce((acc, d) => find(path.join(__dirname, d), acc), []);
+const files = ['test', 'workflow'].reduce((acc, d) => find(path.join(__dirname, d), acc), []);
 const r = cp.spawnSync(process.execPath, ['--test', ...files], { stdio: 'inherit' });
 process.exit(r.status === null ? 1 : r.status);

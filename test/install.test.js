@@ -150,7 +150,7 @@ test('--chat builds a valid .skill ZIP with flow-chat/ and the project rules tem
   const z = readZip(fs.readFileSync(file)); const names = Object.keys(z);
   assert.ok(names.every((n) => n.startsWith('flow-chat/') && !n.includes('\\')), names.join());
   for (const n of ['flow-chat/SKILL.md', 'flow-chat/PROJECT-RULES.template.md', 'flow-chat/build-page.js', 'flow-chat/checklists.md', 'flow-chat/pages.md', 'flow-chat/page-template.html']) assert.ok(names.includes(n), n);
-  assert.deepEqual(z['flow-chat/SKILL.md'], fs.readFileSync(path.join(ROOT, 'flow/skills/flow-chat/SKILL.md')));
+  assert.deepEqual(z['flow-chat/SKILL.md'], fs.readFileSync(path.join(ROOT, 'workflow/skills/flow-chat/SKILL.md')));
   assert.deepEqual(z['flow-chat/PROJECT-RULES.template.md'], fs.readFileSync(out + '/PROJECT-RULES.template.md'));
   const t = read(out + '/PROJECT-RULES.template.md'); assert.ok(t.split('\n').length < 40, 'under 40 lines'); assert.match(t, /desktop/i); assert.match(t, /approve/i);
   if (cp.spawnSync('unzip', ['-v']).status === 0) { const u = cp.spawnSync('unzip', ['-t', file], { encoding: 'utf8' }); assert.equal(u.status, 0, u.stdout + u.stderr); }

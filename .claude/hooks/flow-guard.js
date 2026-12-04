@@ -26,11 +26,11 @@ const ti = input.tool_input || {};
 const home = L.real(L.home());
 const startDir = L.real(L.clean(path.resolve(root, L.norm(input.cwd || root))));
 // The kit inside a project (.claude/ and agentio.config.json). The agent never edits it while that project's flow is open.
-const KIT_IN_PROJECT = /^(\.claude\/hooks\/(flow-[^/]*\.js|agentio-user-hooks\.js)|\.claude\/settings(\.local)?\.json|\.claude\/skills\/flow\/(build-page\.js|page-template\.html)|agentio\.config\.json|\.claude\/agentio-cloud-setup\.sh)$/;
+const KIT_IN_PROJECT = /^(\.claude\/hooks\/(flow-[^/]*\.js|agentio-user-hooks\.js)|\.claude\/settings(\.local)?\.json|\.claude\/skills\/flow\/(build-page\.js|plan-page\.js|page-template\.html|plan-template\.html)|agentio\.config\.json|\.claude\/agentio-cloud-setup\.sh)$/;
 // The kit's sources in a home: install.js copies them over the live hooks, so they are as live as the hooks.
-const KIT_SOURCE = /^(flow\/.+|install\.js|run-tests\.js)$/;
+const KIT_SOURCE = /^(workflow\/.+|install\.js|run-tests\.js)$/;
 // The skill's own text (SKILL.md, LESSONS.md ...) stays editable in every phase: the retro improves it. Its source too.
-const SKILL_TEXT = /^(\.claude|flow)\/skills\/flow\/[^/]+\.md$/i;
+const SKILL_TEXT = /^(\.claude|workflow)\/skills\/flow\/[^/]+\.md$/i;
 // The real state is outside the repo; the message names it, and the one command only the user can type (flow-turn handles it).
 const CORRUPT = (dir, name) => L.damaged(dir, name, !!homeRepo);
 
@@ -50,7 +50,7 @@ if (!homeRepo) {
 }
 // ---- what this call writes ----
 const shell = tool === 'Bash' || tool === 'PowerShell';
-W.hookDirs.push(root + '/.claude/hooks', root + '/flow/hooks');
+W.hookDirs.push(root + '/.claude/hooks', root + '/workflow/hooks');
 let items;
 try {
   items = shell ? W.walk(ti.command, startDir, home) : ti.file_path || ti.notebook_path ? [W.fileTarget(ti.file_path || ti.notebook_path, startDir, home)] : [];
@@ -74,7 +74,7 @@ const realHome = homeRepo ? L.real(homeRepo) : null;
 const kitRoots = flows.map((f) => L.real(f.dir)).concat(realHome ? [realHome] : []);
 function isKitFile(abs) {
   const a = L.lower(abs), h = L.lower(home) + '/.claude';
-  if (a.startsWith(h + '/hooks/flow-') || a.startsWith(h + '/flow-state/') || a === h + '/flow-state' || a === h + '/settings.json' || a === h + '/settings.local.json' || a === h + '/skills/flow/build-page.js' || a === h + '/skills/flow/page-template.html') return true;
+  if (a.startsWith(h + '/hooks/flow-') || a.startsWith(h + '/flow-state/') || a === h + '/flow-state' || a === h + '/settings.json' || a === h + '/settings.local.json' || ['build-page.js', 'plan-page.js', 'page-template.html', 'plan-template.html'].some((f) => a === h + '/skills/flow/' + f)) return true;
   if (kitRoots.some((k) => { const r = L.rel(k, abs); return r !== null && KIT_IN_PROJECT.test(L.lower(r)); })) return true;
   const rs = realHome ? L.rel(realHome, abs) : null;
   return rs !== null && KIT_SOURCE.test(rs) && !SKILL_TEXT.test(rs);
@@ -83,7 +83,7 @@ function isKitFile(abs) {
 const anchors = [home + '/.claude/hooks/flow-guard.js', home + '/.claude/flow-state/x', home + '/.claude/settings.json', home + '/.claude/skills/flow/build-page.js']
   // A project's own kit counts where it has one: a project without .claude/ is not "the kit" (that wording would mislead).
   .concat(...kitRoots.map((k) => (fs.existsSync(k + '/.claude') ? [k + '/.claude/hooks/flow-guard.js', k + '/.claude/settings.json', k + '/.claude/skills/flow/build-page.js'] : []).concat(fs.existsSync(k + '/agentio.config.json') ? [k + '/agentio.config.json'] : [])))
-  .concat(realHome ? ['flow/hooks/flow-guard.js', 'flow/skills/flow/build-page.js', 'flow/vendor/x', 'install.js', 'run-tests.js'].map((f) => realHome + '/' + f) : []);
+  .concat(realHome ? ['workflow/hooks/flow-guard.js', 'workflow/skills/flow/build-page.js', 'workflow/vendor/x', 'install.js', 'run-tests.js'].map((f) => realHome + '/' + f) : []);
 const KIT_GIT = (sub) => 'git ' + sub + ' runs on the home repo, and this would change the kit while a flow is open (' + openNames + ') — finish or `/flow off` first. git push, fetch, status, add and commit are fine.';
 for (const it of items) {
   // git in the home moves the home's tracked files, the kit among them. In a project the tamper check (flow-kit.js) is the net.
@@ -98,7 +98,7 @@ function guardProject(f) {
   const STATE_CLI = 'node "' + L.norm(__dirname) + '/flow-state.js"' + (homeRepo ? ' --project ' + H.nameOf(homeRepo, dir) : '');
   const isHomeFlow = homeRepo && H.same(rdir, realHome);
   const code = state.type !== 'research';
-  const NO_EDIT = code ? ['questions', 'plan', 'reproduce', 'retro', 'explain'] : ['questions'];
+  const NO_EDIT = code ? ['questions', 'plan', 'reproduce', 'retro', 'explain'] : ['questions', 'plan']; // research has a plan stop too: nothing changes before it is approved
   const noEdit = NO_EDIT.includes(state.phase);
   const whyNoEdit = f.corrupt ? f.corrupt : state.phase === 'plan' || state.phase === 'questions' ? 'the plan is not approved yet (phase: ' + state.phase + '). Only files under .flow/ may change now.' : 'no project file may change in the ' + state.phase + ' phase. Only files under .flow/ may change now.';
   /** Path inside this project; '' when the write's folder holds the project; null when it is not this project's.

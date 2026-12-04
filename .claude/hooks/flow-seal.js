@@ -16,7 +16,7 @@ const L = require('./flow-lib'); const M = require('./flow-match');
 
 const TREE_PHASES = ['questions', 'plan', 'reproduce'];
 const SKIP = /^(\.flow|\.git|node_modules)(\/|$)/;
-const SKILL_TEXT = /^(\.claude|flow)\/skills\/flow\/[^/]+\.md$/i; // the retro edits it in every phase
+const SKILL_TEXT = /^(\.claude|workflow)\/skills\/flow\/[^/]+\.md$/i; // the retro edits it in every phase
 const SCRATCH = /\.(log|txt|out)$/i; // a NEW one is the guard's allowed scratch output ("npm test > out.txt")
 const LOCKFILE = /(^|\/)(package-lock\.json|npm-shrinkwrap\.json|pnpm-lock\.yaml|yarn\.lock|bun\.lockb|bun\.lock)$/; // a plain install writes these, and the guard says it is fine
 const SHOWN = 3;

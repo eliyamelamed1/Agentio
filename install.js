@@ -5,11 +5,11 @@
 //   node install.js --cloud <repo>  same files, hooks go to the USER settings through a setup script (cloud sessions ignore a repo's hooks)
 //   node install.js --chat <dir>    chat pack for Claude app conversations (no hooks there)
 //   node install.js --home [dir]    a home repo: kit + hooks in <dir> (default: this kit's own folder), projects/ beside it
-//   node install.js --home --check  exit 1 when the committed .claude/ copy differs from flow/ (so it never drifts)
+//   node install.js --home --check  exit 1 when the committed .claude/ copy differs from workflow/ (so it never drifts)
 //   node install.js --remove <repo> take our hooks out of the repo's settings.json (files stay)
 //   node install.js --print         print the hooks block
 const fs = require('fs'); const os = require('os'); const path = require('path'); const zlib = require('zlib');
-const KIT = path.join(__dirname, 'flow');
+const KIT = path.join(__dirname, 'workflow'); // the one engine; targets keep the names .claude/hooks/flow-*.js and .claude/skills/flow/
 const U = require(path.join(KIT, 'hooks', 'agentio-user-hooks.js'));
 const { fwd } = U;
 const REPO_HOOKS_DIR = '${CLAUDE_PROJECT_DIR}/.claude/hooks'; // Claude Code fills this in with the repo root at run time

@@ -15,9 +15,9 @@ flowchart LR
 
 | Folder | What | Status |
 |---|---|---|
-| [`flow/`](flow/) | `/flow`: the skill, 3 hooks + a state script, the page builder, a version for Claude app chats | Ready |
+| [`workflow/`](workflow/) | The one engine, `/flow`: the skill, 3 hooks + a state script, the page builders, a version for Claude app chats | Ready |
 | [`install.js`](install.js) | Installs the kit into a repo, the cloud, or a chat pack | Ready |
-| `factory/` `workflow/` `team/` `guides/` `guards/` `evals/` | The six parts, each answering one question (see its README) | Empty, filled by later tickets |
+| `factory/` `team/` `guides/` `guards/` `evals/` | The other five parts, each answering one question (see its README) | Empty, filled by later tickets |
 
 Roadmap: a card-based factory workflow with role agents and gates, and reusable skills and roles.
 
@@ -25,10 +25,10 @@ Roadmap: a card-based factory workflow with role agents and gates, and reusable 
 
 - **Starts by itself** when you describe a task that needs planning. `/flow <task>` forces it.
 - **Questions page**: a few questions with clickable options. Copy your answers back.
-- **Plan page**: every item reads *what we solve → today → what I suggest → after → proof*, one screen each. You reply `/flow ok`.
+- **Plan page**: In short (problem, fix, first result), the spec open, what else the change can break, the tickets as a list, then a "stop here" line: you can approve from there. Depth is folded below. You reply `/flow ok`.
 - **Tests first**: the agent cannot edit code until the task's test ran red. Approved tests are locked.
 - **Proof**: the agent cannot end its turn while tests, typecheck or lint are red.
-- **Review**: fresh agents (code + security) sort findings into fix and skip-with-reason. You see only what got fixed.
+- **Review**: fresh agents (code + security; claims and numbers for research) sort findings into fix and skip-with-reason. You see only what got fixed.
 - **Retro**: the agent writes its own lessons and turns a repeated one into a rule.
 - **Explain page**: summary with real numbers, the changes in the order the code runs, the review, a lesson card with a quiz, and one check for you to do by hand.
 
@@ -55,7 +55,7 @@ Commit `.claude/` and `agentio.config.json` with your code; teammates get the ki
 | Claude app chats (no hooks there) | `node install.js --chat <out-dir>`: gives `flow-chat.skill` and `PROJECT-RULES.template.md` |
 | Take the hooks out | `node install.js --remove <repo>` |
 
-Re-running updates the kit in place and keeps your config and `LESSONS.md`. An older install in `~/.claude` is switched off (only its 3 hooks are removed from `~/.claude/settings.json`) so nothing fires twice. Details, commands and limits: [`flow/INSTALL.md`](flow/INSTALL.md).
+Re-running updates the kit in place and keeps your config and `LESSONS.md`. An older install in `~/.claude` is switched off (only its 3 hooks are removed from `~/.claude/settings.json`) so nothing fires twice. Details, commands and limits: [`workflow/INSTALL.md`](workflow/INSTALL.md).
 
 ## Home repo
 
@@ -77,22 +77,22 @@ git clone <project-url> projects/<name>       # once per project
 
 `projects/` is not synced by Agentio: push each project to its own remote. Each project gets its own flow, its own `.flow/` and its own `agentio.config.json`. The agent picks the project from the folder it works in, or by `flow-state.js use <name>`. `home` is reserved for the home itself, so a folder `projects/home` is not a project. When more than one thing waits for you (a plan to approve, a question), a bare `ok` approves nothing: reply `ok <name>`.
 
-To set up another folder as a home: `node install.js --home <dir>` (it also adds `projects/*` and `!projects/.gitkeep` to that folder's `.gitignore`). After changing `flow/`, run `node install.js --home` again, when no flow is open. `node install.js --home --check` fails when `.claude/` no longer matches `flow/`, when a hook is missing or weaker in the settings (narrower matcher, shorter timeout, `disableAllHooks`), or when `"home": true` is gone.
+To set up another folder as a home: `node install.js --home <dir>` (it also adds `projects/*` and `!projects/.gitkeep` to that folder's `.gitignore`). After changing `workflow/`, run `node install.js --home` again, when no flow is open. `node install.js --home --check` fails when `.claude/` no longer matches `workflow/`, when a hook is missing or weaker in the settings (narrower matcher, shorter timeout, `disableAllHooks`), or when `"home": true` is gone.
 
 ### What is protected while a flow is open
 
 | How | What |
 |---|---|
-| **Blocked before it happens** (the guard reads the tool call) | Edits by the file tools to locked tests, files outside the task, the frozen plan and the kit; shell commands whose target it can read (`>`, `rm`, `mv`, `cp`, `tee`, `sed -i` ...); commands it cannot read; running the installer; running a hook by hand when the hook's path is in the command (always, flow open or not; a script file that calls a hook is not caught, see the limits in `flow/INSTALL.md`). |
+| **Blocked before it happens** (the guard reads the tool call) | Edits by the file tools to locked tests, files outside the task, the frozen plan and the kit; shell commands whose target it can read (`>`, `rm`, `mv`, `cp`, `tee`, `sed -i` ...); commands it cannot read; running the installer; running a hook by hand when the hook's path is in the command (always, flow open or not; a script file that calls a hook is not caught, see the limits in `workflow/INSTALL.md`). |
 | **Caught after it happens** (a seal: a fingerprint kept outside the repo) | The locked tests (sealed at red), every project file before the plan is approved (questions, plan, reproduce), and the approved plan. Whatever command changed one, every prompt then shows `SEAL BROKEN in <project>: <files>`, and nothing moves on, is approved or proven until the file is restored (it heals by itself) or you type `seal ok` (`seal ok <project>` in a home; a bare `seal ok` with several broken projects clears none). A seal record that is missing or damaged counts as broken. |
 
 So in the build phase everyday git (`pull`, `checkout main`, `revert`, `stash`, `reset --hard`) is allowed in a project: if it changes a locked test, the seal says so.
 
-- The live hooks and page builder: `.claude/hooks/flow-*.js`, `agentio-user-hooks.js`, `.claude/skills/flow/build-page.js` and `page-template.html`.
+- The live hooks and page builder: `.claude/hooks/flow-*.js`, `agentio-user-hooks.js`, `.claude/skills/flow/build-page.js`, `plan-page.js`, `page-template.html` and `plan-template.html`.
 - Claude settings: `.claude/settings.json`, `.claude/settings.local.json`, `~/.claude/settings.json`.
 - Flow state: `~/.claude/flow-state/`; in each project `.flow/state.json`, `VERIFY.md`, `config.json`, the pages, and `plan.json`/`tasks.json` once approved.
 - `agentio.config.json` and `.claude/agentio-cloud-setup.sh`.
-- In a home: the sources `flow/`, `install.js`, `run-tests.js`; running the installer (only `--home --check`, `--print`, `--help` and `--chat <dir>` pass); and git in the home that moves tracked files (pull, merge, checkout of a branch, reset, restore, stash, clean).
+- In a home: the sources `workflow/`, `install.js`, `run-tests.js`; running the installer (only `--home --check`, `--print`, `--help` and `--chat <dir>` pass); and git in the home that moves tracked files (pull, merge, checkout of a branch, reset, restore, stash, clean).
 - Not protected: the skill's `.md` text (the retro edits it). Build output, `node_modules`, `.env` and what `.gitignore` ignores are free.
 
 A fingerprint of the hooks and settings is taken when a flow opens. If it changes during the flow, every prompt shows `KIT CHANGED DURING A FLOW` and nothing can be approved or proven until you type `kit ok`.
@@ -100,7 +100,7 @@ A fingerprint of the hooks and settings is taken when a flow opens. If it change
 ### Working on the kit itself
 
 Clone Agentio into `projects/agentio` and work there, like any project.
-The home's own copy (`flow/`, `.claude/`, `install.js`) is locked while any flow is open.
+The home's own copy (`workflow/`, `.claude/`, `install.js`) is locked while any flow is open.
 When done, pull the change into the home and run `node install.js --home` with no flow open.
 
 ## Honest limits

@@ -29,9 +29,19 @@ Limits: title 100 characters, map 24, why 260, how 240, step 90, end 80, proof 1
 
 ## plan.json
 
-`{ "title", "spec": item, "tasks": [item, ...] }`. The spec has `delivers`: every thing the plan promises (each part, page, tool), one short name each. Every task has `covers`: which of those it builds. The build fails when a promised thing has no task, or a task covers something not promised. Up to 9 tasks, in build order, each small enough to finish and check alone. Every task lists `files`. The spec's `proof` says how the whole thing will be verified, and its `check` is the hand check the user will do at the end. `tail` on the spec: what is not in this task.
+`{ "title", "type", "spec": item, "tasks": [item, ...] }`. `type` is optional (`feature` is assumed; the builder also reads it from the flow's state): `research` needs no `canBreak` and no `files` on its steps.
 
-`.flow/tasks.json` is the same task list for the hooks: `[{ "id", "title", "files": [globs], "tests": [globs] }]`. The guard hook allows edits only to these files.
+The spec has `delivers`: every thing the plan promises (each part, page, tool), one short name each. Every task has `covers`: which of those it builds. The build fails when a promised thing has no task, or a task covers something not promised. Up to 12 tasks, in build order, each small enough to finish and check alone. Every task lists `files` (not research). The spec's `proof` says how the whole thing will be verified, and its `check` is the hand check the user will do at the end. `tail` on the spec: what is not in this task.
+
+Added for the short plan page:
+
+- **`spec.canBreak`** (required except for research): 1 to 5 lines, each `what could break → how we will notice` (up to 160 characters), found by looking at what calls the code or reads the data the plan changes. The only other form is one line `nothing: <reason>`; the reason is required. The first 3 show above the stop line, all of them under Depth.
+- `spec.short` (optional): `{ "problem", "fix", "first" }`, up to 120 characters each, for the three In-short rows. Missing: the first sentence of `why` and `how`, and the first ticket's result.
+- On each task, optional: `model` (who builds it, e.g. `Sonnet · high`, shown as a chip), `does` (one line, up to 140 characters), `tests` (up to 10 lines).
+
+The page, top to bottom: **In short** (Problem, Fix, First result) · **the spec**, open · **What else could break** · **the tickets**, a plain list of id, title, model · a dashed **stop here** line, enough to approve · **Depth**, folded (per ticket what it does, done when, risk; tests; what could break; risks; how it is verified) · one note box. The reader can approve from what is above the line.
+
+`.flow/tasks.json` is the same task list for the hooks: `[{ "id", "title", "files": [globs], "tests": [globs] }]`. The guard hook allows edits only to these files (research: `id` and `title` are enough).
 
 ## explain.json
 

@@ -29,3 +29,10 @@
 - **Two layers of protection.** A small guard blocks the obvious things before they happen; a seal (fingerprints of locked tests, of the project before plan approval, of the approved plan and of the kit) catches any other change after it happens. Chosen after three reviews kept finding new shell commands the guard could not predict.
 - **Working on the kit itself** happens in a second clone at `projects/agentio`; the live copy in the home is locked while any flow is open.
 - **Left for T5 (guards):** a script file that calls a hook to fake the user's "ok"; nested repos inside a project; uneven handling of `bash run.sh` vs `./run.sh`.
+
+## Added while building T2 (2026-12-04)
+
+- **One engine in `workflow/`.** `flow/` is gone; targets keep `.claude/hooks/flow-*.js`, `.claude/skills/flow/` and the `/flow` command.
+- **A plan says what else it can break** (`spec.canBreak`, "what could break → how we will notice", or "nothing: <reason>"). Required for feature, bug and refactor; optional for research. (agent, from feature-flow)
+- **Research gets a plan stop** (questions → plan → work → review → retro → explain): the plan is reviewed by a fresh agent like any plan, and project files are locked until it is approved. Still no red test and no build. (agent: item 5 of the T2 ticket)
+- **The plan page is static HTML** (`plan-page.js` + `plan-template.html`), so it reads without a script and its markup can be tested. Both files are guard-protected and in the kit fingerprint. Ticket limit raised from 9 to 12 because tickets are now plain rows.
