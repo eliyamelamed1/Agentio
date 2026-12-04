@@ -1,0 +1,19 @@
+{
+  "_help": "The one model table. Pick a row by what a wrong answer costs, not by size. A task card's own model/effort wins; else its kind; else its size; else the default, the mid tier (build): unknown work is treated as a well-specified build, so the planner sets kind (debug, design, guard ...) for hard work. Unsure between two rows: take the higher one. Role files must use a model/effort pair from this table. Model values are Claude Code aliases (the agent `model:` field).",
+  "default": "build",
+  "tiers": {
+    "lookup": { "model": "haiku", "effort": "low", "when": "Reading, finding, running checks: where is X used, read the logs, run the test command" },
+    "mechanical": { "model": "sonnet", "effort": "low", "when": "A move, rename or import rewiring with one obvious right answer; copy text; boilerplate tests" },
+    "verify": { "model": "sonnet", "effort": "low", "when": "A verify run or a status audit that follows a script" },
+    "research": { "model": "sonnet", "effort": "medium", "when": "Research, docs, proposals, briefs, walkthroughs" },
+    "build": { "model": "sonnet", "effort": "high", "when": "A well-specified build: one screen, route or component from a clear spec" },
+    "review": { "model": "sonnet", "effort": "high", "when": "An ordinary review of a normal change" },
+    "coordinate": { "model": "opus", "effort": "medium", "when": "Steering and judging: running the team, scoring a task definition, planning tests" },
+    "design": { "model": "opus", "effort": "high", "when": "Design across modules; domain rules where subtle mistakes hide; data model, migrations, prompts" },
+    "debug": { "model": "opus", "effort": "high", "when": "A failure whose cause is not obvious; strategy" },
+    "security": { "model": "opus", "effort": "high", "when": "Security and guard code: auth, permissions, hooks, the kit's own guards; a risky review" },
+    "critical": { "model": "fable", "effort": "xhigh", "when": "Rare and hard to undo: architecture that cannot be rolled back, a deep security review. Say why in the brief" }
+  },
+  "kinds": { "feature": "build", "bug": "debug", "refactor": "mechanical", "research": "research", "rename": "mechanical", "move": "mechanical", "docs": "research", "guard": "security" },
+  "sizes": { "XS": "mechanical", "S": "build", "M": "build", "L": "design", "XL": "design" }
+}

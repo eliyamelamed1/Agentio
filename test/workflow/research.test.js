@@ -1,9 +1,9 @@
 'use strict';
 // T2: a research task has no code step. Its phases are questions → plan → work → review → retro → explain; red tests, build, verify and
 // simplify do not exist for it. The plan and the result are each reviewed by an agent that did not write them (a text rule here;
-// a hook that enforces "a different agent" is a later ticket).
+// guards/independence.js enforces it since T4).
 const test = require('node:test'); const assert = require('node:assert');
-const { project, cli, state, setState, edit, fs, L, page } = require('../../workflow/hooks/test/helper');
+const { project, cli, state, setState, edit, fs, L, page, signedReview } = require('../../workflow/hooks/test/helper');
 const { ROOT, path } = require('./plan-fixture');
 const CODE_ONLY = ['tests', 'build', 'verify', 'simplify', 'reproduce'];
 const skill = () => fs.readFileSync(path.join(ROOT, 'workflow/skills/flow/SKILL.md'), 'utf8');
@@ -23,7 +23,7 @@ test('A research task runs questions → plan → work → review → retro → 
   go(); // plan → work
   go(); // work → review needs nothing from the code side
   assert.equal(state(d).phase, 'review');
-  fs.writeFileSync(d + '/.flow/REVIEW.md', 'RESULT: PASS\n## Skipped\n'); go();
+  signedReview(d, 'RESULT: PASS\n## Skipped\n', 'result'); go(); // signed by a fresh reviewer (team/INDEPENDENCE.md)
   fs.writeFileSync(d + '/.flow/RETRO.md', '1 lesson'); go();
   assert.deepEqual(seen, ['questions', 'plan', 'work', 'review', 'retro', 'explain']);
 });
@@ -58,7 +58,9 @@ test('The skill states the research phases like the state machine and says who r
     const row = s.split('\n').find((l) => l.startsWith('| `' + type + '` |')); assert.ok(row, type + ' row');
     assert.deepEqual(row.split('|')[3].split('→').map((x) => x.trim()), phases, type);
   }
-  assert.match(s, /plan and the result .*fresh agent that did not write/i, 'the independent review rule');
+  // The rule is written once, in team/INDEPENDENCE.md (T4); the skill points to it in one line.
+  assert.match(s, /who wrote it does not review it: `team\/INDEPENDENCE\.md`/i, 'the independent review rule');
+  assert.match(fs.readFileSync(path.join(ROOT, 'team/INDEPENDENCE.md'), 'utf8'), /A plan, code, a page or a research result is reviewed by an agent that did not write it/);
   assert.match(s, /\*\*Research:\*\*|research has no code/i);
 });
 

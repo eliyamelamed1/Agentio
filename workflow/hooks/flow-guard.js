@@ -26,9 +26,9 @@ const ti = input.tool_input || {};
 const home = L.real(L.home());
 const startDir = L.real(L.clean(path.resolve(root, L.norm(input.cwd || root))));
 // The kit inside a project (.claude/ and agentio.config.json). The agent never edits it while that project's flow is open.
-const KIT_IN_PROJECT = /^(\.claude\/hooks\/(flow-[^/]*\.js|agentio-user-hooks\.js)|\.claude\/settings(\.local)?\.json|\.claude\/skills\/flow\/(build-page\.js|plan-page\.js|page-template\.html|plan-template\.html)|agentio\.config\.json|\.claude\/agentio-cloud-setup\.sh)$/;
-// The kit's sources in a home: install.js copies them over the live hooks, so they are as live as the hooks. guides/lib.js is loaded by install.js; the facts scan and its allowlist decide what may ship, so they are locked too; the guides' own .md text stays editable.
-const KIT_SOURCE = /^(workflow\/.+|install\.js|run-tests\.js|guides\/lib\.js|scripts\/facts-(scan\.js|allow\.json))$/;
+const KIT_IN_PROJECT = /^(\.claude\/hooks\/(flow-[^/]*\.js|agentio-user-hooks\.js|independence\.js)|\.claude\/team\/(lib\.js|models\.json|roles\.json)|\.claude\/settings(\.local)?\.json|\.claude\/skills\/flow\/(build-page\.js|plan-page\.js|page-template\.html|plan-template\.html)|agentio\.config\.json|\.claude\/agentio-cloud-setup\.sh)$/;
+// The kit's sources in a home: install.js copies them over the live hooks, so they are as live as the hooks (the independence guard and the model table too; the role .md files stay editable). guides/lib.js is loaded by install.js; the facts scan and its allowlist decide what may ship, so they are locked too; the guides' own .md text stays editable.
+const KIT_SOURCE = /^(workflow\/.+|install\.js|run-tests\.js|guides\/lib\.js|scripts\/facts-(scan\.js|allow\.json)|guards\/independence\.js|team\/(lib\.js|models\.json|roles\.json))$/;
 // The skill's own text (SKILL.md, LESSONS.md ...) stays editable in every phase: the retro improves it. Its source too.
 const SKILL_TEXT = /^(\.claude|workflow)\/skills\/flow\/[^/]+\.md$/i;
 // The real state is outside the repo; the message names it, and the one command only the user can type (flow-turn handles it).
@@ -83,7 +83,7 @@ function isKitFile(abs) {
 const anchors = [home + '/.claude/hooks/flow-guard.js', home + '/.claude/flow-state/x', home + '/.claude/settings.json', home + '/.claude/skills/flow/build-page.js']
   // A project's own kit counts where it has one: a project without .claude/ is not "the kit" (that wording would mislead).
   .concat(...kitRoots.map((k) => (fs.existsSync(k + '/.claude') ? [k + '/.claude/hooks/flow-guard.js', k + '/.claude/settings.json', k + '/.claude/skills/flow/build-page.js'] : []).concat(fs.existsSync(k + '/agentio.config.json') ? [k + '/agentio.config.json'] : [])))
-  .concat(realHome ? ['workflow/hooks/flow-guard.js', 'workflow/skills/flow/build-page.js', 'workflow/vendor/x', 'install.js', 'run-tests.js', 'guides/lib.js', 'scripts/facts-scan.js'].map((f) => realHome + '/' + f) : []);
+  .concat(realHome ? ['workflow/hooks/flow-guard.js', 'workflow/skills/flow/build-page.js', 'workflow/vendor/x', 'install.js', 'run-tests.js', 'guides/lib.js', 'scripts/facts-scan.js', 'guards/independence.js', 'team/lib.js'].map((f) => realHome + '/' + f) : []);
 const KIT_GIT = (sub) => 'git ' + sub + ' runs on the home repo, and this would change the kit while a flow is open (' + openNames + ') — finish or `/flow off` first. git push, fetch, status, add and commit are fine.';
 for (const it of items) {
   // git in the home moves the home's tracked files, the kit among them. In a project the tamper check (flow-kit.js) is the net.
@@ -163,9 +163,19 @@ function guardProject(f) {
       if (hit) block((it.gitSub ? 'git ' + it.gitSub + ' can change tracked files in ' + (r || 'the whole project') + ', and that holds ' : (r ? r + '/' : 'the project folder') + ' holds ') + protectedWhy(hit));
     }
     if (it.mkdir) continue; // a new empty folder changes no file
+    // A review record's content is hashed here, at PreToolUse, from the tool input (guards/independence.js). A shell write has no
+    // content to read beforehand, and a notebook edit is no way to write a markdown record.
+    if (!f.corrupt && !it.rm && (shell || tool === 'NotebookEdit')) {
+      const IND = L.guard('independence');
+      const rec = IND.classify(r) !== 'review' && IND.classify(r) !== 'critic' ? null : r;
+      const folderHit = !rec && it.folder && ['.flow/REVIEW.md', '.flow/PLAN-CRITIC.md'].find((x) => W.reaches(it, rdir + '/' + x));
+      if (rec || folderHit) block((tool === 'NotebookEdit' ? 'a review record is not a notebook: ' : '') + 'write the review record with the Write tool, so the hooks can record exactly what the reviewer wrote (' + (rec || folderHit) + '; ' + IND.RULE + ').');
+    }
+    if (r.startsWith('.flow/')) written.push({ dir, rel: r });
     if (r.startsWith('.flow/') || r === '.flow' || (!it.folder && SKILL_TEXT.test(r))) continue;
     if (localOnly(r, it.folder)) continue;
     if (it.redirect && /\.(log|txt|out)$/i.test(r) && !fs.existsSync(it.abs)) continue; // new scratch output file
+    written.push({ dir, rel: r }); // a change to the work itself; blocked below, or allowed and then recorded
     // In a phase sealed as a whole tree, a file the seal reports as new may be deleted (the advice of the seal line): that file only.
     if (noEdit && it.rm && !it.folder && !f.corrupt && newOnes(dir, state).some((n) => n === r || (process.platform === 'win32' && n.toLowerCase() === r.toLowerCase()))) continue;
     if (noEdit) block(whyNoEdit + (shell ? ' This command changes ' + (r || 'files') + '.' : ''));
@@ -174,5 +184,8 @@ function guardProject(f) {
     taskRules(r, it);
   }
 }
+// Who wrote what, for 'who wrote it does not review it' (guards/independence.js): recorded only when nothing above blocked the call.
+const written = [];
 for (const f of flows) guardProject(f);
+if (written.length) L.guard('independence').record(written, input);
 }

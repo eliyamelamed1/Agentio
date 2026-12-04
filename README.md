@@ -18,7 +18,9 @@ flowchart LR
 | [`workflow/`](workflow/) | The one engine, `/flow`: the skill, 3 hooks + a state script, the page builders, a version for Claude app chats | Ready |
 | [`install.js`](install.js) | Installs the kit into a repo, the cloud, or a chat pack | Ready |
 | [`guides/`](guides/) | The how-to guides, tagged `any task` or `code only`, project values from the config, installed as skills | Ready |
-| `factory/` `team/` `guards/` `evals/` | The other four parts, each answering one question (see its README) | Empty, filled by later tickets |
+| [`team/`](team/) | 22 roles (installed as agents in `.claude/agents/`), the one model table, and the rule "who wrote it does not review it" | Ready |
+| [`guards/`](guards/) | `independence.js`: refuses a review written by the author of what it reviews; the other hooks still live in `workflow/hooks/` | Started |
+| `factory/` `evals/` | The other two parts, each answering one question (see its README) | Empty, filled by later tickets |
 
 Roadmap: a card-based factory workflow with role agents and gates, and reusable skills and roles.
 
@@ -29,7 +31,7 @@ Roadmap: a card-based factory workflow with role agents and gates, and reusable 
 - **Plan page**: In short (problem, fix, first result), the spec open, what else the change can break, the tickets as a list, then a "stop here" line: you can approve from there. Depth is folded below. You reply `/flow ok`.
 - **Tests first**: the agent cannot edit code until the task's test ran red. Approved tests are locked.
 - **Proof**: the agent cannot end its turn while tests, typecheck or lint are red.
-- **Review**: fresh agents (code + security; claims and numbers for research) sort findings into fix and skip-with-reason. You see only what got fixed.
+- **Review**: fresh agents (code + security; claims and numbers for research) sort findings into fix and skip-with-reason. A review or plan critique signed by the agent that wrote the work is refused ([team/INDEPENDENCE.md](team/INDEPENDENCE.md)). You see only what got fixed.
 - **Retro**: the agent writes its own lessons and turns a repeated one into a rule.
 - **Explain page**: summary with real numbers, the changes in the order the code runs, the review, a lesson card with a quiz, and one check for you to do by hand.
 
@@ -89,12 +91,12 @@ To set up another folder as a home: `node install.js --home <dir>` (it also adds
 
 So in the build phase everyday git (`pull`, `checkout main`, `revert`, `stash`, `reset --hard`) is allowed in a project: if it changes a locked test, the seal says so.
 
-- The live hooks and page builder: `.claude/hooks/flow-*.js`, `agentio-user-hooks.js`, `.claude/skills/flow/build-page.js`, `plan-page.js`, `page-template.html` and `plan-template.html`.
+- The live hooks and page builder: `.claude/hooks/flow-*.js`, `agentio-user-hooks.js`, `independence.js`, `.claude/team/lib.js` and `models.json`, `.claude/skills/flow/build-page.js`, `plan-page.js`, `page-template.html` and `plan-template.html`.
 - Claude settings: `.claude/settings.json`, `.claude/settings.local.json`, `~/.claude/settings.json`.
 - Flow state: `~/.claude/flow-state/`; in each project `.flow/state.json`, `VERIFY.md`, `config.json`, the pages, and `plan.json`/`tasks.json` once approved.
 - `agentio.config.json` and `.claude/agentio-cloud-setup.sh`.
-- In a home: the sources `workflow/`, `install.js`, `run-tests.js`; running the installer (only `--home --check`, `--print`, `--help` and `--chat <dir>` pass); and git in the home that moves tracked files (pull, merge, checkout of a branch, reset, restore, stash, clean).
-- Not protected: the skill's `.md` text (the retro edits it). Build output, `node_modules`, `.env` and what `.gitignore` ignores are free.
+- In a home: the sources `workflow/`, `install.js`, `run-tests.js`, `guards/independence.js`, `team/lib.js`, `team/models.json`; running the installer (only `--home --check`, `--print`, `--help` and `--chat <dir>` pass); and git in the home that moves tracked files (pull, merge, checkout of a branch, reset, restore, stash, clean).
+- Not protected: the skill's `.md` text (the retro edits it) and the role files (`team/roles/`, `.claude/agents/`). Build output, `node_modules`, `.env` and what `.gitignore` ignores are free.
 
 A fingerprint of the hooks and settings is taken when a flow opens. If it changes during the flow, every prompt shows `KIT CHANGED DURING A FLOW` and nothing can be approved or proven until you type `kit ok`.
 

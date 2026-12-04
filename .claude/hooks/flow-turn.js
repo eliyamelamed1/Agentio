@@ -8,6 +8,7 @@ const L = require('./flow-lib');
 const H = require('./flow-home');
 const K = require('./flow-kit');
 const S = require('./flow-seal');
+const IND = L.guard('independence'); // who wrote it does not review it (team/INDEPENDENCE.md)
 const input = L.readStdin();
 const root = L.projectDir(input);
 // In a home the turn is about one project (flow-home.js activeProject). When that cannot be told, say only that.
@@ -48,7 +49,7 @@ if (reset) {
   const target = reset[1] ? (homeRepo ? pick(reset[1]) : reset[1].toLowerCase() === nameOf(root).toLowerCase() ? root : null) : homeRepo ? H.activeProject(homeRepo, input.cwd) : root;
   if (!target) say('[flow] Nothing was reset: no project "' + (reset[1] || '') + '"' + (homeRepo ? '. Projects: ' + ['home'].concat(H.names(homeRepo)).join(', ') : '') + '.');
   for (const f of [L.statePath(target), L.mirrorPath(target)]) fs.rmSync(f, { force: true });
-  S.drop(target);
+  S.drop(target); IND.drop(target);
   say('[flow] The user cleared the flow state of ' + nameOf(target) + ' (' + L.statePath(target) + '). No flow is open there now. Say so in one line.');
 }
 
@@ -116,8 +117,11 @@ function approve() {
     if (!page('plan.html')) { out.push('The user said ok, but there is no plan page yet, so nothing was approved. Build .flow/plan.html and show it.'); return; }
     const built = (/<meta name="flow-plan" content="([0-9a-f]+)">/.exec(fs.readFileSync(L.flowDir(dir) + '/plan.html', 'utf8')) || [])[1];
     if (built !== L.planHash(dir)) { out.push('The user said ok, but plan.json or tasks.json changed after the page was built, so the user did not see this plan. Nothing was approved. Rebuild the page (PAGE plan) and ask again.'); return; }
+    // The plan critic's record must come from an agent that did not write the plan, and must be of this plan (team/INDEPENDENCE.md).
+    const ind = IND.check(dir, state, 'critic');
+    if (!ind.ok) { out.push('Nothing was approved: ' + ind.why); return; }
     state.approvals.plan = true; state.approvedPlan = L.planHash(dir); S.sealPlan(dir, state);
-    out.push('The user approved the plan. .flow/plan.json and tasks.json are now frozen. Run: ' + STATE_CLI + ' next'); return;
+    out.push('The user approved the plan. .flow/plan.json and tasks.json are now frozen. Run: ' + STATE_CLI + ' next', IND.modeLine(ind.mode)); return;
   }
   if (state.phase === 'explain' && !state.approvals.explain) {
     if (!page('explain.html')) { out.push('The user said ok, but there is no explain page yet, so nothing was approved. Build .flow/explain.html and show it.'); return; }
@@ -143,7 +147,7 @@ if (state && state.corrupt) {
     if (!L.isType(cmd[2])) out.push('Unknown type "' + cmd[2] + '". Types: ' + Object.keys(L.TYPES).join(', ') + '.');
     else {
       state.type = cmd[2]; state.phases = L.TYPES[cmd[2]]; state.phase = state.phases[0]; state.approvals = { plan: false, explain: false }; state.asked = false;
-      S.drop(dir); S.sync(dir, state, true); out.push('Type changed to ' + cmd[2] + '. Restart from ' + L.LABEL[state.phase] + '.');
+      S.drop(dir); IND.drop(dir); S.sync(dir, state, true); out.push('Type changed to ' + cmd[2] + '. Restart from ' + L.LABEL[state.phase] + '.');
     }
   } else if (verb === 'unlock') {
     const t = L.currentTask(state);

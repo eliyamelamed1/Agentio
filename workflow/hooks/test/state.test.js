@@ -1,6 +1,6 @@
 'use strict';
 const test = require('node:test'); const assert = require('node:assert');
-const { project, cli, state, setState, at, fs } = require('./helper');
+const { project, cli, state, setState, at, fs, signedReview } = require('./helper'); // reviews are signed by a fresh reviewer (team/INDEPENDENCE.md)
 
 test('start: picks the phases of the type', () => {
   const d = project(); const r = cli(d, 'start', 'bug', 'fix the flaky login test');
@@ -48,16 +48,16 @@ test('no result line: REVIEW.md has no PASS or FAIL line → refuse to move to t
   const r = cli(d, 'next'); assert.notEqual(r.code, 0); assert.match(r.err, /RESULT: PASS/);
 });
 test('review FAIL sends the task back to build, twice at most', () => {
-  const d = project(); at(d, 'review'); fs.writeFileSync(d + '/green', ''); cli(d, 'verify'); fs.writeFileSync(d + '/.flow/REVIEW.md', 'RESULT: FAIL\n');
+  const d = project(); at(d, 'review'); fs.writeFileSync(d + '/green', ''); cli(d, 'verify'); signedReview(d, 'RESULT: FAIL\n');
   assert.equal(cli(d, 'next').code, 0); assert.equal(state(d).phase, 'build'); assert.equal(state(d).reviewRounds, 1);
-  setState(d, { phase: 'review', reviewRounds: 2 }); fs.writeFileSync(d + '/.flow/REVIEW.md', 'RESULT: FAIL\n'); cli(d, 'verify'); cli(d, 'next');
+  setState(d, { phase: 'review', reviewRounds: 2 }); signedReview(d, 'RESULT: FAIL\n'); cli(d, 'verify'); cli(d, 'next');
   assert.equal(state(d).phase, 'review'); assert.match(state(d).needYou, /review/i);
 });
 test('review PASS moves on only with skip reasons for skipped findings', () => {
   const d = project(); at(d, 'review'); fs.writeFileSync(d + '/green', ''); cli(d, 'verify');
-  fs.writeFileSync(d + '/.flow/REVIEW.md', 'RESULT: PASS\n## Fixed\n- a\n## Skipped\n- b\n');
+  signedReview(d, 'RESULT: PASS\n## Fixed\n- a\n## Skipped\n- b\n');
   assert.match(cli(d, 'next').err, /reason/i);
-  fs.writeFileSync(d + '/.flow/REVIEW.md', 'RESULT: PASS\n## Fixed\n- a\n## Skipped\n- b — reason: style only\n');
+  signedReview(d, 'RESULT: PASS\n## Fixed\n- a\n## Skipped\n- b — reason: style only\n');
   assert.equal(cli(d, 'next').code, 0); assert.equal(state(d).phase, 'retro');
 });
 test('retro needs RETRO.md; explain needs the explain page', () => {
@@ -70,11 +70,11 @@ test('task: switches the current task, unknown id refused', () => {
 });
 test('a skipped finding that starts with Z still counts its reason', () => {
   const d = project(); at(d, 'review'); fs.writeFileSync(d + '/green', ''); cli(d, 'verify');
-  fs.writeFileSync(d + '/.flow/REVIEW.md', 'RESULT: PASS\n## Skipped\n- Zod schema name — reason: style\n');
+  signedReview(d, 'RESULT: PASS\n## Skipped\n- Zod schema name — reason: style\n');
   assert.equal(cli(d, 'next').code, 0, cli(d, 'status').err);
 });
 test('review FAIL keeps the findings as REVIEW-1.md', () => {
-  const d = project(); at(d, 'review'); fs.writeFileSync(d + '/green', ''); cli(d, 'verify'); fs.writeFileSync(d + '/.flow/REVIEW.md', 'RESULT: FAIL\n## Fix\n- a\n');
+  const d = project(); at(d, 'review'); fs.writeFileSync(d + '/green', ''); cli(d, 'verify'); signedReview(d, 'RESULT: FAIL\n## Fix\n- a\n');
   cli(d, 'next'); assert.match(fs.readFileSync(d + '/.flow/REVIEW-1.md', 'utf8'), /## Fix/);
 });
 test('questions: once asked, the phase waits for the answer', () => {
@@ -98,12 +98,12 @@ test('approval is tied to what the guard enforces', () => {
   let d = project(); at(d, 'plan'); fs.rmSync(d + '/.flow/plan.html'); say(d, '/flow ok'); assert.equal(state(d).approvals.plan, false, 'no page, no approval');
   d = project(); at(d, 'plan'); say(d, '/flow ok'); fs.writeFileSync(d + '/.flow/tasks.json', JSON.stringify([{ id: 'T1', title: 'x', files: ['**'], tests: ['t.test.js'] }]));
   assert.match(cli(d, 'next').err, /changed after the user approved/); assert.equal(state(d).approvals.plan, false);
-  d = project(); at(d, 'plan'); fs.writeFileSync(d + '/.flow/tasks.json', JSON.stringify([{ id: 'T1', title: 'x', files: ['**'], tests: ['src/_tests/login.test.js'] }])); require('./helper').page(d); say(d, '/flow ok');
+  d = project(); at(d, 'plan'); fs.writeFileSync(d + '/.flow/tasks.json', JSON.stringify([{ id: 'T1', title: 'x', files: ['**'], tests: ['src/_tests/login.test.js'] }])); require('./helper').page(d); require('./helper').critic(d); say(d, '/flow ok');
   assert.match(cli(d, 'next').err, /not in the "files" the plan page shows/);
   d = project(); at(d, 'build'); assert.equal(edit(d, '.flow/tasks.json', 'Write').code, 2); assert.equal(edit(d, '.flow/plan.json', 'Write').code, 2);
 });
 test('research review FAIL goes back to work, not to a build phase it does not have', () => {
-  const d = project(); cli(d, 'start', 'research', 'x'); setState(d, { phase: 'review' }); fs.writeFileSync(d + '/.flow/REVIEW.md', 'RESULT: FAIL\n');
+  const d = project(); cli(d, 'start', 'research', 'x'); setState(d, { phase: 'review' }); signedReview(d, 'RESULT: FAIL\n', 'result');
   assert.equal(cli(d, 'next').code, 0); assert.equal(state(d).phase, 'work');
 });
 test('red: test paths with spaces and brackets are quoted', () => {

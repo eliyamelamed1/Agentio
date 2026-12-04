@@ -2,6 +2,7 @@
 // Regression tests for the second review round.
 const test = require('node:test'); const assert = require('node:assert');
 const { project, hook, cli, state, setState, say, edit, bash, at, page, L, fs } = require('./helper');
+const H = require('./helper');
 const red = (d) => { const s = state(d); s.tasks.forEach((t) => { t.redSeen = true; t.locked = true; }); setState(d, { tasks: s.tasks }); };
 const stop = (d) => hook('flow-proof.js', { hook_event_name: 'Stop' }).code;
 
@@ -60,17 +61,17 @@ test('approval needs the page to show the current plan', () => {
   const d = project(); at(d, 'plan');
   fs.writeFileSync(d + '/.flow/tasks.json', JSON.stringify([{ id: 'T1', title: 'x', files: ['**'], tests: ['t.test.js'] }]));
   assert.match(say(d, '/flow ok').out, /changed after the page was built/); assert.equal(state(d).approvals.plan, false);
-  page(d); say(d, '/flow ok'); assert.equal(state(d).approvals.plan, true);
+  page(d); H.critic(d); say(d, '/flow ok'); assert.equal(state(d).approvals.plan, true); // a changed plan gets a fresh critic (team/INDEPENDENCE.md)
 });
 test('after the review limit, the user\'s answer allows one more round', () => {
-  const d = project(); at(d, 'review', { reviewRounds: 2 }); fs.writeFileSync(d + '/green', ''); cli(d, 'verify'); fs.writeFileSync(d + '/.flow/REVIEW.md', 'RESULT: FAIL\n');
+  const d = project(); at(d, 'review', { reviewRounds: 2 }); fs.writeFileSync(d + '/green', ''); cli(d, 'verify'); H.signedReview(d, 'RESULT: FAIL\n');
   assert.notEqual(cli(d, 'next').code, 0); say(d, 'try once more, focus on the null case');
   assert.equal(state(d).reviewRounds, 1); assert.equal(cli(d, 'next').code, 0); assert.equal(state(d).phase, 'build');
 });
 test('./ in tasks.json matches the plan page', () => {
   const d = project(); at(d, 'plan');
   fs.writeFileSync(d + '/.flow/tasks.json', JSON.stringify([{ id: 'T1', title: 'x', files: ['./src/login.js'], tests: ['./src/_tests/login.test.js'] }, { id: 'T2', title: 'y', files: ['src/logout.js'], tests: ['src/_tests/logout.test.js'] }]));
-  page(d); say(d, '/flow ok'); assert.equal(cli(d, 'next').code, 0, cli(d, 'status').err);
+  page(d); H.critic(d); say(d, '/flow ok'); assert.equal(cli(d, 'next').code, 0, cli(d, 'status').err);
 });
 test('changes to a new, untracked file count as changes', () => {
   const d = project(); require('child_process').spawnSync('git init -q && git add -A && git -c user.email=a@b -c user.name=t commit -qm i', { cwd: d, shell: true });

@@ -149,4 +149,4 @@ function loudLine(name, files) {
   return 'SEAL BROKEN in ' + name + ': ' + parts.join('; ') + '. ' + tail;
 }
 
-module.exports = { TREE_PHASES, sealPath, sealTree, sealTests, sealPlan, sync, check, newFiles, reseal, drop, loudLine, treeFiles };
+module.exports = { sha, TREE_PHASES, sealPath, sealTree, sealTests, sealPlan, sync, check, newFiles, reseal, drop, loudLine, treeFiles };

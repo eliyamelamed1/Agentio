@@ -33,6 +33,12 @@ const setState = (dir, patch) => {
 const say = (dir, prompt) => hook('flow-turn.js', dir, { hook_event_name: 'UserPromptSubmit', session_id: 'test-session', prompt });
 const edit = (dir, file, tool) => hook('flow-guard.js', dir, { hook_event_name: 'PreToolUse', tool_name: tool || 'Edit', tool_input: { file_path: path.isAbsolute(file) ? file : dir + '/' + file } });
 const bash = (dir, command) => hook('flow-guard.js', dir, { hook_event_name: 'PreToolUse', tool_name: 'Bash', tool_input: { command } });
+/** A record written with the Write tool: the guard records the write (as it does at PreToolUse), then the file lands. */
+const seenWrite = (dir, rel, text) => { L.guard('independence').record([{ dir, rel }], { tool_name: 'Write', tool_input: { content: text } }); fs.writeFileSync(dir + '/' + rel, text); };
+/** The plan critic's record (team/INDEPENDENCE.md), signed for the plan as it is now, as a fresh critic agent writes it. */
+const critic = (dir) => seenWrite(dir, '.flow/PLAN-CRITIC.md', 'Reviewer: definition-checker\nModel: test\nI did not write this.\nReviewed: plan ' + L.planHash(dir) + '\n- no finding\n');
+/** A signed REVIEW.md for the project tree as it is now, as a fresh reviewer writes it (class code, or result for research). */
+const signedReview = (dir, body, cls) => seenWrite(dir, '.flow/REVIEW.md', 'Reviewer: ' + (cls === 'result' ? 'research-auditor' : 'codebase-owner') + '\nModel: test\nI did not write this.\nReviewed: ' + (cls || 'code') + ' ' + L.treeHash(dir) + '\n' + body);
 const TASKS = [{ id: 'T1', title: 'login', files: ['src/login.js'], tests: ['src/_tests/login.test.js'] }, { id: 'T2', title: 'logout', files: ['src/logout.js'], tests: ['src/_tests/logout.test.js'] }];
 /** A feature flow moved to the given phase the legal way where it matters, by patching state otherwise. */
 function at(dir, phase, patch) {
@@ -40,6 +46,7 @@ function at(dir, phase, patch) {
   fs.writeFileSync(dir + '/.flow/tasks.json', JSON.stringify(TASKS));
   fs.writeFileSync(dir + '/.flow/plan.json', JSON.stringify({ title: 'x', tasks: TASKS.map((t) => ({ id: t.id, files: t.files.concat(t.tests) })) }));
   page(dir);
+  critic(dir);
   if (phase === 'explain') fs.writeFileSync(dir + '/.flow/explain.html', '<html>');
   const approved = phase !== 'questions' && phase !== 'plan';
   setState(dir, Object.assign({ phase, tasks: TASKS.map((t) => Object.assign({ redSeen: false }, t)), current: 'T1', approvals: { plan: approved, explain: false }, approvedPlan: approved ? require('../flow-lib').planHash(dir) : null }, patch || {}));
@@ -67,4 +74,4 @@ function hcli(home, cwd, ...args) {
 const hedit = (home, cwd, file, tool) => hhook('flow-guard.js', home, cwd, { hook_event_name: 'PreToolUse', tool_name: tool || 'Edit', tool_input: { file_path: file } });
 const hbash = (home, cwd, command) => hhook('flow-guard.js', home, cwd, { hook_event_name: 'PreToolUse', tool_name: 'Bash', tool_input: { command } });
 const hsay = (home, cwd, prompt) => hhook('flow-turn.js', home, cwd, { hook_event_name: 'UserPromptSubmit', session_id: 'test-session', prompt });
-module.exports = { page, HOME, L, project, hook, cli, state, setState, say, edit, bash, at, TASKS, fs, homeRepo, hhook, hcli, hedit, hbash, hsay };
+module.exports = { seenWrite, critic, signedReview, page, HOME, L, project, hook, cli, state, setState, say, edit, bash, at, TASKS, fs, homeRepo, hhook, hcli, hedit, hbash, hsay };

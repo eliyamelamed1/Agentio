@@ -1,13 +1,14 @@
 #!/usr/bin/env node
 'use strict';
 // The one way to open a flow and to move between phases. Not a Claude Code event: the agent calls it.
-//   start <type> "<task>" | asked | next | task <id> | red | verify | status | need "<text>"
+//   start <type> "<task>" | asked | next | task <id> | red | verify | status | hash | plan-diff | need "<text>"
 // In a home (flow-home.js) also: use <name> | projects, and --project <name> anywhere to pick the project.
 const fs = require('fs');
 const L = require('./flow-lib');
 const H = require('./flow-home');
 const K = require('./flow-kit');
 const S = require('./flow-seal');
+const IND = L.guard('independence'); // who wrote it does not review it (team/INDEPENDENCE.md)
 // No verb here approves, accepts a kit ("kit ok"), re-seals ("seal ok") or resets: those come only from the user's prompt (flow-turn).
 const fail = (msg) => { process.stderr.write('[flow-state] ' + msg + '\n'); process.exit(1); };
 const argv = process.argv.slice(2);
@@ -104,6 +105,7 @@ function isVerified() {
   const now = L.treeHash(dir);
   return !(now && state.verifiedTree && now !== state.verifiedTree);
 }
+let modeSaid = ''; // the independence mode, said once in the answer of the `next` that records a review
 const GATES = {
   questions: () => (state.asked && !state.answered ? 'the questions page waits for the user. Stop until they answer.' : null),
   reproduce: () => { loadTasks(); return null; },
@@ -123,6 +125,8 @@ const GATES = {
     if (isCode() && !isVerified()) return 'files changed since the last green run. Run: flow-state.js verify';
     const text = read('REVIEW.md'); const m = /^RESULT: (PASS|FAIL)\s*$/m.exec(text);
     if (!m) return '.flow/REVIEW.md needs one line that is exactly "RESULT: PASS" or "RESULT: FAIL", written by the review agent.';
+    const ind = IND.check(dir, state, 'review'); if (!ind.ok) return ind.why; // a FAIL from the author counts no more than a PASS
+    modeSaid = IND.modeLine(ind.mode);
     if (m[1] === 'FAIL') return 'FAIL';
     const skipped = (/^## Skipped[ \t]*$([\s\S]*?)(?=^## )/m.exec(text + '\n## ') || [, ''])[1].split(/\r?\n/).filter((l) => /^\s*[-*] /.test(l));
     const bare = skipped.filter((l) => !/reason:/i.test(l));
@@ -139,11 +143,11 @@ if (verb === 'start') {
   if (state && state.active) fail('a flow is already open: "' + state.task + '" (phase ' + state.phase + '). Finish it, or ask the user.');
   fs.mkdirSync(F, { recursive: true });
   // The last task's files move to .flow/history/<time>/ so nothing (decisions, later list) is lost.
-  const old = ['VERIFY.md', 'REVIEW.md', 'RETRO.md', 'DECISIONS.md', 'LATER.md', 'plan.html', 'explain.html', 'questions.html', 'tasks.json', 'plan.json', 'explain.json', 'questions.json'].filter((f) => fs.existsSync(F + '/' + f)).concat(fs.existsSync(F) ? fs.readdirSync(F).filter((f) => /^REVIEW-\d+\.md$/.test(f)) : []);
+  const old = ['VERIFY.md', 'REVIEW.md', 'PLAN-CRITIC.md', 'RETRO.md', 'DECISIONS.md', 'LATER.md', 'plan.html', 'explain.html', 'questions.html', 'tasks.json', 'plan.json', 'explain.json', 'questions.json'].filter((f) => fs.existsSync(F + '/' + f)).concat(fs.existsSync(F) ? fs.readdirSync(F).filter((f) => /^REVIEW-\d+\.md$/.test(f)) : []);
   if (old.length) { const h = F + '/history/' + new Date().toISOString().replace(/[:.]/g, '-'); fs.mkdirSync(h, { recursive: true }); for (const f of old) fs.renameSync(F + '/' + f, h + '/' + f); }
   state = { active: true, paused: false, type, task: words.join(' ').trim(), phases: L.TYPES[type], phase: L.TYPES[type][0], approvals: { plan: false, explain: false }, tasks: [], current: null, proofRounds: 0, reviewRounds: 0, verified: false, started: new Date().toISOString() };
   state.kitBase = K.snapshot(root); // the tamper check compares against the kit as it is when the flow opens
-  S.drop(dir); S.sync(dir, state, true); // the first phase changes no project file: seal the tree now
+  S.drop(dir); IND.drop(dir); S.sync(dir, state, true); // the first phase changes no project file: seal the tree now
   done('Flow opened. Type: ' + type + '.');
 }
 if (!state || !state.active) fail('no flow is open. Run: start <type> "<task>"');
@@ -153,6 +157,10 @@ if (verb === 'asked') {
   if (!exists('questions.html')) fail('.flow/questions.html is missing. Build it first.');
   state.asked = true; state.answered = false; done('The questions page is shown. Stop and wait for the answers.');
 }
+// The hashes a reviewer signs (team/INDEPENDENCE.md): the plan files, and the project tree as verify sees it.
+if (verb === 'hash') { process.stdout.write(where + 'plan ' + IND.hashOf(dir, 'plan') + '\n' + (isCode() ? 'code ' : 'result ') + IND.hashOf(dir, 'code') + '\n'); process.exit(0); }
+// The critic of a changed plan gets what changed since the version a critic last signed; it still signs the whole plan's hash.
+if (verb === 'plan-diff') { process.stdout.write(where + IND.planDiff(dir).text + '\n'); process.exit(0); }
 if (verb === 'need') { state.needYou = rest.join(' ').trim() || null; state.needBy = 'agent'; state.redNoted = false; done(); }
 if (verb === 'task') {
   if (!state.tasks.some((t) => t.id === rest[0])) fail('no task "' + rest[0] + '". Tasks: ' + state.tasks.map((t) => t.id).join(', '));
@@ -189,13 +197,13 @@ if (verb === 'next') {
   const why = GATES[state.phase]();
   if (state.phase === 'review' && why === 'FAIL') {
     if (state.reviewRounds >= L.MAX_ROUNDS) { state.needBy = 'hook'; state.needKind = 'review'; state.needYou = 'the review still fails after ' + L.MAX_ROUNDS + ' fix rounds. See .flow/REVIEW.md and decide.'; L.writeState(dir, state); fail(state.needYou + ' Stop and ask the user.'); }
-    state.reviewRounds += 1; state.phase = isCode() ? 'build' : 'work'; state.verified = false; fs.renameSync(F + '/REVIEW.md', F + '/REVIEW-' + state.reviewRounds + '.md');
+    state.reviewRounds += 1; state.phase = isCode() ? 'build' : 'work'; state.verified = false; fs.renameSync(F + '/REVIEW.md', F + '/REVIEW-' + state.reviewRounds + '.md'); IND.mark(dir);
     S.sync(dir, state, true);
-    done('Review failed. Back to ' + state.phase + ', round ' + state.reviewRounds + ' of ' + L.MAX_ROUNDS + '. Fix the findings under "## Fix" in .flow/REVIEW-' + state.reviewRounds + '.md. New tests go in new test files. Then verify, go forward, and spawn new reviewers.');
+    done(modeSaid + '\nReview failed. Back to ' + state.phase + ', round ' + state.reviewRounds + ' of ' + L.MAX_ROUNDS + '. Fix the findings under "## Fix" in .flow/REVIEW-' + state.reviewRounds + '.md. New tests go in new test files. Then verify, go forward, and spawn new reviewers.');
   }
   if (why) fail('Cannot leave "' + state.phase + '": ' + why);
   state.phase = state.phases[state.phases.indexOf(state.phase) + 1]; state.needYou = null; state.proofRounds = 0;
   S.sync(dir, state, true);
-  done('Now in: ' + L.LABEL[state.phase]);
+  done((modeSaid ? modeSaid + '\n' : '') + 'Now in: ' + L.LABEL[state.phase]);
 }
-fail('usage: start <type> "<task>" | next | task <id> | red | verify | status | need "<text>"');
+fail('usage: start <type> "<task>" | next | task <id> | red | verify | status | hash | plan-diff | need "<text>"');

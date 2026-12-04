@@ -14,6 +14,10 @@ const ICONS = {
 };
 /** "what could break → how we will notice" split in two; "nothing: reason" stays whole. */
 const splitBreak = (s) => { const m = /^([\s\S]*?)\s*(?:→|->)\s*([\s\S]*)$/.exec(s); return m && !/^nothing:/i.test(s) ? [m[1], m[2]] : [s]; };
+// The model table (team/lib.js): beside this file in the chat pack, under .claude/team/ once installed, team/ in the kit's sources.
+const TEAM = (() => { for (const p of [path.join(__dirname, 'team', 'lib.js'), path.join(__dirname, '..', '..', 'team', 'lib.js'), path.join(__dirname, '..', '..', '..', 'team', 'lib.js')]) if (fs.existsSync(p)) return require(p); return null; })();
+/** The model a ticket runs on: its own, else the table's row for its kind or size (team/lib.js modelFor). */
+const modelOf = (t) => t.model || (TEAM ? TEAM.label(TEAM.modelFor(t)) : '');
 const doneWhen = (it) => (it.test ? 'when ' + it.test[1] + ', it should ' + it.test[2] + '.' : it.check || (it.proof || [])[0] || it.afterEnd || '');
 
 function renderPlan(d, { esc, chips, reply }) {
@@ -40,11 +44,11 @@ function renderPlan(d, { esc, chips, reply }) {
     (brk.length > SHOWN_BREAKS ? '<p class="muted bk-more">' + (brk.length - SHOWN_BREAKS) + ' more in Depth</p>' : '') + '</section>' : '';
 
   const tickets = '<section id="tickets"><h3>The ' + T.length + ' ticket' + (T.length > 1 ? 's' : '') + ', in build order</h3><ol class="tk">' + T.map((t) =>
-    '<li data-ticket="' + e(t.id) + '"><span class="id">' + e(t.id) + '</span><span class="nm">' + e(t.title) + '</span>' + (t.model ? '<span class="chip mdl">' + e(t.model.split(' ')[0]) + '</span>' : '<span></span>') + '</li>').join('') + '</ol></section>';
+    '<li data-ticket="' + e(t.id) + '"><span class="id">' + e(t.id) + '</span><span class="nm">' + e(t.title) + '</span>' + (modelOf(t) ? '<span class="chip mdl">' + e(modelOf(t).split(' ')[0]) + '</span>' : '<span></span>') + '</li>').join('') + '</ol></section>';
 
   const stop = '<div class="cut" data-stop role="separator">Stop here: you can approve now. Below is depth, if you want it.</div>';
 
-  const ticketDepth = T.map((t) => '<div class="dt" data-depth-ticket="' + e(t.id) + '"><p><b>' + e(t.id) + ' · ' + e(t.title) + '</b> <span class="muted">' + e([t.model, t.size ? 'size ' + t.size : '', (t.needs || []).length ? 'needs ' + t.needs.join(', ') : ''].filter(Boolean).join(' · ')) + '</span></p><div class="st">' +
+  const ticketDepth = T.map((t) => '<div class="dt" data-depth-ticket="' + e(t.id) + '"><p><b>' + e(t.id) + ' · ' + e(t.title) + '</b> <span class="muted">' + e([modelOf(t), t.size ? 'size ' + t.size : '', (t.needs || []).length ? 'needs ' + t.needs.join(', ') : ''].filter(Boolean).join(' · ')) + '</span></p><div class="st">' +
     '<div class="s3"><span class="lb">Does</span><span>' + e(t.does || first(t.how)) + '</span></div>' +
     '<div class="s4"><span class="lb">Done when</span><span>' + e(doneWhen(t)) + '</span></div>' +
     '<div class="s1"><span class="lb">Risk</span><span>' + e(first((t.watch || [])[0]) || 'None listed.') + '</span></div></div></div>').join('');

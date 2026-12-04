@@ -16,6 +16,7 @@ Go through the list for the stop you are about to make. Every line must be true.
 - [ ] Every ticket is small, has a `model`, lists what it touches, and says how it is verified.
 - [ ] What is not in the task is written down.
 - [ ] One fresh agent criticised the plan and I fixed what it found.
+- [ ] Who wrote it does not review it (Agentio team/INDEPENDENCE.md): every critic and reviewer is a fresh agent given only the artifact and the task, never my reasoning.
 - [ ] For a design: user-acting agents ran first, and the options are choices inside the page.
 - [ ] The page built without problems; I looked at desktop screenshots.
 
@@ -27,6 +28,7 @@ Go through the list for the stop you are about to make. Every line must be true.
 
 ## Before the explain page
 - [ ] Fresh agents reviewed content and consumption; every finding is fixed or skipped with a reason.
+- [ ] No reviewer wrote what it reviewed; a plan or result changed after its review got a fresh reviewer.
 - [ ] Verify ran again after the last fix.
 - [ ] The summary's proof holds real numbers and names what did not run.
 - [ ] There is exactly one hand check for the user, with the expected result.
