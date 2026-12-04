@@ -1,9 +1,9 @@
 {
-  "_help": "Agentio settings for this repo. Fill in what you use, leave the rest. commands: how to run checks (null = not used). paths: where code and tests live. branches: your trunk and your integration branch. language: language of what the agent writes to you. tracker: null, or the name of your ticket tool. contextBudget.alwaysLoadedChars: the most text the always-loaded rule files may hold.",
+  "_help": "Agentio settings for this repo. Fill in what you use, leave the rest. commands: how to run checks (null = not used). paths: where code, tests and docs (decisions, plans, the system guide) live. branches: your trunk and your integration branch. language: language of what the agent writes to you. tracker: null, or the name of your ticket tool. contextBudget.alwaysLoadedChars: the most text the always-loaded rule files may hold. contextBudget.skillDescriptionChars: the most characters the names and descriptions of all installed skills (flow + guides) may total, since they load in every session. The guides in .claude/skills/ read these values as {{config.<key>}}: a null value shows as (not set).",
   "commands": { "test": "npm test", "typecheck": null, "lint": null, "testFile": null },
-  "paths": { "source": "src", "tests": "test" },
+  "paths": { "source": "src", "tests": "test", "docs": "docs" },
   "branches": { "main": "main", "develop": "develop" },
   "language": "English",
   "tracker": null,
-  "contextBudget": { "alwaysLoadedChars": 12000 }
+  "contextBudget": { "alwaysLoadedChars": 12000, "skillDescriptionChars": 4500 }
 }

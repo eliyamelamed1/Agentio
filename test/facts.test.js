@@ -1,0 +1,118 @@
+'use strict';
+// The facts scan: no private fact (an app's name, a ticket key, the owner's name, private paths, Hebrew letters) in a file that ships.
+const test = require('node:test'); const assert = require('node:assert');
+const fs = require('fs'); const os = require('os'); const path = require('path'); const cp = require('child_process');
+const ROOT = path.resolve(__dirname, '..');
+const S = require(path.join(ROOT, 'scripts', 'facts-scan.js'));
+// Built from pieces so that this test file does not hold a private fact in one piece.
+const COMPANY = 'Kay' + 'hut', DB = 'PG' + 'lite', DOMAIN = 'rec' + 'ipe', STACK = 'Ne' + 'on';
+const APP = 'zb' + 'ite', KEY = 'KA' + 'N-123', FIRST = 'Eli' + 'ya', PATH_ = 'app/' + 'server/src', HOST = 'neon' + '.tech', HEB = '\u05e9\u05dc\u05d5\u05dd';
+const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'agentiofacts-'));
+const put = (d, f, text) => { fs.mkdirSync(path.dirname(path.join(d, f)), { recursive: true }); fs.writeFileSync(path.join(d, f), text); };
+
+test('The real repo passes the scan: no private fact outside the config, the plan docs, the license, vendor and the allowlist', () => {
+  const r = S.scanRepo(ROOT);
+  assert.deepEqual(r.findings.map((f) => f.file + ':' + f.line + ' ' + f.pattern + ' ' + f.text), []);
+});
+test('Any Agentio file that matches a private-fact pattern outside the config and allowlist fails the scan and names file, line and pattern', () => {
+  const d = tmp();
+  put(d, 'guides/x/SKILL.md', 'fine line\nuse ' + APP + ' here\nand ' + KEY + ' there\n');
+  put(d, 'a.js', '// by ' + FIRST + '\nconst p = "' + PATH_ + '";\n');
+  put(d, 'b.md', 'see https://x.' + HOST + '/db\nsay ' + HEB + '\n');
+  put(d, 'c.md', 'C:/Us' + 'ers/someone/Desktop/x\n');
+  const r = S.scanRepo(d);
+  const hit = (file, line, pattern) => assert.ok(r.findings.some((f) => f.file === file && f.line === line && f.pattern === pattern), file + ':' + line + ' ' + pattern + '\n' + JSON.stringify(r.findings));
+  hit('guides/x/SKILL.md', 2, 'private-app-name'); hit('guides/x/SKILL.md', 3, 'ticket-key');
+  hit('a.js', 1, 'owner-name'); hit('a.js', 2, 'private-app-path');
+  hit('b.md', 1, 'private-host'); hit('b.md', 2, 'hebrew'); hit('c.md', 1, 'machine-path');
+  assert.equal(r.findings.some((f) => f.line === 1 && f.file === 'guides/x/SKILL.md'), false, 'a clean line is not reported');
+  assert.match(S.format(r.findings), /guides\/x\/SKILL\.md:2/);
+  // the command line exits 1 and prints the line
+  const out = cp.spawnSync(process.execPath, [path.join(ROOT, 'scripts', 'facts-scan.js'), d], { encoding: 'utf8' });
+  assert.equal(out.status, 1); assert.match(out.stdout + out.stderr, /guides\/x\/SKILL\.md:2/);
+});
+test('The scan matches every spelling of the app name and ticket key, not only one', () => {
+  for (const t of [APP, APP.toUpperCase(), APP[0].toUpperCase() + APP.slice(1), 'my-' + APP + '-v2']) assert.ok(S.scanText('f.md', t, []).length, t);
+  for (const t of ['KA' + 'N-1', 'KA' + 'N-99999', 'ka' + 'n-12']) assert.ok(S.scanText('f.md', t, []).some((f) => f.pattern === 'ticket-key'), t);
+  for (const t of ['KANBAN', 'KA' + 'N-', 'ka' + 'n- ', 'a plan', 'zbit', 'recipes']) assert.deepEqual(S.scanText('f.md', t, []), [], 'not a fact: ' + t);
+});
+test('The excluded places are not scanned: the license and vendor copies; the plan docs are NOT excluded as a folder', () => {
+  const d = tmp();
+  for (const f of ['LICENSE', 'workflow/vendor/a/SKILL.md', '.claude/skills/flow/vendor/a/SKILL.md']) put(d, f, APP + ' ' + KEY + ' ' + HEB + '\n');
+  assert.deepEqual(S.scanRepo(d).findings, []);
+  put(d, 'docs/other/x.md', APP + '\n'); assert.equal(S.scanRepo(d).findings.length, 1, 'only the listed places are excluded, not docs');
+  put(d, 'docs/plan/new-file.md', APP + '\n'); assert.ok(S.scanRepo(d).findings.some((f) => f.file === 'docs/plan/new-file.md'), 'a NEW file under docs/plan is scanned');
+  assert.equal(S.EXCLUDED.some((g) => /docs\/plan/.test(g)), false);
+});
+test('File and folder names are scanned with the same patterns as the text', () => {
+  const d = tmp(); put(d, APP + '-notes.txt', 'clean\n'); put(d, KEY + '/a.md', 'clean\n'); put(d, 'fine/ok.md', 'clean\n');
+  const r = S.scanRepo(d);
+  assert.deepEqual(r.findings.map((f) => f.file + ' ' + f.pattern).sort(), [APP + '-notes.txt private-app-name', KEY + '/a.md ticket-key'].sort());
+  assert.ok(r.findings.every((f) => f.line === 0), 'a name hit has no line');
+  assert.match(S.format(r.findings), new RegExp(APP + '-notes\\.txt'));
+  const ok = S.scanRepo(d, { allow: [{ path: APP + '-notes.txt', pattern: 'private-app-name', anyLine: true, reason: 'a test of the allowlist for names' }] });
+  assert.equal(ok.findings.length, 1);
+});
+test('Allowlist entries match path + pattern + the exact line, so another line with the same word still fails', () => {
+  const d = tmp();
+  put(d, 'README.md', 'Credit: ' + FIRST + ' M.\ngit clone https://example.com/' + FIRST.toLowerCase() + '/x\nAnd ' + FIRST + ' says hi\n');
+  const allow = [{ path: 'README.md', pattern: 'owner-name', line: 'Credit: ' + FIRST + ' M.', reason: 'the credit line' }, { path: 'README.md', pattern: 'owner-name', lineRe: '^git clone https://example\\.com/', reason: 'the clone URL' }];
+  const r = S.scanRepo(d, { allow });
+  assert.deepEqual(r.findings.map((f) => f.line), [3]); assert.deepEqual(r.unusedAllow, []);
+  assert.throws(() => S.scanRepo(d, { allow: [{ path: 'README.md', pattern: 'owner-name', reason: 'no line given' }] }), /line/);
+  assert.equal(S.scanRepo(d, { allow: [{ path: 'README.md', pattern: 'owner-name', anyLine: true, reason: 'the whole file is allowed on purpose' }] }).findings.length, 0);
+});
+test('The real allowlist: README covers only the credit line and the clone URL; the four existing plan files are listed by exact path', () => {
+  const a = JSON.parse(fs.readFileSync(path.join(ROOT, 'scripts', 'facts-allow.json'), 'utf8')).allow;
+  const readme = fs.readFileSync(path.join(ROOT, 'README.md'), 'utf8').split('\n').filter((l) => S.PATTERNS.some((p) => p.name === 'owner-name' && p.re.test(l)));
+  assert.ok(readme.length >= 1);
+  for (const e of a.filter((x) => x.path === 'README.md')) assert.ok(!e.anyLine && (e.line || e.lineRe), 'README entry is line-specific');
+  const fake = S.scanText('README.md', 'Also ' + FIRST + ' did a thing', a); assert.equal(fake.length, 1, 'another README line with the name fails');
+  for (const f of ['docs/plan/README.md', 'docs/plan/plan.json', 'docs/plan/DECISIONS.md', 'docs/plan/plan.html']) {
+    const e = a.find((x) => x.path === f); assert.ok(e, f); assert.match(e.reason, /public plan of this kit names the private app it was extracted from/);
+  }
+  assert.equal(a.some((e) => /\*/.test(e.path) && /docs\/plan/.test(e.path)), false, 'no wildcard over docs/plan');
+  assert.equal(S.scanText('docs/plan/new.md', APP, a).length, 1);
+});
+test('Stack and domain words: company, test-database and stack choices are banned in guides and root docs; domain words in guides only', () => {
+  for (const f of ['guides/x/SKILL.md', 'README.md', 'a/b.md']) for (const w of [COMPANY, DB]) assert.ok(S.scanText(f, 'we use ' + w, []).length, f + ' ' + w);
+  for (const w of [STACK, STACK.toLowerCase() + ' branch', 'Ha' + 'iku', 'R' + '2', 'Fast' + 'ify', 'Driz' + 'zle']) {
+    assert.ok(S.scanText('guides/x/SKILL.md', 'uses ' + w + ' here', []).length, 'guides: ' + w);
+    assert.ok(S.scanText('README.md', 'uses ' + w + ' here', []).length, 'README: ' + w);
+  }
+  for (const w of [STACK, 'Ha' + 'iku', 'R' + '2']) assert.deepEqual(S.scanText('docs/x.md', 'uses ' + w + ' here', []).filter((f) => f.pattern !== 'stack-as-law'), [], 'elsewhere it is an ordinary word: ' + w);
+  for (const w of [DOMAIN, DOMAIN + 's', 'co' + 'ok', 'ch' + 'ef', 'ingre' + 'dient']) {
+    assert.ok(S.scanText('guides/x/SKILL.md', 'a ' + w + ' app', []).length, 'guides: ' + w);
+    assert.deepEqual(S.scanText('docs/x.md', 'a ' + w + ' app', []), [], 'not in docs: ' + w);
+  }
+  assert.deepEqual(S.scanText('guides/x/SKILL.md', 'a Postgres example, a precooked meal? no', []), [], 'ordinary words stay fine');
+});
+test('An allowlist entry (path + pattern + reason) silences only that pattern in that path; a reason is required', () => {
+  const d = tmp();
+  put(d, 'README.md', 'by ' + FIRST + '\nbut also ' + APP + '\n');
+  put(d, 'x/hooks/ok.js', 'say ' + HEB + '\n');
+  put(d, 'other/ok.js', 'say ' + HEB + '\n');
+  const allow = [{ path: 'README.md', pattern: 'owner-name', anyLine: true, reason: 'credit' }, { path: '**/hooks/ok.js', pattern: 'hebrew', anyLine: true, reason: 'approval words' }];
+  const r = S.scanRepo(d, { allow });
+  assert.deepEqual(r.findings.map((f) => f.file + ':' + f.line + ' ' + f.pattern).sort(), ['other/ok.js:1 hebrew', 'README.md:2 private-app-name'].sort());
+  assert.deepEqual(r.unusedAllow, []);
+  const stale = S.scanRepo(d, { allow: allow.concat([{ path: 'gone.md', pattern: '*', anyLine: true, reason: 'was needed once' }]) });
+  assert.equal(stale.unusedAllow.length, 1, 'an entry that matches nothing is reported');
+  assert.throws(() => S.scanRepo(d, { allow: [{ path: 'README.md', pattern: 'owner-name', anyLine: true }] }), /reason/);
+  assert.throws(() => S.scanRepo(d, { allow: [{ path: 'README.md', pattern: 'no-such-pattern', anyLine: true, reason: 'x' }] }), /no-such-pattern/);
+});
+test('The allowlist file is small, every entry has a reason and is still needed, and no entry covers a whole folder of guides', () => {
+  const file = path.join(ROOT, 'scripts', 'facts-allow.json'); const a = JSON.parse(fs.readFileSync(file, 'utf8')).allow;
+  assert.ok(a.length <= 30, 'allowlist has ' + a.length + ' entries');
+  for (const e of a) { assert.ok(e.reason && e.reason.length > 10, JSON.stringify(e)); assert.doesNotMatch(e.path, /^guides\//, 'guides carry no private fact: ' + e.path); }
+  assert.deepEqual(S.scanRepo(ROOT).unusedAllow, []);
+});
+test('Protected: the scanner and its allowlist are kit files while a flow is open', () => {
+  const m = /const KIT_SOURCE = (\/.*\/);/.exec(fs.readFileSync(path.join(ROOT, 'workflow', 'hooks', 'flow-guard.js'), 'utf8')); assert.ok(m); const re = eval(m[1]);
+  assert.ok(re.test('scripts/facts-scan.js')); assert.ok(re.test('scripts/facts-allow.json')); assert.equal(re.test('scripts/other.js'), false);
+});
+test('The scan lists files the way git does (tracked and new, not ignored), and a plain folder is walked', () => {
+  const d = tmp(); cp.spawnSync('git', ['init', '-q'], { cwd: d });
+  put(d, '.gitignore', 'ignored/\n'); put(d, 'ignored/x.md', APP + '\n'); put(d, 'new.md', APP + '\n');
+  assert.deepEqual(S.scanRepo(d).findings.map((f) => f.file), ['new.md']);
+});

@@ -32,6 +32,8 @@ Research has no code step: no red test, no build, no verify. Its plan lists the 
 
 **Home repo** (the `[flow]` message starts with `Project: <name>`): projects live in `projects/<name>/`, each with its own flow and `.flow/`. STATE and PAGE in that message already point at the named project; use them as printed. To work on another project: `STATE use <name>` (`use home` for the kit itself); `STATE projects` lists them and their open flows. Never touch another project's files to get around a block.
 
+**Guides.** `.claude/skills/` also holds the how-to guides (testing, git, styling, research ...). At plan time and again at build time, read the ones that match the task. A `research` task uses only guides tagged `any task`; `code only` guides are for feature, bug and refactor.
+
 Move to the next phase only with `STATE next`. It refuses when the phase did not leave what it must; read the reason and do that. The real state is in `~/.claude/flow-state/`; `.flow/state.json` is only a copy to read.
 
 ## Phases

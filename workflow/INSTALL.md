@@ -10,6 +10,8 @@ Needs: Node 18 or newer, Claude Code. No internet, no npm install.
 
 What it does: copies the hooks to `<repo>/.claude/hooks/`, the skill (with the reused Matt Pocock skills) to `<repo>/.claude/skills/flow/`, creates `<repo>/agentio.config.json` if missing, and adds 3 hooks to `<repo>/.claude/settings.json`. The repo's other settings and hooks stay. The first original is saved once as `settings.json.before-agentio`. A broken `settings.json` stops the install before anything is copied. Approval state stays outside the repo (`~/.claude/flow-state/`, one small file per repo).
 
+It also installs the guides from `guides/` as skills in `<repo>/.claude/skills/<guide>/`, with the project's `agentio.config.json` values filled in (a home keeps the `{{config.…}}` tokens and adds one header line). Details: `guides/README.md`.
+
 Running it again updates in place and keeps `agentio.config.json` and `LESSONS.md`. Rules the retro wrote into other skill files are overwritten: copy those lines (listed in each task's RETRO.md) into `workflow/skills/flow/` first.
 
 If you had the old install in `~/.claude`, its 3 hooks are removed from `~/.claude/settings.json` (nothing else), so nothing fires twice. Old files there stay; delete them if you like.

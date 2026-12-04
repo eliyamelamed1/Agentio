@@ -1,0 +1,71 @@
+{
+  "_help": "Files allowed to hold a private-fact pattern. Each entry names the path, the pattern, the exact line it covers (line = the text, lineRe = a regex; anyLine: true only for a whole file) and a reason. Keep it short: a guide never goes here. An entry that matches nothing fails the scan.",
+  "allow": [
+    {
+      "path": "README.md",
+      "pattern": "owner-name",
+      "line": "MIT © 2026 Eliya Melamed",
+      "reason": "The credit line of the license."
+    },
+    {
+      "path": "README.md",
+      "pattern": "owner-name",
+      "lineRe": "^git clone https://github\\.com/eliyamelamed1/Agentio",
+      "reason": "The clone URL of this repo (it lives under the owner's account)."
+    },
+    {
+      "path": "**/hooks/flow-turn.js",
+      "pattern": "hebrew",
+      "lineRe": "אוקי",
+      "reason": "The plain-ok recognizer also accepts the Hebrew words for ok, a feature for Hebrew-speaking users."
+    },
+    {
+      "path": "workflow/hooks/test/turn.test.js",
+      "pattern": "hebrew",
+      "lineRe": "אוקי",
+      "reason": "Tests the Hebrew approval word flow-turn.js accepts."
+    },
+    {
+      "path": "workflow/hooks/test/turn.test.js",
+      "pattern": "hebrew",
+      "lineRe": "'yes', 'כן'",
+      "reason": "Tests the Hebrew word for yes that flow-turn.js accepts."
+    },
+    {
+      "path": "workflow/hooks/test/home-turn.test.js",
+      "pattern": "hebrew",
+      "lineRe": "אוקי",
+      "reason": "Tests the Hebrew approval word flow-turn.js accepts in a home."
+    },
+    {
+      "path": "workflow/INSTALL.md",
+      "pattern": "hebrew",
+      "lineRe": "אוקי",
+      "reason": "Lists the Hebrew approval words flow-turn.js accepts."
+    },
+    {
+      "path": "docs/plan/README.md",
+      "pattern": "*",
+      "anyLine": true,
+      "reason": "the public plan of this kit names the private app it was extracted from — owner decision pending"
+    },
+    {
+      "path": "docs/plan/plan.json",
+      "pattern": "*",
+      "anyLine": true,
+      "reason": "the public plan of this kit names the private app it was extracted from — owner decision pending"
+    },
+    {
+      "path": "docs/plan/DECISIONS.md",
+      "pattern": "*",
+      "anyLine": true,
+      "reason": "the public plan of this kit names the private app it was extracted from — owner decision pending"
+    },
+    {
+      "path": "docs/plan/plan.html",
+      "pattern": "*",
+      "anyLine": true,
+      "reason": "the public plan of this kit names the private app it was extracted from — owner decision pending"
+    }
+  ]
+}
