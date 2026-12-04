@@ -1,0 +1,86 @@
+'use strict';
+// Start to end: install into an empty home, then run a toy bug task through every gate.
+// The hooks are called the way Claude Code calls them (JSON on stdin); Claude Code itself is not part of this test.
+const test = require('node:test'); const assert = require('node:assert');
+const fs = require('fs'); const os = require('os'); const path = require('path'); const cp = require('child_process');
+const PACK = path.resolve(__dirname, '..', '..');
+
+test('install, then a toy bug task passes every gate and produces the explain and lesson page', () => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'flowhome-')).replace(/\\/g, '/');
+  const env = Object.assign({}, process.env, { HOME: home, USERPROFILE: home }); delete env.FLOW_HOOK; delete env.CLAUDE_PROJECT_DIR;
+  fs.mkdirSync(home + '/.claude'); fs.writeFileSync(home + '/.claude/settings.json', JSON.stringify({ model: 'x', hooks: { Stop: [{ hooks: [{ type: 'command', command: 'echo mine' }] }] } }));
+  const inst = () => cp.spawnSync(process.execPath, [path.join(PACK, 'install.js')], { encoding: 'utf8', env });
+  assert.equal(inst().status, 0); assert.equal(inst().status, 0); // twice: no duplicates
+  const s = JSON.parse(fs.readFileSync(home + '/.claude/settings.json', 'utf8'));
+  assert.equal(s.model, 'x'); assert.equal(s.hooks.Stop.length, 2); assert.equal(s.hooks.PreToolUse.length, 1); assert.equal(s.hooks.UserPromptSubmit.length, 1);
+  const H = home + '/.claude/hooks'; const SK = home + '/.claude/skills/flow';
+  for (const f of [H + '/flow-turn.js', H + '/flow-lib.js', SK + '/SKILL.md', SK + '/build-page.js', SK + '/page-template.html', SK + '/vendor/mattpocock/LICENSE', SK + '/vendor/mattpocock/tdd/SKILL.md']) assert.ok(fs.existsSync(f), f);
+
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'flowproj-')).replace(/\\/g, '/');
+  fs.mkdirSync(dir + '/src/_tests', { recursive: true });
+  fs.writeFileSync(dir + '/package.json', JSON.stringify({ name: 'toy', scripts: { test: 'node --test src/_tests/sum.test.js' } }));
+  fs.writeFileSync(dir + '/src/sum.js', 'module.exports = (a, b) => a - b;\n');
+  cp.spawnSync('git init -q && git add -A && git -c user.email=a@b -c user.name=t commit -qm init', { cwd: dir, shell: true });
+  const penv = Object.assign({}, env, { CLAUDE_PROJECT_DIR: dir });
+  const hook = (name, input) => { const r = cp.spawnSync(process.execPath, [H + '/' + name], { input: JSON.stringify(Object.assign({ cwd: dir }, input)), encoding: 'utf8', env: penv }); return { code: r.status, out: r.stdout, err: r.stderr }; };
+  const cli = (...a) => { const r = cp.spawnSync(process.execPath, [H + '/flow-state.js', ...a], { cwd: dir, encoding: 'utf8', env: penv }); return { code: r.status, out: r.stdout, err: r.stderr }; };
+  const say = (prompt) => hook('flow-turn.js', { hook_event_name: 'UserPromptSubmit', prompt });
+  const edit = (file) => hook('flow-guard.js', { tool_name: 'Edit', tool_input: { file_path: dir + '/' + file } });
+  const stop = () => hook('flow-proof.js', { hook_event_name: 'Stop' });
+  const st = () => JSON.parse(fs.readFileSync(dir + '/.flow/state.json', 'utf8'));
+
+  assert.match(say('sum(2, 3) returns -1, fix it').out, /start the flow by yourself/);
+  assert.equal(cli('start', 'bug', 'sum returns a - b').code, 0);
+  assert.match(say('go').out, /1\. Reproduce \(Current\)/);
+  assert.equal(edit('src/sum.js').code, 2);                                   // no fix before the cause and a test
+  fs.writeFileSync(dir + '/.flow/tasks.json', JSON.stringify([{ id: 'T1', title: 'sum adds', files: ['src/sum.js'], tests: ['src/_tests/sum.test.js'] }]));
+  assert.equal(cli('next').code, 0);                                          // → tests
+  assert.equal(edit('src/sum.js').code, 2);
+  assert.equal(edit('src/_tests/sum.test.js').code, 0);
+  fs.writeFileSync(dir + '/src/_tests/sum.test.js', "require('node:test')('adds', () => require('node:assert').equal(require('../sum.js')(2, 3), 5));\n");
+  { const r = cli('red'); assert.equal(r.code, 0, r.err + r.out); }
+  assert.equal(edit('src/_tests/sum.test.js').code, 2);                       // locked
+  assert.equal(cli('next').code, 0);                                          // → build
+  assert.equal(stop().code, 2);                                               // cannot say done on red
+  assert.equal(edit('src/sum.js').code, 0);
+  fs.writeFileSync(dir + '/src/sum.js', 'module.exports = (a, b) => a + b;\n');
+  assert.equal(stop().code, 0);                                               // green
+  assert.match(fs.readFileSync(dir + '/.flow/VERIFY.md', 'utf8'), /RESULT: GREEN/);
+  assert.equal(cli('next').code, 0);                                          // → verify
+  assert.equal(cli('next').code, 0, 'verified by the stop hook on the same files'); // → review
+  assert.match(cli('next').err, /REVIEW\.md/);
+  fs.writeFileSync(dir + '/.flow/REVIEW.md', 'RESULT: PASS\n## Fixed\n## Skipped\n- name of the test — reason: style only\n');
+  assert.equal(cli('next').code, 0);                                          // → retro
+  fs.writeFileSync(dir + '/.flow/RETRO.md', '- Reproduce with a failing test before touching the code.\n');
+  assert.equal(cli('next').code, 0);                                          // → explain
+  assert.match(say('status?').out, /NEED YOU: check the explain page/);
+  fs.copyFileSync(path.join(PACK, 'skills/flow/test/fixtures/explain.json'), dir + '/.flow/explain.json');
+  const page = cp.spawnSync(process.execPath, [SK + '/build-page.js', 'explain'], { cwd: dir, encoding: 'utf8', env: penv });
+  assert.equal(page.status, 0, page.stderr);
+  const html = fs.readFileSync(dir + '/.flow/explain.html', 'utf8'); assert.match(html, /LESSON/); assert.match(html, /quiz/);
+  assert.match(cli('next').err, /waits for the user/);
+  assert.equal(st().active, true);
+  say('/flow ok');
+  assert.equal(st().active, false); assert.equal(st().approvals.explain, true);
+  assert.equal(edit('src/anything.js').code, 0);                              // hooks are quiet again
+
+  assert.equal(cp.spawnSync(process.execPath, [path.join(PACK, 'install.js'), '--remove'], { encoding: 'utf8', env }).status, 0);
+  const s2 = JSON.parse(fs.readFileSync(home + '/.claude/settings.json', 'utf8'));
+  assert.deepEqual(s2.hooks, { Stop: [{ hooks: [{ type: 'command', command: 'echo mine' }] }] });
+});
+
+test('install keeps other hooks, even in a shared group, and refuses a broken settings.json before copying', () => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'flowhome-')).replace(/\\/g, '/');
+  const env = Object.assign({}, process.env, { HOME: home, USERPROFILE: home });
+  const inst = (...a) => cp.spawnSync(process.execPath, [path.join(PACK, 'install.js'), ...a], { encoding: 'utf8', env });
+  fs.mkdirSync(home + '/.claude');
+  const mine = { hooks: [{ type: 'command', command: 'node workflow-guard.js' }, { type: 'command', command: 'node mine.js' }] };
+  fs.writeFileSync(home + '/.claude/settings.json', '﻿' + JSON.stringify({ hooks: { PreToolUse: [mine] } }));
+  assert.equal(inst().status, 0); assert.equal(inst('--remove').status, 0);
+  assert.deepEqual(JSON.parse(fs.readFileSync(home + '/.claude/settings.json', 'utf8')).hooks.PreToolUse, [mine]);
+  for (const bad of ['null', '{"hooks":{"Stop":{}}}', '{oops']) {
+    const h2 = fs.mkdtempSync(path.join(os.tmpdir(), 'flowhome-')); fs.mkdirSync(h2 + '/.claude'); fs.writeFileSync(h2 + '/.claude/settings.json', bad);
+    const r = cp.spawnSync(process.execPath, [path.join(PACK, 'install.js')], { encoding: 'utf8', env: Object.assign({}, env, { HOME: h2, USERPROFILE: h2 }) });
+    assert.equal(r.status, 1, bad); assert.equal(fs.existsSync(h2 + '/.claude/hooks'), false, 'nothing copied for ' + bad);
+  }
+});

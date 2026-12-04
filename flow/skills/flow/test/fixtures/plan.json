@@ -1,0 +1,182 @@
+{
+ "title": "Lock an account after failed logins",
+ "spec": {
+  "title": "Login: lock an account for 15 minutes after 5 failed tries",
+  "why": "Anyone can try passwords on an account without limit. A script can guess a weak password in minutes, and nothing in the logs shows it.",
+  "today": [
+   "Wrong password → \"try again\"",
+   "No count, no limit, no log line"
+  ],
+  "todayEnd": "Unlimited guessing",
+  "todayPic": [
+   {
+    "t": "try 1"
+   },
+   "→",
+   {
+    "t": "try 2"
+   },
+   "→",
+   {
+    "t": "… try 10,000"
+   }
+  ],
+  "how": "Count failed tries per account in the database. After 5 within 15 minutes, refuse logins to that account until the 15 minutes pass, and log it.",
+  "after": [
+   "5 wrong passwords in 15 min → locked",
+   "Locked → \"try again in N minutes\", even with the right password"
+  ],
+  "afterEnd": "Guessing stops after 5 tries",
+  "afterPic": [
+   {
+    "t": "try 1–5"
+   },
+   "→",
+   {
+    "t": "locked 15 min",
+    "warn": true
+   },
+   "→",
+   {
+    "t": "log line"
+   }
+  ],
+  "proof": [
+   "Unit tests: count, window, unlock, right password while locked",
+   "Integration test on the real database: two logins at the same moment",
+   "Typecheck and lint green"
+  ],
+  "check": "Staging: wrong password 5 times → the 6th try says \"try again in 15 minutes\"",
+  "watch": [
+   "An attacker can lock a real user out on purpose. Accepted for now; a reset link is in LATER.md.",
+   "Counting is per account, not per address: a script trying many accounts is not stopped."
+  ],
+  "tail": "Not in this task: per-address limits, a captcha, an email to the user.",
+  "delivers": [
+   "failed-try count",
+   "lock rule",
+   "locked message and log"
+  ]
+ },
+ "tasks": [
+  {
+   "id": "T1",
+   "map": "Count tries",
+   "size": "S",
+   "needs": [],
+   "title": "Store failed tries per account",
+   "why": "Nothing records a failed login, so nothing can limit it.",
+   "today": [
+    "A failed login leaves no trace"
+   ],
+   "todayEnd": "No data to limit on",
+   "how": "Add failed_count and first_failed_at to the users table, with a migration. Reset both on a successful login.",
+   "after": [
+    "Each failure adds 1",
+    "A success resets the count"
+   ],
+   "afterEnd": "The count is always right",
+   "test": [
+    "Reset on success",
+    "an account has 3 failures and logs in correctly",
+    "reset the count to 0"
+   ],
+   "check": "",
+   "watch": [
+    "A migration on a big users table: it only adds two columns with defaults, no rewrite."
+   ],
+   "files": [
+    "src/db/migrations/0042_login_tries.sql",
+    "src/auth/loginTries.ts",
+    "src/auth/_tests/loginTries.test.ts"
+   ],
+   "covers": [
+    "failed-try count"
+   ]
+  },
+  {
+   "id": "T2",
+   "map": "Lock rule",
+   "size": "M",
+   "needs": [
+    "T1"
+   ],
+   "title": "Refuse logins for 15 minutes after 5 failures",
+   "why": "Counting alone stops nothing. The login must refuse while the account is locked, even with the right password.",
+   "today": [
+    "Every login is checked against the password only"
+   ],
+   "todayEnd": "The count changes nothing",
+   "how": "Before checking the password, read the count. 5 or more within 15 minutes: refuse with the minutes left. Two logins at the same moment must not both slip past.",
+   "after": [
+    "Locked → refused with the minutes left",
+    "After 15 minutes → normal again"
+   ],
+   "afterEnd": "The limit holds, also under load",
+   "test": [
+    "Same moment",
+    "two wrong logins arrive at the same moment on the 5th try",
+    "count both and lock"
+   ],
+   "proof": [
+    "Integration test on the real database for the race"
+   ],
+   "check": "",
+   "watch": [
+    "The race is real only on the real database; the in-memory test cannot show it."
+   ],
+   "files": [
+    "src/auth/login.ts",
+    "src/auth/loginTries.ts",
+    "src/auth/_tests/login.lock.test.ts",
+    "src/auth/_tests/login.race.int.test.ts"
+   ],
+   "covers": [
+    "lock rule"
+   ]
+  },
+  {
+   "id": "T3",
+   "map": "Message + log",
+   "size": "S",
+   "needs": [
+    "T2"
+   ],
+   "title": "Tell the user, and log the lock",
+   "why": "A locked user sees \"wrong password\" and keeps trying. And today nobody can see that an account is under attack.",
+   "today": [
+    "Same error for wrong and locked"
+   ],
+   "todayEnd": "Confusing, and invisible to us",
+   "how": "Return a distinct \"locked\" error with the minutes left, show it on the login page, and write one log line per lock.",
+   "after": [
+    "Page: \"try again in 12 minutes\"",
+    "Log: account id, time, tries"
+   ],
+   "afterEnd": "Clear to the user, visible to us",
+   "afterPic": [
+    {
+     "t": "Try again in 12 minutes",
+     "warn": true
+    }
+   ],
+   "test": [
+    "Locked message",
+    "the server answers locked with 12 minutes left",
+    "show \"try again in 12 minutes\""
+   ],
+   "check": "Staging: lock an account → the page shows the minutes left",
+   "watch": [
+    "The message says the account exists. Accepted: the login page already says so for a wrong password."
+   ],
+   "files": [
+    "src/auth/login.ts",
+    "src/web/LoginPage.tsx",
+    "src/web/_tests/LoginPage.test.tsx"
+   ],
+   "covers": [
+    "locked message and log"
+   ]
+  }
+ ]
+}

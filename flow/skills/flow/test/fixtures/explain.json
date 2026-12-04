@@ -1,0 +1,58 @@
+{
+ "title": "Lock an account after failed logins",
+ "summary": {
+  "title": "Done: 5 failed logins lock the account for 15 minutes",
+  "meta": "1 min · 3 tasks, 1 review round",
+  "why": "Anyone could try passwords on an account without limit, and nothing in the logs showed it.",
+  "today": ["Wrong password → \"try again\"", "No count, no limit"], "todayEnd": "Unlimited guessing",
+  "how": "A failed login now adds to a count on the account. At 5 within 15 minutes the login refuses, even with the right password, and writes a log line.",
+  "howPic": [{"t": "login"}, "→", {"t": "locked?"}, "→", {"t": "yes: refuse + minutes", "warn": true}, {"t": "no: check password"}],
+  "after": ["5 failures in 15 min → locked", "The page shows the minutes left"], "afterEnd": "Guessing stops after 5 tries",
+  "proof": ["Unit: 14 pass · Page: 4 pass", "Real database: the same-moment test passes 50 of 50 runs", "Typecheck and lint: green"],
+  "check": "Staging: wrong password 5 times → the 6th try says \"try again in 15 minutes\"",
+  "watch": ["Someone can lock a real user out on purpose. A reset link is in LATER.md.", "Not run: the full end-to-end suite."]
+ },
+ "changes": [
+  {"id": "C1", "map": "Read the lock", "from": "from task T2", "where": "login.ts · login", "title": "The lock is checked before the password",
+   "why": "If the password were checked first, a locked account would still log in with the right one.",
+   "today": ["Password checked first", "No lock exists"], "todayEnd": "Nothing to check",
+   "how": "One query reads the count and the window start, and locks the row so two logins at once cannot both pass.",
+   "code": "const tries = await loginTries.read(tx, userId); // SELECT … FOR UPDATE\nif (tries.isLocked(now)) return locked(tries.minutesLeft(now));",
+   "after": ["Locked → refused before the password is read"], "afterEnd": "The right password does not bypass it",
+   "proof": ["Same-moment test on the real database: 50 of 50"], "check": "",
+   "watch": ["Rejected: an in-memory counter. It resets on every deploy and is not shared between servers."],
+   "files": ["src/auth/login.ts", "src/auth/loginTries.ts"]},
+  {"id": "C2", "map": "Count", "from": "from task T1", "where": "loginTries.ts · recordFailure", "title": "A failure adds one; the window restarts after 15 minutes",
+   "why": "Old failures must not count forever, or a user locks after five typos in a year.",
+   "today": ["No count"], "todayEnd": "Nothing to limit",
+   "how": "If the first failure is older than 15 minutes, the count starts again at 1. A success sets it to 0.",
+   "after": ["Count within the window", "Success resets"], "afterEnd": "Only recent failures count",
+   "proof": ["Unit tests: window edge at 14:59 and 15:00"], "check": "",
+   "watch": [], "files": ["src/auth/loginTries.ts", "src/db/migrations/0042_login_tries.sql"]},
+  {"id": "C3", "map": "Tell + log", "from": "from task T3", "where": "LoginPage.tsx", "title": "A distinct message and one log line per lock",
+   "why": "A locked user who sees \"wrong password\" keeps trying and stays locked.",
+   "today": ["Same error for wrong and locked"], "todayEnd": "Confusing",
+   "how": "The server returns code LOCKED with the minutes left; the page shows them; the server logs account, time and count.",
+   "after": ["\"Try again in N minutes\"", "One log line per lock"], "afterEnd": "Clear, and visible to us",
+   "afterPic": [{"t": "Try again in 12 minutes", "warn": true}],
+   "proof": ["4 page tests"], "check": "Optional. Lock an account on staging and read the log line",
+   "watch": ["The log has the account id, never the password typed."],
+   "files": ["src/web/LoginPage.tsx", "src/auth/login.ts"]}
+ ],
+ "review": {
+  "fixed": [
+   {"finding": "Two logins at the same moment could both pass the 5th try", "fix": "Row lock in the same transaction (C1); race test added"},
+   {"finding": "The window edge counted 15:00 as inside", "fix": "Strictly less than 15 minutes; test at the edge"}
+  ],
+  "left": [{"finding": "An attacker can lock a real user out", "why": "Needs a reset link by email; in LATER.md"}]
+ },
+ "lesson": {
+  "title": "check limits before the secret",
+  "card": "A limit must be checked before the thing it protects. If the password is checked first, the limit only slows down wrong guesses and never stops the right one.",
+  "quiz": [
+   {"q": "The account is locked and the user types the right password. What happens?", "options": ["They log in", "Refused, with the minutes left", "The lock resets"], "answer": 1, "why": "The lock is read before the password (C1)."},
+   {"q": "Why a row lock and not a plain read?", "options": ["Speed", "Two logins at the same moment could both pass the 5th try", "The migration needs it"], "answer": 1, "why": "The review found that race; the real-database test shows it."},
+   {"q": "A user failed 4 times last month and once today. Locked?", "options": ["Yes", "No"], "answer": 1, "why": "Only failures within 15 minutes count (C2)."}
+  ]
+ }
+}
