@@ -68,3 +68,10 @@ test('the page escapes quotes in everything it writes', () => {
   const SAFE = ['qi', 'oi', 'id', 'S.st', 'b.dataset.q', 'b.dataset.a', 'b.dataset.qz', 'b.dataset.o']; // numbers, or ids already limited to [A-Za-z0-9_-]
   assert.deepEqual(raw.filter((x) => !SAFE.includes(x)), []);
 });
+test('coverage: a promised part with no task fails the build and is named', () => {
+  let d = fx('plan'); d.spec.delivers.push('admin unlock'); assert.match(B.validate('plan', d).join('|'), /promises "admin unlock" but no task covers it/);
+  d = fx('plan'); d.tasks[1].covers = ['rate limit per address']; const p = B.validate('plan', d).join('|');
+  assert.match(p, /promises "lock rule" but no task covers it/); assert.match(p, /T2: covers "rate limit per address", which the spec does not promise/);
+  d = fx('plan'); delete d.tasks[0].covers; assert.match(B.validate('plan', d).join('|'), /T1: covers is missing/);
+  d = fx('plan'); delete d.spec.delivers; assert.match(B.validate('plan', d).join('|'), /delivers is missing/);
+});

@@ -68,6 +68,18 @@ function validate(kind, d) {
     });
   } else if (kind === 'plan') {
     if (!d.spec) problems.push('spec is missing'); else checkItem(Object.assign({ id: 'spec', map: 'Full spec' }, d.spec), 'spec', problems, {});
+    // Coverage: everything the spec promises must be built by a task, and every task must build something promised.
+    const delivers = d.spec && d.spec.delivers;
+    if (!Array.isArray(delivers) || !delivers.length || !delivers.every(str)) problems.push('spec: delivers is missing: list every thing this plan promises to deliver (each part, page, tool), one short name each');
+    else if (Array.isArray(d.tasks)) {
+      const covered = new Set(d.tasks.flatMap((t) => (t && Array.isArray(t.covers) ? t.covers : [])));
+      for (const x of delivers) if (!covered.has(x)) problems.push('spec promises "' + x + '" but no task covers it: add it to a task\'s "covers", or add a task');
+      d.tasks.forEach((t, i) => {
+        const c = t && t.covers;
+        if (!Array.isArray(c) || !c.length) problems.push(((t && t.id) || 'task ' + (i + 1)) + ': covers is missing: name which promised thing this task builds');
+        else for (const x of c) if (!delivers.includes(x)) problems.push(((t && t.id) || 'task ' + (i + 1)) + ': covers "' + x + '", which the spec does not promise (out of scope, or missing from delivers)');
+      });
+    }
     if (!Array.isArray(d.tasks) || !d.tasks.length) problems.push('tasks is missing');
     else {
       if (d.tasks.length > LIM.tasks) problems.push('tasks: ' + d.tasks.length + ' tasks, limit ' + LIM.tasks + '. Split the work into two plans.');

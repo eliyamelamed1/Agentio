@@ -4,7 +4,7 @@ Reviewers are fresh agents: they did not see the work being made, so they do not
 
 ## Plan critic (plan phase, one agent)
 
-> Read-only. Read `.flow/plan.json`, `.flow/tasks.json`, `.flow/DECISIONS.md` and the code the plan touches. You are the reader who must approve this plan in 2 minutes. Report at most 8 problems, worst first: a wrong fact about the code, a missing task or file, a task that cannot be checked alone, a test that does not prove its task, a risk not listed, anything out of scope, any line a reader would not understand. For each: where, what is wrong, the fix in under 20 words. No praise.
+> Read-only. Read `.flow/plan.json`, `.flow/tasks.json`, `.flow/DECISIONS.md` and the code the plan touches. You are the reader who must approve this plan in 2 minutes. **First, coverage, from the user's own words, not from the plan:** list everything the user asked for (read DECISIONS.md and the task line), then list everything the spec's summary, picture and `delivers` promise. For each one, name the task that builds it. Report every one with no task, and every promise missing from `delivers`. Do this before anything else; a renamed or merged task hides a missing part. Then report at most 8 more problems, worst first: a wrong fact about the code, a missing task or file, a task that cannot be checked alone, a test that does not prove its task, a risk not listed, anything out of scope, any line a reader would not understand. For each: where, what is wrong, the fix in under 20 words. No praise.
 
 ## Code review (review phase)
 

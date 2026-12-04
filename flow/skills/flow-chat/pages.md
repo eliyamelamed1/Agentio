@@ -29,7 +29,7 @@ Limits: title 100 characters, map 24, why 260, how 240, step 90, end 80, proof 1
 
 ## plan.json
 
-`{ "title", "spec": item, "tasks": [item, ...] }`: up to 9 tasks, in build order, each small enough to finish and check alone. Every task lists `files`. The spec's `proof` says how the whole thing will be verified, and its `check` is the hand check the user will do at the end. `tail` on the spec: what is not in this task.
+`{ "title", "spec": item, "tasks": [item, ...] }`. The spec has `delivers`: every thing the plan promises (each part, page, tool), one short name each. Every task has `covers`: which of those it builds. The build fails when a promised thing has no task, or a task covers something not promised. Up to 9 tasks, in build order, each small enough to finish and check alone. Every task lists `files`. The spec's `proof` says how the whole thing will be verified, and its `check` is the hand check the user will do at the end. `tail` on the spec: what is not in this task.
 
 `.flow/tasks.json` is the same task list for the hooks: `[{ "id", "title", "files": [globs], "tests": [globs] }]`. The guard hook allows edits only to these files.
 
