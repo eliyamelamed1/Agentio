@@ -54,5 +54,6 @@ For Claude app conversations (no hooks there): zip `flow/skills/flow-chat` and a
 ## Credits
 
 Method skills (grilling, spec, tickets, TDD, code review, retro) from [mattpocock/skills](https://github.com/mattpocock/skills), MIT.
+Reply style from [ayghri/i-have-adhd](https://github.com/ayghri/i-have-adhd), MIT.
 
 MIT © 2026 Eliya Melamed

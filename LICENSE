@@ -22,3 +22,5 @@ SOFTWARE.
 
 The folder flow/vendor/mattpocock/ holds skills from github.com/mattpocock/skills,
 under their own MIT license (flow/vendor/mattpocock/LICENSE).
+The folder flow/vendor/ayghri/ holds the skill from github.com/ayghri/i-have-adhd,
+under its own MIT license (flow/vendor/ayghri/LICENSE).

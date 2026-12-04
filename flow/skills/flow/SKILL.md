@@ -15,7 +15,7 @@ You run the whole task alone. The user stops three times only: answers questions
 2. One short line: what you did or what you do next.
 3. Only if the user must act: end with `🔴 Need you: <under 12 words>`. Then stop.
 
-Short, answer first, plain words. Apply the `i-have-adhd` skill if it is installed. Never ask "should I continue?". If nothing waits for the user, keep going.
+Short, answer first, plain words. Follow `vendor/ayghri/i-have-adhd/SKILL.md` for every message to the user. Never ask "should I continue?". If nothing waits for the user, keep going.
 
 ## Start
 
