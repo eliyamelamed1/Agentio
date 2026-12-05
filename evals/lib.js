@@ -28,14 +28,16 @@ function frontmatter(text) {
 function rubric(text) { return Array.from(String(text || '').matchAll(/^- \[([a-z0-9-]+)\] \((\d+)\) (.+)$/gm), (m) => ({ id: m[1], weight: Number(m[2]), text: m[3].trim() })); }
 
 // ---- cases ----
-/** The folders cases come from: the kit's own (evals/cases), then a project's, named by its agentio.config.json "evals.casesDirs". */
+/** The folders cases come from: the kit's own (evals/cases), then a project's, named by its agentio.config.json "evals.casesDirs".
+ *  A home (its config says "home": true) adds each of its projects' own casesDirs too, each relative to that project (decision 0017). */
 function caseRoots(project) {
   const roots = [{ root: KIT, dir: path.join(EVALS, 'cases'), source: 'kit' }];
   const p = project ? path.resolve(project) : null;
+  const cfgOf = (d) => { try { return JSON.parse(read(path.join(d, 'agentio.config.json')) || '{}') || {}; } catch (e) { return {}; } };
+  const add = (d, cfg, source) => { const dirs = cfg.evals && Array.isArray(cfg.evals.casesDirs) ? cfg.evals.casesDirs : []; for (const x of dirs) if (typeof x === 'string' && x.trim()) roots.push({ root: d, dir: path.resolve(d, x), source }); };
   if (p) {
-    let cfg = {}; try { cfg = JSON.parse(read(path.join(p, 'agentio.config.json')) || '{}') || {}; } catch (e) { cfg = {}; }
-    const dirs = cfg.evals && Array.isArray(cfg.evals.casesDirs) ? cfg.evals.casesDirs : [];
-    for (const d of dirs) if (typeof d === 'string' && d.trim()) roots.push({ root: p, dir: path.resolve(p, d), source: 'project' });
+    const cfg = cfgOf(p); add(p, cfg, 'project');
+    if (cfg.home === true) for (const n of require(path.join(KIT, 'workflow', 'hooks', 'agentio-packs.js')).projectNames(p).names) add(path.join(p, 'projects', n), cfgOf(path.join(p, 'projects', n)), 'project ' + n);
   }
   return roots;
 }

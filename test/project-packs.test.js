@@ -51,7 +51,7 @@ test('--home installs each project pack as prefixed copies, merges its hooks, ke
   assert.ok(fs.existsSync(c + 'skills/testing/SKILL.md'), 'the kit guide itself stays');
   assert.match(read(c + 'agents/a-rev.md'), /^---\nname: a-rev\ndescription: "\[a\] Reviews a\."\ntools: Read\n---\nBody\n$/);
   assert.match(read(c + 'agents/b-rev.md'), /name: b-rev\ndescription: "\[b\] Reviews b, folded\."\n---/);
-  const m = json(c + 'agentio-packs.json'); assert.deepEqual(m.projects.a, { skills: ['a-testing', 'a-x'], agents: ['a-rev'], hooks: 1 }); assert.ok(m.hashes['skills/a-x/ref/notes.md']);
+  const m = json(c + 'agentio-packs.json'); assert.deepEqual(m.projects.a, { skills: ['a-testing', 'a-x'], agents: ['a-rev'], addenda: { 'a-testing': 'testing' }, hooks: 1 }); assert.ok(m.hashes['skills/a-x/ref/notes.md']);
   const s = json(c + 'settings.local.json');
   assert.deepEqual(s.permissions, { allow: ['Bash(ls)'] }); assert.deepEqual(s.hooks.PreToolUse[0], USER_HOOK, 'the user entry first and untouched');
   const t = tagged(s); assert.equal(t.length, 2);
@@ -158,4 +158,33 @@ test('rewrite: a description past the limit keeps no prefix; an addendum always 
   assert.equal(JSON.parse(/description: (.*)/.exec(g.text)[1]).length, P.DESC_MAX);
   assert.equal(P.rewrite('# no frontmatter\n', 'a', 'a-x', null).text, '---\nname: a-x\n---\n# no frontmatter\n');
   assert.equal(P.rewrite('---\r\nname: x\r\ndescription: y\r\n---\r\nb', 'a', 'a-x', null).text, '---\r\nname: a-x\r\ndescription: "[a] y"\r\n---\r\nb');
+});
+
+test('a project agent named like a kit role is an addendum beside it: <project>-<role>, "additions to <role>; read the kit role first"', () => {
+  const w = world(); put(w.dir + '/projects/a/.claude/agents/codebase-owner.md', '---\nname: codebase-owner\ndescription: Also checks our migrations.\n---\nExtra.\n');
+  assert.equal(w.run('--home', w.dir).status, 0); const kitRole = read(w.dir + '/.claude/agents/codebase-owner.md');
+  assert.match(kitRole, /^---\nname: codebase-owner\n/); assert.ok(!kitRole.includes('migrations'), 'the kit role is not shadowed');
+  assert.ok(json(w.dir + '/.claude/agentio-installed.json').agents.includes('codebase-owner'));
+  assert.match(read(w.dir + '/.claude/agents/a-codebase-owner.md'), /^---\nname: a-codebase-owner\ndescription: "\[a\] a additions to codebase-owner; read the kit role first\. Also checks our migrations\."\n---\nExtra\.\n$/);
+  assert.equal(json(w.dir + '/.claude/agentio-packs.json').projects.a.addenda['a-codebase-owner'], 'codebase-owner');
+  assert.equal(require(path.join(ROOT, 'workflow', 'hooks', 'agentio-packs.js')).addendumRole(w.dir + '/projects/a', 'a-codebase-owner'), 'codebase-owner');
+});
+
+test('project config: each project\'s "vendor" list is installed too (union with the home\'s); a bad one stops the install', () => {
+  const w = world(); put(w.dir + '/projects/a/agentio.config.json', JSON.stringify({ vendor: ['wayfinder'] }));
+  let r = w.run('--home', w.dir); assert.equal(r.status, 0, r.stderr);
+  assert.ok(fs.existsSync(w.dir + '/.claude/skills/wayfinder/SKILL.md')); assert.ok(json(w.dir + '/.claude/agentio-installed.json').vendor.includes('wayfinder'));
+  assert.equal(w.run('--home', '--check', w.dir).status, 0);
+  fs.writeFileSync(w.dir + '/projects/a/agentio.config.json', JSON.stringify({ vendor: 'wayfinder' }));
+  r = w.run('--home', w.dir); assert.equal(r.status, 1); assert.match(r.stderr, /projects\/a\/agentio\.config\.json: "vendor" must be a list/);
+  fs.writeFileSync(w.dir + '/projects/a/agentio.config.json', '{}'); assert.equal(w.run('--home', w.dir).status, 0);
+  assert.equal(fs.existsSync(w.dir + '/.claude/skills/wayfinder'), false, 'dropped from every list: removed');
+});
+
+test('project config: evals casesDirs of each project count when evals run with --project <home>', () => {
+  const w = world(); assert.equal(w.run('--home', w.dir).status, 0);
+  put(w.dir + '/projects/a/agentio.config.json', JSON.stringify({ evals: { casesDirs: ['evals-cases'] } }));
+  const E = require(path.join(ROOT, 'evals', 'lib.js')); const roots = E.caseRoots(w.dir);
+  assert.deepEqual(roots.slice(1).map((x) => [x.source, x.dir.replace(/\\/g, '/')]), [['project a', w.dir + '/projects/a/evals-cases']]);
+  assert.equal(E.caseRoots(w.dir + '/projects/a')[1].source, 'project', 'a project on its own: as before');
 });

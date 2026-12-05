@@ -122,14 +122,20 @@ function agentOutputs(repo, home) {
 }
 /** The skills the project opted into with "vendor": [...] in its agentio.config.json, as files: { '<name>/<file>': Buffer }. A bad list stops
  *  the install before anything is written. A name that is a guide or a skill of the kit is refused (two skills in one folder). */
-function vendorOutputs(repo) {
-  const cfg = readConfig(repo); const list = cfg ? cfg.c.vendor : undefined;
+function vendorOutputs(repo, home) {
+  const cfg = readConfig(repo); let list = cfg ? cfg.c.vendor : undefined;
   const bad = V.validateOptIn(list); if (bad) die(bad + '. Nothing was changed.');
+  // A home installs the union of its own list and each project's (projects/<name>/agentio.config.json "vendor", decision 0017).
+  if (home) for (const p of require(path.join(KIT, 'hooks', 'agentio-packs.js')).projectNames(repo).names) {
+    const pc = readConfig(path.join(repo, 'projects', p)); const pl = pc ? pc.c.vendor : undefined;
+    const pb = V.validateOptIn(pl); if (pb) die('projects/' + p + '/agentio.config.json: ' + pb + '. Nothing was changed.');
+    if (pl && pl.length) list = Array.from(new Set((list || []).concat(pl)));
+  }
   const taken = G.listGuides().map((g) => g.name).concat(G.reservedNames());
   for (const n of list || []) if (taken.includes(n)) die('"vendor" names `' + n + '`, which is the name of a guide or a skill of the kit. Nothing was changed.');
   return V.optInOutputs(list);
 }
-const managedOutputs = (repo, home) => ({ guides: guideOutputs(repo, home), agents: agentOutputs(repo, home), vendor: vendorOutputs(repo) });
+const managedOutputs = (repo, home) => ({ guides: guideOutputs(repo, home), agents: agentOutputs(repo, home), vendor: vendorOutputs(repo, home) });
 /** Items THIS installer owns by name under .claude/: a guide is a folder in skills/, a role is one file in agents/. Recorded in the
  *  manifest, written only when it changes. The user's own skills and agents are never touched. */
 const MANIFEST = 'agentio-installed.json';

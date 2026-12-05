@@ -13,8 +13,7 @@ const U = require('./agentio-user-hooks');
 const fwd = (p) => String(p).replace(/\\/g, '/');
 const NAME = /^[a-z0-9]+(-[a-z0-9]+)*$/; // a skill or agent name Claude Code accepts, and so a usable prefix
 const DESC_MAX = 1024; // Claude Code's limit for a skill's description; a longer one is not prefixed
-const MANIFEST = 'agentio-packs.json';
-const TAG = (p) => ' # agentio-pack:' + p;
+const MANIFEST = 'agentio-packs.json'; const TAG = (p) => ' # agentio-pack:' + p;
 const TAGGED = /# agentio-pack:([a-z0-9-]+)\s*$/;
 const KIT_SKILLS = ['flow', 'flow-chat', 'factory', 'weekly-check', 'evals']; // installed by the kit under these names
 const SKIP_DIRS = new Set(['.git', 'node_modules']);
@@ -27,8 +26,7 @@ function files(dir, rel, acc) {
     if (SKIP_DIRS.has(e.name)) continue; const r = rel ? rel + '/' + e.name : e.name; const p = path.join(dir, r);
     let st; try { st = fs.statSync(p); } catch (err) { continue; }
     if (st.isDirectory()) files(dir, r, acc); else acc.push(r);
-  }
-  return acc;
+  } return acc;
 }
 
 /** The project folders that may carry a pack: projects/<name>/ with a name usable as a prefix. Others: one note each. */
@@ -39,8 +37,7 @@ function projectNames(home) {
     if (!dir || /^home$/i.test(e.name) || e.name.startsWith('.')) continue;
     if (!NAME.test(e.name)) { if (hasPack(home, e.name)) notes.push('projects/' + e.name + ': not installed as a pack (a pack prefix is lower-case letters, digits and single hyphens). Rename the folder to install it.'); continue; }
     out.push(e.name);
-  }
-  return { names: out, notes };
+  } return { names: out, notes };
 }
 const hasPack = (home, p) => list(path.join(home, 'projects', p, '.claude', 'skills')).length + list(path.join(home, 'projects', p, '.claude', 'agents')).length > 0 || fs.existsSync(path.join(home, 'projects', p, '.claude', 'settings.json'));
 
@@ -53,12 +50,12 @@ function descLines(lines) {
     else if (v.startsWith('"')) { try { v = JSON.parse(v); } catch (e) { v = v.replace(/^"|"$/g, ''); } }
     else if (v.startsWith("'")) v = v.replace(/^'|'$/g, '').replace(/''/g, "'");
     return { value: v, start: i, end };
-  }
-  return null;
+  } return null;
 }
-/** The text with `name:` set to the prefixed name and the description prefixed "[<project>] ". An addendum (a project skill named like
- *  a kit guide) always says "Read with <guide> when working in projects/<project>." Returns { text, note }. */
-function rewrite(text, p, target, guide) {
+/** The text with `name:` set to the prefixed name and the description prefixed "[<project>] ". An addendum always says what it adds to:
+ *  a project skill named like a kit guide "Read with <guide> when working in projects/<project>.", a project agent named like a kit role
+ *  "<project> additions to <role>; read the kit role first." Returns { text, note }. */
+function rewrite(text, p, target, guide, role) {
   const m = /^---\r?\n([\s\S]*?)\r?\n---(\r?\n|$)/.exec(text);
   const nl = /\r\n/.test(text) ? '\r\n' : '\n';
   const lines = m ? m[1].split(/\r?\n/) : []; const body = m ? text.slice(m[0].length) : text; let note = null;
@@ -66,8 +63,8 @@ function rewrite(text, p, target, guide) {
   if (ni >= 0) lines[ni] = 'name: ' + target; else lines.unshift('name: ' + target);
   const d = descLines(lines); const orig = d ? d.value : '';
   let desc = null;
-  if (guide) {
-    const head = '[' + p + '] Read with ' + guide + ' when working in projects/' + p + '.';
+  if (guide || role) {
+    const head = '[' + p + '] ' + (guide ? 'Read with ' + guide + ' when working in projects/' + p + '.' : p + ' additions to ' + role + '; read the kit role first.');
     desc = orig ? head + ' ' + orig : head;
     if (desc.length > DESC_MAX) { desc = desc.slice(0, DESC_MAX - 1) + '…'; note = target + ': description cut to ' + DESC_MAX + ' characters'; }
   } else if (d) {
@@ -130,7 +127,7 @@ function plan(home) {
     owner[kind + target] = p; return true;
   };
   for (const p of names) {
-    const base = path.join(home, 'projects', p, '.claude'); const mine = { skills: [], agents: [], hooks: 0 };
+    const base = path.join(home, 'projects', p, '.claude'); const mine = { skills: [], agents: [], addenda: {}, hooks: 0 };
     for (const e of list(path.join(base, 'skills'))) {
       const dir = path.join(base, 'skills', e.name); if (!fs.existsSync(path.join(dir, 'SKILL.md')) || !NAME.test(e.name)) continue;
       const target = p + '-' + e.name; if (!take('skills', target, p, '.claude/skills/' + e.name)) continue;
@@ -140,14 +137,15 @@ function plan(home) {
         if (f === 'SKILL.md') { const r = rewrite(data.toString('utf8'), p, target, guide); if (r.note) notes.push('projects/' + p + ': ' + r.note + '.'); data = Buffer.from(r.text, 'utf8'); }
         files_['skills/' + target + '/' + f] = data;
       }
-      mine.skills.push(target);
+      mine.skills.push(target); if (guide) mine.addenda[target] = e.name;
     }
     for (const e of list(path.join(base, 'agents'))) {
       const n = e.name.replace(/\.md$/, ''); if (!e.name.endsWith('.md') || !NAME.test(n)) continue;
       let isFile = false; try { isFile = fs.statSync(path.join(base, 'agents', e.name)).isFile(); } catch (err) { /* broken link */ }
       const target = p + '-' + n; if (!isFile || !take('agents', target, p, '.claude/agents/' + e.name)) continue;
-      const r = rewrite(fs.readFileSync(path.join(base, 'agents', e.name), 'utf8'), p, target, null); if (r.note) notes.push('projects/' + p + ': ' + r.note + '.');
-      files_['agents/' + target + '.md'] = Buffer.from(r.text, 'utf8'); mine.agents.push(target);
+      const role = kit.agents.includes(n) ? n : null; // an addendum of a kit role: installed beside it, never instead of it
+      const r = rewrite(fs.readFileSync(path.join(base, 'agents', e.name), 'utf8'), p, target, null, role); if (r.note) notes.push('projects/' + p + ': ' + r.note + '.');
+      files_['agents/' + target + '.md'] = Buffer.from(r.text, 'utf8'); mine.agents.push(target); if (role) mine.addenda[target] = role;
     }
     const h = projectHooks(home, p, notes);
     for (const [ev, groups] of Object.entries(h)) { (hooks[ev] = hooks[ev] || []).push(...groups); mine.hooks += groups.reduce((n, g) => n + g.hooks.length, 0); }
@@ -281,7 +279,14 @@ function remove(home, settings) {
   return lines;
 }
 
-module.exports = { MANIFEST, DESC_MAX, TAGGED, plan, install, check, remove, descLines, validate, hookCommand, rewrite, NAME, readManifest, stripOurs, excludeStart: EXCLUDE_START };
+/** The kit role a pack agent adds to ("addenda" in the home's pack manifest), or null: guards/independence.js reads a signer
+ *  `<project>-<role>` as that kit role. dir: the home or a project folder in it. */
+function addendumRole(dir, name) {
+  const d = path.resolve(dir); const homes = [d].concat(path.basename(path.dirname(d)) === 'projects' ? [path.dirname(path.dirname(d))] : []);
+  for (const h of homes) { const mf = readManifest(h); for (const x of Object.values(mf.projects)) if (x && x.addenda && typeof x.addenda[name] === 'string' && (x.agents || []).includes(name)) return x.addenda[name]; }
+  return null;
+}
+module.exports = { addendumRole, projectNames, MANIFEST, DESC_MAX, TAGGED, plan, install, check, remove, descLines, validate, hookCommand, rewrite, NAME, readManifest, stripOurs, excludeStart: EXCLUDE_START };
 
 if (require.main === module) {
   const a = process.argv.slice(2);
