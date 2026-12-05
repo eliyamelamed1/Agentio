@@ -42,12 +42,14 @@ test('--changed with git: the files since a base, committed or not, and new untr
   const r = M.pick(d, {}); assert.equal(r.full, true, 'b.js is covered by nothing'); assert.match(r.why.join('\n'), /a\.js → 1 test file \(reached by import\)/);
 });
 
-test('The modes: --quick leaves out the installed-kit layer and evals Level 1; nothing is marked serial without a reason', () => {
+test('The modes: --quick leaves out the installed-kit layer and evals Level 1; only the timing files run serially, with the reason', () => {
   const all = RT.allFiles().map((f) => path.relative(ROOT, f).replace(/\\/g, '/'));
   const out = all.filter((f) => RT.QUICK_OUT.some((re) => re.test(f)));
   assert.deepEqual(out.sort(), ['test/evals/gate.test.js', 'test/evals/level1.test.js'].concat(all.filter((f) => f.startsWith('test/installed/'))).sort());
   assert.ok(all.includes('test/run-tests.test.js') && all.includes('workflow/hooks/test/state.test.js'));
-  assert.deepEqual(RT.SERIAL, []);
+  // Serial only for time budgets: the timing files and their installed-tree run, after the pool (run-tests.js says why).
+  assert.deepEqual(RT.SERIAL, ['test/guards/launch.test.js', 'workflow/hooks/test/seal.test.js', 'test/installed/suites-timing.test.js']);
+  assert.match(fs.readFileSync(path.join(ROOT, 'run-tests.js'), 'utf8'), /run one at a time AFTER the parallel pool/);
   const src = fs.readFileSync(path.join(ROOT, 'run-tests.js'), 'utf8');
   assert.match(src, /Math\.min\(4, cpus\)/, 'at most 4 workers');
 });

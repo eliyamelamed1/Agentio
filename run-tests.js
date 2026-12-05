@@ -13,8 +13,12 @@
 const fs = require('fs'); const os = require('os'); const path = require('path'); const cp = require('child_process');
 const ROOT = __dirname;
 const SKIP = new Set(['node_modules', '.git', 'fixtures', 'vendor']);
-// Files that cannot share the machine with others. Empty: every file makes its own temp HOME, lock dir and ports.
-const SERIAL = [];
+// Files that cannot share the machine with others. Every file makes its own temp HOME, lock dir and ports, so the only reason is time:
+// TIMING holds the tests that check a product time budget (launch: ms per hook event; seal: the per-prompt check on 2,000 files).
+// The budgets are claims about the product, so they are never raised; instead those files (and their installed-tree run,
+// test/installed/suites-timing.test.js) run one at a time AFTER the parallel pool, on an otherwise idle machine.
+const TIMING = ['test/guards/launch.test.js', 'workflow/hooks/test/seal.test.js'];
+const SERIAL = TIMING.concat(['test/installed/suites-timing.test.js']);
 const QUICK_OUT = [/^test\/installed\//, /^test\/evals\/(level1|gate)\.test\.js$/]; // the installed-kit e2e layer, evals Level 1 mechanics
 const TIMES = path.join(os.tmpdir(), 'agentio-test-times.json');
 const rel = (f) => path.relative(ROOT, f).replace(/\\/g, '/');
@@ -30,7 +34,7 @@ function find(dir, acc) {
 const allFiles = () => ['test', 'workflow'].reduce((acc, d) => find(path.join(ROOT, d), acc), []).sort();
 const EVALS = { name: 'evals Level 1 (evals/check.js --compare)', args: [path.join(ROOT, 'evals', 'check.js'), '--compare', '--no-record'] };
 const GUIDE = { name: 'guide page (scripts/guide.js --check)', args: [path.join(ROOT, 'scripts', 'guide.js'), '--check'] };
-module.exports = { allFiles, QUICK_OUT, SERIAL };
+module.exports = { allFiles, QUICK_OUT, SERIAL, TIMING };
 if (require.main !== module) return;
 
 const argv = process.argv.slice(2);

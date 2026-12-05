@@ -106,9 +106,9 @@ test('Installed kit: every installed .js file loads in a child process (no missi
 });
 
 // The whole hook and guard suites against the installed tree: test/installed/suites-*.test.js (three files, so they run in parallel).
-test('Installed kit: the three suite files together still require more than 200 tests (each asserts more than its floor)', () => {
+test('Installed kit: the four suite files together still require more than 200 tests (each asserts more than its floor)', () => {
   const files = fs.readdirSync(path.join(K.ROOT, 'test', 'installed')).filter((f) => /^suites-.*\.test\.js$/.test(f)).sort();
-  assert.deepEqual(files, ['suites-guards.test.js', 'suites-hooks-a.test.js', 'suites-hooks-b.test.js']);
+  assert.deepEqual(files, ['suites-guards.test.js', 'suites-hooks-a.test.js', 'suites-hooks-b.test.js', 'suites-timing.test.js']);
   for (const f of files) assert.match(fs.readFileSync(path.join(K.ROOT, 'test', 'installed', f), 'utf8'), /const MIN = K\.FLOORS\['[\w-]+'\];[\s\S]*assert\.ok\(r\.tests > MIN/, f + ' asserts its floor');
   assert.ok(Object.values(K.FLOORS).reduce((n, x) => n + x + 1, 0) > 200, 'sum of the floors: ' + JSON.stringify(K.FLOORS));
 });

@@ -123,8 +123,10 @@ function suites(list) {
   return { tests: n('tests'), fail: n('fail'), failures: r.stdout.split('\n').filter((l) => /^\s*not ok|error:|expected|actual/.test(l)).slice(0, 40).join('\n') };
 }
 /** The test files of one suite folder, sorted; half: 0 or 1 for the first or second half, else all. */
-const suiteFiles = (dir, half) => { const all = fs.readdirSync(path.join(ROOT, dir)).filter((f) => f.endsWith('.test.js')).sort().map((f) => dir + '/' + f); const m = Math.ceil(all.length / 2); return half === 0 ? all.slice(0, m) : half === 1 ? all.slice(m) : all; };
-/** The installed-tree suites run in three files (suites-*.test.js); each asserts more tests than its floor. The old single test asked for
+// The timing files run in their own suite file (suites-timing), which run-tests.js runs after the parallel pool.
+const TIMING = require(path.join(ROOT, 'run-tests.js')).TIMING;
+const suiteFiles = (dir, half) => { if (dir === 'timing') return TIMING.slice(); const all = fs.readdirSync(path.join(ROOT, dir)).filter((f) => f.endsWith('.test.js')).sort().map((f) => dir + '/' + f).filter((f) => !TIMING.includes(f)); const m = Math.ceil(all.length / 2); return half === 0 ? all.slice(0, m) : half === 1 ? all.slice(m) : all; };
+/** The installed-tree suites run in four files (suites-*.test.js); each asserts more tests than its floor. The old single test asked for
  *  more than 200 in all: kit.test.js asserts that the floors keep that. */
-const FLOORS = { 'hooks-a': 70, 'hooks-b': 70, guards: 60 };
+const FLOORS = { 'hooks-a': 70, 'hooks-b': 60, guards: 50, timing: 25 };
 module.exports = { FLOORS, ROOT, HOME, treeKey, suites, suiteFiles, tmp, toy, git, install, event, say, pre, bash, stop, write, cli, state, hashOf, sig, files, cleanEnv, TRANSCRIPT, TASKS, planReady, explainPage, fs, path, cp };

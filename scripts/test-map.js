@@ -40,7 +40,7 @@ function walk(root, rel, acc) {
 function edges(root, file, text, all) {
   const out = new Set(); const dir = path.posix.dirname(file);   const readsDirs0 = /readdirSync\(/.test(text); const tryPath = (p, bases, dirOk) => { const readsDirs = readsDirs0 && dirOk;
     for (const b of bases) {
-      for (const ext of ['', '.js', '/index.js']) { const r = path.posix.normalize(path.posix.join(b, p + ext)); if (all.has(r) && r !== file) { out.add(r); return; } }
+      for (const ext of ['', '.js', '/index.js']) { const r = path.posix.normalize(path.posix.join(b, p + ext)); if (all.has(r) && r !== file) { if (!isTest(r)) out.add(r); return; } } // a test file is never a module: naming one (run-tests.js) is no dependency
       // A folder the code reads whole (guards/rules): every .js file directly in it.
       const d = path.posix.normalize(path.posix.join(b, p)); if (!readsDirs || /\.js$/.test(p) || d === '.' || !all.dirs.has(d)) continue;
       for (const f of all.byDir[d] || []) if (/\.js$/.test(f) && !/\.test\.js$/.test(f)) out.add(f); return;
