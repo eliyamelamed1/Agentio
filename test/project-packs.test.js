@@ -5,10 +5,12 @@
 const test = require('node:test'); const assert = require('node:assert');
 const fs = require('fs'); const os = require('os'); const path = require('path'); const cp = require('child_process');
 const ROOT = path.resolve(__dirname, '..');
+// The shell Claude Code runs a hook command with: sh here, Git Bash on Windows (it has no /bin/sh).
+const SH = process.platform === 'win32' ? 'bash' : '/bin/sh';
 const P = require(path.join(ROOT, 'workflow', 'hooks', 'agentio-packs.js'));
 const made = []; // every temp folder (they hold installed kit copies): removed when the file is done
 const tmp = (p) => { const d = fs.mkdtempSync(path.join(os.tmpdir(), p)).replace(/\\/g, '/'); made.push(d); return d; };
-test.after(() => { for (const d of made) fs.rmSync(d, { recursive: true, force: true }); });
+test.after(() => { for (const d of made) ((d) => { try { fs.rmSync(d, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); } catch (e) { process.stderr.write('# temp folder left (' + e.code + ', still in use on Windows): ' + d + '\n'); } })(d); });
 const read = (f) => fs.readFileSync(f, 'utf8'); const json = (f) => JSON.parse(read(f));
 const put = (f, t) => { fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, t); };
 function snapshot(dir, rel, acc) {
@@ -237,10 +239,12 @@ test('scope: the installed command runs the project hook in scope (its cwd, CLAU
   const w = world(); assert.equal(w.run('--home', w.dir).status, 0);
   const cmd = tagged(json(w.dir + '/.claude/settings.local.json')).find((h) => h.ev === 'PreToolUse').command;
   const env = Object.assign({}, w.env, { CLAUDE_PROJECT_DIR: w.dir });
-  const fire = (file) => cp.spawnSync('/bin/sh', ['-c', cmd], { input: JSON.stringify({ hook_event_name: 'PreToolUse', tool_name: 'Edit', tool_input: { file_path: file }, cwd: w.dir }), encoding: 'utf8', env });
+  const fire = (file) => cp.spawnSync(SH, ['-c', cmd], { input: JSON.stringify({ hook_event_name: 'PreToolUse', tool_name: 'Edit', tool_input: { file_path: file }, cwd: w.dir }), encoding: 'utf8', env });
   let r = fire(w.dir + '/projects/a/src/x.js');
-  assert.equal(r.status, 2, r.stderr); assert.equal(r.stderr, 'rule-a Edit ' + fs.realpathSync(w.dir) + '/projects/a ' + w.dir + '/projects/a');
+  assert.equal(r.status, 2, r.stderr); // The hook's cwd as the OS spells it (Windows: backslashes, maybe another case or long/short names): compared as the real path.
+  const [, cwd, dir] = /^rule-a Edit (.*) (.*)$/.exec(r.stderr) || []; const same = (x, y) => (process.platform === 'win32' ? x.toLowerCase() === y.toLowerCase() : x === y);
+  assert.ok(cwd && same(fs.realpathSync(cwd).replace(/\\/g, '/'), fs.realpathSync(w.dir + '/projects/a').replace(/\\/g, '/')), r.stderr); assert.equal(dir, w.dir + '/projects/a', 'CLAUDE_PROJECT_DIR is the project');
   r = fire(w.dir + '/projects/b/x.js'); assert.equal(r.status, 0); assert.equal(r.stderr + r.stdout, '');
   r = fire(w.dir + '/src/x.js'); assert.equal(r.status, 0); assert.equal(r.stderr + r.stdout, '');
-  r = cp.spawnSync('/bin/sh', ['-c', cmd], { input: 'not json', encoding: 'utf8', env }); assert.equal(r.status, 0, 'an unreadable payload is unsure: the hook runs, only a block would leave it'); assert.equal(r.stderr, '', 'its JSON.parse error (exit 1) is not a block');
+  r = cp.spawnSync(SH, ['-c', cmd], { input: 'not json', encoding: 'utf8', env }); assert.equal(r.status, 0, 'an unreadable payload is unsure: the hook runs, only a block would leave it'); assert.equal(r.stderr, '', 'its JSON.parse error (exit 1) is not a block');
 });

@@ -10,7 +10,7 @@ const L = require(path.join(ROOT, 'workflow', 'hooks', 'flow-lib.js'));
 const LAUNCH = process.env.AGENTIO_TEST_LAUNCH ? path.resolve(process.env.AGENTIO_TEST_LAUNCH) : path.join(ROOT, 'guards', 'launch.js');
 const HOOKS = process.env.AGENTIO_TEST_HOOKS ? path.resolve(process.env.AGENTIO_TEST_HOOKS) : path.join(ROOT, 'workflow', 'hooks');
 // Every temp folder tmp() makes (projects, repos, lock dirs), removed once the test file is done (a full disk fails every other run).
-const made = []; require('node:test').after(() => { for (const d of made) fs.rmSync(d, { recursive: true, force: true }); });
+const made = []; require('node:test').after(() => { for (const d of made) ((d) => { try { fs.rmSync(d, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); } catch (e) { process.stderr.write('# temp folder left (' + e.code + ', still in use on Windows): ' + d + '\n'); } })(d); });
 const tmp = (p) => { const d = fs.mkdtempSync(path.join(os.tmpdir(), p)).replace(/\\/g, '/'); made.push(d); return d; };
 process.env.AGENTIO_LOCK_DIR = tmp('guardslock-'); // the pre-push gate's heavy lock: one per test file, so files running at once never meet
 

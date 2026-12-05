@@ -22,7 +22,7 @@ function guard(dir, command, platform, tool) {
   return { code: r.status, err: r.stderr };
 }
 const made = []; // the project folders this file makes, removed at the end (a full disk fails other runs)
-test.after(() => { for (const d of made) fs.rmSync(d, { recursive: true, force: true }); });
+test.after(() => { for (const d of made) ((d) => { try { fs.rmSync(d, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); } catch (e) { process.stderr.write('# temp folder left (' + e.code + ', still in use on Windows): ' + d + '\n'); } })(d); });
 /** A project folder in lower case: the state file's name hashes the folder lower-cased on Windows, so a forced win32 run finds the flow. */
 function lowerProject() {
   const t = fs.mkdtempSync(path.join(os.tmpdir(), 'flowprobe-')).replace(/\\/g, '/'); const d = t.toLowerCase() + '-p';
