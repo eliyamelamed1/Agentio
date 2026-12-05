@@ -4,6 +4,8 @@ on:
   pull_request:
   push:
     branches: [main]
+  schedule:
+    - cron: '17 1 * * *'
   workflow_dispatch:
 
 permissions:
@@ -22,7 +24,9 @@ jobs:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, windows-latest]
-        node: [18, 22]
+        # Pull requests: Node 22 only (Windows Node 18 was the slowest job, ~40 min).
+        # Main, the nightly run and manual runs: Node 18 and 22, so the oldest supported Node is still checked every day.
+        node: ${{ fromJSON(github.event_name == 'pull_request' && '[22]' || '[18, 22]') }}
     defaults:
       run:
         shell: bash
