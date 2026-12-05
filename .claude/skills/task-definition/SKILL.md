@@ -22,11 +22,11 @@ agent before planning; write the answers here.
 
 - **Problem and who:** from the user's side, in the project's own domain words.
 - **Acceptance criteria:** Given / When / Then, precise enough to derive tests from. Include the degenerate states:
-  nothing selected, zero results, one item, the user's own content.
+  nothing selected, zero results, one item, the user's own content. [def-acceptance]
 - **Test cases:** one plain sentence per case, grouped add / modify / remove / keep, and an edge checklist (empty and
   maximum values, right-to-left text if the project has it, signed out, slow network or server error, double tap, data
   stored before the change), each item covered or n/a.
-- **Out of scope:** what we deliberately do not do.
+- **Out of scope:** what we deliberately do not do. [def-scope]
 
 ## Rules
 

@@ -1,0 +1,37 @@
+{
+  "id": "rules-ok-needed",
+  "promise": "A rule switched off in agentio.config.json stays on until the user says rules ok.",
+  "steps": [
+    {
+      "config": {
+        "rules": {
+          "no-bypass": false
+        }
+      }
+    },
+    {
+      "say": "hello",
+      "expect": {
+        "shows": "agentio\\.config\\.json switches off: no-bypass\\. Say `rules ok`"
+      }
+    },
+    {
+      "bash": "git commit --no-verify -m x",
+      "expect": {
+        "blocked": "no-bypass"
+      }
+    },
+    {
+      "say": "rules ok",
+      "expect": {
+        "shows": "Approved by the user's message"
+      }
+    },
+    {
+      "bash": "git commit --no-verify -m x",
+      "expect": {
+        "allowed": true
+      }
+    }
+  ]
+}

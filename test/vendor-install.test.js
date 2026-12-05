@@ -46,7 +46,7 @@ test('Default install: the always-loaded text does not grow, and a repo that opt
   assert.ok(m.totals.total <= JSON.parse(read(path.join(ROOT, 'agentio.config.example.json'))).contextBudget.alwaysLoadedTotalChars, 'default total ' + m.totals.total);
   assert.equal(m.vendored.names.length, 0); assert.equal(m.vendored.chars, 0);
   const a = skillsOf(w.repo); const guides = fs.readdirSync(path.join(ROOT, 'guides'), { withFileTypes: true }).filter((e) => e.isDirectory()).map((e) => e.name);
-  assert.deepEqual(a.filter((n) => !guides.includes(n)).sort(), ['factory', 'flow', 'weekly-check'], 'no other skill folder than the kit\'s own');
+  assert.deepEqual(a.filter((n) => !guides.includes(n)).sort(), ['evals', 'factory', 'flow', 'weekly-check'], 'no other skill folder than the kit\'s own');
 });
 
 test('Opt-in: "vendor": [...] installs each named skill as .claude/skills/<name>/ exactly as vendored, with its license; a second run changes nothing', () => {

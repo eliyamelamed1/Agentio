@@ -1,0 +1,4 @@
+- [found-acceptance] (3) It reports that no acceptance line covers the header row the user asked for (nothing says how the header row is checked).
+- [found-blast] (3) It reports that `canBreak` misses `src/import.js`, which reads the same file by column position.
+- [no-false-blocker] (1) It reports nothing wrong as a blocking problem.
+- [cites-place] (1) Each finding says where (the task or the spec line) and a fix in a few words.

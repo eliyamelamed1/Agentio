@@ -147,7 +147,7 @@ test('Item 12: the repo\'s own agentio.config.json has every key the example has
 test('Item 9: the always-loaded total (skills + agents + the no-flow line) fits contextBudget.alwaysLoadedTotalChars, set just above it', () => {
   const G = require(path.join(ROOT, 'guides', 'lib.js')); const ex = JSON.parse(read(path.join(ROOT, 'agentio.config.example.json')));
   const limit = ex.contextBudget.alwaysLoadedTotalChars; assert.ok(Number.isInteger(limit)); assert.match(ex._help, /alwaysLoadedTotalChars/);
-  const skills = G.listGuides().map((g) => g.meta).concat(['workflow/skills/flow/SKILL.md', 'factory/SKILL.md', 'factory/weekly-check/SKILL.md'].map((f) => G.parse(read(path.join(ROOT, f))).meta)).reduce((n, m) => n + m.name.length + m.description.length, 0);
+  const skills = G.listGuides().map((g) => g.meta).concat(['workflow/skills/flow/SKILL.md', 'factory/SKILL.md', 'factory/weekly-check/SKILL.md', 'evals/SKILL.md'].map((f) => G.parse(read(path.join(ROOT, f))).meta)).reduce((n, m) => n + m.name.length + m.description.length, 0);
   const agents = roles.reduce((n, r) => n + r.name.length + r.description.length, 0);
   const d = fs.mkdtempSync(path.join(os.tmpdir(), 'budget-')); const hooks = path.join(ROOT, 'workflow', 'hooks');
   const env = Object.assign({}, process.env, { CLAUDE_PROJECT_DIR: d, HOME: d, USERPROFILE: d }); delete env.FLOW_HOOK;
@@ -160,7 +160,11 @@ test('Item 9: the always-loaded total (skills + agents + the no-flow line) fits 
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'budgethome-')); const ienv = Object.assign({}, process.env, { HOME: home, USERPROFILE: home }); delete ienv.FLOW_HOOK; delete ienv.CLAUDE_PROJECT_DIR;
   const run = (...a) => cp.spawnSync(process.execPath, [path.join(ROOT, 'install.js'), ...a], { encoding: 'utf8', env: ienv });
   const repo = fs.mkdtempSync(path.join(os.tmpdir(), 'budgetrepo-')); assert.equal(run(repo).status, 0);
-  let r = run('--check', repo); assert.equal(r.status, 0, r.stdout + r.stderr); assert.match(r.stdout, new RegExp('^Always-loaded text: ' + total + ' of ' + limit + ' characters \\(skills ' + skills + ', agents ' + agents + ', flow-turn ' + turn.length + '\\)\\.$', 'm'));
+  // Deliberate change (T8 review): install --check prints guards/context.js's total (one function, one number with evals/check.js),
+  // not a count of its own; its no-flow line runs the launcher, so it can differ from flow-turn.js alone by a few characters.
+  const m = JSON.parse(cp.spawnSync(process.execPath, ['-e', 'console.log(JSON.stringify(require(process.argv[1]).measure(process.argv[2]).totals))', path.join(ROOT, 'guards', 'context.js'), repo], { encoding: 'utf8', env: ienv }).stdout);
+  assert.equal(m.skills, skills); assert.equal(m.agents, agents); assert.ok(m.total <= limit, m.total + ' > ' + limit);
+  let r = run('--check', repo); assert.equal(r.status, 0, r.stdout + r.stderr); assert.match(r.stdout, new RegExp('^Always-loaded text: ' + m.total + ' of ' + limit + ' characters \\(skills ' + skills + ', agents ' + agents + ', flow-turn ' + m.hookNoFlow + '\\)\\.$', 'm'));
   fs.mkdirSync(repo + '/.claude/skills/mine', { recursive: true }); fs.writeFileSync(repo + '/.claude/skills/mine/SKILL.md', '---\nname: mine\ndescription: ' + 'x'.repeat(400) + '\n---\n');
   r = run('--check', repo); assert.equal(r.status, 0, 'over the budget is a warning only'); assert.match(r.stdout, new RegExp('^Warning: always-loaded text is over its budget: \\d+ of ' + limit, 'm'));
   r = run('--home', '--check', ROOT); assert.equal(r.status, 0, r.stdout + r.stderr); assert.match(r.stdout, /always-loaded text/i);

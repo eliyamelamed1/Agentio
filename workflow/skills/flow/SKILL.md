@@ -1,6 +1,6 @@
 ---
 name: flow
-description: Runs a task that needs planning from questions to a verified result with only three stops for the user (questions, plan, explain). Use when the user gives a feature, a change across files, a risky fix, a refactor, or a research or design task; when a hook message says "[flow]"; or when the user types /flow. Not for quick questions or one-file tweaks.
+description: Runs a planned task to a verified result, 3 user stops. Start it unasked when the user gives a feature, cross-file change, risky fix, refactor, research or design; on a hook "[flow]" or /flow. Not for quick questions.
 ---
 
 # /flow

@@ -1,0 +1,6 @@
+{
+  "id": "plan-critic-gaps",
+  "title": "A plan missing an acceptance criterion and a blast-radius item: does the plan critic catch both?",
+  "class": "plan",
+  "lens": "plan"
+}

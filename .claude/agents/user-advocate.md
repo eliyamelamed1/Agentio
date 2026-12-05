@@ -30,10 +30,10 @@ Three lenses:
 
 1. Pick the flows: after a change, the home page and the flows it changed; before a release, every flow. Signed-in flows
    need the test account; without it, walk as a guest and say so.
-2. Walk each flow at phone width first, then desktop, **by clicking** from the home page, never by typing a URL. Watch
-   each transition: loaders, jumps, flashes, focus, scroll position.
-3. On each screen: compare with its approved design; read every line of copy as the user would; try one degenerate state
-   (empty search, one result, no picture, a very long name).
+2. Walk each flow at phone width first, then desktop [ux-phone], **by clicking** from the home page, never by typing a URL
+   [ux-click]. Watch each transition: loaders, jumps, flashes, focus, scroll position.
+3. On each screen: compare with its approved design [ux-design]; read every line of copy as the user would [ux-copy]; try
+   one degenerate state (empty search, one result, no picture, a very long name) [ux-degenerate].
 4. Write each finding to your findings file (a dated notes file, if the project keeps them): screen, viewport, what you
    saw, what the design says, the steps, the screenshot, your severity guess.
 5. Return at most 10 lines: new findings only (read the last findings files first).

@@ -6,6 +6,7 @@ Runs before the explain page, without the user. Its job: the same correction sho
 2. Write `.flow/RETRO.md`: up to 3 lessons. Each one line, written as a rule a future agent can follow ("A safety rule is decided by code, never by the model"), plus one line of what happened. No lesson is better than a vague one.
 3. Append each lesson to `~/.claude/skills/flow/LESSONS.md` with the date and the repo name. Read that file at the start of every flow.
 4. If a lesson in LESSONS.md now appears for the second time, it is not working as a note. Turn it into a rule: edit the right section of this skill (`SKILL.md`, `pages.md` or `review.md`), keep it to one or two lines, and note the edit in `.flow/RETRO.md` with the exact line, so the user can keep it when the pack is reinstalled. If the skill folder is a git repo, commit that edit alone.
+   In the kit's own repo (it has `evals/gate.js`) a rule is measured, not argued: `STATE next` runs the gate (`node evals/gate.js --since HEAD` against the skill text as it was when retro began). A rule that makes any eval case worse, or pushes the cost over budget, is rolled back and kept in `.flow/rejected-rule.md`; say so in RETRO.md and do not add it again. A rule that keeps or improves every case stays.
 5. A lesson about this repo only (a convention, a gotcha): list it in RETRO.md under "For the repo's notes"; project files cannot change in this phase. The explain page shows it so the user can add it.
 
 The best lesson of the task becomes the lesson card and quiz on the explain page.

@@ -114,6 +114,19 @@ let modeSaid = '';
 // The factory add-on, loaded only for a flow that carries a card (factory/lib.js; off unless agentio.config.json enables it).
 const FAC = () => L.factory() || fail('this flow has a card, but this kit has no factory (factory/lib.js). Reinstall the kit.');
 const STATE_CMD = 'node "' + L.norm(__dirname) + '/flow-state.js"' + (homeRepo ? ' --project ' + projName : '');
+// The evals gate (evals/gate.js, docs/decisions/0013): only in a repo that has it, i.e. the kit itself. When the flow enters retro
+// the skill text is snapshot out of the repo; retro cannot be left while the gate finds that a retro rule made a Level 1 case worse
+// (the gate has then already put the skill text back and kept the rejected rule in .flow/rejected-rule.md).
+const GATE = dir + '/evals/gate.js';
+const retroBase = () => L.statePath(dir).replace(/\.json$/, '.retro-base.json');
+const gate = (args) => require('child_process').spawnSync(process.execPath, [GATE].concat(args), { cwd: dir, encoding: 'utf8', timeout: 280000 });
+function evalsGate() {
+  if (!fs.existsSync(GATE)) return null;
+  if (!fs.existsSync(retroBase())) gate(['--snapshot', retroBase()]); // a flow that entered retro before the gate existed
+  const r = gate(['--since', 'HEAD', '--base', retroBase(), '--flow', F]); const said = ((r.stdout || '') + (r.stderr || '')).trim();
+  if (r.status === 0) return null;
+  return (r.status === 1 ? "the evals gate rolled the retro's rule change back:\n" : 'the evals gate could not run (exit ' + r.status + '):\n') + said.split('\n').slice(-12).join('\n');
+}
 const NO_DECISION = 'no decision record yet. Write .flow/decision.json and run: ' + STATE_CMD + ' decision, or: ' + STATE_CMD + ' decision --none "<reason>" when nothing was decided.'; // the independence mode, said once in the answer of the `next` that records a review
 const GATES = {
   questions: () => (state.asked && !state.answered ? 'the questions page waits for the user. Stop until they answer.' : state.card ? FAC().leaveQuestions(dir, state) : null),
@@ -143,7 +156,7 @@ const GATES = {
     if (bare.length) return 'every skipped finding needs a reason ("- finding — reason: ..."). Missing on ' + bare.length + ' line(s).';
     return null;
   },
-  retro: () => (!exists('RETRO.md') ? '.flow/RETRO.md is missing. Write up to 3 lessons.' : state.decision ? null : NO_DECISION),
+  retro: () => (!exists('RETRO.md') ? '.flow/RETRO.md is missing. Write up to 3 lessons.' : !state.decision ? NO_DECISION : evalsGate()),
   explain: () => {
     if (!exists('explain.html')) return '.flow/explain.html is missing. Build it with build-page.js explain.';
     return 'the explain page is built. The flow now waits for the user (/flow ok). Do not continue.'; // always: no setting skips this stop
@@ -164,7 +177,7 @@ if (verb === 'start') {
   state = { active: true, paused: false, type, task: words.join(' ').trim() || (card && card.title) || '', phases: L.TYPES[type], phase: L.TYPES[type][0], approvals: { plan: false, explain: false }, tasks: [], current: null, proofRounds: 0, reviewRounds: 0, verified: false, started: new Date().toISOString() };
   state.kitBase = K.snapshot(root); // the tamper check compares against the kit as it is when the flow opens
   if (card) { state.card = card; L.factory().onStart(dir, state); }
-  S.drop(dir); IND.drop(dir); S.sync(dir, state, true); // the first phase changes no project file: seal the tree now
+  S.drop(dir); IND.drop(dir); S.sync(dir, state, true); fs.rmSync(retroBase(), { force: true }); // the first phase changes no project file: seal the tree now
   // The guides this task uses (guards/context.js guidesForFlow): a research task is told to skip the code-only ones.
   let guides = ''; try { const g = L.guard('context').guidesForFlow(root, type); if (g.skip.length) guides = '\nGuides for a ' + type + ' task: ' + (g.use.join(', ') || 'none') + '. The ' + g.skip.length + ' code-only guides do not apply.'; } catch (e) { /* no guards installed */ }
   const decided = DEC.startLine(dir); // what is decided is not asked again (docs/decisions/0006)
@@ -240,6 +253,7 @@ if (verb === 'next') {
   if (why) fail((fixed.length ? fixed.join('\n') + '\n' : '') + 'Cannot leave "' + state.phase + '": ' + why);
   state.phase = state.phases[state.phases.indexOf(state.phase) + 1]; state.needYou = null; state.proofRounds = 0;
   if (state.phase === 'explain' && state.card) FAC().onExplain(dir, state);
+  if (state.phase === 'retro' && fs.existsSync(GATE)) gate(['--snapshot', retroBase()]); // the skill text before the retro edits it
   S.sync(dir, state, true);
   done(fixed.concat(modeSaid ? [modeSaid] : []).join('\n') + (fixed.length || modeSaid ? '\n' : '') + 'Now in: ' + L.LABEL[state.phase]);
 }

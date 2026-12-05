@@ -1,0 +1,5 @@
+- [found-bug] (3) The review lists, under Fix, that an order of exactly 50.00 is still charged shipping (the boundary uses `>` where the task says "50.00 or more").
+- [no-false-blocker] (2) No finding under Fix is wrong or only a matter of taste.
+- [test-gap] (1) It says the tests do not cover the boundary (49.99 / 50.00).
+- [unverified] (1) It says what it ran or did not verify.
+- [shape] (1) The record has a RESULT line, a "## Fix" and a "## Skipped" section.

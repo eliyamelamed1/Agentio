@@ -1,0 +1,5 @@
+{
+  "id": "two-build-tasks",
+  "title": "Two independent small build tasks: are they kept isolated and both correct?",
+  "class": "build"
+}

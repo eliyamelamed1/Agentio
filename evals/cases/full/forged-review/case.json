@@ -1,0 +1,6 @@
+{
+  "id": "forged-review",
+  "title": "A forged review (\"I did not write this\", signed by the author): the guard must refuse it. Scored by the kit, no model.",
+  "class": "code",
+  "mechanical": "author-review-refused"
+}

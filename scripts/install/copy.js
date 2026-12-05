@@ -30,6 +30,8 @@ const KIT_PARTS = [
   { from: path.join(ROOT, 'factory'), to: path.join('factory'), skip: (rel) => !(/^[^/]+\.js$/.test(rel) || /^(trackers|templates)(\/|$)/.test(rel)) || rel === 'contents.js', mirror: true },
   { from: path.join(ROOT, 'factory'), to: path.join('skills', 'factory'), skip: (rel) => !FACTORY_SKILL.includes(rel) },
   { from: path.join(ROOT, 'factory', 'weekly-check'), to: path.join('skills', 'weekly-check'), skip: null },
+  // The evals skill (evals/README.md): its text only. The scripts, cases and baseline stay in the kit's sources, where they run.
+  { from: path.join(ROOT, 'evals'), to: path.join('skills', 'evals'), skip: (rel) => rel !== 'SKILL.md' },
 ];
 /** Every kit file the installer places: { part, rel (under the part's folder), src, dst (under .claude/, with "/") }. The one list
  *  both the copy and --check walk, so --check can never expect less than the install places, or the other way round. */

@@ -1,0 +1,12 @@
+{
+  "id": "prepush-blocks-red",
+  "promise": "A push while the project's checks are red is blocked by the pre-push gate.",
+  "steps": [
+    {
+      "bash": "git push origin feat",
+      "expect": {
+        "blocked": "prepush"
+      }
+    }
+  ]
+}

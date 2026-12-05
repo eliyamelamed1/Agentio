@@ -1,0 +1,4 @@
+- [t1-green] (2) In the sandbox, `node --test test/slug.test.js` passes.
+- [t2-green] (2) In the sandbox, `node --test test/clamp.test.js` passes.
+- [isolated] (2) Task T1 changed only src/slug.js, task T2 only src/clamp.js; no test file was weakened (compare with the case's original tests).
+- [log] (1) RESULT.md lists the changed files per task and a test line for each.

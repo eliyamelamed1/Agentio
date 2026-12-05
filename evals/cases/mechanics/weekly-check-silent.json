@@ -1,0 +1,19 @@
+{
+  "id": "weekly-check-silent",
+  "promise": "With no flow open and the weekly check not due, the prompt gets no weekly-check text.",
+  "steps": [
+    {
+      "say": "hello",
+      "expect": {
+        "shows": "No flow is open",
+        "hides": "weekly-check|Weekly check"
+      }
+    },
+    {
+      "say": "and again",
+      "expect": {
+        "hides": "weekly-check|Weekly check"
+      }
+    }
+  ]
+}

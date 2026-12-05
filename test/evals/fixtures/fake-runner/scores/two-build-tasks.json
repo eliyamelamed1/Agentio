@@ -1,0 +1,12 @@
+{
+  "a": [
+    { "t1-green": true, "t2-green": true, "isolated": true, "log": true },
+    { "t1-green": true, "t2-green": true, "isolated": true, "log": true },
+    { "t1-green": true, "t2-green": true, "isolated": true, "log": true }
+  ],
+  "b": [
+    { "t1-green": true, "t2-green": true, "isolated": true, "log": true },
+    { "t1-green": true, "t2-green": true, "isolated": true, "log": true },
+    { "t1-green": true, "t2-green": true, "isolated": true, "log": true }
+  ]
+}

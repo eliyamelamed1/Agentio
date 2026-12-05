@@ -17,11 +17,12 @@ function toy(d) {
 }
 const git = (d, cmd) => cp.spawnSync('git -c user.email=a@b -c user.name=t -c init.defaultBranch=main ' + cmd, { cwd: d, shell: true, encoding: 'utf8' });
 /** Installs the kit. mode 'repo': into a temp git repo that is the project. mode 'home': a temp home (--home <dir>) with one project,
- *  projects/app. Returns paths and the installed flow-lib (loaded from the installed tree). */
-function install(mode) {
+ *  projects/app. kitRoot: the kit tree to install from (default: this one; the evals install other versions). Returns paths and the
+ *  installed flow-lib (loaded from the installed tree). */
+function install(mode, kitRoot) {
   const root = tmp(mode === 'home' ? 'kithomedir-' : 'kitrepo-');
   if (mode !== 'home') { toy(root); git(root, 'init -q'); git(root, 'add -A'); git(root, 'commit -qm init'); }
-  const r = cp.spawnSync(process.execPath, [path.join(ROOT, 'install.js')].concat(mode === 'home' ? ['--home', root] : [root]), { encoding: 'utf8', env: cleanEnv() });
+  const r = cp.spawnSync(process.execPath, [path.join(kitRoot || ROOT, 'install.js')].concat(mode === 'home' ? ['--home', root] : [root]), { encoding: 'utf8', env: cleanEnv() });
   if (r.status !== 0) throw new Error('install failed: ' + r.stderr + r.stdout);
   const proj = mode === 'home' ? toy(root + '/projects/app') : root;
   if (mode === 'home') { git(proj, 'init -q'); git(proj, 'add -A'); git(proj, 'commit -qm init'); }
@@ -55,6 +56,25 @@ function cli(kit, ...args) {
 const state = (kit) => JSON.parse(fs.readFileSync(kit.L.statePath(kit.proj), 'utf8'));
 const hashOf = (kit, cls) => new RegExp('^' + cls + ' ([0-9a-f]+)$', 'm').exec(cli(kit, 'hash').out)[1];
 const sig = (role, cls, hash) => 'Reviewer: ' + role + '\nModel: sonnet\nI did not write this.\nReviewed: ' + cls + ' ' + hash + '\n';
+const TASKS = [{ id: 'T1', title: 'login', files: ['src/login.js'], tests: ['src/_tests/login.test.js'] }];
+/** A plan for the toy task, its page stamped, and (unless opts.critic is false) the critic's record written by a sub-agent through the
+ *  installed launcher. opts.author: the agent that writes plan.json and tasks.json with the Write tool ('main' for the main agent);
+ *  without it they are written behind the hooks. Returns the critic write's answer (null without one). Shared with the evals. */
+function planReady(kit, tasks, opts) {
+  const t = tasks || TASKS; const o = opts || {};
+  const put = (rel, text) => { if (!o.author) return fs.writeFileSync(kit.proj + '/' + rel, text); const r = write(kit, rel, text, o.author === 'main' ? null : o.author); if (r.code !== 0) throw new Error(rel + ': ' + r.err); };
+  put('.flow/tasks.json', JSON.stringify(t));
+  put('.flow/plan.json', JSON.stringify({ title: 'x', tasks: t.map((x) => ({ id: x.id, files: (x.files || []).concat(x.tests || []) })) }));
+  fs.writeFileSync(kit.proj + '/.flow/plan.html', '<html><head><meta name="flow-plan" content="' + kit.L.planHash(kit.proj) + '"></head></html>');
+  if (o.critic === false) return null;
+  return write(kit, '.flow/PLAN-CRITIC.md', sig('definition-checker', 'plan', hashOf(kit, 'plan')) + '- no finding\n', 'definition-checker-1');
+}
+/** The explain page built by the installed build-page.js from the kit's fixture. */
+function explainPage(kit, kitRoot) {
+  fs.copyFileSync(path.join(kitRoot || ROOT, 'workflow', 'skills', 'flow', 'test', 'fixtures', 'explain.json'), kit.proj + '/.flow/explain.json');
+  const r = cp.spawnSync(process.execPath, [kit.claude + '/skills/flow/build-page.js', 'explain'], { cwd: kit.proj, encoding: 'utf8', env: cleanEnv({ CLAUDE_PROJECT_DIR: kit.root }) });
+  return { code: r.status, out: r.stdout, err: r.stderr };
+}
 /** Every file under dir, with "/". */
 const files = (dir, rel, acc) => { for (const e of fs.readdirSync(dir + (rel ? '/' + rel : ''), { withFileTypes: true })) { const r = rel ? rel + '/' + e.name : e.name; if (e.isDirectory()) files(dir, r, acc); else acc.push(r); } return acc; };
-module.exports = { ROOT, HOME, tmp, toy, git, install, event, say, pre, bash, stop, write, cli, state, hashOf, sig, files, cleanEnv, TRANSCRIPT, fs, path, cp };
+module.exports = { ROOT, HOME, tmp, toy, git, install, event, say, pre, bash, stop, write, cli, state, hashOf, sig, files, cleanEnv, TRANSCRIPT, TASKS, planReady, explainPage, fs, path, cp };
