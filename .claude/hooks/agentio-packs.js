@@ -87,9 +87,9 @@ function readManifest(home) {
   return { projects, skills: all('skills'), agents: all('agents'), hashes: j.hashes && typeof j.hashes === 'object' ? j.hashes : {} };
 }
 
-/** A project's hook command, run from the project folder with CLAUDE_PROJECT_DIR pointing at it, tagged as ours. Forward slashes only:
- *  the path comes from ${CLAUDE_PROJECT_DIR} when the hook runs, never from this machine. */
-const hookCommand = (p, cmd) => 'CLAUDE_PROJECT_DIR="${CLAUDE_PROJECT_DIR}/projects/' + p + '"; export CLAUDE_PROJECT_DIR; cd "$CLAUDE_PROJECT_DIR" || exit 1; ' + cmd + TAG(p);
+/** A project's hook command: agentio-packs-run.js runs it only when the event concerns that project, from the project folder with
+ *  CLAUDE_PROJECT_DIR pointing at it; tagged as ours. Forward slashes only: the path comes from ${CLAUDE_PROJECT_DIR} at run time. */
+const hookCommand = (p, cmd) => 'node "${CLAUDE_PROJECT_DIR}/.claude/hooks/agentio-packs-run.js" ' + p + " '" + cmd.replace(/'/g, "'\\''") + "'" + TAG(p);
 /** The project's settings.json hooks as groups to merge: { event: [group] }. The kit's own launcher is left out (the home runs it already). */
 function projectHooks(home, p, notes) {
   const file = path.join(home, 'projects', p, '.claude', 'settings.json'); if (!fs.existsSync(file)) return {};
@@ -235,7 +235,7 @@ function edited(c, kind, n, hashes) {
 /** Drift, per project: what --home --check reports. settings: where the project hooks should be (null: not checked). */
 function check(home, settings) {
   const pl = plan(home); const mf = readManifest(home); const c = path.join(home, '.claude'); const out = [];
-  const fix = ' (node install.js --home)';
+  const fix = ' (fix: node install.js --home, then re-check)';
   for (const p of Object.keys(pl.projects).sort()) {
     const x = pl.projects[p]; const say = (s) => out.push('pack ' + p + ': ' + s + fix);
     for (const rel of Object.keys(pl.files).filter((k) => x.skills.some((n) => k.startsWith('skills/' + n + '/')) || x.agents.some((n) => k === 'agents/' + n + '.md'))) {

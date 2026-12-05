@@ -125,7 +125,7 @@ Each project's own skills, agents and settings hooks do not load from a session 
 
 So in the build phase everyday git (`pull`, `checkout main`, `revert`, `stash`, `reset --hard`) is allowed in a project: if it changes a locked test, the seal says so.
 
-- The live hooks and page builder: `.claude/hooks/flow-*.js`, `agentio-user-hooks.js`, `agentio-packs.js`, `independence.js`, `.claude/guards/**/*.js`, `.claude/factory/**`, `.claude/team/lib.js` and `models.json`, `.claude/skills/flow/build-page.js`, `plan-page.js`, `page-template.html` and `plan-template.html`.
+- The live hooks and page builder: `.claude/hooks/flow-*.js`, `agentio-user-hooks.js`, `agentio-packs.js`, `agentio-packs-run.js`, `independence.js`, `.claude/guards/**/*.js`, `.claude/factory/**`, `.claude/team/lib.js` and `models.json`, `.claude/skills/flow/build-page.js`, `plan-page.js`, `page-template.html` and `plan-template.html`.
 - Claude settings: `.claude/settings.json`, `.claude/settings.local.json`, `~/.claude/settings.json`.
 - Flow state: `~/.claude/flow-state/`; in each project `.flow/state.json`, `VERIFY.md`, `config.json`, the pages, and `plan.json`/`tasks.json` once approved.
 - `agentio.config.json` and `.claude/agentio-cloud-setup.sh`.

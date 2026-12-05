@@ -7,7 +7,7 @@ const fs = require('fs');
 const L = require('./flow-lib');
 // The launcher (guards/launch.js) runs them all: known by its folder, since "launch.js" alone is a common name.
 const LAUNCHER = /(^|[\\/])guards[\\/]+launch(\.[cm]?js)?$/i;
-const HOOK_TEXT = /flow-(turn|proof|guard|lib|kit|seal|home)\b|agentio-(user-hooks|packs)|\.claude[\\/]+(hooks|guards)|flow[\\/]+hooks|guards[\\/]+launch\b/i;
+const HOOK_TEXT = /flow-(turn|proof|guard|lib|kit|seal|home)\b|agentio-(user-hooks|packs|packs-run)|\.claude[\\/]+(hooks|guards)|flow[\\/]+hooks|guards[\\/]+launch\b/i;
 const MAX_SCRIPT = 64 * 1024; // a bigger file is not read
 const REACH = [
   [/guards[\\/]+launch\b|\.claude[\\/]+guards/i, 'the launcher'],

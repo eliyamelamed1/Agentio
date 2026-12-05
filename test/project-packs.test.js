@@ -32,6 +32,7 @@ function world() {
   put(dir + '/projects/a/.claude/agents/rev.md', '---\nname: rev\ndescription: Reviews a.\ntools: Read\n---\nBody\n');
   put(dir + '/projects/b/.claude/agents/rev.md', '---\nname: rev\ndescription: >\n  Reviews b,\n  folded.\n---\nBody\n');
   put(dir + '/projects/a/.claude/settings.json', JSON.stringify({ hooks: { PreToolUse: [{ matcher: 'Edit|Write', hooks: [{ type: 'command', command: 'node .claude/hooks/rule.js', timeout: 20 }, { type: 'command', command: LAUNCH }] }] } }));
+  put(dir + '/projects/a/.claude/hooks/rule.js', "let s='';process.stdin.on('data',(d)=>{s+=d});process.stdin.on('end',()=>{process.stderr.write('rule-a '+JSON.parse(s).tool_name+' '+process.cwd().split(String.fromCharCode(92)).join('/')+' '+process.env.CLAUDE_PROJECT_DIR.split(String.fromCharCode(92)).join('/'));process.exit(2)});");
   put(dir + '/projects/b/.claude/settings.json', JSON.stringify({ hooks: { Stop: [{ hooks: [{ type: 'command', command: 'sh "$CLAUDE_PROJECT_DIR/stop.sh"' }] }] } }));
   put(dir + '/.claude/settings.local.json', JSON.stringify({ permissions: { allow: ['Bash(ls)'] }, hooks: { PreToolUse: [USER_HOOK] } }, null, 2) + '\n');
   const run = (...a) => cp.spawnSync(process.execPath, [path.join(ROOT, 'install.js'), ...a], { encoding: 'utf8', env });
@@ -56,7 +57,7 @@ test('--home installs each project pack as prefixed copies, merges its hooks, ke
   assert.deepEqual(s.permissions, { allow: ['Bash(ls)'] }); assert.deepEqual(s.hooks.PreToolUse[0], USER_HOOK, 'the user entry first and untouched');
   const t = tagged(s); assert.equal(t.length, 2);
   assert.deepEqual(t[0], { ev: 'PreToolUse', matcher: 'Edit|Write', type: 'command', command: P.hookCommand('a', 'node .claude/hooks/rule.js'), timeout: 20 });
-  assert.equal(t[1].command, 'CLAUDE_PROJECT_DIR="${CLAUDE_PROJECT_DIR}/projects/b"; export CLAUDE_PROJECT_DIR; cd "$CLAUDE_PROJECT_DIR" || exit 1; sh "$CLAUDE_PROJECT_DIR/stop.sh" # agentio-pack:b');
+  assert.equal(t[1].command, 'node "${CLAUDE_PROJECT_DIR}/.claude/hooks/agentio-packs-run.js" b \'sh "$CLAUDE_PROJECT_DIR/stop.sh"\' # agentio-pack:b');
   assert.ok(!JSON.stringify(s).includes('launch.js'), 'a project\'s own Agentio launcher is not merged (the home runs the kit)');
   assert.ok(t.every((h) => !h.command.includes('\\')), 'forward slashes only: the path comes from CLAUDE_PROJECT_DIR at run time');
   const ex = read(w.dir + '/.git/info/exclude');
@@ -187,4 +188,43 @@ test('project config: evals casesDirs of each project count when evals run with 
   const E = require(path.join(ROOT, 'evals', 'lib.js')); const roots = E.caseRoots(w.dir);
   assert.deepEqual(roots.slice(1).map((x) => [x.source, x.dir.replace(/\\/g, '/')]), [['project a', w.dir + '/projects/a/evals-cases']]);
   assert.equal(E.caseRoots(w.dir + '/projects/a')[1].source, 'project', 'a project on its own: as before');
+});
+
+const R = require(path.join(ROOT, 'workflow', 'hooks', 'agentio-packs-run.js'));
+test('scope: a merged project hook concerns its project only (tool paths, shell command, session cwd), with / and \\ paths', () => {
+  const pre = (ti, cwd) => ({ hook_event_name: 'PreToolUse', tool_name: ti.command ? 'Bash' : 'Edit', tool_input: ti, cwd });
+  for (const [home, sep] of [['/h', '/'], ['D:\\work\\h', '\\']]) {
+    const j = (...a) => [home].concat(a).join(sep);
+    assert.equal(R.inScope(home, 'a', pre({ file_path: j('projects', 'a', 'src', 'x.js') }, home)), true, home);
+    assert.equal(R.inScope(home, 'b', pre({ file_path: j('projects', 'a', 'src', 'x.js') }, home)), false);
+    assert.equal(R.inScope(home, 'a', pre({ file_path: ['projects', 'a', 'x.js'].join(sep) }, home)), true, 'relative to the cwd');
+    assert.equal(R.inScope(home, 'a', pre({ file_path: j('projects', 'ab', 'x.js') }, home)), false, 'a sibling with the same start');
+    assert.equal(R.inScope(home, 'a', pre({ file_path: j('README.md') }, home)), false, 'a home file');
+    assert.equal(R.inScope(home, 'a', pre({ command: 'cat ' + ['projects', 'a', 'README.md'].join(sep) }, home)), true, 'a path word of the command');
+    assert.equal(R.inScope(home, 'a', pre({ command: 'npm test' }, j('projects', 'a'))), true, 'the command runs in the project');
+    assert.equal(R.inScope(home, 'a', pre({ command: 'npm test' }, j('projects', 'b'))), false);
+    assert.equal(R.inScope(home, 'a', { hook_event_name: 'UserPromptSubmit', cwd: j('projects', 'a', 'src') }), true);
+    assert.equal(R.inScope(home, 'a', { hook_event_name: 'Stop', cwd: home }), false, 'no flow open, session at the home');
+  }
+  assert.equal(R.inScope('D:/work/h', 'a', pre({ file_path: 'd:\\WORK\\H\\projects\\a\\x.js' }, 'D:/work/h')), true, 'Windows paths compare without case');
+  assert.equal(R.inScope('D:/work/h', 'a', pre({ file_path: 'd:\\work\\h\\projects\\a\\x.js' }, 'D:/work/h')), true);
+});
+
+test('scope: the home\'s active flow project counts for prompt and stop events', () => {
+  const w = world(); fs.mkdirSync(w.dir + '/projects/a', { recursive: true });
+  const code = "const H=require(process.argv[1]+'/flow-home.js');H.writePointer(process.argv[2],'a');const R=require(process.argv[1]+'/agentio-packs-run.js');" +
+    "console.log(JSON.stringify([R.inScope(process.argv[2],'a',{hook_event_name:'Stop',cwd:process.argv[2]}),R.inScope(process.argv[2],'b',{hook_event_name:'Stop',cwd:process.argv[2]})]))";
+  const r = cp.spawnSync(process.execPath, ['-e', code, path.join(ROOT, 'workflow', 'hooks'), w.dir], { encoding: 'utf8', env: w.env }); assert.equal(r.status, 0, r.stderr);
+  assert.deepEqual(JSON.parse(r.stdout), [true, false]);
+});
+
+test('scope: the installed command runs the project hook in scope (its cwd, CLAUDE_PROJECT_DIR, exit 2 kept) and stays silent out of scope', () => {
+  const w = world(); assert.equal(w.run('--home', w.dir).status, 0);
+  const cmd = tagged(json(w.dir + '/.claude/settings.local.json')).find((h) => h.ev === 'PreToolUse').command;
+  const env = Object.assign({}, w.env, { CLAUDE_PROJECT_DIR: w.dir });
+  const fire = (file) => cp.spawnSync('/bin/sh', ['-c', cmd], { input: JSON.stringify({ hook_event_name: 'PreToolUse', tool_name: 'Edit', tool_input: { file_path: file }, cwd: w.dir }), encoding: 'utf8', env });
+  let r = fire(w.dir + '/projects/a/src/x.js');
+  assert.equal(r.status, 2, r.stderr); assert.equal(r.stderr, 'rule-a Edit ' + fs.realpathSync(w.dir) + '/projects/a ' + w.dir + '/projects/a');
+  r = fire(w.dir + '/projects/b/x.js'); assert.equal(r.status, 0); assert.equal(r.stderr + r.stdout, '');
+  r = fire(w.dir + '/src/x.js'); assert.equal(r.status, 0); assert.equal(r.stderr + r.stdout, '');
 });
