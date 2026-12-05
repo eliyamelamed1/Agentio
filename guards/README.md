@@ -50,6 +50,7 @@ Generated from `guards/rules/` (`node guards/context.js --rules --write`):
 | push-main | PreToolUse, UserPromptSubmit | any task | on | "push-main": false | A push to branches.main that the user did not ask for ("push ok" allows one, for one project, for 10 minutes) |
 | rm-root | PreToolUse | any task | on | "rm-root": false | rm -r on /, ~, the project root, a folder above it, or a bare variable |
 | secrets | PreToolUse | any task | on | "secrets": false | A key, token or password written into a file (not .env) or put into a command; documented examples are fine |
+| weekly-check | UserPromptSubmit | any task | on | "weekly-check": false | Once a week, with no flow open: one line to run the weekly-check skill ("weekly skip" postpones it); otherwise no text |
 | prepush | PreToolUse | any task | on | "prepush": false | A git push while a check (commands.test, typecheck, lint) of the pushed project is red |
 <!-- /rules -->
 

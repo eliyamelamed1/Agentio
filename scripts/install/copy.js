@@ -9,6 +9,7 @@ const G = require(path.join(ROOT, 'guides', 'lib.js'));
  *  Every skip names exact paths under the part's folder: a skip by bare file name once dropped guards/rules/independence.js (the
  *  rule that records who wrote what) because guards/independence.js has the same name, and nothing noticed. */
 const noTests = (rel) => rel === 'test';
+const FACTORY_SKILL = ['SKILL.md', 'rubric.md', 'risk-tiers.md'];
 const KIT_PARTS = [
   { from: path.join(KIT, 'hooks'), to: path.join('hooks'), skip: noTests },
   { from: path.join(KIT, 'skills', 'flow'), to: path.join('skills', 'flow'), skip: noTests },
@@ -21,6 +22,11 @@ const KIT_PARTS = [
   // Mirrored: the folder is all ours, so a rule the kit no longer has does not keep running from an older copy.
   { from: path.join(ROOT, 'guards'), to: path.join('guards'), skip: (rel) => rel === 'independence.js' || rel === 'README.md' || noTests(rel), mirror: true },
   { from: path.join(ROOT, 'team'), to: path.join('team'), skip: (rel) => !['lib.js', 'models.json', 'roles.json', 'INDEPENDENCE.md'].includes(rel) },
+  // The factory add-on: its code and templates (mirrored: all ours), its two skills. Off in a project until its config enables it;
+  // the weekly check's rule runs from guards/rules/ like any rule. README.md and contents.js stay in the kit.
+  { from: path.join(ROOT, 'factory'), to: path.join('factory'), skip: (rel) => !(/^[^/]+\.js$/.test(rel) || /^(trackers|templates)(\/|$)/.test(rel)) || rel === 'contents.js', mirror: true },
+  { from: path.join(ROOT, 'factory'), to: path.join('skills', 'factory'), skip: (rel) => !FACTORY_SKILL.includes(rel) },
+  { from: path.join(ROOT, 'factory', 'weekly-check'), to: path.join('skills', 'weekly-check'), skip: null },
 ];
 /** Every kit file the installer places: { part, rel (under the part's folder), src, dst (under .claude/, with "/") }. The one list
  *  both the copy and --check walk, so --check can never expect less than the install places, or the other way round. */
@@ -80,7 +86,7 @@ const example = () => JSON.parse(fs.readFileSync(path.join(ROOT, 'agentio.config
 function guideOutputs(repo, home) {
   const out = {}; const ex = example(); const cfg = home ? null : (readConfig(repo) || { c: ex }).c;
   for (const g of G.listGuides()) {
-    if (G.reservedNames().includes(g.name)) die('Guide ' + g.name + ' has the name of a skill of the kit (flow, flow-chat or a folder under workflow/skills). Rename the guide. Nothing was changed.');
+    if (G.reservedNames().includes(g.name)) die('Guide ' + g.name + ' has the name of a skill of the kit (flow, flow-chat, factory, weekly-check or a folder under workflow/skills). Rename the guide. Nothing was changed.');
     for (const f of G.guideFiles(g)) {
       const bytes = fs.readFileSync(path.join(g.dir, f)); const rel = g.name + '/' + f;
       if (!/\.md$/.test(f)) { out[rel] = bytes; continue; }

@@ -59,7 +59,8 @@ function featureFlow(kit) {
   assert.match(self.err, /^\[flow-state\] Cannot leave "review": Rule "who wrote it does not review it" \(team\/INDEPENDENCE\.md\): the main agent \(main\) wrote both the code and \.flow\/REVIEW\.md\./);
   ok(K.write(kit, '.flow/REVIEW.md', K.sig('codebase-owner', 'code', K.hashOf(kit, 'code')) + body, 'codebase-owner-1'), 'a reviewer sub-agent writes it');
   assert.match(ok(K.cli(kit, 'next'), 'review → retro').out, /^Independence: strong mode/m);
-  fs.writeFileSync(kit.proj + '/.flow/RETRO.md', '- one lesson\n'); ok(K.cli(kit, 'next'), 'retro → explain');
+  fs.writeFileSync(kit.proj + '/.flow/RETRO.md', '- one lesson\n'); assert.match(K.cli(kit, 'next').err, /no decision record yet/);
+  ok(K.cli(kit, 'decision', '--none', 'nothing new was decided'), 'the flow\'s decision: none, said explicitly'); ok(K.cli(kit, 'next'), 'retro → explain');
   fs.copyFileSync(path.join(K.ROOT, 'workflow', 'skills', 'flow', 'test', 'fixtures', 'explain.json'), kit.proj + '/.flow/explain.json');
   const page = cp.spawnSync(process.execPath, [kit.claude + '/skills/flow/build-page.js', 'explain'], { cwd: kit.proj, encoding: 'utf8', env: K.cleanEnv({ CLAUDE_PROJECT_DIR: kit.root }) });
   assert.equal(page.status, 0, page.stderr);

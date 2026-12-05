@@ -3,6 +3,7 @@
 // The one way to open a flow and to move between phases. Not a Claude Code event: the agent calls it.
 //   start <type> "<task>" | asked | next | task <id> | red | verify | status | hash | plan-diff | need "<text>"
 // In a home (flow-home.js) also: use <name> | projects, and --project <name> anywhere to pick the project.
+// decision [--none "<reason>"]: the flow's one decision record (flow-decisions.js). start ... --card <id>: a factory card (factory/lib.js).
 const fs = require('fs');
 const L = require('./flow-lib');
 const H = require('./flow-home');
@@ -13,6 +14,8 @@ const IND = L.guard('independence'); // who wrote it does not review it (team/IN
 const fail = (msg) => { process.stderr.write('[flow-state] ' + msg + '\n'); process.exit(1); };
 const argv = process.argv.slice(2);
 const pi = argv.indexOf('--project'); const pick = pi >= 0 ? argv.splice(pi, 2)[1] : null;
+const ci = argv.indexOf('--card'); const cardId = ci >= 0 ? argv.splice(ci, 2)[1] || '' : null;
+const DEC = require('./flow-decisions');
 const root = L.projectDir({ cwd: process.cwd() });
 const homeRepo = H.isHome(root) ? root : null;
 const [verb, ...rest] = argv;
@@ -48,12 +51,14 @@ if (state && state.corrupt) fail(L.damaged(dir, projName, !!homeRepo));
 function sealGate(what) {
   const broken = S.check(dir, state);
   if (!broken.length) return;
-  if (state.verified) { state.verified = false; L.writeState(dir, state); }
+  if (state.verified) { state.verified = false; save(); }
   fail(S.loudLine(projName, broken) + ' ' + what + ' Tell the user this line as it is if you cannot restore it.');
 }
 // In a home every answer names its project, so the agent sees which one it changed.
 const where = homeRepo ? 'Project: ' + H.nameOf(homeRepo, dir) + '\n' : '';
-const done = (msg) => { L.writeState(dir, state); process.stdout.write(where + (msg ? msg + '\n' : '') + L.stepList(state) + '\n'); process.exit(0); };
+// The engine's invariant: a state that would close the flow without the user's explain approval receipt is never written (flow-lib).
+const save = () => { try { L.writeState(dir, state); } catch (e) { fail(String(e.message || e)); } };
+const done = (msg) => { save(); process.stdout.write(where + (msg ? msg + '\n' : '') + L.stepList(state) + '\n'); process.exit(0); };
 const exists = (f) => fs.existsSync(F + '/' + f);
 const read = (f) => { try { return fs.readFileSync(F + '/' + f, 'utf8'); } catch (e) { return ''; } };
 const isCode = () => state.type !== 'research';
@@ -105,13 +110,17 @@ function isVerified() {
   const now = L.treeHash(dir);
   return !(now && state.verifiedTree && now !== state.verifiedTree);
 }
-let modeSaid = ''; // the independence mode, said once in the answer of the `next` that records a review
+let modeSaid = '';
+// The factory add-on, loaded only for a flow that carries a card (factory/lib.js; off unless agentio.config.json enables it).
+const FAC = () => L.factory() || fail('this flow has a card, but this kit has no factory (factory/lib.js). Reinstall the kit.');
+const STATE_CMD = 'node "' + L.norm(__dirname) + '/flow-state.js"' + (homeRepo ? ' --project ' + projName : '');
+const NO_DECISION = 'no decision record yet. Write .flow/decision.json and run: ' + STATE_CMD + ' decision, or: ' + STATE_CMD + ' decision --none "<reason>" when nothing was decided.'; // the independence mode, said once in the answer of the `next` that records a review
 const GATES = {
-  questions: () => (state.asked && !state.answered ? 'the questions page waits for the user. Stop until they answer.' : null),
+  questions: () => (state.asked && !state.answered ? 'the questions page waits for the user. Stop until they answer.' : state.card ? FAC().leaveQuestions(dir, state) : null),
   reproduce: () => { loadTasks(); return null; },
   plan: () => {
     if (!state.approvals.plan) return 'the plan is not approved. Build the plan page, show it, and wait. Only the user can approve it (/flow ok).';
-    if (state.approvedPlan !== L.planHash(dir)) { state.approvals.plan = false; L.writeState(dir, state); return 'plan.json or tasks.json changed after the user approved them. Rebuild the page and ask again.'; }
+    if (state.approvedPlan !== L.planHash(dir)) { state.approvals.plan = false; save(); return 'plan.json or tasks.json changed after the user approved them. Rebuild the page and ask again.'; }
     loadTasks();
     if (!exists('plan.html')) return '.flow/plan.html is missing. Build it with build-page.js plan.';
     return null;
@@ -127,30 +136,39 @@ const GATES = {
     if (!m) return '.flow/REVIEW.md needs one line that is exactly "RESULT: PASS" or "RESULT: FAIL", written by the review agent.';
     const ind = IND.check(dir, state, 'review'); if (!ind.ok) return ind.why; // a FAIL from the author counts no more than a PASS
     modeSaid = IND.modeLine(ind.mode);
-    if (m[1] === 'FAIL') return 'FAIL';
+    if (state.card) { const f = FAC().reviewWhy(dir, state, IND); if (f) return f; } // every lens the card's risk tier names (FAIL included)
+    else if (m[1] === 'FAIL') return 'FAIL';
     const skipped = (/^## Skipped[ \t]*$([\s\S]*?)(?=^## )/m.exec(text + '\n## ') || [, ''])[1].split(/\r?\n/).filter((l) => /^\s*[-*] /.test(l));
     const bare = skipped.filter((l) => !/reason:/i.test(l));
-    return bare.length ? 'every skipped finding needs a reason ("- finding — reason: ..."). Missing on ' + bare.length + ' line(s).' : null;
+    if (bare.length) return 'every skipped finding needs a reason ("- finding — reason: ..."). Missing on ' + bare.length + ' line(s).';
+    return null;
   },
-  retro: () => (exists('RETRO.md') ? null : '.flow/RETRO.md is missing. Write up to 3 lessons.'),
-  explain: () => (exists('explain.html') ? 'the explain page is built. The flow now waits for the user (/flow ok). Do not continue.' : '.flow/explain.html is missing. Build it with build-page.js explain.'),
+  retro: () => (!exists('RETRO.md') ? '.flow/RETRO.md is missing. Write up to 3 lessons.' : state.decision ? null : NO_DECISION),
+  explain: () => {
+    if (!exists('explain.html')) return '.flow/explain.html is missing. Build it with build-page.js explain.';
+    return 'the explain page is built. The flow now waits for the user (/flow ok). Do not continue.'; // always: no setting skips this stop
+  },
 };
 
 if (verb === 'start') {
   const [type, ...words] = rest;
   if (!L.isType(type)) fail('unknown type "' + type + '". Use: ' + Object.keys(L.TYPES).join(', '));
-  if (!words.join(' ').trim()) fail('give the task in one line: start ' + type + ' "<task>"');
+  if (!words.join(' ').trim() && cardId === null) fail('give the task in one line: start ' + type + ' "<task>"');
   if (state && state.active) fail('a flow is already open: "' + state.task + '" (phase ' + state.phase + '). Finish it, or ask the user.');
-  fs.mkdirSync(F, { recursive: true });
+  let card = null; // a factory card: checked before anything moves, so a refused card leaves no trace
+  let warn = [];
+  if (cardId !== null) { const Fx = L.factory(); const got = Fx ? Fx.prepareStart(dir, cardId, L.TYPES[type]) : { error: 'this kit has no factory (factory/lib.js).' }; if (got.error) process.stderr.write('[factory] ' + got.error + '\n'), process.exit(1); card = got.card; warn = got.warn || []; }
   // The last task's files move to .flow/history/<time>/ so nothing (decisions, later list) is lost.
-  const old = ['VERIFY.md', 'REVIEW.md', 'PLAN-CRITIC.md', 'RETRO.md', 'DECISIONS.md', 'LATER.md', 'plan.html', 'explain.html', 'questions.html', 'tasks.json', 'plan.json', 'explain.json', 'questions.json'].filter((f) => fs.existsSync(F + '/' + f)).concat(fs.existsSync(F) ? fs.readdirSync(F).filter((f) => /^REVIEW-\d+\.md$/.test(f)) : []);
+  const old = ['VERIFY.md', 'REVIEW.md', 'PLAN-CRITIC.md', 'RETRO.md', 'DECISIONS.md', 'LATER.md', 'plan.html', 'explain.html', 'questions.html', 'tasks.json', 'plan.json', 'explain.json', 'questions.json'].filter((f) => fs.existsSync(F + '/' + f)).concat(fs.existsSync(F) ? fs.readdirSync(F).filter((f) => /^REVIEW-(?:(?:security|second|page)(?:-\d+)?|\d+)\.md$/.test(f)) : []);
   if (old.length) { const h = F + '/history/' + new Date().toISOString().replace(/[:.]/g, '-'); fs.mkdirSync(h, { recursive: true }); for (const f of old) fs.renameSync(F + '/' + f, h + '/' + f); }
-  state = { active: true, paused: false, type, task: words.join(' ').trim(), phases: L.TYPES[type], phase: L.TYPES[type][0], approvals: { plan: false, explain: false }, tasks: [], current: null, proofRounds: 0, reviewRounds: 0, verified: false, started: new Date().toISOString() };
+  state = { active: true, paused: false, type, task: words.join(' ').trim() || (card && card.title) || '', phases: L.TYPES[type], phase: L.TYPES[type][0], approvals: { plan: false, explain: false }, tasks: [], current: null, proofRounds: 0, reviewRounds: 0, verified: false, started: new Date().toISOString() };
   state.kitBase = K.snapshot(root); // the tamper check compares against the kit as it is when the flow opens
+  if (card) { state.card = card; L.factory().onStart(dir, state); }
   S.drop(dir); IND.drop(dir); S.sync(dir, state, true); // the first phase changes no project file: seal the tree now
   // The guides this task uses (guards/context.js guidesForFlow): a research task is told to skip the code-only ones.
   let guides = ''; try { const g = L.guard('context').guidesForFlow(root, type); if (g.skip.length) guides = '\nGuides for a ' + type + ' task: ' + (g.use.join(', ') || 'none') + '. The ' + g.skip.length + ' code-only guides do not apply.'; } catch (e) { /* no guards installed */ }
-  done('Flow opened. Type: ' + type + '.' + guides);
+  const decided = DEC.startLine(dir); // what is decided is not asked again (docs/decisions/0006)
+  done('Flow opened. Type: ' + type + '.' + (card ? ' Card ' + card.id + ', tier ' + card.tier + '.' : '') + guides + (decided ? '\n' + decided : '') + (warn.length ? '\n' + warn.join('\n') : ''));
 }
 if (!state || !state.active) fail('no flow is open. Run: start <type> "<task>"');
 // The flow's approvals with their receipts (guards/receipts.js): what was accepted, when, by which message. A forged one shows here.
@@ -161,10 +179,24 @@ if (verb === 'asked') {
   state.asked = true; state.answered = false; done('The questions page is shown. Stop and wait for the answers.');
 }
 // The hashes a reviewer signs (team/INDEPENDENCE.md): the plan files, and the project tree as verify sees it.
-if (verb === 'hash') { process.stdout.write(where + 'plan ' + IND.hashOf(dir, 'plan') + '\n' + (isCode() ? 'code ' : 'result ') + IND.hashOf(dir, 'code') + '\n'); process.exit(0); }
+if (verb === 'hash') { process.stdout.write(where + 'plan ' + IND.hashOf(dir, 'plan') + '\n' + (isCode() ? 'code ' : 'result ') + IND.hashOf(dir, 'code') + '\n' + (state.card ? 'page ' + IND.hashOf(dir, 'page') + '\n' : '')); process.exit(0); }
 // The critic of a changed plan gets what changed since the version a critic last signed; it still signs the whole plan's hash.
 if (verb === 'plan-diff') { process.stdout.write(where + IND.planDiff(dir).text + '\n'); process.exit(0); }
 if (verb === 'need') { state.needYou = rest.join(' ').trim() || null; state.needBy = 'agent'; state.redNoted = false; done(); }
+// The flow's one decision record, written by the engine into the project, or an explicit "none" with its reason.
+if (verb === 'decision') {
+  if (!['retro', 'explain'].includes(state.phase)) fail('the decision is recorded in the retro or explain phase (now: ' + state.phase + ').');
+  if (state.decision) fail('a decision is already recorded for this flow: ' + (state.decision.file || 'none (' + state.decision.none + ')') + '.');
+  if (rest[0] === '--none') {
+    const why = rest.slice(1).join(' ').trim(); if (!why) fail('give the reason: decision --none "<reason>"');
+    state.decision = { none: why.slice(0, DEC.LIM.reason) }; done('No decision recorded: ' + state.decision.none + '. The explain page says so.');
+  }
+  const draft = L.readJson(F + '/decision.json', null); const p = draft ? DEC.draftProblems(draft) : ['.flow/decision.json is missing: { "title", "decisions": [..], "why", "rejected": [..] }'];
+  if (p.length) fail('the decision was not written. Fix .flow/decision.json:\n- ' + p.join('\n- '));
+  const w = DEC.writeRecord(dir, draft, new Date().toISOString().slice(0, 10), state.card && state.card.id);
+  S.accept(dir, [w.file, w.index]); // the engine's own write is not a change outside the task
+  state.decision = { file: w.file }; done('Decision kept: ' + w.file + ' (index: ' + w.index + ').');
+}
 if (verb === 'task') {
   if (!state.tasks.some((t) => t.id === rest[0])) fail('no task "' + rest[0] + '". Tasks: ' + state.tasks.map((t) => t.id).join(', '));
   state.current = rest[0]; done('Current task: ' + rest[0]);
@@ -187,26 +219,28 @@ if (verb === 'red') {
 }
 if (verb === 'verify') {
   sealGate('Verify cannot pass.');
-  const checks = verify(); L.writeState(dir, state);
+  const checks = verify(); save();
   const lines = checks.results.map((r) => r.key + ': ' + (r.ok ? 'pass' : 'FAIL')).concat(checks.notRun.map((k) => k + ': not run'));
   process.stdout.write(lines.join('\n') + '\nSee .flow/VERIFY.md\n');
   if (!checks.green) { for (const r of checks.results.filter((x) => !x.ok)) process.stderr.write('--- ' + r.key + ' ---\n' + L.tail(r.out, 25) + '\n'); process.exit(1); }
   process.exit(0);
 }
 if (verb === 'next') {
-  if (K.audit(state, root)) L.writeState(dir, state);
+  if (K.audit(state, root)) save();
   if (state.kitChanged) fail(K.loudLine(state.kitChanged) + ' The flow cannot move on. Tell the user this line as it is.');
   S.sync(dir, state); sealGate('The flow cannot move on.'); // no create: a tree seal that is gone is a broken seal, not a new one
+  const fixed = state.card ? FAC().reconcile(dir) : []; // a card file that claims what the engine never set is put back first
   const why = GATES[state.phase]();
   if (state.phase === 'review' && why === 'FAIL') {
-    if (state.reviewRounds >= L.MAX_ROUNDS) { state.needBy = 'hook'; state.needKind = 'review'; state.needYou = 'the review still fails after ' + L.MAX_ROUNDS + ' fix rounds. See .flow/REVIEW.md and decide.'; L.writeState(dir, state); fail(state.needYou + ' Stop and ask the user.'); }
-    state.reviewRounds += 1; state.phase = isCode() ? 'build' : 'work'; state.verified = false; fs.renameSync(F + '/REVIEW.md', F + '/REVIEW-' + state.reviewRounds + '.md'); IND.mark(dir);
+    if (state.reviewRounds >= L.MAX_ROUNDS) { state.needBy = 'hook'; state.needKind = 'review'; state.needYou = 'the review still fails after ' + L.MAX_ROUNDS + ' fix rounds. See .flow/REVIEW.md and decide.'; save(); fail(state.needYou + ' Stop and ask the user.'); }
+    state.reviewRounds += 1; state.phase = isCode() ? 'build' : 'work'; state.verified = false; fs.renameSync(F + '/REVIEW.md', F + '/REVIEW-' + state.reviewRounds + '.md'); if (state.card) FAC().archiveLenses(dir, state.reviewRounds); IND.mark(dir);
     S.sync(dir, state, true);
-    done(modeSaid + '\nReview failed. Back to ' + state.phase + ', round ' + state.reviewRounds + ' of ' + L.MAX_ROUNDS + '. Fix the findings under "## Fix" in .flow/REVIEW-' + state.reviewRounds + '.md. New tests go in new test files. Then verify, go forward, and spawn new reviewers.');
+    done(modeSaid + '\nReview failed. Back to ' + state.phase + ', round ' + state.reviewRounds + ' of ' + L.MAX_ROUNDS + '. Fix the findings under "## Fix" in .flow/REVIEW-' + state.reviewRounds + '.md' + (state.card ? ' and the lens records REVIEW-<lens>-' + state.reviewRounds + '.md' : '') + '. New tests go in new test files. Then verify, go forward, and spawn new reviewers.');
   }
-  if (why) fail('Cannot leave "' + state.phase + '": ' + why);
+  if (why) fail((fixed.length ? fixed.join('\n') + '\n' : '') + 'Cannot leave "' + state.phase + '": ' + why);
   state.phase = state.phases[state.phases.indexOf(state.phase) + 1]; state.needYou = null; state.proofRounds = 0;
+  if (state.phase === 'explain' && state.card) FAC().onExplain(dir, state);
   S.sync(dir, state, true);
-  done((modeSaid ? modeSaid + '\n' : '') + 'Now in: ' + L.LABEL[state.phase]);
+  done(fixed.concat(modeSaid ? [modeSaid] : []).join('\n') + (fixed.length || modeSaid ? '\n' : '') + 'Now in: ' + L.LABEL[state.phase]);
 }
-fail('usage: start <type> "<task>" | next | task <id> | red | verify | status | hash | plan-diff | need "<text>"');
+fail('usage: start <type> "<task>" [--card <id>] | next | task <id> | red | verify | decision [--none "<reason>"] | status | hash | plan-diff | need "<text>"');

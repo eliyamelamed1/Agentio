@@ -11,6 +11,8 @@ One engine, the `/flow` command. You stop three times (questions, plan, explain)
 | `refactor` | plan → tests → build → verify → review → retro → explain |
 | `research` | questions → plan → work → review → retro → explain (no red test, no build) |
 
+Every flow ends with one decision record in the project (`flow-state.js decision`, from `.flow/decision.json`) or an explicit `decision --none "<reason>"`; the plan in `.flow/` is throwaway (the folder ignores itself). A flow may carry a factory card (`../factory/`).
+
 A plan names what else the change can break and how we will notice (`spec.canBreak`); the page builder refuses a feature, bug or refactor plan without it. A plan and a result are reviewed by an agent that did not write them.
 
 | Where | What |

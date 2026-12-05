@@ -15,10 +15,10 @@ test('A3: a waits for plan approval, b asked a question: a bare yes approves not
 });
 test('A3: a bare yes while only a question waits is the answer, never a plan approval', () => {
   const w = homeRepo(); at(w.a, 'build'); at(w.b, 'plan'); assert.equal(hcli(w.home, w.a, 'need', 'ship it?').code, 0);
-  const st = state(w.b); st.needYou = 'which name?'; L.writeState(w.b, st); // b waits for its plan AND asked: the question wins in b
+  const st = state(w.b); st.needYou = 'which name?'; L.writeState(w.b, st); // b waits for its plan AND asked: the stop comes first in b, so a yes with a waiting question in a is still ambiguous
   let r = hsay(w.home, w.home, 'yes'); assert.equal(state(w.b).approvals.plan, false); assert.match(r.out, /Nothing was approved/);
   const d = project(); at(d, 'plan'); cli(d, 'need', 'is red ok?');
-  r = say(d, 'yes'); assert.equal(state(d).approvals.plan, false, 'same repo: the yes answers the question'); assert.match(r.out, /You had asked the user/);
+  r = say(d, 'yes'); assert.equal(state(d).approvals.plan, true, 'same repo: a bare yes approves the STOP; the question waits beside it (deliberate change, item 5)'); assert.equal(state(d).needYou, 'is red ok?'); assert.match(r.out, /Still open for the user: "is red ok\?"/); assert.doesNotMatch(r.out, /This message is their answer/);
   const w2 = homeRepo(); at(w2.a, 'build'); hcli(w2.home, w2.a, 'need', 'ship it?');
   r = hsay(w2.home, w2.home, 'yes'); assert.match(r.out, /You had asked the user: "ship it\?"/); assert.equal(state(w2.a).needYou, null);
 });

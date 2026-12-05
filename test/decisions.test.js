@@ -11,10 +11,10 @@ const OLD_ROLES = ['backend-engineer', 'ceo', 'codebase-owner', 'cto', 'definiti
   'miss-investigator', 'orchestrator', 'product', 'project-manager', 'qa-explorer', 'quality-lead', 'research-auditor', 'researcher',
   'staging-patrol', 'tester', 'token-keeper', 'ui-ux-designer', 'user-advocate', 'ux-researcher'];
 
-test('The eight kit decisions are recorded, one short file each: Decision, Why, Rejected, Date', () => {
+test('The eleven kit decisions are recorded, one short file each: Decision, Why, Rejected, Date', () => {
   const recs = D.list(DIR);
-  assert.equal(recs.length, 8, recs.map((r) => r.file).join());
-  assert.deepEqual(recs.map((r) => r.id), ['0001', '0002', '0003', '0004', '0005', '0006', '0007', '0008']);
+  assert.equal(recs.length, 11, recs.map((r) => r.file).join());
+  assert.deepEqual(recs.map((r) => r.id), ['0001', '0002', '0003', '0004', '0005', '0006', '0007', '0008', '0009', '0010', '0011']);
   for (const r of recs) {
     const head = read(path.join(DIR, r.file)).split(/^## /m)[0].trim().split('\n');
     assert.ok(head.length >= 5 && head.length <= 10, r.file + ': ' + head.length + ' lines before the first ## section');
@@ -25,7 +25,7 @@ test('The eight kit decisions are recorded, one short file each: Decision, Why, 
 });
 test('Each record says what the repo shows: the subject of every decision is in its title', () => {
   const t = D.list(DIR).map((r) => r.title.toLowerCase());
-  const want = [/home repo/, /guard.*seal|two layers/, /receipt/, /rules ok|switch.*off/, /independence|agent id/, /plans.*decisions/, /skills.*sub-agents/, /context budget/];
+  const want = [/home repo/, /guard.*seal|two layers/, /receipt/, /rules ok|switch.*off/, /independence|agent id/, /plans.*decisions/, /skills.*sub-agents/, /context budget/, /factory.*opt-in.*cards.*files/, /weekly check.*kit/];
   want.forEach((re, i) => assert.match(t[i], re, 'record ' + (i + 1) + ': ' + t[i]));
 });
 test('Record 7 carries the migration table: every one of the 22 old roles has a line saying where its content went', () => {
@@ -37,12 +37,12 @@ test('INDEX.md is generated from the records and current; a new record without i
   const d = fs.mkdtempSync(path.join(os.tmpdir(), 'decisions-'));
   for (const f of fs.readdirSync(DIR)) fs.copyFileSync(path.join(DIR, f), path.join(d, f));
   assert.deepEqual(D.check(d), []);
-  fs.writeFileSync(path.join(d, '0009-a-new-one.md'), '# 0009 A new one\n\n- **Decision:** x.\n- **Why:** y.\n- **Rejected:** z.\n- **Date:** 2026-12-06\n');
+  fs.writeFileSync(path.join(d, '0011-a-new-one.md'), '# 0011 A new one\n\n- **Decision:** x.\n- **Why:** y.\n- **Rejected:** z.\n- **Date:** 2026-12-06\n');
   assert.match(D.check(d).join('\n'), /INDEX\.md is out of date/);
   const run = (...a) => cp.spawnSync(process.execPath, [path.join(ROOT, 'scripts', 'decisions.js'), ...a, d], { encoding: 'utf8' });
   assert.equal(run('--check').status, 1); assert.equal(run('--write').status, 0); assert.equal(run('--check').status, 0, 'fixed by --write');
-  fs.writeFileSync(path.join(d, '0010-bad.md'), '# 0010 Bad\n\n- **Decision:** only this.\n');
-  assert.match(D.check(d).join('\n'), /0010-bad\.md: needs .*Why/);
+  fs.writeFileSync(path.join(d, '0012-bad.md'), '# 0012 Bad\n\n- **Decision:** only this.\n');
+  assert.match(D.check(d).join('\n'), /0012-bad\.md: needs .*Why/);
 });
 test('docs/decisions/README.md says the format in at most 10 lines; the root README points to the folder', () => {
   const r = read(path.join(DIR, 'README.md')).trim().split('\n'); assert.ok(r.length <= 10, r.length + ' lines');

@@ -10,7 +10,7 @@ const fs = require('fs');
 const path = require('path');
 
 // tasks: the plan page lists tickets as plain rows now (it used to draw one block each on a one-screen map), so 10 to 12 stay readable.
-const LIM = { title: 100, map: 24, why: 260, how: 240, step: 90, steps: 3, end: 80, proofs: 4, proof: 130, check: 190, watches: 4, watch: 190, codeLines: 6, tail: 240, tasks: 12, changes: 7, questions: 5, card: 320, model: 40, does: 140, tests: 10, testLine: 180, short: 120, canBreak: 5, breakItem: 160 };
+const LIM = { score: 100, unknown: 5, unknownLine: 90, decided: 30, decidedLine: 140, acceptance: 12, accItem: 300, accHow: 160, notVerified: 5, nvLine: 160, title: 100, map: 24, why: 260, how: 240, step: 90, steps: 3, end: 80, proofs: 4, proof: 130, check: 190, watches: 4, watch: 190, codeLines: 6, tail: 240, tasks: 12, changes: 7, questions: 5, card: 320, model: 40, does: 140, tests: 10, testLine: 180, short: 120, canBreak: 5, breakItem: 160 };
 const str = (v) => typeof v === 'string' && v.trim().length > 0;
 
 function checkItem(it, name, problems, opts) {
@@ -43,7 +43,7 @@ function checkItem(it, name, problems, opts) {
 }
 
 const ID = /^[A-Za-z0-9_-]{1,20}$/;
-const RESERVED = ['spec', 'sum', 'rev', 'les'];
+const RESERVED = ['spec', 'sum', 'rev', 'rec', 'les'];
 function ids(list, what, problems) {
   const seen = new Set();
   list.forEach((x, i) => {
@@ -78,6 +78,44 @@ function checkShort(sh, problems) {
   if (!sh || typeof sh !== 'object') return problems.push('spec: short must be {"problem", "fix", "first"}');
   for (const k of ['problem', 'fix', 'first']) { if (!str(sh[k])) problems.push('spec: short.' + k + ' is missing'); else if (sh[k].length > LIM.short) problems.push('spec: short.' + k + ' is too long (' + sh[k].length + ' characters, limit ' + LIM.short + ')'); }
 }
+const lines = (v, max, len) => Array.isArray(v) && v.length <= max && v.every((x) => str(x) && x.length <= len);
+/** A question round's extras: the understanding score and what is already decided. A factory card's round must show the score. */
+function checkRound(d, problems, card) {
+  const u = d.understanding;
+  if (u === undefined) { if (card) problems.push('understanding is missing: a card\'s question round shows the understanding score: { "score": 0-100, "bar": 90, "unknown": ["what is still open"] } (factory/rubric.md)'); }
+  else if (!u || typeof u !== 'object') problems.push('understanding must be { "score", "bar", "unknown" }');
+  else {
+    for (const k of ['score', 'bar']) if ((k === 'score' || u[k] !== undefined) && !(Number.isInteger(u[k]) && u[k] >= 0 && u[k] <= LIM.score)) problems.push('understanding.' + k + ' must be a whole number from 0 to ' + LIM.score);
+    if (u.unknown !== undefined && !Array.isArray(u.unknown)) problems.push('understanding.unknown must be a list');
+    else if (u.unknown && u.unknown.length > LIM.unknown) problems.push('understanding.unknown has ' + u.unknown.length + ' lines, limit ' + LIM.unknown);
+    else if (u.unknown && !lines(u.unknown, LIM.unknown, LIM.unknownLine)) problems.push('understanding.unknown has an empty line or one over ' + LIM.unknownLine + ' characters');
+  }
+  if (d.decided !== undefined && !Array.isArray(d.decided)) problems.push('decided must be a list');
+  else if (d.decided && d.decided.length > LIM.decided) problems.push('decided has ' + d.decided.length + ' lines, limit ' + LIM.decided);
+  else if (d.decided && !lines(d.decided, LIM.decided, LIM.decidedLine)) problems.push('decided has a line over ' + LIM.decidedLine + ' characters, or an empty one');
+}
+/** The explain page's record: each acceptance line proven or not (required, and complete, for a card), what was not verified. */
+function checkRecord(d, problems, card) {
+  const a = d.acceptance;
+  if (a === undefined) { if (card) problems.push('acceptance is missing: a card\'s explain page marks each acceptance line proven or not: [{ "item", "proven": true, "how" }]'); }
+  else if (!Array.isArray(a) || !a.length || a.length > LIM.acceptance) problems.push('acceptance must list 1 to ' + LIM.acceptance + ' lines');
+  else {
+    a.forEach((x, i) => { if (!x || !str(x.item) || x.item.length > LIM.accItem || typeof x.proven !== 'boolean' || !str(x.how) || x.how.length > LIM.accHow) problems.push('acceptance ' + (i + 1) + ': needs item (up to ' + LIM.accItem + '), proven (true or false) and how (up to ' + LIM.accHow + ')'); });
+    const want = card && Array.isArray(card.acceptance) ? card.acceptance : [];
+    for (const w of want) if (!a.some((x) => x && String(x.item).trim() === w.trim())) problems.push('acceptance: the card\'s line "' + w + '" is missing: mark every line approved at the plan stop proven or not, with how');
+  }
+  if (d.notVerified !== undefined && !lines(d.notVerified, LIM.notVerified, LIM.nvLine)) problems.push('notVerified must be up to ' + LIM.notVerified + ' lines of up to ' + LIM.nvLine + ' characters');
+}
+/** The flow behind a page, when there is one: its state (the real one when the hooks are beside this skill, else the copy in
+ *  .flow/state.json) and the receipts of its approvals (guards/receipts.js). A chat has neither: the page says so. */
+function flowContext(dir) {
+  let L = null; const lib = path.join(__dirname, '..', '..', 'hooks', 'flow-lib.js');
+  try { if (fs.existsSync(lib)) L = require(lib); } catch (e) { /* a chat pack: no hooks */ }
+  let st = null; try { st = L ? L.readState(dir) : null; } catch (e) { /* none */ }
+  if (!st || st.corrupt) { try { st = JSON.parse(fs.readFileSync(dir + '/.flow/state.json', 'utf8')); } catch (e) { st = null; } }
+  let receipts = null; try { if (L && st && st.started) receipts = L.guard('receipts').list(dir, st.started).map((e) => [e.at.replace('T', ' ').slice(0, 16), e.what, e.prompt]); } catch (e) { /* no guards */ }
+  return { state: st, card: st && st.card ? st.card : null, receipts, decision: st && st.decision ? st.decision : null };
+}
 /** opts.type decides what a plan needs: research is not code, so it needs no files per step and no can-break note. Else the plan's own "type", else feature (the strict one). */
 function validate(kind, d, opts) {
   const problems = [];
@@ -99,6 +137,7 @@ function validate(kind, d, opts) {
       if (o.some((x) => !x || !ID.test(String(x.id || '')) || !str(x.title) || !str(x.why))) problems.push(n + ': every option needs an id (letters, digits, - or _), a title and a why');
       if (o.filter((x) => x.default).length !== 1) problems.push(n + ': exactly one option must be the default (your recommendation)');
     });
+    checkRound(d, problems, opts && opts.card);
   } else if (kind === 'plan') {
     if (!d.spec) problems.push('spec is missing'); else { checkItem(Object.assign({ id: 'spec', map: 'Full spec' }, d.spec), 'spec', problems, {}); checkCanBreak(d.spec.canBreak, type, problems); checkShort(d.spec.short, problems); }
     // Coverage: everything the spec promises must be built by a task, and every task must build something promised.
@@ -127,6 +166,7 @@ function validate(kind, d, opts) {
       ids(d.changes, 'change', problems);
       d.changes.forEach((c, i) => { if (!c || typeof c !== 'object') return problems.push('change ' + (i + 1) + ': is not an object'); checkItem(c, c.id || 'change ' + (i + 1), problems, { files: true }); });
     }
+    checkRecord(d, problems, opts && opts.card);
     const r = d.review;
     if (!r || !Array.isArray(r.fixed) || !Array.isArray(r.left)) problems.push('review is missing: {"fixed": [{finding, fix}], "left": [{finding, why}]}');
     else if (r.fixed.some((x) => !str(x.finding) || !str(x.fix)) || r.left.some((x) => !str(x.finding) || !str(x.why))) problems.push('review: every line needs both of its texts');
@@ -147,6 +187,16 @@ const bars = (list) => (Array.isArray(list) ? '<span class="mini">' + list.slice
 function pageItem(it, extra) {
   return Object.assign({ id: it.id, map: it.map, title: it.title, why: it.why, today: it.today, todayEnd: it.todayEnd, how: it.how, after: it.after, afterEnd: it.afterEnd, proof: it.proof || [], check: it.check || '', watch: it.watch || [], test: it.test, code: it.code, todayPic: chips(it.todayPic), afterPic: chips(it.afterPic), howPic: chips(it.howPic), tail: it.tail || (it.files ? (it.files.length > 1 ? 'Files: ' : 'File: ') + it.files.join(' · ') : '') }, extra);
 }
+/** The record item of the explain page: acceptance proof, the approvals' receipts, what was not verified, the decision kept. */
+function recordItem(d, flow) {
+  const acc = (d.acceptance || []).map((x) => [x.item, x.proven ? 1 : 0, x.how]); const proven = acc.filter((x) => x[1]).length;
+  const dec = flow.decision ? (flow.decision.file ? 'Decision kept: ' + flow.decision.file : 'No decision recorded: ' + flow.decision.none) : flow.state ? 'No decision recorded yet.' : '';
+  const rc = flow.receipts;
+  return { id: 'rec', map: 'Record', tag: 'RECORD', special: 'rec', title: 'Record: ' + [acc.length ? proven + ' of ' + acc.length + ' acceptance lines proven' : null, rc ? rc.length + ' approval' + (rc.length === 1 ? '' : 's') : null].filter(Boolean).join(' · ').replace(/^$/, 'what was approved and proven'),
+    // No flow state (a chat): no approvals block at all; acceptance and "not verified" still show.
+    accLabel: acc.length ? 'Acceptance: ' + proven + ' of ' + acc.length + ' proven' : '', acc, rc: flow.state ? rc || [] : null, rcNone: rc ? (rc.length ? '' : 'No approvals in this flow yet.') : 'No approvals could be read for this flow.',
+    nv: d.notVerified || [], nvNone: d.notVerified ? (d.notVerified.length ? '' : 'Nothing: every line above was run.') : 'Not stated here: see "Know before you approve" on the Summary.', dec };
+}
 function hash(text) { let h = 0; for (const c of text) h = (h * 31 + c.charCodeAt(0)) | 0; return (h >>> 0).toString(36); }
 
 const REPLY = '/flow ok';
@@ -158,6 +208,8 @@ function render(kind, d, opts) {
     v.FLOW = [['q', '1', 'Questions']]; v.H1.q = 'Questions: ' + d.title;
     v.ANS.q = ['You answer: ' + d.questions.length + ' question' + (d.questions.length > 1 ? 's' : '') + '.', 'Pick, copy the line, paste it in the chat.'];
     v.QS = d.questions.map((q) => ({ k: q.key, s: q.label, q: q.question, o: q.options.map((o) => [o.id, o.title, o.why, o.default ? 1 : 0, bars(o.bars)]) }));
+    const u = d.understanding; const dec = d.decided || [];
+    v.QM = { und: u ? 'Understanding ' + u.score + '%' + (u.bar !== undefined ? ' · bar ' + u.bar + '%' : '') : '', unk: u && u.unknown && u.unknown.length ? 'Still unknown: ' + u.unknown.join(' · ') : '', dec: dec.length ? 'Already decided: ' + dec.length + ' — not asked again' : '', decList: dec };
   } else {
     const n = d.changes.length;
     v.FLOW = [['x', '3', 'Explain']]; v.H1.x = 'Explain: ' + d.title;
@@ -165,6 +217,7 @@ function render(kind, d, opts) {
     v.X = [pageItem(Object.assign({}, d.summary, { id: 'sum', map: 'Summary' }), { tag: 'START', kind: 'Summary', meta: d.summary.meta || '' })]
       .concat(d.changes.map((c, i) => pageItem(c, { tag: c.id, kind: 'Change ' + (i + 1) + ' of ' + n + (c.from ? ' · ' + c.from : ''), meta: c.where || '' })))
       .concat([{ id: 'rev', map: 'Review', tag: 'REVIEW', special: 'rev', title: 'Review: ' + d.review.fixed.length + ' fixed' + (d.review.left.length ? ', ' + d.review.left.length + ' left out' : ''), fixed: d.review.fixed.map((r) => [r.finding, r.fix]), left: d.review.left.map((r) => [r.finding, r.why]) },
+        recordItem(d, (opts && opts.flow) || {}),
         { id: 'les', map: 'Lesson', tag: 'LESSON', special: 'les', title: 'Lesson: ' + d.lesson.title, card: d.lesson.card, quiz: d.lesson.quiz.map((q) => [q.q, q.options, q.answer, q.why]) }]);
   }
   const js = Object.keys(v).map((k) => 'var ' + k + '=' + JSON.stringify(v[k]).replace(/</g, '\\u003c').replace(/[\u2028\u2029]/g, ' ') + ';').join('\n');
@@ -197,10 +250,10 @@ if (require.main === module) {
   let stateType; try { const t = JSON.parse(fs.readFileSync(dir + '/.flow/state.json', 'utf8')).type; if (str(t)) stateType = t; } catch (e) { /* no flow state */ }
   const planType = data && typeof data === 'object' ? data.type : undefined;
   if (stateType && planType !== undefined && planType !== stateType) { process.stderr.write('[build-page] ' + kind + ' page NOT built. plan.json says type "' + planType + '" but the open flow is "' + stateType + '". Remove "type" from plan.json or make it match; the flow decides what the plan needs.\n'); process.exit(1); }
-  const type = stateType || planType;
-  const problems = validate(kind, data, { type });
+  const type = stateType || planType; const flow = flowContext(dir);
+  const problems = validate(kind, data, { type, card: flow.card });
   if (problems.length) { process.stderr.write('[build-page] ' + kind + ' page NOT built. Fix these, then run again:\n- ' + problems.join('\n- ') + '\n'); process.exit(1); }
-  let html = render(kind, data, { reply });
+  let html = render(kind, data, { reply, flow });
   if (kind === 'plan') html = html.replace('<head>', () => '<head>\n<meta name="flow-plan" content="' + planHash(dir + '/.flow') + '">');
   fs.writeFileSync(dir + '/.flow/' + kind + '.html', html);
   process.stdout.write('Built ' + dir + '/.flow/' + kind + '.html\n');

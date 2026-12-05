@@ -147,7 +147,7 @@ test('Item 12: the repo\'s own agentio.config.json has every key the example has
 test('Item 9: the always-loaded total (skills + agents + the no-flow line) fits contextBudget.alwaysLoadedTotalChars, set just above it', () => {
   const G = require(path.join(ROOT, 'guides', 'lib.js')); const ex = JSON.parse(read(path.join(ROOT, 'agentio.config.example.json')));
   const limit = ex.contextBudget.alwaysLoadedTotalChars; assert.ok(Number.isInteger(limit)); assert.match(ex._help, /alwaysLoadedTotalChars/);
-  const skills = G.listGuides().map((g) => g.meta).concat(G.parse(read(path.join(ROOT, 'workflow', 'skills', 'flow', 'SKILL.md'))).meta).reduce((n, m) => n + m.name.length + m.description.length, 0);
+  const skills = G.listGuides().map((g) => g.meta).concat(['workflow/skills/flow/SKILL.md', 'factory/SKILL.md', 'factory/weekly-check/SKILL.md'].map((f) => G.parse(read(path.join(ROOT, f))).meta)).reduce((n, m) => n + m.name.length + m.description.length, 0);
   const agents = roles.reduce((n, r) => n + r.name.length + r.description.length, 0);
   const d = fs.mkdtempSync(path.join(os.tmpdir(), 'budget-')); const hooks = path.join(ROOT, 'workflow', 'hooks');
   const env = Object.assign({}, process.env, { CLAUDE_PROJECT_DIR: d, HOME: d, USERPROFILE: d }); delete env.FLOW_HOOK;

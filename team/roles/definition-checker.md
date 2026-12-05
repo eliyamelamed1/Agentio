@@ -39,6 +39,12 @@ words and the earlier rounds, never the reasoning of the session that wrote them
 You did not write the plan. Read the plan, the task list, the decisions and the code it touches, and follow the plan
 critic prompt of the flow. Write your findings to the plan critic record with your signed header (`team/INDEPENDENCE.md`).
 
+## With the factory on
+
+Score the task against the `rubric.md` of the factory skill (`.claude/skills/factory/`): every point 0–3 or n/a, the understanding
+score and its bar, the points still unknown (they go on the questions page). What the decisions index already settles is
+"decided", never a question.
+
 ## Read-back mode
 
 Given only the task, return 3 lines (what is built, for whom, how we know it is done) and any question it leaves open.

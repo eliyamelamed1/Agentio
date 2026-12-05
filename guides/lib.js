@@ -20,7 +20,7 @@ const HOME_HEADER = 'Values written as `{{config.…}}` in this guide come from 
 function reservedNames() {
   const dir = path.join(__dirname, '..', 'workflow', 'skills'); let own = [];
   try { own = fs.readdirSync(dir, { withFileTypes: true }).filter((e) => e.isDirectory()).map((e) => e.name); } catch (e) { /* no kit folder */ }
-  return Array.from(new Set(['flow', 'flow-chat'].concat(own)));
+  return Array.from(new Set(['flow', 'flow-chat', 'factory', 'weekly-check'].concat(own)));
 }
 /** { meta, body, end } of a file with `---` frontmatter of `key: value` lines. `end` is where the body starts. */
 function parse(text) {
@@ -106,7 +106,7 @@ function checkIndex(dir) {
   dir = dir || GUIDES_DIR; const problems = []; const guides = listGuides(dir);
   for (const g of guides) {
     if (g.meta.name !== g.name) problems.push(g.name + ': name in the frontmatter is "' + g.meta.name + '", must be the folder name');
-    if (reservedNames().includes(g.name)) problems.push(g.name + ': this name is already used by a skill of the kit (flow, flow-chat or a folder under workflow/skills); rename the guide');
+    if (reservedNames().includes(g.name)) problems.push(g.name + ': this name is already used by a skill of the kit (flow, flow-chat, factory, weekly-check or a folder under workflow/skills); rename the guide');
     if (!NAME.test(g.name)) problems.push(g.name + ': name must be lower-case words joined by hyphens');
     if (!TAGS.includes(g.applies)) problems.push(g.name + ': applies must be "any task" or "code only", got "' + (g.applies || '') + '"');
     if (!g.description || g.description.length >= 200) problems.push(g.name + ': description must be one line under 200 characters (' + g.description.length + ')');

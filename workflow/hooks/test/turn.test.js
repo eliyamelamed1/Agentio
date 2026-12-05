@@ -81,3 +81,18 @@ test('from a subfolder without CLAUDE_PROJECT_DIR the flow is still found', () =
   const r = cp.spawnSync(process.execPath, [require('path').resolve(__dirname, '..', 'flow-state.js'), 'status'], { cwd: d + '/src/deep', encoding: 'utf8', env });
   assert.equal(r.status, 0, r.stderr); assert.match(r.stdout, /Reproduce/);
 });
+
+test('a stop and a question wait together: the turn text lists both and says what to type; a bare ok approves the STOP and leaves the question open', () => {
+  const dir = project(); at(dir, 'plan'); cli(dir, 'need', 'Which page after login?');
+  const shown = say(dir, '/flow add src/x.js').out; // a command: it neither approves nor answers
+  assert.match(shown, /NEED YOU: 2 things wait/); assert.match(shown, /1\. Question: "Which page after login\?" — answer it in words/); assert.match(shown, /2\. Stop: approve the plan page \(\.flow\/plan\.html\) — `ok` approves the plan, it does not answer the question/);
+  const r = say(dir, 'ok'); assert.match(r.out, /The user approved the plan/); assert.match(r.out, /Approved by the user's message: the plan/);
+  const s = state(dir); assert.equal(s.approvals.plan, true); assert.equal(s.needYou, 'Which page after login?', 'the question is still open'); assert.ok(s.receipts.plan, 'receipt kept');
+  assert.match(r.out, /Still open for the user: "Which page after login\?"/); assert.doesNotMatch(r.out, /This message is their answer/);
+  assert.match(say(dir, '/flow add src/y.js').out, /NEED YOU: Which page after login\?/, 'shown again on the next turn');
+  const a = say(dir, 'the dashboard'); assert.match(a.out, /This message is their answer/); assert.equal(state(dir).needYou, null);
+});
+test('a question alone: a plain ok is still its answer (nothing changes without a stop)', () => {
+  const dir = project(); at(dir, 'build'); cli(dir, 'need', 'Keep the old route?');
+  assert.match(say(dir, 'ok').out, /This message is their answer/); assert.equal(state(dir).needYou, null);
+});

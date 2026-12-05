@@ -59,14 +59,34 @@ function readState(dir) {
   let raw; try { raw = fs.readFileSync(statePath(dir), 'utf8'); } catch (e) { return null; }
   try { const s = JSON.parse(raw.replace(/^\uFEFF/, '')); return s && typeof s === 'object' && Array.isArray(s.phases) ? s : { corrupt: true }; } catch (e) { return { corrupt: true }; }
 }
-/** Write to a temp file, then rename: a crash never leaves half a state file. */
+/** The engine's invariant (docs/decisions/0011): a flow is closed as done only with the user's approval of the explain page and its
+ *  receipt in the state. No command, setting or card may close it otherwise. Returns why not, or null. */
+const CLOSE_RULE = 'Rule "the result is always shown to the user" (docs/decisions/0011)';
+function closeProblem(state) {
+  if (!state || state.corrupt || !state.done) return null;
+  const r = state.receipts && state.receipts.explain;
+  if (state.approvals && state.approvals.explain === true && r && typeof r.at === 'string' && typeof r.prompt === 'string') return null;
+  return CLOSE_RULE + ': a flow closes only with the user\'s approval of the explain page and its receipt. Nothing was closed.';
+}
+/** Write to a temp file, then rename: a crash never leaves half a state file. A state that would close without the user's approval
+ *  receipt is never written (closeProblem): the call throws instead. */
 function writeState(dir, state) {
+  const shut = closeProblem(state); if (shut) throw new Error(shut);
   fs.mkdirSync(stateHome(), { recursive: true });
   const file = statePath(dir); const text = JSON.stringify(Object.assign({ project: norm(path.resolve(dir)) }, state), null, 2);
   const tmp = file + '.' + process.pid + '.tmp';
   fs.writeFileSync(tmp, text);
   try { fs.renameSync(tmp, file); } catch (e) { fs.copyFileSync(tmp, file); fs.rmSync(tmp, { force: true }); }
   try { fs.mkdirSync(flowDir(dir), { recursive: true }); fs.writeFileSync(mirrorPath(dir), text.replace(/^\{/, '{\n  "_note": "Copy for reading only. The hooks use ' + file + '",')); } catch (e) { /* the copy is only for reading */ }
+  // .flow/ is a working folder: plans are throwaway, decisions are kept elsewhere. It ignores itself, unless the repo already tracks
+  // files under .flow/ (then ignoring them would hide their changes); an existing .flow/.gitignore is never overwritten.
+  try { if (!fs.existsSync(flowDir(dir) + '/.gitignore') && !tracksFlow(dir)) fs.writeFileSync(flowDir(dir) + '/.gitignore', '*\n'); } catch (e) { /* only a convenience */ }
+}
+const tracked = new Map();
+/** Does git track any file under dir/.flow/? Asked once per process and project; no git or no repo: no. */
+function tracksFlow(dir) {
+  if (!tracked.has(dir)) { const r = require('child_process').spawnSync('git', ['ls-files', '--', '.flow'], { cwd: dir, encoding: 'utf8' }); tracked.set(dir, r.status === 0 && !!String(r.stdout || '').trim()); }
+  return tracked.get(dir);
 }
 const isType = (t) => typeof t === 'string' && Object.prototype.hasOwnProperty.call(TYPES, t);
 function isOn(state) { return !!(state && !state.corrupt && state.active && !state.paused); }
@@ -188,9 +208,14 @@ function stepList(state) {
   return state.phases.map((p, k) => (k + 1) + '. ' + LABEL[p] + (k < i ? ' ✅' : k === i ? ' (Current)' : '')).join('\n');
 }
 /** What the flow is waiting for from the user right now, or null. */
-function waiting(state) {
+/** The user's own stop (plan or explain) when it waits, as a line, else null. Stops come before an agent's question. */
+function stopWaiting(state) {
   if (state.phase === 'plan' && !state.approvals.plan) return 'approve the plan page (.flow/plan.html). Reply /flow ok, or say what to change.';
   if (state.phase === 'explain' && !state.approvals.explain) return 'check the explain page (.flow/explain.html). Reply /flow ok, or say what is wrong.';
+  return null;
+}
+function waiting(state) {
+  const stop = stopWaiting(state); if (stop) return stop;
   if (state.needYou) return state.needYou;
   if (state.phase === 'questions' && state.asked && !state.answered) return 'answer the questions page (.flow/questions.html). Paste the copied line here.';
   return null;
@@ -218,6 +243,33 @@ function guard(name) {
   const at = [path.join(__dirname, name + '.js'), path.join(__dirname, '..', 'guards', name + '.js'), path.join(__dirname, '..', '..', 'guards', name + '.js')];
   return require(at.find((p) => fs.existsSync(p)) || at[2]);
 }
+/** The home's agentio.config.json when dir is one of its projects (projects/<name>), else null. */
+function homeConfigOf(dir) {
+  if (path.basename(path.dirname(path.resolve(dir))) !== 'projects') return null;
+  const home = readJson(norm(path.resolve(dir, '..', '..')) + '/agentio.config.json', null);
+  return home && home.home === true ? home : null;
+}
+/** One fallback rule for settings: a project's own value, else its home's (docs/decisions/0009). key: 'factory' (the whole object)
+ *  or 'paths.<name>' (one path, e.g. paths.decisions). undefined when neither has it. */
+function setting(dir, key) {
+  const get = (c) => key.split('.').reduce((o, k) => (o && typeof o === 'object' && !Array.isArray(o) ? o[k] : undefined), c);
+  const ok = (v) => (key === 'factory' ? !!v && typeof v === 'object' && !Array.isArray(v) : typeof v === 'string' && v.trim() !== '');
+  const own = get(readJson(dir + '/agentio.config.json', null) || {}); if (ok(own)) return own;
+  const home = get(homeConfigOf(dir) || {}); return ok(home) ? home : undefined;
+}
+/** The "factory" settings of a project: its own agentio.config.json, else the home's it sits in (projects/<name>). {} when none. */
+function factoryConfig(dir) { return setting(dir, 'factory') || {}; }
+/** The factory's cards folder (relative), when the factory is on: the agent edits cards in every phase, like .flow/; null when off. */
+function cardsDir(dir) {
+  const f = factoryConfig(dir); if (f.enabled !== true) return null;
+  const d = norm(typeof f.cardsDir === 'string' && f.cardsDir.trim() ? f.cardsDir.trim() : 'backlog').replace(/^\.\//, '').replace(/\/+$/, '');
+  return /^\/|^[A-Za-z]:|(^|\/)\.\.(\/|$)|^\.flow(\/|$)|^\.claude(\/|$)|^\.?$/.test(d) ? null : d;
+}
+/** The factory's library (installed .claude/factory/, or factory/ in the kit's sources); null when this kit has none. */
+function factory() {
+  const at = [path.join(__dirname, '..', 'factory', 'lib.js'), path.join(__dirname, '..', '..', 'factory', 'lib.js')].find((p) => fs.existsSync(p));
+  return at ? require(at) : null;
+}
 function readStdin() { try { return JSON.parse(fs.readFileSync(0, 'utf8') || '{}'); } catch (e) { return {}; } }
 
-module.exports = { APPROVAL_WORDS, APPROVAL_NAMED, wordsRe, guard, damaged, damagedLine, real, stateHome, mirrorPath, planHash, isType, walkFiles, TYPES, LABEL, PROOF_PHASES, MAX_ROUNDS, norm, lower, clean, projectDir, flowDir, statePath, readJson, readState, writeState, isOn, rel, globToRe, matchAny, isTestFile, taskOf, currentTask, readConfig, detectConfig, run, tail, runChecks, treeHash, writeVerify, stepList, waiting, readStdin, home: () => norm(os.homedir()) };
+module.exports = { CLOSE_RULE, closeProblem, setting, factoryConfig, cardsDir, factory, APPROVAL_WORDS, APPROVAL_NAMED, wordsRe, guard, damaged, damagedLine, real, stateHome, mirrorPath, planHash, isType, walkFiles, TYPES, LABEL, PROOF_PHASES, MAX_ROUNDS, norm, lower, clean, projectDir, flowDir, statePath, readJson, readState, writeState, isOn, rel, globToRe, matchAny, isTestFile, taskOf, currentTask, readConfig, detectConfig, run, tail, runChecks, treeHash, writeVerify, stepList, waiting, stopWaiting, readStdin, home: () => norm(os.homedir()) };
