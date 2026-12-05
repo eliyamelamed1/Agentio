@@ -10,7 +10,8 @@
 //           session start) the session is in another project, or another project's flow is the active one. Exit 0, nothing said.
 //   unsure  anything else: a path that holds the project, a command whose paths cannot be read ($, `, ~, globs, cd/pushd/popd/
 //           Set-Location, -C, glued flags), no cwd, no flow picked among several, the home root. The command runs, but only a block
-//           leaves it (exit 2, "permissionDecision": "deny", "decision": "block"): an allow, added context or plain output is dropped.
+//           leaves it (exit 2, "permissionDecision": "deny" or "ask", "decision": "block", "continue": false): an allow, added context or
+//           plain output is dropped. Text run as code (| sh, xargs, eval, source, base64 -d, node -e, python -c, awk system()) is unsure too.
 // Paths: real paths on both sides (a linked project folder or home), Git Bash /c/... on Windows, case ignored on Windows and macOS.
 // A runner failure (no shell, spawn error) exits 2 on PreToolUse, so the tool call is blocked, and 1 elsewhere.
 const fs = require('fs'); const path = require('path'); const cp = require('child_process');
@@ -34,7 +35,11 @@ function real(p) {
 const PATH_KEYS = ['file_path', 'path', 'notebook_path', 'cwd', 'directory'];
 // Words that move where the rest of a command runs, or hide a path in a flag: the command cannot be read.
 const MOVES = /^(cd|pushd|popd|chdir|set-location|push-location|pop-location|sl)$/i;
-const unreadable = (cmd) => /[$`~*?]/.test(cmd) || cmd.replace(/["']/g, ' ').split(/[\s;|&<>()]+/).some((w) => MOVES.test(w) || /^-C/.test(w) || (/^-/.test(w) && /[=\/\\]/.test(w)));
+// Text run as code: piped into a shell, xargs, eval, source / ., base64 decoding, an interpreter given code inline (-e, -c, -i, -p, -r, --eval),
+// awk calling system(). Its paths are not in the command line.
+const AS_CODE = [/\|\s*(sudo\s+)?(sh|bash|zsh|dash|ksh|fish|pwsh|powershell)\b/i, /(^|[\s;|&(])(xargs|eval|source|exec)\b/, /(^|[;|&(]\s*)\.\s+\S/, /\bbase64\b[^|;&]*\s(-d|-D|--decode)\b/,
+  /\b(perl|ruby|python[\d.]*|node|nodejs|deno|bun|php|pwsh|powershell|bash|sh|zsh|dash|ksh|osascript|lua|tclsh)(\.exe)?\s+(-\S*\s+)*(-[ecipr]\b|--eval\b|-command\b)/i, /\b[gm]?awk\b[^|;&]*\bsystem\s*\(/];
+const unreadable = (cmd) => AS_CODE.some((re) => re.test(cmd)) || /[$`~*?]/.test(cmd) || cmd.replace(/["']/g, ' ').split(/[\s;|&<>()]+/).some((w) => MOVES.test(w) || /^-C/.test(w) || (/^-/.test(w) && /[=\/\\]/.test(w)));
 /** The words of a shell command that may be paths: every non-flag word (a bare `projects` counts), split on spaces and operators. */
 const words = (cmd) => String(cmd || '').replace(/["']/g, ' ').split(/[\s;|&<>()]+/).filter((w) => w && !w.startsWith('-'));
 const pathLike = (w) => /[\/\\.]/.test(w);
@@ -74,8 +79,9 @@ function blockOnly(r) {
   if (r.status === 2) return { err: r.stderr, code: 2 };
   let j = null; try { j = JSON.parse(String(r.stdout || '').trim()); } catch (e) { return { code: 0 }; }
   const h = j && j.hookSpecificOutput;
-  if (h && h.permissionDecision === 'deny') return { out: JSON.stringify({ hookSpecificOutput: { hookEventName: h.hookEventName, permissionDecision: 'deny', permissionDecisionReason: h.permissionDecisionReason } }), code: 0 };
+  if (h && (h.permissionDecision === 'deny' || h.permissionDecision === 'ask')) return { out: JSON.stringify({ hookSpecificOutput: { hookEventName: h.hookEventName, permissionDecision: h.permissionDecision, permissionDecisionReason: h.permissionDecisionReason } }), code: 0 };
   if (j && j.decision === 'block') return { out: JSON.stringify({ decision: 'block', reason: j.reason }), code: 0 };
+  if (j && j.continue === false) return { out: JSON.stringify({ continue: false, stopReason: j.stopReason }), code: 0 };
   return { code: 0 };
 }
 module.exports = { scope, inScope, abs, words, winPath, blockOnly };

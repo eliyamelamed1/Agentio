@@ -31,13 +31,20 @@ function readManifest(home) {
   const hashes = {}; for (const [k, v] of Object.entries(j.hashes && typeof j.hashes === 'object' ? j.hashes : {})) if (safeRel(k) && typeof v === 'string') hashes[k] = v;
   return { projects, skills: all('skills'), agents: all('agents'), hashes };
 }
+const isLink = (p) => { try { return fs.lstatSync(p).isSymbolicLink(); } catch (e) { return false; } };
+/** The first symlink on the way from <home>/.claude to <home>/.claude/<rel> (rel: "skills/a-x/ref/notes.md"), as ".claude/…", or null.
+ *  Nothing is ever written or deleted through a link: it could lead anywhere (a victim folder, ~/.bashrc). */
+function linkIn(home, rel) {
+  let cur = path.resolve(home, '.claude'); if (isLink(cur)) return '.claude';
+  for (const s of fwd(rel).split('/')) { cur = path.join(cur, s); if (isLink(cur)) return '.claude/' + fwd(path.relative(path.resolve(home, '.claude'), cur)); }
+  return null;
+}
 /** Where a pack item lives: <home>/.claude/skills/<n> or <home>/.claude/agents/<n>.md, or null when the name is not a plain name, the
- *  path would leave that folder, or (a skill folder) it holds a .git: such a folder is never ours to replace or delete. */
+ *  path would leave that folder, it or a folder above it is a symlink, or (a skill folder) it holds a .git: never ours to touch. */
 function spot(home, kind, n) {
   if (!KINDS.includes(kind) || typeof n !== 'string' || !NAME.test(n)) return null;
   const base = path.resolve(home, '.claude', kind); const p = path.resolve(base, kind === 'skills' ? n : n + '.md');
-  if (path.dirname(p) !== base) return null;
-  try { if (fs.lstatSync(base).isSymbolicLink()) return null; } catch (e) { /* not there yet */ }
+  if (path.dirname(p) !== base || linkIn(home, kind + '/' + path.basename(p))) return null;
   if (kind === 'skills' && fs.existsSync(path.join(p, '.git'))) return null;
   return p;
 }
@@ -89,4 +96,4 @@ function locked(home) {
   }
   return { files, dirs };
 }
-module.exports = { NAME, MANIFEST, TAG, TAGGED, KINDS, readJson, fwd, isHome, safeRel, readManifest, spot, hookCommand, tagOf, stripOurs, taggedKeys, homeOf, addendumRole, locked };
+module.exports = { linkIn, isLink, NAME, MANIFEST, TAG, TAGGED, KINDS, readJson, fwd, isHome, safeRel, readManifest, spot, hookCommand, tagOf, stripOurs, taggedKeys, homeOf, addendumRole, locked };

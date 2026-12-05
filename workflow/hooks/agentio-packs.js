@@ -79,6 +79,22 @@ function kitNames(home) {
   const arr = (x) => (Array.isArray(x) ? x : []);
   return { guides: arr(k.guides), skills: KIT_SKILLS.concat(arr(k.guides), arr(k.vendor)), agents: arr(k.agents) };
 }
+/** The project files a hook command runs (relative, "/"): its path words, with "$CLAUDE_PROJECT_DIR" (any spelling) read as the project
+ *  folder and --require=x / -r x read as x, plus one level of the relative require()/import of each script found. */
+function scriptsOf(dir, cmd) {
+  const out = []; const add = (r) => { if (safeRel(r) && !out.includes(r)) { try { if (fs.lstatSync(path.join(dir, r)).isFile()) out.push(r); } catch (e) { /* not a file */ } } };
+  const text = String(cmd).replace(/\$\{CLAUDE_PROJECT_DIR(:?[-=+?][^}]*)?\}|\$CLAUDE_PROJECT_DIR\b/g, '.').replace(/["']/g, '');
+  for (const w of text.split(/[\s;|&<>()]+/)) { const v = w.replace(/^--?[A-Za-z][\w-]*=/, ''); if (/[\/.]/.test(v) && !/^-/.test(v)) add(fwd(path.posix.normalize(fwd(v)))); }
+  for (const s of out.slice()) {
+    if (!/\.(c|m)?(j|t)s$/.test(s)) continue; let src = ''; try { src = fs.readFileSync(path.join(dir, s), 'utf8'); } catch (e) { continue; }
+    for (const m of src.matchAll(/(?:require\s*\(\s*|import\s*\(\s*|\bfrom\s*|^\s*import\s*)['"](\.{1,2}\/[^'"]+)['"]/gm)) {
+      const base = fwd(path.posix.normalize(path.posix.join(path.posix.dirname(s), m[1])));
+      const hit = ['', '.js', '.mjs', '.cjs', '.ts', '/index.js'].map((e) => base + e).find((r) => safeRel(r) && fs.existsSync(path.join(dir, r)) && fs.lstatSync(path.join(dir, r)).isFile());
+      if (hit && !out.includes(hit)) out.push(hit);
+    }
+  }
+  return out;
+}
 /** The project's settings.json hooks as groups to merge: { event: [group] }. The kit's own launcher is left out (the home runs it already). */
 function projectHooks(home, p, notes, user, hookFiles) {
   const file = path.join(home, 'projects', p, '.claude', 'settings.json'); if (!fs.existsSync(file)) return {};
@@ -94,9 +110,7 @@ function projectHooks(home, p, notes, user, hookFiles) {
         if (!h || h.type !== 'command' || typeof h.command !== 'string') { other++; continue; }
         if (U.OURS.test(h.command)) { kit++; continue; }
         hooks.push(Object.assign(ev === 'PreToolUse' ? { onFailure: 'block' } : {}, h, { command: hookCommand(p, h.command, user) })); // a PreToolUse that cannot run blocks
-        for (const w of String(h.command).replace(/\$\{?CLAUDE_PROJECT_DIR\}?/g, '.').replace(/["']/g, ' ').split(/[\s;|&<>()]+/)) { // the scripts it runs: locked during a flow
-          const r = fwd(path.posix.normalize(fwd(w))); if (/[\/.]/.test(w) && safeRel(r) && fs.existsSync(path.join(home, 'projects', p, r)) && !hookFiles.includes(r)) hookFiles.push(r);
-        }
+        for (const r of scriptsOf(path.join(home, 'projects', p), h.command)) if (!hookFiles.includes(r)) hookFiles.push(r); // locked during a flow
       }
       if (hooks.length) (out[ev] = out[ev] || []).push(Object.assign(g.matcher !== undefined ? { matcher: g.matcher } : {}, { hooks }));
     }
@@ -185,28 +199,33 @@ const excludeEntries = (pl, settingsLocal) => (Object.keys(pl.projects).length ?
 function validate(settings) { if (!settings) return {}; const r = U.readSettings(settings); return r.error ? { error: r.error } : {}; }
 
 /** Installs every pack. settings: the file the project hooks go to (null: none, e.g. a --cloud home on this machine). Returns lines. */
+/** A symlink on the way to .claude/<rel>: noted once per run and skipped (true). Never written or deleted through. */
+let linked = new Set();
+function linkSkip(home, rel) { const l = PL.linkIn(home, rel); if (l) linked.add(l); return !!l; }
+const linkLines = () => Array.from(linked).sort().map((l) => l + ' is a symlink: nothing was written or deleted through it. Look at where it leads, then remove it by hand.');
 function install(home, settings) {
+  linked = new Set();
   const c0 = path.join(home, '.claude'); const user = !!settings && fwd(path.resolve(settings)) !== fwd(path.resolve(c0, 'settings.local.json'));
   const pl = plan(home, user); const mf = readManifest(home); const c = path.join(home, '.claude'); const lines = []; const kept = [];
   // Ours by the manifest, no longer in any project: removed when untouched, kept (and no longer ours) when edited.
   for (const kind of ['skills', 'agents']) for (const n of mf[kind]) {
     if (Object.values(pl.projects).some((x) => x[kind].includes(n))) continue;
-    const at = spot(home, kind, n); if (!at || !fs.existsSync(at)) continue;
+    const at = spot(home, kind, n); if (!at) { linkSkip(home, kind + '/' + (kind === 'skills' ? n : n + '.md')); continue; } if (!fs.existsSync(at)) continue;
     if (edited(home, kind, n, mf.hashes)) kept.push('.claude/' + fwd(itemPath(kind, n))); else fs.rmSync(at, { recursive: true, force: true });
   }
   for (const p of Object.keys(pl.projects)) for (const n of pl.projects[p].skills) { // a skill folder holds exactly the project's files
     const want = new Set(Object.keys(pl.files).filter((k) => k.startsWith('skills/' + n + '/')).map((k) => k.slice(('skills/' + n + '/').length)));
     const at = spot(home, 'skills', n); if (!at) continue;
-    for (const f of files(at, '', [])) if (!want.has(f)) fs.rmSync(path.join(at, f), { force: true });
+    for (const f of files(at, '', [])) if (!want.has(f) && !PL.linkIn(home, 'skills/' + n + '/' + f)) fs.rmSync(path.join(at, f), { force: true });
   }
-  for (const [rel, data] of Object.entries(pl.files)) { const [kind, n] = rel.split('/'); if (!spot(home, kind, n.replace(/\.md$/, ''))) continue; const dst = path.join(c, rel); fs.mkdirSync(path.dirname(dst), { recursive: true }); if (!fs.existsSync(dst) || !fs.readFileSync(dst).equals(data)) fs.writeFileSync(dst, data); }
+  for (const [rel, data] of Object.entries(pl.files)) { if (linkSkip(home, rel)) continue; const [kind, n] = rel.split('/'); if (!spot(home, kind, n.replace(/\.md$/, ''))) continue; const dst = path.join(c, rel); fs.mkdirSync(path.dirname(dst), { recursive: true }); if (!fs.existsSync(dst) || !fs.readFileSync(dst).equals(data)) fs.writeFileSync(dst, data); }
   const mfFile = path.join(c, MANIFEST);
   if (Object.keys(pl.projects).length) { const t = manifestText(pl); if (!fs.existsSync(mfFile) || fs.readFileSync(mfFile, 'utf8') !== t) { fs.mkdirSync(c, { recursive: true }); fs.writeFileSync(mfFile, t); } } else fs.rmSync(mfFile, { force: true });
   if (settings) mergeHooks(settings, pl.hooks, known(pl, mf));
   gitExclude(home, excludeEntries(pl, !!settings && !user));
   for (const p of Object.keys(pl.projects)) { const x = pl.projects[p]; lines.push('Project pack ' + p + ': ' + x.skills.length + ' skill(s), ' + x.agents.length + ' agent(s)' + (x.hooks ? ', ' + x.hooks + ' hook(s) into ' + (settings ? label(home, settings) : '(none here: the cloud setup script merges them)') : '') + '.'); }
   for (const k of kept) lines.push('Kept ' + k + ': its project no longer has it, but you edited the copy. It is yours now; delete it when done.');
-  return lines.concat(pl.notes);
+  return lines.concat(pl.notes, linkLines());
 }
 /** Whether a copy of ours differs from what we wrote (by the manifest's hashes); a link or a name that is not ours counts as edited. */
 function edited(home, kind, n, hashes) {
@@ -217,18 +236,20 @@ function edited(home, kind, n, hashes) {
 
 /** Drift, per project: what --home --check reports. settings: where the project hooks should be (null: not checked). */
 function check(home, settings) {
+  linked = new Set();
   const pl = plan(home); const mf = readManifest(home); const c = path.join(home, '.claude'); const out = [];
   const fix = ' (fix: node install.js --home, then re-check)';
   for (const p of Object.keys(pl.projects).sort()) {
     const x = pl.projects[p]; const say = (s) => out.push('pack ' + p + ': ' + s + fix);
     for (const rel of Object.keys(pl.files).filter((k) => x.skills.some((n) => k.startsWith('skills/' + n + '/')) || x.agents.some((n) => k === 'agents/' + n + '.md'))) {
-      const dst = path.join(c, rel);
+      const dst = path.join(c, rel); if (linkSkip(home, rel)) continue;
       if (!fs.existsSync(dst)) say('missing  .claude/' + rel); else if (!fs.readFileSync(dst).equals(pl.files[rel])) say('differs  .claude/' + rel + ' (the project changed it, or the copy was edited)');
     }
     for (const n of x.skills) { const at = spot(home, 'skills', n); for (const f of at ? files(at, '', []) : []) if (!pl.files['skills/' + n + '/' + f]) say('extra    .claude/skills/' + n + '/' + f); }
   }
   for (const kind of ['skills', 'agents']) for (const n of mf[kind]) {
-    const at = spot(home, kind, n); if (Object.values(pl.projects).some((x) => x[kind].includes(n)) || !at || !fs.existsSync(at)) continue;
+    const at = spot(home, kind, n); if (!at) linkSkip(home, kind + '/' + (kind === 'skills' ? n : n + '.md'));
+    if (Object.values(pl.projects).some((x) => x[kind].includes(n)) || !at || !fs.existsSync(at)) continue;
     const p = Object.keys(mf.projects).find((q) => (mf.projects[q][kind] || []).includes(n)) || '?';
     out.push('pack ' + p + ': extra    .claude/' + fwd(itemPath(kind, n)) + ' (the project no longer has it)' + fix);
   }
@@ -244,14 +265,16 @@ function check(home, settings) {
       for (const p of Array.from(new Set(extra.map(pOf)))) out.push('pack ' + p + ': hooks    ' + where + ' has ' + extra.filter((k) => pOf(k) === p).length + ' Agentio-written hook(s) the project no longer has' + fix);
     }
   }
+  for (const l of linked) out.push('packs: link     ' + l + ' is a symlink where a pack copy belongs (remove it by hand, then node install.js --home)');
   return out;
 }
 
 /** Takes every pack out: the copies we wrote (an edited one stays, named), the manifest, our hook entries, the exclude block. */
 function remove(home, settings) {
+  linked = new Set();
   const mf = readManifest(home); const c = path.join(home, '.claude'); const lines = []; let n = 0;
   for (const kind of ['skills', 'agents']) for (const x of mf[kind]) {
-    const at = spot(home, kind, x); if (!at || !fs.existsSync(at)) continue;
+    const at = spot(home, kind, x); if (!at) { linkSkip(home, kind + '/' + (kind === 'skills' ? x : x + '.md')); continue; } if (!fs.existsSync(at)) continue;
     if (edited(home, kind, x, mf.hashes)) lines.push('Kept .claude/' + fwd(itemPath(kind, x)) + ': you edited this copy of a project pack. Delete it by hand.'); else { fs.rmSync(at, { recursive: true, force: true }); n++; }
   }
   fs.rmSync(path.join(c, MANIFEST), { force: true });
@@ -259,7 +282,7 @@ function remove(home, settings) {
   if (settings && fs.existsSync(settings)) { const r = U.readSettings(settings); if (r.error) lines.push('Note: ' + r.error + ' Its project hooks were left in.'); else { h = stripOurs(r.s, Object.keys(mf.projects)); U.save(settings, r.s, r.raw, true); } }
   gitExclude(home, []);
   if (n || h) lines.unshift('Removed ' + n + ' project pack item(s) and ' + h + ' project hook(s) Agentio had merged. The projects were not changed.');
-  return lines;
+  return lines.concat(linkLines());
 }
 
 module.exports = { addendumRole, projectNames, MANIFEST, DESC_MAX, TAGGED, plan, install, check, remove, descLines, validate, hookCommand, rewrite, NAME, readManifest, stripOurs, excludeStart: EXCLUDE_START };
