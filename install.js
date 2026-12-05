@@ -8,18 +8,21 @@
 //   node install.js --home [dir]    a home repo: kit + hooks in <dir> (default: this kit's own folder), projects/ beside it
 //   node install.js --home --check  exit 1 when the committed .claude/ copy differs from the sources (so it never drifts)
 //   node install.js --check <repo>  the same for a repo install (both also print the always-loaded total vs its budget)
-//   node install.js --remove <repo> take our hooks out of the repo's settings.json (files stay)
+//   node install.js --remove <repo> take our hooks out of the repo's settings.json (files stay); a home's project packs go too
+//   (a home also gets each project's pack: copies of its skills and agents, its hooks in settings.local.json; workflow/hooks/agentio-packs.js)
 //   node install.js --git-hook <repo>  a real git pre-push hook that runs the pre-push gate (guards/prepush.js)
 //   node install.js --print         print the hooks block
 //   node install.js --doctor [dir]  one line per check (installed, wired, same as the sources, runs here, seen in a real session)
 const fs = require('fs'); const path = require('path');
 const { fwd, die } = require('./scripts/install/util');
 const C = require('./scripts/install/copy'); const S = require('./scripts/install/settings');
+const P = require('./workflow/hooks/agentio-packs.js'); // project packs: projects/<name>/.claude skills, agents and hooks (decision 0017)
 const USAGE = `Agentio installer
 
   node install.js <repo>            install the kit into <repo>/.claude/ and its launcher (one command per event) into <repo>/.claude/settings.json
   node install.js --cloud <repo>    same files, but no hooks in the repo; writes .claude/agentio-cloud-setup.sh for the cloud environment's setup step
   node install.js --home [dir]      a home repo: open Claude Code there, projects live in <dir>/projects/<name>/ (dir: this kit's folder by default; add --cloud for cloud sessions)
+                                    each project's skills and agents are copied in as <name>-<skill>, its hooks go to .claude/settings.local.json (workflow/INSTALL.md, Project packs)
   node install.js --home --check [dir]  exit 1 and list the files when <dir>/.claude/ differs from the kit sources
   node install.js --check <repo>    the same for a repo install; both print the always-loaded total against its budget
   node install.js --chat <out-dir>  build flow-chat.skill and PROJECT-RULES.template.md for Claude app chats
@@ -42,6 +45,9 @@ function repoArg(p) {
 function installRepo(repo, cloud, home) {
   const rs = cloud ? null : S.readRepoSettings(repo); // checked before anything is copied
   if (home) C.readConfig(repo); // so is the home's config
+  const local = home && !cloud ? path.join(repo, '.claude', 'settings.local.json') : null; // where a home's project hooks go
+  const projects = home && cloud ? S.cloudProjects(repo) : []; // and the projects the cloud setup clones
+  if (local) { const v = P.validate(local); if (v.error) die(v.error + ' Nothing was changed. Fix it first.'); }
   const outs = C.managedOutputs(repo, home); // and the guides and roles: a bad config or a bad token stops the install before the first copy
   const madeConfig = C.copyKit(repo);
   const { kept, removed, retired } = C.writeManaged(repo, outs);
@@ -50,8 +56,8 @@ function installRepo(repo, cloud, home) {
   require('./workflow/hooks/flow-pace.js').writeBaseline(require('./workflow/hooks/flow-lib.js'), fwd(repo));
   const count = (set) => Array.from(new Set(Object.keys(outs[set]).map(C.SETS[set].name))).length - kept[set].length;
   const lines = kept.guides.map(C.SETS.guides.kept).concat(kept.vendor.map(C.SETS.vendor.kept), kept.agents.map(C.SETS.agents.kept), C.removedLines(removed), C.retiredLines(retired), ['Installed into ' + fwd(repo) + '/.claude/ (hooks, guards, skill, vendor, ' + count('guides') + ' guides as skills, ' + count('agents') + ' roles as agents' + (count('vendor') ? ', ' + count('vendor') + ' vendored skill' + (count('vendor') === 1 ? '' : 's') + ' you asked for' : '') + ').', madeConfig ? 'Created agentio.config.json: fill in your commands.' : 'Kept your agentio.config.json.']);
-  if (home) lines.push('Home repo: open Claude Code in ' + fwd(repo) + ' and put projects in projects/<name>/ (git clone <url> projects/<name>).');
-  if (cloud) lines.push(...S.cloudScript(repo));
+  if (home) lines.push('Home repo: open Claude Code in ' + fwd(repo) + ' and put projects in projects/<name>/ (git clone <url> projects/<name>).', ...P.install(repo, local), 'A project\'s rules always on: add the line @projects/<name>/AGENTS.md to the home\'s CLAUDE.md (optional; it loads on every turn).');
+  if (cloud) lines.push(...S.cloudScript(repo, projects));
   else lines.push(...S.wire(repo, rs), 'Commit .claude/ and agentio.config.json with your code. Restart Claude Code.');
   const budget = require('./scripts/install/check').budgetLine(repo); if (/^Warning/.test(budget)) lines.push(budget); // over budget: said at the end, where it is read
   console.log(lines.join('\n'));
@@ -62,7 +68,7 @@ function check(home, pos) {
   // The wrong mode says so in one line instead of listing every file that differs.
   const mode = K.modeMismatch(dir, home); if (mode) die(mode);
   const problems = K.checkHome(dir, notes, home);
-  console.log([K.budgetLine(dir)].concat(K.contextLines(dir)).join('\n')); // a warning at most, never the reason for exit 1
+  console.log([K.budgetLine(dir)].concat(home ? K.packLines(dir) : [], K.contextLines(dir)).join('\n')); // a warning at most, never the reason for exit 1
   // Each line says its own fix: --home repairs files, hooks, matchers and timeouts; a disableAllHooks is the user's to remove by hand.
   const byHand = problems.every((p) => /^disable/.test(p));
   const fix = 'node install.js ' + (home ? '--home' + (pos[0] ? ' ' + pos[0] : '') : pos[0]);
