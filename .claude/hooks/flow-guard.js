@@ -195,16 +195,19 @@ function guardProject(f) {
       const folderHit = !rec && it.folder && Object.values(IND.RECORDS).map((x) => '.flow/' + x).find((x) => W.reaches(it, rdir + '/' + x));
       if (rec || folderHit) block((tool === 'NotebookEdit' ? 'a review record is not a notebook: ' : '') + 'write the review record with the Write tool, so the hooks can record exactly what the reviewer wrote (' + (rec || folderHit) + '; ' + IND.RULE + ').');
     }
-    if (r.startsWith('.flow/')) written.push({ dir, rel: r });
+    if (r.startsWith('.flow/') && !it.alt) written.push({ dir, rel: r });
     if (r.startsWith('.flow/') || r === '.flow' || (!it.folder && SKILL_TEXT.test(r))) continue;
     // The factory's cards are its working records (L.cardsDir): edited in every phase, like .flow/; out of the seals too.
     const cards = L.cardsDir(dir); if (cards && (r === cards || r.startsWith(cards + '/'))) continue;
     if (localOnly(r, it.folder)) continue;
     if (it.redirect && /\.(log|txt|out)$/i.test(r) && !fs.existsSync(it.abs)) continue; // new scratch output file
-    written.push({ dir, rel: r }); // a change to the work itself; blocked below, or allowed and then recorded
+    if (!it.alt) written.push({ dir, rel: r }); // a change to the work itself; blocked below, or allowed and then recorded
     // In a phase sealed as a whole tree, a file the seal reports as new may be deleted (the advice of the seal line): that file only.
     if (noEdit && it.rm && !it.folder && !f.corrupt && newOnes(dir, state).some((n) => n === r || (process.platform === 'win32' && n.toLowerCase() === r.toLowerCase()))) continue;
     if (noEdit) block(whyNoEdit + (shell ? ' This command changes ' + (r || 'files') + '.' : ''));
+    // The reading of a backslash this platform's shell does not use (flow-walk): it can reach what is protected (above: the kit, the state,
+    // the plan files, a locked phase) and a locked test, but it names no file the command writes, so the task's scope does not apply to it.
+    if (it.alt) { if ((state.tasks || []).some((t) => t.locked && L.matchAny(t.tests, r))) taskRules(r, it); continue; }
     if (!code) continue;
     if (it.folder) block('this command changes files the guard cannot name (' + (it.raw || r) + ' is a folder). Name the files directly, or ask the user.');
     taskRules(r, it);

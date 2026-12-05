@@ -52,3 +52,22 @@ test('B: from the home, git acts on the home repo: kit-changing git is blocked w
     blocked(hbash(h, h, c), /would change the kit while a flow is open.*finish or `\/flow off` first/, 'home: ' + c);
   blocked(hbash(h, h, 'git clone https://x/a.git projects/a'), /holds|folder|not in task/, 'clone over the open project a');
 });
+
+// A backslash has two readings (flow-walk): the shell's own one is the command, the other only reaches what is protected.
+// Scope (is it in the task?) follows the platform's reading; both platforms are pinned here by forcing the reading in-process.
+test('backslash readings: scope follows the platform\'s shell, protection holds for either reading', () => {
+  const HOOKS = process.env.AGENTIO_TEST_HOOKS ? path.resolve(process.env.AGENTIO_TEST_HOOKS) : path.resolve(__dirname, '..');
+  const G = require(path.join(HOOKS, 'flow-guard.js')); const W = require(path.join(HOOKS, 'flow-walk.js'));
+  const w = world(); const was = W.platform.windows; const env = process.env.CLAUDE_PROJECT_DIR;
+  const run = (windows, command) => { W.platform.windows = windows; process.env.CLAUDE_PROJECT_DIR = w.home;
+    try { return G.run({ cwd: w.a, hook_event_name: 'PreToolUse', tool_name: 'Bash', tool_input: { command } }, { record: false }); } finally { W.platform.windows = was; if (env === undefined) delete process.env.CLAUDE_PROJECT_DIR; else process.env.CLAUDE_PROJECT_DIR = env; } };
+  const out = fs.mkdtempSync(require('os').tmpdir() + '/cpout-').replace(/\//g, '\\');
+  // Windows: cp -t D:\a\_temp\...\cpout-X is that folder; bash would read a project file "D:a_temp...", which is no write there.
+  assert.equal(run(true, 'cp -t ' + out + ' src/other.js').block, undefined, 'windows: a backslash folder outside the project');
+  assert.equal(run(true, 'echo x > src\\login.js').block, undefined, 'windows: src\\login.js is src/login.js, in T1');
+  // bash: src\login.js is the file srclogin.js, which no task holds (requiring "out of scope in both" would let it through).
+  assert.match(run(false, 'echo x > src\\login.js').block || '', /srclogin\.js is not in task T1/, 'bash: the escape is dropped');
+  // Protection, from the reading the shell does not use: the state folder (bash reading on Windows), a locked test (Windows reading on bash).
+  assert.match(run(true, 'echo {} > ~/.claude/flow-st\\ate/x.json').block || 'allowed', /are written by the hooks only/, 'windows: bash reading reaches the state');
+  assert.match(run(false, 'echo x > src\\_tests\\login.test.js').block || '', /is locked: it already ran red for T1/, 'bash: windows reading reaches a locked test');
+});

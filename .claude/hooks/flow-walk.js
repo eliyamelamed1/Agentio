@@ -18,6 +18,8 @@ const UNREADABLE = /[$`]|%[A-Za-z_][A-Za-z0-9_]*%|^~/;
 const GLOB = /[*?[]/;
 // A backslash the two readings of parse() differ on: before a plain character (\a \_ \. \- \1).
 const WIN_BACKSLASH = /\\[^\s'"$`\\;&|<>(){}*?[\]!#]/;
+// Which reading is the shell's own: Windows paths on win32, bash everywhere else. Tests set it to read the other platform.
+const platform = { windows: process.platform === 'win32' };
 const SHELL_WORD = /^(do|then|else|elif|if|while|until|!|\{|\}|done|fi)$/;
 /** Flags that move a command into another folder, per command. "--x=dir" or "--x dir". Each one is read like a cd for that command only. */
 const DIR_FLAGS = {
@@ -168,10 +170,13 @@ const BINDERS = /^(read|for|select|mapfile|readarray|getopts|declare|typeset|loc
 function walk(command, base0, home, depth, acc, rebound, oneReading) {
   // A rebinding anywhere outside also holds inside: env HOME=x sh -c 'echo > ~/y'.
   // A backslash before a plain character is an escape to bash and a separator in a Windows path (cp x D:\a\_temp\.claude):
-  // the line is read both ways and every write of either reading counts.
+  // the line is read both ways. The reading of this platform's shell is the command; the other one is marked alt: the guard
+  // checks its writes against what is protected (kit, state, locked files), not against the task's scope.
   if (!acc && !oneReading && WIN_BACKSLASH.test(String(command || ''))) {
     const win = []; win.cds = 0; win.win = true; walk(command, base0, home, depth, win, rebound);
-    return walk(command, base0, home, depth, null, rebound, true).concat(win);
+    const bash = walk(command, base0, home, depth, null, rebound, true);
+    const alt = platform.windows ? bash : win; for (const it of alt) it.alt = true;
+    return bash.concat(win);
   }
   const out = acc || []; if (!acc) { out.cds = 0; out.win = false; } const cmd = String(command || ''); const rb = !!rebound || REBINDS.test(cmd);
   if (!cmd.trim()) return out;
@@ -269,4 +274,4 @@ function reaches(w, p) {
   for (let i = 0; i < Math.min(segs.length, w.glob.length); i++) { if (w.glob[i] === '**') return true; if (!M.segMatch(w.glob[i], segs[i], process.platform === 'win32')) return false; }
   return true;
 }
-module.exports = { walk, fileTarget, reaches, dirFlags, hookDirs, trusted };
+module.exports = { walk, fileTarget, reaches, dirFlags, hookDirs, trusted, platform };

@@ -96,9 +96,11 @@ test('timing: the per-prompt check on a 2,000-file project stays under 80 ms', (
   const d = project();
   for (let i = 0; i < 2000; i++) { const p = d + '/src/m' + (i % 40); fs.mkdirSync(p, { recursive: true }); fs.writeFileSync(p + '/f' + i + '.js', 'x'.repeat(200 + i)); }
   at(d, 'plan'); const st = state(d); S.check(d, st);
-  const t0 = process.hrtime.bigint(); const bad = S.check(d, st); const ms = Number(process.hrtime.bigint() - t0) / 1e6;
+  // Median of 5 warmed runs: one run under a loaded machine (the installed run spawns every suite at once) measures the load, not the check.
+  let bad; const times = [0, 1, 2, 3, 4].map(() => { const t0 = process.hrtime.bigint(); bad = S.check(d, st); return Number(process.hrtime.bigint() - t0) / 1e6; });
+  const ms = times.sort((a, b) => a - b)[2];
   assert.deepEqual(bad, []); assert.ok(ms < CHECK_MS, 'check took ' + ms + ' ms (budget ' + CHECK_MS + ')');
-  const runs = [0, 1, 2].map(() => { const t = Date.now(); say(d, 'hi'); return Date.now() - t; }).sort((a, b) => a - b);
-  assert.ok(runs[1] < HOOK_MS, 'whole hook (node start included) took ' + runs[1] + ' ms (budget ' + HOOK_MS + ')');
-  process.stdout.write('# seal check ' + ms.toFixed(1) + ' ms, whole flow-turn hook ' + runs[1] + ' ms on 2,000 files\n');
+  const runs = [0, 1, 2, 3, 4].map(() => { const t = Date.now(); say(d, 'hi'); return Date.now() - t; }).sort((a, b) => a - b);
+  assert.ok(runs[2] < HOOK_MS, 'whole hook (node start included) took ' + runs[2] + ' ms, median of 5 (budget ' + HOOK_MS + ')');
+  process.stdout.write('# seal check ' + ms.toFixed(1) + ' ms, whole flow-turn hook ' + runs[2] + ' ms on 2,000 files (medians of 5)\n');
 });
