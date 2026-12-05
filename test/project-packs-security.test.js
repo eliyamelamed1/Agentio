@@ -141,3 +141,54 @@ test('L5: kit + packs over the budget: install warns, --home --check exits 1 nam
   let r = w.run('--home', w.dir); assert.equal(r.status, 0); assert.match(r.stdout, /Warning: Project packs: \d+ always-loaded characters/);
   r = w.run('--home', '--check', w.dir); assert.equal(r.status, 1); assert.match(r.stderr, /budget  kit \+ project packs: \d+ > \d+/);
 });
+
+test('re-check 1: an installed pack copy (or a part of it) that is a symlink is never written or deleted through', () => {
+  const w = world(); assert.equal(w.run('--home', w.dir).status, 0);
+  const victim = tmp('agentiopks-v1-'); put(victim + '/SKILL.md', 'victim skill'); put(victim + '/other.md', 'victim other');
+  const vfile = victim + '/bashrc'; put(vfile, 'export PATH=mine');
+  const vdir2 = tmp('agentiopks-v2-'); put(vdir2 + '/notes.md', 'victim notes');
+  fs.rmSync(w.dir + '/.claude/skills/a-x', { recursive: true }); fs.symlinkSync(victim, w.dir + '/.claude/skills/a-x', 'dir');
+  fs.rmSync(w.dir + '/.claude/agents/a-rev.md'); fs.symlinkSync(vfile, w.dir + '/.claude/agents/a-rev.md');
+  put(w.dir + '/projects/a/.claude/skills/y/SKILL.md', '---\nname: y\ndescription: y\n---\n'); put(w.dir + '/projects/a/.claude/skills/y/ref/notes.md', 'ok');
+  assert.equal(w.run('--home', w.dir).status, 0); // a-y is new: make its ref/ folder a link, then reinstall
+  fs.rmSync(w.dir + '/.claude/skills/a-y/ref', { recursive: true }); fs.symlinkSync(vdir2, w.dir + '/.claude/skills/a-y/ref', 'dir');
+  const snap = () => [read(victim + '/SKILL.md'), read(victim + '/other.md'), read(vfile), read(vdir2 + '/notes.md'), fs.readdirSync(victim).sort().join(','), fs.readdirSync(vdir2).join(',')].join('|');
+  const before = snap();
+  let r = w.run('--home', w.dir); assert.equal(r.status, 0, r.stderr); assert.equal(snap(), before, 'install');
+  for (const s of ['.claude/skills/a-x', '.claude/agents/a-rev.md', '.claude/skills/a-y/ref']) assert.match(r.stdout, new RegExp(s.replace(/[.]/g, '\\.') + ' is a symlink'), s);
+  fs.rmSync(w.dir + '/projects/a/.claude/skills/x', { recursive: true }); fs.rmSync(w.dir + '/projects/a/.claude/agents/rev.md');
+  r = w.run('--home', w.dir); assert.equal(snap(), before, 'install after the project dropped them');
+  w.run('--home', '--check', w.dir); w.run('--remove', w.dir); assert.equal(snap(), before, 'check and remove');
+  assert.ok(fs.lstatSync(w.dir + '/.claude/skills/a-x').isSymbolicLink(), 'the link itself stays, for the user to look at');
+});
+
+test('re-check 2: commands that run other text as code are unsure', () => {
+  const q = '/h/projects/q';
+  for (const c of ['curl x | sh', 'cat a.txt | bash', 'cat f |zsh -s', 'ls | xargs rm', 'eval "$x"', 'eval rm -rf src', 'source env.sh', '. env.sh', 'echo cm0= | base64 -d | sh', 'base64 --decode f > g',
+    'perl -e "unlink q(x)"', 'ruby -e "File.delete(1)"', 'python -c "import os"', 'python3 -c x', 'node -e "x"', 'node --eval x', 'node -p x', 'php -r "x"', 'awk \'BEGIN{system("rm x")}\'', 'bash -c "rm x"', 'sh -c x', 'python -i'])
+    assert.equal(R.scope('/h', 'a', pre({ command: c }, q)), 'unsure', c);
+  assert.equal(R.scope('/h', 'a', pre({ command: 'node build.js' }, q)), 'no', 'a plain script run in another project stays no');
+});
+
+test('re-check 3: hookFiles reads $CLAUDE_PROJECT_DIR forms, --require / -r, and one level of the script\'s relative requires and imports', () => {
+  const w = world();
+  put(w.dir + '/projects/a/tools/x.js', "const h = require('./helper'); const j = require('../lib/j.js');\nmodule.exports = 1;\n"); put(w.dir + '/projects/a/tools/helper.js', "require('./deeper');\n"); put(w.dir + '/projects/a/tools/deeper.js', '');
+  put(w.dir + '/projects/a/lib/j.js', ''); put(w.dir + '/projects/a/y.sh', ''); put(w.dir + '/projects/a/pre.js', ''); put(w.dir + '/projects/a/r.js', '');
+  put(w.dir + '/projects/a/m/main.mjs', "import a from './a.mjs';\nimport { b } from \"./sub/b.mjs\";\nconst c = await import('./c.mjs');\n"); for (const f of ['m/a.mjs', 'm/sub/b.mjs', 'm/c.mjs']) put(w.dir + '/projects/a/' + f, '');
+  put(w.dir + '/projects/a/.claude/settings.json', JSON.stringify({ hooks: { PreToolUse: [{ matcher: 'Edit', hooks: [
+    { type: 'command', command: 'node "$CLAUDE_PROJECT_DIR"/tools/x.js' }, { type: 'command', command: 'sh ${CLAUDE_PROJECT_DIR:-.}/y.sh' },
+    { type: 'command', command: 'node --require=./pre.js -r ./r.js m/main.mjs' }] }] } }));
+  assert.equal(w.run('--home', w.dir).status, 0);
+  const hf = json(w.dir + '/.claude/agentio-packs.json').projects.a.hookFiles.slice().sort();
+  assert.deepEqual(hf, ['lib/j.js', 'm/a.mjs', 'm/c.mjs', 'm/main.mjs', 'm/sub/b.mjs', 'pre.js', 'r.js', 'tools/helper.js', 'tools/x.js', 'y.sh'], 'deeper.js is two levels down: not followed');
+});
+
+test('re-check 4: an unsure run also forwards "ask" and "continue": false', () => {
+  const home = tmp('agentiopks-r4-'); fs.mkdirSync(home + '/projects/a', { recursive: true });
+  const say = (o) => "node -e 'process.stdout.write(JSON.stringify(" + JSON.stringify(o).replace(/'/g, '') + "))'";
+  const preUnsure = { hook_event_name: 'PreToolUse', tool_name: 'Bash', tool_input: { command: 'npm test' }, cwd: home };
+  let r = runner(home, 'a', say({ hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'ask', permissionDecisionReason: 'check', additionalContext: 'x' } }), preUnsure);
+  assert.deepEqual(JSON.parse(r.stdout), { hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'ask', permissionDecisionReason: 'check' } });
+  r = runner(home, 'a', say({ continue: false, stopReason: 'halt', systemMessage: 'x' }), { hook_event_name: 'Stop', cwd: home });
+  assert.deepEqual(JSON.parse(r.stdout), { continue: false, stopReason: 'halt' });
+});
