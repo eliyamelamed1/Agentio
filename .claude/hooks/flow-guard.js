@@ -38,8 +38,9 @@ const home = L.real(L.home());
 const startDir = L.real(L.clean(path.resolve(root, L.norm(input.cwd || root))));
 // The kit inside a project (.claude/ and agentio.config.json). The agent never edits it while that project's flow is open.
 const KIT_IN_PROJECT = /^(\.claude\/hooks\/(flow-[^/]*\.js|agentio-user-hooks\.js|independence\.js)|\.claude\/guards\/.+\.js|\.claude\/factory\/.+|\.claude\/team\/(lib\.js|models\.json|roles\.json)|\.claude\/settings(\.local)?\.json|\.claude\/skills\/flow\/(build-page\.js|plan-page\.js|page-template\.html|plan-template\.html)|agentio\.config\.json|\.claude\/agentio-cloud-setup\.sh)$/;
+// The evals' scripts and baseline are locked like them: the retro gate and the scores must not be edited to pass; the cases stay editable.
 // The kit's sources in a home: install.js copies them over the live hooks, so they are as live as the hooks (the independence guard and the model table too; the role .md files stay editable). guides/lib.js is loaded by install.js; the facts scan and its allowlist decide what may ship, so they are locked too; the guides' own .md text stays editable.
-const KIT_SOURCE = /^(workflow\/.+|vendor\/.+|factory\/(.+\.js|templates\/.+)|install\.js|scripts\/install\/.+\.js|run-tests\.js|guides\/lib\.js|scripts\/facts-(scan\.js|allow\.json)|guards\/.+\.js|team\/(lib\.js|models\.json|roles\.json))$/;
+const KIT_SOURCE = /^(workflow\/.+|vendor\/.+|factory\/(.+\.js|templates\/.+)|evals\/([^/]+\.js|baseline\.json)|install\.js|scripts\/install\/.+\.js|run-tests\.js|guides\/lib\.js|scripts\/facts-(scan\.js|allow\.json)|guards\/.+\.js|team\/(lib\.js|models\.json|roles\.json))$/;
 // The skill's own text (SKILL.md, LESSONS.md ...) stays editable in every phase: the retro improves it. Its source too.
 const SKILL_TEXT = /^(\.claude|workflow)\/skills\/flow\/[^/]+\.md$/i;
 // The real state is outside the repo; the message names it, and the one command only the user can type (flow-turn handles it).

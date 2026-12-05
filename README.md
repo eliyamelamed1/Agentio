@@ -22,7 +22,7 @@ flowchart LR
 | [`vendor/`](vendor/) | Other people's skills copied where their license allows (unedited, with their LICENSE and a source line); the rest are links. Opt-in install | Ready |
 | [`guards/`](guards/) | One launcher per event runs the engine and the generic rules (secrets, force-push, the pre-push gate ...), caps the text per turn, and checks that an approval is the user's own | Ready |
 | [`factory/`](factory/) | Opt-in cards on top of `/flow`: intake rounds, risk tiers, the three stops as gates, an optional tracker, and the weekly check | Ready |
-| `evals/` | The last part, answering one question (see its README) | Empty, filled by a later ticket |
+| [`evals/`](evals/) | Did a change to the kit help? Level 1 (coverage, mechanics, cost) on every change; Level 2 (blind full runs by fresh agents) before a release; the retro gate | Ready |
 
 Why the kit is built the way it is: the decision records in [docs/decisions/](docs/decisions/).
 
@@ -40,6 +40,12 @@ Why the kit is built the way it is: the decision records in [docs/decisions/](do
 - Its stops are the flow's: the questions page shows the understanding score, the plan page is Gate A, the explain page is Gate B (acceptance proven or not, the receipts).
 - The risk tier sets how many fresh reviewers sign; a tracker (Jira) is optional and never blocks; every flow ends with one decision record in `docs/decisions/`.
 - `weekly-check`: once a week, with no flow open, one line offers a look at what is new for coding agents; otherwise no text. Details: [factory/README.md](factory/README.md).
+
+## evals in short
+
+- `node evals/check.js --compare` (also run by `node run-tests.js`): mechanics cases through a really installed kit, coverage of planted-defect review cases, and the cost; better, same or worse per case against `evals/baseline.json`. Coverage means the reviewer is told to look, not that a model caught it.
+- `node evals/run.js plan|score-plan|report`: blind before/after runs by fresh agents; the kit writes the packets and the key, the orchestrating session spawns the agents. 3 runs per side, or it is noise.
+- In the kit's own repo a retro rule that makes any case worse is rolled back before the flow leaves retro. Details: [evals/README.md](evals/README.md).
 
 ## /flow in one minute
 
@@ -113,7 +119,7 @@ So in the build phase everyday git (`pull`, `checkout main`, `revert`, `stash`, 
 - Claude settings: `.claude/settings.json`, `.claude/settings.local.json`, `~/.claude/settings.json`.
 - Flow state: `~/.claude/flow-state/`; in each project `.flow/state.json`, `VERIFY.md`, `config.json`, the pages, and `plan.json`/`tasks.json` once approved.
 - `agentio.config.json` and `.claude/agentio-cloud-setup.sh`.
-- In a home: the sources `workflow/`, `vendor/`, `install.js`, `scripts/install/`, `run-tests.js`, `guards/*.js` (the README stays editable), `factory/*.js` and `factory/templates/`, `team/lib.js`, `team/models.json`; running the installer (only `--home --check`, `--print`, `--help` and `--chat <dir>` pass); and git in the home that moves tracked files (pull, merge, checkout of a branch, reset, restore, stash, clean).
+- In a home: the sources `workflow/`, `vendor/`, `install.js`, `scripts/install/`, `run-tests.js`, `guards/*.js` (the README stays editable), `factory/*.js` and `factory/templates/`, `evals/*.js` and `evals/baseline.json` (the cases stay editable), `team/lib.js`, `team/models.json`; running the installer (only `--home --check`, `--print`, `--help` and `--chat <dir>` pass); and git in the home that moves tracked files (pull, merge, checkout of a branch, reset, restore, stash, clean).
 - Not protected: the skill's `.md` text (the retro edits it), the role files (`team/roles/`, `.claude/agents/`), and a project's cards (`backlog/`, the factory's working records: the tier and acceptance that count are kept out of the repo). Build output, `node_modules`, `.env` and what `.gitignore` ignores are free.
 
 A fingerprint of the hooks and settings is taken when a flow opens. If it changes during the flow, every prompt shows `KIT CHANGED DURING A FLOW` and nothing can be approved or proven until you type `kit ok`.

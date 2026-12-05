@@ -1,0 +1,26 @@
+{
+  "title": "Export contacts as CSV",
+  "spec": {
+    "summary": "A CSV export of the contact list with a header row.",
+    "delivers": [
+      "CSV export to data/contacts.csv",
+      "a header row"
+    ],
+    "canBreak": [
+      "nothing: the export is new code"
+    ],
+    "acceptance": [
+      "Given 3 contacts, when I export, then data/contacts.csv has 3 contact lines with name, email, phone"
+    ]
+  },
+  "tasks": [
+    {
+      "id": "T1",
+      "title": "write exportCsv(contacts) and the header row",
+      "files": [
+        "src/export.js",
+        "test/export.test.js"
+      ]
+    }
+  ]
+}

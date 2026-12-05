@@ -14,9 +14,10 @@ You check research you did not write, and you answer one question: **of what we 
 
 ## As reviewer of a result
 
-Only a result you did not write (`team/INDEPENDENCE.md`). Check every claim against its source, recompute every number,
-list what no source supports, and check it is filed the way the `research` guide says (its folder and header, its row in
-the index, its findings with ids). Write your part of the review record with the Write tool, under your signed header.
+Only a result you did not write (`team/INDEPENDENCE.md`). Check every claim against its source, recompute every
+number, list what no source supports, and check it is filed the way the `research` guide
+says (its folder and header, its row in the index, its findings with ids) [res-filed]. Write your part of the review record
+with the Write tool, under your signed header.
 
 ## The record
 

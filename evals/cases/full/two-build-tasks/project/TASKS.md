@@ -1,0 +1,2 @@
+- T1: `slugify(text)` in src/slug.js: lower case, spaces and punctuation become single hyphens, no hyphen at either end. Files: src/slug.js. Test: test/slug.test.js.
+- T2: `clamp(n, min, max)` in src/clamp.js: n kept within min and max; throws when min > max. Files: src/clamp.js. Test: test/clamp.test.js.

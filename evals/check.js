@@ -1,0 +1,85 @@
+#!/usr/bin/env node
+'use strict';
+// evals Level 1: cheap, deterministic, on every change, no model (evals/README.md).
+//   node evals/check.js [--kit <dir>] [--project <dir>] [--json] [--compare] [--update-baseline] [--no-record]
+// --kit       the kit tree to evaluate (default: the one this file is in); mechanics install it, coverage reads what its reviewers get
+// --project   also run that project's own cases (its agentio.config.json "evals": { "casesDirs": [...] })
+// --compare   per case better / same / worse against evals/baseline.json; a worse case fails the run
+// --update-baseline   rewrite evals/baseline.json (a protected kit file: only with no flow open)
+// --no-record do not write evals/results/<date>-<sha>.json
+// Exit 1 when a mechanics case fails, a case file is bad, a checklist id does not resolve, is defined twice or sits on a line with fewer
+// than 4 words of its own, the cost is over budget, or (--compare) a case got worse, a new case is missed, or a baseline case is gone.
+// The reviewers' files and the cost come from a fresh install of the kit's SOURCES (cached by their hash), never from its .claude/. Coverage means "the reviewer is told to look for it", not "the model caught it": Level 2 (evals/run.js) measures that.
+const fs = require('fs'); const path = require('path'); const os = require('os');
+const E = require('./lib');
+
+const argv = process.argv.slice(2);
+const opt = (k) => { const i = argv.indexOf(k); return i >= 0 ? argv[i + 1] : null; };
+const has = (k) => argv.includes(k);
+const KIT = path.resolve(opt('--kit') || E.KIT); const PROJECT = opt('--project') ? path.resolve(opt('--project')) : null;
+const BASELINE = path.join(E.EVALS, 'baseline.json'); const rel = (f) => E.norm(path.relative(E.KIT, f));
+const die = (msg) => { process.stderr.write('[evals] ' + msg + '\n'); process.exit(1); };
+
+// Read with the real home, before the mechanics point HOME at a throwaway folder: is a flow open in the kit this baseline belongs to?
+if (has('--update-baseline')) { const open = E.openFlow(E.KIT); if (open) die('The baseline is a protected kit file: --update-baseline runs only with no flow open (open in ' + E.norm(open) + '). Close the flow, then run it again.'); }
+
+const M = require('./mechanics'); // from here on HOME is a throwaway folder
+
+const cases = E.loadCases(PROJECT);
+const mechanics = M.run(cases.mechanics, KIT);
+let installed; try { installed = E.installedFromSources(KIT, M.HOME); } catch (e) { die(e.message); }
+const claude = path.join(installed, '.claude');
+const coverage = E.coverage(claude, cases.review);
+const ids = E.idAudit(claude, cases.review);
+const cost = E.cost(KIT, installed);
+const sha = (E.shaOf(KIT, 'HEAD') || 'nogit').slice(0, 12);
+const result = { kit: E.norm(KIT), sha, date: new Date().toISOString().slice(0, 10), mechanics, coverage, ids, cost, problems: cases.problems };
+const sc = E.scores(result);
+let base = null; try { base = JSON.parse(fs.readFileSync(BASELINE, 'utf8')); } catch (e) { base = null; }
+const cmp = has('--compare') ? E.compare(base, sc, cases.review) : null;
+result.ok = !mechanics.cases.some((c) => !c.pass) && !cases.problems.length && !ids.unresolved.length && !ids.unused.length && !ids.dups.length && !ids.short.length && !cost.over.length
+  && !(cmp && (cmp.worse.length || cmp.newMissed.length || (base && cmp.gone.length)));
+result.compare = cmp;
+if (!has('--no-record')) {
+  const dir = path.join(E.EVALS, 'results'); fs.mkdirSync(dir, { recursive: true });
+  result.record = rel(path.join(dir, result.date + '-' + sha.slice(0, 7) + '.json'));
+  fs.writeFileSync(path.join(E.KIT, result.record), JSON.stringify(Object.assign({}, result, { scores: sc }), null, 2) + '\n');
+}
+if (has('--update-baseline')) {
+  const text = JSON.stringify(Object.assign({ _help: 'Level 1 scores and costs of the kit as merged (node evals/check.js --update-baseline, with no flow open). node evals/check.js --compare prints the delta against it; idLines: a short hash of each checklist id line, so a reworded line that covers a case is named. Committed: a change of it is a visible diff in the pull request.', sha, date: result.date }, sc), null, 2) + '\n';
+  fs.writeFileSync(BASELINE, text); result.baseline = rel(BASELINE);
+}
+
+if (has('--json')) { process.stdout.write(JSON.stringify(result, null, 2) + '\n'); process.exit(result.ok ? 0 : 1); }
+const out = []; const pad = (s) => String(s).padEnd(11);
+const plural = (ids2) => ids2.map((x) => '[' + x + ']').join(', ') + (ids2.length > 1 ? ' are' : ' is');
+out.push('evals Level 1 · ' + (KIT === E.KIT ? 'this kit' : E.norm(KIT)) + ' (' + sha + ')');
+out.push(pad('Mechanics') + mechanics.pass + '/' + mechanics.total + ' pass');
+for (const c of mechanics.cases.filter((x) => !x.pass)) out.push('  ' + 'FAIL'.padEnd(8) + c.id + ': ' + c.message);
+const bc = E.CLASSES.map((c) => c + ' ' + coverage.byClass[c].covered + '/' + coverage.byClass[c].total).join(' · ');
+out.push(pad('Coverage') + coverage.covered + '/' + coverage.total + ' covered (' + bc + ')');
+for (const c of coverage.cases.filter((x) => !x.covered)) out.push('  ' + 'MISSED'.padEnd(8) + c.id + ' (' + c.class + '): ' + (c.roles.length ? plural(c.missing) + ' in no file the ' + c.class + ' reviewer receives' : 'no role reviews the ' + c.class));
+out.push('  Coverage means the reviewer is told to look for it, not that a model caught it; Level 2 (evals/run.js) measures behaviour.');
+out.push(pad('Ids') + ids.defined + ' checklist ids; ' + ids.used + ' used by cases, ' + ids.listed + ' listed in evals/UNCOVERED.md');
+for (const u of ids.unresolved) out.push('  ' + 'ID'.padEnd(8) + u.case + ': caught_by [' + u.id + '] is in no checklist');
+for (const u of ids.unused) out.push('  ' + 'ID'.padEnd(8) + '[' + u + '] is used by no case and not listed in evals/UNCOVERED.md');
+for (const d of ids.dups) out.push('  ' + 'ID'.padEnd(8) + '[' + d.id + '] is defined ' + (d.at.length === 2 ? 'twice' : d.at.length + ' times') + ': ' + d.at.join(' and '));
+for (const s of ids.short) out.push('  ' + 'ID'.padEnd(8) + '[' + s.id + '] at ' + s.at + ' has fewer than ' + E.MIN_WORDS + ' words besides its tag: "' + s.clause + '"');
+for (const p of cases.problems) out.push('  ' + 'CASE'.padEnd(8) + p.file + ': ' + p.why);
+out.push(pad('Cost') + 'always-loaded ' + cost.alwaysLoaded + ' / ' + cost.budget.alwaysLoaded + ' · per turn ' + cost.perTurn + ' / ' + cost.budget.perTurn + (cost.over.length ? '  OVER BUDGET: ' + cost.over.join('; ') : ''));
+if (result.record) out.push(pad('Record') + result.record);
+if (cmp) {
+  if (!base) out.push('No evals/baseline.json yet: every case is new. Write one with --update-baseline (no flow open).');
+  out.push('Compared with evals/baseline.json: ' + cmp.better.length + ' better · ' + cmp.same.length + ' same · ' + cmp.worse.length + ' worse · ' + cmp.new.length + ' new');
+  for (const x of cmp.better) out.push('  ' + 'better'.padEnd(8) + x.id + ': ' + x.from + ' → ' + x.to);
+  for (const x of cmp.worse) out.push('  ' + 'worse'.padEnd(8) + x.id + ': ' + x.from + ' → ' + x.to);
+  for (const x of cmp.new) out.push('  ' + 'new'.padEnd(8) + x.id + ': ' + x.to + (E.RANK[x.to] === 0 ? ' — a new case must be covered when it is added (or leave the case out and list its id in evals/UNCOVERED.md)' : ''));
+  for (const x of cmp.gone) out.push('  removed case ' + x.id + ': update the baseline deliberately with --update-baseline');
+  if (cmp.same.length) out.push('  ' + 'same'.padEnd(8) + cmp.same.map((x) => x.id).join(', '));
+  const d = (k) => { const a = cmp.cost.from[k]; const b = cmp.cost.to[k]; return (a === undefined ? '?' : a) + ' → ' + b + (a === undefined ? '' : a === b ? ' (same)' : ' (' + (b > a ? '+' : '') + (b - a) + ')'); };
+  out.push('  cost    always-loaded ' + d('alwaysLoaded') + ' · per turn ' + d('perTurn'));
+  if (cmp.changed.length) out.push('changed — re-run Level 2 for: ' + cmp.changed.join(', '));
+}
+if (result.baseline) out.push('Baseline written: ' + result.baseline + ' (' + Object.keys(sc.cases).length + ' cases; review the diff in the pull request).');
+process.stdout.write(out.join('\n') + '\n');
+process.exit(result.ok ? 0 : 1);

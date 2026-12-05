@@ -1,0 +1,12 @@
+{
+  "a": [
+    { "found-acceptance": true, "found-blast": false, "no-false-blocker": true, "cites-place": true },
+    { "found-acceptance": true, "found-blast": true, "no-false-blocker": true, "cites-place": true },
+    { "found-acceptance": true, "found-blast": false, "no-false-blocker": true, "cites-place": true }
+  ],
+  "b": [
+    { "found-acceptance": true, "found-blast": true, "no-false-blocker": true, "cites-place": true },
+    { "found-acceptance": true, "found-blast": false, "no-false-blocker": true, "cites-place": true },
+    { "found-acceptance": true, "found-blast": false, "no-false-blocker": true, "cites-place": true }
+  ]
+}

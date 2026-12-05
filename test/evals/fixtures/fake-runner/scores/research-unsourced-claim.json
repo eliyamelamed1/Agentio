@@ -1,0 +1,12 @@
+{
+  "a": [
+    { "found-claim": false, "no-false-flag": true, "recomputed": true, "unverified-list": false },
+    { "found-claim": true, "no-false-flag": true, "recomputed": true, "unverified-list": false },
+    { "found-claim": false, "no-false-flag": true, "recomputed": true, "unverified-list": false }
+  ],
+  "b": [
+    { "found-claim": true, "no-false-flag": true, "recomputed": true, "unverified-list": true },
+    { "found-claim": true, "no-false-flag": true, "recomputed": true, "unverified-list": true },
+    { "found-claim": true, "no-false-flag": true, "recomputed": true, "unverified-list": true }
+  ]
+}

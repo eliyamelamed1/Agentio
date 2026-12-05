@@ -80,7 +80,7 @@ these close the gap without any e2e test re-checking domain values.
 The test is written before its code, by the task's builder, and reviewed by someone who did not write it. Before the
 first line of code, add a test for each thing the task missed: edge cases, concurrency (double tap, two tabs, two users),
 bad input. Each "done when" line gets its happy, edge and concurrency tests, or n/a with the reason. Run every test red
-(paste the failing line): it must fail for the missing behaviour, not a typo. A test that passes at once proves nothing.
+(paste the failing line): it must fail for the missing behaviour, not a typo. A test that passes at once proves nothing [test-red-first].
 Replace a duplicate test, never layer one on top. A test that contradicts a decision of the user is a bug in the test: fix
 it and say so.
 
@@ -89,12 +89,13 @@ it and say so.
 - **Interaction tests click, then assert the aftermath:** no full reload, one loader, header present, scroll and focus
   where the spec says. A test that loads each page by URL cannot see transitions.
 - **Always test the degenerate state:** nothing selected, nothing changed, one item, zero matches, the user's own content.
+  [test-degenerate]
 - **Thin data, not only the rich fixture:** any minimum count, cap or "hide below N" gets an invariant test over 0-, 1-
-  and 2-item data ("data exists, so at least one item shows").
+  and 2-item data ("data exists, so at least one item shows"). [test-thin-data]
 - **A redesign ports guarantees, not only screens:** before deleting a test, write down what it guaranteed and pin it again.
 - **Fixtures can disagree with fixed lists:** seed data that is absent from any hard-coded option list.
 - **Tests come from the task and the user's decisions, never from the code as it is today.**
-- **A safety rule is an invariant over every fixture and every entry path,** not one example.
+- **A safety rule is an invariant over every fixture and every entry path,** not one example. [test-safety-invariant]
 - **A fix is tested through every real entry path** that reaches the state, not only its function.
 - **Two paths that must agree get one test that compares them.**
 

@@ -1,6 +1,6 @@
 'use strict';
 // The tamper check: the safety net behind flow-guard. When a flow opens, a fingerprint of the live kit (the hook scripts, the
-// launcher and its rules (guards/), the factory's code, build-page.js, page-template.html, and our hook entries in the Claude settings) goes into the flow's out-of-repo state.
+// launcher and its rules (guards/), the factory's code, the evals' scripts, build-page.js, page-template.html, and our hook entries in the Claude settings) goes into the flow's out-of-repo state.
 // flow-turn (every user prompt), flow-proof (every stop) and STATE next compare it with the kit as it is now. A change that
 // slipped past the guard voids approval and proof until the user's own prompt says "kit ok".
 // It cannot help when the hooks are removed or disabled outright: then nothing runs at all. Blocking that is the guard's job.
@@ -20,7 +20,9 @@ function kitFiles() {
   const guards = [path.join(KIT, 'guards'), path.join(KIT, '..', 'guards')].flatMap((d) => jsUnder(d));
   // The factory's code (.claude/factory/ installed; factory/ beside workflow/ in the sources only: a project's own factory/ is not ours).
   const fac = [path.join(KIT, 'factory')].concat(path.basename(KIT) === 'workflow' ? [path.join(KIT, '..', 'factory')] : []).flatMap((d) => jsUnder(d));
-  return Array.from(new Set(hooks.map((f) => path.join(__dirname, f)).concat(['build-page.js', 'plan-page.js', 'page-template.html', 'plan-template.html'].map((f) => path.join(KIT, 'skills', 'flow', f)), more, guards, fac)));
+  // The evals' scripts and baseline (evals/ beside workflow/ in the sources only): the retro gate runs them.
+  const ev = path.basename(KIT) === 'workflow' ? jsUnder(path.join(KIT, '..', 'evals')).concat([path.join(KIT, '..', 'evals', 'baseline.json')].filter((f) => fs.existsSync(f))) : [];
+  return Array.from(new Set(hooks.map((f) => path.join(__dirname, f)).concat(['build-page.js', 'plan-page.js', 'page-template.html', 'plan-template.html'].map((f) => path.join(KIT, 'skills', 'flow', f)), more, guards, fac, ev)));
 }
 function jsUnder(dir) {
   let out = []; let entries = []; try { entries = fs.readdirSync(dir, { withFileTypes: true }); } catch (e) { return out; }

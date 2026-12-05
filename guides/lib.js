@@ -20,7 +20,7 @@ const HOME_HEADER = 'Values written as `{{config.…}}` in this guide come from 
 function reservedNames() {
   const dir = path.join(__dirname, '..', 'workflow', 'skills'); let own = [];
   try { own = fs.readdirSync(dir, { withFileTypes: true }).filter((e) => e.isDirectory()).map((e) => e.name); } catch (e) { /* no kit folder */ }
-  return Array.from(new Set(['flow', 'flow-chat', 'factory', 'weekly-check'].concat(own)));
+  return Array.from(new Set(['flow', 'flow-chat', 'factory', 'weekly-check', 'evals'].concat(own)));
 }
 /** { meta, body, end } of a file with `---` frontmatter of `key: value` lines. `end` is where the body starts. */
 function parse(text) {

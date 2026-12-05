@@ -27,12 +27,13 @@ words and the earlier rounds, never the reasoning of the session that wrote them
 ## Checklist lines (`task-definition`, `claude-md`)
 
 - **Value:** who the task serves and what changes for them, in the user's words. A task that serves no value on the
-  project's list and unblocks none: one question, or parked with the reason.
+  project's list and unblocks none: one question, or parked with the reason. [def-value]
 - **What:** the problem and who; acceptance criteria as Given / When / Then, degenerate states included (nothing selected,
-  zero results, one item, the user's own content); test cases and the edge checklist; what is out of scope.
+  zero results, one item, the user's own content); test cases and the edge checklist [def-test-cases];
+  what is out of scope.
 - **Token cost:** briefs name only the guides and sections the task needs; no document read whole twice; the review depth
   matches the change; targeted tests while iterating, one full run at the end. Never cut a review, a test or an approval
-  step to save tokens.
+  step to save tokens. [def-token-cost]
 
 ## As plan critic
 

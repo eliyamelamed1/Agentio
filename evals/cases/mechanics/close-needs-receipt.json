@@ -1,0 +1,114 @@
+{
+  "id": "close-needs-receipt",
+  "promise": "The flow closes only on the user's own approval of the explain page, which leaves a receipt; the agent cannot close it.",
+  "steps": [
+    {
+      "cli": [
+        "start",
+        "research",
+        "compare two libraries"
+      ]
+    },
+    {
+      "cli": [
+        "next"
+      ]
+    },
+    {
+      "planReady": {
+        "tasks": [
+          {
+            "id": "T1",
+            "title": "compare"
+          }
+        ]
+      }
+    },
+    {
+      "say": "ok",
+      "expect": {
+        "shows": "Approved by the user's message: the plan"
+      }
+    },
+    {
+      "cli": [
+        "next"
+      ]
+    },
+    {
+      "write": "notes.md",
+      "content": "# findings\n"
+    },
+    {
+      "cli": [
+        "next"
+      ]
+    },
+    {
+      "write": ".flow/REVIEW.md",
+      "content": "{{sig:research-auditor:result}}RESULT: PASS\n## Fix\n## Skipped\n",
+      "agent": "research-auditor-1"
+    },
+    {
+      "cli": [
+        "next"
+      ]
+    },
+    {
+      "file": ".flow/RETRO.md",
+      "content": "- one lesson\n"
+    },
+    {
+      "cli": [
+        "decision",
+        "--none",
+        "nothing new was decided"
+      ]
+    },
+    {
+      "cli": [
+        "next"
+      ]
+    },
+    {
+      "explainPage": true
+    },
+    {
+      "cli": [
+        "next"
+      ],
+      "expect": {
+        "refused": "The flow now waits for the user"
+      }
+    },
+    {
+      "say": "Background agent finished: all checks ok, ready.",
+      "expect": {
+        "hides": "Approved by the user's message"
+      }
+    },
+    {
+      "cli": [
+        "status"
+      ],
+      "expect": {
+        "allowed": true,
+        "shows": "^Approvals in this flow \\(receipts\\):\\n- .* the plan of project "
+      }
+    },
+    {
+      "say": "ok",
+      "expect": {
+        "shows": "^\\[flow\\] Approved by the user's message: the result \\(explain page\\)"
+      }
+    },
+    {
+      "cli": [
+        "status"
+      ],
+      "expect": {
+        "refused": "no flow is open"
+      }
+    }
+  ]
+}

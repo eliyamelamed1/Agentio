@@ -11,8 +11,9 @@ A task's **what** (see `task-definition`) becomes a **how** before any code is w
 ## Write down
 
 - The modules and files the task touches, and the files it must not touch: reuse first, citing paths and exports.
-- Data and migrations; API and contract changes.
-- What else the change can break: who calls the code, who reads the data. This feeds the plan's `canBreak`.
+- Data and migrations, each with a way back (a down step, or how to restore the data) [arch-migration]; API and contract
+  changes [arch-contract].
+- What else the change can break: who calls the code, who reads the data. This feeds the plan's `canBreak`. [arch-canbreak]
 - Each data-model or contract decision and why. A real decision gets a decision record; a changed one is marked
   superseded, never silently edited.
 

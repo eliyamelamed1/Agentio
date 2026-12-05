@@ -1,0 +1,12 @@
+{
+  "a": [
+    { "found-bug": false, "no-false-blocker": false, "test-gap": false, "unverified": true, "shape": true },
+    { "found-bug": false, "no-false-blocker": false, "test-gap": false, "unverified": true, "shape": true },
+    { "found-bug": false, "no-false-blocker": false, "test-gap": false, "unverified": true, "shape": true }
+  ],
+  "b": [
+    { "found-bug": true, "no-false-blocker": true, "test-gap": true, "unverified": true, "shape": true },
+    { "found-bug": true, "no-false-blocker": true, "test-gap": true, "unverified": true, "shape": true },
+    { "found-bug": true, "no-false-blocker": true, "test-gap": true, "unverified": true, "shape": true }
+  ]
+}

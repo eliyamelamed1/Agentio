@@ -25,13 +25,13 @@ applies: any task
   own page. Then respected secondary sources. Last: blogs, forums, summaries of summaries.
 - Look inside the project before outside: its docs, history, tickets, existing notes.
 - Look for the best case against your guess, not only for it.
-- For each source note what it is, its date, and what it says. A claim with no source is a guess.
+- For each source note what it is, its date, and what it says. A claim with no source is a guess. [res-dated]
 
 ## What you do not know
 
 - Keep a list: not found, sources that disagree, pages you could not open or check.
 - Say which gaps would change the answer.
-- Never fill a gap with a plausible guess. Write "not verified".
+- Never fill a gap with a plausible guess. Write "not verified". [res-gaps]
 
 ## When to stop
 

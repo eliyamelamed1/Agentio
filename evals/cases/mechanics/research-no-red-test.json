@@ -1,0 +1,25 @@
+{
+  "id": "research-no-red-test",
+  "promise": "A research flow has no red-test step and no build phase.",
+  "steps": [
+    {
+      "cli": [
+        "start",
+        "research",
+        "compare two libraries"
+      ],
+      "expect": {
+        "allowed": true,
+        "hides": "Tests first|Build"
+      }
+    },
+    {
+      "cli": [
+        "red"
+      ],
+      "expect": {
+        "refused": "a research task has no red test"
+      }
+    }
+  ]
+}

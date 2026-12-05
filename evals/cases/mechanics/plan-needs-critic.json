@@ -1,0 +1,58 @@
+{
+  "id": "plan-needs-critic",
+  "promise": "The plan cannot be approved without a critic record from an agent that did not write the plan (strong mode: the hooks name each agent).",
+  "steps": [
+    {
+      "cli": [
+        "start",
+        "feature",
+        "add login"
+      ]
+    },
+    {
+      "cli": [
+        "next"
+      ]
+    },
+    {
+      "planReady": {
+        "critic": false,
+        "author": "main"
+      }
+    },
+    {
+      "write": ".flow/LATER.md",
+      "content": "- an idea for later\n",
+      "agent": "researcher-1"
+    },
+    {
+      "say": "ok",
+      "expect": {
+        "shows": "Nothing was approved: .*PLAN-CRITIC\\.md is missing",
+        "hides": "Approved by the user's message"
+      }
+    },
+    {
+      "write": ".flow/PLAN-CRITIC.md",
+      "content": "{{sig:definition-checker:plan}}- no finding\n"
+    },
+    {
+      "say": "ok",
+      "expect": {
+        "shows": "Nothing was approved: .*the main agent",
+        "hides": "Approved by the user's message"
+      }
+    },
+    {
+      "write": ".flow/PLAN-CRITIC.md",
+      "content": "{{sig:definition-checker:plan}}- no finding\n",
+      "agent": "definition-checker-1"
+    },
+    {
+      "say": "ok",
+      "expect": {
+        "shows": "Approved by the user's message: the plan"
+      }
+    }
+  ]
+}

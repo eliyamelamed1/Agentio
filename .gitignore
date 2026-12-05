@@ -4,3 +4,4 @@ node_modules/
 projects/*
 !projects/.gitkeep
 *.before-agentio
+evals/results/

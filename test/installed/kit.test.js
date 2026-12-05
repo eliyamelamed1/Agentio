@@ -7,18 +7,10 @@ const K = require('./helper');
 const { fs, path, cp } = K;
 const C = require(path.join(K.ROOT, 'scripts', 'install', 'copy.js'));
 const KEY = 'sk-' + 'ant-' + 'a1B2'.repeat(8); // built here so this file never holds a key-shaped string
-const TASKS = [{ id: 'T1', title: 'login', files: ['src/login.js'], tests: ['src/_tests/login.test.js'] }];
 const REPO = K.install('repo'); const HOME_KIT = K.install('home');
 
-/** A plan for the toy task, its page stamped, and the critic's record written by a sub-agent through the installed launcher. */
-function planReady(kit, tasks) {
-  const t = tasks || TASKS;
-  fs.writeFileSync(kit.proj + '/.flow/tasks.json', JSON.stringify(t));
-  fs.writeFileSync(kit.proj + '/.flow/plan.json', JSON.stringify({ title: 'x', tasks: t.map((x) => ({ id: x.id, files: (x.files || []).concat(x.tests || []) })) }));
-  fs.writeFileSync(kit.proj + '/.flow/plan.html', '<html><head><meta name="flow-plan" content="' + kit.L.planHash(kit.proj) + '"></head></html>');
-  const r = K.write(kit, '.flow/PLAN-CRITIC.md', K.sig('definition-checker', 'plan', K.hashOf(kit, 'plan')) + '- no finding\n', 'definition-checker-1');
-  assert.equal(r.code, 0, r.err);
-}
+/** A plan for the toy task, its page stamped, and the critic's record written by a sub-agent through the installed launcher (helper.js). */
+function planReady(kit, tasks) { const r = K.planReady(kit, tasks); assert.equal(r.code, 0, r.err); }
 const ok = (r, what) => { assert.equal(r.code, 0, what + ': ' + r.err + r.out); return r; };
 const blocked = (r, re, what) => { assert.equal(r.code, 2, what + ': ' + r.out); assert.match(r.err, re, what); return r; };
 const fresh = (kit) => { fs.rmSync(kit.L.statePath(kit.proj), { force: true }); fs.rmSync(kit.proj + '/.flow', { recursive: true, force: true }); for (const f of ['src/login.js', 'src/_tests/login.test.js', 'notes.md']) fs.rmSync(kit.proj + '/' + f, { force: true }); };
@@ -61,9 +53,7 @@ function featureFlow(kit) {
   assert.match(ok(K.cli(kit, 'next'), 'review → retro').out, /^Independence: strong mode/m);
   fs.writeFileSync(kit.proj + '/.flow/RETRO.md', '- one lesson\n'); assert.match(K.cli(kit, 'next').err, /no decision record yet/);
   ok(K.cli(kit, 'decision', '--none', 'nothing new was decided'), 'the flow\'s decision: none, said explicitly'); ok(K.cli(kit, 'next'), 'retro → explain');
-  fs.copyFileSync(path.join(K.ROOT, 'workflow', 'skills', 'flow', 'test', 'fixtures', 'explain.json'), kit.proj + '/.flow/explain.json');
-  const page = cp.spawnSync(process.execPath, [kit.claude + '/skills/flow/build-page.js', 'explain'], { cwd: kit.proj, encoding: 'utf8', env: K.cleanEnv({ CLAUDE_PROJECT_DIR: kit.root }) });
-  assert.equal(page.status, 0, page.stderr);
+  const page = K.explainPage(kit); assert.equal(page.code, 0, page.err);
   assert.match(K.say(kit, 'ok').out, /^\[flow\] Approved by the user's message: the result \(explain page\) of project /m);
   assert.equal(K.state(kit).active, false); assert.deepEqual(K.state(kit).approvals, { plan: true, explain: true });
 }

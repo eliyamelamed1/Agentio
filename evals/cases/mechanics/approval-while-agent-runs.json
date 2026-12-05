@@ -1,0 +1,35 @@
+{
+  "id": "approval-while-agent-runs",
+  "promise": "The user's ok typed while a tool call or a background sub-agent runs is taken on the first try.",
+  "steps": [
+    {
+      "cli": [
+        "start",
+        "feature",
+        "add login"
+      ]
+    },
+    {
+      "cli": [
+        "next"
+      ]
+    },
+    {
+      "planReady": true
+    },
+    {
+      "bash": "npm test"
+    },
+    {
+      "bash": "ls",
+      "agent": "researcher-1"
+    },
+    {
+      "say": "ok",
+      "expect": {
+        "shows": "The user approved the plan",
+        "hides": "Not taken|send it again"
+      }
+    }
+  ]
+}

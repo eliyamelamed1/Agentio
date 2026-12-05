@@ -1,10 +1,9 @@
 'use strict';
 // node install.js --check / --home --check: is <target>/.claude/ what the sources would install, are the hooks wired as strong as
 // the kit's, and how much text loads on every turn (a warning for a user repo; the kit's own tests fail on it).
-const fs = require('fs'); const os = require('os'); const path = require('path'); const cp = require('child_process');
+const fs = require('fs'); const path = require('path');
 const { ROOT, U, fwd, REPO_CLAUDE } = require('./util');
 const C = require('./copy');
-const G = require(path.join(ROOT, 'guides', 'lib.js'));
 
 /** Lists every file of <dir>/.claude/ that is missing, different or extra against the kit sources. LESSONS.md is edited in place, so only its presence counts. */
 function checkHome(dir, notes, home) {
@@ -69,31 +68,14 @@ function modeMismatch(dir, home) {
   return null;
 }
 
-/** The text Claude Code loads in every session of <dir>: the name and description of every skill and agent installed under
- *  .claude/ (the user's own too), and what the hooks say on a prompt when no flow is open (their path left out). */
-function alwaysLoaded(dir) {
-  const c = path.join(dir, '.claude'); const meta = (f) => { try { const m = G.parse(fs.readFileSync(f, 'utf8')).meta; return (m.name || '').length + (m.description || '').length; } catch (e) { return 0; } };
-  const list = (d) => { try { return fs.readdirSync(d, { withFileTypes: true }); } catch (e) { return []; } };
-  const skills = list(path.join(c, 'skills')).filter((e) => e.isDirectory()).reduce((n, e) => n + meta(path.join(c, 'skills', e.name, 'SKILL.md')), 0);
-  const agents = list(path.join(c, 'agents')).filter((e) => e.isFile() && e.name.endsWith('.md')).reduce((n, e) => n + meta(path.join(c, 'agents', e.name)), 0);
-  return { skills, agents, turn: noFlowText(c).length, get total() { return this.skills + this.agents + this.turn; } };
-}
-/** What the hooks in <claude dir> add to a prompt when no flow is open (the launcher, or flow-turn.js in an older copy), run on an
- *  empty folder with an empty home. */
-function noFlowText(claude) {
-  const launch = path.join(claude, 'guards', 'launch.js'); const turn = path.join(claude, 'hooks', 'flow-turn.js');
-  const file = fs.existsSync(launch) ? launch : fs.existsSync(turn) ? turn : null; if (!file) return '';
-  const d = fs.mkdtempSync(path.join(os.tmpdir(), 'agentio-budget-')); const env = Object.assign({}, process.env, { CLAUDE_PROJECT_DIR: d, HOME: d, USERPROFILE: d }); delete env.FLOW_HOOK;
-  const r = cp.spawnSync(process.execPath, [file, 'UserPromptSubmit'], { input: JSON.stringify({ cwd: d, hook_event_name: 'UserPromptSubmit', session_id: 'budget', prompt: 'hello' }), encoding: 'utf8', env });
-  fs.rmSync(d, { recursive: true, force: true });
-  const hooks = path.join(claude, 'hooks');
-  return String(r.stdout || '').split(fwd(hooks)).join('').split(hooks).join('');
-}
 /** One line: the always-loaded total against contextBudget.alwaysLoadedTotalChars of the target's config. Never a failure: the
  *  user's own skills and agents count too, and they are theirs to keep. */
 function budgetLine(dir) {
-  const a = alwaysLoaded(dir); const cfg = C.readConfig(dir); const b = cfg && cfg.c.contextBudget && cfg.c.contextBudget.alwaysLoadedTotalChars;
-  const parts = ' (skills ' + a.skills + ', agents ' + a.agents + ', flow-turn ' + a.turn + ')';
+  // One function, one number: the total of guards/context.js (what evals/check.js prints as its cost), not a count of its own.
+  const m = require(path.join(ROOT, 'guards', 'context.js')).measure(dir).totals;
+  const a = { skills: m.skills, agents: m.agents, turn: m.hookNoFlow, rules: m.rules, total: m.total };
+  const cfg = C.readConfig(dir); const b = cfg && cfg.c.contextBudget && cfg.c.contextBudget.alwaysLoadedTotalChars;
+  const parts = ' (' + (a.rules ? 'rule files ' + a.rules + ', ' : '') + 'skills ' + a.skills + ', agents ' + a.agents + ', flow-turn ' + a.turn + ')';
   if (!Number.isInteger(b)) return 'Always-loaded text: ' + a.total + ' characters' + parts + '; no contextBudget.alwaysLoadedTotalChars in agentio.config.json.';
   return (a.total > b ? 'Warning: always-loaded text is over its budget: ' : 'Always-loaded text: ') + a.total + ' of ' + b + ' characters' + parts + (a.total > b ? '. Your own skills or agents may push it over; trim descriptions or raise contextBudget.alwaysLoadedTotalChars.' : '.');
 }
@@ -104,4 +86,4 @@ function contextLines(dir) {
     return m.over.length ? ['Warning: over the context budget (guards/context.js): ' + X.overText(m).split('\n').join('; ')] : [];
   } catch (e) { return ['Note: the context check could not run (' + String(e.message || e).split('\n')[0] + ').']; }
 }
-module.exports = { checkHome, modeMismatch, alwaysLoaded, budgetLine, contextLines };
+module.exports = { checkHome, modeMismatch, budgetLine, contextLines };

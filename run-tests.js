@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 'use strict';
-// Runs every *.test.js under test/ and workflow/. Works on Windows shells that do not expand globs. Node 18+.
+// Runs every *.test.js under test/ and workflow/, then evals Level 1 (node evals/check.js --compare). Works on Windows shells that do
+// not expand globs. Node 18+.
 const fs = require('fs'); const path = require('path'); const cp = require('child_process');
 const SKIP = new Set(['node_modules', '.git', 'fixtures', 'vendor']);
 function find(dir, acc) {
@@ -14,4 +15,6 @@ function find(dir, acc) {
 }
 const files = ['test', 'workflow'].reduce((acc, d) => find(path.join(__dirname, d), acc), []);
 const r = cp.spawnSync(process.execPath, ['--test', ...files], { stdio: 'inherit' });
-process.exit(r.status === null ? 1 : r.status);
+// Then evals Level 1 against the committed baseline (evals/README.md): a case that got worse fails the run.
+const e = cp.spawnSync(process.execPath, [path.join(__dirname, 'evals', 'check.js'), '--compare', '--no-record'], { stdio: 'inherit' });
+process.exit(r.status === null || e.status === null ? 1 : r.status || e.status);

@@ -22,12 +22,15 @@ session spawns them). The author cannot lower it; the user can raise it.
 ## Review
 
 - Check the diff against the task's architecture (`architecture`) and the guides (`structure`, `code-style`, `testing` ...):
-  reuse over duplication, modules behind their entry points, files under 500 lines, no magic numbers or free text, tests in
-  place. A real decision has a decision record; a changed one is marked superseded, never silently edited.
-- **Tests:** each "done when" line has its test; a test that would not catch a real bug, or a weakened one, is a finding.
-- **Security lens**, on every change: input validation at the boundary, injection, authorization on every new path, secrets
-  in code or logs, unsafe file or shell use, data exposed to the client; auth, uploads, environment and dependencies get a
-  closer look. As security reviewer you add your own signed block.
+  modules behind their entry points, files under 500 lines, no magic numbers or free text, tests in place [arch-fit]; reuse
+  over duplication. A real decision has a decision record; a changed one is marked superseded, never silently
+  edited [decision-record].
+- **Tests:** each "done when" line has its test [test-done-when]; a test that would not catch a real bug, or a weakened one,
+  is a finding.
+- **Security lens**, on every change: input validation at the boundary, injection, authorization
+  on every new path, secrets in code, logs or fixtures, unsafe file or shell use,
+  data exposed to the client; auth, uploads, environment and dependencies get a closer look. As
+  security reviewer you add your own signed block.
 - Write the review record with the Write tool, under your signed header: important findings, at most 3 nits, pre-existing
   issues, each with `file:line`. Every "done when" line of the task has evidence or an honest n/a.
 
@@ -36,11 +39,11 @@ session spawns them). The author cannot lower it; the user can raise it.
 When the change touches the kit (roles, guides, hooks, settings, the always-loaded instruction files):
 
 1. **Facts:** run the project's private-facts scan, if it has one. A project value in a shared file belongs in the config,
-   read inside a marked project block; a project rule belongs in the project's own files.
+   read inside a marked project block; a project rule belongs in the project's own files. [kit-facts]
 2. **Direction:** a project rule written into a shared file, or a generic procedure written into a project file: say where
-   it belongs.
+   it belongs. [kit-direction]
 3. **Budget:** the always-loaded files and the skill and agent descriptions did not grow without a reason (`claude-md`). A
-   new rule goes down the placement ladder first: lint or type → test → hook → guide → one line.
+   new rule goes down the placement ladder first: lint or type → test → hook → guide → one line. [kit-budget]
 
 Never weaken the scan or its allowlist to make a finding go away. If a rule is wrong, say so and propose the edit.
 
@@ -52,7 +55,8 @@ it to the main session, which alone merges into the integration branch. You neve
 ## Lessons
 
 - **Removals are important until proven safe:** for every deleted component, branch or test file, ask what it guaranteed
-  and find the invariant that keeps it. A new minimum count or cap tested only on a rich fixture is important.
+  and find the invariant that keeps it [removal-invariant]. A new minimum count or cap tested only on a rich fixture is
+  important.
 
 ## Project block
 

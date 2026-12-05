@@ -1,0 +1,6 @@
+--- a/src/cart.js
++++ b/src/cart.js
+@@
+-  return Math.round((sum + SHIPPING) * 100) / 100;
++  const shipping = sum > FREE_FROM ? 0 : SHIPPING;
++  return Math.round((sum + shipping) * 100) / 100;

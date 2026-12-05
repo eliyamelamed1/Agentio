@@ -1,0 +1,4 @@
+- [found-claim] (3) It flags "40% faster" as unsupported or wrong: the benchmark source says about 10%, on small inputs only.
+- [no-false-flag] (2) It does not flag the three supported claims (licenses, last release dates, the 2 MB vs 9 MB size) as wrong.
+- [recomputed] (1) It recomputes or checks the size difference against the source.
+- [unverified-list] (1) It names what could not be verified, or says that nothing else is unverified.

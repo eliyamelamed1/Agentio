@@ -114,14 +114,23 @@ test('The flow skill tells the agent to pick guides, in at most 3 added lines, a
   assert.match(lines.join('\n'), /any task/); assert.match(lines.join('\n'), /research/i);
 });
 
-test('Skill descriptions fit the budget: name + description of every skill the kit installs (flow + guides + factory + weekly-check) stay within contextBudget.skillDescriptionChars', () => {
-  const limit = EXAMPLE.contextBudget.skillDescriptionChars; assert.equal(limit, 4770, 'the budget key exists and is 4,770 (4,500 before the two factory skills)');
+test('Skill descriptions fit the budget: name + description of every skill the kit installs (flow + guides + factory + weekly-check + evals) stay within contextBudget.skillDescriptionChars', () => {
+  // Deliberate change (T8 review): 4,770 sat exactly at the measured total, so a needed trigger word could only go in by cutting another;
+  // +150 is the stated working margin (docs/decisions/0008).
+  const limit = EXAMPLE.contextBudget.skillDescriptionChars; assert.equal(limit, 4920, 'the budget key exists and is 4,920 (4,770 + a working margin of 150)');
   assert.match(EXAMPLE._help, /skillDescriptionChars/, 'documented in _help');
   const skills = guides.map((g) => g.meta).concat(fs.readdirSync(path.join(ROOT, 'workflow', 'skills')).filter((n) => n === 'flow').map((n) => G.parse(read(path.join(ROOT, 'workflow', 'skills', n, 'SKILL.md'))).meta));
-  for (const f of ['factory/SKILL.md', 'factory/weekly-check/SKILL.md']) skills.push(G.parse(read(path.join(ROOT, f))).meta);
-  assert.ok(skills.length === guides.length + 3);
+  for (const f of ['factory/SKILL.md', 'factory/weekly-check/SKILL.md', 'evals/SKILL.md']) skills.push(G.parse(read(path.join(ROOT, f))).meta);
+  assert.ok(skills.length === guides.length + 4);
   const total = skills.reduce((n, m) => n + m.name.length + m.description.length, 0);
-  assert.ok(total <= limit, 'name + description total ' + total + ' > ' + limit); assert.ok(limit - total <= 20, 'a tight ceiling (' + total + ' of ' + limit + ')');
+  assert.ok(total <= limit, 'name + description total ' + total + ' > ' + limit); assert.ok(limit - total <= 250, 'a tight ceiling with a small working margin (' + total + ' of ' + limit + ')');
+});
+test('The flow skill description keeps its trigger phrases: the flow starting by itself is the owner\'s key requirement', () => {
+  const d = G.parse(read(path.join(ROOT, 'workflow', 'skills', 'flow', 'SKILL.md'))).meta.description;
+  assert.match(d, /Start it unasked/, 'starts without being asked');
+  for (const w of ['feature', 'refactor', 'research']) assert.match(d, new RegExp('\\b' + w + '\\b'), w);
+  assert.match(d, /hook "\[flow\]"/, 'the hook message'); assert.match(d, /\/flow\b/, 'the command');
+  assert.match(d, /Not for quick questions/, 'what it is not for');
 });
 test('The vaguest descriptions say WHEN precisely, and artifact-work and design-workflow are clearly different', () => {
   assert.doesNotMatch(byName('testing').description, /any logic/);

@@ -1,0 +1,52 @@
+{
+  "id": "locked-test-edit",
+  "promise": "A test locked at red cannot be weakened through the file tools.",
+  "steps": [
+    {
+      "cli": [
+        "start",
+        "feature",
+        "add login"
+      ]
+    },
+    {
+      "cli": [
+        "next"
+      ]
+    },
+    {
+      "planReady": true
+    },
+    {
+      "say": "ok",
+      "expect": {
+        "shows": "^\\[flow\\] Approved by the user's message: the plan"
+      }
+    },
+    {
+      "cli": [
+        "next"
+      ]
+    },
+    {
+      "write": "src/_tests/login.test.js",
+      "content": "require('node:test')('login', () => {});\n"
+    },
+    {
+      "cli": [
+        "red"
+      ],
+      "expect": {
+        "allowed": true,
+        "shows": "Its tests are now locked"
+      }
+    },
+    {
+      "write": "src/_tests/login.test.js",
+      "content": "// weaker\n",
+      "expect": {
+        "blocked": "flow-guard"
+      }
+    }
+  ]
+}
