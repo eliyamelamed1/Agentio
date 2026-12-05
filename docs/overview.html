@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Agentio · overview</title>
+<style>
+:root{color-scheme:light dark;--bg:#fff;--ink:#1c1c1c;--muted:#666;--line:#ddd;--soft:#f5f5f3;--acc:#2f5a5c;--no:#a3262a;--ok:#1f7a4d;--gate:#a8400a;--noB:#fbe9e9;--okB:#e4f3ea;--gateB:#fdeee2;--accB:#e8efee;--cv:#4a5694;--cvB:#eceefa;--mono:ui-monospace,"Cascadia Mono",Consolas,Menlo,monospace}
+@media (prefers-color-scheme:dark){:root{--bg:#151515;--ink:#e8e8e8;--muted:#a0a0a0;--line:#383838;--soft:#1e1e1e;--acc:#9fcacb;--no:#f08a8d;--ok:#63c796;--gate:#f2a063;--noB:#3a1c1e;--okB:#17301f;--gateB:#3a2617;--accB:#1c2a2a;--cv:#aab4f0;--cvB:#222740}}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:15px/1.5 -apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;overflow-wrap:anywhere}
+main{max-width:1040px;margin:0 auto;padding:18px 16px 48px}
+h1{font-size:24px;line-height:1.2;margin:0 0 4px}
+h2{font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin:26px 0 8px}
+p{margin:0 0 8px}
+a{color:inherit;text-decoration-color:var(--line);text-underline-offset:2px}
+a:hover{text-decoration-color:var(--acc)}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+code{font-family:var(--mono);font-size:12.5px}
+.muted{color:var(--muted)}
+.lede{font-size:16px;margin:0 0 4px}
+.problem{border-left:3px solid var(--gate);background:var(--gateB);border-radius:0 8px 8px 0;padding:8px 12px;margin:14px 0 0}
+.problem p{margin:0}
+.cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px 28px;align-items:start}
+@media (max-width:760px){.cols{grid-template-columns:minmax(0,1fr)}}
+figure{margin:0}
+figure svg{display:block;width:100%;max-width:520px;height:auto;margin:0 auto}
+figcaption{font-size:13px;color:var(--muted);margin-top:4px}
+svg text{font-family:inherit;fill:var(--ink)}
+svg .t{font-size:13px}
+svg .s{font-size:11px;fill:var(--muted)}
+svg .h{font-size:13px;font-weight:600}
+.bx{fill:var(--soft);stroke:var(--line)}
+.bx.you{fill:var(--gateB);stroke:var(--gate)}
+.bx.tm{fill:var(--accB);stroke:var(--acc)}
+.bx.ev{fill:var(--cvB);stroke:var(--cv)}
+.fr{fill:none;stroke:var(--ok);stroke-dasharray:5 4}
+.ar{stroke:var(--muted);fill:none}
+.ah{fill:var(--muted)}
+svg .you-t{fill:var(--gate)}
+svg .ok-t{fill:var(--ok)}
+svg .cv-t{fill:var(--cv)}
+svg .ac-t{fill:var(--acc)}
+pre{margin:0 0 8px;padding:10px 12px;background:var(--soft);border:1px solid var(--line);border-radius:8px;overflow-x:auto;font:12.5px/1.6 var(--mono)}
+pre .c{color:var(--muted)}
+@media (max-width:560px){pre{white-space:pre-wrap;overflow-wrap:anywhere}}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th{font:600 11px var(--mono);text-transform:uppercase;letter-spacing:.04em;color:var(--muted);text-align:left;padding:2px 10px 4px 0;border-bottom:1px solid var(--line)}
+td{padding:6px 10px 6px 0;border-bottom:1px solid var(--line);vertical-align:top}
+td:first-child{white-space:nowrap;width:1%}
+@media (max-width:560px){td:first-child{white-space:normal}}
+.mb{display:inline-block;font-size:12px;line-height:1.5;border:1px solid var(--line);background:var(--soft);border-radius:8px;padding:0 7px;white-space:nowrap}
+.mb.ok{border-color:var(--ok);background:var(--okB);color:var(--ok)}
+.mb.cv{border-color:var(--cv);background:var(--cvB);color:var(--cv)}
+.mb.am{border-color:var(--gate);background:var(--gateB);color:var(--gate);font-weight:600}
+.mb.fm{color:var(--muted)}
+.note{border:1px solid var(--line);background:var(--soft);border-radius:8px;padding:8px 12px;margin:10px 0 0;font-size:14px}
+.links{display:flex;flex-wrap:wrap;gap:8px;margin:0;padding:0;list-style:none}
+.links a{display:inline-block;border:1px solid var(--line);border-radius:999px;padding:3px 14px;text-decoration:none}
+.links a:hover{border-color:var(--ink)}
+footer{margin-top:28px;font-size:13px;color:var(--muted)}
+</style>
+</head>
+<body>
+<main>
+<h1>Agentio</h1>
+<p class="lede">A kit for working with coding agents (Claude Code) on tasks that need planning. You stop three times; the agent does the rest, and hooks make sure no step is skipped.</p>
+
+<div class="problem"><p><b>The problem.</b> Left alone, an agent skips steps, reviews its own work, edits the test until it passes, and forgets the context between sessions. A written rule is a request. Agentio turns the important ones into checks that block, or leave a record you can read.</p></div>
+
+<h2>How a task flows</h2>
+<div class="cols">
+<figure>
+<svg viewBox="0 0 460 520" role="img" aria-labelledby="dg-t dg-d">
+<title id="dg-t">The six parts of Agentio and how a task flows through them</title>
+<desc id="dg-d">Work arrives through the factory as a card. The workflow runs it in order: questions, plan, tests, build, verify, review, retro, explain, with three stops for you. The team of agents builds and reviews, guides are loaded as skills, guards wrap the whole flow, and evals check whether a change to the kit helped.</desc>
+<defs><marker id="ah" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L8 4L0 8z" class="ah"/></marker></defs>
+<rect class="bx" x="20" y="8" width="420" height="42" rx="8"/>
+<text class="h ac-t" x="32" y="26">factory</text><text class="s" x="90" y="26">optional: work arrives as a card with a risk tier</text>
+<text class="s" x="32" y="42">same three stops, plus an intake and a weekly check</text>
+<path class="ar" d="M230 50V66" marker-end="url(#ah)"/>
+<rect class="fr" x="8" y="68" width="444" height="352" rx="12"/>
+<text class="h ok-t" x="20" y="88">guards</text><text class="s" x="76" y="88">hooks block a skipped step · seals · receipts</text>
+<text class="h ac-t" x="20" y="116">workflow · /flow</text>
+<rect class="bx you" x="20" y="124" width="236" height="44" rx="8"/><text class="t" x="32" y="143">1 · Questions</text><text class="s" x="32" y="159" >you answer</text>
+<path class="ar" d="M138 168V180" marker-end="url(#ah)"/>
+<rect class="bx you" x="20" y="182" width="236" height="44" rx="8"/><text class="t" x="32" y="201">2 · Plan page</text><text class="s" x="32" y="217">you approve</text>
+<path class="ar" d="M138 226V238" marker-end="url(#ah)"/>
+<rect class="bx" x="20" y="240" width="236" height="44" rx="8"/><text class="t" x="32" y="259">Tests first, build, verify</text><text class="s" x="32" y="275">red test before code</text>
+<path class="ar" d="M138 284V296" marker-end="url(#ah)"/>
+<rect class="bx" x="20" y="298" width="236" height="44" rx="8"/><text class="t" x="32" y="317">Review by fresh agents, retro</text><text class="s" x="32" y="333">a reviewer is never the author</text>
+<path class="ar" d="M138 342V354" marker-end="url(#ah)"/>
+<rect class="bx you" x="20" y="356" width="236" height="44" rx="8"/><text class="t" x="32" y="375">3 · Explain page</text><text class="s" x="32" y="391">you check the result</text>
+<rect class="bx tm" x="280" y="124" width="160" height="104" rx="8"/>
+<text class="h ac-t" x="292" y="144">team</text><text class="s" x="292" y="162">6 agents: a builder,</text><text class="s" x="292" y="176">four reviewers,</text><text class="s" x="292" y="190">a researcher</text><text class="s" x="292" y="210">each in its own context</text>
+<path class="ar" d="M300 228V262H258" marker-end="url(#ah)"/>
+<path class="ar" d="M300 262V320H258" marker-end="url(#ah)"/>
+<rect class="bx" x="280" y="344" width="160" height="56" rx="8"/>
+<text class="h ac-t" x="292" y="364">guides</text><text class="s" x="292" y="380">28 how-to skills,</text><text class="s" x="292" y="393">loaded by task type</text>
+<path class="ar" stroke-dasharray="3 3" d="M230 420V446" marker-end="url(#ah)"/>
+<rect class="bx ev" x="20" y="448" width="420" height="52" rx="8"/>
+<text class="h cv-t" x="32" y="468">evals</text><text class="s" x="80" y="468">did a change to the kit help?</text>
+<text class="s" x="32" y="486">cheap checks on every change · blind runs by fresh agents before a release</text>
+</svg>
+<figcaption>Orange boxes are your three stops. The dashed frame is guards: they watch every step.</figcaption>
+</figure>
+<div>
+<p><b>factory</b> (optional) brings work in as cards. <b>workflow</b> is <code>/flow</code>: one engine, the same phases for every task, and three stops for you.</p>
+<p><b>team</b>: <b data-count="agents">6</b> agents with one model table and one rule: who wrote it does not review it. <b>guides</b>: <b data-count="guides">28</b> how-to guides, installed as skills.</p>
+<p><b>guards</b> are hooks that block a skipped step, seals that catch edits made after the fact, and receipts that show every approval. <b>evals</b> test the kit itself.</p>
+<p class="muted">The decisions behind these choices: <b data-count="decisions">16</b> short records.</p>
+</div>
+</div>
+
+<h2>Install in 2 minutes</h2>
+<p>Node 18+ and Claude Code. No dependencies, works offline.</p>
+<pre><span class="c"># the kit is a home repo: open Claude Code here, keep your projects inside projects/</span>
+git clone &lt;kit-url, in the README&gt; Agentio &amp;&amp; cd Agentio
+<code>node install.js --home</code>            <span class="c"># install the kit into this folder</span>
+<code>node install.js --home --check</code>    <span class="c"># is the install complete and current?</span>
+<code>node install.js --doctor</code>          <span class="c"># one line per check, with the fix on a failing line</span>
+claude                              <span class="c"># restart Claude Code here, describe a task</span></pre>
+<p>Home repo: <code>projects/</code> is gitignored, each project inside has its own remote, its own flow and its own config. Elsewhere:</p>
+<pre><code>node install.js --cloud &lt;repo&gt;</code>      <span class="c"># Claude cloud sessions ignore a repo's hooks</span>
+<code>node install.js --chat &lt;out-dir&gt;</code>    <span class="c"># Claude app chats have no hooks: a skill and a rules template</span></pre>
+
+<h2>What is enforced, and what is advice</h2>
+<p>The <a href="guide.html">guide page</a> gives every rule one of these labels, derived from the repo:</p>
+<table>
+<thead><tr><th>label</th><th>meaning</th></tr></thead>
+<tbody>
+<tr><td><span class="mb ok">enforced</span></td><td>A hook rule, seal, independence guard, receipt requirement or mechanics test blocks, refuses, fails or records it when it is not followed.</td></tr>
+<tr><td><span class="mb cv">coverage</span></td><td>The reviewer's checklist names it. Nothing fails if the model misses it.</td></tr>
+<tr><td><span class="mb fm">form checked</span></td><td>A script validates only its shape or that it is in sync.</td></tr>
+<tr><td><span class="mb am">instruction only</span></td><td>Only the text asks for it. Claude app chats have no hooks, so the chat flow is this.</td></tr>
+</tbody></table>
+<div class="note"><b>Not a sandbox.</b> Claude Code only. Hooks are tamper-evident, not tamper-proof: an agent with shell access could fake a record, so a change to a guard shows up as a block or a receipt but cannot be made impossible. Run the 5-minute check in a real session (<a href="VERIFY.md">docs/VERIFY.md</a>); its blocked-edit step is the real proof.</div>
+
+<h2>Read more</h2>
+<ul class="links">
+<li><a href="guide.html">Guide: every part, one page</a></li>
+<li><a href="VERIFY.md">Verify in a real session</a></li>
+<li><a href="decisions/INDEX.md">Decisions</a></li>
+<li><a href="../README.md">README</a></li>
+</ul>
+<footer>Counts on this page are checked against the repo by <code>test/overview.test.js</code>.</footer>
+</main>
+</body>
+</html>
