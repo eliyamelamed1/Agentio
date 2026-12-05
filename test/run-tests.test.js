@@ -61,3 +61,29 @@ test('--changed with no main or master to compare with says so and runs the full
   const r = M.pick(d, {});
   assert.equal(r.full, true); assert.match(r.why.join('\n'), /^\[test-map\] No main or master branch to compare with \(give --base <ref>\): the full run\.$/m);
 });
+
+test('--set windows: every excluded file exists, is a test, and is not OS-sensitive; a new file stays in the set until listed', () => {
+  const all = RT.allFiles().map((f) => path.relative(ROOT, f).replace(/\\/g, '/'));
+  const names = Object.keys(RT.NOT_WINDOWS);
+  assert.ok(names.length > 0);
+  for (const n of names) {
+    assert.ok(all.includes(n), n + ' is listed in NOT_WINDOWS but is not a test file');
+    assert.ok(RT.NOT_WINDOWS[n].length > 5, n + ' needs a reason');
+    const src = fs.readFileSync(path.join(ROOT, n), 'utf8');
+    assert.ok(!/win32|process\.platform|os\.platform|path\.sep/.test(src), n + ' tests OS behaviour: it belongs in the windows set');
+  }
+  for (const must of ['test/guards/', 'workflow/hooks/test/', 'test/installed/', 'test/doctor.test.js', 'test/chat-pack.test.js', 'test/home-install.test.js', 'test/independence.test.js', 'test/guards/prepush.test.js'])
+    assert.ok(!names.some((n) => n.startsWith(must)), must + ' must stay in the windows set');
+  const r = cp.spawnSync(process.execPath, [path.join(ROOT, 'run-tests.js'), '--set', 'bogus'], { encoding: 'utf8' });
+  assert.equal(r.status, 2);
+});
+
+test('--set windows --changed: the intersection of the changed tests and the windows set; an unmapped change falls back to the full pick', () => {
+  const inter = (files) => pick(files).tests.filter(RT.inWindowsSet);
+  assert.ok(inter(['guards/rules/no-poll.js']).includes('test/guards/rules.test.js'));
+  const ex = Object.keys(RT.NOT_WINDOWS)[0];
+  assert.deepEqual(inter([ex]), [], 'a changed pure-logic test is not run on Windows');
+  assert.ok(pick(['notes/some-new-file.txt']).full, 'unmapped: full, so the windows set runs whole');
+  const r = cp.spawnSync(process.execPath, [path.join(ROOT, 'run-tests.js'), '--set', 'windows', '--changed', '--base', 'HEAD'], { encoding: 'utf8', env: Object.assign({}, process.env, { AGENTIO_TEST: '' }), timeout: 20000 });
+  assert.match(r.stdout, /\[test-map\]|Nothing to run/, 'says why: ' + r.stdout + r.stderr);
+});
