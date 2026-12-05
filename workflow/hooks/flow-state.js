@@ -148,10 +148,13 @@ if (verb === 'start') {
   state = { active: true, paused: false, type, task: words.join(' ').trim(), phases: L.TYPES[type], phase: L.TYPES[type][0], approvals: { plan: false, explain: false }, tasks: [], current: null, proofRounds: 0, reviewRounds: 0, verified: false, started: new Date().toISOString() };
   state.kitBase = K.snapshot(root); // the tamper check compares against the kit as it is when the flow opens
   S.drop(dir); IND.drop(dir); S.sync(dir, state, true); // the first phase changes no project file: seal the tree now
-  done('Flow opened. Type: ' + type + '.');
+  // The guides this task uses (guards/context.js guidesForFlow): a research task is told to skip the code-only ones.
+  let guides = ''; try { const g = L.guard('context').guidesForFlow(root, type); if (g.skip.length) guides = '\nGuides for a ' + type + ' task: ' + (g.use.join(', ') || 'none') + '. The ' + g.skip.length + ' code-only guides do not apply.'; } catch (e) { /* no guards installed */ }
+  done('Flow opened. Type: ' + type + '.' + guides);
 }
 if (!state || !state.active) fail('no flow is open. Run: start <type> "<task>"');
-if (verb === 'status') done();
+// The flow's approvals with their receipts (guards/receipts.js): what was accepted, when, by which message. A forged one shows here.
+if (verb === 'status') { let got = []; try { const R = L.guard('receipts'); got = R.show(R.list(dir, state.started)); } catch (e) { /* no guards installed */ } done('Approvals in this flow (receipts):\n' + (got.join('\n') || '- none yet')); }
 if (verb === 'asked') {
   if (state.phase !== 'questions') fail('asked is for the questions phase only.');
   if (!exists('questions.html')) fail('.flow/questions.html is missing. Build it first.');

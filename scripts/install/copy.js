@@ -1,0 +1,161 @@
+'use strict';
+// What the installer copies: the kit's files into <target>/.claude/, the guides as skills, the roles as agents (with a manifest of
+// what is ours), the config, and the home's own markers.
+const fs = require('fs'); const path = require('path');
+const { ROOT, KIT, fwd, die } = require('./util');
+const G = require(path.join(ROOT, 'guides', 'lib.js'));
+
+/** Where each kit source goes under .claude/, and what is not copied. Shared by the install and by --check (expected()).
+ *  Every skip names exact paths under the part's folder: a skip by bare file name once dropped guards/rules/independence.js (the
+ *  rule that records who wrote what) because guards/independence.js has the same name, and nothing noticed. */
+const noTests = (rel) => rel === 'test';
+const KIT_PARTS = [
+  { from: path.join(KIT, 'hooks'), to: path.join('hooks'), skip: noTests },
+  { from: path.join(KIT, 'skills', 'flow'), to: path.join('skills', 'flow'), skip: noTests },
+  { from: path.join(KIT, 'vendor'), to: path.join('skills', 'flow', 'vendor'), skip: null },
+  // The independence guard runs beside the hooks; the model table and its reader serve the plan page and the guard (team/INDEPENDENCE.md).
+  // Only the top-level guards/independence.js goes here (flow-lib's guard() finds it beside the hooks); guards/rules/independence.js
+  // is a rule like any other and goes with the rules below.
+  { from: path.join(ROOT, 'guards'), to: path.join('hooks'), skip: (rel) => rel !== 'independence.js' },
+  // The launcher (the one command per event in settings.json), its rules, the receipts, the pre-push gate, the context budget.
+  // Mirrored: the folder is all ours, so a rule the kit no longer has does not keep running from an older copy.
+  { from: path.join(ROOT, 'guards'), to: path.join('guards'), skip: (rel) => rel === 'independence.js' || rel === 'README.md' || noTests(rel), mirror: true },
+  { from: path.join(ROOT, 'team'), to: path.join('team'), skip: (rel) => !['lib.js', 'models.json', 'roles.json', 'INDEPENDENCE.md'].includes(rel) },
+];
+/** Every kit file the installer places: { part, rel (under the part's folder), src, dst (under .claude/, with "/") }. The one list
+ *  both the copy and --check walk, so --check can never expect less than the install places, or the other way round. */
+const kitFiles = () => KIT_PARTS.flatMap((p) => listRel(p.from, p.skip, '', []).map((rel) => ({ part: p, rel, src: path.join(p.from, rel), dst: fwd(path.join(p.to, rel)) })));
+const isLessons = (k) => k.part.to === path.join('skills', 'flow') && k.rel === 'LESSONS.md';
+const ROLES = path.join(ROOT, 'team', 'roles'); // installed as Claude Code sub-agents in .claude/agents/
+/** The kit's files into the repo. LESSONS.md and the config are the repo's own once they exist. Returns true when the config was made. */
+function copyKit(repo) {
+  const c = path.join(repo, '.claude');
+  const keepLessons = fs.existsSync(path.join(c, 'skills', 'flow', 'LESSONS.md'));
+  const files = kitFiles();
+  for (const k of files) {
+    if (keepLessons && isLessons(k)) continue;
+    const dst = path.join(c, k.dst); fs.mkdirSync(path.dirname(dst), { recursive: true }); fs.copyFileSync(k.src, dst);
+  }
+  for (const p of KIT_PARTS.filter((x) => x.mirror)) { const want = files.filter((k) => k.part === p).map((k) => k.rel); for (const f of listRel(path.join(c, p.to), null, '', [])) if (!want.includes(f)) fs.rmSync(path.join(c, p.to, f), { force: true }); }
+  const cfg = path.join(repo, 'agentio.config.json');
+  if (!fs.existsSync(cfg)) { fs.copyFileSync(path.join(ROOT, 'agentio.config.example.json'), cfg); return true; }
+  return false;
+}
+/** The target's config, read before anything is written: a broken one stops the install with nothing changed. Null when there is none. */
+function readConfig(dir) {
+  const cfg = path.join(dir, 'agentio.config.json');
+  if (!fs.existsSync(cfg)) return null;
+  const raw = fs.readFileSync(cfg, 'utf8');
+  let c; try { c = JSON.parse(raw.replace(/^﻿/, '')); } catch (e) { die(fwd(cfg) + ' is not valid JSON (' + e.message + '). Nothing was changed. Fix it first.'); }
+  if (!c || typeof c !== 'object' || Array.isArray(c)) die(fwd(cfg) + ' is not a JSON object. Nothing was changed. Fix it first.');
+  return { raw, c };
+}
+const HOME_IGNORE = ['projects/*', '!projects/.gitkeep'];
+/** A home is a repo install plus the "home": true marker, an empty projects/ folder, and projects/ kept out of the home's git.
+ *  The marker is added as one line so the rest of the file keeps its bytes. */
+function markHome(dir) {
+  const cfg = path.join(dir, 'agentio.config.json'); const { raw, c } = readConfig(dir);
+  if (c.home !== true) fs.writeFileSync(cfg, 'home' in c ? JSON.stringify(Object.assign(c, { home: true }), null, 2) + '\n' : raw.replace(/\{\s*/, (m) => '{\n  "home": true' + (Object.keys(c).length ? ',\n  ' : '\n')));
+  fs.mkdirSync(path.join(dir, 'projects'), { recursive: true });
+  if (!fs.existsSync(path.join(dir, 'projects', '.gitkeep'))) fs.writeFileSync(path.join(dir, 'projects', '.gitkeep'), '');
+  // Each project has its own remote: the home's git must not pick them up. Missing lines are appended; existing ones stay.
+  const gi = path.join(dir, '.gitignore'); const old = fs.existsSync(gi) ? fs.readFileSync(gi, 'utf8') : '';
+  const missing = HOME_IGNORE.filter((l) => !old.split(/\r?\n/).includes(l));
+  if (missing.length) fs.writeFileSync(gi, old + (old && !/\n$/.test(old) ? '\n' : '') + missing.join('\n') + '\n');
+}
+/** Every file under dir as a path with "/". skip(rel): rel is the path under dir (rules/x.js), so a skip names one exact file or
+ *  folder, never every file of that name at any depth. */
+function listRel(dir, skip, rel, acc) {
+  if (!fs.existsSync(dir)) return acc;
+  for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+    const r = rel ? rel + '/' + e.name : e.name;
+    if (skip && skip(r)) continue;
+    if (e.isDirectory()) listRel(path.join(dir, e.name), skip, r, acc); else acc.push(r);
+  }
+  return acc;
+}
+const example = () => JSON.parse(fs.readFileSync(path.join(ROOT, 'agentio.config.example.json'), 'utf8'));
+/** What the guides become under <target>/.claude/skills/: { 'guide/path': Buffer }. A repo: every .md filled in with that repo's config
+ *  (keys the config lacks but the example has show as "not set"). A home: bytes as they are, plus one header line in each SKILL.md. */
+function guideOutputs(repo, home) {
+  const out = {}; const ex = example(); const cfg = home ? null : (readConfig(repo) || { c: ex }).c;
+  for (const g of G.listGuides()) {
+    if (G.reservedNames().includes(g.name)) die('Guide ' + g.name + ' has the name of a skill of the kit (flow, flow-chat or a folder under workflow/skills). Rename the guide. Nothing was changed.');
+    for (const f of G.guideFiles(g)) {
+      const bytes = fs.readFileSync(path.join(g.dir, f)); const rel = g.name + '/' + f;
+      if (!/\.md$/.test(f)) { out[rel] = bytes; continue; }
+      let text;
+      try { text = home ? (f === 'SKILL.md' ? G.homeCopy(bytes.toString('utf8')) : bytes.toString('utf8')) : G.repoCopy(bytes.toString('utf8'), cfg, ex); }
+      catch (e) { die('Guide ' + rel + ': ' + e.message + '. Nothing was changed.'); }
+      out[rel] = Buffer.from(text, 'utf8');
+    }
+  }
+  return out;
+}
+/** What the roles become under <target>/.claude/agents/: { '<name>.md': Buffer }. A repo: the project block filled in with its config.
+ *  A home: bytes as they are; a role with {{config.*}} values also gets one header line saying where they come from. */
+function agentOutputs(repo, home) {
+  const out = {}; const ex = example(); const cfg = home ? null : (readConfig(repo) || { c: ex }).c;
+  for (const f of fs.readdirSync(ROLES).filter((n) => n.endsWith('.md')).sort()) {
+    const text = fs.readFileSync(path.join(ROLES, f), 'utf8');
+    try { out[f] = Buffer.from(home ? (G.tokens(text).length ? G.homeCopy(text, G.HOME_HEADER.replace('guide', 'role')) : text) : G.repoCopy(text, cfg, ex), 'utf8'); }
+    catch (e) { die('Role ' + f + ': ' + e.message + '. Nothing was changed.'); }
+  }
+  return out;
+}
+const managedOutputs = (repo, home) => ({ guides: guideOutputs(repo, home), agents: agentOutputs(repo, home) });
+/** Items THIS installer owns by name under .claude/: a guide is a folder in skills/, a role is one file in agents/. Recorded in the
+ *  manifest, written only when it changes. The user's own skills and agents are never touched. */
+const MANIFEST = 'agentio-installed.json';
+const SETS = {
+  guides: { base: 'skills', name: (rel) => rel.split('/')[0], spot: (n) => n, probe: (n) => n + '/SKILL.md', kept: (k) => 'kept your own skill `' + k.n + '`' + (k.via ? ' (' + k.via + ' has that name)' : '') + '; our guide was not installed' },
+  agents: { base: 'agents', name: (rel) => rel.replace(/\.md$/, ''), spot: (n) => n + '.md', probe: (n) => n + '.md', kept: (k) => 'kept your own agent `' + k.n + '`' + (k.via ? ' (' + k.via + ' has that name)' : '') + '; our role was not installed' },
+};
+/** Claude Code loads a skill or an agent by the `name:` in its frontmatter, not by its file name. The user's own files under
+ *  another file name that declare one of our names: { name: 'their file' }. Ours never count (their file name is ours). */
+function declared(repo, set, names) {
+  const S = SETS[set]; const base = path.join(repo, '.claude', S.base); const out = {}; let entries = [];
+  try { entries = fs.readdirSync(base, { withFileTypes: true }); } catch (e) { return out; }
+  for (const e of entries) {
+    const file = set === 'agents' ? (e.isFile() && e.name.endsWith('.md') ? e.name : null) : (e.isDirectory() ? e.name + '/SKILL.md' : null);
+    if (!file || names.includes(S.name(file))) continue;
+    let n = null; try { n = G.parse(fs.readFileSync(path.join(base, file), 'utf8')).meta.name; } catch (err) { /* unreadable: not a name */ }
+    if (n && names.includes(n) && !out[n]) out[n] = '.claude/' + S.base + '/' + file;
+  }
+  return out;
+}
+function readManifest(repo) {
+  let j = {}; try { j = JSON.parse(fs.readFileSync(path.join(repo, '.claude', MANIFEST), 'utf8')) || {}; } catch (e) { /* none yet */ }
+  return { guides: Array.isArray(j.guides) ? j.guides : [], agents: Array.isArray(j.agents) ? j.agents : [] };
+}
+const manifestText = (owned) => JSON.stringify({ _help: 'Guide skills and team agents installed by Agentio (node install.js). Other folders in .claude/skills/ and files in .claude/agents/ are yours and are never touched.', guides: (owned.guides || []).slice().sort(), agents: (owned.agents || []).slice().sort() }, null, 2) + '\n';
+/** Which items may be written: ours when not there yet, in the manifest, or already holding exactly what we would write.
+ *  Anything else is the user's own with the same name: kept, never changed. Returns { ours: [names], kept: [names] }. */
+function classify(repo, set, outputs) {
+  const S = SETS[set]; const listed = readManifest(repo)[set]; const ours = []; const kept = [];
+  const names = Array.from(new Set(Object.keys(outputs).map(S.name))); const theirs = declared(repo, set, names);
+  for (const n of names) {
+    const base = path.join(repo, '.claude', S.base); const probe = path.join(base, S.probe(n));
+    if (theirs[n]) kept.push({ n, via: theirs[n], drop: listed.includes(n) }); // the user's own file declares this name: theirs wins
+    else if (!fs.existsSync(path.join(base, S.spot(n))) || listed.includes(n) || (fs.existsSync(probe) && fs.statSync(probe).isFile() && fs.readFileSync(probe).equals(outputs[S.probe(n)]))) ours.push(n); else kept.push({ n });
+  }
+  return { ours, kept };
+}
+/** Writes what is ours of each set, then the manifest. Returns { set: [kept names] }. */
+function writeManaged(repo, outs) {
+  const owned = {}; const kept = {};
+  for (const [set, outputs] of Object.entries(outs)) {
+    const S = SETS[set]; const c = classify(repo, set, outputs); owned[set] = c.ours; kept[set] = c.kept;
+    // Our earlier copy of a name the user's own file now declares would load twice: it goes (it is ours, by the manifest).
+    for (const k of c.kept) if (k.drop) fs.rmSync(path.join(repo, '.claude', S.base, S.spot(k.n)), { recursive: true, force: true });
+    for (const [rel, data] of Object.entries(outputs)) {
+      if (!c.ours.includes(S.name(rel))) continue;
+      const dst = path.join(repo, '.claude', S.base, rel); fs.mkdirSync(path.dirname(dst), { recursive: true });
+      if (!fs.existsSync(dst) || !fs.readFileSync(dst).equals(data)) fs.writeFileSync(dst, data);
+    }
+  }
+  const mf = path.join(repo, '.claude', MANIFEST); const text = manifestText(owned);
+  if (!fs.existsSync(mf) || fs.readFileSync(mf, 'utf8') !== text) fs.writeFileSync(mf, text);
+  return kept;
+}
+module.exports = { KIT_PARTS, kitFiles, isLessons, copyKit, readConfig, markHome, listRel, managedOutputs, MANIFEST, SETS, classify, manifestText, writeManaged };

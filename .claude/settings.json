@@ -5,7 +5,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node \"${CLAUDE_PROJECT_DIR}/.claude/hooks/flow-turn.js\"",
+            "command": "node \"${CLAUDE_PROJECT_DIR}/.claude/guards/launch.js\" UserPromptSubmit",
             "timeout": 15
           }
         ]
@@ -17,8 +17,9 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node \"${CLAUDE_PROJECT_DIR}/.claude/hooks/flow-guard.js\"",
-            "timeout": 15
+            "command": "node \"${CLAUDE_PROJECT_DIR}/.claude/guards/launch.js\" PreToolUse",
+            "timeout": 300,
+            "onFailure": "block"
           }
         ]
       }
@@ -28,7 +29,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node \"${CLAUDE_PROJECT_DIR}/.claude/hooks/flow-proof.js\"",
+            "command": "node \"${CLAUDE_PROJECT_DIR}/.claude/guards/launch.js\" Stop",
             "timeout": 900
           }
         ]

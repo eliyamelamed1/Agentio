@@ -1,6 +1,6 @@
 'use strict';
-// The tamper check: the safety net behind flow-guard. When a flow opens, a fingerprint of the live kit (the hook scripts,
-// build-page.js, page-template.html, and our hook entries in the Claude settings) goes into the flow's out-of-repo state.
+// The tamper check: the safety net behind flow-guard. When a flow opens, a fingerprint of the live kit (the hook scripts, the
+// launcher and its rules (guards/), build-page.js, page-template.html, and our hook entries in the Claude settings) goes into the flow's out-of-repo state.
 // flow-turn (every user prompt), flow-proof (every stop) and STATE next compare it with the kit as it is now. A change that
 // slipped past the guard voids approval and proof until the user's own prompt says "kit ok".
 // It cannot help when the hooks are removed or disabled outright: then nothing runs at all. Blocking that is the guard's job.
@@ -16,7 +16,16 @@ function kitFiles() {
   let hooks = []; try { hooks = fs.readdirSync(__dirname).filter((f) => f.endsWith('.js')).sort(); } catch (e) { /* none */ }
   // The independence guard and the model table: installed under .claude/ (hooks/, team/); in the kit's sources (and a home) beside workflow/.
   const more = ['team/lib.js', 'team/models.json', 'team/roles.json', '../guards/independence.js', '../team/lib.js', '../team/models.json', '../team/roles.json'].map((f) => path.join(KIT, f)).filter((f) => fs.existsSync(f));
-  return hooks.map((f) => path.join(__dirname, f)).concat(['build-page.js', 'plan-page.js', 'page-template.html', 'plan-template.html'].map((f) => path.join(KIT, 'skills', 'flow', f)), more);
+  // The launcher, its rules and the guards it loads: .claude/guards/ installed, guards/ beside workflow/ in the sources.
+  const guards = [path.join(KIT, 'guards'), path.join(KIT, '..', 'guards')].flatMap((d) => jsUnder(d));
+  return Array.from(new Set(hooks.map((f) => path.join(__dirname, f)).concat(['build-page.js', 'plan-page.js', 'page-template.html', 'plan-template.html'].map((f) => path.join(KIT, 'skills', 'flow', f)), more, guards)));
+}
+function jsUnder(dir) {
+  let out = []; let entries = []; try { entries = fs.readdirSync(dir, { withFileTypes: true }); } catch (e) { return out; }
+  for (const e of entries.sort((x, y) => (x.name < y.name ? -1 : 1))) {
+    if (e.isDirectory() && e.name !== 'test') out = out.concat(jsUnder(path.join(dir, e.name))); else if (e.isFile() && e.name.endsWith('.js')) out.push(path.join(dir, e.name));
+  }
+  return out;
 }
 // Hashes are cached by mtime and size, out of the repo, so a prompt costs about ten stat calls.
 const cacheFile = () => L.stateHome() + '/kit-cache.json';
@@ -38,7 +47,7 @@ function settingsDigest(root) {
   for (const [f, file] of Object.entries(files)) { // by role, not by path: the same kit seen from a home or from its project is one kit
     const r = U.readSettings(file);
     if (r.error) { parts.push(f + ': unreadable'); continue; }
-    const ours = U.EVENTS.map((ev) => (((r.s.hooks || {})[ev]) || []).map((g) => ({ m: g.matcher, h: (g.hooks || []).filter((h) => h && U.OURS.test(h.command || '')).map((h) => [h.command, h.timeout]) })).filter((g) => g.h.length));
+    const ours = U.EVENTS.map((ev) => (((r.s.hooks || {})[ev]) || []).map((g) => ({ m: g.matcher, h: (g.hooks || []).filter((h) => h && U.OURS.test(h.command || '')).map((h) => [h.command, h.timeout, h.onFailure || null]) })).filter((g) => g.h.length));
     parts.push(JSON.stringify([f, r.s.disableAllHooks === true, ours]));
   }
   return sha(parts.join('\n'));

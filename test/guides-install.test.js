@@ -131,7 +131,7 @@ test('--home --check passes when a guide was skipped because the repo has its ow
   assert.doesNotMatch(r.stdout + r.stderr, /skills\/testing/, 'the foreign skill is not reported as drift');
 });
 test('A guide may not use a name the kit already uses: flow, flow-chat, or any folder under workflow/skills; lib --check and the installer refuse', () => {
-  const kit = (name) => { const k = tmp('agentiokit-'); for (const f of ['install.js', 'agentio.config.example.json']) fs.copyFileSync(path.join(ROOT, f), path.join(k, f)); fs.cpSync(path.join(ROOT, 'workflow'), path.join(k, 'workflow'), { recursive: true }); fs.cpSync(path.join(ROOT, 'guides'), path.join(k, 'guides'), { recursive: true }); for (const d of ['team', 'guards']) fs.cpSync(path.join(ROOT, d), path.join(k, d), { recursive: true });
+  const kit = (name) => { const k = tmp('agentiokit-'); for (const f of ['install.js', 'agentio.config.example.json']) fs.copyFileSync(path.join(ROOT, f), path.join(k, f)); fs.cpSync(path.join(ROOT, 'workflow'), path.join(k, 'workflow'), { recursive: true }); fs.cpSync(path.join(ROOT, 'guides'), path.join(k, 'guides'), { recursive: true }); for (const d of ['team', 'guards', 'scripts']) fs.cpSync(path.join(ROOT, d), path.join(k, d), { recursive: true });
     fs.mkdirSync(k + '/guides/' + name); fs.writeFileSync(k + '/guides/' + name + '/SKILL.md', '---\nname: ' + name + '\ndescription: Use when testing that a reserved name is refused by the checks.\napplies: any task\n---\n# x\n'); return k; };
   fs.mkdirSync(path.join(ROOT, 'workflow', 'skills'), { recursive: true });
   const reserved = ['flow', 'flow-chat'].concat(fs.readdirSync(path.join(ROOT, 'workflow', 'skills')));

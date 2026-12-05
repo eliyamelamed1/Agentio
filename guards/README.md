@@ -2,6 +2,106 @@
 
 Question it answers: what is blocked when a step is skipped?
 
-- `independence.js`: who wrote it does not review it. The rule and its two modes: [../team/INDEPENDENCE.md](../team/INDEPENDENCE.md). Installed as `.claude/hooks/independence.js`; flow-guard records who writes what and the hash of the content each review-record write intends (from the tool input; a shell write to a record is blocked); flow-state and flow-turn refuse a review by its author, or a record that differs from what was intended. Reads the kit's roles from `team/roles.json`.
+## One launcher per event
 
-The other hooks move here in a later ticket (T5); until then they live in `workflow/hooks/`.
+`.claude/settings.json` holds one command per event: `node .claude/guards/launch.js <Event>` for `UserPromptSubmit`,
+`PreToolUse` (Edit, Write, MultiEdit, NotebookEdit, Bash, PowerShell) and `Stop`. In one node process it runs
+the rules of `guards/rules/` in a fixed order: the workflow engine (flow-turn, flow-guard, flow-proof), the independence guard,
+then the generic rules (by name; the pre-push gate last).
+
+- **One answer.** The first block wins: exit 2, one reason on stderr, starting with the rule's id (`[secrets] Blocked: ...`).
+  Every rule still runs once and is logged; the heavy one (the pre-push gate) is skipped once something blocked.
+- **Fails safe.** A rule that throws blocks a tool call; on a prompt or a stop it is skipped with one line.
+- **Time.** Under 150 ms per event with node start (tested); the pre-push gate adds the project's own checks (see below).
+- **Timeouts.** UserPromptSubmit 15 s, PreToolUse 300 s with `"onFailure": "block"` (a guard that times out or crashes blocks the
+  call; Claude Code v2.1.295+, older ones ignore the key), Stop 900 s (the flow's proof; `onFailure` has no effect on Stop).
+- **Text per turn.** Capped by `contextBudget.perTurnChars` (2000: the measured worst case, a project in build with an approval
+  answer and one alarm, is about 1,330 characters plus paths). By priority: (1) the answer to the user's own approval-type action and
+  any refusal of it, (2) alarms (SEAL BROKEN, KIT CHANGED, files changed outside the task, a damaged state): never dropped, even past
+  the cap; (3) the flow's phase text and one-line notices, (4) everything else: shortened to the lines that fit, or dropped. One
+  line names what was shortened or dropped; the firings log marks it `dropped`.
+
+## What is caught, and when
+
+| | What |
+|---|---|
+| **Blocked before** (a rule reads the tool call) | The flow's locks (plan, tests, task files, the kit); Claude's transcripts and the hooks' own records (`~/.claude/flow-state/`), flow or not; a hook, the launcher or a script file that mentions them run by hand; a rule switched off in `agentio.config.json` by the agent; secrets written or typed; force-push; skipped checks; a push to the main branch the user did not ask for; `rm -r` on a root; printing or sending `.env`; a skip added to a committed or locked test; a push while a check is red. |
+| **Caught after** (fingerprints kept out of the repo) | The seals (locked tests, the tree before approval, the plan); the kit and its guards changed during a flow; in build and later, files changed outside the task (`scope ok` accepts them); a review record changed outside a recorded write. |
+| **Visible afterwards** (receipts) | Every accepted approval (`ok`, `kit ok`, `seal ok`, `scope ok`, `push ok`, `rules ok`, `/flow reset`, other `/flow` commands, answers): one line in the same turn, and a record with time, prompt and session that `flow-state.js status` lists. A forged approval shows there. |
+| **Not caught** | See the limits in [`workflow/INSTALL.md`](../workflow/INSTALL.md#limits-honestly): a program that hides what it does; a process the agent started that pipes a prompt into a hook (not refused: its receipt shows it); the Read tool on `.env`. |
+
+## The rules
+
+Generated from `guards/rules/` (`node guards/context.js --rules --write`):
+
+<!-- rules -->
+| id | event | applies | default | in agentio.config.json "rules" | what it blocks or says |
+|---|---|---|---|---|---|
+| flow-turn | UserPromptSubmit | any task | on | cannot be switched off | The flow's step list and the user's approvals: an approval is the whole message, and each one leaves a receipt |
+| flow-guard | PreToolUse | any task | on | cannot be switched off | Plan lock, test lock, task files, the kit and Claude's transcripts; hooks or kit scripts run by hand |
+| flow-proof | Stop | any task | on | cannot be switched off | No end of turn while the checks are red, a seal is broken or files changed outside the task |
+| independence | PreToolUse | any task | on | cannot be switched off | Records who wrote what, so a review by its own author is refused |
+| config-rules | PreToolUse | any task | on | cannot be switched off | An agent write that switches a rule off in agentio.config.json (only the user may) |
+| env-files | PreToolUse | any task | on | "env-files": false | Printing or sending a .env file from the shell (loading it is fine) |
+| force-push | PreToolUse | any task | on | "force-push": false | git push --force, -f, --force-with-lease, +ref or --mirror |
+| no-bypass | PreToolUse | any task | on | "no-bypass": false | --no-verify, git commit -n, HUSKY=0, core.hooksPath: skipping the checks |
+| no-poll | PreToolUse | any task | off | "no-poll": true switches it on | sleep over 30 s, or a sleep inside a loop (off by default) |
+| no-skip-tests | PreToolUse | code only | on | "no-skip-tests": false | An edit that adds skip, only, todo, fixme or xit to a test that exists in git HEAD or is locked |
+| push-main | PreToolUse, UserPromptSubmit | any task | on | "push-main": false | A push to branches.main that the user did not ask for ("push ok" allows one, for one project, for 10 minutes) |
+| rm-root | PreToolUse | any task | on | "rm-root": false | rm -r on /, ~, the project root, a folder above it, or a bare variable |
+| secrets | PreToolUse | any task | on | "secrets": false | A key, token or password written into a file (not .env) or put into a command; documented examples are fine |
+| prepush | PreToolUse | any task | on | "prepush": false | A git push while a check (commands.test, typecheck, lint) of the pushed project is red |
+<!-- /rules -->
+
+Switch a rule off for one project in its `agentio.config.json`: `"rules": { "no-poll": true, "rm-root": false }`. Only the user
+does. A switch-off counts only once the user says `rules ok` (the whole message; `rules ok <name>` in a home with several projects
+waiting): until then the rule stays on and every prompt says `agentio.config.json switches off: <ids>. Say \`rules ok\` to accept (or
+restore the file).` The accepted set is kept out of the repo per project, with its receipt (`rules-off.js`); switching a rule back
+on needs nothing, and a later switch-off asks again. This checks the result, so no shell spelling gets around it. An agent write
+that turns a rule off (or takes a `true` away) is also blocked by `config-rules`, flow or not, with the reason (other keys stay
+editable), and every prompt carries one line naming the rules that are off. In a home a
+project's own config wins over the home's. A rule tagged `code only` does not run while the open flow is a research task (with
+no flow open it runs: each one is harmless without a flow). The engine's four rules are the flow's safety: a key for one of them
+is ignored and every prompt says so in one line. `config-rules` cannot be switched off either.
+
+## Approvals and receipts (`receipts.js`)
+
+The defence is that a forged approval is SEEN, not that a prompt is refused: a real user approval is never refused, delayed or lost.
+The hooks docs (https://code.claude.com/docs/en/hooks, checked 2026-12-05) list the UserPromptSubmit input (session_id,
+transcript_path, cwd, permission_mode, hook_event_name, prompt) and say the hook also fires on turns Claude Code starts itself (a
+scheduled task, a background sub-agent reporting back, a message from another session), with no field that tells them apart. So:
+- **Form.** An approval counts only when the whole message is the approval phrase (`ok`, `ok a`, `push ok a`, `/flow reset` ...).
+  A report that merely contains "ok" approves nothing.
+- **Receipt.** Each accepted action is written to `~/.claude/flow-state/<project id>.receipts.jsonl` (time, the prompt cut to 80
+  characters, the session) and the same turn says it in one line: `[flow] Approved by the user's message: the plan of project a.`
+  `flow-state.js status` lists the flow's receipts. The guard blocks every agent write to that folder and to Claude's transcripts.
+
+## The pre-push gate (`prepush.js`)
+
+Runs `commands.test`, `typecheck` and `lint` of the project being pushed (a push inside `projects/<x>` runs that project's).
+A recent green record lets the push through at once: the flow's verified tree equals the tree now, or a green gate run (or
+`node .claude/guards/prepush.js --run` in the project folder) was recorded for this tree (out of the repo). Otherwise the checks run
+with a deadline of 270 s (the PreToolUse timeout less 30 s: a timed-out hook would not block); past it the push is blocked with the
+command to run by hand. Red: the push is refused with the failing check's last meaningful lines (no stack frames, at most 15). None set: allowed, with one line. One heavy run at a time (a lock folder in the
+temp folder; a dead holder's lock is cleared). `node install.js --git-hook <repo>` adds a real git `pre-push` hook that runs the
+same gate; a hook that is not ours is never overwritten.
+
+## The context budget (`context.js`)
+
+`node guards/context.js [dir]` counts what loads on every turn: the rule files (`CLAUDE.md`, `CLAUDE.local.md`,
+`.claude/CLAUDE.md`, `AGENTS.md`, `~/.claude/CLAUDE.md` and their `@imports`), every skill and agent name and description, and
+the hooks' text with and without a flow open. Over a `contextBudget.*` value it exits 1 and names the biggest sources and the one
+added last. `node install.js --check` prints it as a warning; the kit's own tests fail on it.
+Honest limit: Claude Code lists every skill's description in every session, whatever the task. What the kit controls is which
+guides the flow tells the agent to use: a research task is told to skip the `code only` ones.
+
+## The firings log (`firings.js`)
+
+One JSON line each time a rule blocks, adds text or fails, in `~/.claude/flow-state/<project id>.firings.jsonl` (the id is the
+flow state's): `at`, `session`, `event`, `tool`, `rule`, `outcome` (`blocked`, `context`, `dropped`: text the per-turn cap left out, `error`), `reason` (secrets removed, at
+most 300 characters). Capped at 512 KB: past it the newest half is kept.
+
+## Independence
+
+`independence.js`: who wrote it does not review it. The rule and its two modes: [../team/INDEPENDENCE.md](../team/INDEPENDENCE.md).
+Installed as `.claude/hooks/independence.js`; the launcher records who writes what once every rule let the call through.

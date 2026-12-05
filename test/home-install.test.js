@@ -26,7 +26,7 @@ function kitCopy() {
   for (const f of ['install.js', 'agentio.config.example.json']) fs.copyFileSync(path.join(ROOT, f), path.join(k, f));
   fs.cpSync(path.join(ROOT, 'workflow'), path.join(k, 'workflow'), { recursive: true });
   fs.cpSync(path.join(ROOT, 'guides'), path.join(k, 'guides'), { recursive: true }); // install.js loads guides/lib.js and installs the guides
-  for (const d of ['team', 'guards']) fs.cpSync(path.join(ROOT, d), path.join(k, d), { recursive: true }); // and the roles, the model table, the independence guard
+  for (const d of ['team', 'guards', 'scripts']) fs.cpSync(path.join(ROOT, d), path.join(k, d), { recursive: true }); // and the roles, the model table, the guards, the installer's parts
   return k;
 }
 
@@ -38,7 +38,7 @@ test('--home creates the kit, the settings hooks, the marker and projects/.gitke
   assert.equal(json(w.dir + '/agentio.config.json').home, true);
   assert.ok('commands' in json(w.dir + '/agentio.config.json'), 'created from the example');
   const s = json(w.dir + '/.claude/settings.json');
-  assert.equal(s.hooks.UserPromptSubmit[0].hooks[0].command, 'node "${CLAUDE_PROJECT_DIR}/.claude/hooks/flow-turn.js"');
+  assert.equal(s.hooks.UserPromptSubmit[0].hooks[0].command, 'node "${CLAUDE_PROJECT_DIR}/.claude/guards/launch.js" UserPromptSubmit');
   const before = snapshot(w.dir, '', {});
   r = w.run('--home', w.dir); assert.equal(r.status, 0, r.stderr);
   assert.deepEqual(snapshot(w.dir, '', {}), before);
@@ -96,13 +96,13 @@ test('finding 8: --check fails after --remove, when the home marker is gone, or 
   const w = world(); assert.equal(w.run('--home', w.dir).status, 0); assert.equal(w.run('--home', '--check', w.dir).status, 0);
   const cfg = read(w.dir + '/agentio.config.json'); const settings = read(w.dir + '/.claude/settings.json');
   assert.equal(w.run('--remove', w.dir).status, 0);
-  let r = w.run('--home', '--check', w.dir); assert.equal(r.status, 1); assert.match(r.stderr, /flow-turn\.js/); assert.match(r.stderr, /settings\.json/);
+  let r = w.run('--home', '--check', w.dir); assert.equal(r.status, 1); assert.match(r.stderr, /no UserPromptSubmit hook .*launch\.js/); assert.match(r.stderr, /settings\.json/);
   fs.writeFileSync(w.dir + '/.claude/settings.json', settings); assert.equal(w.run('--home', '--check', w.dir).status, 0);
   fs.writeFileSync(w.dir + '/agentio.config.json', '{}');
   r = w.run('--home', '--check', w.dir); assert.equal(r.status, 1); assert.match(r.stderr, /"home": true/);
   fs.writeFileSync(w.dir + '/agentio.config.json', cfg);
   const s = JSON.parse(settings); delete s.hooks.Stop; fs.writeFileSync(w.dir + '/.claude/settings.json', JSON.stringify(s));
-  r = w.run('--home', '--check', w.dir); assert.equal(r.status, 1); assert.match(r.stderr, /flow-proof\.js/);
+  r = w.run('--home', '--check', w.dir); assert.equal(r.status, 1); assert.match(r.stderr, /no Stop hook .*launch\.js" Stop/);
   const c = world(); assert.equal(c.run('--home', '--cloud', c.dir).status, 0);
   assert.equal(c.run('--home', '--check', c.dir).status, 0, 'a cloud home has its setup script instead of settings hooks');
 });

@@ -1,0 +1,128 @@
+#!/usr/bin/env node
+'use strict';
+// What loads on every turn, against contextBudget.* in agentio.config.json:
+//   node guards/context.js [dir]     a short table, biggest sources first; exit 1 over budget, naming the biggest sources and the
+//                                    one added last (by git)
+//   node guards/context.js --rules [--write]   the table of rules (guards/rules/) for guards/README.md; --write puts it there
+// Counted: the rule files Claude Code loads in every session (CLAUDE.md, CLAUDE.local.md, .claude/CLAUDE.md, AGENTS.md, the user's
+// ~/.claude/CLAUDE.md, and every file they @import), the name and description of every skill and agent (the repo's and the user's:
+// Claude Code lists them all, whatever the task), and the text the hooks add to a prompt, measured by running the launcher with no
+// flow open and with one open at its plan stop. Budgets: alwaysLoadedChars (rule files), skillDescriptionChars, agentDescriptionChars,
+// alwaysLoadedTotalChars (all of that plus the hooks' no-flow text), perTurnChars (the hooks' text with a flow open).
+const fs = require('fs'); const os = require('os'); const path = require('path'); const cp = require('child_process');
+const norm = (p) => String(p).replace(/\\/g, '/');
+const read = (f) => { try { return fs.readFileSync(f, 'utf8'); } catch (e) { return null; } };
+const home = () => norm(os.homedir());
+/** "name: x" values of a frontmatter block. */
+function meta(text) { const m = /^---\r?\n([\s\S]*?)\r?\n---/.exec(String(text || '')); const out = {}; if (m) for (const l of m[1].split(/\r?\n/)) { const k = /^([A-Za-z][\w-]*):\s*(.*)$/.exec(l); if (k) out[k[1]] = k[2].trim().replace(/^(["'])(.*)\1$/, '$2'); } return out; }
+const nameOf = (dir, f) => { const r = norm(path.relative(dir, f)); return r.startsWith('..') || path.isAbsolute(r) ? (norm(f).startsWith(home() + '/') ? '~' + norm(f).slice(home().length) : norm(f)) : r; };
+
+/** The rule files and their imports, each once: [{ name, file, chars }], with .missing: imports that name no file. */
+function ruleFiles(dir) {
+  const out = []; const seen = new Set(); out.missing = [];
+  const visit = (file, by, depth) => {
+    const key = norm(path.resolve(file)); if (seen.has(key) || depth > 5) return; const text = read(file);
+    if (text === null) { if (by) out.missing.push(nameOf(dir, file) + ' (imported by ' + by + ')'); return; }
+    seen.add(key); const name = nameOf(dir, file); out.push({ name, file: key, chars: text.length });
+    // @imports outside code blocks and code spans: "@path" at the start of a word, naming a file (it has a dot or a slash).
+    const plain = text.replace(/```[\s\S]*?```/g, '').replace(/`[^`\n]*`/g, '');
+    for (const m of plain.matchAll(/(^|\s)@([^\s`'"()<>]+)/g)) {
+      const p = m[2].replace(/[.,;:]+$/, ''); if (!/[./]/.test(p)) continue;
+      visit(p.startsWith('~/') ? path.join(home(), p.slice(2)) : path.resolve(path.dirname(file), p), name, depth + 1);
+    }
+  };
+  for (const f of ['CLAUDE.md', 'CLAUDE.local.md', '.claude/CLAUDE.md', 'AGENTS.md']) if (fs.existsSync(path.join(dir, f))) visit(path.join(dir, f), null, 0);
+  if (fs.existsSync(path.join(home(), '.claude', 'CLAUDE.md'))) visit(path.join(home(), '.claude', 'CLAUDE.md'), null, 0);
+  return out;
+}
+/** Every skill or agent description: [{ name, file, chars, kind }]. */
+function described(dir) {
+  const out = []; const list = (d) => { try { return fs.readdirSync(d, { withFileTypes: true }); } catch (e) { return []; } };
+  for (const base of Array.from(new Set([norm(path.join(dir, '.claude')), norm(path.join(home(), '.claude'))]))) {
+    for (const e of list(path.join(base, 'skills')).filter((x) => x.isDirectory())) {
+      const f = path.join(base, 'skills', e.name, 'SKILL.md'); const m = meta(read(f)); if (m.name || m.description) out.push({ kind: 'skill', name: 'skill ' + (m.name || e.name), file: norm(f), chars: (m.name || '').length + (m.description || '').length });
+    }
+    for (const e of list(path.join(base, 'agents')).filter((x) => x.isFile() && x.name.endsWith('.md'))) {
+      const f = path.join(base, 'agents', e.name); const m = meta(read(f)); if (m.name || m.description) out.push({ kind: 'agent', name: 'agent ' + (m.name || e.name), file: norm(f), chars: (m.name || '').length + (m.description || '').length });
+    }
+  }
+  return out;
+}
+/** The launcher a target runs: its live copy, or the kit's sources. */
+function launcherOf(dir) { for (const f of ['.claude/guards/launch.js', 'guards/launch.js']) if (fs.existsSync(path.join(dir, f))) return path.join(dir, f); return null; }
+/** What the target's hooks add to one prompt, in a throwaway project with an empty home: no flow, and a feature flow at its plan stop.
+ *  The kit's own paths are left out (they differ per machine). */
+function hookText(dir) {
+  const launch = launcherOf(dir); if (!launch) return { none: 0, open: 0 };
+  const t = fs.mkdtempSync(path.join(os.tmpdir(), 'agentio-ctx-')); const h = fs.mkdtempSync(path.join(os.tmpdir(), 'agentio-ctxhome-'));
+  const env = Object.assign({}, process.env, { CLAUDE_PROJECT_DIR: t, HOME: h, USERPROFILE: h }); delete env.FLOW_HOOK; delete env.CLAUDE_CONFIG_DIR;
+  const kit = norm(path.resolve(path.dirname(launch), '..')); const hooks = fs.existsSync(kit + '/hooks/flow-lib.js') ? kit + '/hooks' : kit + '/workflow/hooks';
+  const strip = (s) => String(s || '').split(norm(t)).join('').split(kit).join('');
+  const say = () => strip(cp.spawnSync(process.execPath, [launch, 'UserPromptSubmit'], { input: JSON.stringify({ cwd: t, hook_event_name: 'UserPromptSubmit', session_id: 'ctx', prompt: 'what is next?' }), encoding: 'utf8', env }).stdout);
+  const none = say();
+  cp.spawnSync(process.execPath, [hooks + '/flow-state.js', 'start', 'feature', 'measure the text of one turn'], { cwd: t, encoding: 'utf8', env });
+  cp.spawnSync(process.execPath, ['-e', 'const L=require(process.argv[1]);const s=L.readState(process.argv[2]);s.phase="plan";L.writeState(process.argv[2],s)', hooks + '/flow-lib.js', t], { encoding: 'utf8', env });
+  const open = say(); for (const d of [t, h]) fs.rmSync(d, { recursive: true, force: true });
+  return { none: none.length, open: open.length };
+}
+const sum = (a) => a.reduce((n, x) => n + x.chars, 0);
+/** The whole measure of one target. */
+function measure(dir) {
+  dir = norm(path.resolve(dir || process.cwd()));
+  const rules = ruleFiles(dir).map((x) => Object.assign({ kind: 'rule file' }, x)); const desc = described(dir); const hooks = hookText(dir);
+  const cfg = (() => { try { return JSON.parse(read(path.join(dir, 'agentio.config.json'))) || {}; } catch (e) { return {}; } })();
+  const budget = cfg.contextBudget || {};
+  const totals = { rules: sum(rules), skills: sum(desc.filter((x) => x.kind === 'skill')), agents: sum(desc.filter((x) => x.kind === 'agent')), hookNoFlow: hooks.none, hookFlow: hooks.open };
+  totals.total = totals.rules + totals.skills + totals.agents + totals.hookNoFlow;
+  const sources = rules.concat(desc, [{ kind: 'hook', name: 'hooks, no flow open', chars: hooks.none }, { kind: 'hook', name: 'hooks, flow open', chars: hooks.open }]).sort((a, b) => b.chars - a.chars);
+  const rows = [['total', totals.total, budget.alwaysLoadedTotalChars], ['rule files', totals.rules, budget.alwaysLoadedChars], ['skills', totals.skills, budget.skillDescriptionChars], ['agents', totals.agents, budget.agentDescriptionChars], ['per turn (flow open)', totals.hookFlow, budget.perTurnChars]];
+  const over = rows.filter(([, n, b]) => Number.isInteger(b) && n > b).map(([k, n, b]) => k + ' ' + n + ' > ' + b);
+  return { dir, sources, totals, budget, rows, over, missing: rules.missing || [] };
+}
+/** The source added last: the newest commit touching it (ties: the bigger one), or an uncommitted file. */
+function lastAdded(m) {
+  let best = null;
+  for (const s of m.sources.filter((x) => x.file && x.file.startsWith(m.dir + '/'))) {
+    const r = cp.spawnSync('git', ['log', '-1', '--format=%ct%x09%s', '--', s.file], { cwd: m.dir, encoding: 'utf8' });
+    if (r.status !== 0) continue; const [t, subject] = r.stdout.trim().split('\t'); const at = t ? Number(t) : Infinity;
+    if (!best || at > best.at || (at === best.at && s.chars > best.s.chars)) best = { s, at, why: t ? 'git: ' + subject : 'not committed yet' };
+  }
+  return best;
+}
+function overText(m) {
+  const big = m.sources.filter((s) => s.kind !== 'hook').slice(0, 3).map((s) => s.name + ' (' + s.chars + ')');
+  const last = lastAdded(m);
+  return ['Over budget: ' + m.over.join('; ') + '.', 'Biggest: ' + big.join(', '), last ? 'Last added: ' + last.s.name + ' (' + last.why + ')' : null].filter(Boolean).join('\n');
+}
+function table(m) {
+  const pad = (s, n) => String(s).padEnd(n);
+  const lines = m.rows.map(([k, n, b]) => pad(k, 22) + n + ' / ' + (Number.isInteger(b) ? b : '(no budget)') + (Number.isInteger(b) && n > b ? '  OVER' : ''));
+  lines.push('', 'Biggest sources:'); for (const s of m.sources.slice(0, 8)) lines.push('  ' + pad(s.chars, 7) + s.name);
+  for (const x of m.missing) lines.push('Missing import: ' + x);
+  return lines.join('\n');
+}
+/** The guides the flow tells the agent to use for a task type: every installed skill tagged "any task" or "code only" ("applies:" in
+ *  its frontmatter); a code task (feature, bug, refactor) uses them all, any other only the "any task" ones. */
+function guidesForFlow(dir, type) {
+  const tagged = described(dir).filter((x) => x.kind === 'skill').map((x) => ({ name: x.name.replace(/^skill /, ''), applies: meta(read(x.file)).applies })).filter((g) => g.applies === 'any task' || g.applies === 'code only');
+  const code = ['feature', 'bug', 'refactor'].includes(type);
+  return { use: tagged.filter((g) => code || g.applies === 'any task').map((g) => g.name).sort(), skip: code ? [] : tagged.filter((g) => g.applies === 'code only').map((g) => g.name).sort() };
+}
+/** The rules table of guards/README.md, from the rule files themselves (between the "rules" markers). */
+function rulesTable() {
+  const G = require('./launch');
+  return '| id | event | applies | default | in agentio.config.json "rules" | what it blocks or says |\n|---|---|---|---|---|---|\n'
+    + G.listRules().map((r) => '| ' + r.id + ' | ' + [].concat(r.event).join(', ') + ' | ' + r.applies + ' | ' + (r.defaultOn ? 'on' : 'off') + ' | ' + (!G.switchable(r) ? 'cannot be switched off' : r.defaultOn ? '"' + r.id + '": false' : '"' + r.id + '": true switches it on') + ' | ' + String(r.what || '').replace(/\|/g, '\\|') + ' |').join('\n') + '\n';
+}
+const README = path.join(__dirname, 'README.md'); const MARK = /(<!-- rules -->\n)[\s\S]*?(<!-- \/rules -->)/;
+const readmeCurrent = () => { const m = MARK.exec(read(README) || ''); return !!m && m[0] === m[1] + rulesTable() + m[2]; };
+module.exports = { measure, ruleFiles, overText, table, guidesForFlow, hookText, rulesTable, readmeCurrent };
+
+if (require.main === module && process.argv.includes('--rules')) {
+  if (process.argv.includes('--write')) { fs.writeFileSync(README, read(README).replace(MARK, (all, a, b) => a + rulesTable() + b)); console.log('guards/README.md: rules table written.'); }
+  else process.stdout.write(rulesTable());
+} else if (require.main === module) {
+  const m = measure(process.argv[2] || process.cwd());
+  console.log(table(m));
+  if (m.over.length) { console.error(overText(m)); process.exit(1); }
+}

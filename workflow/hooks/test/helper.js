@@ -1,9 +1,13 @@
 'use strict';
 const fs = require('fs'); const os = require('os'); const path = require('path'); const cp = require('child_process');
-const HOOKS = path.resolve(__dirname, '..');
+// AGENTIO_TEST_HOOKS: run the hooks of an installed kit (<target>/.claude/hooks) instead of the sources (test/installed/kit.test.js).
+const HOOKS = process.env.AGENTIO_TEST_HOOKS ? path.resolve(process.env.AGENTIO_TEST_HOOKS) : path.resolve(__dirname, '..');
 // A home of its own: the real state file lives in <home>/.claude/flow-state/.
 const HOME = fs.mkdtempSync(path.join(os.tmpdir(), 'flowtesthome-')); process.env.HOME = HOME; process.env.USERPROFILE = HOME;
 const L = require('../flow-lib');
+/** Claude Code's own transcript of the test session (under HOME/.claude/projects/), idle, as a real prompt names it. */
+const TRANSCRIPT = (() => { const d = HOME + '/.claude/projects/-test'; fs.mkdirSync(d, { recursive: true }); const f = d + '/test-session.jsonl';
+  fs.writeFileSync(f, JSON.stringify({ type: 'assistant', message: { role: 'assistant', content: [{ type: 'text', text: 'done' }], stop_reason: 'end_turn' } }) + '\n'); return f; })();
 /** A temp project whose "npm test" passes only when the file `green` exists. */
 /** A plan page stamped with the current plan, like build-page.js writes it. */
 const page = (dir) => fs.writeFileSync(dir + '/.flow/plan.html', '<html><head><meta name="flow-plan" content="' + L.planHash(dir) + '"></head></html>');
@@ -30,7 +34,7 @@ const setState = (dir, patch) => {
   const S = require('../flow-seal'); const st = state(dir); const have = L.readJson(S.sealPath(dir), {}) || {};
   for (const t of st.tasks || []) if (t.locked && !(have.tests && have.tests[t.id])) S.sealTests(dir, t);
 };
-const say = (dir, prompt) => hook('flow-turn.js', dir, { hook_event_name: 'UserPromptSubmit', session_id: 'test-session', prompt });
+const say = (dir, prompt) => hook('flow-turn.js', dir, { hook_event_name: 'UserPromptSubmit', session_id: 'test-session', transcript_path: TRANSCRIPT, prompt });
 const edit = (dir, file, tool) => hook('flow-guard.js', dir, { hook_event_name: 'PreToolUse', tool_name: tool || 'Edit', tool_input: { file_path: path.isAbsolute(file) ? file : dir + '/' + file } });
 const bash = (dir, command) => hook('flow-guard.js', dir, { hook_event_name: 'PreToolUse', tool_name: 'Bash', tool_input: { command } });
 /** A record written with the Write tool: the guard records the write (as it does at PreToolUse), then the file lands. */
@@ -73,5 +77,5 @@ function hcli(home, cwd, ...args) {
 }
 const hedit = (home, cwd, file, tool) => hhook('flow-guard.js', home, cwd, { hook_event_name: 'PreToolUse', tool_name: tool || 'Edit', tool_input: { file_path: file } });
 const hbash = (home, cwd, command) => hhook('flow-guard.js', home, cwd, { hook_event_name: 'PreToolUse', tool_name: 'Bash', tool_input: { command } });
-const hsay = (home, cwd, prompt) => hhook('flow-turn.js', home, cwd, { hook_event_name: 'UserPromptSubmit', session_id: 'test-session', prompt });
-module.exports = { seenWrite, critic, signedReview, page, HOME, L, project, hook, cli, state, setState, say, edit, bash, at, TASKS, fs, homeRepo, hhook, hcli, hedit, hbash, hsay };
+const hsay = (home, cwd, prompt) => hhook('flow-turn.js', home, cwd, { hook_event_name: 'UserPromptSubmit', session_id: 'test-session', transcript_path: TRANSCRIPT, prompt });
+module.exports = { TRANSCRIPT, seenWrite, critic, signedReview, page, HOME, L, project, hook, cli, state, setState, say, edit, bash, at, TASKS, fs, homeRepo, hhook, hcli, hedit, hbash, hsay };

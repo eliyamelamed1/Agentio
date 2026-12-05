@@ -14,10 +14,16 @@
       "reason": "The clone URL of this repo (it lives under the owner's account)."
     },
     {
-      "path": "**/hooks/flow-turn.js",
+      "path": "**/hooks/flow-lib.js",
       "pattern": "hebrew",
-      "lineRe": "אוקי",
-      "reason": "The plain-ok recognizer also accepts the Hebrew words for ok, a feature for Hebrew-speaking users."
+      "lineRe": "^const APPROVAL_(WORDS|NAMED) = .*מאשר",
+      "reason": "The approval words (APPROVAL_WORDS, APPROVAL_NAMED) include the Hebrew words for ok, a feature for Hebrew-speaking users."
+    },
+    {
+      "path": "test/guards/prompt.test.js",
+      "pattern": "hebrew",
+      "lineRe": "'אשר', 'אישור'",
+      "reason": "Tests that Hebrew words not in the approval list (approve, approval) approve nothing, as workflow/INSTALL.md says."
     },
     {
       "path": "workflow/hooks/test/turn.test.js",
