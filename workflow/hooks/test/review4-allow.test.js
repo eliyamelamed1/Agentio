@@ -3,7 +3,7 @@
 // cwd projects/a, unless the test says otherwise. A wrong block is checked by its reason too.
 const test = require('node:test'); const assert = require('node:assert');
 const path = require('path');
-const { fs, at, state, setState, homeRepo, hbash } = require('./helper');
+const { fs, at, state, setState, homeRepo, hbash, hhook, HOME } = require('./helper');
 
 function world() {
   const w = homeRepo(); const h = w.home;
@@ -31,7 +31,9 @@ test('B: a new package still goes through the task rules for package.json; sourc
   blocked(hbash(w.home, w.a, 'npm install left-pad'), /package\.json is not in task T1/, 'new package');
   blocked(hbash(w.home, w.a, 'cp .env.example src/other.js'), /src\/other\.js is not in task T1/, 'cp target');
   allowed(hbash(w.home, w.a, 'cp src/other.js /tmp/copy.js'), 'cp source is a read');
-  const out = fs.mkdtempSync(require('os').tmpdir() + '/cpout-'); allowed(hbash(w.home, w.a, 'cp -t ' + out + ' src/other.js'), 'cp -t');
+  // Forward slashes, as an agent must write a path in the Bash tool: on Windows that is Git Bash, which turns an unquoted
+  // D:\a\_temp\cpout-X into the project file D:a_tempcpout-X (the guard rightly blocks that). The raw os.tmpdir() form was a Linux-only assumption.
+  const out = fs.mkdtempSync(require('os').tmpdir() + '/cpout-').replace(/\\/g, '/'); allowed(hbash(w.home, w.a, 'cp -t ' + out + ' src/other.js'), 'cp -t');
   blocked(hbash(w.home, w.a, 'rm -rf src'), /folder/, 'src holds task files');
   blocked(hbash(w.home, w.a, 'npm test | tee src/other.js'), /src\/other\.js is not in task T1/, 'tee like >');
 });
@@ -53,21 +55,19 @@ test('B: from the home, git acts on the home repo: kit-changing git is blocked w
   blocked(hbash(h, h, 'git clone https://x/a.git projects/a'), /holds|folder|not in task/, 'clone over the open project a');
 });
 
-// A backslash has two readings (flow-walk): the shell's own one is the command, the other only reaches what is protected.
-// Scope (is it in the task?) follows the platform's reading; both platforms are pinned here by forcing the reading in-process.
-test('backslash readings: scope follows the platform\'s shell, protection holds for either reading', () => {
-  const HOOKS = process.env.AGENTIO_TEST_HOOKS ? path.resolve(process.env.AGENTIO_TEST_HOOKS) : path.resolve(__dirname, '..');
-  const G = require(path.join(HOOKS, 'flow-guard.js')); const W = require(path.join(HOOKS, 'flow-walk.js'));
-  const w = world(); const was = W.platform.windows; const env = process.env.CLAUDE_PROJECT_DIR;
-  const run = (windows, command) => { W.platform.windows = windows; process.env.CLAUDE_PROJECT_DIR = w.home;
-    try { return G.run({ cwd: w.a, hook_event_name: 'PreToolUse', tool_name: 'Bash', tool_input: { command } }, { record: false }); } finally { W.platform.windows = was; if (env === undefined) delete process.env.CLAUDE_PROJECT_DIR; else process.env.CLAUDE_PROJECT_DIR = env; } };
-  const out = fs.mkdtempSync(require('os').tmpdir() + '/cpout-').replace(/\//g, '\\');
-  // Windows: cp -t D:\a\_temp\...\cpout-X is that folder; bash would read a project file "D:a_temp...", which is no write there.
-  assert.equal(run(true, 'cp -t ' + out + ' src/other.js').block, undefined, 'windows: a backslash folder outside the project');
-  assert.equal(run(true, 'echo x > src\\login.js').block, undefined, 'windows: src\\login.js is src/login.js, in T1');
-  // bash: src\login.js is the file srclogin.js, which no task holds (requiring "out of scope in both" would let it through).
-  assert.match(run(false, 'echo x > src\\login.js').block || '', /srclogin\.js is not in task T1/, 'bash: the escape is dropped');
-  // Protection, from the reading the shell does not use: the state folder (bash reading on Windows), a locked test (Windows reading on bash).
-  assert.match(run(true, 'echo {} > ~/.claude/flow-st\\ate/x.json').block || 'allowed', /are written by the hooks only/, 'windows: bash reading reaches the state');
-  assert.match(run(false, 'echo x > src\\_tests\\login.test.js').block || '', /is locked: it already ran red for T1/, 'bash: windows reading reaches a locked test');
+// A backslash has two readings (flow-walk). The Bash tool runs bash on every OS (Git Bash on Windows): its reading is the write, for
+// scope, folders, locked tests and the written record. The Windows reading is extra and can only block. PowerShell is the other way round.
+test('backslash readings: the Bash tool is read as bash on every OS; the Windows reading only adds blocks', () => {
+  const w = world();
+  const run = (tool, command) => hhook('flow-guard.js', w.home, w.a, { hook_event_name: 'PreToolUse', tool_name: tool, tool_input: { command } });
+  // Git Bash drops the backslash: \src is src, src\login.js is the file srclogin.js.
+  for (const [c, why] of [['rm -rf \\src', /folder/], ['rm -rf \\src/_tests', /locked|folder/], ['echo x > \\src/other.js', /src\/other\.js is not in task T1/], ['echo x > src\\login.js', /srclogin\.js is not in task T1/]])
+    assert.match(run('Bash', c).err, why, 'Bash: ' + c);
+  // The Windows reading still protects: a locked test named with backslashes, the state folder.
+  assert.match(run('Bash', 'echo x > src\\_tests\\login.test.js').err, /is locked: it already ran red for T1/);
+  assert.match(run('Bash', 'echo {} > ' + HOME.replace(/\//g, '\\') + '\\.claude\\flow-state\\x.json').err, /written by the hooks only/);
+  // PowerShell has no backslash escape: src\login.js is src/login.js, in T1; the bash reading can still only block (the state folder).
+  assert.equal(run('PowerShell', 'echo x > src\\login.js').code, 0, run('PowerShell', 'echo x > src\\login.js').err);
+  assert.match(run('PowerShell', 'echo {} > ~/.claude/flow-st\\ate/x.json').err, /written by the hooks only/);
+  assert.match(run('PowerShell', 'rm -rf src\\_tests').err, /locked|folder/);
 });
