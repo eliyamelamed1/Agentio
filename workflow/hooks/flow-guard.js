@@ -61,7 +61,8 @@ if (!homeRepo) {
   }
 }
 // ---- what this call writes ----
-const shell = tool === 'Bash' || tool === 'PowerShell';
+// A command under a missing or unknown tool name is still read as a shell command (both readings in full): fail closed, never skipped.
+const shell = tool === 'Bash' || tool === 'PowerShell' || (typeof ti.command === 'string' && !ti.file_path && !ti.notebook_path);
 W.hookDirs.push(root + '/.claude/hooks', root + '/workflow/hooks', root + '/.claude/guards', root + '/guards');
 // A script file the guard reads before it runs (flow-walk scriptRun): the kit's own scripts are trusted, the rest are read.
 W.trusted.push((abs) => { const r = L.rel(L.real(root), abs); return r !== null && (KIT_IN_PROJECT.test(r) || (H.isHome(root) || fs.existsSync(root + '/workflow/hooks/flow-lib.js')) && KIT_SOURCE.test(r)); });

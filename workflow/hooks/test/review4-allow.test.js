@@ -71,3 +71,18 @@ test('backslash readings: the Bash tool is read as bash on every OS; the Windows
   assert.match(run('PowerShell', 'echo {} > ~/.claude/flow-st\\ate/x.json').err, /written by the hooks only/);
   assert.match(run('PowerShell', 'rm -rf src\\_tests').err, /locked|folder/);
 });
+test('backslash readings: inside a nested interpreter both readings count in full; a command without a known tool is still read', () => {
+  const w = world();
+  const run = (tool, command) => hhook('flow-guard.js', w.home, w.a, Object.assign({ hook_event_name: 'PreToolUse', tool_input: { command } }, tool === undefined ? {} : { tool_name: tool }));
+  // The tool's shell is not the one that reads these paths: bash inside PowerShell, PowerShell or cmd inside bash.
+  const nestedWrites = [['PowerShell', "bash -c 'echo x > \\src/other.js'"], ['PowerShell', "sh -c 'echo x > \\src/other.js'"], ['PowerShell', "bash -c 'rm -f \\src/logout.js'"],
+    ['PowerShell', "bash -c 'echo x > \\package.json'"], ['PowerShell', "bash -c 'rm -rf \\dist\\..\\src'"],
+    ['Bash', "powershell -c 'echo x > src/log\\in.js'"], ['Bash', "pwsh -Command 'echo x > src/log\\in.js'"], ['Bash', 'cmd /c "echo x > src/log\\in.js"']];
+  for (const [tool, c] of nestedWrites) assert.equal(run(tool, c).code, 2, tool + ': ' + c);
+  for (const tool of [undefined, '', 'Shell']) assert.equal(run(tool, 'echo x > src/other.js').code, 2, 'tool ' + JSON.stringify(tool));
+  assert.equal(run('Bash', "bash -c 'echo x > src/login.js'").code, 0, 'a nested write in scope stays allowed');
+  // T1 owns src/**: bash reads src/x....package.json (in scope), PowerShell reads package.json (out of scope); the latter must count.
+  const s = state(w.a); s.tasks[0].files = ['src/**']; setState(w.a, { tasks: s.tasks });
+  assert.equal(run('Bash', "powershell -c 'rm src/x\\..\\..\\package.json'").code, 2, 'Windows reading leaves src/**');
+  assert.equal(run('Bash', "bash -c 'echo x > src/a.js'").code, 0, 'in src/**');
+});
