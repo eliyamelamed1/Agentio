@@ -82,6 +82,11 @@ if (transcriptHit) block('Claude\'s own transcripts (' + projectsDir + ') cannot
 const stateDir = L.real(L.stateHome());
 const stateHit = items.find((it) => it.kind === 'path' && (L.rel(stateDir, it.abs) !== null || (it.folder && W.reaches(it, stateDir + '/x'))));
 if (stateHit) block('the hooks\' own records (' + stateDir + ': flow state, approval receipts, push consent, green runs) are written by the hooks only.');
+// Always: each project's flow stats records (flow-stats.js) are the engine's, derived from the timeline; an agent never edits them.
+const statsDirs = (homeRepo ? H.projects(homeRepo).concat([homeRepo]) : [root]).map((d) => L.real(d) + '/' + require('./flow-stats').relDir(d));
+// The folder itself or a file in it; a wider write (git restore ., rm -r docs) is left to the hash check at close (flow-stats tampered).
+const statsHit = items.find((it) => it.kind === 'path' && statsDirs.some((sd) => L.rel(sd, it.abs) !== null));
+if (statsHit) block('the flow stats records (' + statsDirs.find((sd) => L.rel(sd, statsHit.abs) !== null) + ') are written by the engine from the timeline only; their numbers are never typed or edited. flow-state.js stats --rewrite rebuilds the current one.');
 if (hookRun) block('this runs a kit hook by hand (' + hookRun.why + '). Hooks are run by Claude Code only: fed a made-up prompt, they would take it as the user\'s (an approval, "kit ok", "seal ok", /flow reset). Use flow-state.js for phase changes; ask the user for the rest.');
 if (!flows.length) return [];
 const openNames = flows.map((f) => (homeRepo ? H.nameOf(homeRepo, f.dir) : path.basename(f.dir))).join(', ');

@@ -59,7 +59,7 @@ test('The engine wires the gate into retro: a kit repo with evals/gate.js cannot
   assert.equal(W.cli(d, 'start', 'research', 'r').code, 0); W.setState(d, { phase: 'review' });
   fs.writeFileSync(d + '/.flow/REVIEW.md', 'x'); // the review gate is not under test: move on as the engine would
   W.setState(d, { phase: 'retro' });
-  fs.writeFileSync(d + '/.flow/RETRO.md', '- a lesson\n'); assert.equal(W.cli(d, 'decision', '--none', 'nothing decided').code, 0);
+  fs.writeFileSync(d + '/.flow/RETRO.md', '- a lesson\n'); assert.equal(W.cli(d, 'decision', '--none', 'nothing decided').code, 0); assert.equal(W.cli(d, 'pace', '--none', 'not under test').code, 0);
   fs.writeFileSync(d + '/regress', '');
   let r = W.cli(d, 'next'); assert.equal(r.code, 1, r.out);
   assert.match(r.err, /^\[flow-state\] Cannot leave "retro": the evals gate rolled the retro's rule change back:\n\[evals-gate\] A retro rule made 1 case worse: x \(covered → missed\)\./m);
@@ -72,7 +72,7 @@ test('The engine wires the gate into retro: a kit repo with evals/gate.js cannot
 test('Entering retro snapshots the skill text (only in a repo that has evals/gate.js); a repo without it never runs a gate', () => {
   const W = require(path.join(ROOT, 'workflow', 'hooks', 'test', 'helper.js'));
   const plain = W.project(); assert.equal(W.cli(plain, 'start', 'research', 'r').code, 0); W.setState(plain, { phase: 'retro' });
-  fs.mkdirSync(plain + '/.flow', { recursive: true }); fs.writeFileSync(plain + '/.flow/RETRO.md', '- a\n'); W.cli(plain, 'decision', '--none', 'n');
+  fs.mkdirSync(plain + '/.flow', { recursive: true }); fs.writeFileSync(plain + '/.flow/RETRO.md', '- a\n'); W.cli(plain, 'decision', '--none', 'n'); W.cli(plain, 'pace', '--none', 'n');
   assert.equal(W.cli(plain, 'next').code, 0, 'no evals/gate.js: no gate');
   assert.equal(fs.existsSync(W.L.statePath(plain).replace(/\.json$/, '.retro-base.json')), false);
 });

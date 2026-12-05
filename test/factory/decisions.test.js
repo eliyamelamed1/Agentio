@@ -9,7 +9,7 @@ const DRAFT = { title: 'Lock accounts in the database, not in memory', decisions
 /** A plain feature flow (no factory) in a git project, at retro with RETRO.md written. */
 function atRetro(cfg) {
   const d = H.gitInit(H.project(cfg)); cli(d, 'start', 'feature', 'add login');
-  setState(d, { phase: 'retro', tasks: H.TASKS.map((t) => Object.assign({ redSeen: true }, t)), current: 'T1' });
+  setState(d, { phase: 'retro', tasks: H.TASKS.map((t) => Object.assign({ redSeen: true }, t)), current: 'T1', pace: { none: 'the pace retro is not under test here' } });
   fs.writeFileSync(d + '/.flow/RETRO.md', '- a lesson\n'); return d;
 }
 const today = () => new Date().toISOString().slice(0, 10);

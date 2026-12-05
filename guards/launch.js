@@ -10,10 +10,12 @@
 // record): it returns commit(), which the launcher runs only when NO rule blocked the event, so a refused call costs the user nothing.
 // agentio.config.json "rules": { "<id>": false } switches a generic rule off once the user accepts it by prompt ("rules ok",
 // guards/rules-off.js; until then it stays on and each prompt says what waits); an agent write to the switches is also blocked
-// (rules/config-rules.js); the engine's rules cannot be switched off. Each answer is logged by firings.js.
+// (rules/config-rules.js); the engine's rules cannot be switched off. Each answer is logged by firings.js, each REAL firing (Claude
+// Code's payload, not a test's) is counted for node install.js --doctor (firings.js seen), and an open flow's timeline gets the
+// user's waiting time and the sub-agents seen (flow-timeline.js).
 const fs = require('fs'); const path = require('path');
 const { engine } = require('./common');
-const L = engine('flow-lib'); const H = engine('flow-home');
+const L = engine('flow-lib'); const H = engine('flow-home'); const T = engine('flow-timeline');
 const F = require('./firings'); const RO = require('./rules-off');
 const EVENTS = ['UserPromptSubmit', 'PreToolUse', 'Stop'];
 const ENGINE = ['flow-turn', 'flow-guard', 'flow-proof', 'independence']; // the engine's safety: never switched off, always first
@@ -55,11 +57,13 @@ const textOf = (x) => String(x || '').replace(/\n+$/, '');
 function launch(event, input) {
   input = input && typeof input === 'object' ? input : {};
   const root = L.projectDir(input); const home = H.isHome(root) ? root : null;
+  F.seen(root, event, input);
   const dir = home ? (event === 'UserPromptSubmit' ? H.activeProject(home, input.cwd) : H.projectOf(home, input.cwd || root)) || home : root;
   const cfg = configOf(root, dir); const state = L.readState(dir);
   const ctx = { event, input, root, home, dir, config: cfg, state, type: L.isOn(state) ? state.type : null, engine, L, H, rules: listRules, switchable };
   const log = (rule, outcome, reason) => F.record(dir, F.line(Object.assign({ hook_event_name: event }, input), rule, outcome, reason));
   const texts = []; const notes = []; const commits = []; let block = null;
+  if (event === 'UserPromptSubmit') T.onEvent(dir, state, event, input, false); // the user's time ends when the prompt arrives, before any rule
   // A rule the config switches off counts only once the user accepted it (rules-off.js); "rules ok" is taken before any rule runs.
   const sw = listRules().filter(switchable);
   const said = event === 'UserPromptSubmit' ? RO.answer({ L, H, root, home, dir, input, configOf, rules: sw }) : null;
@@ -85,6 +89,7 @@ function launch(event, input) {
   const out = { code: 0, stdout: '', stderr: '' };
   if (block && (event === 'PreToolUse' || event === 'Stop' || event === 'UserPromptSubmit')) { out.code = 2; out.stderr = block; }
   else for (const f of commits) { try { f(); } catch (e) { notes.push('[guards] ' + String(e.message || e).slice(0, 160)); } }
+  if (event !== 'UserPromptSubmit') T.onEvent(dir, L.readState(dir), event, input, !!block); // a Stop that was refused is not idle time
   if (event === 'UserPromptSubmit') {
     const bad = ENGINE.filter((id) => Object.prototype.hasOwnProperty.call(cfg.rules, id));
     if (bad.length) texts.push({ id: 'guards', priority: PHASE, text: '[guards] agentio.config.json: "rules" cannot switch off ' + bad.join(', ') + ' (engine safety); the keys are ignored.' });

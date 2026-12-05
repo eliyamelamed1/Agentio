@@ -139,7 +139,7 @@ function detectConfig(dir) {
 function repoCommands(dir) {
   const c = (readJson(dir + '/agentio.config.json', {}) || {}).commands;
   const out = {};
-  if (c && typeof c === 'object') for (const k of ['test', 'typecheck', 'lint', 'testFile']) if (typeof c[k] === 'string' && c[k].trim()) out[k] = c[k];
+  if (c && typeof c === 'object') for (const k of ['test', 'typecheck', 'lint', 'testFile', 'testChanged']) if (typeof c[k] === 'string' && c[k].trim()) out[k] = c[k];
   if (c && Number(c.timeoutSec) > 0) out.timeoutSec = Number(c.timeoutSec);
   return out;
 }
@@ -147,10 +147,11 @@ function readConfig(dir) { return Object.assign(detectConfig(dir), repoCommands(
 
 function run(cmd, dir, timeoutSec) {
   const env = Object.assign({}, process.env, { CI: '1', FLOW_HOOK: '1' }); delete env.NODE_TEST_CONTEXT; // a hook started from inside a test run must still run the project's tests
+  const t0 = Date.now();
   const r = cp.spawnSync(cmd, { cwd: dir, shell: true, encoding: 'utf8', timeout: (timeoutSec || 240) * 1000, env, maxBuffer: 32 * 1024 * 1024 });
   const out = ((r.stdout || '') + (r.stderr || '')).trim();
   const timedOut = !!(r.error && r.error.code === 'ETIMEDOUT');
-  return { cmd, ok: r.status === 0 && !timedOut, code: r.status, timedOut, out };
+  return { cmd, ok: r.status === 0 && !timedOut, code: r.status, timedOut, out, ms: Date.now() - t0 };
 }
 const tail = (text, lines) => String(text).split(/\r?\n/).slice(-lines).join('\n');
 
@@ -177,16 +178,17 @@ function walkFiles(base, relDir, acc) {
 /** A fingerprint of the project files, .flow/ excluded. Git diffs plus size and time of untracked files; without git, every file. */
 function treeHash(dir) {
   const h = require('crypto').createHash('sha1');
-  const git = (args) => cp.spawnSync('git ' + args + ' -- . ":(exclude).flow"', { cwd: dir, shell: true, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
-  const diff = git('diff HEAD');
-  const diff2 = diff.status === 0 ? diff : git('diff'); // a repo with no commit yet
-  const others = git('ls-files -o --exclude-standard');
+  // No shell: one process per git call instead of two (this runs on every hook call that checks the tree).
+  const git = (args) => cp.spawnSync('git', args.concat(['--', '.', ':(exclude).flow']), { cwd: dir, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
+  const diff = git(['diff', 'HEAD']);
+  const diff2 = diff.status === 0 ? diff : git(['diff']); // a repo with no commit yet
+  const others = git(['ls-files', '-o', '--exclude-standard']);
   // A plain folder that an outer repo ignores (a project in a home's gitignored projects/) shows nothing to git: walk it instead.
-  const ignored = cp.spawnSync('git check-ignore -q .', { cwd: dir, shell: true }).status === 0;
+  const ignored = cp.spawnSync('git', ['check-ignore', '-q', '.'], { cwd: dir }).status === 0;
   if (diff2.status === 0 && others.status === 0 && !ignored) {
     h.update(diff2.stdout);
     // A nested repo shows as "x/" and a submodule as one gitlink entry: git sees neither's files, so they are walked.
-    const subs = String(cp.spawnSync('git ls-files -s -- .', { cwd: dir, shell: true, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 }).stdout || '').split(/\r?\n/).filter((l) => /^160000 /.test(l)).map((l) => l.split('\t')[1] + '/');
+    const subs = String(cp.spawnSync('git', ['ls-files', '-s', '--', '.'], { cwd: dir, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 }).stdout || '').split(/\r?\n/).filter((l) => /^160000 /.test(l)).map((l) => l.split('\t')[1] + '/');
     for (const f of others.stdout.split(/\r?\n/).filter(Boolean).concat(subs)) {
       const files = f.endsWith('/') ? walkFiles(dir + '/' + f.slice(0, -1), '', []).map((x) => f + x) : [f];
       for (const g of files) { try { const st = fs.statSync(dir + '/' + g); h.update(g + ':' + st.size + ':' + st.mtimeMs + '\n'); } catch (e) { /* gone */ } }

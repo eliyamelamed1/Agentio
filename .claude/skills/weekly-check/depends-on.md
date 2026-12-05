@@ -13,7 +13,7 @@ What the kit's code reads from Claude Code. A change to any line is the first th
 
 `session_id`, `cwd`, `prompt`, `hook_event_name`, `tool_name`, `tool_input` (`file_path`, `content`, `command`, `old_string`,
 `new_string`, `edits`, `replace_all`, `notebook_path`, `new_source`), `agent_id` and `agent_type` (who wrote what: independence),
-`transcript_path`. The environment variable `CLAUDE_PROJECT_DIR`.
+`transcript_path` (also how `install.js --doctor` tells a real Claude Code firing from a test). The environment variable `CLAUDE_PROJECT_DIR`.
 
 ## Hook settings keys
 

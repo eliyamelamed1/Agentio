@@ -26,7 +26,17 @@ if (has('--update-baseline')) { const open = E.openFlow(E.KIT); if (open) die('T
 const M = require('./mechanics'); // from here on HOME is a throwaway folder
 
 const cases = E.loadCases(PROJECT);
-const mechanics = M.run(cases.mechanics, KIT);
+// Mechanics are hook behaviour: cached by a hash of what can change it: every source file and the cases whole; of a skill's or guide's
+// text, its frontmatter and its checklist ids ([sec-input]): the hooks read no more of a skill body (flow-pace.js depthMap reads the
+// ids of review.md). A run that only rewords skill text reuses them. AGENTIO_NO_CACHE=1: always run.
+const mechanics = (() => {
+  const key = E.sha1(E.sourceFiles(KIT).map((f) => { const t = fs.readFileSync(path.join(KIT, f)); return f + '\0' + E.sha1(/\.md$/.test(f) && /^(workflow\/skills|guides|vendor|docs|evals\/cases\/review|factory\/(?!templates\/)[^/]+\.md$|factory\/weekly-check)/.test(f) ? (/^---\r?\n[\s\S]*?\r?\n---/.exec(t.toString('utf8')) || [''])[0] + '\n' + (t.toString('utf8').match(/\[[a-z]+(?:-[a-z]+)+\]/g) || []).join(' ') : t); }).join('\n') + '\n' + JSON.stringify(cases.mechanics));
+  const file = path.join(os.tmpdir(), 'agentio-evals-mechanics', key + '.json');
+  if (process.env.AGENTIO_NO_CACHE !== '1') { try { return Object.assign(JSON.parse(fs.readFileSync(file, 'utf8')), { cached: true }); } catch (e) { /* run them */ } }
+  const m = M.run(cases.mechanics, KIT);
+  if (m.pass === m.total) { try { fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file + '.' + process.pid, JSON.stringify(m)); fs.renameSync(file + '.' + process.pid, file); } catch (e) { /* only a cache */ } } // a failure is never cached
+  return m;
+})();
 let installed; try { installed = E.installedFromSources(KIT, M.HOME); } catch (e) { die(e.message); }
 const claude = path.join(installed, '.claude');
 const coverage = E.coverage(claude, cases.review);
@@ -54,7 +64,7 @@ if (has('--json')) { process.stdout.write(JSON.stringify(result, null, 2) + '\n'
 const out = []; const pad = (s) => String(s).padEnd(11);
 const plural = (ids2) => ids2.map((x) => '[' + x + ']').join(', ') + (ids2.length > 1 ? ' are' : ' is');
 out.push('evals Level 1 · ' + (KIT === E.KIT ? 'this kit' : E.norm(KIT)) + ' (' + sha + ')');
-out.push(pad('Mechanics') + mechanics.pass + '/' + mechanics.total + ' pass');
+out.push(pad('Mechanics') + mechanics.pass + '/' + mechanics.total + ' pass' + (mechanics.cached ? ' (cached: the code and cases are unchanged)' : ''));
 for (const c of mechanics.cases.filter((x) => !x.pass)) out.push('  ' + 'FAIL'.padEnd(8) + c.id + ': ' + c.message);
 const bc = E.CLASSES.map((c) => c + ' ' + coverage.byClass[c].covered + '/' + coverage.byClass[c].total).join(' · ');
 out.push(pad('Coverage') + coverage.covered + '/' + coverage.total + ' covered (' + bc + ')');

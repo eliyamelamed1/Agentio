@@ -60,6 +60,8 @@ test('install, then a toy bug task passes every gate and produces the explain an
   fs.writeFileSync(dir + '/.flow/RETRO.md', '- Reproduce with a failing test before touching the code.\n');
   assert.match(cli('next').err, /no decision record yet/);                     // decisions are kept: one record, or "none"
   assert.equal(cli('decision', '--none', 'a bug fix: nothing new was decided').code, 0);
+  assert.match(cli('next').err, /\.flow\/PACE\.md is missing/);                // how can the next flow be faster: a pace record, or "none"
+  assert.equal(cli('pace', '--none', 'a one-line bug fix').code, 0);
   assert.equal(cli('next').code, 0);                                          // → explain
   assert.match(say('status?').out, /NEED YOU: check the explain page/);
   fs.copyFileSync(path.join(PACK, 'skills/flow/test/fixtures/explain.json'), dir + '/.flow/explain.json');
