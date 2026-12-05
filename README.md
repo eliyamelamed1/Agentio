@@ -76,6 +76,8 @@ node install.js --doctor                    # one line per check: installed, wir
 node run-tests.js                           # optional: all tests
 ```
 
+New here? One-screen overview: [docs/overview.html](docs/overview.html).
+
 First time on a machine: the 5-minute check in a real Claude Code session, [docs/VERIFY.md](docs/VERIFY.md).
 The kit's tests: `node run-tests.js --changed` (only what the change touches) or `--quick` (no installed-kit layer, no evals Level 1) while building; the full `node run-tests.js` before a push and in verify.
 
