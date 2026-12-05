@@ -87,7 +87,8 @@ const num = (out, k) => { const m = new RegExp('^# ' + k + ' (\\d+)\\s*$', 'gm')
 function runOne(job) {
   return new Promise((resolve) => {
     const start = Date.now(); let out = '';
-    let tmp = null; try { tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'agentio-t-')); } catch (e) { /* run without a private temp dir */ }
+    // Lower-case name (not mkdtemp's mixed case): a test may lower-case its temp path (guard-probes, as Windows hashes it) and must find it.
+    let tmp = null; try { tmp = path.join(os.tmpdir(), 'agentio-t-' + require('crypto').randomBytes(6).toString('hex')); fs.mkdirSync(tmp); } catch (e) { tmp = null; /* run without a private temp dir */ }
     const jobEnv = tmp ? Object.assign({}, env, { TMPDIR: tmp, TEMP: tmp, TMP: tmp }) : env;
     const child = cp.spawn(process.execPath, job.args, { cwd: ROOT, env: jobEnv });
     child.stdout.on('data', (d) => { out += d; }); child.stderr.on('data', (d) => { out += d; });

@@ -116,6 +116,8 @@ git clone <project-url> projects/<name>       # once per project
 
 To set up another folder as a home: `node install.js --home <dir>` (it also adds `projects/*` and `!projects/.gitkeep` to that folder's `.gitignore`). After changing `workflow/`, run `node install.js --home` again, when no flow is open. `node install.js --home --check` fails when `.claude/` no longer matches `workflow/`, when a hook is missing or weaker in the settings (narrower matcher, shorter timeout, `disableAllHooks`), or when `"home": true` is gone.
 
+Each project's own skills, agents and settings hooks do not load from a session opened at the home, so `--home` installs them as a *project pack*: prefixed copies (`<name>-<skill>`) in the home's `.claude/` and the hooks in `.claude/settings.local.json`, never committed. Run it again after a project changes them; `--home --check` reports the drift per project. Details: [workflow/INSTALL.md](workflow/INSTALL.md#project-packs), decision 0017.
+
 ### What is protected while a flow is open
 
 | How | What |
@@ -125,7 +127,7 @@ To set up another folder as a home: `node install.js --home <dir>` (it also adds
 
 So in the build phase everyday git (`pull`, `checkout main`, `revert`, `stash`, `reset --hard`) is allowed in a project: if it changes a locked test, the seal says so.
 
-- The live hooks and page builder: `.claude/hooks/flow-*.js`, `agentio-user-hooks.js`, `independence.js`, `.claude/guards/**/*.js`, `.claude/factory/**`, `.claude/team/lib.js` and `models.json`, `.claude/skills/flow/build-page.js`, `plan-page.js`, `page-template.html` and `plan-template.html`.
+- The live hooks and page builder: `.claude/hooks/flow-*.js`, `agentio-user-hooks.js`, `agentio-packs.js`, `agentio-packs-run.js`, `agentio-packs-lib.js`, `independence.js`, `.claude/guards/**/*.js`, `.claude/factory/**`, `.claude/team/lib.js` and `models.json`, `.claude/skills/flow/build-page.js`, `plan-page.js`, `page-template.html` and `plan-template.html`.
 - Claude settings: `.claude/settings.json`, `.claude/settings.local.json`, `~/.claude/settings.json`.
 - Flow state: `~/.claude/flow-state/`; in each project `.flow/state.json`, `VERIFY.md`, `config.json`, the pages, and `plan.json`/`tasks.json` once approved.
 - `agentio.config.json` and `.claude/agentio-cloud-setup.sh`.

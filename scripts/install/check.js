@@ -3,7 +3,7 @@
 // the kit's, and how much text loads on every turn (a warning for a user repo; the kit's own tests fail on it).
 const fs = require('fs'); const path = require('path');
 const { ROOT, U, fwd, REPO_CLAUDE } = require('./util');
-const C = require('./copy');
+const C = require('./copy'); const P = require(path.join(ROOT, 'workflow', 'hooks', 'agentio-packs.js'));
 
 /** Lists every file of <dir>/.claude/ that is missing, different or extra against the kit sources. LESSONS.md is edited in place, so only its presence counts. */
 function checkHome(dir, notes, home) {
@@ -56,6 +56,9 @@ function checkHome(dir, notes, home) {
     const rs = U.readSettings(path.join(c, f));
     if (rs.error) problems.push('settings ' + rs.error); else problems.push(...U.problems(rs.s, '.claude/' + f, want, hooks));
   }
+  // Each project's pack (decision 0017): its copies, the pack manifest, and its hooks in settings.local.json (a cloud home: in the user settings at setup time, not checked here).
+  if (home) problems.push(...P.check(dir, cloud ? null : path.join(c, 'settings.local.json')));
+  const ob = home ? packOver(dir) : null; if (ob) problems.push(ob);
   return problems;
 }
 
@@ -81,6 +84,30 @@ function budgetLine(dir) {
   if (!Number.isInteger(b)) return 'Always-loaded text: ' + a.total + ' characters' + parts + '; no contextBudget.alwaysLoadedTotalChars in agentio.config.json.';
   return (a.total > b ? 'Warning: always-loaded text is over its budget: ' : 'Always-loaded text: ') + a.total + ' of ' + b + ' characters' + parts + (a.total > b ? '. Your own skills or agents may push it over; trim descriptions or raise contextBudget.alwaysLoadedTotalChars.' : '.');
 }
+/** Always-loaded characters per installed pack (name + description of each skill and agent): [{ name, chars, skills, agents }]. */
+function packMeasure(home) {
+  const mf = P.readManifest(home); const descLines = P.descLines; const c = path.join(home, '.claude'); const out = [];
+  const meta = (f) => { let t = ''; try { t = fs.readFileSync(f, 'utf8'); } catch (e) { return 0; } const m = /^---\r?\n([\s\S]*?)\r?\n---/.exec(t); if (!m) return 0; const ls = m[1].split(/\r?\n/); const nm = ls.map((l) => /^name:\s*(.*)$/.exec(l)).find(Boolean); const d = descLines(ls); return (nm ? nm[1].trim().length : 0) + (d ? d.value.length : 0); };
+  for (const p of Object.keys(mf.projects).sort()) {
+    const x = mf.projects[p] || {}; const sk = Array.isArray(x.skills) ? x.skills : []; const ag = Array.isArray(x.agents) ? x.agents : [];
+    out.push({ name: p, skills: sk.length, agents: ag.length, chars: sk.reduce((a, n) => a + meta(path.join(c, 'skills', n, 'SKILL.md')), 0) + ag.reduce((a, n) => a + meta(path.join(c, 'agents', n + '.md')), 0) });
+  }
+  return out;
+}
+/** The project packs' always-loaded characters, per project: never counted in the kit's budget (guards/context.js leaves them out),
+ *  but they load in every session, so the line says the total with them, and warns when that passes alwaysLoadedTotalChars. */
+function packBudget(dir) {
+  const packs = packMeasure(dir); if (!packs.length) return null;
+  const n = packs.reduce((a, x) => a + x.chars, 0); const kit = require(path.join(ROOT, 'guards', 'context.js')).measure(dir).totals.total;
+  const cfg = C.readConfig(dir); const b = cfg && cfg.c.contextBudget && cfg.c.contextBudget.alwaysLoadedTotalChars;
+  return { packs, n, kit, b, over: Number.isInteger(b) && kit + n > b };
+}
+/** The kit + packs total past alwaysLoadedTotalChars, as a --home --check problem (exit 1): the packs load in every session. Else null. */
+function packOver(dir) { const x = packBudget(dir); return x && x.over ? 'budget  kit + project packs: ' + (x.kit + x.n) + ' > ' + x.b + ' always-loaded characters (packs ' + x.packs.map((p) => p.name + ' ' + p.chars).join(', ') + '). Trim the projects\' skill and agent descriptions, or raise contextBudget.alwaysLoadedTotalChars' : null; }
+function packLines(dir) {
+  const x = packBudget(dir); if (!x) return []; const { packs, n, kit, b, over } = x;
+  return [(over ? 'Warning: ' : '') + 'Project packs: ' + n + ' always-loaded characters (' + packs.map((x) => x.name + ' ' + x.chars).join(', ') + '), not in the kit\'s budget; with them the total is ' + (kit + n) + (Number.isInteger(b) ? ' of ' + b : '') + '.' + (over ? ' Trim the projects\' skill and agent descriptions, or raise contextBudget.alwaysLoadedTotalChars.' : '')];
+}
 /** The full context check (guards/context.js): rule files and their imports too. Lines to print; a warning only. */
 function contextLines(dir) {
   try {
@@ -99,4 +126,4 @@ function checkedPaths() {
   return out.concat(['guides', 'team/roles', '.claude', '.gitignore']);
 }
 const CHECKED = { cmd: 'node install.js --home --check', reads: checkedPaths() };
-module.exports = { checkHome, modeMismatch, budgetLine, contextLines, CHECKED };
+module.exports = { checkHome, modeMismatch, budgetLine, packLines, packOver, packMeasure, contextLines, CHECKED };

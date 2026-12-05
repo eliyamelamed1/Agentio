@@ -9,6 +9,8 @@
 // Claude Code lists them all, whatever the task), and the text the hooks add to a prompt, measured by running the launcher with no
 // flow open and with one open at its plan stop. Budgets: alwaysLoadedChars (rule files), skillDescriptionChars, agentDescriptionChars,
 // alwaysLoadedTotalChars (all of that plus the hooks' no-flow text), perTurnChars (the hooks' text with a flow open).
+// A home's project packs (.claude/agentio-packs.json, decision 0017) are measured per project and shown apart: they load in every
+// session too, but they are the projects' text, so they never put the kit over its own budget (install.js --home --check warns instead).
 const fs = require('fs'); const os = require('os'); const path = require('path'); const cp = require('child_process');
 const norm = (p) => String(p).replace(/\\/g, '/');
 const read = (f) => { try { return fs.readFileSync(f, 'utf8'); } catch (e) { return null; } };
@@ -85,7 +87,9 @@ const sum = (a) => a.reduce((n, x) => n + x.chars, 0);
 /** The whole measure of one target. */
 function measure(dir) {
   dir = norm(path.resolve(dir || process.cwd()));
-  const rules = ruleFiles(dir).map((x) => Object.assign({ kind: 'rule file' }, x)); const desc = described(dir); const hooks = hookText(dir);
+  const rules = ruleFiles(dir).map((x) => Object.assign({ kind: 'rule file' }, x)); const hooks = hookText(dir);
+  const packs = packsOf(dir); const inPack = new Set(packs.flatMap((p) => p.files)); const all = described(dir); const desc = all.filter((x) => !inPack.has(x.file));
+  for (const p of packs) p.chars = sum(all.filter((x) => p.files.includes(x.file)));
   const cfg = (() => { try { return JSON.parse(read(path.join(dir, 'agentio.config.json'))) || {}; } catch (e) { return {}; } })();
   const budget = cfg.contextBudget || {};
   const totals = { rules: sum(rules), skills: sum(desc.filter((x) => x.kind === 'skill')), agents: sum(desc.filter((x) => x.kind === 'agent')), hookNoFlow: hooks.none, hookFlow: hooks.open };
@@ -98,7 +102,13 @@ function measure(dir) {
   const vendored = { names: vend.map((x) => x.file.slice((dir + '/.claude/skills/').length).split('/')[0]), chars: sum(vend) };
   const rows = [['total', totals.total, budget.alwaysLoadedTotalChars], ['rule files', totals.rules, budget.alwaysLoadedChars], ['skills', totals.skills, budget.skillDescriptionChars], ['agents', totals.agents, budget.agentDescriptionChars], ['per turn (flow open)', totals.hookFlow, budget.perTurnChars]];
   const over = rows.filter(([, n, b]) => Number.isInteger(b) && n > b).map(([k, n, b]) => k + ' ' + n + ' > ' + b);
-  return { dir, sources, totals, budget, rows, over, vendored, missing: rules.missing || [] };
+  return { dir, sources, totals, budget, rows, over, vendored, packs: packs.map((p) => ({ name: p.name, chars: p.chars })), missing: rules.missing || [] };
+}
+/** The installed project packs (the manifest install.js --home writes): [{ name, files: [SKILL.md and agent files] }]. */
+function packsOf(dir) {
+  let j = null; try { j = JSON.parse(read(path.join(dir, '.claude', 'agentio-packs.json'))); } catch (e) { return []; }
+  const ps = j && j.projects && typeof j.projects === 'object' ? j.projects : {}; const arr = (x) => (Array.isArray(x) ? x : []);
+  return Object.keys(ps).sort().map((name) => ({ name, files: arr(ps[name] && ps[name].skills).map((n) => dir + '/.claude/skills/' + n + '/SKILL.md').concat(arr(ps[name] && ps[name].agents).map((n) => dir + '/.claude/agents/' + n + '.md')) }));
 }
 /** The source added last: the newest commit touching it (ties: the bigger one), or an uncommitted file. */
 function lastAdded(m) {
@@ -120,6 +130,7 @@ function table(m) {
   const pad = (s, n) => String(s).padEnd(n);
   const lines = m.rows.map(([k, n, b]) => pad(k, 22) + n + ' / ' + (Number.isInteger(b) ? b : '(no budget)') + (Number.isInteger(b) && n > b ? '  OVER' : ''));
   if (m.vendored && m.vendored.names.length) lines.push('', 'vendored skills (opt-in, in the skills total): ' + m.vendored.chars + ' characters in ' + m.vendored.names.length + ': ' + m.vendored.names.join(', '));
+  if (m.packs && m.packs.length) lines.push('', 'project packs (not in the kit\'s budget): ' + m.packs.map((p) => p.name + ' ' + p.chars).join(', ') + ' (' + m.packs.reduce((a, p) => a + p.chars, 0) + ' characters, loaded in every session)');
   lines.push('', 'Biggest sources:'); for (const s of m.sources.slice(0, 8)) lines.push('  ' + pad(s.chars, 7) + s.name);
   for (const x of m.missing) lines.push('Missing import: ' + x);
   return lines.join('\n');
