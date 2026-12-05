@@ -28,9 +28,9 @@ figure{margin:0}
 figure svg{display:block;width:100%;max-width:520px;height:auto;margin:0 auto}
 figcaption{font-size:13px;color:var(--muted);margin-top:4px}
 svg text{font-family:inherit;fill:var(--ink)}
-svg .t{font-size:13px}
-svg .s{font-size:11px;fill:var(--muted)}
-svg .h{font-size:13px;font-weight:600}
+svg .t{font-size:14px}
+svg .s{font-size:13px;fill:var(--muted)}
+svg .h{font-size:14px;font-weight:600}
 .bx{fill:var(--soft);stroke:var(--line)}
 .bx.you{fill:var(--gateB);stroke:var(--gate)}
 .bx.tm{fill:var(--accB);stroke:var(--acc)}
@@ -55,6 +55,7 @@ td:first-child{white-space:nowrap;width:1%}
 .mb.cv{border-color:var(--cv);background:var(--cvB);color:var(--cv)}
 .mb.am{border-color:var(--gate);background:var(--gateB);color:var(--gate);font-weight:600}
 .mb.fm{color:var(--muted)}
+.score{margin:0 0 10px;font-size:14px}
 .note{border:1px solid var(--line);background:var(--soft);border-radius:8px;padding:8px 12px;margin:10px 0 0;font-size:14px}
 .links{display:flex;flex-wrap:wrap;gap:8px;margin:0;padding:0;list-style:none}
 .links a{display:inline-block;border:1px solid var(--line);border-radius:999px;padding:3px 14px;text-decoration:none}
@@ -65,68 +66,80 @@ footer{margin-top:28px;font-size:13px;color:var(--muted)}
 <body>
 <main>
 <h1>Agentio</h1>
-<p class="lede">A kit for working with coding agents (Claude Code) on tasks that need planning. You stop three times; the agent does the rest, and hooks make sure no step is skipped.</p>
+<p class="lede">A kit for working with coding agents (Claude Code) on tasks that need planning. You stop three times; the agent does the rest. Hooks block or record skipped steps; some rules are only advice (see below).</p>
+<p class="muted">Example: you ask for a function. Claude asks 2 questions, shows a plan page you approve, writes a failing test first, builds it, fresh agents review it, then an explain page. A flow adds planning, review and explain steps: skip it for quick questions and small edits.</p>
 
 <div class="problem"><p><b>The problem.</b> Left alone, an agent skips steps, reviews its own work, edits the test until it passes, and forgets the context between sessions. A written rule is a request. Agentio turns the important ones into checks that block, or leave a record you can read.</p></div>
 
 <h2>How a task flows</h2>
 <div class="cols">
 <figure>
-<svg viewBox="0 0 460 520" role="img" aria-labelledby="dg-t dg-d">
+<svg viewBox="0 0 460 568" role="img" aria-labelledby="dg-t dg-d">
 <title id="dg-t">The six parts of Agentio and how a task flows through them</title>
-<desc id="dg-d">Work arrives through the factory as a card. The workflow runs it in order: questions, plan, tests, build, verify, review, retro, explain, with three stops for you. The team of agents builds and reviews, guides are loaded as skills, guards wrap the whole flow, and evals check whether a change to the kit helped.</desc>
+<desc id="dg-d">Work arrives through the factory as a card. The workflow runs it in order: questions, plan, tests and build, review, explain, with three stops for you. The team of agents builds and reviews, guides are loaded as skills, guards wrap the whole flow, and evals check whether a change to the kit helped.</desc>
 <defs><marker id="ah" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L8 4L0 8z" class="ah"/></marker></defs>
-<rect class="bx" x="20" y="8" width="420" height="42" rx="8"/>
-<text class="h ac-t" x="32" y="26">factory</text><text class="s" x="90" y="26">optional: work arrives as a card with a risk tier</text>
-<text class="s" x="32" y="42">same three stops, plus an intake and a weekly check</text>
-<path class="ar" d="M230 50V66" marker-end="url(#ah)"/>
-<rect class="fr" x="8" y="68" width="444" height="352" rx="12"/>
-<text class="h ok-t" x="20" y="88">guards</text><text class="s" x="76" y="88">hooks block a skipped step · seals · receipts</text>
-<text class="h ac-t" x="20" y="116">workflow · /flow</text>
-<rect class="bx you" x="20" y="124" width="236" height="44" rx="8"/><text class="t" x="32" y="143">1 · Questions</text><text class="s" x="32" y="159" >you answer</text>
-<path class="ar" d="M138 168V180" marker-end="url(#ah)"/>
-<rect class="bx you" x="20" y="182" width="236" height="44" rx="8"/><text class="t" x="32" y="201">2 · Plan page</text><text class="s" x="32" y="217">you approve</text>
-<path class="ar" d="M138 226V238" marker-end="url(#ah)"/>
-<rect class="bx" x="20" y="240" width="236" height="44" rx="8"/><text class="t" x="32" y="259">Tests first, build, verify</text><text class="s" x="32" y="275">red test before code</text>
-<path class="ar" d="M138 284V296" marker-end="url(#ah)"/>
-<rect class="bx" x="20" y="298" width="236" height="44" rx="8"/><text class="t" x="32" y="317">Review by fresh agents, retro</text><text class="s" x="32" y="333">a reviewer is never the author</text>
-<path class="ar" d="M138 342V354" marker-end="url(#ah)"/>
-<rect class="bx you" x="20" y="356" width="236" height="44" rx="8"/><text class="t" x="32" y="375">3 · Explain page</text><text class="s" x="32" y="391">you check the result</text>
-<rect class="bx tm" x="280" y="124" width="160" height="104" rx="8"/>
-<text class="h ac-t" x="292" y="144">team</text><text class="s" x="292" y="162">6 agents: a builder,</text><text class="s" x="292" y="176">four reviewers,</text><text class="s" x="292" y="190">a researcher</text><text class="s" x="292" y="210">each in its own context</text>
-<path class="ar" d="M300 228V262H258" marker-end="url(#ah)"/>
-<path class="ar" d="M300 262V320H258" marker-end="url(#ah)"/>
-<rect class="bx" x="280" y="344" width="160" height="56" rx="8"/>
-<text class="h ac-t" x="292" y="364">guides</text><text class="s" x="292" y="380">28 how-to skills,</text><text class="s" x="292" y="393">loaded by task type</text>
-<path class="ar" stroke-dasharray="3 3" d="M230 420V446" marker-end="url(#ah)"/>
-<rect class="bx ev" x="20" y="448" width="420" height="52" rx="8"/>
-<text class="h cv-t" x="32" y="468">evals</text><text class="s" x="80" y="468">did a change to the kit help?</text>
-<text class="s" x="32" y="486">cheap checks on every change · blind runs by fresh agents before a release</text>
+<rect class="bx" x="20" y="8" width="420" height="34" rx="8"/>
+<text class="h ac-t" x="32" y="30">factory</text><text class="s" x="96" y="30">optional: work comes in as a card</text>
+<path class="ar" d="M230 42V58" marker-end="url(#ah)"/>
+<rect class="fr" x="8" y="60" width="444" height="400" rx="12"/>
+<text class="h ok-t" x="20" y="82">guards</text><text class="s" x="82" y="82">hooks block · seals · receipts</text>
+<text class="h ac-t" x="20" y="110">workflow · /flow (a feature)</text>
+<rect class="bx you" x="20" y="120" width="236" height="52" rx="8"/><text class="t" x="32" y="141">1 · Questions</text><text class="s" x="32" y="161">you answer</text>
+<path class="ar" d="M138 172V186" marker-end="url(#ah)"/>
+<rect class="bx you" x="20" y="188" width="236" height="52" rx="8"/><text class="t" x="32" y="209">2 · Plan page</text><text class="s" x="32" y="229">you approve</text>
+<path class="ar" d="M138 240V254" marker-end="url(#ah)"/>
+<rect class="bx" x="20" y="256" width="236" height="52" rx="8"/><text class="t" x="32" y="277">Tests first, build, verify</text><text class="s" x="32" y="297">red test before code</text>
+<path class="ar" d="M138 308V322" marker-end="url(#ah)"/>
+<rect class="bx" x="20" y="324" width="236" height="52" rx="8"/><text class="t" x="32" y="345">Review by fresh agents</text><text class="s" x="32" y="365">never by the author</text>
+<path class="ar" d="M138 376V390" marker-end="url(#ah)"/>
+<rect class="bx you" x="20" y="392" width="236" height="52" rx="8"/><text class="t" x="32" y="413">3 · Explain page</text><text class="s" x="32" y="433">you check the result</text>
+<rect class="bx tm" x="280" y="120" width="160" height="108" rx="8"/>
+<text class="h ac-t" x="292" y="142">team</text><text class="s" x="292" y="162">6 agents:</text><text class="s" x="292" y="180">1 builder,</text><text class="s" x="292" y="198">4 reviewers,</text><text class="s" x="292" y="216">1 researcher</text>
+<path class="ar" d="M300 228V282H258" marker-end="url(#ah)"/>
+<path class="ar" d="M300 282V350H258" marker-end="url(#ah)"/>
+<rect class="bx" x="280" y="376" width="160" height="68" rx="8"/>
+<text class="h ac-t" x="292" y="398">guides</text><text class="s" x="292" y="416">28 how-to skills,</text><text class="s" x="292" y="434">by task type</text>
+<path class="ar" stroke-dasharray="3 3" d="M230 460V478" marker-end="url(#ah)"/>
+<rect class="bx ev" x="20" y="480" width="420" height="76" rx="8"/>
+<text class="h cv-t" x="32" y="503">evals</text><text class="s" x="84" y="503">did a change to the kit help?</text>
+<text class="s" x="32" y="525">checked on every change;</text><text class="s" x="32" y="541">blind runs by agents before a release</text>
 </svg>
 <figcaption>Orange boxes are your three stops. The dashed frame is guards: they watch every step.</figcaption>
 </figure>
 <div>
-<p><b>factory</b> (optional) brings work in as cards. <b>workflow</b> is <code>/flow</code>: one engine, the same phases for every task, and three stops for you.</p>
-<p><b>team</b>: <b data-count="agents">6</b> agents with one model table and one rule: who wrote it does not review it. <b>guides</b>: <b data-count="guides">28</b> how-to guides, installed as skills.</p>
-<p><b>guards</b> are hooks that block a skipped step, seals that catch edits made after the fact, and receipts that show every approval. <b>evals</b> test the kit itself.</p>
-<p class="muted">The decisions behind these choices: <b data-count="decisions">16</b> short records.</p>
+<p><b>factory</b> (optional) brings work in as cards. <b>workflow</b> is <code>/flow</code>: one engine for a feature, bug, refactor or research task. The phases differ by type (the diagram shows a feature); the three stops stay.</p>
+<p><b>team</b>: <b data-count="agents">6</b> agents (<b data-count="builders">1</b> builder, <b data-count="reviewers">4</b> reviewers, <b data-count="researchers">1</b> researcher) with one model table and one rule: who wrote it does not review it.</p>
+<p><b>guides</b>: <b data-count="guides">28</b> how-to guides, installed as skills.</p>
+<p><b>guards</b>: hooks that block a skipped step; <i>seals</i>, a fingerprint kept outside the repo so an edit after approval shows up; <i>receipts</i>, one line printed each time you approve, so approvals are visible.</p>
+<p><b>evals</b> test the kit itself. The <b data-count="decisions">16</b> design decisions are short records.</p>
+<p class="muted">Team use: commit <code>.claude/</code> and <code>agentio.config.json</code>; teammates get the kit on pull. Works on Windows and Linux (CI), Node 18+; Claude Code only. MIT.</p>
 </div>
 </div>
 
 <h2>Install in 2 minutes</h2>
 <p>Node 18+ and Claude Code. No dependencies, works offline.</p>
-<pre><span class="c"># the kit is a home repo: open Claude Code here, keep your projects inside projects/</span>
-git clone &lt;kit-url, in the README&gt; Agentio &amp;&amp; cd Agentio
-<code>node install.js --home</code>            <span class="c"># install the kit into this folder</span>
-<code>node install.js --home --check</code>    <span class="c"># is the install complete and current?</span>
-<code>node install.js --doctor</code>          <span class="c"># one line per check, with the fix on a failing line</span>
-claude                              <span class="c"># restart Claude Code here, describe a task</span></pre>
-<p>Home repo: <code>projects/</code> is gitignored, each project inside has its own remote, its own flow and its own config. Elsewhere:</p>
-<pre><code>node install.js --cloud &lt;repo&gt;</code>      <span class="c"># Claude cloud sessions ignore a repo's hooks</span>
-<code>node install.js --chat &lt;out-dir&gt;</code>    <span class="c"># Claude app chats have no hooks: a skill and a rules template</span></pre>
+<p><b>Already have a repo?</b></p>
+<pre><code>node install.js &lt;your-repo&gt;</code>
+<span class="c"># into an existing repo: commit .claude/, teammates get it on pull</span></pre>
+<p><b>Home repo:</b> open Claude Code in the kit's own folder and keep your projects in <code>projects/</code> (gitignored; each project has its own remote, flow and config).</p>
+<pre>git clone https://github.com/eliyamelamed1/Agentio &amp;&amp; cd Agentio
+<code>node install.js --home</code>
+<span class="c"># install the kit into this folder</span>
+<code>node install.js --home --check</code>
+<span class="c"># is the install complete and current?</span>
+<code>node install.js --doctor</code>
+<span class="c"># one line per check, with the fix on a failing line</span>
+claude
+<span class="c"># restart Claude Code here, describe a task</span></pre>
+<p>Elsewhere:</p>
+<pre><code>node install.js --cloud &lt;repo&gt;</code>
+<span class="c"># Claude cloud sessions ignore a repo's hooks: then add</span>
+<span class="c"># `sh .claude/agentio-cloud-setup.sh` to the environment's setup script</span>
+<code>node install.js --chat &lt;out-dir&gt;</code>
+<span class="c"># Claude app chats have no hooks: a skill and a rules template</span></pre>
 
 <h2>What is enforced, and what is advice</h2>
-<p>The <a href="guide.html">guide page</a> gives every rule one of these labels, derived from the repo:</p>
+<p class="score">Of <b data-n="rated">101</b> items the <a href="guide.html">guide page</a> rates: <b data-n="enforced">19</b> enforced, <b data-n="coverage">3</b> coverage only, <b data-n="form">74</b> form checked only, <b data-n="instruction">5</b> instruction only. Most of the kit is advice with a checked shape.</p>
 <table>
 <thead><tr><th>label</th><th>meaning</th></tr></thead>
 <tbody>
@@ -135,7 +148,7 @@ claude                              <span class="c"># restart Claude Code here, 
 <tr><td><span class="mb fm">form checked</span></td><td>A script validates only its shape or that it is in sync.</td></tr>
 <tr><td><span class="mb am">instruction only</span></td><td>Only the text asks for it. Claude app chats have no hooks, so the chat flow is this.</td></tr>
 </tbody></table>
-<div class="note"><b>Not a sandbox.</b> Claude Code only. Hooks are tamper-evident, not tamper-proof: an agent with shell access could fake a record, so a change to a guard shows up as a block or a receipt but cannot be made impossible. Run the 5-minute check in a real session (<a href="VERIFY.md">docs/VERIFY.md</a>); its blocked-edit step is the real proof.</div>
+<div class="note"><b>Not a sandbox.</b> Hooks are tamper-evident, not tamper-proof: an agent with shell access could fake a record, so a change to a guard shows up as a block or a receipt but cannot be made impossible. Run the 5-minute check in a real session (<a href="VERIFY.md">docs/VERIFY.md</a>); its blocked-edit step is the real proof.</div>
 
 <h2>Read more</h2>
 <ul class="links">

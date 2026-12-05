@@ -2,6 +2,12 @@
   "_help": "Files allowed to hold a private-fact pattern. Each entry names the path, the pattern, the exact line it covers (line = the text, lineRe = a regex; anyLine: true only for a whole file) and a reason. Keep it short: a guide never goes here. An entry that matches nothing fails the scan.",
   "allow": [
     {
+      "path": "docs/overview.html",
+      "pattern": "owner-name",
+      "lineRe": "^(<pre>)?git clone https://github\\.com/eliyamelamed1/Agentio",
+      "reason": "The clone URL of this repo (it lives under the owner's account), as in the README."
+    },
+    {
       "path": "README.md",
       "pattern": "owner-name",
       "line": "MIT © 2026 Eliya Melamed",
