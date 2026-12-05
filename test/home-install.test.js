@@ -25,6 +25,7 @@ function kitCopy() {
   const k = tmp('agentiokit-');
   for (const f of ['install.js', 'agentio.config.example.json']) fs.copyFileSync(path.join(ROOT, f), path.join(k, f));
   fs.cpSync(path.join(ROOT, 'workflow'), path.join(k, 'workflow'), { recursive: true });
+  fs.cpSync(path.join(ROOT, 'vendor'), path.join(k, 'vendor'), { recursive: true }); // the third-party skills the flow calls are installed from here
   fs.cpSync(path.join(ROOT, 'guides'), path.join(k, 'guides'), { recursive: true }); // install.js loads guides/lib.js and installs the guides
   for (const d of ['team', 'guards', 'scripts']) fs.cpSync(path.join(ROOT, d), path.join(k, d), { recursive: true }); // and the roles, the model table, the guards, the installer's parts
   return k;
@@ -61,9 +62,9 @@ test('--home with no folder installs into the kit\'s own root; --check passes, t
   assert.match(r.stdout + r.stderr, /\.claude\/hooks\/flow-turn\.js/);
   assert.equal(w.runAt(k + '/install.js', '--home').status, 0);
   assert.equal(w.runAt(k + '/install.js', '--home', '--check').status, 0, 'reinstall fixes the drift');
-  fs.writeFileSync(k + '/workflow/vendor/mattpocock/NEW.md', 'x'); fs.writeFileSync(k + '/.claude/skills/flow/extra.md', 'x');
+  fs.writeFileSync(k + '/vendor/mattpocock/tdd/NEW.md', 'x'); fs.writeFileSync(k + '/.claude/skills/flow/extra.md', 'x');
   r = w.runAt(k + '/install.js', '--home', '--check'); assert.equal(r.status, 1);
-  assert.match(r.stdout + r.stderr, /vendor\/mattpocock\/NEW\.md/); assert.match(r.stdout + r.stderr, /skills\/flow\/extra\.md/);
+  assert.match(r.stdout + r.stderr, /vendor\/mattpocock\/tdd\/NEW\.md/); assert.match(r.stdout + r.stderr, /skills\/flow\/extra\.md/);
 });
 test('this repo\'s committed .claude/ matches the sources (--home --check)', () => {
   const w = world(); const r = w.run('--home', '--check', ROOT);

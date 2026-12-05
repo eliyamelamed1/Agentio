@@ -1,5 +1,5 @@
 {
-  "_help": "Guide skills and team agents installed by Agentio (node install.js), with a hash of each file as installed. Other folders in .claude/skills/ and files in .claude/agents/ are yours and are never touched; an old item of ours you edited is moved to .claude/agentio-retired/, not deleted.",
+  "_help": "Guide skills, vendored skills (the ones agentio.config.json lists under \"vendor\") and team agents installed by Agentio (node install.js), with a hash of each file as installed. Other folders in .claude/skills/ and files in .claude/agents/ are yours and are never touched; an old item of ours you edited is moved to .claude/agentio-retired/, not deleted.",
   "guides": [
     "a11y",
     "a11y-scan",
@@ -38,6 +38,7 @@
     "researcher",
     "user-advocate"
   ],
+  "vendor": [],
   "hashes": {
     "agents/builder.md": "2e0649ff4cb42e0df30b256894086f127936ffeab115f8acef0a3a14b66d4b2d",
     "agents/codebase-owner.md": "a92def3ca18186848b4d258a5f52e20a3b7e99dd8938b9e7cf5dc1c38a68c905",

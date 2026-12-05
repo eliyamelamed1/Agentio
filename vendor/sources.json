@@ -1,0 +1,238 @@
+{
+  "_help": "The one list of every third-party skill: name, owner (the folder under vendor/), upstream (a link pinned to the commit it was copied from), license (as found in the upstream license file), status (vendored | link-only), reason (link-only only: why it was not copied), flow (true: the flow skill itself, or a default-installed skill, calls it, so it installs with the flow; every other vendored skill installs only when agentio.config.json lists it under \"vendor\"), bundled (optional, vendored only: [{ \"file\": path relative to the skill folder, \"license\": that file's own license line }] for a minified or bundled third-party file that is kept on purpose). vendor/LINKS.md, the table in README.md and the third-party section of LICENSE are generated from this file by node scripts/vendor.js --write; node scripts/vendor.js --check (and the test suite) fail when anything is out of date.",
+  "skills": [
+    {
+      "name": "retro",
+      "owner": "mattpocock",
+      "upstream": "https://github.com/mattpocock/skills/tree/72188b29f453b07d5759c56e303e1542cb1cea92/skills/engineering/retro",
+      "license": "MIT",
+      "status": "vendored",
+      "flow": true
+    },
+    {
+      "name": "wayfinder",
+      "owner": "mattpocock",
+      "upstream": "https://github.com/mattpocock/skills/tree/72188b29f453b07d5759c56e303e1542cb1cea92/skills/engineering/wayfinder",
+      "license": "MIT",
+      "status": "vendored"
+    },
+    {
+      "name": "diagnosing-bugs",
+      "owner": "mattpocock",
+      "upstream": "https://github.com/mattpocock/skills/tree/72188b29f453b07d5759c56e303e1542cb1cea92/skills/engineering/diagnosing-bugs",
+      "license": "MIT",
+      "status": "vendored",
+      "flow": true
+    },
+    {
+      "name": "code-review",
+      "owner": "mattpocock",
+      "upstream": "https://github.com/mattpocock/skills/tree/72188b29f453b07d5759c56e303e1542cb1cea92/skills/engineering/code-review",
+      "license": "MIT",
+      "status": "vendored",
+      "flow": true
+    },
+    {
+      "name": "to-spec",
+      "owner": "mattpocock",
+      "upstream": "https://github.com/mattpocock/skills/tree/72188b29f453b07d5759c56e303e1542cb1cea92/skills/engineering/to-spec",
+      "license": "MIT",
+      "status": "vendored",
+      "flow": true
+    },
+    {
+      "name": "to-tickets",
+      "owner": "mattpocock",
+      "upstream": "https://github.com/mattpocock/skills/tree/72188b29f453b07d5759c56e303e1542cb1cea92/skills/engineering/to-tickets",
+      "license": "MIT",
+      "status": "vendored",
+      "flow": true
+    },
+    {
+      "name": "tdd",
+      "owner": "mattpocock",
+      "upstream": "https://github.com/mattpocock/skills/tree/72188b29f453b07d5759c56e303e1542cb1cea92/skills/engineering/tdd",
+      "license": "MIT",
+      "status": "vendored",
+      "flow": true
+    },
+    {
+      "name": "grill-with-docs",
+      "owner": "mattpocock",
+      "upstream": "https://github.com/mattpocock/skills/tree/72188b29f453b07d5759c56e303e1542cb1cea92/skills/engineering/grill-with-docs",
+      "license": "MIT",
+      "status": "vendored"
+    },
+    {
+      "name": "domain-modeling",
+      "owner": "mattpocock",
+      "upstream": "https://github.com/mattpocock/skills/tree/72188b29f453b07d5759c56e303e1542cb1cea92/skills/engineering/domain-modeling",
+      "license": "MIT",
+      "status": "vendored"
+    },
+    {
+      "name": "codebase-design",
+      "owner": "mattpocock",
+      "upstream": "https://github.com/mattpocock/skills/tree/72188b29f453b07d5759c56e303e1542cb1cea92/skills/engineering/codebase-design",
+      "license": "MIT",
+      "status": "vendored"
+    },
+    {
+      "name": "improve-codebase-architecture",
+      "owner": "mattpocock",
+      "upstream": "https://github.com/mattpocock/skills/tree/72188b29f453b07d5759c56e303e1542cb1cea92/skills/engineering/improve-codebase-architecture",
+      "license": "MIT",
+      "status": "vendored"
+    },
+    {
+      "name": "grilling",
+      "owner": "mattpocock",
+      "upstream": "https://github.com/mattpocock/skills/tree/72188b29f453b07d5759c56e303e1542cb1cea92/skills/productivity/grilling",
+      "license": "MIT",
+      "status": "vendored",
+      "flow": true
+    },
+    {
+      "name": "grill-me",
+      "owner": "mattpocock",
+      "upstream": "https://github.com/mattpocock/skills/tree/72188b29f453b07d5759c56e303e1542cb1cea92/skills/productivity/grill-me",
+      "license": "MIT",
+      "status": "vendored"
+    },
+    {
+      "name": "writing-for-agents",
+      "owner": "mattpocock",
+      "upstream": "https://github.com/mattpocock/skills/tree/72188b29f453b07d5759c56e303e1542cb1cea92/skills/productivity/writing-for-agents",
+      "license": "MIT",
+      "status": "vendored",
+      "flow": true
+    },
+    {
+      "name": "i-have-adhd",
+      "owner": "ayghri",
+      "upstream": "https://github.com/ayghri/i-have-adhd/tree/f53642f735fc59f0b869111816cdb9b2ee958820/skills/i-have-adhd",
+      "license": "MIT",
+      "status": "vendored",
+      "flow": true
+    },
+    {
+      "name": "impeccable",
+      "upstream": "https://github.com/pbakaus/impeccable/tree/fd00b34ef636a3b69b82e500b18370664dc9274e/.claude/skills/impeccable",
+      "license": "Apache-2.0",
+      "status": "link-only",
+      "reason": "bundles third-party code without its notice; large; needs the network at use time"
+    },
+    {
+      "name": "task-observer",
+      "owner": "rebelytics",
+      "upstream": "https://github.com/rebelytics/one-skill-to-rule-them-all/tree/407f62489d7553c67e7579c4f16ecd20f05371c2/skills/task-observer",
+      "license": "CC-BY-4.0",
+      "status": "vendored"
+    },
+    {
+      "name": "neon",
+      "owner": "neondatabase",
+      "upstream": "https://github.com/neondatabase/agent-skills/tree/c8a07aa24151d9bfec2013702360e84607be50e0/skills/neon",
+      "license": "Apache-2.0",
+      "status": "vendored"
+    },
+    {
+      "name": "neon-postgres",
+      "owner": "neondatabase",
+      "upstream": "https://github.com/neondatabase/agent-skills/tree/c8a07aa24151d9bfec2013702360e84607be50e0/skills/neon-postgres",
+      "license": "Apache-2.0",
+      "status": "vendored"
+    },
+    {
+      "name": "emil-design-eng",
+      "owner": "emilkowalski",
+      "upstream": "https://github.com/emilkowalski/skill/tree/f2a50de0df80919bea4a498af1c7d2b38bce5ebf/skills/emil-design-eng",
+      "license": "MIT",
+      "status": "vendored"
+    },
+    {
+      "name": "apple-design",
+      "owner": "emilkowalski",
+      "upstream": "https://github.com/emilkowalski/skill/tree/f2a50de0df80919bea4a498af1c7d2b38bce5ebf/skills/apple-design",
+      "license": "MIT",
+      "status": "vendored"
+    },
+    {
+      "name": "animation-vocabulary",
+      "owner": "emilkowalski",
+      "upstream": "https://github.com/emilkowalski/skill/tree/f2a50de0df80919bea4a498af1c7d2b38bce5ebf/skills/animation-vocabulary",
+      "license": "MIT",
+      "status": "vendored"
+    },
+    {
+      "name": "find-animation-opportunities",
+      "owner": "emilkowalski",
+      "upstream": "https://github.com/emilkowalski/skill/tree/f2a50de0df80919bea4a498af1c7d2b38bce5ebf/skills/find-animation-opportunities",
+      "license": "MIT",
+      "status": "vendored"
+    },
+    {
+      "name": "improve-animations",
+      "owner": "emilkowalski",
+      "upstream": "https://github.com/emilkowalski/skill/tree/f2a50de0df80919bea4a498af1c7d2b38bce5ebf/skills/improve-animations",
+      "license": "MIT",
+      "status": "vendored"
+    },
+    {
+      "name": "review-animations",
+      "owner": "emilkowalski",
+      "upstream": "https://github.com/emilkowalski/skill/tree/f2a50de0df80919bea4a498af1c7d2b38bce5ebf/skills/review-animations",
+      "license": "MIT",
+      "status": "vendored"
+    },
+    {
+      "name": "pick-ui-library",
+      "owner": "emilkowalski",
+      "upstream": "https://github.com/emilkowalski/skill/tree/f2a50de0df80919bea4a498af1c7d2b38bce5ebf/skills/pick-ui-library",
+      "license": "MIT",
+      "status": "vendored"
+    },
+    {
+      "name": "prototype",
+      "owner": "emilkowalski",
+      "upstream": "https://github.com/emilkowalski/skill/tree/f2a50de0df80919bea4a498af1c7d2b38bce5ebf/skills/prototype",
+      "license": "MIT",
+      "status": "vendored"
+    },
+    {
+      "name": "neon-auth",
+      "upstream": "https://github.com/neondatabase/agent-skills/tree/main/skills/neon-auth",
+      "license": "Apache-2.0",
+      "status": "link-only",
+      "reason": "not copied: a child skill of `neon` that was not asked for here (its license, Apache-2.0, would allow copying it)"
+    },
+    {
+      "name": "neon-realtime",
+      "upstream": "https://github.com/neondatabase/agent-skills/tree/main/skills/neon-realtime",
+      "license": "Apache-2.0",
+      "status": "link-only",
+      "reason": "not copied: a child skill of `neon` that was not asked for here (its license, Apache-2.0, would allow copying it)"
+    },
+    {
+      "name": "neon-functions",
+      "upstream": "https://github.com/neondatabase/agent-skills/tree/main/skills/neon-functions",
+      "license": "Apache-2.0",
+      "status": "link-only",
+      "reason": "not copied: a child skill of `neon` that was not asked for here (its license, Apache-2.0, would allow copying it)"
+    },
+    {
+      "name": "neon-object-storage",
+      "upstream": "https://github.com/neondatabase/agent-skills/tree/main/skills/neon-object-storage",
+      "license": "Apache-2.0",
+      "status": "link-only",
+      "reason": "not copied: a child skill of `neon` that was not asked for here (its license, Apache-2.0, would allow copying it)"
+    },
+    {
+      "name": "neon-ai-gateway",
+      "upstream": "https://github.com/neondatabase/agent-skills/tree/main/skills/neon-ai-gateway",
+      "license": "Apache-2.0",
+      "status": "link-only",
+      "reason": "not copied: a child skill of `neon` that was not asked for here (its license, Apache-2.0, would allow copying it)"
+    }
+  ]
+}

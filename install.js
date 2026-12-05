@@ -28,6 +28,7 @@ const USAGE = `Agentio installer
   node install.js --help            this text
 
 The guides in guides/ are installed as skills in <target>/.claude/skills/<guide>/, the roles in team/roles/ as agents in <target>/.claude/agents/:\na repo gets them filled in with its agentio.config.json, a home keeps the {{config.*}} values in. Your own skills and agents with the same name are kept.
+Other people's skills (vendor/, see vendor/README.md) come only as the flow calls them; any other installs as <target>/.claude/skills/<name>/ when agentio.config.json lists it: "vendor": ["task-observer", "grill-me"].
 Safe to run again: your own hooks and settings stay, the config file and LESSONS.md are never overwritten.`;
 
 function repoArg(p) {
@@ -44,10 +45,11 @@ function installRepo(repo, cloud, home) {
   const { kept, removed, retired } = C.writeManaged(repo, outs);
   if (home) C.markHome(repo);
   const count = (set) => Array.from(new Set(Object.keys(outs[set]).map(C.SETS[set].name))).length - kept[set].length;
-  const lines = kept.guides.map(C.SETS.guides.kept).concat(kept.agents.map(C.SETS.agents.kept), C.removedLines(removed), C.retiredLines(retired), ['Installed into ' + fwd(repo) + '/.claude/ (hooks, guards, skill, vendor, ' + count('guides') + ' guides as skills, ' + count('agents') + ' roles as agents).', madeConfig ? 'Created agentio.config.json: fill in your commands.' : 'Kept your agentio.config.json.']);
+  const lines = kept.guides.map(C.SETS.guides.kept).concat(kept.vendor.map(C.SETS.vendor.kept), kept.agents.map(C.SETS.agents.kept), C.removedLines(removed), C.retiredLines(retired), ['Installed into ' + fwd(repo) + '/.claude/ (hooks, guards, skill, vendor, ' + count('guides') + ' guides as skills, ' + count('agents') + ' roles as agents' + (count('vendor') ? ', ' + count('vendor') + ' vendored skill' + (count('vendor') === 1 ? '' : 's') + ' you asked for' : '') + ').', madeConfig ? 'Created agentio.config.json: fill in your commands.' : 'Kept your agentio.config.json.']);
   if (home) lines.push('Home repo: open Claude Code in ' + fwd(repo) + ' and put projects in projects/<name>/ (git clone <url> projects/<name>).');
   if (cloud) lines.push(...S.cloudScript(repo));
   else lines.push(...S.wire(repo, rs), 'Commit .claude/ and agentio.config.json with your code. Restart Claude Code.');
+  const budget = require('./scripts/install/check').budgetLine(repo); if (/^Warning/.test(budget)) lines.push(budget); // over budget: said at the end, where it is read
   console.log(lines.join('\n'));
 }
 function check(home, pos) {

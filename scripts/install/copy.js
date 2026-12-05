@@ -4,6 +4,7 @@
 const fs = require('fs'); const path = require('path'); const crypto = require('crypto');
 const { ROOT, KIT, fwd, die } = require('./util');
 const G = require(path.join(ROOT, 'guides', 'lib.js'));
+const V = require(path.join(ROOT, 'scripts', 'vendor.js'));
 
 /** Where each kit source goes under .claude/, and what is not copied. Shared by the install and by --check (expected()).
  *  Every skip names exact paths under the part's folder: a skip by bare file name once dropped guards/rules/independence.js (the
@@ -13,7 +14,9 @@ const FACTORY_SKILL = ['SKILL.md', 'rubric.md', 'risk-tiers.md'];
 const KIT_PARTS = [
   { from: path.join(KIT, 'hooks'), to: path.join('hooks'), skip: noTests },
   { from: path.join(KIT, 'skills', 'flow'), to: path.join('skills', 'flow'), skip: noTests },
-  { from: path.join(KIT, 'vendor'), to: path.join('skills', 'flow', 'vendor'), skip: null },
+  // Other people's skills (vendor/): only the ones the flow calls, with their licenses, inside the flow skill's folder (the paths its text
+  // uses). Mirrored: the folder is all ours. Every other vendored skill is opt-in (SETS.vendor below).
+  { from: path.join(ROOT, 'vendor'), to: path.join('skills', 'flow', 'vendor'), skip: V.flowSkip(), mirror: true },
   // The independence guard runs beside the hooks; the model table and its reader serve the plan page and the guard (team/INDEPENDENCE.md).
   // Only the top-level guards/independence.js goes here (flow-lib's guard() finds it beside the hooks); guards/rules/independence.js
   // is a rule like any other and goes with the rules below.
@@ -42,10 +45,16 @@ function copyKit(repo) {
     if (keepLessons && isLessons(k)) continue;
     const dst = path.join(c, k.dst); fs.mkdirSync(path.dirname(dst), { recursive: true }); fs.copyFileSync(k.src, dst);
   }
-  for (const p of KIT_PARTS.filter((x) => x.mirror)) { const want = files.filter((k) => k.part === p).map((k) => k.rel); for (const f of listRel(path.join(c, p.to), null, '', [])) if (!want.includes(f)) fs.rmSync(path.join(c, p.to, f), { force: true }); }
+  for (const p of KIT_PARTS.filter((x) => x.mirror)) { const want = files.filter((k) => k.part === p).map((k) => k.rel); for (const f of listRel(path.join(c, p.to), null, '', [])) if (!want.includes(f)) fs.rmSync(path.join(c, p.to, f), { force: true }); pruneEmpty(path.join(c, p.to), true); }
   const cfg = path.join(repo, 'agentio.config.json');
   if (!fs.existsSync(cfg)) { fs.copyFileSync(path.join(ROOT, 'agentio.config.example.json'), cfg); return true; }
   return false;
+}
+/** Removes the folders under dir that hold nothing (what a mirrored part leaves when a file of ours is gone); dir itself stays. */
+function pruneEmpty(dir, keep) {
+  if (!fs.existsSync(dir)) return;
+  for (const e of fs.readdirSync(dir, { withFileTypes: true })) if (e.isDirectory()) pruneEmpty(path.join(dir, e.name), false);
+  if (!keep && fs.readdirSync(dir).length === 0) fs.rmdirSync(dir);
 }
 /** The target's config, read before anything is written: a broken one stops the install with nothing changed. Null when there is none. */
 function readConfig(dir) {
@@ -109,12 +118,22 @@ function agentOutputs(repo, home) {
   }
   return out;
 }
-const managedOutputs = (repo, home) => ({ guides: guideOutputs(repo, home), agents: agentOutputs(repo, home) });
+/** The skills the project opted into with "vendor": [...] in its agentio.config.json, as files: { '<name>/<file>': Buffer }. A bad list stops
+ *  the install before anything is written. A name that is a guide or a skill of the kit is refused (two skills in one folder). */
+function vendorOutputs(repo) {
+  const cfg = readConfig(repo); const list = cfg ? cfg.c.vendor : undefined;
+  const bad = V.validateOptIn(list); if (bad) die(bad + '. Nothing was changed.');
+  const taken = G.listGuides().map((g) => g.name).concat(G.reservedNames());
+  for (const n of list || []) if (taken.includes(n)) die('"vendor" names `' + n + '`, which is the name of a guide or a skill of the kit. Nothing was changed.');
+  return V.optInOutputs(list);
+}
+const managedOutputs = (repo, home) => ({ guides: guideOutputs(repo, home), agents: agentOutputs(repo, home), vendor: vendorOutputs(repo) });
 /** Items THIS installer owns by name under .claude/: a guide is a folder in skills/, a role is one file in agents/. Recorded in the
  *  manifest, written only when it changes. The user's own skills and agents are never touched. */
 const MANIFEST = 'agentio-installed.json';
 const SETS = {
   guides: { base: 'skills', what: 'guides', name: (rel) => rel.split('/')[0], spot: (n) => n, probe: (n) => n + '/SKILL.md', kept: (k) => 'kept your own skill `' + k.n + '`' + (k.via ? ' (' + k.via + ' has that name)' : '') + '; our guide was not installed' },
+  vendor: { base: 'skills', what: 'vendored skills', name: (rel) => rel.split('/')[0], spot: (n) => n, probe: (n) => n + '/SKILL.md', kept: (k) => 'kept your own skill `' + k.n + '`' + (k.via ? ' (' + k.via + ' has that name)' : '') + '; our vendored skill was not installed' },
   agents: { base: 'agents', what: 'roles', name: (rel) => rel.replace(/\.md$/, ''), spot: (n) => n + '.md', probe: (n) => n + '.md', kept: (k) => 'kept your own agent `' + k.n + '`' + (k.via ? ' (' + k.via + ' has that name)' : '') + '; our role was not installed' },
 };
 /** Claude Code loads a skill or an agent by the `name:` in its frontmatter, not by its file name. The user's own files under
@@ -132,7 +151,7 @@ function declared(repo, set, names) {
 }
 function readManifest(repo) {
   let j = {}; try { j = JSON.parse(fs.readFileSync(path.join(repo, '.claude', MANIFEST), 'utf8')) || {}; } catch (e) { /* none yet */ }
-  return { guides: Array.isArray(j.guides) ? j.guides : [], agents: Array.isArray(j.agents) ? j.agents : [], hashes: j.hashes && typeof j.hashes === 'object' && !Array.isArray(j.hashes) ? j.hashes : {} };
+  return { guides: Array.isArray(j.guides) ? j.guides : [], agents: Array.isArray(j.agents) ? j.agents : [], vendor: Array.isArray(j.vendor) ? j.vendor : [], hashes: j.hashes && typeof j.hashes === 'object' && !Array.isArray(j.hashes) ? j.hashes : {} };
 }
 const sha = (bytes) => crypto.createHash('sha256').update(bytes).digest('hex');
 /** What the manifest records per file we wrote, so a later upgrade can tell an edited file from an untouched one: { 'agents/x.md': sha256,
@@ -142,7 +161,7 @@ function hashesOf(outs, owned) {
   for (const [set, outputs] of Object.entries(outs)) for (const [rel, data] of Object.entries(outputs)) if ((owned[set] || []).includes(SETS[set].name(rel))) h[SETS[set].base + '/' + rel] = sha(data);
   return h;
 }
-const manifestText = (owned, hashes) => JSON.stringify({ _help: 'Guide skills and team agents installed by Agentio (node install.js), with a hash of each file as installed. Other folders in .claude/skills/ and files in .claude/agents/ are yours and are never touched; an old item of ours you edited is moved to .claude/agentio-retired/, not deleted.', guides: (owned.guides || []).slice().sort(), agents: (owned.agents || []).slice().sort(), hashes: Object.fromEntries(Object.entries(hashes || {}).sort(([a], [b]) => (a < b ? -1 : 1))) }, null, 2) + '\n';
+const manifestText = (owned, hashes) => JSON.stringify({ _help: 'Guide skills, vendored skills (the ones agentio.config.json lists under "vendor") and team agents installed by Agentio (node install.js), with a hash of each file as installed. Other folders in .claude/skills/ and files in .claude/agents/ are yours and are never touched; an old item of ours you edited is moved to .claude/agentio-retired/, not deleted.', guides: (owned.guides || []).slice().sort(), agents: (owned.agents || []).slice().sort(), vendor: (owned.vendor || []).slice().sort(), hashes: Object.fromEntries(Object.entries(hashes || {}).sort(([a], [b]) => (a < b ? -1 : 1))) }, null, 2) + '\n';
 /** Which items may be written: ours when not there yet, in the manifest, or already holding exactly what we would write.
  *  Anything else is the user's own with the same name: kept, never changed. Returns { ours: [names], kept: [names] }. */
 function classify(repo, set, outputs) {
@@ -161,7 +180,7 @@ function obsolete(repo, set, outputs) {
   return readManifest(repo)[set].filter((n) => !names.has(n) && /^[a-z0-9]+(-[a-z0-9]+)*$/.test(n));
 }
 /** One line per set from which obsolete items of ours were removed. */
-const removedLines = (removed) => Object.entries(removed).filter(([, l]) => l.length).map(([set, l]) => 'Removed ' + l.length + ' of our ' + SETS[set].what + ' the kit no longer has: ' + l.join(', ') + '.');
+const removedLines = (removed) => Object.entries(removed).filter(([, l]) => l.length).flatMap(([set, l]) => (set === 'vendor' ? l.map((n) => 'removed ' + n + ': no longer in this project\'s vendor list') : ['Removed ' + l.length + ' of our ' + SETS[set].what + ' the kit no longer has: ' + l.join(', ') + '.']));
 const RETIRED = 'agentio-retired';
 const RETIRED_WHY = { edited: 'changed since the kit installed it', unknown: 'no record of what the kit installed, so it may be edited' };
 /** Whether an obsolete item of ours is exactly what we installed: every file on disk has a recorded hash that matches. No hash for a
@@ -184,7 +203,7 @@ function retire(repo, set, n) {
   fs.mkdirSync(dir, { recursive: true }); fs.renameSync(from, to); return to;
 }
 /** One line per retired item: what it is, where it is now, why. */
-const retiredLines = (retired) => retired.map((r) => 'Kept our old ' + SETS[r.set].what.replace(/s$/, '') + ' `' + r.n + '` (the kit no longer has it) in ' + fwd(path.join('.claude', RETIRED, path.basename(r.to))) + ': ' + RETIRED_WHY[r.why] + '. Claude Code does not load it; take what you need, then delete it.');
+const retiredLines = (retired) => retired.map((r) => 'Kept our old ' + SETS[r.set].what.replace(/s$/, '') + ' `' + r.n + '` (' + (r.set === 'vendor' ? 'no longer in this project\'s vendor list' : 'the kit no longer has it') + ') in ' + fwd(path.join('.claude', RETIRED, path.basename(r.to))) + ': ' + RETIRED_WHY[r.why] + '. Claude Code does not load it; take what you need, then delete it.');
 /** The files kept in .claude/agentio-retired/ (top-level names), for --check's one note. */
 function retiredNames(repo) { try { return fs.readdirSync(path.join(repo, '.claude', RETIRED)).sort(); } catch (e) { return []; } }
 /** Writes what is ours of each set, then the manifest. Items of ours (in the manifest) that the kit no longer has are removed;

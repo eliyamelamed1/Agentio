@@ -102,4 +102,4 @@ Each of these, and every approval, is taken only when it is the whole message, a
 - `skills/flow/`: SKILL.md, pages.md, review.md, retro.md, build-page.js and plan-page.js (the page builders), page-template.html and plan-template.html (their looks), tests.
 - `skills/flow-chat/`: the same flow for Claude app conversations. `node install.js --chat <dir>` zips it into a skill with the project rules template.
 - `hooks/agentio-user-hooks.js`: the safe settings merge, also used by the cloud setup script.
-- `vendor/mattpocock/`: skills reused as method references, MIT license, from github.com/mattpocock/skills.
+- The skills it calls (method references from github.com/mattpocock/skills and github.com/ayghri/i-have-adhd, MIT) are copied from the top-level `vendor/` into the flow skill's own `vendor/` folder in a target, each owner's LICENSE with them. Every other vendored skill installs only when `agentio.config.json` lists it under `"vendor"` (see `vendor/README.md`).

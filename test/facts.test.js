@@ -38,11 +38,25 @@ test('The scan matches every spelling of the app name and ticket key, not only o
 });
 test('The excluded places are not scanned: the license and vendor copies; docs/ is scanned like any folder', () => {
   const d = tmp();
-  for (const f of ['LICENSE', 'workflow/vendor/a/SKILL.md', '.claude/skills/flow/vendor/a/SKILL.md']) put(d, f, APP + ' ' + KEY + ' ' + HEB + '\n');
+  for (const f of ['vendor/a/b/SKILL.md', 'vendor/a/b/reference/x.md', 'vendor/a/LICENSE', 'vendor/a/NOTICE.md', '.claude/skills/flow/vendor/a/b/SKILL.md', '.claude/skills/flow/vendor/a/LICENSE']) put(d, f, APP + ' ' + KEY + ' ' + HEB + '\n');
   assert.deepEqual(S.scanRepo(d).findings, []);
+
   put(d, 'docs/other/x.md', APP + '\n'); assert.equal(S.scanRepo(d).findings.length, 1, 'only the listed places are excluded, not docs');
   put(d, 'docs/decisions/new-file.md', APP + '\n'); assert.ok(S.scanRepo(d).findings.some((f) => f.file === 'docs/decisions/new-file.md'), 'a NEW file under docs/decisions is scanned');
   assert.equal(S.EXCLUDED.some((g) => /docs\//.test(g)), false);
+});
+test('The root LICENSE is excluded only for its MIT text block: the generated third-party section is scanned', () => {
+  const d = tmp(); const mit = 'MIT License\n\nCopyright (c) 2026 ' + FIRST + '\n\nPermission is hereby granted.\n\n';
+  put(d, 'LICENSE', mit + 'Third-party skills\n------------------\ngithub.com/a/b · MIT · vendor/a/LICENSE\n  Copyright (c) 2026 Someone\n'); assert.deepEqual(S.scanRepo(d).findings, [], 'the MIT block may name its owner');
+  put(d, 'LICENSE', mit + 'Third-party skills\n------------------\ngithub.com/a/b · MIT · vendor/a/LICENSE\n  Copyright (c) 2026 ' + APP + '\n'); const r = S.scanRepo(d).findings; assert.equal(r.length, 1, JSON.stringify(r)); assert.equal(r[0].file, 'LICENSE'); assert.equal(r[0].line, 10, 'the line number is the real one');
+  put(d, 'LICENSE', mit + 'Third-party skills\n' + KEY + '\n'); assert.ok(S.scanRepo(d).findings.some((x) => x.file === 'LICENSE' && x.pattern === 'ticket-key'));
+  assert.equal(S.EXCLUDED.includes('LICENSE'), false, 'not excluded whole');
+  const real = S.scanRepo(path.join(__dirname, '..')); assert.deepEqual(real.findings, []);
+});
+test('The vendor exclusion is narrow: only the upstream files; SOURCE.md, LINKS.md, sources.json and vendor/README.md are ours and are scanned', () => {
+  const d = tmp();
+  for (const f of ['vendor/a/SOURCE.md', 'vendor/LINKS.md', 'vendor/sources.json', 'vendor/README.md']) { put(d, f, 'by ' + FIRST + '\n'); assert.ok(S.scanRepo(d).findings.some((x) => x.file === f), f + ' is scanned'); }
+  put(d, 'vendor/a/b/SKILL.md', 'by ' + FIRST + '\n'); assert.equal(S.scanRepo(d).findings.some((x) => x.file === 'vendor/a/b/SKILL.md'), false, 'the upstream skill file is not');
 });
 test('File and folder names are scanned with the same patterns as the text', () => {
   const d = tmp(); put(d, APP + '-notes.txt', 'clean\n'); put(d, KEY + '/a.md', 'clean\n'); put(d, 'fine/ok.md', 'clean\n');

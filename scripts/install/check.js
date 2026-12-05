@@ -19,7 +19,7 @@ function checkHome(dir, notes, home) {
   }
   for (const p of C.KIT_PARTS) {
     const to = path.join(c, p.to); const shown = (f) => '.claude/' + fwd(p.to) + '/' + f;
-    // Extra files: the hooks folder may hold the user's own hooks, so only ours count there; the vendor folder is checked on its own.
+    // Extra files: the hooks folder may hold the user's own hooks, so only ours count there; the flow's vendor folder is its own part.
     // Two parts can fill one folder (hooks/): its extras are counted once, against the files of both.
     if (C.KIT_PARTS.find((q) => q.to === p.to) !== p) continue;
     const all = files.filter((k) => k.part.to === p.to).map((k) => k.rel);
@@ -37,10 +37,10 @@ function checkHome(dir, notes, home) {
       if (!fs.existsSync(dst)) problems.push('missing  .claude/' + S.base + '/' + rel);
       else if (!fs.readFileSync(dst).equals(data)) problems.push('differs  .claude/' + S.base + '/' + rel);
     }
-    if (set === 'guides') for (const n of ours) for (const f of C.listRel(path.join(c, 'skills', n), null, '', [])) if (!(n + '/' + f in want)) problems.push('extra    .claude/skills/' + n + '/' + f);
+    if (set === 'guides' || set === 'vendor') for (const n of ours) for (const f of C.listRel(path.join(c, 'skills', n), null, '', [])) if (!(n + '/' + f in want)) problems.push('extra    .claude/skills/' + n + '/' + f);
     notes.push(...kept.map(S.kept));
     // Ours by the manifest, gone from the kit, still on disk: the next install removes it.
-    for (const n of C.obsolete(dir, set, want)) if (fs.existsSync(path.join(c, S.base, S.spot(n)))) problems.push('extra    .claude/' + S.base + '/' + S.spot(n) + ' (a ' + S.what.replace(/s$/, '') + ' the kit no longer has)');
+    for (const n of C.obsolete(dir, set, want)) if (fs.existsSync(path.join(c, S.base, S.spot(n)))) problems.push('extra    .claude/' + S.base + '/' + S.spot(n) + (set === 'vendor' ? ' (a vendored skill that agentio.config.json no longer lists under "vendor")' : ' (a ' + S.what.replace(/s$/, '') + ' the kit no longer has)'));
   }
   const mf = path.join(c, C.MANIFEST);
   if (!fs.existsSync(mf)) problems.push('missing  .claude/' + C.MANIFEST); else if (fs.readFileSync(mf, 'utf8') !== C.manifestText(owned, C.hashesOf(C.managedOutputs(dir, home), owned))) problems.push('differs  .claude/' + C.MANIFEST);

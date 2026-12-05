@@ -20,7 +20,6 @@ A plan names what else the change can break and how we will notice (`spec.canBre
 | `hooks/` | The three hooks (turn, guard, proof), `flow-state.js` (phase changes) and their helpers |
 | `skills/flow/` | The skill: `SKILL.md` (the phases), `pages.md`, `review.md`, `retro.md`, the page builders and their tests |
 | `skills/flow-chat/` | The same flow for Claude app chats (no hooks there) |
-| `vendor/` | Method skills reused from others, with their licenses |
 | `INSTALL.md` | Install, commands, protection, limits |
 
-Installed into a target these become `.claude/hooks/flow-*.js` and `.claude/skills/flow/`. Engine tests sit beside their code (`hooks/test/`, `skills/flow/test/`); tests for the move and the plan page are in `test/workflow/`; `node run-tests.js` at the repo root runs all of them.
+The method skills the flow calls come from the top-level [`vendor/`](../vendor/) (other people's skills, with their licenses). Installed into a target these become `.claude/hooks/flow-*.js` and `.claude/skills/flow/`. Engine tests sit beside their code (`hooks/test/`, `skills/flow/test/`); tests for the move and the plan page are in `test/workflow/`; `node run-tests.js` at the repo root runs all of them.

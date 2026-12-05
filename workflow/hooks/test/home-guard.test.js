@@ -8,7 +8,7 @@ const { fs, at, project, bash, cli, setState, homeRepo, hcli, hedit, hbash, HOME
 /** A home that looks like Agentio itself: kit sources, the installed .claude/ copy, and two projects. A in a bug flow at reproduce. */
 function kitHome(open) {
   const w = homeRepo(); const h = w.home;
-  for (const f of ['workflow/hooks/flow-guard.js', 'workflow/hooks/agentio-user-hooks.js', 'workflow/skills/flow/build-page.js', 'workflow/skills/flow/SKILL.md', 'workflow/vendor/x/LICENSE',
+  for (const f of ['workflow/hooks/flow-guard.js', 'workflow/hooks/agentio-user-hooks.js', 'workflow/skills/flow/build-page.js', 'workflow/skills/flow/SKILL.md', 'vendor/x/LICENSE',
     'install.js', 'run-tests.js', '.claude/hooks/flow-guard.js', '.claude/settings.json', '.claude/skills/flow/SKILL.md', '.claude/skills/flow/build-page.js']) {
     fs.mkdirSync(path.dirname(h + '/' + f), { recursive: true }); fs.writeFileSync(h + '/' + f, '');
   }
@@ -18,7 +18,7 @@ function kitHome(open) {
 
 test('finding 1: kit sources, the installer, the .claude folder and home-wide git are locked while any project has a flow', () => {
   const w = kitHome(); const h = w.home;
-  for (const f of ['workflow/hooks/flow-guard.js', 'workflow/hooks/new.js', 'workflow/skills/flow/build-page.js', 'workflow/vendor/x/LICENSE', 'install.js', 'run-tests.js'])
+  for (const f of ['workflow/hooks/flow-guard.js', 'workflow/hooks/new.js', 'workflow/skills/flow/build-page.js', 'vendor/x/LICENSE', 'install.js', 'run-tests.js'])
     assert.equal(hedit(h, h, h + '/' + f, 'Write').code, 2, 'edit ' + f);
   for (const f of ['workflow/skills/flow/SKILL.md', 'workflow/skills/flow/LESSONS.md', '.claude/skills/flow/SKILL.md', '.claude/skills/flow/LESSONS.md'])
     assert.equal(hedit(h, h, h + '/' + f).code, 0, 'retro text stays editable: ' + f);

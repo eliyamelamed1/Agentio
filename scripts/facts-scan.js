@@ -33,8 +33,11 @@ const PATTERNS = [
   { name: 'private-site', scope: ROLE_SCOPE, re: re('\\.onren', 'der\\.com'), why: 'the private app\'s test site; it belongs in urls.testSite' },
   { name: 'hebrew', re: /[\u0590-\u05FF]/, why: 'Hebrew letters (product copy of the private app)' },
 ];
-/** Not scanned: the license and copies of other people's skills. */
-const EXCLUDED = ['LICENSE', 'workflow/vendor/**', '.claude/skills/flow/vendor/**'];
+/** The root LICENSE is scanned from this line on (the generated third-party section); above it is the kit's own MIT text, which names its owner. */
+const LICENSE_SCANNED_FROM = /^Third-party skills\r?$/m;
+/** Not scanned: the MIT text block of the root LICENSE (see LICENSE_SCANNED_FROM), and the upstream files of other people's skills (vendor/<owner>/<skill>/**, each owner's LICENSE and NOTICE, and the
+ *  copies of those in .claude/skills/flow/vendor/). Narrow on purpose: each owner's SOURCE.md, LINKS.md, sources.json and vendor's README.md are ours and are scanned. */
+const EXCLUDED = ['vendor/*/*/**', 'vendor/*/LICENSE', 'vendor/*/NOTICE*', '.claude/skills/flow/vendor/*/*/**', '.claude/skills/flow/vendor/*/LICENSE', '.claude/skills/flow/vendor/*/NOTICE*'];
 
 /** A path glob: ** is any run of characters, * any run without a slash. */
 function globRe(g) {
@@ -99,14 +102,15 @@ function scanRepo(root, opts) {
   const used = new Set(); const findings = [];
   for (const f of listFiles(root)) {
     if (EXCLUDED.some((g) => matches(g, f)) || f === 'scripts/facts-allow.json') continue;
-    const buf = fs.readFileSync(path.join(root, f));
-    findings.push(...scanText(f, isBinary(buf) ? '' : buf.toString('utf8'), allow, used));
+    const buf = fs.readFileSync(path.join(root, f)); let text = isBinary(buf) ? '' : buf.toString('utf8');
+    if (f === 'LICENSE') { const m = LICENSE_SCANNED_FROM.exec(text); text = m ? text.slice(0, m.index).replace(/[^\n]/g, '') + text.slice(m.index) : ''; } // blank lines keep the line numbers
+    findings.push(...scanText(f, text, allow, used));
   }
   return { findings, unusedAllow: allow.filter((e) => !used.has(e)) };
 }
 const format = (findings) => findings.map((f) => f.file + (f.line ? ':' + f.line : ' (file name)') + '  ' + f.pattern + '  ' + f.text).join('\n');
 
-module.exports = { PATTERNS, EXCLUDED, scanText, scanRepo, format, matches };
+module.exports = { PATTERNS, EXCLUDED, LICENSE_SCANNED_FROM, scanText, scanRepo, format, matches };
 
 if (require.main === module) {
   const root = path.resolve(process.argv[2] || path.join(__dirname, '..'));
