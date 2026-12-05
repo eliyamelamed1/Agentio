@@ -20,17 +20,28 @@ function parseModel(s) {
   const words = String(s || '').toLowerCase().split(/[\s·/,|]+/).filter(Boolean);
   return { model: words[0] || null, effort: words.find((w) => EFFORTS.includes(w)) || null };
 }
-/** The model and effort a task runs on: the card's own model/effort when set, else the table row for its kind, else for its size,
+/** The model and effort a task runs on: the card's own model/effort when set, else security when the task declares security: true, else the table row for its kind, else for its size,
  *  else the table's default. Each field falls back on its own, so a card with only a model still gets an effort. */
 function modelFor(task, table) {
   const T = table || loadTable(); const t = task || {};
   const card = parseModel(t.model); if (t.effort && EFFORTS.includes(String(t.effort).toLowerCase())) card.effort = String(t.effort).toLowerCase();
   const kind = t.kind && (T.tiers[t.kind] ? t.kind : T.kinds[String(t.kind).toLowerCase()]);
   const size = t.size && T.sizes[String(t.size).toUpperCase()];
+  // Security work (decision 0020): declared (security: true or 'true'), or any file on a security path (models.json securityPaths). It runs on the
+  // security row; a card model below that row is refused. A kind already on a row at or above Opus (debug, design) stays.
+  const declared = (t.security === true || String(t.security).toLowerCase() === 'true') && T.tiers.security; const onPath = !declared && T.tiers.security && pathIsSecurity(t.files, T);
+  const sec = declared || onPath ? 'security' : null; const secRow = sec ? T.tiers.security : null;
+  const kindRank = kind && RANK[T.tiers[kind].model] !== undefined ? RANK[T.tiers[kind].model] : -1;
+  const secWins = sec && !(onPath && kindRank >= RANK[secRow.model]) && !(card.model && RANK[card.model] >= RANK[secRow.model]);
+  if (secWins) return { model: secRow.model, effort: card.effort && card.model && RANK[card.model] >= RANK[secRow.model] ? card.effort : secRow.effort, tier: 'security', source: declared ? 'security' : 'path' };
   const tier = kind || size || T.default; const row = T.tiers[tier];
   const source = card.model ? 'card' : kind ? 'kind' : size ? 'size' : 'default';
   return { model: card.model || row.model, effort: card.effort || row.effort, tier, source };
 }
+const RANK = { haiku: 0, sonnet: 1, opus: 2, fable: 3 };
+/** A glob of models.json securityPaths as a RegExp: ** crosses folders, * does not; a bare name matches at any depth only when it starts with **. */
+const globRe = (g) => new RegExp('^' + String(g).replace(/[.+^$(){}|[\]\\]/g, '\\$&').replace(/\*\*\//g, '\u0001').replace(/\*\*/g, '\u0000').replace(/\*/g, '[^/]*').replace(/\u0001/g, '(?:.*/)?').replace(/\u0000/g, '.*') + '$');
+const pathIsSecurity = (files, T) => { const res = (T.securityPaths || []).map(globRe); return (Array.isArray(files) ? files : []).some((f) => { const p = String(f).replace(/\\/g, '/').replace(/^\.\//, ''); return res.some((r) => r.test(p)); }); };
 const cap = (s) => String(s).charAt(0).toUpperCase() + String(s).slice(1);
 /** How the plan page shows a model: "Sonnet · high". */
 const label = (m) => cap(m.model) + (m.effort ? ' · ' + m.effort : '');

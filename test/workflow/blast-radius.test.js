@@ -1,4 +1,5 @@
 'use strict';
+const TMP = require('../tmp.js');
 // T2: a plan must say what else the change can break (spec.canBreak). Why: a plan that only lists what it adds hides the damage it can do.
 const test = require('node:test'); const assert = require('node:assert');
 const os = require('os'); const cp = require('child_process');
@@ -44,7 +45,7 @@ test('Blast radius: "nothing: <reason>" is allowed alone, and the reason is requ
 });
 
 test('Blast radius: the command line refuses a plan without it and names the field; research type comes from the flow state', () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 't2plan-')); fs.mkdirSync(dir + '/.flow');
+  const dir = TMP.make('t2plan-'); fs.mkdirSync(dir + '/.flow');
   const run = () => cp.spawnSync(process.execPath, [path.join(ROOT, 'workflow/skills/flow/build-page.js'), 'plan', '--dir', dir], { encoding: 'utf8' });
   const d = plan(); delete d.spec.canBreak; fs.writeFileSync(dir + '/.flow/plan.json', JSON.stringify(d));
   let r = run(); assert.equal(r.status, 1); assert.match(r.stderr, /spec: canBreak is missing/); assert.equal(fs.existsSync(dir + '/.flow/plan.html'), false);
@@ -62,7 +63,7 @@ test('Blast radius: a research plan accepts an empty canBreak list; other types 
 
 // The flow's own state decides the type. A plan cannot pick a lighter one for itself.
 function cliPlan(stateType, planType, mutate) {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'flowtype-')); fs.mkdirSync(dir + '/.flow');
+  const dir = TMP.make('flowtype-'); fs.mkdirSync(dir + '/.flow');
   if (stateType) fs.writeFileSync(dir + '/.flow/state.json', JSON.stringify({ active: true, type: stateType }));
   const d = plan((x) => { delete x.spec.canBreak; if (planType) x.type = planType; if (mutate) mutate(x); });
   fs.writeFileSync(dir + '/.flow/plan.json', JSON.stringify(d));

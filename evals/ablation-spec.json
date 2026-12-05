@@ -1,0 +1,14 @@
+{
+  "id": "ablation-guides-per-role",
+  "title": "Does each role need every guide it loads? Full kit against the same kit with trimmed guides per role",
+  "run": "by the owner, later: this change does not run it",
+  "blind": true,
+  "runsPerSide": 3,
+  "sides": {
+    "A": { "kit": "full" },
+    "B": { "kit": "trimmed", "trim": { "builder": ["a11y", "design-workflow", "react", "states", "styling", "data-layer"], "codebase-owner": ["architecture", "claude-md"], "definition-checker": ["claude-md"] } }
+  },
+  "cases": { "two-build-tasks": "builder", "code-review-planted-bug": "codebase-owner", "plan-critic-gaps": "definition-checker", "research-unsourced-claim": "research-auditor" },
+  "measure": ["score (the case rubric, 0 to its total)", "criticalFound (planted critical findings the run found)", "cost (characters the role starts with plus tokens used)"],
+  "rule": "cut only if B scores at least A on every case (mean of the runs), side B missed no critical finding side A found, and B is cheaper overall"
+}

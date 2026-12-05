@@ -3,6 +3,8 @@
 // What loads on every turn, against contextBudget.* in agentio.config.json:
 //   node guards/context.js [dir]     a short table, biggest sources first; exit 1 over budget, naming the biggest sources and the
 //                                    one added last (by git)
+//   node guards/context.js [dir] --check   the same, named for CI: also one row per team role (role file + the guides it names + its
+//                                    spawn prompt template) against contextBudget.roleChars.<role>; over it exits 1 too
 //   node guards/context.js --rules [--write]   the table of rules (guards/rules/) and the table of layers (guards/layers.json) for guards/README.md; --write puts both there
 // Counted: the rule files Claude Code loads in every session (CLAUDE.md, CLAUDE.local.md, .claude/CLAUDE.md, AGENTS.md, the user's
 // ~/.claude/CLAUDE.md, and every file they @import), the name and description of every skill and agent (the repo's and the user's:
@@ -84,6 +86,27 @@ function hookTextNow(launch) {
   return { none: none.length, open: open.length };
 }
 const sum = (a) => a.reduce((n, x) => n + x.chars, 0);
+// What a team role starts with (decision 0020): its role file, every guide the role file names in backticks (the whole SKILL.md), and
+// its spawn prompt template (the sections of the flow skill's review.md named here). A role with no template: the role file is the brief.
+const PROMPTS = { 'codebase-owner': ['Code review', 'Security review'], 'definition-checker': ['Plan critic'], 'research-auditor': ['Research review'] };
+const firstFile = (dir, rels) => { for (const r of rels) { const t = read(path.join(dir, r)); if (t !== null) return t; } return null; };
+function sectionOf(text, heading) { const m = new RegExp('^## ' + heading + '[^\\n]*\\n[\\s\\S]*?(?=^## |(?![\\s\\S]))', 'm').exec(text || ''); return m ? m[0].length : 0; }
+/** [{ name, file, guides: [names], roleChars, guideChars, promptChars, chars }] for the kit's roles (their frontmatter names what they write or review). */
+function roleContexts(dir) {
+  const base = fs.existsSync(path.join(dir, '.claude', 'agents')) ? path.join(dir, '.claude', 'agents') : path.join(dir, 'team', 'roles'); let names = [];
+  try { names = fs.readdirSync(base).filter((f) => f.endsWith('.md')).sort(); } catch (e) { return []; }
+  const review = firstFile(dir, ['.claude/skills/flow/review.md', 'workflow/skills/flow/review.md']); const out = [];
+  for (const f of names) {
+    const text = read(path.join(base, f)); const m = meta(text); if (!m.writes && !m.reviews) continue; const name = f.replace(/\.md$/, '');
+    const body = String(text).replace(/^---[\s\S]*?\r?\n---/, ''); const guides = []; let guideChars = 0;
+    for (const g of Array.from(new Set((body.match(/`([a-z][a-z0-9-]+)`/g) || []).map((x) => x.slice(1, -1)))).sort()) {
+      const t = firstFile(dir, ['.claude/skills/' + g + '/SKILL.md', 'guides/' + g + '/SKILL.md']); if (t !== null) { guides.push(g); guideChars += t.length; }
+    }
+    const promptChars = (PROMPTS[name] || []).reduce((n, h) => n + sectionOf(review, h), 0);
+    out.push({ name, file: norm(path.join(base, f)), guides, roleChars: text.length, guideChars, promptChars, chars: text.length + guideChars + promptChars });
+  }
+  return out;
+}
 /** The whole measure of one target. */
 function measure(dir) {
   dir = norm(path.resolve(dir || process.cwd()));
@@ -100,9 +123,10 @@ function measure(dir) {
   const vnames = Array.isArray(manifest.vendor) ? manifest.vendor : [];
   const vend = desc.filter((x) => x.kind === 'skill' && x.file.startsWith(dir + '/.claude/skills/') && vnames.includes(x.file.slice((dir + '/.claude/skills/').length).split('/')[0]));
   const vendored = { names: vend.map((x) => x.file.slice((dir + '/.claude/skills/').length).split('/')[0]), chars: sum(vend) };
-  const rows = [['total', totals.total, budget.alwaysLoadedTotalChars], ['rule files', totals.rules, budget.alwaysLoadedChars], ['skills', totals.skills, budget.skillDescriptionChars], ['agents', totals.agents, budget.agentDescriptionChars], ['per turn (flow open)', totals.hookFlow, budget.perTurnChars]];
+  const roles = roleContexts(dir); const rb = budget.roleChars && typeof budget.roleChars === 'object' ? budget.roleChars : {};
+  const rows = [['total', totals.total, budget.alwaysLoadedTotalChars], ['rule files', totals.rules, budget.alwaysLoadedChars], ['skills', totals.skills, budget.skillDescriptionChars], ['agents', totals.agents, budget.agentDescriptionChars], ['per turn (flow open)', totals.hookFlow, budget.perTurnChars]].concat(roles.map((r) => ['role ' + r.name, r.chars, rb[r.name]]));
   const over = rows.filter(([, n, b]) => Number.isInteger(b) && n > b).map(([k, n, b]) => k + ' ' + n + ' > ' + b);
-  return { dir, sources, totals, budget, rows, over, vendored, packs: packs.map((p) => ({ name: p.name, chars: p.chars })), missing: rules.missing || [] };
+  return { dir, sources, totals, budget, rows, over, roles, vendored, packs: packs.map((p) => ({ name: p.name, chars: p.chars })), missing: rules.missing || [] };
 }
 /** The installed project packs (the manifest install.js --home writes): [{ name, files: [SKILL.md and agent files] }]. */
 function packsOf(dir) {
@@ -123,12 +147,13 @@ function lastAdded(m) {
 function overText(m) {
   const big = m.sources.filter((s) => s.kind !== 'hook').slice(0, 3).map((s) => s.name + ' (' + s.chars + ')');
   const last = lastAdded(m);
+  const rl = (m.roles || []).filter((r) => m.over.some((o) => o.startsWith('role ' + r.name + ' '))).map((r) => r.name + ' loads: role file ' + r.roleChars + ', guides ' + r.guideChars + ' (' + r.guides.join(', ') + '), prompt ' + r.promptChars);
   const vend = m.vendored && m.vendored.names.length ? 'Your vendored skills (the "vendor" list in agentio.config.json) account for ' + m.vendored.chars + ' characters: ' + m.vendored.names.join(', ') + '. Take a name out of the list, or raise the budget.' : null;
-  return ['Over budget: ' + m.over.join('; ') + '.', 'Biggest: ' + big.join(', '), vend, last ? 'Last added: ' + last.s.name + ' (' + last.why + ')' : null].filter(Boolean).join('\n');
+  return ['Over budget: ' + m.over.join('; ') + '.', 'Biggest: ' + big.join(', '), ...rl, vend, last ? 'Last added: ' + last.s.name + ' (' + last.why + ')' : null].filter(Boolean).join('\n');
 }
 function table(m) {
   const pad = (s, n) => String(s).padEnd(n);
-  const lines = m.rows.map(([k, n, b]) => pad(k, 22) + n + ' / ' + (Number.isInteger(b) ? b : '(no budget)') + (Number.isInteger(b) && n > b ? '  OVER' : ''));
+  const lines = m.rows.map(([k, n, b]) => pad(k, 28) + n + ' / ' + (Number.isInteger(b) ? b : '(no budget)') + (Number.isInteger(b) && n > b ? '  OVER' : ''));
   if (m.vendored && m.vendored.names.length) lines.push('', 'vendored skills (opt-in, in the skills total): ' + m.vendored.chars + ' characters in ' + m.vendored.names.length + ': ' + m.vendored.names.join(', '));
   if (m.packs && m.packs.length) lines.push('', 'project packs (not in the kit\'s budget): ' + m.packs.map((p) => p.name + ' ' + p.chars).join(', ') + ' (' + m.packs.reduce((a, p) => a + p.chars, 0) + ' characters, loaded in every session)');
   lines.push('', 'Biggest sources:'); for (const s of m.sources.slice(0, 8)) lines.push('  ' + pad(s.chars, 7) + s.name);
@@ -162,7 +187,7 @@ if (require.main === module && process.argv.includes('--rules')) {
   if (process.argv.includes('--write')) { fs.writeFileSync(README, read(README).replace(MARK, (all, a, b) => a + rulesTable() + b).replace(LMARK, (all, a, b) => a + layersTable() + b)); console.log('guards/README.md: rules and layers tables written.'); }
   else process.stdout.write(rulesTable());
 } else if (require.main === module) {
-  const m = measure(process.argv[2] || process.cwd());
+  const m = measure(process.argv.slice(2).find((a) => !a.startsWith('--')) || process.cwd());
   console.log(table(m));
   if (m.over.length) { console.error(overText(m)); process.exit(1); }
 }

@@ -1,4 +1,5 @@
 'use strict';
+const TMP = require('./tmp.js');
 // The facts scan: no private fact (an app's name, a ticket key, the owner's name, private paths, Hebrew letters) in a file that ships.
 const test = require('node:test'); const assert = require('node:assert');
 const fs = require('fs'); const os = require('os'); const path = require('path'); const cp = require('child_process');
@@ -7,7 +8,7 @@ const S = require(path.join(ROOT, 'scripts', 'facts-scan.js'));
 // Built from pieces so that this test file does not hold a private fact in one piece.
 const COMPANY = 'Kay' + 'hut', DB = 'PG' + 'lite', DOMAIN = 'rec' + 'ipe', STACK = 'Ne' + 'on';
 const APP = 'zb' + 'ite', KEY = 'KA' + 'N-123', FIRST = 'Eli' + 'ya', PATH_ = 'app/' + 'server/src', HOST = 'neon' + '.tech', HEB = '\u05e9\u05dc\u05d5\u05dd';
-const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'agentiofacts-'));
+const tmp = () => TMP.make('agentiofacts-');
 const put = (d, f, text) => { fs.mkdirSync(path.dirname(path.join(d, f)), { recursive: true }); fs.writeFileSync(path.join(d, f), text); };
 
 test('The real repo passes the scan: no private fact outside the config, the license, vendor and the allowlist', () => {

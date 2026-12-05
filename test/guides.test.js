@@ -1,4 +1,5 @@
 'use strict';
+const TMP = require('./tmp.js');
 // guides/: how-to guides tagged by task kind, values from agentio.config.json, an index that cannot go stale.
 const test = require('node:test'); const assert = require('node:assert');
 const fs = require('fs'); const path = require('path');
@@ -75,7 +76,7 @@ test('INDEX.md is in sync with the guides, and --check says so', () => {
 });
 test('INDEX.md check fails with the guide named when the index is stale or a guide is invalid', () => {
   const os = require('os'); const cp = require('child_process');
-  const d = fs.mkdtempSync(path.join(os.tmpdir(), 'agentioguides-'));
+  const d = TMP.make('agentioguides-');
   fs.mkdirSync(d + '/alpha'); fs.writeFileSync(d + '/alpha/SKILL.md', '---\nname: alpha\ndescription: Use when testing the index of a small guide set.\napplies: any task\n---\n# a\n');
   fs.writeFileSync(d + '/INDEX.md', G.indexText(G.listGuides(d)));
   assert.equal(G.checkIndex(d).ok, true);

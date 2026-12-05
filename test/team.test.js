@@ -1,4 +1,5 @@
 'use strict';
+const TMP = require('./tmp.js');
 // team/: the roles, the one model table, and the docs generated from them.
 const test = require('node:test'); const assert = require('node:assert');
 const fs = require('fs'); const os = require('os'); const path = require('path'); const cp = require('child_process');
@@ -23,7 +24,7 @@ test('Exactly six sub-agents; each names a model and an effort from the table, e
   assert.equal(b.meta.model, undefined, 'the builder has no fixed model: the spawn passes the task\'s model'); assert.equal(b.meta.effort, undefined);
   assert.match(b.body, /model table/); assert.match(read(path.join(ROOT, 'team', 'README.md')), /\| builder \| [^|]+ \| per task \(MODELS\.md\) \|/);
   // A role with only one of the two is still an error.
-  const d = fs.mkdtempSync(path.join(os.tmpdir(), 'roles-')); fs.writeFileSync(path.join(d, 'x.md'), '---\nname: x\ndescription: Spawn to do x when y happens, in its own context, for this one test case.\ntools: Read\nmodel: opus\napplies: any task\n---\nbody\n');
+  const d = TMP.make('roles-'); fs.writeFileSync(path.join(d, 'x.md'), '---\nname: x\ndescription: Spawn to do x when y happens, in its own context, for this one test case.\ntools: Read\nmodel: opus\napplies: any task\n---\nbody\n');
   assert.match(T.checkRoles(d).join('\n'), /x: needs both a model and an effort, or neither/);
 });
 test('Every agent description says when to spawn it; no agent is auto-delegated by its description alone', () => {
@@ -149,7 +150,7 @@ test('Item 9: the always-loaded total (skills + agents + the no-flow line) fits 
   const limit = ex.contextBudget.alwaysLoadedTotalChars; assert.ok(Number.isInteger(limit)); assert.match(ex._help, /alwaysLoadedTotalChars/);
   const skills = G.listGuides().map((g) => g.meta).concat(['workflow/skills/flow/SKILL.md', 'factory/SKILL.md', 'factory/weekly-check/SKILL.md', 'evals/SKILL.md'].map((f) => G.parse(read(path.join(ROOT, f))).meta)).reduce((n, m) => n + m.name.length + m.description.length, 0);
   const agents = roles.reduce((n, r) => n + r.name.length + r.description.length, 0);
-  const d = fs.mkdtempSync(path.join(os.tmpdir(), 'budget-')); const hooks = path.join(ROOT, 'workflow', 'hooks');
+  const d = TMP.make('budget-'); const hooks = path.join(ROOT, 'workflow', 'hooks');
   const env = Object.assign({}, process.env, { CLAUDE_PROJECT_DIR: d, HOME: d, USERPROFILE: d }); delete env.FLOW_HOOK;
   const turn = cp.spawnSync(process.execPath, [path.join(hooks, 'flow-turn.js')], { input: JSON.stringify({ cwd: d, hook_event_name: 'UserPromptSubmit', session_id: 's', prompt: 'hello' }), encoding: 'utf8', env }).stdout.split(hooks.replace(/\\/g, '/')).join('').split(hooks).join('');
   assert.match(turn, /No flow is open/);
@@ -157,9 +158,9 @@ test('Item 9: the always-loaded total (skills + agents + the no-flow line) fits 
   assert.ok(total <= limit, 'always-loaded total ' + total + ' > ' + limit); assert.ok(limit - total <= 300, 'the cap sits just above the measured total (' + total + ' of ' + limit + ')');
   assert.ok(total < 8462 && limit < 8600, 'six agents instead of 22: the total went down (' + total + ', cap ' + limit + ')');
   // install --check prints one line with the total against the target's budget; over it is a warning, not a failure.
-  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'budgethome-')); const ienv = Object.assign({}, process.env, { HOME: home, USERPROFILE: home }); delete ienv.FLOW_HOOK; delete ienv.CLAUDE_PROJECT_DIR;
+  const home = TMP.make('budgethome-'); const ienv = Object.assign({}, process.env, { HOME: home, USERPROFILE: home }); delete ienv.FLOW_HOOK; delete ienv.CLAUDE_PROJECT_DIR;
   const run = (...a) => cp.spawnSync(process.execPath, [path.join(ROOT, 'install.js'), ...a], { encoding: 'utf8', env: ienv });
-  const repo = fs.mkdtempSync(path.join(os.tmpdir(), 'budgetrepo-')); assert.equal(run(repo).status, 0);
+  const repo = TMP.make('budgetrepo-'); assert.equal(run(repo).status, 0);
   // Deliberate change (T8 review): install --check prints guards/context.js's total (one function, one number with evals/check.js),
   // not a count of its own; its no-flow line runs the launcher, so it can differ from flow-turn.js alone by a few characters.
   const m = JSON.parse(cp.spawnSync(process.execPath, ['-e', 'console.log(JSON.stringify(require(process.argv[1]).measure(process.argv[2]).totals))', path.join(ROOT, 'guards', 'context.js'), repo], { encoding: 'utf8', env: ienv }).stdout);
@@ -244,4 +245,30 @@ test('Nothing generic is lost: each old role\'s rules are found in their new hom
   for (const [from, text, res] of want) for (const re of res) assert.match(text, re, from + ': ' + re);
   for (const n of ['architecture', 'task-definition']) assert.ok(G.listGuides().some((x) => x.name === n), n + ' is a guide');
   for (const n of ['orchestrating', 'token-review', 'knowledge', 'kit-boundary']) assert.equal(G.listGuides().some((x) => x.name === n), false, n + ' was folded into an existing home');
+});
+
+test('T14 item 6: the model split. Builder on Sonnet unless the task is security, guard or installer; main review on Opus; re-checks on Sonnet; simple checks on Haiku', () => {
+  for (const t of [{ kind: 'feature', size: 'L' }, { size: 'XL' }, { kind: 'feature' }]) assert.equal(T.modelFor(t).model, 'sonnet', JSON.stringify(t) + ': a non-security build is not sent to Opus by its size');
+  for (const kind of ['guard', 'installer', 'security']) assert.deepEqual(T.modelFor({ kind, size: 'S' }), { model: 'opus', effort: 'high', tier: 'security', source: 'kind' }, kind);
+  assert.deepEqual(T.modelFor({ kind: 'feature', size: 'S', security: true }), { model: 'opus', effort: 'high', tier: 'security', source: 'security' }, 'a task that declares security');
+  assert.equal(T.modelFor({ kind: 'feature', security: false }).model, 'sonnet');
+  assert.equal(T.modelFor({ kind: 'feature', security: true, model: 'sonnet' }).model, 'opus', 'a card model below the security tier is refused when security applies'); assert.equal(T.modelFor({ kind: 'feature', security: 'true' }).model, 'opus', 'the string counts too'); assert.equal(T.modelFor({ kind: 'feature', security: true, model: 'fable' }).model, 'fable', 'a model above the tier is fine');
+  assert.equal(T.modelFor({ kind: 'bug' }).tier, 'debug', 'T13: a bug is still debug on Opus'); assert.equal(T.modelFor({ kind: 'bug' }).model, 'opus');
+  assert.deepEqual(T.modelFor({ kind: 'review' }), { model: 'opus', effort: 'high', tier: 'review', source: 'kind' });
+  assert.deepEqual(T.modelFor({ kind: 'recheck' }), { model: 'sonnet', effort: 'medium', tier: 'recheck', source: 'kind' });
+  assert.deepEqual(T.modelFor({ kind: 'check' }), { model: 'haiku', effort: 'low', tier: 'lookup', source: 'kind' });
+  assert.deepEqual(T.checkRoles(), [], 'every role still uses a model/effort pair of the table');
+});
+
+test('T14 review: a task touching a security path runs on the security tier whatever its kind; a card model below it is refused', () => {
+  const PATHS = ['guards/x.js', 'guards/rules/a.js', 'workflow/hooks/flow-state.js', '.claude/guards/launch.js', '.claude/hooks/a.js', 'install.js', 'scripts/install/copy.js', 'team/lib.js', 'projects/p/agentio-packs.json', 'workflow/hooks/agentio-packs-lib.js'];
+  assert.ok(Array.isArray(TABLE.securityPaths) && TABLE.securityPaths.length >= 8);
+  for (const f of PATHS) assert.deepEqual(T.modelFor({ kind: 'feature', files: [f] }), { model: 'opus', effort: 'high', tier: 'security', source: 'path' }, f);
+  assert.equal(T.modelFor({ kind: 'feature', files: ['./guards/x.js'] }).source, 'path', 'a leading ./');
+  assert.equal(T.modelFor({ kind: 'feature', files: ['src/a.js', 'guards/*.js'] }).model, 'opus', 'a glob in the list');
+  for (const f of ['src/guards-doc.js', 'docs/install.js.md', 'src/a.js', 'team/README.md']) assert.equal(T.modelFor({ kind: 'feature', files: [f] }).model, 'sonnet', f);
+  assert.equal(T.modelFor({ kind: 'feature', files: ['guards/x.js'], model: 'sonnet' }).model, 'opus', 'a card model below the tier is refused');
+  assert.equal(T.modelFor({ kind: 'feature', files: ['guards/x.js'], model: 'fable' }).model, 'fable');
+  assert.equal(T.modelFor({ kind: 'bug', files: ['guards/x.js'] }).tier, 'debug', 'a kind already on Opus stays as it is');
+  assert.equal(T.modelFor({ kind: 'feature', files: ['guards/x.js'], model: 'sonnet' }).source, 'path');
 });

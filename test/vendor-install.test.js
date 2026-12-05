@@ -1,4 +1,5 @@
 'use strict';
+const TMP = require('./tmp.js');
 // T7: what node install.js does with vendor/. Default: only the skills the flow calls, inside the flow skill's folder (the layout
 // the flow's text relies on). Everything else is opt-in through "vendor": [...] in agentio.config.json, installed as a skill in
 // .claude/skills/<name>/ because each one adds an always-loaded description. A skill of the user's with the same name is kept.
@@ -6,7 +7,7 @@ const test = require('node:test'); const assert = require('node:assert');
 const fs = require('fs'); const os = require('os'); const path = require('path'); const cp = require('child_process');
 const ROOT = path.resolve(__dirname, '..');
 const V = require(path.join(ROOT, 'scripts', 'vendor.js'));
-const tmp = (p) => fs.mkdtempSync(path.join(os.tmpdir(), p)).replace(/\\/g, '/');
+const tmp = (p) => TMP.make(p).replace(/\\/g, '/');
 function world() {
   const home = tmp('agentiohome-'), repo = tmp('agentiorepo-');
   const env = Object.assign({}, process.env, { HOME: home, USERPROFILE: home }); delete env.FLOW_HOOK; delete env.CLAUDE_PROJECT_DIR;

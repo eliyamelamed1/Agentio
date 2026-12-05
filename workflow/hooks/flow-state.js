@@ -5,6 +5,7 @@
 // In a home (flow-home.js) also: use <name> | projects, and --project <name> anywhere to pick the project.
 // decision [--none "<reason>"]: the flow's one decision record (flow-decisions.js). start ... --card <id>: a factory card (factory/lib.js).
 // timeline [--json | --history]: the flow's times (flow-timeline.js). pace --none "<reason>": no pace record for a trivial flow.
+// stats --value [--json]: the weekly value report (lens proposals; never applied).
 // stats [--json]: the project's flow stats, aggregated (flow-stats.js); works with no flow open.
 const fs = require('fs');
 const L = require('./flow-lib');
@@ -81,6 +82,7 @@ function loadTasks() {
     for (const t of tasks) {
       const p = plan.tasks.find((x) => x.id === t.id);
       if (!p) fail('task ' + t.id + ' is in tasks.json but not on the plan page.');
+      if (typeof p.estimate === 'number') t.estimate = p.estimate; // the planner's minutes, kept for the stats record (flow-stats.js)
       const n = (f) => L.norm(f).replace(/^\.\//, '');
       const shown = (p.files || []).map(n);
       const hidden = (t.files || []).concat(t.tests || []).filter((f) => !shown.includes(n(f)));
@@ -88,7 +90,7 @@ function loadTasks() {
     }
   } else if (state.phases.includes('plan')) fail('.flow/plan.json is missing.');
   state.tasks = tasks.map((t) => Object.assign({ redSeen: false, locked: false }, t));
-  state.current = state.tasks[0].id;
+  state.current = state.tasks[0].id; state.estimateTotal = plan && typeof plan.estimate === 'number' ? plan.estimate : undefined; T.add(dir, { k: 'task', id: state.current });
 }
 function walk(base, relDir, acc) {
   let entries = []; try { entries = fs.readdirSync(base + '/' + relDir, { withFileTypes: true }); } catch (e) { return acc; }
@@ -202,6 +204,7 @@ if (verb === 'stats' && rest[0] === '--rewrite') {
   if (!state || !state.statsFile || !['explain'].includes(state.phase)) fail('stats --rewrite is for the explain phase of a flow that has its record.');
   const sf = ST.write(dir, root, state); S.accept(dir, [sf]); L.writeState(dir, state); process.stdout.write(where + 'Rewrote ' + sf + ' from the timeline.\n'); process.exit(0);
 }
+if (verb === 'stats' && rest[0] === '--value') { const v = ST.verified(dir); const r = ST.valueReport(v.recs); process.stdout.write(where + (rest.includes('--json') ? JSON.stringify(r, null, 1) : ST.valueText(r)) + '\n'); process.exit(0); }
 if (verb === 'stats') { const v = ST.verified(dir); const a = Object.assign(ST.aggregate(v.recs), { notCounted: v.skipped }); process.stdout.write(where + (rest.includes('--json') ? JSON.stringify(a, null, 1) : ST.text(a) + (v.skipped.length ? '\nNot counted: ' + v.skipped.map((x) => x.file + ' (' + x.why + ')').join(', ') : '')) + '\n'); process.exit(0); }
 if (verb === 'timeline' && rest.includes('--history')) { const h = T.history(dir); process.stdout.write(where + (rest.includes('--json') ? JSON.stringify(h, null, 1) : h.map((s, i) => '#' + (i + 1) + ' ' + s.type + ' · ' + s.started + '\n' + T.table(s)).join('\n\n') || 'No earlier flows recorded.') + '\n'); process.exit(0); }
 if (!state || !state.active) fail('no flow is open. Run: start <type> "<task>"');
@@ -240,7 +243,7 @@ if (verb === 'decision') {
 }
 if (verb === 'task') {
   if (!state.tasks.some((t) => t.id === rest[0])) fail('no task "' + rest[0] + '". Tasks: ' + state.tasks.map((t) => t.id).join(', '));
-  state.current = rest[0]; done('Current task: ' + rest[0]);
+  state.current = rest[0]; T.add(dir, { k: 'task', id: rest[0] }); done('Current task: ' + rest[0]);
 }
 if (verb === 'red') {
   if (!isCode()) fail('a research task has no red test: it has no code step. Do the work, then STATE next.');
@@ -255,7 +258,7 @@ if (verb === 'red') {
   if (!cmd) fail('no test command. Set "test" in .flow/config.json');
   const r = L.run(cmd, dir, cfg.timeoutSec); T.run(dir, 'red', cmd, r.ms, r.ok);
   if (r.ok) fail('the tests pass. A new test must fail before the code is written. Output:\n' + L.tail(r.out, 15));
-  task.redSeen = true; task.locked = true; S.sealTests(dir, task);
+  task.redSeen = true; task.redAt = new Date().toISOString(); task.locked = true; S.sealTests(dir, task);
   done('Red recorded for ' + task.id + '. Its tests are now locked. Last lines:\n' + L.tail(r.out, 8));
 }
 if (verb === 'verify') {

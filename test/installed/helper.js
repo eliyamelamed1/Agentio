@@ -1,10 +1,11 @@
 'use strict';
+const TMP = require('../tmp.js');
 // The installed-kit layer: the kit as a user gets it. A real `node install.js` (home mode, or repo mode into a temp repo) with a fake
 // HOME, then every call goes to the INSTALLED launcher (<target>/.claude/guards/launch.js) and the installed flow-state.js, never to
 // the sources. A file the installer leaves out shows up here as a failing flow, not as a passing source-tree test.
 const fs = require('fs'); const os = require('os'); const path = require('path'); const cp = require('child_process');
 const ROOT = path.resolve(__dirname, '..', '..');
-const tmp = (p) => fs.mkdtempSync(path.join(os.tmpdir(), p)).replace(/\\/g, '/');
+const tmp = (p) => TMP.make(p).replace(/\\/g, '/');
 const HOME = tmp('kithome-'); process.env.HOME = HOME; process.env.USERPROFILE = HOME;
 process.env.AGENTIO_TEST = '1'; // a launcher run by a test is never a real Claude Code firing (guards/firings.js seen)
 process.env.AGENTIO_LOCK_DIR = tmp('kitlock-'); // the pre-push gate's heavy lock: one per test file

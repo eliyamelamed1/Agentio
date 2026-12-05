@@ -158,3 +158,25 @@ test('flow-first: "flow off" in a home also covers a project created after it', 
   const other = H.launch('PreToolUse', home, { tool_name: 'Write', tool_input: { file_path: nw + '/src/new3.js', content: 'x' }, session_id: 's9' }, { root: home });
   blocked(other, 'flow-first'); // another session: not covered
 });
+
+// ---- T14 item 6: the task's declared kind ----
+test('agent-model: a task declared security (kind installer/guard, or security: true) needs Opus; a plain large build needs Sonnet', () => {
+  const d = project(); H.atPlan(d);
+  const t = (id, extra) => Object.assign({ id, title: id, files: ['src/' + id + '.js'], tests: ['src/_tests/' + id + '.test.js'], redSeen: true, locked: true }, extra);
+  setState(d, { phase: 'build', approvals: { plan: true, explain: false }, tasks: [t('T1', { kind: 'installer' }), t('T2', { kind: 'feature', security: true }), t('T3', { kind: 'feature', size: 'L' }), t('T4', { kind: 'feature' })], current: 'T3' });
+  blocked(spawn(d, { subagent_type: 'builder', model: 'sonnet', prompt: 'Build T1' }), 'agent-model', /T1.*opus/);
+  allowed(spawn(d, { subagent_type: 'builder', model: 'opus', prompt: 'Build T1' }));
+  blocked(spawn(d, { subagent_type: 'builder', model: 'sonnet', prompt: 'Build T2' }), 'agent-model', /T2.*opus.*security/);
+  allowed(spawn(d, { subagent_type: 'builder', model: 'sonnet', prompt: 'Build T3' }));
+  blocked(spawn(d, { subagent_type: 'builder', model: 'opus', prompt: 'Build T4' }), 'agent-model', /T4.*sonnet/);
+  allowed(spawn(d, { subagent_type: 'builder', model: 'sonnet', prompt: 'Build the current task' }));
+});
+
+test('agent-model: a task whose files are on a security path needs Opus even when its kind is feature', () => {
+  const d = project(); H.atPlan(d);
+  const t = (id, files, extra) => Object.assign({ id, title: id, files, tests: ['src/_tests/' + id + '.test.js'], redSeen: true, locked: true }, extra);
+  setState(d, { phase: 'build', approvals: { plan: true, explain: false }, tasks: [t('T1', ['guards/x.js'], { kind: 'feature' }), t('T2', ['src/y.js'], { kind: 'feature' })], current: 'T2' });
+  blocked(spawn(d, { subagent_type: 'builder', model: 'sonnet', prompt: 'Build T1' }), 'agent-model', /T1.*opus.*path/);
+  allowed(spawn(d, { subagent_type: 'builder', model: 'opus', prompt: 'Build T1' }));
+  allowed(spawn(d, { subagent_type: 'builder', model: 'sonnet', prompt: 'Build T2' }));
+});

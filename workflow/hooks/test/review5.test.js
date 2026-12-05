@@ -1,4 +1,5 @@
 'use strict';
+const TMP = require('../../../test/tmp.js');
 // Fifth review: self-approval by running a hook by hand, guard timeouts, ref-vs-path in git, the damaged-state message, reasons.
 const test = require('node:test'); const assert = require('node:assert');
 const path = require('path'); const os = require('os'); const cp = require('child_process');
@@ -32,7 +33,7 @@ test('finding 1: running a kit hook by hand is blocked, flow open or not, in a p
   for (const c of ['node .claude/hooks/flow-state.js status', 'node .claude/hooks/flow-state.js next', 'npm test', 'node -e "console.log(1)"']) allowed(bash(d, c), c);
 });
 test('finding 1: a renamed copy or a symlink of a hook is known by its bytes or its target', () => {
-  const d = kitRepo(); const t = fs.mkdtempSync(path.join(os.tmpdir(), 'hookcopy-')).replace(/\\/g, '/');
+  const d = kitRepo(); const t = TMP.make('hookcopy-').replace(/\\/g, '/');
   fs.copyFileSync(SRC + '/flow-turn.js', t + '/notes.js'); fs.symlinkSync(SRC + '/flow-proof.js', t + '/linked.js');
   for (const c of ['node ' + t + '/notes.js', 'node ' + t + '/notes', 'node ' + t + '/linked.js', 'bun ' + t + '/notes.js'])
     blocked(bash(d, c), HOOKRUN, c);
@@ -96,7 +97,7 @@ test('finding 7: flow-cmds.js has no line over 165 characters; hook files stay u
   for (const f of fs.readdirSync(SRC).filter((x) => x.endsWith('.js'))) assert.ok(fs.readFileSync(SRC + '/' + f, 'utf8').split('\n').length < 300, f);
 });
 test('finding 3: --home repairs our matcher and timeout and says it cannot fix disableAllHooks; --check names the setting and file', () => {
-  const ROOT = path.resolve(SRC, '..', '..'); const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'chk-'));
+  const ROOT = path.resolve(SRC, '..', '..'); const dir = TMP.make('chk-');
   const run = (...a) => cp.spawnSync(process.execPath, [ROOT + '/install.js', ...a], { encoding: 'utf8', env: Object.assign({}, process.env, { HOME: dir + '/h', USERPROFILE: dir + '/h' }) });
   assert.equal(run('--home', dir).status, 0);
   const file = dir + '/.claude/settings.json'; const s = JSON.parse(fs.readFileSync(file, 'utf8'));

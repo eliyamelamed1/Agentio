@@ -1,4 +1,5 @@
 'use strict';
+const TMP = require('../../../test/tmp.js');
 // Fourth review, part 2: false blocks. The kit must stay usable day to day. Flow open in projects/a at build with T1 red,
 // cwd projects/a, unless the test says otherwise. A wrong block is checked by its reason too.
 const test = require('node:test'); const assert = require('node:assert');
@@ -33,7 +34,7 @@ test('B: a new package still goes through the task rules for package.json; sourc
   allowed(hbash(w.home, w.a, 'cp src/other.js /tmp/copy.js'), 'cp source is a read');
   // Forward slashes, as an agent must write a path in the Bash tool: on Windows that is Git Bash, which turns an unquoted
   // D:\a\_temp\cpout-X into the project file D:a_tempcpout-X (the guard rightly blocks that). The raw os.tmpdir() form was a Linux-only assumption.
-  const out = fs.mkdtempSync(require('os').tmpdir() + '/cpout-').replace(/\\/g, '/'); allowed(hbash(w.home, w.a, 'cp -t ' + out + ' src/other.js'), 'cp -t');
+  const out = TMP.make('cpout-').replace(/\\/g, '/'); allowed(hbash(w.home, w.a, 'cp -t ' + out + ' src/other.js'), 'cp -t');
   blocked(hbash(w.home, w.a, 'rm -rf src'), /folder/, 'src holds task files');
   blocked(hbash(w.home, w.a, 'npm test | tee src/other.js'), /src\/other\.js is not in task T1/, 'tee like >');
 });
