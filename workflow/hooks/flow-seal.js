@@ -124,7 +124,7 @@ function outside(dir, state, s) {
   return { list, dirty };
 }
 
-const SAME = (a, b) => (process.platform === 'win32' ? a.toLowerCase() === b.toLowerCase() : a === b);
+const SAME = (a, b) => (L.nocase() ? a.toLowerCase() === b.toLowerCase() : a === b);
 const planApproved = (state) => { const pi = state.phases.indexOf('plan'); return pi >= 0 && state.phases.indexOf(state.phase) > pi && !!(state.approvals && state.approvals.plan && state.approvedPlan); };
 /** What is broken now: a list of names (relative paths, ".flow/plan.json or tasks.json" or "seal record for ..."); the array's
  *  `kinds` says per name: changed, deleted, new or missing. Empty = every seal holds. */

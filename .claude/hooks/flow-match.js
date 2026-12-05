@@ -83,7 +83,7 @@ function braces(p) {
   }
   return out;
 }
-const NOCASE = process.platform === 'win32';
+const NOCASE = process.platform === 'win32' || process.platform === 'darwin'; // as flow-lib nocase()
 /** A task glob against a path relative to the project: * one segment, ** any depth, {a,b} either; a plain path also covers everything under it. */
 function globMatch(glob, rel) {
   const g = String(glob || '').replace(/\\/g, '/').replace(/^\.\//, '');

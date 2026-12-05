@@ -42,14 +42,18 @@ function longNames(raw, p, cwd) {
   }
   return { p: segs.join('/'), short };
 }
-// The long options of cp and ln (GNU): a prefix of one (--li, --sym) is that option; any other --x cannot be read.
+// The long options of cp, mv, install and ln (GNU): a prefix of one (--li, --sym) is that option; any other --x cannot be read.
 const LONGS = {
   cp: ['archive', 'attributes-only', 'backup', 'copy-contents', 'debug', 'dereference', 'force', 'interactive', 'link', 'no-dereference', 'no-clobber', 'preserve', 'no-preserve',
     'parents', 'recursive', 'reflink', 'remove-destination', 'sparse', 'strip-trailing-slashes', 'suffix', 'symbolic-link', 'target-directory', 'no-target-directory', 'update',
     'verbose', 'one-file-system', 'context', 'keep-directory-symlink', 'help', 'version'],
+  mv: ['backup', 'debug', 'exchange', 'force', 'interactive', 'no-clobber', 'no-copy', 'strip-trailing-slashes', 'suffix', 'target-directory', 'no-target-directory', 'update',
+    'verbose', 'context', 'help', 'version'],
+  install: ['backup', 'compare', 'debug', 'directory', 'group', 'mode', 'owner', 'preserve-timestamps', 'strip', 'strip-program', 'suffix', 'target-directory',
+    'no-target-directory', 'verbose', 'preserve-context', 'context', 'help', 'version'],
   ln: ['backup', 'directory', 'force', 'interactive', 'logical', 'no-dereference', 'physical', 'relative', 'symbolic', 'suffix', 'target-directory', 'no-target-directory', 'verbose', 'help', 'version'],
 };
-/** cp/ln words with each long option written in full: { words } or { unsure }. Other commands come back as they are. */
+/** cp/mv/install/ln words with each long option written in full: { words } or { unsure }. Other commands come back as they are. */
 function longOpts(verb, words) {
   const names = LONGS[String(verb).toLowerCase()]; if (!names) return { words };
   const out = [words[0]];
@@ -70,17 +74,22 @@ const makesLinks = (verb, args) => /^(ln|link)$/i.test(verb) || (/^cp$/i.test(ve
  *  A hard link is a second name for the same file: writing through it later (in this call or the next) writes the file, so its
  *  target counts as written now. Returns those writes and unsure items. */
 function linksOf(args, here, R, links, verb) {
-  let dirOpt = null; let noDir = false; const ps = []; let sym = false; let after = false; const cp = /^cp$/i.test(verb || '');
+  let dirOpt = null; let noDir = false; const ps = []; let sym = false; let after = false;
   for (let i = 0; i < args.length; i++) {
     const a = args[i];
     if (after || !/^-./.test(a)) { ps.push(a); continue; }
     if (a === '--') { after = true; continue; }
-    if (/^(-t|--target-directory)$/.test(a)) { dirOpt = args[++i]; continue; }
+    if (a === '--target-directory') { dirOpt = args[++i]; continue; }
     if (/^--target-directory=/.test(a)) { dirOpt = a.slice(a.indexOf('=') + 1); continue; }
-    if (/^(-S|--suffix)$/.test(a)) { i++; continue; }
-    if (/^--(symbolic|symbolic-link)$/.test(a) || /^-[a-zA-Z]*s/.test(a)) sym = true;
-    if (cp && /^--[a-z]+=/.test(a)) continue;
-    if (/^(--no-target-directory|-[a-zA-Z]*T[a-zA-Z]*)$/.test(a)) noDir = true;
+    if (a === '--suffix') { i++; continue; }
+    if (/^--(symbolic|symbolic-link)$/.test(a)) sym = true;
+    if (a === '--no-target-directory') noDir = true;
+    if (/^--/.test(a)) continue;
+    // A short cluster (-sfT, -sft dir, -tdir): t takes the rest or the next word, S (suffix) the same; the letters before them are flags.
+    for (let j = 1; j < a.length; j++) {
+      if (a[j] === 's') sym = true; if (a[j] === 'T') noDir = true;
+      if (a[j] === 't' || a[j] === 'S') { const v = j < a.length - 1 ? a.slice(j + 1) : args[++i]; if (a[j] === 't') dirOpt = v; break; }
+    }
   }
   if (here === null) return ps.length ? [{ kind: 'unsure', why: 'a link made where the folder is not known' }] : [];
   let pairs;

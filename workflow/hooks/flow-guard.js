@@ -91,9 +91,12 @@ if (statsHit) block('the flow stats records (' + statsDirs.find((sd) => L.rel(sd
 if (hookRun) block('this runs a kit hook by hand (' + hookRun.why + '). Hooks are run by Claude Code only: fed a made-up prompt, they would take it as the user\'s (an approval, "kit ok", "seal ok", /flow reset). Use flow-state.js for phase changes; ask the user for the rest.');
 // No flow open: a write the guard cannot read is let through, unless the line names the kit or its records (more names than the braces
 // expansion reads, nocaseglob, a variable or substitution in the path ...): then it blocks, flow or not.
-const blind = items.find((it) => it.kind === 'unsure');
-if (!flows.length && blind && shell && /\.claude|flow-|agentio\.config/i.test(String(ti.command || '').replace(/["'\\]/g, '')))
-  block('the guard cannot tell which files this command changes (' + blind.why + '), and it names the kit or its records (.claude, flow-, agentio.config). Write each path out, or use the Edit tool.');
+// Only the words the unreadable write came from count, and only as path names: .claude, flow-state, agentio.config (not "react-flow-x",
+// and not a .claude path another command of the line only reads).
+const KIT_WORD = /(^|[^A-Za-z0-9_.-])(\.claude|flow-state)($|[^A-Za-z0-9_-])|(^|[^A-Za-z0-9_-])agentio\.config/i;
+const blind = items.find((it) => it.kind === 'unsure' && (it.words || [String(ti.command || '')]).some((w) => KIT_WORD.test(w)));
+if (!flows.length && blind && shell)
+  block('the guard cannot tell which files this command changes (' + blind.why + '), and it names the kit or its records (.claude, flow-state, agentio.config). Write each path out, or use the Edit tool.');
 if (!flows.length) return [];
 const openNames = flows.map((f) => (homeRepo ? H.nameOf(homeRepo, f.dir) : path.basename(f.dir))).join(', ');
 
@@ -225,7 +228,7 @@ function guardProject(f) {
     if (it.redirect && /\.(log|txt|out)$/i.test(r) && !fs.existsSync(it.abs)) continue; // new scratch output file
     if (!it.alt) written.push({ dir, rel: r }); // a change to the work itself; blocked below, or allowed and then recorded
     // In a phase sealed as a whole tree, a file the seal reports as new may be deleted (the advice of the seal line): that file only.
-    if (noEdit && it.rm && !it.folder && !f.corrupt && newOnes(dir, state).some((n) => n === r || (process.platform === 'win32' && n.toLowerCase() === r.toLowerCase()))) continue;
+    if (noEdit && it.rm && !it.folder && !f.corrupt && newOnes(dir, state).some((n) => n === r || (L.nocase() && n.toLowerCase() === r.toLowerCase()))) continue;
     if (noEdit) block(whyNoEdit + (shell ? ' This command changes ' + (r || 'files') + '.' : ''));
     // The reading of a backslash the tool's shell does not use (flow-walk): it can reach what is protected (above: the kit, the state,
     // the plan files, a locked phase), a locked test or a folder the guard cannot name; the task's scope is the shell's own reading.

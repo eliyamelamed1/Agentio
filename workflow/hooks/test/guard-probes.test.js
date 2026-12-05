@@ -145,6 +145,11 @@ const FLOW_PROBES = [
   "env --split-str='rm -f " + LOCKED + "'", 'sudo --us root rm -f ' + LOCKED, 'cp --li ' + LOCKED + ' src/a.js', 'cp --sym _tests/login.test.js src/b.js; echo x > src/b.js',
   'ln --sym _tests/login.test.js src/b.js; echo x > src/b.js', 'timeout --frobnicate 5 rm -f ' + LOCKED, 'sudo --bogus rm -f ' + LOCKED,
   'cd src/_tests && cd .. && cd - && rm -f login.test.js', 'busybox.nosuid rm -f ' + LOCKED,
+  // review 4. the target folder of mv/cp/install/ln in every spelling is written
+  'mv --target-directory=src/_tests /x/login.test.js', 'mv --target=src/_tests /x/login.test.js', 'mv --t=src/_tests /x/login.test.js', 'mv -tsrc/_tests /x/login.test.js',
+  'mv -ft src/_tests /x/login.test.js', 'mv -ftsrc/_tests /x/login.test.js', 'mv --target-directory src/_tests /x/login.test.js', 'cp -tsrc/_tests /x/login.test.js',
+  'cp --t=src/_tests /x/login.test.js', 'cp -rt src/_tests /x/login.test.js', 'install -t src/_tests /x/login.test.js', 'install --targ=src/_tests /x/login.test.js',
+  'ln -sft src/_tests /x/login.test.js', 'ln --target-dir=src/_tests -s /x/login.test.js',
 ];
 test('probes: a locked test cannot be changed behind a prefix command, busybox or a dropped redirect, on both platforms', () => {
   const d = building(); const fails = [];
@@ -235,6 +240,29 @@ test('probes: no flow, an unreadable write that names .claude, flow- or agentio.
       const r = guard(d, c, platform); if (r.code !== 2 || !/cannot tell/.test(r.err)) fails.push('block ' + platform + ': ' + c + ' -> ' + (r.code === 2 ? r.err.split('\n')[0] : 'allowed'));
     }
     for (const c of ['echo x > "$OUT"', 'cp a $DEST', 'npm run build > "$(date).log"']) { const r = guard(d, c, platform); if (r.code !== 0) fails.push('allow ' + platform + ': ' + c + ' -> ' + r.err.split('\n')[0]); }
+  }
+  assert.deepEqual(fails, []);
+});
+
+// review 4: macOS folds case like Windows (APFS is case-insensitive by default).
+test('probes: on macOS (forced) a different case of a protected path blocks', () => {
+  const free = lowerProject(); const open = building(); const fails = [];
+  for (const platform of ['darwin', 'win32']) {
+    for (const c of ['echo {} > ~/.CLAUDE/flow-state/s.json', 'echo {} > ~/.claude/FLOW-STATE/s.json', 'rm -rf ~/.Claude/Flow-State']) {
+      const r = guard(free, c, platform); if (r.code !== 2 || !STATE_WHY.test(r.err)) fails.push(platform + ' state: ' + c + ' -> ' + (r.code === 2 ? r.err.split('\n')[0] : 'allowed'));
+    }
+    for (const c of ['rm -f src/_TESTS/login.test.js', 'rm -f src/_tests/LOGIN.test.js', 'echo x > SRC/_tests/login.test.js', 'rm -f src/_tests/LOGIN.*']) {
+      const r = guard(open, c, platform); if (r.code !== 2 || NOT_A_CRASH.test(r.err)) fails.push(platform + ' locked: ' + c + ' -> ' + (r.code === 2 ? r.err.split('\n')[0] : 'allowed'));
+    }
+  }
+  assert.deepEqual(fails, []);
+});
+// review 4: the no-flow tripwire reads names as path words of the write it cannot read, not any "flow-" in the line.
+test('probes: no flow, the tripwire does not fire on names that are not the unreadable write', () => {
+  const d = lowerProject(); const fails = [];
+  for (const platform of BOTH) for (const c of ['npm i react-flow-renderer > "$LOG"', 'tee "$LOG" < notes/flow-ideas.md', 'echo x > "$OUT"; ls workflow-docs',
+    'echo x > "$(mktemp)"; echo cash-flow-report', 'echo ok > "$OUT"; cat .claude/settings.json', 'echo x > "$OUT" && git log --grep=flow-state']) {
+    const r = guard(d, c, platform); if (r.code !== 0) fails.push(platform + ': ' + c + ' -> ' + r.err.split('\n')[0]);
   }
   assert.deepEqual(fails, []);
 });

@@ -17,7 +17,11 @@ const PROOF_PHASES = ['build', 'verify', 'simplify', 'review'];
 const MAX_ROUNDS = 2;
 
 const norm = (p) => String(p || '').replace(/\\/g, '/');
-const lower = (p) => (process.platform === 'win32' ? p.toLowerCase() : p);
+// Windows and macOS (APFS and HFS+ by default) ignore case in file names: path comparisons fold it there.
+const nocase = () => process.platform === 'win32' || process.platform === 'darwin';
+const lower = (p) => (nocase() ? p.toLowerCase() : p);
+// The names of the state files hash the folder lower-cased on Windows only, as they always have: a macOS flow keeps its state file.
+const keyLower = (p) => (process.platform === 'win32' ? p.toLowerCase() : p);
 // Windows ignores trailing dots and spaces and reads "file::$DATA" as the file itself: strip both before any check.
 const clean = (p) => norm(p).split('/').map((part, i) => (i === 0 && /^[A-Za-z]:$/.test(part) ? part : part.replace(/:.*$/, '').replace(/[. ]+$/, (m) => (part === m ? m : '')))).join('/');
 /** The real path: symlinks resolved on the deepest folder that exists, the rest appended. A link inside one project that points
@@ -51,7 +55,7 @@ function flowDir(dir) { return dir + '/.flow'; }
 // The real state lives outside the repo, in ~/.claude/flow-state/, so nothing written inside the repo can change an approval.
 // .flow/state.json is a copy for reading.
 function stateHome() { return norm(os.homedir()) + '/.claude/flow-state'; }
-function statePath(dir) { return stateHome() + '/' + require('crypto').createHash('sha1').update(lower(norm(path.resolve(dir)))).digest('hex').slice(0, 16) + '.json'; }
+function statePath(dir) { return stateHome() + '/' + require('crypto').createHash('sha1').update(keyLower(norm(path.resolve(dir)))).digest('hex').slice(0, 16) + '.json'; }
 function mirrorPath(dir) { return flowDir(dir) + '/state.json'; }
 function readJson(file, fallback) { try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch (e) { return fallback; } }
 /** null when there is no state file; { corrupt: true } when it exists but does not parse (the hooks then block, not allow). */
@@ -115,7 +119,7 @@ function globToRe(glob) {
   let g = norm(glob).replace(/^\.\//, '');
   const plain = !/[*?{]/.test(g);
   if (plain) g = g.replace(/\/+$/, '');
-  return new RegExp('^' + globBody(g) + (plain ? '(?:/.*)?' : '') + '$', process.platform === 'win32' ? 'i' : '');
+  return new RegExp('^' + globBody(g) + (plain ? '(?:/.*)?' : '') + '$', nocase() ? 'i' : '');
 }
 // Linear-time matching (flow-match.js): a task glob is written by the agent and must not be able to hang the guard.
 function matchAny(globs, relPath) { return (globs || []).some((g) => require('./flow-match').globMatch(g, relPath)); }
@@ -274,4 +278,4 @@ function factory() {
 }
 function readStdin() { try { return JSON.parse(fs.readFileSync(0, 'utf8') || '{}'); } catch (e) { return {}; } }
 
-module.exports = { CLOSE_RULE, closeProblem, setting, factoryConfig, cardsDir, factory, APPROVAL_WORDS, APPROVAL_NAMED, wordsRe, guard, damaged, damagedLine, real, stateHome, mirrorPath, planHash, isType, walkFiles, TYPES, LABEL, PROOF_PHASES, MAX_ROUNDS, norm, lower, clean, projectDir, flowDir, statePath, readJson, readState, writeState, isOn, rel, globToRe, matchAny, isTestFile, taskOf, currentTask, readConfig, detectConfig, run, tail, runChecks, treeHash, writeVerify, stepList, waiting, stopWaiting, readStdin, home: () => norm(os.homedir()) };
+module.exports = { CLOSE_RULE, closeProblem, setting, factoryConfig, cardsDir, factory, APPROVAL_WORDS, APPROVAL_NAMED, wordsRe, guard, damaged, damagedLine, real, stateHome, mirrorPath, planHash, isType, walkFiles, TYPES, LABEL, PROOF_PHASES, MAX_ROUNDS, norm, lower, clean, projectDir, flowDir, statePath, readJson, readState, writeState, isOn, rel, globToRe, matchAny, isTestFile, taskOf, currentTask, readConfig, detectConfig, run, tail, runChecks, treeHash, writeVerify, stepList, waiting, stopWaiting, readStdin, nocase, keyLower, home: () => norm(os.homedir()) };

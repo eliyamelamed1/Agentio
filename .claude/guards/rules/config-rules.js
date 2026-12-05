@@ -46,7 +46,7 @@ module.exports = {
     // result check (guards/rules-off.js).
     const holds = (it) => configs.some((c) => W.reaches(it, c)) || (!it.glob && fs.existsSync(it.abs + '/' + NAME));
     const deletes = (it) => it.rm || it.gitSub === 'rm';
-    const globHit = (it) => it.glob && [L.real(ctx.root) + '/' + NAME, cwd + '/' + NAME].some((c) => W.reaches(it, c)) && M.segMatch(it.glob[it.glob.length - 1], NAME, process.platform === 'win32');
+    const globHit = (it) => it.glob && [L.real(ctx.root) + '/' + NAME, cwd + '/' + NAME].some((c) => W.reaches(it, c)) && M.segMatch(it.glob[it.glob.length - 1], NAME, L.nocase());
     const hit = items.some((it) => (it.kind === 'unsure' && names) || (it.kind === 'path' && (L.lower(path.basename(it.abs || '')) === NAME
       || (it.folder && (globHit(it) || (deletes(it) && holds(it)))))));
     return hit ? { block: 'this shell command may write ' + NAME + ', and the guard cannot tell whether it switches a rule off (' + WHY + '). Change other keys with the Edit tool.' } : null;

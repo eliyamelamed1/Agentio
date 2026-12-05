@@ -189,7 +189,10 @@ function walk(command, base0, home, depth, acc, rebound, oneReading, windowsFirs
   const locals = {}; const R = resolver(home, rb, locals, out.links);
   let cwd = base0; let prev = null; const stack = []; const n0 = out.length; const cdpath = /\bCDPATH\s*=/.test(cmd) || !!process.env.CDPATH;
   for (const d of C.dotnetWrites(cmd)) out.push(...(typeof d === 'string' ? R.target(d, cwd) : [{ kind: 'unsure', why: d.unsure }]));
+  // Each unsure item keeps the words it came from (its segment, and the cd that lost the folder): flow-guard's no-flow tripwire reads them.
+  let mark = out.length; let segWords = []; let lost = []; const tag = () => { for (let k = mark; k < out.length; k++) if (out[k].kind === 'unsure' && !out[k].words) out[k].words = segWords; };
   for (const seg of parse(cmd, out.win)) {
+    tag(); mark = out.length; segWords = seg.words.concat(seg.redirs, lost);
     // Leading assignments and shell keywords (do rm x, then rm x, { rm x; }) are not the command: the next word is.
     let ws = seg.words.slice(); const assigns = [];
     while (ws.length && (/^[A-Za-z_][A-Za-z0-9_]*\+?=/.test(ws[0]) || SHELL_WORD.test(ws[0]))) { if (!SHELL_WORD.test(ws[0])) assigns.push(ws[0]); ws.shift(); }
@@ -205,14 +208,14 @@ function walk(command, base0, home, depth, acc, rebound, oneReading, windowsFirs
     if (/[$\`]/.test(ws[0])) { out.push({ kind: 'unsure', why: 'the command itself is a variable (' + ws[0] + ')' }); continue; }
     // source / . run a script in this shell: allowed like any script file (the seals catch what it changes), but the folder the rest
     // of the line runs in is no longer known.
-    if (v0 === 'source' || v0 === '.') { segRedirs(cwd); const why = scriptReach(ws[1], cwd, R); if (why) out.push({ kind: 'scriptrun', why }); prev = cwd; cwd = null; continue; }
+    if (v0 === 'source' || v0 === '.') { segRedirs(cwd); const why = scriptReach(ws[1], cwd, R); if (why) out.push({ kind: 'scriptrun', why }); prev = cwd; cwd = null; lost = seg.words; continue; }
     const to = ws.slice(1).find((a) => a === '-' || !/^-/.test(a));
     if (/^(cd|chdir|Set-Location|sl|pushd)$/i.test(v0)) {
       if (++out.cds > MAX_CDS) { out.push({ kind: 'unsure', why: 'more than ' + MAX_CDS + ' folder changes' }); return out; }
       segRedirs(cwd);
       if (/^pushd$/i.test(v0)) stack.push(cwd);
       const next = to === undefined ? R.dir('~', cwd) : to === '-' ? prev : cdpath && !/^(\.{1,2}(\/|$)|[/~]|[A-Za-z]:)/.test(to) ? null : R.dir(to, cwd);
-      prev = cwd; cwd = next; continue;
+      prev = cwd; cwd = next; if (next === null) lost = seg.words; continue;
     }
     if (/^popd$/i.test(v0)) { segRedirs(cwd); prev = cwd; cwd = stack.length ? stack.pop() : null; continue; }
     const d = dirFlags(ws); let here = cwd;
@@ -262,7 +265,7 @@ function walk(command, base0, home, depth, acc, rebound, oneReading, windowsFirs
     // A link counts for the rest of the line, after its own write (the link's name) is checked as written.
     if (P.makesLinks(d.verb, ws.slice(1))) out.push(...P.linksOf(ws.slice(1), here, R, out.links, d.verb));
   }
-  if (NOCASEGLOB.test(cmd)) for (let k = n0; k < out.length; k++) if (out[k].glob) out[k].nocase = true; // shopt -s nocaseglob
+  tag(); if (NOCASEGLOB.test(cmd)) for (let k = n0; k < out.length; k++) if (out[k].glob) out[k].nocase = true; // shopt -s nocaseglob
   return out;
 }
 /** The work tree git acts on: the nearest folder up with a .git, else the folder itself. */
@@ -283,7 +286,7 @@ function reaches(w, p) {
   if (!w.glob) return true;
   // Segment by segment: "x*" reaches x1/a but not y/a; "**" reaches anything below.
   const segs = r.split('/');
-  for (let i = 0; i < Math.min(segs.length, w.glob.length); i++) { if (w.glob[i] === '**') return true; if (!M.segMatch(w.glob[i], segs[i], process.platform === 'win32' || !!w.nocase)) return false; }
+  for (let i = 0; i < Math.min(segs.length, w.glob.length); i++) { if (w.glob[i] === '**') return true; if (!M.segMatch(w.glob[i], segs[i], L.nocase() || !!w.nocase)) return false; }
   return true;
 }
 /** The writes of one tool call: the Bash tool reads backslashes as bash does first, PowerShell as Windows paths first; the other reading

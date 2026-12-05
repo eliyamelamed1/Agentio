@@ -44,6 +44,10 @@ spellings it does not read, left to the seals and the result checks:
 - `bash -O extglob` patterns: `@(…)`, `+(…)`, `!(…)`.
 - `git -C <the state folder> init` and other git commands that write into the folder they are pointed at.
 - A hard link made by a program the guard does not know, then written in a later call.
+- `shopt -s nocaseglob` set in an earlier call: it is read only from the same command line.
+- A renamed binary (`busybox_x`, a copy of `rm` under another name): the guard reads commands by name.
+- Collating names longer than one character in a bracket expression (`[[.space.]]`, `[[.hyphen.]]`).
+- `CDPATH` set in an earlier call: the hook sees only its own environment and the line itself.
 
 ## The rules
 
