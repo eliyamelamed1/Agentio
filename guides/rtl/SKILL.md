@@ -1,6 +1,6 @@
 ---
 name: rtl
-description: Use when reviewing or changing any screen, style or copy for a right-to-left layout (Hebrew, Arabic, Persian): mirroring, mixed-direction text, numbers, icons, fonts.
+description: Use when reviewing or changing any screen, style or copy for a right-to-left language (Hebrew, Arabic, Persian): mirroring, mixed-direction text, numbers, icons, fonts.
 applies: code only
 ---
 

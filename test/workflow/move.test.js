@@ -54,7 +54,7 @@ test('no source path flow/hooks, flow/skills or flow/vendor remains in install.j
 
 test('no old source path flow/hooks, flow/skills, flow/vendor, flow/INSTALL or flow/run-tests is left in LICENSE, the root files, workflow/ or .claude/', () => {
   // Scanned: every text file at the repo root, and under workflow/ and .claude/. Skipped: vendor/ folders (third-party text, copied as is),
-  // binary files, and .claude/skills/flow/... (that is the installed layout, which did not change). docs/ is not scanned: plan history may describe the old layout.
+  // binary files, and .claude/skills/flow/... (that is the installed layout, which did not change). docs/ is not scanned: a decision record may name an old layout.
   const walk = (d) => fs.readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? (['vendor', 'node_modules', '.git'].includes(e.name) ? [] : walk(path.join(d, e.name))) : [path.join(d, e.name)]));
   const top = fs.readdirSync(ROOT, { withFileTypes: true }).filter((e) => e.isFile()).map((e) => path.join(ROOT, e.name));
   const files = top.concat(walk(path.join(ROOT, 'workflow')), walk(path.join(ROOT, '.claude')));

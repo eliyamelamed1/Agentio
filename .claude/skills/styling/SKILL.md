@@ -1,6 +1,6 @@
 ---
 name: styling
-description: Use when creating or editing styling: style module files, design tokens, class names, status and state colors, breakpoints, or bidirectional (RTL/LTR) layout.
+description: Use when creating or editing styles: style modules, design tokens, class names, state colors, breakpoints, bidirectional layout.
 applies: code only
 ---
 Values written as `{{config.…}}` in this guide come from the current project's `agentio.config.json`.

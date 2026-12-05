@@ -10,7 +10,7 @@ const APP = 'zb' + 'ite', KEY = 'KA' + 'N-123', FIRST = 'Eli' + 'ya', PATH_ = 'a
 const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'agentiofacts-'));
 const put = (d, f, text) => { fs.mkdirSync(path.dirname(path.join(d, f)), { recursive: true }); fs.writeFileSync(path.join(d, f), text); };
 
-test('The real repo passes the scan: no private fact outside the config, the plan docs, the license, vendor and the allowlist', () => {
+test('The real repo passes the scan: no private fact outside the config, the license, vendor and the allowlist', () => {
   const r = S.scanRepo(ROOT);
   assert.deepEqual(r.findings.map((f) => f.file + ':' + f.line + ' ' + f.pattern + ' ' + f.text), []);
 });
@@ -36,13 +36,13 @@ test('The scan matches every spelling of the app name and ticket key, not only o
   for (const t of ['KA' + 'N-1', 'KA' + 'N-99999', 'ka' + 'n-12']) assert.ok(S.scanText('f.md', t, []).some((f) => f.pattern === 'ticket-key'), t);
   for (const t of ['KANBAN', 'KA' + 'N-', 'ka' + 'n- ', 'a plan', 'zbit', 'recipes']) assert.deepEqual(S.scanText('f.md', t, []), [], 'not a fact: ' + t);
 });
-test('The excluded places are not scanned: the license and vendor copies; the plan docs are NOT excluded as a folder', () => {
+test('The excluded places are not scanned: the license and vendor copies; docs/ is scanned like any folder', () => {
   const d = tmp();
   for (const f of ['LICENSE', 'workflow/vendor/a/SKILL.md', '.claude/skills/flow/vendor/a/SKILL.md']) put(d, f, APP + ' ' + KEY + ' ' + HEB + '\n');
   assert.deepEqual(S.scanRepo(d).findings, []);
   put(d, 'docs/other/x.md', APP + '\n'); assert.equal(S.scanRepo(d).findings.length, 1, 'only the listed places are excluded, not docs');
-  put(d, 'docs/plan/new-file.md', APP + '\n'); assert.ok(S.scanRepo(d).findings.some((f) => f.file === 'docs/plan/new-file.md'), 'a NEW file under docs/plan is scanned');
-  assert.equal(S.EXCLUDED.some((g) => /docs\/plan/.test(g)), false);
+  put(d, 'docs/decisions/new-file.md', APP + '\n'); assert.ok(S.scanRepo(d).findings.some((f) => f.file === 'docs/decisions/new-file.md'), 'a NEW file under docs/decisions is scanned');
+  assert.equal(S.EXCLUDED.some((g) => /docs\//.test(g)), false);
 });
 test('File and folder names are scanned with the same patterns as the text', () => {
   const d = tmp(); put(d, APP + '-notes.txt', 'clean\n'); put(d, KEY + '/a.md', 'clean\n'); put(d, 'fine/ok.md', 'clean\n');
@@ -62,17 +62,16 @@ test('Allowlist entries match path + pattern + the exact line, so another line w
   assert.throws(() => S.scanRepo(d, { allow: [{ path: 'README.md', pattern: 'owner-name', reason: 'no line given' }] }), /line/);
   assert.equal(S.scanRepo(d, { allow: [{ path: 'README.md', pattern: 'owner-name', anyLine: true, reason: 'the whole file is allowed on purpose' }] }).findings.length, 0);
 });
-test('The real allowlist: README covers only the credit line and the clone URL; the four existing plan files are listed by exact path', () => {
+test('The real allowlist: README covers only the credit line and the clone URL; nothing under docs/ is allowed, and the build plan is gone', () => {
   const a = JSON.parse(fs.readFileSync(path.join(ROOT, 'scripts', 'facts-allow.json'), 'utf8')).allow;
   const readme = fs.readFileSync(path.join(ROOT, 'README.md'), 'utf8').split('\n').filter((l) => S.PATTERNS.some((p) => p.name === 'owner-name' && p.re.test(l)));
   assert.ok(readme.length >= 1);
   for (const e of a.filter((x) => x.path === 'README.md')) assert.ok(!e.anyLine && (e.line || e.lineRe), 'README entry is line-specific');
   const fake = S.scanText('README.md', 'Also ' + FIRST + ' did a thing', a); assert.equal(fake.length, 1, 'another README line with the name fails');
-  for (const f of ['docs/plan/README.md', 'docs/plan/plan.json', 'docs/plan/DECISIONS.md', 'docs/plan/plan.html']) {
-    const e = a.find((x) => x.path === f); assert.ok(e, f); assert.match(e.reason, /public plan of this kit names the private app it was extracted from/);
-  }
-  assert.equal(a.some((e) => /\*/.test(e.path) && /docs\/plan/.test(e.path)), false, 'no wildcard over docs/plan');
+  assert.deepEqual(a.filter((e) => /^docs\//.test(e.path)).map((e) => e.path), [], 'no allowlist entry under docs/');
+  assert.equal(fs.existsSync(path.join(ROOT, 'docs', 'plan')), false, 'the plan used to build the kit is not kept in the public repo');
   assert.equal(S.scanText('docs/plan/new.md', APP, a).length, 1);
+  assert.equal(S.scanText('docs/decisions/0001-x.md', APP, a).length, 1);
 });
 test('Stack and domain words: company, test-database and stack choices are banned in guides and root docs; domain words in guides only', () => {
   for (const f of ['guides/x/SKILL.md', 'README.md', 'a/b.md']) for (const w of [COMPANY, DB]) assert.ok(S.scanText(f, 'we use ' + w, []).length, f + ' ' + w);
@@ -100,6 +99,16 @@ test('An allowlist entry (path + pattern + reason) silences only that pattern in
   assert.equal(stale.unusedAllow.length, 1, 'an entry that matches nothing is reported');
   assert.throws(() => S.scanRepo(d, { allow: [{ path: 'README.md', pattern: 'owner-name', anyLine: true }] }), /reason/);
   assert.throws(() => S.scanRepo(d, { allow: [{ path: 'README.md', pattern: 'no-such-pattern', anyLine: true, reason: 'x' }] }), /no-such-pattern/);
+});
+test('No file may name the private app: no allowlist entry covers that pattern, by name or by "*"', () => {
+  const a = JSON.parse(fs.readFileSync(path.join(ROOT, 'scripts', 'facts-allow.json'), 'utf8')).allow;
+  assert.deepEqual(a.filter((e) => e.pattern === '*' || e.pattern === 'private-app-name').map((e) => e.path), []);
+});
+test('The role-scoped patterns (rule numbers, card ids, gate names, the test site) also cover the guides the roles moved into, and the decision records', () => {
+  for (const f of ['guides/x/SKILL.md', '.claude/skills/x/SKILL.md', 'docs/decisions/0007-x.md', 'team/roles/x.md']) {
+    for (const t of ['see rule 26', 'card 0001 ships', 'before Gate B', 'https://x-staging.onren' + 'der.com']) assert.ok(S.scanText(f, t, []).length, f + ': ' + t);
+  }
+  assert.deepEqual(S.scanText('guides/x/SKILL.md', 'the user approves the plan', []), []);
 });
 test('The allowlist file is small, every entry has a reason and is still needed, and no entry covers a whole folder of guides', () => {
   const file = path.join(ROOT, 'scripts', 'facts-allow.json'); const a = JSON.parse(fs.readFileSync(file, 'utf8')).allow;

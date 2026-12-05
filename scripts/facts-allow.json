@@ -48,30 +48,6 @@
       "pattern": "hebrew",
       "lineRe": "אוקי",
       "reason": "Lists the Hebrew approval words flow-turn.js accepts."
-    },
-    {
-      "path": "docs/plan/README.md",
-      "pattern": "*",
-      "anyLine": true,
-      "reason": "the public plan of this kit names the private app it was extracted from — owner decision pending"
-    },
-    {
-      "path": "docs/plan/plan.json",
-      "pattern": "*",
-      "anyLine": true,
-      "reason": "the public plan of this kit names the private app it was extracted from — owner decision pending"
-    },
-    {
-      "path": "docs/plan/DECISIONS.md",
-      "pattern": "*",
-      "anyLine": true,
-      "reason": "the public plan of this kit names the private app it was extracted from — owner decision pending"
-    },
-    {
-      "path": "docs/plan/plan.html",
-      "pattern": "*",
-      "anyLine": true,
-      "reason": "the public plan of this kit names the private app it was extracted from — owner decision pending"
     }
   ]
 }

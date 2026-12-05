@@ -71,19 +71,40 @@ test('Item 3: a repo\'s own agent named like a kit reviewer (no reviews: key) do
 });
 test('Item 3: a user\'s own agent cannot widen a kit role, and an unknown role is refused with the valid reviewer roles listed', () => {
   const d = reviewReady(null); fs.mkdirSync(d + '/.claude/agents', { recursive: true });
-  fs.writeFileSync(d + '/.claude/agents/frontend-engineer.md', '---\nname: frontend-engineer\nreviews: [code]\n---\n');
+  fs.writeFileSync(d + '/.claude/agents/builder.md', '---\nname: builder\nreviews: [code]\n---\n');
   fs.writeFileSync(d + '/.claude/agents/my-agent.md', '---\nname: my-agent\ndescription: x\n---\n'); assert.equal(cli(d, 'verify').code, 0);
-  review(d, null, sig('frontend-engineer', 'code', hashOf(d, 'code')) + PASS);
-  let r = cli(d, 'next'); assert.match(r.err, /frontend-engineer does not review the code/); assert.match(r.err, /Valid reviewer roles for the code: .*codebase-owner/);
+  review(d, null, sig('builder', 'code', hashOf(d, 'code')) + PASS);
+  let r = cli(d, 'next'); assert.match(r.err, /builder does not review the code/); assert.match(r.err, /Valid reviewer roles for the code: .*codebase-owner/);
   review(d, null, sig('my-agent', 'code', hashOf(d, 'code')) + PASS);
-  r = cli(d, 'next'); assert.match(r.err, /"my-agent" is not a team role/); assert.match(r.err, /Valid reviewer roles for the code: [a-z-, ]*cto/);
+  r = cli(d, 'next'); assert.match(r.err, /"my-agent" is not a team role/); assert.match(r.err, /Valid reviewer roles for the code: [a-z-, ]*codebase-owner/);
+});
+test('A review signed by a role the kit no longer has is refused, and the refusal lists the valid reviewers', () => {
+  const d = reviewReady(null);
+  for (const [old, cls, valid] of [['cto', 'code', 'codebase-owner'], ['kit-keeper', 'code', 'codebase-owner'], ['knowledge-lead', 'result', 'research-auditor']]) {
+    if (cls === 'result') setState(d, { type: 'research' });
+    review(d, null, sig(old, cls, hashOf(d, cls)) + PASS);
+    const r = cli(d, 'next'); assert.notEqual(r.code, 0, old);
+    assert.match(r.err, new RegExp('"' + old + '" is not a team role'), old); assert.match(r.err, new RegExp('Valid reviewer roles for the ' + cls + ': ' + valid + '\\.'), old);
+  }
+  const p = project(); at(p, 'plan'); H.seenWrite(p, '.flow/PLAN-CRITIC.md', sig('ceo', 'plan', hashOf(p, 'plan')));
+  assert.match(say(p, '/flow ok').out, /"ceo" is not a team role.*Valid reviewer roles for the plan: definition-checker\./);
 });
 
+test('A leftover agent file of ours for a role the kit dropped (still in an old manifest) cannot sign: only a user\'s own role can', () => {
+  const d = reviewReady(null); fs.mkdirSync(d + '/.claude/agents', { recursive: true });
+  fs.writeFileSync(d + '/.claude/agentio-installed.json', JSON.stringify({ guides: [], agents: ['codebase-owner', 'cto'] }));
+  fs.writeFileSync(d + '/.claude/agents/cto.md', '---\nname: cto\nreviews: [code]\n---\nold kit role\n'); assert.equal(cli(d, 'verify').code, 0);
+  review(d, null, sig('cto', 'code', hashOf(d, 'code')) + PASS);
+  const r = cli(d, 'next'); assert.notEqual(r.code, 0); assert.match(r.err, /"cto" is not a team role/); assert.match(r.err, /Valid reviewer roles for the code: codebase-owner\./);
+  fs.writeFileSync(d + '/.claude/agents/my-security.md', '---\nname: my-security\nreviews: [code]\n---\nmine\n'); assert.equal(cli(d, 'verify').code, 0);
+  review(d, null, sig('my-security', 'code', hashOf(d, 'code')) + PASS);
+  const ok = cli(d, 'next'); assert.equal(ok.code, 0, 'a role of the user\'s own that says reviews: still counts: ' + ok.err);
+});
 test('Item 7: a header inside a code fence further down is not a signature; the header must open the file', () => {
   const d = reviewReady(null); const h = sig('codebase-owner', 'code', hashOf(d, 'code'));
   review(d, null, 'RESULT: PASS\n## Fix\nExample of a header:\n```\n' + h + '```\n## Skipped\n');
   assert.match(cli(d, 'next').err, /has no signed header at its top/);
-  review(d, null, '\n\n' + h + '\n' + sig('cto', 'code', hashOf(d, 'code')) + PASS); // blank lines first, two blocks in a row: fine
+  review(d, null, '\n\n' + h + '\n' + sig('codebase-owner', 'code', hashOf(d, 'code')) + PASS); // blank lines first, two blocks in a row: fine
   const r = cli(d, 'next'); assert.equal(r.code, 0, r.err);
 });
 test('Item 7: a missing REVIEW.md names the code reviewers (not the plan critic); research names the research reviewer', () => {

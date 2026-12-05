@@ -1,6 +1,6 @@
 ---
 name: system-guide
-description: Use when a feature is delivered, changed or removed, or a limit, quota, model, cost or hosting choice changes: keep the plain-language system guide true.
+description: Use when a feature ships, changes or goes, or a limit, quota, model, cost or hosting choice changes: keep the plain-language system guide true.
 applies: code only
 ---
 

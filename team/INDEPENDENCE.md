@@ -13,7 +13,7 @@ This is the one place the rule is written. The flow skill, its review prompts, t
 |---|---|---|
 | The plan: `.flow/plan.json`, `.flow/tasks.json` | `.flow/PLAN-CRITIC.md` | the user's ok on the plan (flow-turn): no approval until it passes |
 | Code (feature, bug, refactor) or the result (research): every project file outside `.flow/` | `.flow/REVIEW.md` | `STATE next` in the review phase, PASS and FAIL alike |
-| A page (the explain page, a design) | none | the rule only: a fresh page critic, by the prompt |
+| A page (the explain page, a design) | none | the rule only: a fresh page critic (`user-advocate`), by the prompt |
 
 Every record starts with one signed header of 4 lines per reviewer, at the top of the file (a header further down, in a code
 fence or a quote, does not count):
@@ -37,7 +37,7 @@ reviewer must write it again". The record is written with `Write` or `Edit`: a s
 `NotebookEdit` to a record file is blocked by flow-guard, because its content is not known beforehand.
 
 A role's `reviews:` comes from the kit's `team/roles.json` (installed as `.claude/team/roles.json`, generated from the roles).
-A project's own agent file counts only when the installer put it there, or when it is a role of the user's own name that says
+A project's own agent file counts only when the installer put it there and the kit still has that role, or when it is a role of the user's own name that says
 `reviews:`. No role both writes and reviews a class (`node team/lib.js --check`).
 
 **Strong mode** adds identity. flow-guard records, out of the repo (`~/.claude/flow-state/<project>.authors.jsonl`), who

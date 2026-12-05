@@ -45,11 +45,11 @@ test('Weak mode: no agent ids seen, so the signature decides: missing, stale and
   const old = hashOf(d, 'code'); fs.writeFileSync(d + '/src/login.js', 'changed'); assert.equal(cli(d, 'verify').code, 0);
   H.seenWrite(d, '.flow/REVIEW.md', sig('codebase-owner', 'code', old) + PASS);
   assert.match(cli(d, 'next').err, /stale|older version/i, 'a review of an older version');
-  H.seenWrite(d, '.flow/REVIEW.md', sig('frontend-engineer', 'code', hashOf(d, 'code')) + PASS);
-  assert.match(cli(d, 'next').err, /frontend-engineer.*reviews/i, 'a role whose reviews: list does not cover code');
+  H.seenWrite(d, '.flow/REVIEW.md', sig('builder', 'code', hashOf(d, 'code')) + PASS);
+  assert.match(cli(d, 'next').err, /builder.*reviews/i, 'a role whose reviews: list does not cover code');
   H.seenWrite(d, '.flow/REVIEW.md', sig('codebase-owner', 'plan', hashOf(d, 'code')) + PASS);
   assert.notEqual(cli(d, 'next').code, 0, 'the wrong class');
-  H.seenWrite(d, '.flow/REVIEW.md', sig('codebase-owner', 'code', hashOf(d, 'code')) + sig('cto', 'code', hashOf(d, 'code')) + PASS);
+  H.seenWrite(d, '.flow/REVIEW.md', sig('codebase-owner', 'code', hashOf(d, 'code')) + sig('codebase-owner', 'code', hashOf(d, 'code')) + PASS);
   const r = cli(d, 'next'); assert.equal(r.code, 0, r.err); assert.match(r.out, /weak mode/); assert.match(r.out, /not identity/);
 });
 test('A FAIL review must be independent too; the next round starts with a clean list of review writers', () => {
@@ -100,8 +100,8 @@ test('A plan critic record of an older plan is stale: the plan changed after the
 });
 test('Weak mode for the plan: a signed critic record with a reviewer role passes; a builder role does not', () => {
   const d = project(); at(d, 'plan'); assert.equal(state(d).approvals.plan, false);
-  H.seenWrite(d, '.flow/PLAN-CRITIC.md', sig('backend-engineer', 'plan', hashOf(d, 'plan')));
-  assert.match(say(d, '/flow ok').out, /backend-engineer/);
+  H.seenWrite(d, '.flow/PLAN-CRITIC.md', sig('builder', 'plan', hashOf(d, 'plan')));
+  assert.match(say(d, '/flow ok').out, /builder/);
   H.seenWrite(d, '.flow/PLAN-CRITIC.md', sig('definition-checker', 'plan', hashOf(d, 'plan')));
   const r = say(d, '/flow ok'); assert.match(r.out, /approved the plan/); assert.match(r.out, /weak mode/);
 });
@@ -110,14 +110,14 @@ test('Guard: guards/independence.js, team/lib.js and team/models.json are protec
   const guard = fs.readFileSync(path.join(ROOT, 'workflow', 'hooks', 'flow-guard.js'), 'utf8');
   const src = eval(/const KIT_SOURCE = (\/.*\/);/.exec(guard)[1]); const inProject = eval(/const KIT_IN_PROJECT = (\/.*\/);/.exec(guard)[1]);
   for (const f of ['guards/independence.js', 'team/lib.js', 'team/models.json']) assert.ok(src.test(f), f);
-  for (const f of ['team/roles/tester.md', 'team/README.md', 'team/INDEPENDENCE.md', 'guards/README.md']) assert.equal(src.test(f), false, f);
+  for (const f of ['team/roles/builder.md', 'team/README.md', 'team/INDEPENDENCE.md', 'guards/README.md']) assert.equal(src.test(f), false, f);
   for (const f of ['.claude/hooks/independence.js', '.claude/team/lib.js', '.claude/team/models.json']) assert.ok(inProject.test(f), f);
-  assert.equal(inProject.test('.claude/agents/tester.md'), false);
+  assert.equal(inProject.test('.claude/agents/builder.md'), false);
   const h = H.homeRepo(); fs.mkdirSync(h.home + '/team/roles', { recursive: true }); fs.mkdirSync(h.home + '/guards', { recursive: true });
   for (const f of ['team/lib.js', 'team/models.json', 'guards/independence.js']) fs.writeFileSync(h.home + '/' + f, 'x');
   H.hcli(h.home, h.a, 'start', 'feature', 'x');
   for (const f of ['team/lib.js', 'team/models.json', 'guards/independence.js']) assert.equal(H.hedit(h.home, h.home, h.home + '/' + f).code, 2, f);
-  assert.equal(H.hedit(h.home, h.home, h.home + '/team/roles/tester.md').code, 0);
+  assert.equal(H.hedit(h.home, h.home, h.home + '/team/roles/builder.md').code, 0);
 });
 test('The tamper check fingerprints the independence guard and the model table', () => {
   const K = require(path.join(ROOT, 'workflow', 'hooks', 'flow-kit.js')); const keys = Object.keys(K.snapshot(ROOT));

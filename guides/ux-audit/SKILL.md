@@ -1,6 +1,6 @@
 ---
 name: ux-audit
-description: Use when auditing a UI in a real browser: a user-advocate journey, a desktop and phone pass, a pre-release check. The click-only method and a checklist of commonly missed classes.
+description: Use when auditing a UI in a real browser (user journey, desktop and phone, pre-release pass, persona walks): the click-only method and a missed-classes checklist.
 applies: code only
 ---
 
@@ -43,3 +43,11 @@ fix, impact/effort, evidence path. Keep scripts and shots in a scratch folder ou
 A signed-in run uses a throwaway user and deletes it afterwards.
 
 New classes are added as a row here, never a paragraph.
+
+## Persona walkthroughs and findings
+
+When a task needs evidence about its users: walk one flow per persona (the project's personas and scenarios), as a guest,
+with few calls to paid features; at most 3 walkers, one after another. Observe; don't redesign. Keep "a persona would"
+apart from "we saw". Each finding gets a permanent id (`<report>-<n>`), the persona, the screen, what happened, what was
+expected, severity and evidence, and goes to the research record so it can be tracked as implemented or not. At shaping,
+link the findings a task answers and say what would prove it worked.

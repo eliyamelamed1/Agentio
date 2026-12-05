@@ -1,6 +1,6 @@
 ---
 name: code-style
-description: Use when naming variables, functions or files, declaring constants, writing literal strings, or deciding whether to write a comment.
+description: Use when naming variables, functions or files, declaring constants, writing literal strings, or whether to comment.
 applies: code only
 ---
 Values written as `{{config.…}}` in this guide come from the current project's `agentio.config.json`.

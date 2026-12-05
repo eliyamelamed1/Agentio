@@ -1,6 +1,6 @@
 ---
 name: a11y
-description: Use when building or editing tables, status feedback, buttons, forms, file-upload zones, or any interactive control: accessibility and bidirectional-layout semantics.
+description: Use when building tables, status feedback, buttons, forms, upload zones or any interactive control: accessibility and bidirectional semantics.
 applies: code only
 ---
 

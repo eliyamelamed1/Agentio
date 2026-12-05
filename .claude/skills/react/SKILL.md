@@ -1,6 +1,6 @@
 ---
 name: react
-description: Use when creating or editing a React component, hook, or form: component file shape, function style, presentational components, and file uploads.
+description: Use when creating or editing a React component, hook, or form: component file shape, function style, presentational components, file uploads.
 applies: code only
 ---
 Values written as `{{config.…}}` in this guide come from the current project's `agentio.config.json`.

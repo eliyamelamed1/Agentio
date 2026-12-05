@@ -1,7 +1,7 @@
 'use strict';
 // What the installer copies: the kit's files into <target>/.claude/, the guides as skills, the roles as agents (with a manifest of
 // what is ours), the config, and the home's own markers.
-const fs = require('fs'); const path = require('path');
+const fs = require('fs'); const path = require('path'); const crypto = require('crypto');
 const { ROOT, KIT, fwd, die } = require('./util');
 const G = require(path.join(ROOT, 'guides', 'lib.js'));
 
@@ -108,8 +108,8 @@ const managedOutputs = (repo, home) => ({ guides: guideOutputs(repo, home), agen
  *  manifest, written only when it changes. The user's own skills and agents are never touched. */
 const MANIFEST = 'agentio-installed.json';
 const SETS = {
-  guides: { base: 'skills', name: (rel) => rel.split('/')[0], spot: (n) => n, probe: (n) => n + '/SKILL.md', kept: (k) => 'kept your own skill `' + k.n + '`' + (k.via ? ' (' + k.via + ' has that name)' : '') + '; our guide was not installed' },
-  agents: { base: 'agents', name: (rel) => rel.replace(/\.md$/, ''), spot: (n) => n + '.md', probe: (n) => n + '.md', kept: (k) => 'kept your own agent `' + k.n + '`' + (k.via ? ' (' + k.via + ' has that name)' : '') + '; our role was not installed' },
+  guides: { base: 'skills', what: 'guides', name: (rel) => rel.split('/')[0], spot: (n) => n, probe: (n) => n + '/SKILL.md', kept: (k) => 'kept your own skill `' + k.n + '`' + (k.via ? ' (' + k.via + ' has that name)' : '') + '; our guide was not installed' },
+  agents: { base: 'agents', what: 'roles', name: (rel) => rel.replace(/\.md$/, ''), spot: (n) => n + '.md', probe: (n) => n + '.md', kept: (k) => 'kept your own agent `' + k.n + '`' + (k.via ? ' (' + k.via + ' has that name)' : '') + '; our role was not installed' },
 };
 /** Claude Code loads a skill or an agent by the `name:` in its frontmatter, not by its file name. The user's own files under
  *  another file name that declare one of our names: { name: 'their file' }. Ours never count (their file name is ours). */
@@ -126,9 +126,17 @@ function declared(repo, set, names) {
 }
 function readManifest(repo) {
   let j = {}; try { j = JSON.parse(fs.readFileSync(path.join(repo, '.claude', MANIFEST), 'utf8')) || {}; } catch (e) { /* none yet */ }
-  return { guides: Array.isArray(j.guides) ? j.guides : [], agents: Array.isArray(j.agents) ? j.agents : [] };
+  return { guides: Array.isArray(j.guides) ? j.guides : [], agents: Array.isArray(j.agents) ? j.agents : [], hashes: j.hashes && typeof j.hashes === 'object' && !Array.isArray(j.hashes) ? j.hashes : {} };
 }
-const manifestText = (owned) => JSON.stringify({ _help: 'Guide skills and team agents installed by Agentio (node install.js). Other folders in .claude/skills/ and files in .claude/agents/ are yours and are never touched.', guides: (owned.guides || []).slice().sort(), agents: (owned.agents || []).slice().sort() }, null, 2) + '\n';
+const sha = (bytes) => crypto.createHash('sha256').update(bytes).digest('hex');
+/** What the manifest records per file we wrote, so a later upgrade can tell an edited file from an untouched one: { 'agents/x.md': sha256,
+ *  'skills/guide/file': sha256 }. Only items of ours (outputs of `owned`). */
+function hashesOf(outs, owned) {
+  const h = {};
+  for (const [set, outputs] of Object.entries(outs)) for (const [rel, data] of Object.entries(outputs)) if ((owned[set] || []).includes(SETS[set].name(rel))) h[SETS[set].base + '/' + rel] = sha(data);
+  return h;
+}
+const manifestText = (owned, hashes) => JSON.stringify({ _help: 'Guide skills and team agents installed by Agentio (node install.js), with a hash of each file as installed. Other folders in .claude/skills/ and files in .claude/agents/ are yours and are never touched; an old item of ours you edited is moved to .claude/agentio-retired/, not deleted.', guides: (owned.guides || []).slice().sort(), agents: (owned.agents || []).slice().sort(), hashes: Object.fromEntries(Object.entries(hashes || {}).sort(([a], [b]) => (a < b ? -1 : 1))) }, null, 2) + '\n';
 /** Which items may be written: ours when not there yet, in the manifest, or already holding exactly what we would write.
  *  Anything else is the user's own with the same name: kept, never changed. Returns { ours: [names], kept: [names] }. */
 function classify(repo, set, outputs) {
@@ -141,11 +149,51 @@ function classify(repo, set, outputs) {
   }
   return { ours, kept };
 }
-/** Writes what is ours of each set, then the manifest. Returns { set: [kept names] }. */
+/** Names the manifest says we installed that the kit no longer has (a role or guide removed or merged in a newer version). */
+function obsolete(repo, set, outputs) {
+  const names = new Set(Object.keys(outputs).map(SETS[set].name));
+  return readManifest(repo)[set].filter((n) => !names.has(n) && /^[a-z0-9]+(-[a-z0-9]+)*$/.test(n));
+}
+/** One line per set from which obsolete items of ours were removed. */
+const removedLines = (removed) => Object.entries(removed).filter(([, l]) => l.length).map(([set, l]) => 'Removed ' + l.length + ' of our ' + SETS[set].what + ' the kit no longer has: ' + l.join(', ') + '.');
+const RETIRED = 'agentio-retired';
+const RETIRED_WHY = { edited: 'changed since the kit installed it', unknown: 'no record of what the kit installed, so it may be edited' };
+/** Whether an obsolete item of ours is exactly what we installed: every file on disk has a recorded hash that matches. No hash for a
+ *  file (installed before hashes existed) or a file added by the user counts as possibly edited. Returns 'same', 'edited' or 'unknown'. */
+function judge(repo, set, n, hashes) {
+  const S = SETS[set]; const p = path.join(repo, '.claude', S.base, S.spot(n)); const st = fs.statSync(p);
+  const files = st.isDirectory() ? listRel(p, null, '', []).map((r) => n + '/' + r) : [S.spot(n)];
+  let unknown = false;
+  for (const rel of files) {
+    const want = hashes[S.base + '/' + rel]; if (!want) { unknown = true; continue; }
+    if (sha(fs.readFileSync(path.join(repo, '.claude', S.base, rel))) !== want) return 'edited';
+  }
+  return unknown ? 'unknown' : 'same';
+}
+/** Moves an obsolete item of ours that may carry the user's edits out of the folder Claude Code loads from, to
+ *  .claude/agentio-retired/<name>.md (a role) or /<name>/ (a guide). A name already taken there gets -2, -3 ... Returns the new path. */
+function retire(repo, set, n) {
+  const S = SETS[set]; const from = path.join(repo, '.claude', S.base, S.spot(n)); const dir = path.join(repo, '.claude', RETIRED);
+  const ext = set === 'agents' ? '.md' : ''; let to = path.join(dir, n + ext); for (let i = 2; fs.existsSync(to); i++) to = path.join(dir, n + '-' + i + ext);
+  fs.mkdirSync(dir, { recursive: true }); fs.renameSync(from, to); return to;
+}
+/** One line per retired item: what it is, where it is now, why. */
+const retiredLines = (retired) => retired.map((r) => 'Kept our old ' + SETS[r.set].what.replace(/s$/, '') + ' `' + r.n + '` (the kit no longer has it) in ' + fwd(path.join('.claude', RETIRED, path.basename(r.to))) + ': ' + RETIRED_WHY[r.why] + '. Claude Code does not load it; take what you need, then delete it.');
+/** The files kept in .claude/agentio-retired/ (top-level names), for --check's one note. */
+function retiredNames(repo) { try { return fs.readdirSync(path.join(repo, '.claude', RETIRED)).sort(); } catch (e) { return []; } }
+/** Writes what is ours of each set, then the manifest. Items of ours (in the manifest) that the kit no longer has are removed;
+ *  anything the manifest does not list is the user's and stays. An obsolete item we can show is untouched is removed; one that was edited, or that we have no hash for, moves to
+ *  .claude/agentio-retired/ instead (nothing of the user's is ever deleted). Returns { kept: { set: [kept] }, removed: { set: [names] }, retired: [{ set, n, why, to }] }. */
 function writeManaged(repo, outs) {
-  const owned = {}; const kept = {};
+  const owned = {}; const kept = {}; const removed = {}; const retired = []; const was = readManifest(repo).hashes;
   for (const [set, outputs] of Object.entries(outs)) {
-    const S = SETS[set]; const c = classify(repo, set, outputs); owned[set] = c.ours; kept[set] = c.kept;
+    const S = SETS[set]; const c = classify(repo, set, outputs); owned[set] = c.ours; kept[set] = c.kept; removed[set] = [];
+    for (const n of obsolete(repo, set, outputs)) {
+      const p = path.join(repo, '.claude', S.base, S.spot(n));
+      if (!fs.existsSync(p)) continue;
+      const j = judge(repo, set, n, was);
+      if (j === 'same') { fs.rmSync(p, { recursive: true, force: true }); removed[set].push(n); } else retired.push({ set, n, why: j, to: retire(repo, set, n) });
+    }
     // Our earlier copy of a name the user's own file now declares would load twice: it goes (it is ours, by the manifest).
     for (const k of c.kept) if (k.drop) fs.rmSync(path.join(repo, '.claude', S.base, S.spot(k.n)), { recursive: true, force: true });
     for (const [rel, data] of Object.entries(outputs)) {
@@ -154,8 +202,8 @@ function writeManaged(repo, outs) {
       if (!fs.existsSync(dst) || !fs.readFileSync(dst).equals(data)) fs.writeFileSync(dst, data);
     }
   }
-  const mf = path.join(repo, '.claude', MANIFEST); const text = manifestText(owned);
+  const mf = path.join(repo, '.claude', MANIFEST); const text = manifestText(owned, hashesOf(outs, owned));
   if (!fs.existsSync(mf) || fs.readFileSync(mf, 'utf8') !== text) fs.writeFileSync(mf, text);
-  return kept;
+  return { kept, removed, retired };
 }
-module.exports = { KIT_PARTS, kitFiles, isLessons, copyKit, readConfig, markHome, listRel, managedOutputs, MANIFEST, SETS, classify, manifestText, writeManaged };
+module.exports = { KIT_PARTS, kitFiles, isLessons, copyKit, readConfig, markHome, listRel, managedOutputs, MANIFEST, SETS, classify, obsolete, removedLines, retiredLines, retiredNames, hashesOf, RETIRED, manifestText, writeManaged };
