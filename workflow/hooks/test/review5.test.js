@@ -63,6 +63,16 @@ test('finding 4: a git ref is not a path: git checkout HEAD <task file> is allow
     allowed(bash(d, c), c);
   const r = bash(d, 'git checkout HEAD src/other.js'); blocked(r, /src\/other\.js is not in task T1/, 'out of task'); assert.doesNotMatch(r.err, /HEAD is not/);
 });
+test('finding 4 on Windows: a git ref like HEAD~1 (the shape of an 8.3 short name) is a ref, not a path, when no such file exists', () => {
+  // Run with process.platform forced to win32, where flow-paths reads NAME~1 as a short name: one that does not exist must not count as a file.
+  const d = project(); fs.mkdirSync(d + '/src'); fs.writeFileSync(d + '/src/login.js', '');
+  const pre = path.join(d, 'win.js'); fs.writeFileSync(pre, "Object.defineProperty(process, 'platform', { value: 'win32' });");
+  const code = "const W = require(process.argv[1]); console.log(JSON.stringify(W.walkFor('Bash', process.argv[2], process.argv[3], process.argv[4]).map((i) => i.raw || i.kind)))";
+  for (const [c, want] of [['git checkout HEAD~1 src/login.js', ['src/login.js']], ['git checkout main~2 src/login.js', ['src/login.js']], ['git checkout HEAD~1', ['git']], ['git checkout src/*.js', ['src/*.js']]]) {
+    const r = cp.spawnSync(process.execPath, ['--require', pre, '-e', code, path.join(SRC, 'flow-walk.js'), c, d, d], { encoding: 'utf8' });
+    assert.equal(r.status, 0, r.stderr); assert.deepEqual(JSON.parse(r.stdout), want, c);
+  }
+});
 test('finding 5: a damaged state gives one message, never "No flow is open"; the home names a damaged project too', () => {
   const d = project(); at(d, 'build'); fs.writeFileSync(L.statePath(d), '{ broken');
   const r = say(d, 'hi'); assert.match(r.out, /damaged/); assert.doesNotMatch(r.out, /No flow is open/); assert.ok(r.out.includes(L.statePath(d)));

@@ -48,9 +48,10 @@ const pathLike = (w) => /[\/\\.]/.test(w);
 function scope(home, p, payload, opts) {
   const plat = (opts && opts.platform) || process.platform; const win = plat === 'win32'; const ci = win || plat === 'darwin'; const local = plat === process.platform;
   const key = (x) => (ci || drive(x) ? x.toLowerCase() : x);
-  const inside = (dir, x) => { const a = key(dir); const b = key(x); return b === a || b.startsWith(a + '/'); };
+  // A root (C:/, /) ends with its slash already: compared without it, so C:/projects is inside C:/ (and C:/ itself is).
+  const inside = (dir, x) => { const a = key(dir).replace(/\/$/, ''); const b = key(x).replace(/\/$/, ''); return b === a || b.startsWith(a + '/'); };
   const both = (x) => (local && (win || !drive(x)) ? Array.from(new Set([x, real(x)])) : [x]); // a drive path off Windows is not on this disk
-  const homes = both(abs(home, '', win)); const projs = homes.flatMap((h) => both(h + '/projects/' + p));
+  const homes = both(abs(home, '', win)); const projs = homes.flatMap((h) => both(abs(h + '/projects/' + p, '', win)));
   const inHome = (x) => homes.some((h) => inside(h, x)); const isRoot = (x) => homes.some((h) => key(h) === key(x));
   const inProj = (x) => projs.some((q) => inside(q, x)); const holds = (x) => projs.some((q) => inside(x, q));
   const cwdRaw = payload && typeof payload.cwd === 'string' && payload.cwd ? abs(payload.cwd, '', win) : null;
@@ -70,7 +71,7 @@ function scope(home, p, payload, opts) {
     if (!paths) return cwds.some(isRoot) ? 'unsure' : 'no'; // no path at all: where the session is decides
     return 'no'; // every path read, none in or above the project
   }
-  if (cwds.some((x) => homes.some((h) => inside(h, x) && /^projects\/[^/]+/.test(key(x).slice(key(h).length + 1))))) return 'no'; // the session is in another project
+  if (cwds.some((x) => homes.some((h) => inside(h, x) && /^projects\/[^/]+/.test(key(x).slice(key(h).replace(/\/$/, '').length + 1))))) return 'no'; // the session is in another project
   try { const H = require('./flow-home'); const a = H.activeProject(homes[0], cwd); if (!a) return 'unsure'; const at = abs(a, '', win); return inProj(at) ? 'yes' : isRoot(at) ? 'unsure' : 'no'; } catch (e) { return 'unsure'; }
 }
 /** Back-compatible yes/no: whether the hook runs at all. */

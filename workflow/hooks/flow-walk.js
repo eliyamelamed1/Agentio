@@ -249,7 +249,7 @@ function walk(command, base0, home, depth, acc, rebound, oneReading, windowsFirs
       for (const t of redirs.filter((x) => !NULLS.test(x))) out.push(...R.target(t, here, true));
       if (!/^find$/i.test(v0)) continue;
     }
-    const exists = (p) => { const t = here && !UNREADABLE.test(p) ? R.target(p, here)[0] : null; return !!(t && t.abs && fs.existsSync(t.abs)); };
+    const exists = (p) => { const t = here && !UNREADABLE.test(p) ? R.target(p, here)[0] : null; return !!(t && t.abs && !(t.short && t.glob) && fs.existsSync(t.abs)); }; // an 8.3 short name that is not there (HEAD~1 reads as one on Windows) is no file; a typed glob still counts
     const targets = writes({ words: ws, redirs }, exists);
     if (targets === null) { out.push({ kind: 'unsure', why: 'an inline script (' + v0 + ') writes files' }); continue; }
     if (/^g?make$/i.test(d.verb) && d.dirs.length) targets.push('.'); // make -C runs recipes that write anywhere in that folder

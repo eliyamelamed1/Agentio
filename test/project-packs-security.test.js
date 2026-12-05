@@ -5,11 +5,13 @@
 const test = require('node:test'); const assert = require('node:assert');
 const fs = require('fs'); const os = require('os'); const path = require('path'); const cp = require('child_process');
 const ROOT = path.resolve(__dirname, '..');
+// The shell Claude Code runs a hook command with: sh here, Git Bash on Windows (it has no /bin/sh).
+const SH = process.platform === 'win32' ? 'bash' : '/bin/sh';
 const RUN = path.join(ROOT, 'workflow', 'hooks', 'agentio-packs-run.js');
 const R = require(RUN);
 const made = []; // every temp folder (installed kit copies): removed when the file is done
 const tmp = (p) => { const d = fs.mkdtempSync(path.join(os.tmpdir(), p)).replace(/\\/g, '/'); made.push(d); return d; };
-test.after(() => { for (const d of made) fs.rmSync(d, { recursive: true, force: true }); });
+test.after(() => { for (const d of made) ((d) => { try { fs.rmSync(d, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); } catch (e) { process.stderr.write('# temp folder left (' + e.code + ', still in use on Windows): ' + d + '\n'); } })(d); });
 const read = (f) => fs.readFileSync(f, 'utf8'); const json = (f) => JSON.parse(read(f));
 const put = (f, t) => { fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, t); };
 function world() {
@@ -101,7 +103,7 @@ test('L4: runner failures block a PreToolUse; merged PreToolUse handlers get onF
   assert.equal(cp.spawnSync(process.execPath, [w.dir + '/.claude/hooks/agentio-packs.js', '--user', w.dir], { encoding: 'utf8', env: w.env }).status, 0);
   const cmd = json(w.home + '/.claude/settings.json').hooks.PreToolUse[0].hooks[0].command;
   const other = tmp('agentiopks-norepo-'); // a cloud session in a repo without Agentio: the user-settings hook stays quiet
-  r = cp.spawnSync('/bin/sh', ['-c', cmd], { input: JSON.stringify(preIn), encoding: 'utf8', env: Object.assign({}, w.env, { CLAUDE_PROJECT_DIR: other }) });
+  r = cp.spawnSync(SH, ['-c', cmd], { input: JSON.stringify(preIn), encoding: 'utf8', env: Object.assign({}, w.env, { CLAUDE_PROJECT_DIR: other }) });
   assert.equal(r.status, 0, r.stderr); assert.equal(r.stdout + r.stderr, '');
 });
 
@@ -212,4 +214,14 @@ test('low b: --check fails on a link inside a copy and on a link kept after the 
 test('low c: combined interpreter flags and here-strings / heredocs are unsure', () => {
   for (const c of ['perl -pe s/a/b/ f', 'perl -ne print', 'perl -lne print f', 'ruby -ne puts', 'python -Ic x', 'node -pe 1', 'bash <<< "rm -rf src"', 'sh <<EOF', 'python3 <<EOF', 'cat <<-END > f', 'bash -xc "rm x"'])
     assert.equal(R.scope('/h', 'a', pre({ command: c }, '/h/projects/q')), 'unsure', c);
+});
+
+test('Windows: a home at a drive root (C:\\ or Git Bash /h) scopes like any other home', () => {
+  const o = { platform: 'win32' }; const bash = (c, cwd) => pre({ command: c }, cwd);
+  for (const [h, q] of [['/h', '/h/projects/q'], ['C:\\', 'C:\\projects\\q'], ['c:/', 'C:/projects/q']]) {
+    assert.equal(R.scope(h, 'a', pre({ file_path: h.replace(/[\\/]$/, '') + '/projects/a/src/x.js' }, h), o), 'yes', h);
+    assert.equal(R.scope(h, 'a', bash('rm -rf projects/', h), o), 'unsure', h);
+    assert.equal(R.scope(h, 'a', bash('node build.js', q), o), 'no', h);
+    assert.equal(R.scope(h, 'a', pre({ file_path: 'README.md' }, h), o), 'no', h);
+  }
 });

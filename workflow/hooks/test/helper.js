@@ -13,7 +13,7 @@ const TRANSCRIPT = (() => { const d = HOME + '/.claude/projects/-test'; fs.mkdir
 /** A plan page stamped with the current plan, like build-page.js writes it. */
 const page = (dir) => fs.writeFileSync(dir + '/.flow/plan.html', '<html><head><meta name="flow-plan" content="' + L.planHash(dir) + '"></head></html>');
 // The temp folders project() and homeRepo() make, removed once the test file is done (a full disk fails every other run).
-const made = []; require('node:test').after(() => { for (const d of made) fs.rmSync(d, { recursive: true, force: true }); });
+const made = []; require('node:test').after(() => { for (const d of made) ((d) => { try { fs.rmSync(d, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); } catch (e) { process.stderr.write('# temp folder left (' + e.code + ', still in use on Windows): ' + d + '\n'); } })(d); });
 function project(opts) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'flow-')).replace(/\\/g, '/'); made.push(dir);
   fs.writeFileSync(dir + '/check.js', "process.exit(require('fs').existsSync('green') ? 0 : 1)");
