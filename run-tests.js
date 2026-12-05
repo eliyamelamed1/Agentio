@@ -13,6 +13,10 @@
 //                                the merge-base with main) plus uncommitted ones (scripts/test-map.js says which and why); an
 //                                unmapped change runs the full set and says why
 // Output: one line per file as it finishes, then every failure in full, then the totals. Exit 1 when anything failed.
+// Temp dirs: every test file runs with its own TMPDIR/TEMP/TMP (a fresh dir under the real temp dir), so every mkdtemp in the test, in its
+// helpers and in the scripts it spawns lands there; the dir is removed when the file ends. A failed file keeps it only with
+// AGENTIO_KEEP_TMP=1, and the kept path is printed. (`node --test <file>` alone does not go through here and still leaves its dirs.)
+//   node run-tests.js --only <file>  one test file, no extras (used by test/run-tests.test.js)
 // Each run writes its times to os.tmpdir()/agentio-test-times.json (node scripts/test-times.js --last prints the slowest).
 const fs = require('fs'); const os = require('os'); const path = require('path'); const cp = require('child_process');
 const ROOT = __dirname;
@@ -32,6 +36,7 @@ const QUICK_OUT = [/^test\/installed\//, /^test\/evals\/(level1|gate)\.test\.js$
 // reason AND must pass the guard in test/run-tests.test.js (no spawn/git/tmpdir/HOME/hooks/installer/CRLF, in the file or in a local helper it requires).
 // What the windows set skips today is the evals Level 1 and guide-page jobs (Linux runs them); the real saving is --changed.
 const NOT_WINDOWS = {};
+const KEEP_TMP = process.env.AGENTIO_KEEP_TMP === '1';
 const TIMES = path.join(os.tmpdir(), 'agentio-test-times.json');
 const rel = (f) => path.relative(ROOT, f).replace(/\\/g, '/');
 function find(dir, acc) {
@@ -58,6 +63,7 @@ const mode = argv.includes('--quick') ? 'quick' : argv.includes('--changed') ? '
 const cpus = (os.availableParallelism ? os.availableParallelism() : os.cpus().length) || 1;
 const workers = Math.max(1, Number(opt('--workers') || process.env.AGENTIO_TEST_WORKERS) || Math.min(4, cpus));
 let files = allFiles(); let extra = [EVALS, GUIDE];
+if (opt('--only')) { files = [path.resolve(opt('--only'))]; extra = []; }
 if (mode === 'quick') { files = files.filter((f) => !QUICK_OUT.some((re) => re.test(rel(f)))); extra = [GUIDE]; }
 if (mode === 'changed') {
   const pick = require('./scripts/test-map').pick(ROOT, { base: opt('--base') });
@@ -80,11 +86,16 @@ const t0 = Date.now(); const done = []; const fmt = (ms) => (ms / 1000).toFixed(
 const num = (out, k) => { const m = new RegExp('^# ' + k + ' (\\d+)\\s*$', 'gm'); let v = 0; let x; while ((x = m.exec(out))) v = Number(x[1]); return v; };
 function runOne(job) {
   return new Promise((resolve) => {
-    const start = Date.now(); const child = cp.spawn(process.execPath, job.args, { cwd: ROOT, env }); let out = '';
+    const start = Date.now(); let out = '';
+    // Lower-case name (not mkdtemp's mixed case): a test may lower-case its temp path (guard-probes, as Windows hashes it) and must find it.
+    let tmp = null; try { tmp = path.join(os.tmpdir(), 'agentio-t-' + require('crypto').randomBytes(6).toString('hex')); fs.mkdirSync(tmp); } catch (e) { tmp = null; /* run without a private temp dir */ }
+    const jobEnv = tmp ? Object.assign({}, env, { TMPDIR: tmp, TEMP: tmp, TMP: tmp }) : env;
+    const child = cp.spawn(process.execPath, job.args, { cwd: ROOT, env: jobEnv });
     child.stdout.on('data', (d) => { out += d; }); child.stderr.on('data', (d) => { out += d; });
     child.on('close', (code) => {
       const r = { job, code, out, ms: Date.now() - start, tests: num(out, 'tests'), pass: num(out, 'pass'), fail: num(out, 'fail'), skipped: num(out, 'skipped') };
       const ok = code === 0;
+      if (tmp) { if (!ok && KEEP_TMP) console.log('  kept temp dir of ' + job.name + ': ' + tmp); else try { fs.rmSync(tmp, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }); } catch (e) { console.log('  could not remove ' + tmp + ': ' + e.message); } }
       console.log((ok ? '✓ ' : '✗ ') + job.name + '  ' + (job.args[0] === '--test' ? r.tests + ' tests' + (r.fail ? ', ' + r.fail + ' failed' : '') + (r.skipped ? ', ' + r.skipped + ' skipped' : '') + '  ' : '') + fmt(r.ms));
       done.push(r); resolve();
     });

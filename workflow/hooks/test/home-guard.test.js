@@ -139,3 +139,25 @@ test('finding 2 (same class): a command that rebinds HOME or TMPDIR cannot use i
     assert.equal(hbash(w.home, w.b, c).code, 2, c);
   process.env.TMPDIR && assert.equal(hbash(w.home, w.b, 'echo x > $TMPDIR/flow-probe.txt').code, 0, 'TMPDIR is read when set');
 });
+
+// Project packs (docs/decisions/0017): while a flow is open anywhere in the home, the pack manifest, the pack copies, settings.local.json,
+// each pack project's .claude/hooks/ and every script a merged project hook runs are locked like kit files (Write and shell alike).
+function packHome(open) {
+  const w = homeRepo(); const h = w.home;
+  const put = (f, t) => { fs.mkdirSync(path.dirname(h + '/' + f), { recursive: true }); fs.writeFileSync(h + '/' + f, t || ''); };
+  put('.claude/agentio-packs.json', JSON.stringify({ projects: { a: { skills: ['a-x'], agents: ['a-rev'], addenda: {}, hooks: 2, hookFiles: ['scripts/stop.sh', 'tools/check.js'] } }, hashes: {} }));
+  for (const f of ['.claude/skills/a-x/SKILL.md', '.claude/agents/a-rev.md', '.claude/settings.local.json', '.claude/skills/mine/SKILL.md', 'projects/a/.claude/hooks/rule.js', 'projects/a/scripts/stop.sh', 'projects/a/tools/check.js', 'projects/a/src/app.js']) put(f, 'x');
+  if (open !== false) assert.equal(hcli(h, w.b, 'start', 'bug', 'fix b').code, 0);
+  return w;
+}
+
+test('M2/M3: pack manifest, copies, settings.local.json, a pack project\'s .claude/hooks and its hook scripts are locked during a flow', () => {
+  const w = packHome(); const h = w.home;
+  for (const f of ['.claude/agentio-packs.json', '.claude/skills/a-x/SKILL.md', '.claude/skills/a-x/new.md', '.claude/agents/a-rev.md', '.claude/settings.local.json', 'projects/a/.claude/hooks/rule.js', 'projects/a/.claude/hooks/new.sh', 'projects/a/scripts/stop.sh', 'projects/a/tools/check.js'])
+    assert.equal(hedit(h, h, h + '/' + f, 'Write').code, 2, 'Write ' + f);
+  for (const [c, cwd] of [['rm -rf .claude/skills/a-x', h], ['echo {} > .claude/agentio-packs.json', h], ['rm .claude/agents/a-rev.md', h], ['rm -rf projects/a/.claude/hooks', h], ['echo x > scripts/stop.sh', w.a], ['rm -rf scripts', w.a], ['cp /dev/null tools/check.js', w.a]])
+    assert.equal(hbash(h, cwd, c).code, 2, 'Bash ' + c);
+  for (const f of ['.claude/skills/mine/SKILL.md', 'projects/a/src/app.js']) assert.equal(hedit(h, h, h + '/' + f, 'Write').code, 0, 'still editable: ' + f);
+  const free = packHome(false);
+  for (const f of ['.claude/agentio-packs.json', 'projects/a/.claude/hooks/rule.js', 'projects/a/scripts/stop.sh']) assert.equal(hedit(free.home, free.home, free.home + '/' + f, 'Write').code, 0, 'no flow: ' + f);
+});

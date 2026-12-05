@@ -68,9 +68,25 @@ function tarWrites(args) {
   const k = args.findIndex((a, i) => (i === 0 && a === lead && /f/.test(a)) || (/^-[A-Za-z]+$/.test(a) && /f/.test(a)));
   return k >= 0 && args[k + 1] && args[k + 1] !== '-' ? [args[k + 1]] : [];
 }
+/** The folders "-t dir" names for cp, mv, install and ln, in every spelling: -t d, -td, a cluster (-ft d, -ftd), --target-directory d|=d
+ *  (a shorter --t= is written in full before this, flow-paths longOpts). A letter that takes its own value first (-S suffix) ends the cluster. */
+function targetDirs(args, verb) {
+  const own = /^install$/i.test(verb) ? 'gmoS' : 'S'; const out = [];
+  for (let i = 0; i < args.length; i++) {
+    const a = args[i]; if (a === '--') break;
+    if (a === '--target-directory') { if (args[i + 1] !== undefined) out.push(args[++i]); continue; }
+    if (a.startsWith('--target-directory=')) { out.push(a.slice(19)); continue; }
+    if (!/^-[A-Za-z]/.test(a)) continue;
+    for (let j = 1; j < a.length; j++) {
+      if (a[j] === 't') { if (j < a.length - 1) out.push(a.slice(j + 1)); else if (args[i + 1] !== undefined) out.push(args[++i]); break; }
+      if (own.includes(a[j])) { if (j === a.length - 1) i++; break; }
+    }
+  }
+  return out;
+}
 /** cp, install, ln, copy, xcopy, robocopy: only the destination is written; the sources are reads. */
 function destOf(args, verb) {
-  const t = valuesOf(args, /^(-t|--target-directory)$/); if (t.length) return t;
+  const t = /^(cp|install|ln)$/i.test(verb) ? targetDirs(args, verb) : []; if (t.length) return t;
   const ps = positional(args, /^(-t|-m|--mode|-o|--owner|-g|--group|-S|--suffix)$/);
   if (/^robocopy$/i.test(verb)) return ps.slice(1, 2);
   if (ps.length >= 2) return ps.slice(-1);
@@ -162,7 +178,7 @@ function writes(seg, exists) {
   if (lv === 'perl' && args.some((a) => /^-[a-zA-Z]*i/.test(a))) return out.concat(paths.slice(-1));
   if (PS[lv]) return out.concat(psWrites(PS[lv], args));
   if (/^(chmod|chown|chgrp)$/i.test(verb)) return out.concat(permPaths(args));
-  if (ALL_ARGS.test(verb)) return out.concat(paths.length ? paths : ['.']);
+  if (ALL_ARGS.test(verb)) return out.concat(paths.length ? paths : ['.'], /^mv$/i.test(verb) ? targetDirs(args, verb) : []);
   if (/^(cp|copy|xcopy|robocopy|install|ln)$/i.test(verb)) {
     const dirs = lv === 'install' && args.some((a) => /^(-d|--directory)$/.test(a));
     return out.concat(dirs ? paths.map((p) => ({ path: p, mkdir: true })) : destOf(args, verb));

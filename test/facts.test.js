@@ -76,13 +76,17 @@ test('Allowlist entries match path + pattern + the exact line, so another line w
   assert.throws(() => S.scanRepo(d, { allow: [{ path: 'README.md', pattern: 'owner-name', reason: 'no line given' }] }), /line/);
   assert.equal(S.scanRepo(d, { allow: [{ path: 'README.md', pattern: 'owner-name', anyLine: true, reason: 'the whole file is allowed on purpose' }] }).findings.length, 0);
 });
-test('The real allowlist: README covers only the credit line and the clone URL; nothing under docs/ is allowed, and the build plan is gone', () => {
+test('The real allowlist: README covers only the credit line and the clone URL; under docs/ only the overview page\'s clone-URL line, and the build plan is gone', () => {
   const a = JSON.parse(fs.readFileSync(path.join(ROOT, 'scripts', 'facts-allow.json'), 'utf8')).allow;
   const readme = fs.readFileSync(path.join(ROOT, 'README.md'), 'utf8').split('\n').filter((l) => S.PATTERNS.some((p) => p.name === 'owner-name' && p.re.test(l)));
   assert.ok(readme.length >= 1);
   for (const e of a.filter((x) => x.path === 'README.md')) assert.ok(!e.anyLine && (e.line || e.lineRe), 'README entry is line-specific');
   const fake = S.scanText('README.md', 'Also ' + FIRST + ' did a thing', a); assert.equal(fake.length, 1, 'another README line with the name fails');
-  assert.deepEqual(a.filter((e) => /^docs\//.test(e.path)).map((e) => e.path), [], 'no allowlist entry under docs/');
+  // docs/: only the overview page's clone URL (the repo lives under the owner's account), line-specific like the README's.
+  const docs = a.filter((e) => /^docs\//.test(e.path));
+  assert.deepEqual(docs.map((e) => e.path), ['docs/overview.html'], 'the only allowlist entry under docs/ is the overview page');
+  assert.ok(docs.every((e) => !e.anyLine && e.lineRe && /git clone/.test(e.lineRe)), 'the overview entry covers the clone line only');
+  assert.equal(S.scanText('docs/overview.html', 'Also ' + FIRST + ' did a thing', a).length, 1, 'another overview line with the name fails');
   assert.equal(fs.existsSync(path.join(ROOT, 'docs', 'plan')), false, 'the plan used to build the kit is not kept in the public repo');
   assert.equal(S.scanText('docs/plan/new.md', APP, a).length, 1);
   assert.equal(S.scanText('docs/decisions/0001-x.md', APP, a).length, 1);

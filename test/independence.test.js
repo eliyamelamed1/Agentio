@@ -159,3 +159,17 @@ test('The main agent wrote the code, then ONE reviewer sub-agent wrote the revie
   const d = reviewReady(null); review(d, 'reviewer-1', sig('codebase-owner', 'code', hashOf(d, 'code')) + PASS);
   const r = cli(d, 'next'); assert.equal(r.code, 0, r.err); assert.match(r.out, /strong mode/);
 });
+
+// Project packs (decision 0017): an installed `<project>-<role>` agent that adds to a kit role signs as that kit role; author ≠ reviewer holds.
+const packAddendum = (d) => { fs.mkdirSync(d + '/.claude', { recursive: true }); fs.writeFileSync(d + '/agentio.config.json', JSON.stringify({ home: true, commands: { test: 'node check.js' } })); // the manifest counts only in a home (L3)
+  fs.writeFileSync(d + '/.claude/agentio-packs.json', JSON.stringify({ projects: { a: { skills: [], agents: ['a-codebase-owner', 'a-notes'], addenda: { 'a-codebase-owner': 'codebase-owner' }, hooks: 0 } }, hashes: {} })); assert.equal(cli(d, 'verify').code, 0); };
+test('A pack addendum of a kit role (a-codebase-owner) reviews as that role: a fresh agent passes, the code\'s author is refused, a non-addendum is no role', () => {
+  let d = reviewReady('agent-b'); packAddendum(d); review(d, 'agent-r', sig('a-codebase-owner', 'code', hashOf(d, 'code')) + PASS);
+  let r = cli(d, 'next'); assert.equal(r.code, 0, r.err); assert.equal(state(d).phase, 'retro');
+  d = reviewReady('agent-b'); packAddendum(d); review(d, 'agent-b', sig('a-codebase-owner', 'code', hashOf(d, 'code')) + PASS);
+  r = cli(d, 'next'); assert.notEqual(r.code, 0); assert.match(r.err, /who wrote it does not review it/i); assert.match(r.err, /agent-b/);
+  d = reviewReady('agent-b'); packAddendum(d); review(d, 'agent-r', sig('a-notes', 'code', hashOf(d, 'code')) + PASS);
+  r = cli(d, 'next'); assert.notEqual(r.code, 0); assert.match(r.err, /"a-notes" is not a team role/);
+  const I = require(path.join(ROOT, 'guards', 'independence.js')); fs.mkdirSync(d + '/projects/a', { recursive: true });
+  assert.deepEqual(I.roleReviews(d + '/projects/a', 'a-codebase-owner'), ['code', 'tests'], 'from a project folder: the home\'s pack manifest decides');
+});

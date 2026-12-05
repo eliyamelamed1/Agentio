@@ -145,7 +145,7 @@ test('config-rules: an agent write that switches a rule off is blocked, flow or 
   r = pre(d, 'MultiEdit', { file_path: f, edits: [{ old_string: '"no-poll": true', new_string: '"no-poll": false' }] }); assert.equal(r.code, 2); assert.match(r.err, /switches off no-poll/);
   r = pre(d, 'Edit', { file_path: f, old_string: '"no-poll": true', new_string: '' }); assert.equal(r.code, 2, 'taking a true away');
   for (const cmd of ['echo \'{"rules":{"secrets":false}}\' > agentio.config.json', 'node -e "require(\'fs\').writeFileSync(\'agentio.config.json\', \'{}\')"', 'sed -i s/x/y/ agentio.config.json'])
-    { r = bash(d, cmd); assert.equal(r.code, 2, cmd); assert.match(r.err, /^\[config-rules\] Blocked: this shell command may write agentio\.config\.json/); }
+    { r = bash(d, cmd); assert.equal(r.code, 2, cmd); assert.match(r.err, /^\[config-rules\] Blocked: this shell command may write agentio\.config\.json|^\[flow-guard\] Blocked: the guard cannot tell .* names the kit/); } // an inline script: flow-guard (no flow, names the kit) answers first
   assert.equal(pre(d, 'Edit', { file_path: f, old_string: '"English"', new_string: '"Hebrew"' }).code, 0, 'another key, no flow open');
   assert.equal(bash(d, 'cat agentio.config.json').code, 0, 'reading it');
   assert.equal(fs.readFileSync(f, 'utf8'), now);
@@ -212,7 +212,11 @@ test('rules ok: a rule the config switches off stays on until the user says "rul
   assert.match(say(d, 'rules ok').out, /^\[guards\] rules ok: no rule waits to be switched off in agentio\.config\.json\. Nothing changed\.$/m);
 });
 test('rules ok: an obfuscated shell write that switches a rule off gets past the guard, but the rule stays on', () => {
-  const writes = [['printf \'{"rules":{"secrets":false}}\' > agentio.conf""ig.json', 'agentio.config.json'], ['F=agentio.config; printf \'{"rules":{"secrets":false}}\' > $F.json', 'agentio.config.json'], ['printf \'{"rules":{"secrets":false}}\' > agentio.confi?.json', 'agentio.config.json']];
+  // Spellings the parser reads (quotes, a local variable, a glob) are blocked by config-rules itself.
+  for (const cmd of ['printf \'{"rules":{"secrets":false}}\' > agentio.conf""ig.json', 'F=agentio.config; printf \'{"rules":{"secrets":false}}\' > $F.json', 'printf \'{"rules":{"secrets":false}}\' > agentio.confi?.json', 'printf x > agentio.config\\.json'])
+    { const r = bash(project({ language: 'English' }), cmd); assert.equal(r.code, 2, cmd); assert.match(r.err, /^\[config-rules\] Blocked/, cmd); }
+  // One the guard cannot read at all (no flow open): the result check is the net.
+  const writes = [['printf \'{"rules":{"secrets":false}}\' > "$(ls | grep ntio)"', 'agentio.config.json']];
   for (const [cmd] of writes) {
     const d = project({ language: 'English' });
     assert.equal(bash(d, cmd).code, 0, 'the guard cannot tell (no flow open): ' + cmd);

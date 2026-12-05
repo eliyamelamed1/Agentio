@@ -12,8 +12,10 @@ const TRANSCRIPT = (() => { const d = HOME + '/.claude/projects/-test'; fs.mkdir
 /** A temp project whose "npm test" passes only when the file `green` exists. */
 /** A plan page stamped with the current plan, like build-page.js writes it. */
 const page = (dir) => fs.writeFileSync(dir + '/.flow/plan.html', '<html><head><meta name="flow-plan" content="' + L.planHash(dir) + '"></head></html>');
+// The temp folders project() and homeRepo() make, removed once the test file is done (a full disk fails every other run).
+const made = []; require('node:test').after(() => { for (const d of made) ((d) => { try { fs.rmSync(d, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); } catch (e) { process.stderr.write('# temp folder left (' + e.code + ', still in use on Windows): ' + d + '\n'); } })(d); });
 function project(opts) {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'flow-')).replace(/\\/g, '/');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'flow-')).replace(/\\/g, '/'); made.push(dir);
   fs.writeFileSync(dir + '/check.js', "process.exit(require('fs').existsSync('green') ? 0 : 1)");
   fs.writeFileSync(dir + '/package.json', JSON.stringify({ name: 'toy', scripts: Object.assign({ test: 'node check.js' }, (opts && opts.scripts) || {}) }));
   return dir;
@@ -62,7 +64,7 @@ function at(dir, phase, patch) {
 // ---- home repo: Claude Code opens at <home>; projects live in <home>/projects/<name>/ ----
 /** A home with the marker and two toy projects, a and b. */
 function homeRepo() {
-  const h = fs.mkdtempSync(path.join(os.tmpdir(), 'flowhomerepo-')).replace(/\\/g, '/');
+  const h = fs.mkdtempSync(path.join(os.tmpdir(), 'flowhomerepo-')).replace(/\\/g, '/'); made.push(h);
   fs.writeFileSync(h + '/agentio.config.json', JSON.stringify({ home: true, commands: { test: null } }));
   for (const n of ['a', 'b']) { const p = h + '/projects/' + n; fs.mkdirSync(p + '/src', { recursive: true }); fs.writeFileSync(p + '/check.js', "process.exit(require('fs').existsSync('green') ? 0 : 1)"); fs.writeFileSync(p + '/package.json', JSON.stringify({ name: n, scripts: { test: 'node check.js' } })); }
   return { home: h, a: h + '/projects/a', b: h + '/projects/b' };

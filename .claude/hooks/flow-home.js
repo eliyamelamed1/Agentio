@@ -54,7 +54,7 @@ const isOpen = (dir) => L.isOn(L.readState(dir));
 function openProjects(home) { return projects(home).filter(isOpen); }
 
 // The "use" pointer sits next to the flow states, outside the repo, so nothing written in the repo can move it.
-function pointerPath(home) { return L.stateHome() + '/use-' + crypto.createHash('sha1').update(L.lower(L.norm(path.resolve(home)))).digest('hex').slice(0, 16) + '.json'; }
+function pointerPath(home) { return L.stateHome() + '/use-' + crypto.createHash('sha1').update(L.keyLower(L.norm(path.resolve(home)))).digest('hex').slice(0, 16) + '.json'; }
 function readPointer(home) { const p = L.readJson(pointerPath(home), null); return p && typeof p.project === 'string' ? byName(home, p.project) : null; }
 function writePointer(home, n) { fs.mkdirSync(L.stateHome(), { recursive: true }); fs.writeFileSync(pointerPath(home), JSON.stringify({ home: L.norm(home), project: n }) + '\n'); }
 

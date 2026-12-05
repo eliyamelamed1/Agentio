@@ -13,6 +13,7 @@ const H = require('./flow-home');
 const W = require('./flow-walk');
 const M = require('./flow-match');
 const S = require('./flow-seal');
+const PK = require('./agentio-packs-lib'); // a home's project packs: their manifest, copies, hooks and hook scripts are locked like the kit
 class Blocked { constructor(text) { this.text = text; } }
 const block = (why) => { throw new Blocked('[flow-guard] Blocked: ' + why + '\nIf this block is wrong, tell the user. They can type /flow add <file> or /flow off.\n'); };
 /** Who wrote what, for "who wrote it does not review it" (guards/independence.js). */
@@ -37,7 +38,7 @@ const ti = input.tool_input || {};
 const home = L.real(L.home());
 const startDir = L.real(L.clean(path.resolve(root, L.norm(input.cwd || root))));
 // The kit inside a project (.claude/ and agentio.config.json). The agent never edits it while that project's flow is open.
-const KIT_IN_PROJECT = /^(\.claude\/hooks\/(flow-[^/]*\.js|agentio-user-hooks\.js|independence\.js)|\.claude\/guards\/.+\.js|\.claude\/factory\/.+|\.claude\/team\/(lib\.js|models\.json|roles\.json)|\.claude\/settings(\.local)?\.json|\.claude\/skills\/flow\/(build-page\.js|plan-page\.js|page-template\.html|plan-template\.html)|agentio\.config\.json|\.claude\/agentio-cloud-setup\.sh)$/;
+const KIT_IN_PROJECT = /^(\.claude\/hooks\/(flow-[^/]*\.js|agentio-(user-hooks|packs(-run|-lib)?)\.js|independence\.js)|\.claude\/guards\/.+\.js|\.claude\/factory\/.+|\.claude\/team\/(lib\.js|models\.json|roles\.json)|\.claude\/settings(\.local)?\.json|\.claude\/skills\/flow\/(build-page\.js|plan-page\.js|page-template\.html|plan-template\.html)|agentio\.config\.json|\.claude\/agentio-cloud-setup\.sh)$/;
 // The evals' scripts and baseline are locked like them: the retro gate and the scores must not be edited to pass; the cases stay editable.
 // The kit's sources in a home: install.js copies them over the live hooks, so they are as live as the hooks (the independence guard and the model table too; the role .md files stay editable). guides/lib.js is loaded by install.js; the facts scan and its allowlist decide what may ship, so they are locked too; the guides' own .md text stays editable.
 const KIT_SOURCE = /^(workflow\/.+|vendor\/.+|factory\/(.+\.js|templates\/.+)|evals\/([^/]+\.js|baseline\.json)|install\.js|scripts\/install\/.+\.js|run-tests\.js|guides\/lib\.js|scripts\/facts-(scan\.js|allow\.json)|guards\/.+\.js|team\/(lib\.js|models\.json|roles\.json))$/;
@@ -76,18 +77,27 @@ const scriptRun = items.find((it) => it.kind === 'scriptrun');
 if (scriptRun) block('this runs a script that reaches the kit (' + scriptRun.why + '). Hooks are run by Claude Code only: a script that feeds them a made-up prompt, or changes their state or settings, would pass for the user. Run flow-state.js for phase changes; ask the user for the rest.');
 // Always: Claude's own transcripts are the user's record of what was said; the agent never rewrites them.
 const projectsDir = L.real(L.norm(process.env.CLAUDE_CONFIG_DIR || home + '/.claude') + '/projects');
-const transcriptHit = items.find((it) => it.kind === 'path' && (isTranscript(projectsDir, it.abs) || (it.folder && W.reaches(it, projectsDir + '/p/s.jsonl'))));
+const transcriptHit = items.find((it) => it.kind === 'path' && (isTranscript(projectsDir, it.abs) || (it.folder && W.reaches(it, projectsDir))));
 if (transcriptHit) block('Claude\'s own transcripts (' + projectsDir + ') cannot be changed: they are the user\'s record of what was said.');
 // Always: the out-of-repo records (flow state, approval receipts, push consent, the pre-push gate's green record) are the hooks' own.
 const stateDir = L.real(L.stateHome());
-const stateHit = items.find((it) => it.kind === 'path' && (L.rel(stateDir, it.abs) !== null || (it.folder && W.reaches(it, stateDir + '/x'))));
-if (stateHit) block('the hooks\' own records (' + stateDir + ': flow state, approval receipts, push consent, green runs) are written by the hooks only.');
+// A folder write reaches it when the state folder is the folder, under it, or what its glob can match (flow-st?te, .c*/flow-state).
+const stateHit = items.find((it) => it.kind === 'path' && (L.rel(stateDir, it.abs) !== null || (it.folder && W.reaches(it, stateDir))));
+if (stateHit) block('the hooks\' own records (' + stateDir + ': flow state, approval receipts, push consent, green runs) are written by the hooks only.' + shortWhy(stateHit));
 // Always: each project's flow stats records (flow-stats.js) are the engine's, derived from the timeline; an agent never edits them.
 const statsDirs = (homeRepo ? H.projects(homeRepo).concat([homeRepo]) : [root]).map((d) => L.real(d) + '/' + require('./flow-stats').relDir(d));
 // The folder itself or a file in it; a wider write (git restore ., rm -r docs) is left to the hash check at close (flow-stats tampered).
 const statsHit = items.find((it) => it.kind === 'path' && statsDirs.some((sd) => L.rel(sd, it.abs) !== null));
 if (statsHit) block('the flow stats records (' + statsDirs.find((sd) => L.rel(sd, statsHit.abs) !== null) + ') are written by the engine from the timeline only; their numbers are never typed or edited. flow-state.js stats --rewrite rebuilds the current one.');
 if (hookRun) block('this runs a kit hook by hand (' + hookRun.why + '). Hooks are run by Claude Code only: fed a made-up prompt, they would take it as the user\'s (an approval, "kit ok", "seal ok", /flow reset). Use flow-state.js for phase changes; ask the user for the rest.');
+// No flow open: a write the guard cannot read is let through, unless the line names the kit or its records (more names than the braces
+// expansion reads, nocaseglob, a variable or substitution in the path ...): then it blocks, flow or not.
+// Only the words the unreadable write came from count, and only as path names: .claude, flow-state, agentio.config (not "react-flow-x",
+// and not a .claude path another command of the line only reads).
+const KIT_WORD = /(^|[^A-Za-z0-9_.-])(\.claude|flow-state)($|[^A-Za-z0-9_-])|(^|[^A-Za-z0-9_-])agentio\.config/i;
+const blind = items.find((it) => it.kind === 'unsure' && (it.words || [String(ti.command || '')]).some((w) => KIT_WORD.test(w)));
+if (!flows.length && blind && shell)
+  block('the guard cannot tell which files this command changes (' + blind.why + '), and it names the kit or its records (.claude, flow-state, agentio.config). Write each path out, or use the Edit tool.');
 if (!flows.length) return [];
 const openNames = flows.map((f) => (homeRepo ? H.nameOf(homeRepo, f.dir) : path.basename(f.dir))).join(', ');
 
@@ -102,24 +112,29 @@ for (const it of items) {
 }
 const realHome = homeRepo ? L.real(homeRepo) : null;
 const kitRoots = flows.map((f) => L.real(f.dir)).concat(realHome ? [realHome] : []);
+const packs = realHome ? PK.locked(realHome) : null; // decision 0017
 function isKitFile(abs) {
   const a = L.lower(abs), h = L.lower(home) + '/.claude';
   if (a.startsWith(h + '/hooks/flow-') || a.startsWith(h + '/flow-state/') || a === h + '/flow-state' || a === h + '/settings.json' || a === h + '/settings.local.json' || ['build-page.js', 'plan-page.js', 'page-template.html', 'plan-template.html'].some((f) => a === h + '/skills/flow/' + f)) return true;
   if (kitRoots.some((k) => { const r = L.rel(k, abs); return r !== null && KIT_IN_PROJECT.test(L.lower(r)); })) return true;
   const rs = realHome ? L.rel(realHome, abs) : null;
+  if (rs !== null && packs && (packs.files.some((x) => L.lower(x) === L.lower(rs)) || packs.dirs.some((d) => L.lower(rs) === L.lower(d) || L.lower(rs).startsWith(L.lower(d) + '/')))) return true;
   return rs !== null && KIT_SOURCE.test(rs) && !SKILL_TEXT.test(rs);
 }
 // One file in each kit folder: a write whose folder holds one of these (rm -rf .claude, git restore ., cp -r x ~/.claude) reaches the kit.
-const anchors = [home + '/.claude/hooks/flow-guard.js', home + '/.claude/flow-state/x', home + '/.claude/settings.json', home + '/.claude/skills/flow/build-page.js']
+const anchors = [home + '/.claude/hooks/flow-guard.js', home + '/.claude/flow-state', home + '/.claude/settings.json', home + '/.claude/skills/flow/build-page.js']
   // A project's own kit counts where it has one: a project without .claude/ is not "the kit" (that wording would mislead).
   .concat(...kitRoots.map((k) => (fs.existsSync(k + '/.claude') ? [k + '/.claude/hooks/flow-guard.js', k + '/.claude/guards/launch.js', k + '/.claude/settings.json', k + '/.claude/skills/flow/build-page.js', k + '/.claude/factory/lib.js'] : []).concat(fs.existsSync(k + '/agentio.config.json') ? [k + '/agentio.config.json'] : [])))
-  .concat(realHome ? ['workflow/hooks/flow-guard.js', 'workflow/skills/flow/build-page.js', 'vendor/x', 'install.js', 'scripts/install/copy.js', 'run-tests.js', 'guides/lib.js', 'scripts/facts-scan.js', 'guards/independence.js', 'guards/launch.js', 'team/lib.js', 'factory/lib.js'].map((f) => realHome + '/' + f) : []);
+  .concat(realHome ? ['workflow/hooks/flow-guard.js', 'workflow/skills/flow/build-page.js', 'vendor', 'install.js', 'scripts/install/copy.js', 'run-tests.js', 'guides/lib.js', 'scripts/facts-scan.js', 'guards/independence.js', 'guards/launch.js', 'team/lib.js', 'factory/lib.js'].map((f) => realHome + '/' + f) : [])
+  .concat(packs ? packs.files.concat(packs.dirs.map((d) => d + '/x')).map((x) => realHome + '/' + x) : []);
+// A glob that can match a kit folder (.claude/hoo?s/x) writes into it; a project's or the home's own root is no kit folder.
+const kitFolders = [...new Set(anchors.map((a) => L.norm(path.dirname(a))))].filter((k) => !kitRoots.some((r) => H.same(r, k)) && k !== home);
 const KIT_GIT = (sub) => 'git ' + sub + ' runs on the home repo, and this would change the kit while a flow is open (' + openNames + ') — finish or `/flow off` first. git push, fetch, status, add and commit are fine.';
 for (const it of items) {
   // git in the home moves the home's tracked files, the kit among them. In a project the tamper check (flow-kit.js) is the net.
   if (it.kind === 'git' && realHome && H.same(it.abs, realHome) && anchors.some((a) => fs.existsSync(a))) block(KIT_GIT(it.sub));
-  if (it.kind === 'path' && (isKitFile(it.abs) || (it.folder && anchors.some((a) => W.reaches(it, a)))))
-    block(it.gitSub && realHome && L.rel(realHome, it.abs) !== null ? KIT_GIT(it.gitSub) : 'the flow hooks, their state, Claude settings and the kit cannot be changed while a flow is open (' + openNames + ').');
+  if (it.kind === 'path' && (isKitFile(it.abs) || (it.folder && anchors.some((a) => W.reaches(it, a))) || (it.glob && kitFolders.some((k) => W.reaches(it, k)))))
+    block(it.gitSub && realHome && L.rel(realHome, it.abs) !== null ? KIT_GIT(it.gitSub) : 'the flow hooks, their state, Claude settings and the kit cannot be changed while a flow is open (' + openNames + ').' + shortWhy(it));
 }
 
 // ---- pass 2: each open project's own rules ----
@@ -217,7 +232,7 @@ function guardProject(f) {
     if (it.redirect && /\.(log|txt|out)$/i.test(r) && !fs.existsSync(it.abs)) continue; // new scratch output file
     if (!it.alt) written.push({ dir, rel: r }); // a change to the work itself; blocked below, or allowed and then recorded
     // In a phase sealed as a whole tree, a file the seal reports as new may be deleted (the advice of the seal line): that file only.
-    if (noEdit && it.rm && !it.folder && !f.corrupt && newOnes(dir, state).some((n) => n === r || (process.platform === 'win32' && n.toLowerCase() === r.toLowerCase()))) continue;
+    if (noEdit && it.rm && !it.folder && !f.corrupt && newOnes(dir, state).some((n) => n === r || (L.nocase() && n.toLowerCase() === r.toLowerCase()))) continue;
     if (noEdit) block(whyNoEdit + (shell ? ' This command changes ' + (r || 'files') + '.' : ''));
     // The reading of a backslash the tool's shell does not use (flow-walk): it can reach what is protected (above: the kit, the state,
     // the plan files, a locked phase), a locked test or a folder the guard cannot name; the task's scope is the shell's own reading.
@@ -234,6 +249,8 @@ return written;
 }
 /** A write that lands on a transcript: a .jsonl under projects/, a sub-agent's transcript, or a whole project folder of them. Claude's
  *  own memory files beside them (projects/<p>/memory/) stay writable. */
+/** Why a Windows short name blocked: it may stand for the protected folder (walk reads one it cannot find as every name it fits). */
+function shortWhy(it) { return it && it.short ? ' (' + it.short + ' is a Windows short name: it may stand for that folder, so it counts as one. Write the long name.)' : ''; }
 function isTranscript(projectsDir, abs) {
   const r = L.rel(projectsDir, abs); if (r === null) return false;
   return r === '' || !r.includes('/') || /\.jsonl$/i.test(r) || r.split('/').includes('subagents');
