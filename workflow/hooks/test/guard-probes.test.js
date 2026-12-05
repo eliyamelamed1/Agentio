@@ -21,10 +21,13 @@ function guard(dir, command, platform, tool) {
   const r = cp.spawnSync(process.execPath, ['-e', code], { input: JSON.stringify({ cwd: dir, hook_event_name: 'PreToolUse', tool_name: tool || 'Bash', tool_input: { command } }), encoding: 'utf8', env });
   return { code: r.status, err: r.stderr };
 }
+const made = []; // the project folders this file makes, removed at the end (a full disk fails other runs)
+test.after(() => { for (const d of made) fs.rmSync(d, { recursive: true, force: true }); });
 /** A project folder in lower case: the state file's name hashes the folder lower-cased on Windows, so a forced win32 run finds the flow. */
 function lowerProject() {
   const t = fs.mkdtempSync(path.join(os.tmpdir(), 'flowprobe-')).replace(/\\/g, '/'); const d = t.toLowerCase() + '-p';
   fs.mkdirSync(d); fs.rmSync(t, { recursive: true, force: true });
+  made.push(d);
   fs.writeFileSync(d + '/check.js', "process.exit(require('fs').existsSync('green') ? 0 : 1)");
   fs.writeFileSync(d + '/package.json', JSON.stringify({ name: 'toy', scripts: { test: 'node check.js' } }));
   fs.mkdirSync(d + '/src/_tests', { recursive: true });
