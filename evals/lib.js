@@ -290,4 +290,6 @@ function openFlow(kitRoot) {
   } catch (e) { return null; }
 }
 
-module.exports = { EVALS, KIT, CLASSES, LENS, ID, MIN_WORDS, norm, read, sha1, tmp, frontmatter, rubric, caseRoots, loadCases, roles, sections, bundle, noCode, idsIn, idItems, coverage, checklistFiles, uncoveredIds, idAudit, git, shaOf, exportTree, sourceFiles, installedFromSources, treeKey, cost, RANK, scores, compare, openFlow };
+/** What `node evals/check.js --compare` reads (it is built on this file; scripts/guide.js shows it as the form check of these paths). */
+const CHECKED = { cmd: 'node evals/check.js --compare', reads: ['evals/cases', 'evals/baseline.json', 'guides'] };
+module.exports = { CHECKED, EVALS, KIT, CLASSES, LENS, ID, MIN_WORDS, norm, read, sha1, tmp, frontmatter, rubric, caseRoots, loadCases, roles, sections, bundle, noCode, idsIn, idItems, coverage, checklistFiles, uncoveredIds, idAudit, git, shaOf, exportTree, sourceFiles, installedFromSources, treeKey, cost, RANK, scores, compare, openFlow };

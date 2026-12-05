@@ -5,7 +5,9 @@
 const path = require('path');
 const C = require('../cmd'); const G = require('../prepush');
 module.exports = {
-  id: 'prepush', event: 'PreToolUse', applies: 'any task', defaultOn: true, heavy: true,
+  id: 'prepush',
+  covers: ['guides/git'],
+  event: 'PreToolUse', applies: 'any task', defaultOn: true, heavy: true,
   what: 'A git push while a check (commands.test, typecheck, lint) of the pushed project is red',
   run(input, ctx) {
     if (input.tool_name !== 'Bash' && input.tool_name !== 'PowerShell') return null;

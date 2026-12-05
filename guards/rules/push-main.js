@@ -33,7 +33,9 @@ function mainOf(ctx, dir) {
   return (own && !ctx.H.same(own, ctx.home) && read(own)) || read(ctx.root) || 'main';
 }
 module.exports = {
-  id: 'push-main', event: ['PreToolUse', 'UserPromptSubmit'], applies: 'any task', defaultOn: true,
+  id: 'push-main',
+  covers: ['guides/git'],
+  event: ['PreToolUse', 'UserPromptSubmit'], applies: 'any task', defaultOn: true,
   what: 'A push to branches.main that the user did not ask for ("push ok" allows one, for one project, for 10 minutes)',
   run(input, ctx) {
     if (ctx.event === 'UserPromptSubmit') {

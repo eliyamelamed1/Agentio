@@ -1,6 +1,10 @@
 {
   "id": "approval-while-agent-runs",
   "promise": "The user's ok typed while a tool call or a background sub-agent runs is taken on the first try.",
+  "covers": [
+    "guards/rules/flow-turn.js",
+    "docs/decisions/0003-receipts-instead-of-refusing-approvals.md"
+  ],
   "steps": [
     {
       "cli": [

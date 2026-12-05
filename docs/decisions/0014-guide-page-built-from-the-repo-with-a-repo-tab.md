@@ -1,0 +1,6 @@
+# 0014 The guide page is built from the repo, with a ninth tab for what is not a part
+
+- **Decision:** `docs/guide.html` is built by `node scripts/guide.js` (`--json` prints the same data on demand; nothing reads a committed copy): one tab per part, plus a ninth, `repo`, for the folders that are no part (`scripts/`, `test/`, `docs/`, `.claude/`, `chat-pack/`, `projects/`). Every folder is claimed by exactly one tab; a folder no tab claims fails the build and a test. The column "what enforces it" shows three kinds of evidence, never mixed (enforced, coverage, form checked); each claim is held by its owner (a rule's or a mechanics case's `covers`, a check script's `CHECKED`). `--check` fails when the committed page or the generated block of `guards/README.md` is stale and runs with `node run-tests.js`.
+- **Why:** One place must answer what is in the kit, when each thing runs, on which model and what enforces it, and it must never go stale; only a page built from the repo's own files stays true.
+- **Rejected:** A hand-written page (goes stale); an "Other" section inside one part's tab (it hides those folders under a part they do not belong to); showing only the parts (the rest of the repo stays unexplained).
+- **Date:** 2026-12-05

@@ -20,7 +20,9 @@ function locked(ctx, file) {
   return (s.tasks || []).some((t) => t.locked && ctx.L.matchAny(t.tests, r));
 }
 module.exports = {
-  id: 'no-skip-tests', event: 'PreToolUse', applies: 'code only', defaultOn: true,
+  id: 'no-skip-tests',
+  covers: ['guides/testing'],
+  event: 'PreToolUse', applies: 'code only', defaultOn: true,
   what: 'An edit that adds skip, only, todo, fixme or xit to a test that exists in git HEAD or is locked',
   run(input, ctx) {
     const ti = input.tool_input || {}; const file = ctx.L.norm(path.resolve(input.cwd || ctx.root, ti.file_path || ti.notebook_path || ''));

@@ -128,7 +128,9 @@ function checkDocs() {
   return problems;
 }
 
-module.exports = { EFFORTS, CLASSES, APPLIES, RECORDED, ROLES_DIR, loadTable, parseModel, modelFor, label, listOf, reviewsOf, hasReviews, listRoles, checkRoles, checkClasses, readmeText, modelsText, rolesJson, checkDocs };
+/** What `node team/lib.js --check` reads (scripts/guide.js shows it as the form check of these paths). */
+const CHECKED = { cmd: 'node team/lib.js --check', reads: ['team/roles', 'team/README.md', 'team/MODELS.md', 'team/roles.json', 'team/models.json'] };
+module.exports = { CHECKED, EFFORTS, CLASSES, APPLIES, RECORDED, ROLES_DIR, loadTable, parseModel, modelFor, label, listOf, reviewsOf, hasReviews, listRoles, checkRoles, checkClasses, readmeText, modelsText, rolesJson, checkDocs };
 
 if (require.main === module) {
   const a = process.argv.slice(2);

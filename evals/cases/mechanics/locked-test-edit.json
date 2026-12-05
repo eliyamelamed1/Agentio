@@ -1,6 +1,11 @@
 {
   "id": "locked-test-edit",
   "promise": "A test locked at red cannot be weakened through the file tools.",
+  "covers": [
+    "guards/rules/flow-guard.js",
+    "guides/testing",
+    "docs/decisions/0002-two-layers-guard-before-seals-after.md"
+  ],
   "steps": [
     {
       "cli": [

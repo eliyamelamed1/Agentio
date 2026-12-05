@@ -1,6 +1,11 @@
 {
   "id": "author-review-refused",
   "promise": "A review signed \"I did not write this\" by the agent that wrote the code is refused (who wrote it does not review it).",
+  "covers": [
+    "guards/rules/independence.js",
+    "team/roles/codebase-owner.md",
+    "docs/decisions/0005-independence-by-agent-id.md"
+  ],
   "steps": [
     {
       "cli": [

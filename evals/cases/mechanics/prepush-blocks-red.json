@@ -1,6 +1,10 @@
 {
   "id": "prepush-blocks-red",
   "promise": "A push while the project's checks are red is blocked by the pre-push gate.",
+  "covers": [
+    "guards/rules/prepush.js",
+    "guides/git"
+  ],
   "steps": [
     {
       "bash": "git push origin feat",

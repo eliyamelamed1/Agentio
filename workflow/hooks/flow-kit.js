@@ -76,4 +76,4 @@ function audit(state, root) {
 /** The user said "kit ok": the kit as it is now is the new fingerprint. */
 function accept(state, root) { state.kitBase = snapshot(root); delete state.kitChanged; }
 
-module.exports = { snapshot, audit, accept, loudLine, diff };
+module.exports = { kitFiles, snapshot, audit, accept, loudLine, diff };

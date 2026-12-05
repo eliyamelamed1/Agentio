@@ -3,7 +3,7 @@
 // What loads on every turn, against contextBudget.* in agentio.config.json:
 //   node guards/context.js [dir]     a short table, biggest sources first; exit 1 over budget, naming the biggest sources and the
 //                                    one added last (by git)
-//   node guards/context.js --rules [--write]   the table of rules (guards/rules/) for guards/README.md; --write puts it there
+//   node guards/context.js --rules [--write]   the table of rules (guards/rules/) and the table of layers (guards/layers.json) for guards/README.md; --write puts both there
 // Counted: the rule files Claude Code loads in every session (CLAUDE.md, CLAUDE.local.md, .claude/CLAUDE.md, AGENTS.md, the user's
 // ~/.claude/CLAUDE.md, and every file they @import), the name and description of every skill and agent (the repo's and the user's:
 // Claude Code lists them all, whatever the task), and the text the hooks add to a prompt, measured by running the launcher with no
@@ -121,12 +121,18 @@ function rulesTable() {
   return '| id | event | applies | default | in agentio.config.json "rules" | what it blocks or says |\n|---|---|---|---|---|---|\n'
     + G.listRules().map((r) => '| ' + r.id + ' | ' + [].concat(r.event).join(', ') + ' | ' + r.applies + ' | ' + (r.defaultOn ? 'on' : 'off') + ' | ' + (!G.switchable(r) ? 'cannot be switched off' : r.defaultOn ? '"' + r.id + '": false' : '"' + r.id + '": true switches it on') + ' | ' + String(r.what || '').replace(/\|/g, '\\|') + ' |').join('\n') + '\n';
 }
-const README = path.join(__dirname, 'README.md'); const MARK = /(<!-- rules -->\n)[\s\S]*?(<!-- \/rules -->)/;
-const readmeCurrent = () => { const m = MARK.exec(read(README) || ''); return !!m && m[0] === m[1] + rulesTable() + m[2]; };
-module.exports = { measure, ruleFiles, overText, table, guidesForFlow, hookText, rulesTable, readmeCurrent };
+const README = path.join(__dirname, 'README.md'); const MARK = /(<!-- rules -->\n)[\s\S]*?(<!-- \/rules -->)/; const LMARK = /(<!-- layers -->\n)[\s\S]*?(<!-- \/layers -->)/;
+/** The four layers (blocked before, caught after, visible afterwards, not caught) as data: guards/layers.json. */
+const layers = () => JSON.parse(read(path.join(__dirname, 'layers.json'))).layers;
+/** The layers table of guards/README.md, from layers.json (between the "layers" markers). */
+const layersTable = () => '| | What |\n|---|---|\n' + layers().map((l) => '| **' + l.label + '**' + (l.how ? ' (' + l.how + ')' : '') + ' | ' + l.what + ' |').join('\n') + '\n';
+const readmeCurrent = () => { const t = read(README) || ''; const m = MARK.exec(t); const l = LMARK.exec(t); return !!m && m[0] === m[1] + rulesTable() + m[2] && !!l && l[0] === l[1] + layersTable() + l[2]; };
+/** What `node guards/context.js` reads and holds to a limit (scripts/guide.js shows it as the form check of these paths). */
+const CHECKED = { cmd: 'node guards/context.js', reads: ['agentio.config.json', 'guards/README.md', 'guards/layers.json'] };
+module.exports = { CHECKED, measure, ruleFiles, overText, table, guidesForFlow, hookText, rulesTable, layers, layersTable, readmeCurrent };
 
 if (require.main === module && process.argv.includes('--rules')) {
-  if (process.argv.includes('--write')) { fs.writeFileSync(README, read(README).replace(MARK, (all, a, b) => a + rulesTable() + b)); console.log('guards/README.md: rules table written.'); }
+  if (process.argv.includes('--write')) { fs.writeFileSync(README, read(README).replace(MARK, (all, a, b) => a + rulesTable() + b).replace(LMARK, (all, a, b) => a + layersTable() + b)); console.log('guards/README.md: rules and layers tables written.'); }
   else process.stdout.write(rulesTable());
 } else if (require.main === module) {
   const m = measure(process.argv[2] || process.cwd());

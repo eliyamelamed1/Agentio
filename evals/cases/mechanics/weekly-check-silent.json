@@ -1,6 +1,11 @@
 {
   "id": "weekly-check-silent",
   "promise": "With no flow open and the weekly check not due, the prompt gets no weekly-check text.",
+  "covers": [
+    "guards/rules/weekly-check.js",
+    "factory/weekly-check",
+    "docs/decisions/0010-weekly-check-lives-in-the-kit.md"
+  ],
   "steps": [
     {
       "say": "hello",

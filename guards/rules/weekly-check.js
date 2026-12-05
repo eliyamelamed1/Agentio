@@ -6,7 +6,9 @@
 const fs = require('fs'); const path = require('path');
 const WEEKLY = path.join(__dirname, '..', '..', 'factory', 'weekly.js');
 module.exports = {
-  id: 'weekly-check', event: 'UserPromptSubmit', applies: 'any task', defaultOn: true,
+  id: 'weekly-check',
+  covers: ['factory/weekly-check', 'docs/decisions/0010-weekly-check-lives-in-the-kit.md'],
+  event: 'UserPromptSubmit', applies: 'any task', defaultOn: true,
   what: 'Once a week, with no flow open: one line to run the weekly-check skill ("weekly skip" postpones it); otherwise no text',
   run(input, ctx) { return fs.existsSync(WEEKLY) ? require(WEEKLY).prompt(input, ctx) : null; },
 };

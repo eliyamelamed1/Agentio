@@ -21,10 +21,20 @@ function kitCopy(opts) {
   if (opts && opts.git) { git(d, 'init -q'); git(d, 'add -A'); git(d, 'commit -qm kit'); }
   return d;
 }
+/** Two kits built here, never from a live ref (origin/main, HEAD~1, a sha move under a test): a copy of the working tree each, as a git repo,
+ *  that differ in names the TEST made: side A has the role only-on-a, side B the skill only-on-b. Pass them to `plan --a <dir> --b <dir>`. */
+function twoKits() {
+  const a = kitCopy({ git: false }); const b = kitCopy({ git: false });
+  fs.writeFileSync(path.join(a, 'team', 'only-on-a.md'), '---\nname: only-on-a\ndescription: A role only side A has.\n---\nA test role.\n');
+  fs.mkdirSync(path.join(b, 'guides', 'only-on-b'), { recursive: true });
+  fs.writeFileSync(path.join(b, 'guides', 'only-on-b', 'SKILL.md'), '---\nname: only-on-b\ndescription: Use when a test needs a skill only side B has.\n---\n# only-on-b\n');
+  for (const d of [a, b]) { git(d, 'init -q'); git(d, 'add -A'); git(d, 'commit -qm kit'); }
+  return { a, b };
+}
 /** Removes every line of a file that contains needle; returns how many went. */
 function dropLines(file, needle) {
   const lines = fs.readFileSync(file, 'utf8').split('\n'); const keep = lines.filter((l) => !l.includes(needle));
   fs.writeFileSync(file, keep.join('\n')); return lines.length - keep.length;
 }
 const json = (s) => JSON.parse(s);
-module.exports = { ROOT, HOME, tmp, env, node, git, kitCopy, dropLines, json, fs, path, cp, os };
+module.exports = { ROOT, HOME, tmp, env, node, git, kitCopy, twoKits, dropLines, json, fs, path, cp, os };

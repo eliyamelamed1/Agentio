@@ -113,6 +113,7 @@ it and say so.
 - A red check is reported with its id, page, viewport, message and screenshot. The same failure as the last run says
   "still red since <time>" and is not filed again. Whoever runs the check never fixes in the same step.
 - A flaky test is fixed at its cause or quarantined with a task, never re-run until it passes.
+- A test builds its own inputs: never a live branch or remote ref (`origin/main`, `HEAD~1`, a sha of the repo itself).
 - Every finding is a lesson (a verify red, a review finding, a flaky test): it gets a check at the earliest stage that can
   hold it. A lesson is not done until a check enforces it; a rule written only in prose is not done.
 - Green runs stay quiet. Raw logs never reach the user.

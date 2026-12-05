@@ -40,7 +40,9 @@ function files(rel, acc) {
 const undocumented = () => files().filter((f) => !ABOUT[f]).concat(Object.keys(ABOUT).filter((f) => !files().includes(f)).map((f) => f + ' (listed, but gone)'));
 const table = () => '| file | what | idea from |\n|---|---|---|\n' + files().map((f) => '| `' + f + '` | ' + (ABOUT[f] || ['(no line yet)', ''])[0] + ' | ' + (ABOUT[f] || ['', '?'])[1] + ' |').join('\n') + '\n';
 const current = () => { const m = MARK.exec(fs.readFileSync(README, 'utf8')); return !!m && m[0] === m[1] + table() + m[2]; };
-module.exports = { files: () => files(), table, current, undocumented };
+/** What `node factory/contents.js --check` reads (scripts/guide.js shows it as the form check of these paths). */
+const CHECKED = { cmd: 'node factory/contents.js --check', reads: ['factory'] };
+module.exports = { CHECKED, files: () => files(), table, current, undocumented };
 
 if (require.main === module) {
   const a = process.argv.slice(2);

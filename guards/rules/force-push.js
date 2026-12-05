@@ -2,7 +2,9 @@
 // No force-push: it rewrites the remote's history (--force, -f, --force-with-lease, +ref, --mirror).
 const C = require('../cmd');
 module.exports = {
-  id: 'force-push', event: 'PreToolUse', applies: 'any task', defaultOn: true,
+  id: 'force-push',
+  covers: ['guides/git'],
+  event: 'PreToolUse', applies: 'any task', defaultOn: true,
   what: 'git push --force, -f, --force-with-lease, +ref or --mirror',
   run(input) {
     if (input.tool_name !== 'Bash' && input.tool_name !== 'PowerShell') return null;

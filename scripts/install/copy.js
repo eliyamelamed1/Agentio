@@ -233,4 +233,4 @@ function writeManaged(repo, outs) {
   if (!fs.existsSync(mf) || fs.readFileSync(mf, 'utf8') !== text) fs.writeFileSync(mf, text);
   return { kept, removed, retired };
 }
-module.exports = { KIT_PARTS, kitFiles, isLessons, copyKit, readConfig, markHome, listRel, managedOutputs, MANIFEST, SETS, classify, obsolete, removedLines, retiredLines, retiredNames, hashesOf, RETIRED, manifestText, writeManaged };
+module.exports = { HOME_IGNORE, KIT_PARTS, kitFiles, isLessons, copyKit, readConfig, markHome, listRel, managedOutputs, MANIFEST, SETS, classify, obsolete, removedLines, retiredLines, retiredNames, hashesOf, RETIRED, manifestText, writeManaged };

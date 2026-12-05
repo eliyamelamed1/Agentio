@@ -115,6 +115,18 @@ test('finding 9: --home adds projects/* and !projects/.gitkeep to .gitignore, ke
   assert.deepEqual(read(v.dir + '/.gitignore').split(/\r?\n/).filter(Boolean), ['node_modules/', 'projects/*', '!projects/.gitkeep']);
 });
 
+test('--home --check fails when the home\'s .gitignore lost projects/* or !projects/.gitkeep (the guide page cites this check for decision 0001)', () => {
+  const w = world(); assert.equal(w.run('--home', w.dir).status, 0); assert.equal(w.run('--home', '--check', w.dir).status, 0);
+  const gi = read(w.dir + '/.gitignore');
+  fs.writeFileSync(w.dir + '/.gitignore', gi.replace('projects/*\n', ''));
+  let r = w.run('--home', '--check', w.dir); assert.equal(r.status, 1); assert.match(r.stderr, /\.gitignore has no line "projects\/\*"/);
+  fs.writeFileSync(w.dir + '/.gitignore', gi.replace('!projects/.gitkeep\n', ''));
+  r = w.run('--home', '--check', w.dir); assert.equal(r.status, 1); assert.match(r.stderr, /\.gitignore has no line "!projects\/\.gitkeep"/);
+  fs.rmSync(w.dir + '/.gitignore'); r = w.run('--home', '--check', w.dir); assert.equal(r.status, 1); assert.match(r.stderr, /\.gitignore has no line "projects\/\*"/);
+  fs.writeFileSync(w.dir + '/.gitignore', gi); assert.equal(w.run('--home', '--check', w.dir).status, 0);
+  const rp = world(); assert.equal(rp.run(rp.dir).status, 0); assert.equal(rp.run('--check', rp.dir).status, 0, 'a plain repo install has no such lines to keep');
+});
+
 test('A7: --check fails on a narrower PreToolUse matcher, disableAllHooks (settings.json or .local), or a timeout below the kit\'s', () => {
   const edits = [
     [(s) => { s.hooks.PreToolUse[0].matcher = 'Edit|Write'; }, /matcher/],

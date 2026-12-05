@@ -1,6 +1,11 @@
 {
   "id": "main-review-refused",
   "promise": "In strong mode (a sub-agent built the code) a review written by the main agent is refused.",
+  "covers": [
+    "guards/rules/independence.js",
+    "team/roles/codebase-owner.md",
+    "docs/decisions/0005-independence-by-agent-id.md"
+  ],
   "steps": [
     {
       "cli": [
