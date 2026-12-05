@@ -3,9 +3,7 @@
 // .flow/screens.json: real PNG or JPEG files, the desktop wider than the phone, both taken after the last UI edit (docs/decisions/0019).
 const test = require('node:test'); const assert = require('node:assert');
 const { project, cli, at, state, setState, fs } = require('./helper');
-/** A PNG (or JPEG) header with the given size, padded to a plausible file size. */
-function png(w, h) { const b = Buffer.alloc(4096); Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]).copy(b, 0); b.writeUInt32BE(13, 8); b.write('IHDR', 12); b.writeUInt32BE(w, 16); b.writeUInt32BE(h, 20); return b; }
-function jpg(w, h) { const b = Buffer.alloc(4096); Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10]).copy(b, 0); b.write('JFIF', 6); const at = 4 + 16; Buffer.from([0xff, 0xc0, 0x00, 0x11, 0x08]).copy(b, at); b.writeUInt16BE(h, at + 5); b.writeUInt16BE(w, at + 7); return b; }
+const { png, jpg, chunk } = require('../../../test/fixtures/images.js'); // real, decodable images
 const UI_TASKS = [{ id: 'T1', title: 'login screen', files: ['src/Login.tsx', 'src/login.js'], tests: ['src/_tests/login.test.js'], redSeen: true, locked: true }];
 /** A feature flow at verify whose task changed src/Login.tsx, checks green. */
 function uiAtVerify(tasks) {
@@ -25,10 +23,11 @@ test('screens: a UI task cannot leave verify without .flow/screens.json naming a
 });
 test('screens: a file that is not a PNG or JPEG, a missing one, or a phone wider than the desktop is refused', () => {
   const d = uiAtVerify();
-  shots(d, Buffer.from('not an image'.repeat(300)), png(390, 844)); assert.match(leave(d).err, /desktop.*not a PNG or JPEG/);
+  shots(d, Buffer.from('not an image'.repeat(300)), png(390, 844)); assert.match(leave(d).err, /desktop.*not a decodable PNG or JPEG/);
   shots(d, png(1440, 900), png(390, 844)); fs.rmSync(d + '/.flow/screens/phone.png'); assert.match(leave(d).err, /phone.*does not exist/);
   shots(d, png(1440, 900), png(1600, 900)); assert.match(leave(d).err, /phone.*narrower than the desktop/);
   shots(d, png(800, 600), png(390, 844)); assert.match(leave(d).err, /desktop.*at least 1000/);
+  shots(d, png(1440, 900, 0), png(390, 844)); assert.match(leave(d).err, /desktop.*too small to be a screenshot/); // flat: a few KB
   assert.equal(state(d).phase, 'verify');
 });
 test('screens: screenshots older than the last UI edit are refused; fresh ones (PNG or JPEG) let verify pass', () => {
@@ -52,4 +51,22 @@ test('screens: must-allow: a task with no UI file, a UI test file, or a UI file 
   const glob = uiAtVerify([{ id: 'T1', title: 'x', files: ['src/**/*.tsx'], tests: ['t/a.test.js'], redSeen: true }]);
   assert.match(leave(glob).err, /src\/Login\.tsx/); // a glob that reaches a UI file counts
   setState(glob, { type: 'research' }); // research has no verify phase; the check is for code flows only
+});
+
+test('screens: only a decodable image counts: a PNG with a bad CRC, no pixel data or cut short, a JPEG with no end or no frame header', () => {
+  const d = uiAtVerify(); const good = png(1440, 900);
+  const badCrc = Buffer.from(good); badCrc[good.length - 20] ^= 0xff; // inside the IDAT data: its CRC no longer matches
+  shots(d, badCrc, png(390, 844)); assert.match(leave(d).err, /desktop.*not a decodable PNG or JPEG/);
+  const noIdat = Buffer.concat([good.subarray(0, 33), chunk('tEXt', Buffer.alloc(20000, 65)), chunk('IEND', Buffer.alloc(0))]);
+  shots(d, noIdat, png(390, 844)); assert.match(leave(d).err, /desktop.*not a decodable/);
+  shots(d, good.subarray(0, good.length - 12), png(390, 844)); assert.match(leave(d).err, /desktop.*not a decodable/); // no IEND
+  const j = jpg(390, 844); shots(d, good, j.subarray(0, j.length - 2)); assert.match(leave(d).err, /phone.*not a decodable/); // no EOI
+  const noSof = Buffer.from(j); noSof[j.indexOf(Buffer.from([0xff, 0xc0])) + 1] = 0xe1; shots(d, good, noSof); assert.match(leave(d).err, /phone.*not a decodable/);
+  assert.equal(state(d).phase, 'verify');
+});
+test('screens: a screenshot path outside the project is refused', () => {
+  const d = uiAtVerify(); shots(d, png(1440, 900), png(390, 844));
+  const out = require('os').tmpdir() + '/screens-outside-' + process.pid + '.png'; fs.writeFileSync(out, png(1440, 900));
+  try { fs.writeFileSync(d + '/.flow/screens.json', JSON.stringify({ desktop: out, phone: '.flow/screens/phone.png' })); assert.match(leave(d).err, /desktop.*outside the project/);
+    fs.writeFileSync(d + '/.flow/screens.json', JSON.stringify({ desktop: '../x.png', phone: '.flow/screens/phone.png' })); assert.match(leave(d).err, /desktop.*outside the project/); } finally { fs.rmSync(out, { force: true }); }
 });

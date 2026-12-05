@@ -85,3 +85,40 @@ test('flow-first: a refused call is not counted (another rule blocked it first, 
   blocked(write(d, 'src/n1.js'), 'flow-first');
   allowed(edit(d, 'src/a.js')); // still the first file of the session
 });
+
+// ---- review round 1 (0019) ----
+test('agent-model: read-only and non-writing spawns that merely name a task are not forced onto its model (Explore, Plan, researcher, a read-only agent)', () => {
+  const d = project(); H.atPlan(d);
+  setState(d, { phase: 'build', approvals: { plan: true, explain: false }, tasks: [Object.assign({ redSeen: true, locked: true, kind: 'bug' }, TASKS[0])], current: 'T1' });
+  allowed(spawn(d, { subagent_type: 'Explore', model: 'haiku', prompt: 'Where does T1 touch the login code?' }));
+  allowed(spawn(d, { subagent_type: 'Plan', model: 'sonnet', prompt: 'Plan T1' }));
+  allowed(spawn(d, { subagent_type: 'researcher', prompt: 'Background for T1' })); // its role file sets sonnet
+  fs.mkdirSync(d + '/.claude/agents', { recursive: true });
+  fs.writeFileSync(d + '/.claude/agents/reader.md', '---\nname: reader\ndescription: reads\ntools: Read, Grep, Glob\n---\n# reader\n');
+  allowed(spawn(d, { subagent_type: 'reader', model: 'haiku', prompt: 'Read what T1 changes' }));
+  blocked(spawn(d, { subagent_type: 'general-purpose', model: 'haiku', prompt: 'Implement T1' }), 'agent-model', /T1.*opus/);
+  blocked(spawn(d, { subagent_type: 'builder', model: 'haiku', prompt: 'Build T1' }), 'agent-model');
+});
+test('flow-first: in a home, "flow off" said at the home frees the projects\' files too; the count is kept per project', () => {
+  const home = H.tmp('ffhome-'); H.config(home, { home: true }); H.gitInit(home);
+  const zb = home + '/projects/zb'; fs.mkdirSync(zb + '/src', { recursive: true });
+  fs.writeFileSync(zb + '/package.json', JSON.stringify({ name: 'zb', scripts: { test: 'node -e 0' } })); fs.writeFileSync(zb + '/src/a.js', '1'); fs.writeFileSync(zb + '/src/b.js', '2'); H.gitInit(zb);
+  const ed = (rel) => H.launch('PreToolUse', home, { tool_name: 'Edit', tool_input: { file_path: zb + '/' + rel, old_string: '1', new_string: '3' } }, { root: home });
+  allowed(ed('src/a.js'));
+  blocked(ed('src/b.js'), 'flow-first');
+  const r = H.launch('UserPromptSubmit', home, { prompt: 'flow off', transcript_path: H.transcript(H.IDLE, 's1') }, { root: home }); allowed(r);
+  assert.match(r.out, /edits without a flow/);
+  allowed(ed('src/b.js')); allowed(pre(home, 'Write', { file_path: zb + '/src/new.js', content: 'x' }, { root: home }));
+});
+test('flow-first: a project in a subfolder of a git repo (a monorepo, no .git of its own) is watched too', () => {
+  const mono = H.tmp('mono-'); const app = mono + '/apps/web'; fs.mkdirSync(app + '/src', { recursive: true });
+  fs.writeFileSync(app + '/package.json', JSON.stringify({ name: 'web', scripts: { test: 'node -e 0' } })); fs.writeFileSync(app + '/src/a.js', '1'); fs.writeFileSync(app + '/src/b.js', '2'); H.gitInit(mono);
+  allowed(edit(app, 'src/a.js'));
+  blocked(edit(app, 'src/b.js'), 'flow-first');
+});
+test('flow-first: a single new file is named as a new file, with the one-line way out; a second file as a change across files', () => {
+  const d = repo();
+  const r = write(d, 'src/new.js'); blocked(r, 'flow-first');
+  assert.doesNotMatch(r.err, /across files/); assert.match(r.err, /new file \(src\/new\.js\).*\/flow.*flow off/s);
+  allowed(edit(d, 'src/a.js')); assert.match(edit(d, 'src/b.js').err, /change across files/);
+});

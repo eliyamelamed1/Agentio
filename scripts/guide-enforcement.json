@@ -40,6 +40,8 @@
   "unenforceable": {
     "workflow/flow-chat": "No hooks run in a Claude app chat (no tool calls to read, no Stop to refuse), so its three stops stay instructions there.",
     "guides/bug-learning": "A one-file fix with no flow open: a hook cannot tell a bug fix from a small tweak. A fix across files needs a flow (flow-first), and a bug flow cannot write the fix before its test ran red.",
-    "guides/design-workflow": "What a screenshot shows: the verify gate proves a real desktop and phone picture taken after the last UI edit, not what is on it (and a file time set by hand passes)."
+    "guides/design-workflow": "What a screenshot shows: the verify gate proves a decodable desktop and phone picture, inside the project, written after the last UI edit, not what is on it (an agent could render a fake one; a file time set by hand passes).",
+    "guides/checking-claims": "Whether a fact was checked against its source is judgement; a hook cannot tell it from a guess. Enforced around it: a research result gets a fresh research-auditor review.",
+    "guides/task-definition": "Whether a definition and its acceptance lines are good is judgement. Enforced around it: the plan needs a signed critic record and the user's approval."
   }
 }

@@ -12,8 +12,7 @@ const SECRET = () => 'sk-' + 'ant-' + 'a1B2'.repeat(8);
 function expand(kit, text) {
   return String(text || '').replace(/\{\{secret\}\}/g, SECRET).replace(/\{\{sig:([a-z-]+):([a-z]+)\}\}/g, (all, role, cls) => K.sig(role, cls, K.hashOf(kit, cls)));
 }
-/** A PNG of w x h pixels as far as its header tells (what flow-screens.js reads), 4 KB long. */
-function png(w, h) { const b = Buffer.alloc(4096); Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]).copy(b, 0); b.writeUInt32BE(13, 8); b.write('IHDR', 12); b.writeUInt32BE(w, 16); b.writeUInt32BE(h, 20); return b; }
+const { png } = require(path.join(__dirname, '..', 'test', 'fixtures', 'images.js')); // a real, decodable PNG (what flow-screens.js reads)
 const agentOf = (s) => (s.agent ? { agent_id: s.agent, agent_type: s.agent.replace(/-\d+$/, '') } : {});
 /** Runs one step; returns { r: { code, out, err }, what, checkByDefault }. */
 function act(kit, s, kitRoot) {
@@ -29,7 +28,7 @@ function act(kit, s, kitRoot) {
     const f = kit.proj + '/' + s.file; fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, expand(kit, s.content));
     return { r: { code: 0, out: '', err: '' }, what: 'file ' + s.file };
   }
-  if (s.image) { // a screenshot file as a browser tool writes it: a PNG header of the given size, padded
+  if (s.image) { // a screenshot file as a browser tool writes it: a decodable PNG of the given size
     const f = kit.proj + '/' + s.image; fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, png(s.size[0], s.size[1]));
     return { r: { code: 0, out: '', err: '' }, what: 'image ' + s.image };
   }

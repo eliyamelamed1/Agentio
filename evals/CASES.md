@@ -19,7 +19,7 @@ Steps run in order against a freshly installed kit (repo mode; `"mode": "home"` 
 | `{ "planReady": { "critic": false, "author": "main", "tasks": [...] } }` | a plan, its page, and (unless `critic: false`) its critic's record |
 | `{ "explainPage": true }` | the explain page built from the kit's fixture |
 | `{ "file": "x", "content": "..." }` | a change no hook sees (the user's editor) |
-| `{ "image": ".flow/screens/desktop.png", "size": [1440, 900] }` | a screenshot file (a PNG header of that size) no hook sees |
+| `{ "image": ".flow/screens/desktop.png", "size": [1440, 900] }` | a screenshot file (a decodable PNG of that size) no hook sees |
 | `{ "config": { "rules": { ... } } }` | the user's own edit of the project's config |
 
 `content` may hold `{{secret}}` (a key-shaped string built at run time) and `{{sig:<role>:<class>}}` (a signed review header
