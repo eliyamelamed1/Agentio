@@ -51,7 +51,7 @@ function depthMap(root) {
   const out = {}; for (const f of files) { let t; try { t = fs.readFileSync(path.join(root, f), 'utf8'); } catch (e) { continue; } out[f] = Array.from(new Set(Array.from(t.matchAll(/\[([a-z]+(?:-[a-z]+)+)\]/g)).map((m) => m[1]))).sort(); }
   return out;
 }
-const baselinePath = (L, root) => L.stateHome() + '/depth-' + require('crypto').createHash('sha1').update(L.lower(L.norm(require('path').resolve(root)))).digest('hex').slice(0, 16) + '.json';
+const baselinePath = (L, root) => L.stateHome() + '/depth-' + require('crypto').createHash('sha1').update(L.keyLower(L.norm(require('path').resolve(root)))).digest('hex').slice(0, 16) + '.json';
 /** At install: the depth the kit came with, kept out of the repo. A plain file: the guard blocks the writes it can read; a disguised
  *  command between flows could still rewrite it (tamper-evident, not tamper-proof). */
 function writeBaseline(L, root) { try { require('fs').mkdirSync(L.stateHome(), { recursive: true }); fs.writeFileSync(baselinePath(L, root), JSON.stringify(depthMap(root))); } catch (e) { /* only a baseline */ } }
