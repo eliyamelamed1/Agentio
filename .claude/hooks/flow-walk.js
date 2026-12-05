@@ -6,7 +6,7 @@
 const fs = require('fs'); const path = require('path');
 const L = require('./flow-lib');
 const { parse, writes, inner, quote, SHELL_WRAP, NULLS } = require('./flow-shell');
-const C = require('./flow-cmds'); const M = require('./flow-match');
+const C = require('./flow-cmds'); const M = require('./flow-match'); const P = require('./flow-paths');
 const { LAUNCHER, HOOK_TEXT, scriptRun, scriptReach, SHELLS, trusted } = require('./flow-script');
 // Caps on the work one command may cost: the hook has a time limit, and a hook that runs out of time lets the call through.
 const MAX_CMD = 20000;
@@ -30,21 +30,23 @@ const ANY_DIR_FLAG = /^--(cwd|chdir|directory|dir|prefix|work-tree|git-dir)=(.+)
 // The folders the guard can read from its own environment. A command that sets one of them itself makes it unreadable again.
 const KNOWN_VARS = ['HOME', 'USERPROFILE', 'TMPDIR', 'TMP', 'TEMP'];
 const REBINDS = new RegExp('(^|[^A-Za-z0-9_])(' + KNOWN_VARS.join('|') + ')\\s*\\+?=|\\b(export|declare|typeset|local|read|readonly|set|setx|unset)\\b[^;&|\\n]*\\b(' + KNOWN_VARS.join('|') + ')\\b', 'i');
-/** locals: plain NAME=value assignments made earlier in the same command line (OUT=dist; mkdir $OUT): they are readable. */
-function resolver(home, rebound, locals) {
+/** locals: plain NAME=value assignments made earlier in the same command line (OUT=dist; mkdir $OUT): they are readable.
+ *  links: links made earlier in the same command line (ln -s target link): a path through one lands at its target. */
+function resolver(home, rebound, locals, links) {
   const vars = rebound ? {} : { HOME: home, USERPROFILE: home, TMPDIR: process.env.TMPDIR, TMP: process.env.TMP, TEMP: process.env.TEMP };
-  const own = locals || {};
+  const own = locals || {}; const made = links || [];
   const val = (name, whole) => { const v = vars[String(name).toUpperCase()]; return v ? L.norm(v) : whole; };
   const local = (p) => p.replace(/\$\{?([A-Za-z_][A-Za-z0-9_]*)\}?/g, (m, n) => (Object.prototype.hasOwnProperty.call(own, n) ? own[n] : m));
-  const expand = (p) => L.norm(local(L.norm(p))).replace(/^~(?=\/|$)/, (m) => val('HOME', m)).replace(/\$\{?([A-Za-z_][A-Za-z0-9_]*)\}?/g, (m, n) => (n === n.toUpperCase() ? val(n, m) : m))
-    .replace(/%([A-Za-z_]+)%/g, (m, n) => val(n, m)).replace(/\$env:([A-Za-z_]+)/gi, (m, n) => val(n, m));
+  const win = () => process.platform === 'win32';
+  const expand = (p) => { const e = L.norm(local(L.norm(p))).replace(/^~(?=\/|$)/, (m) => val('HOME', m)).replace(/\$\{?([A-Za-z_][A-Za-z0-9_]*)\}?/g, (m, n) => (n === n.toUpperCase() ? val(n, m) : m))
+    .replace(/%([A-Za-z_]+)%/g, (m, n) => val(n, m)).replace(/\$env:([A-Za-z_]+)/gi, (m, n) => val(n, m)); return win() ? P.winPath(e) : e; };
   const isAbs = (p) => /^([A-Za-z]:)?\//.test(p);
-  const realAbs = (p, base) => L.real(L.clean(path.resolve(base, p)));
+  const realAbs = (p, base) => P.follow(L.real(L.clean(path.resolve(base, p))), made);
   /** One folder: null when it cannot be read. */
-  function dir(raw, base) { const p = expand(raw); if (tooDeep(p) || (base && tooDeep(base)) || UNREADABLE.test(p) || GLOB.test(p) || /[{}]/.test(p) || (!isAbs(p) && !base)) return null; return realAbs(p, base); }
+  function dir(raw, base) { const p = expand(raw); if (tooDeep(p) || (base && tooDeep(base)) || UNREADABLE.test(p) || GLOB.test(p) || /[{}]/.test(p) || (!isAbs(p) && !base)) return null; const lp = P.longNames(raw, p, base); return lp.short ? null : realAbs(lp.p, base); }
   /** One target word -> [{ kind: 'path', abs, folder, glob }] or [{ kind: 'unsure', why }]. A folder means "anything under it". */
   function target(raw, base, redirect) {
-    const p = expand(raw);
+    let p = expand(raw); let short = null;
     if (UNREADABLE.test(p)) return [{ kind: 'unsure', why: 'a variable or command substitution in ' + raw }];
     if (/\{[^{}]*,[^{}]*\}/.test(p)) {
       const alts = M.braces(p);
@@ -53,10 +55,11 @@ function resolver(home, rebound, locals) {
     }
     if (!isAbs(p) && !base) return [{ kind: 'unsure', why: 'the folder it runs in is not known (' + raw + ')' }];
     if (tooDeep(p) || (base && tooDeep(base))) return [{ kind: 'unsure', why: 'the path is too deep to read (' + raw + ')' }];
+    ({ p, short } = P.longNames(raw, p, base));
     if (GLOB.test(p)) {
       const cut = p.slice(0, p.search(GLOB)).lastIndexOf('/');
       const prefix = cut < 0 ? '.' : p.slice(0, cut) || '/'; const pattern = cut < 0 ? p : p.slice(cut + 1);
-      return [{ kind: 'path', abs: realAbs(prefix, base), folder: true, glob: pattern.split('/'), raw }];
+      return [Object.assign({ kind: 'path', abs: realAbs(prefix, base), folder: true, glob: pattern.split('/'), raw }, short ? { short } : {})];
     }
     const abs = realAbs(p, base); let folder = false; try { folder = fs.statSync(abs).isDirectory(); } catch (e) { /* new file */ }
     return [{ kind: 'path', abs, folder, raw, redirect: !!redirect }];
@@ -178,34 +181,40 @@ function walk(command, base0, home, depth, acc, rebound, oneReading, windowsFirs
     if (windowsFirst !== null) for (const it of windowsFirst ? bash : win) if (!it.nested) it.alt = true;
     return bash.concat(win);
   }
-  const out = acc || []; if (!acc) { out.cds = 0; out.win = false; } const cmd = String(command || ''); const rb = !!rebound || REBINDS.test(cmd);
+  const out = acc || []; if (!acc) { out.cds = 0; out.win = false; } if (!out.links) out.links = []; const cmd = String(command || ''); const rb = !!rebound || REBINDS.test(cmd);
   if (!cmd.trim()) return out;
   if (cmd.length > MAX_CMD) { out.push({ kind: 'unsure', why: 'the command is too long to read (' + cmd.length + ' characters)' }); return out; }
   if ((depth || 0) > 4) { out.push({ kind: 'unsure', why: 'commands nested too deep' }); return out; }
-  const locals = {}; const R = resolver(home, rb, locals);
+  const locals = {}; const R = resolver(home, rb, locals, out.links);
   let cwd = base0; let prev = base0; const stack = [];
   for (const d of C.dotnetWrites(cmd)) out.push(...(typeof d === 'string' ? R.target(d, cwd) : [{ kind: 'unsure', why: d.unsure }]));
   for (const seg of parse(cmd, out.win)) {
     // Leading assignments and shell keywords (do rm x, then rm x, { rm x; }) are not the command: the next word is.
     let ws = seg.words.slice(); const assigns = [];
     while (ws.length && (/^[A-Za-z_][A-Za-z0-9_]*\+?=/.test(ws[0]) || SHELL_WORD.test(ws[0]))) { if (!SHELL_WORD.test(ws[0])) assigns.push(ws[0]); ws.shift(); }
+    // busybox rm, toybox sh -c: the applet is the command.
+    while (ws.length > 1 && /^(busybox|toybox)(\.exe)?$/i.test(base(ws[0]))) ws.shift();
+    // A redirect writes even where the segment runs no command of its own ("> f", "{ ...; } > f", "done > f", "cd x > f"): bash opens
+    // it in the folder the segment starts in.
+    const segRedirs = (at) => { for (const t of seg.redirs.filter((x) => !NULLS.test(x))) out.push(...R.target(t, at, true)); };
     if (/^export$/.test(ws[0] || '') && ws.slice(1).every((x) => /^[A-Za-z_][A-Za-z0-9_]*=/.test(x))) { assigns.push(...ws.slice(1)); ws = []; }
     if (!ws.length) for (const a of assigns) { const m = /^([A-Za-z_][A-Za-z0-9_]*)(\+?)=(.*)$/s.exec(a); if (m[2] || /[$\`]/.test(m[3])) delete locals[m[1]]; else locals[m[1]] = m[3]; }
     const v0 = (ws[0] || '').replace(/^.*[\\/]/, '');
     if (BINDERS.test(v0)) for (const k of Object.keys(locals)) delete locals[k];
-    if (!ws.length) continue;
+    if (!ws.length) { segRedirs(cwd); continue; }
     if (/[$\`]/.test(ws[0])) { out.push({ kind: 'unsure', why: 'the command itself is a variable (' + ws[0] + ')' }); continue; }
     // source / . run a script in this shell: allowed like any script file (the seals catch what it changes), but the folder the rest
     // of the line runs in is no longer known.
-    if (v0 === 'source' || v0 === '.') { const why = scriptReach(ws[1], cwd, R); if (why) out.push({ kind: 'scriptrun', why }); prev = cwd; cwd = null; continue; }
+    if (v0 === 'source' || v0 === '.') { segRedirs(cwd); const why = scriptReach(ws[1], cwd, R); if (why) out.push({ kind: 'scriptrun', why }); prev = cwd; cwd = null; continue; }
     const to = ws.slice(1).find((a) => !/^-/.test(a));
     if (/^(cd|chdir|Set-Location|sl|pushd)$/i.test(v0)) {
       if (++out.cds > MAX_CDS) { out.push({ kind: 'unsure', why: 'more than ' + MAX_CDS + ' folder changes' }); return out; }
+      segRedirs(cwd);
       if (/^pushd$/i.test(v0)) stack.push(cwd);
       const next = to === undefined ? R.dir('~', cwd) : to === '-' ? prev : R.dir(to, cwd);
       prev = cwd; cwd = next; continue;
     }
-    if (/^popd$/i.test(v0)) { prev = cwd; cwd = stack.length ? stack.pop() : null; continue; }
+    if (/^popd$/i.test(v0)) { segRedirs(cwd); prev = cwd; cwd = stack.length ? stack.pop() : null; continue; }
     const d = dirFlags(ws); let here = cwd;
     out.cds += d.dirs.length;
     if (out.cds > MAX_CDS) { out.push({ kind: 'unsure', why: 'more than ' + MAX_CDS + ' folder changes' }); return out; }
@@ -250,6 +259,8 @@ function walk(command, base0, home, depth, acc, rebound, oneReading, windowsFirs
       if (t.path === '.') { out.push(here ? Object.assign({ kind: 'path', abs: here, folder: true, raw: '.', whole: true }, extra) : { kind: 'unsure', why: 'the folder it runs in is not known' }); continue; }
       for (const r of R.target(t.path, here, t.redirect || redirs.includes(t.path))) out.push(Object.assign(r, r.kind === 'path' ? extra : {}));
     }
+    // A link counts for the rest of the line, after its own write (the link's name) is checked as written.
+    if (/^ln$/i.test(d.verb)) out.push(...P.linksOf(ws.slice(1), here, R, out.links));
   }
   return out;
 }
@@ -280,4 +291,4 @@ function reaches(w, p) {
 const walkFor = (tool, command, base0, home) => walk(command, base0, home, 0, null, false, false, tool === 'Bash' ? false : tool === 'PowerShell' ? true : null);
 /** Marks the writes a nested interpreter adds to out. */
 function nested(out, run) { const n = out.length; run(); for (let k = n; k < out.length; k++) out[k].nested = true; }
-module.exports = { walk, walkFor, fileTarget, reaches, dirFlags, hookDirs, trusted };
+module.exports = { winPath: P.winPath, walk, walkFor, fileTarget, reaches, dirFlags, hookDirs, trusted };

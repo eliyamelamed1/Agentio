@@ -107,6 +107,7 @@ Research cards: the same lenses, role `research-auditor`, class `result` (page s
 Before you spawn reviewers, check your own diff for each line here (the pace retro adds a line when review keeps finding the same thing):
 
 - every new error path has a test, and every new user-facing text is where the project keeps its texts.
+- in the kit, a change to the shell guard (`workflow/hooks/flow-shell.js`, `flow-walk.js`, `flow-guard.js`) passes `node --test workflow/hooks/test/guard-probes.test.js` (every known bypass blocks, harmless commands pass); a new bypass goes in there red before its fix.
 
 ## After the review
 

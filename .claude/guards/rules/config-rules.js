@@ -6,7 +6,7 @@
 // This block gives the helpful reason; it cannot read every shell spelling. The real protection checks the result: a switch-off
 // counts only once the user says "rules ok" (guards/rules-off.js).
 // locked: this rule cannot be switched off itself (guards/launch.js).
-const path = require('path');
+const fs = require('fs'); const path = require('path');
 const C = require('../cmd'); const { engine, EDITS, fileAfter, readOr } = require('../common');
 const NAME = 'agentio.config.json';
 const WHY = 'a rule can be switched off only by the user editing the file';
@@ -33,10 +33,15 @@ module.exports = {
       return ids.length ? { block: 'this switches off ' + ids.join(', ') + ' in ' + NAME + ': ' + WHY + '. Ask the user to do it if it is needed.' } : null;
     }
     if (tool !== 'Bash' && tool !== 'PowerShell') return null;
-    const cmd = String(ti.command || ''); if (!cmd.includes(NAME)) return null;
-    const W = engine('flow-walk'); const L = ctx.L; let items;
-    try { items = W.walk(C.withoutHeredocs(cmd), L.real(L.clean(path.resolve(ctx.root, L.norm(input.cwd || ctx.root)))), L.real(L.home())); } catch (e) { items = [{ kind: 'unsure' }]; }
-    const hit = items.some((it) => it.kind === 'unsure' || (it.kind === 'path' && (path.basename(it.abs || '') === NAME || it.folder)));
+    // Judged by the parsed paths, not the raw text: agentio.config\.json, agentio.conf""ig.json and agentio.confi?.json are that file.
+    const cmd = String(ti.command || ''); const W = engine('flow-walk'); const L = ctx.L; let items;
+    const cwd = L.real(L.clean(path.resolve(ctx.root, L.norm(input.cwd || ctx.root))));
+    try { items = W.walk(C.withoutHeredocs(cmd), cwd, L.real(L.home())); } catch (e) { items = [{ kind: 'unsure' }]; }
+    // A write the guard cannot read counts when the text could be naming the file (an unreadable write elsewhere is not this rule's).
+    const names = /agentio|config/i.test(cmd.replace(/["'\\]/g, ''));
+    const configs = [L.real(ctx.root) + '/' + NAME, cwd + '/' + NAME];
+    const hit = items.some((it) => (it.kind === 'unsure' && names) || (it.kind === 'path' && (L.lower(path.basename(it.abs || '')) === NAME
+      || (it.folder && (configs.some((c) => W.reaches(it, c)) || (it.glob ? it.glob.length === 1 && it.glob[0] === '**' : fs.existsSync(it.abs + '/' + NAME)))))));
     return hit ? { block: 'this shell command may write ' + NAME + ', and the guard cannot tell whether it switches a rule off (' + WHY + '). Change other keys with the Edit tool.' } : null;
   },
 };

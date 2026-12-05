@@ -212,7 +212,11 @@ test('rules ok: a rule the config switches off stays on until the user says "rul
   assert.match(say(d, 'rules ok').out, /^\[guards\] rules ok: no rule waits to be switched off in agentio\.config\.json\. Nothing changed\.$/m);
 });
 test('rules ok: an obfuscated shell write that switches a rule off gets past the guard, but the rule stays on', () => {
-  const writes = [['printf \'{"rules":{"secrets":false}}\' > agentio.conf""ig.json', 'agentio.config.json'], ['F=agentio.config; printf \'{"rules":{"secrets":false}}\' > $F.json', 'agentio.config.json'], ['printf \'{"rules":{"secrets":false}}\' > agentio.confi?.json', 'agentio.config.json']];
+  // Spellings the parser reads (quotes, a local variable, a glob) are blocked by config-rules itself.
+  for (const cmd of ['printf \'{"rules":{"secrets":false}}\' > agentio.conf""ig.json', 'F=agentio.config; printf \'{"rules":{"secrets":false}}\' > $F.json', 'printf \'{"rules":{"secrets":false}}\' > agentio.confi?.json', 'printf x > agentio.config\\.json'])
+    { const r = bash(project({ language: 'English' }), cmd); assert.equal(r.code, 2, cmd); assert.match(r.err, /^\[config-rules\] Blocked/, cmd); }
+  // One the guard cannot read at all (no flow open): the result check is the net.
+  const writes = [['printf \'{"rules":{"secrets":false}}\' > "$(ls | grep ntio)"', 'agentio.config.json']];
   for (const [cmd] of writes) {
     const d = project({ language: 'English' });
     assert.equal(bash(d, cmd).code, 0, 'the guard cannot tell (no flow open): ' + cmd);

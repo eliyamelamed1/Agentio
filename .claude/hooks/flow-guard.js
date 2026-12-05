@@ -76,12 +76,13 @@ const scriptRun = items.find((it) => it.kind === 'scriptrun');
 if (scriptRun) block('this runs a script that reaches the kit (' + scriptRun.why + '). Hooks are run by Claude Code only: a script that feeds them a made-up prompt, or changes their state or settings, would pass for the user. Run flow-state.js for phase changes; ask the user for the rest.');
 // Always: Claude's own transcripts are the user's record of what was said; the agent never rewrites them.
 const projectsDir = L.real(L.norm(process.env.CLAUDE_CONFIG_DIR || home + '/.claude') + '/projects');
-const transcriptHit = items.find((it) => it.kind === 'path' && (isTranscript(projectsDir, it.abs) || (it.folder && W.reaches(it, projectsDir + '/p/s.jsonl'))));
+const transcriptHit = items.find((it) => it.kind === 'path' && (isTranscript(projectsDir, it.abs) || (it.folder && W.reaches(it, projectsDir))));
 if (transcriptHit) block('Claude\'s own transcripts (' + projectsDir + ') cannot be changed: they are the user\'s record of what was said.');
 // Always: the out-of-repo records (flow state, approval receipts, push consent, the pre-push gate's green record) are the hooks' own.
 const stateDir = L.real(L.stateHome());
-const stateHit = items.find((it) => it.kind === 'path' && (L.rel(stateDir, it.abs) !== null || (it.folder && W.reaches(it, stateDir + '/x'))));
-if (stateHit) block('the hooks\' own records (' + stateDir + ': flow state, approval receipts, push consent, green runs) are written by the hooks only.');
+// A folder write reaches it when the state folder is the folder, under it, or what its glob can match (flow-st?te, .c*/flow-state).
+const stateHit = items.find((it) => it.kind === 'path' && (L.rel(stateDir, it.abs) !== null || (it.folder && W.reaches(it, stateDir))));
+if (stateHit) block('the hooks\' own records (' + stateDir + ': flow state, approval receipts, push consent, green runs) are written by the hooks only.' + shortWhy(stateHit));
 // Always: each project's flow stats records (flow-stats.js) are the engine's, derived from the timeline; an agent never edits them.
 const statsDirs = (homeRepo ? H.projects(homeRepo).concat([homeRepo]) : [root]).map((d) => L.real(d) + '/' + require('./flow-stats').relDir(d));
 // The folder itself or a file in it; a wider write (git restore ., rm -r docs) is left to the hash check at close (flow-stats tampered).
@@ -110,16 +111,18 @@ function isKitFile(abs) {
   return rs !== null && KIT_SOURCE.test(rs) && !SKILL_TEXT.test(rs);
 }
 // One file in each kit folder: a write whose folder holds one of these (rm -rf .claude, git restore ., cp -r x ~/.claude) reaches the kit.
-const anchors = [home + '/.claude/hooks/flow-guard.js', home + '/.claude/flow-state/x', home + '/.claude/settings.json', home + '/.claude/skills/flow/build-page.js']
+const anchors = [home + '/.claude/hooks/flow-guard.js', home + '/.claude/flow-state', home + '/.claude/settings.json', home + '/.claude/skills/flow/build-page.js']
   // A project's own kit counts where it has one: a project without .claude/ is not "the kit" (that wording would mislead).
   .concat(...kitRoots.map((k) => (fs.existsSync(k + '/.claude') ? [k + '/.claude/hooks/flow-guard.js', k + '/.claude/guards/launch.js', k + '/.claude/settings.json', k + '/.claude/skills/flow/build-page.js', k + '/.claude/factory/lib.js'] : []).concat(fs.existsSync(k + '/agentio.config.json') ? [k + '/agentio.config.json'] : [])))
-  .concat(realHome ? ['workflow/hooks/flow-guard.js', 'workflow/skills/flow/build-page.js', 'vendor/x', 'install.js', 'scripts/install/copy.js', 'run-tests.js', 'guides/lib.js', 'scripts/facts-scan.js', 'guards/independence.js', 'guards/launch.js', 'team/lib.js', 'factory/lib.js'].map((f) => realHome + '/' + f) : []);
+  .concat(realHome ? ['workflow/hooks/flow-guard.js', 'workflow/skills/flow/build-page.js', 'vendor', 'install.js', 'scripts/install/copy.js', 'run-tests.js', 'guides/lib.js', 'scripts/facts-scan.js', 'guards/independence.js', 'guards/launch.js', 'team/lib.js', 'factory/lib.js'].map((f) => realHome + '/' + f) : []);
+// A glob that can match a kit folder (.claude/hoo?s/x) writes into it; a project's or the home's own root is no kit folder.
+const kitFolders = [...new Set(anchors.map((a) => L.norm(path.dirname(a))))].filter((k) => !kitRoots.some((r) => H.same(r, k)) && k !== home);
 const KIT_GIT = (sub) => 'git ' + sub + ' runs on the home repo, and this would change the kit while a flow is open (' + openNames + ') — finish or `/flow off` first. git push, fetch, status, add and commit are fine.';
 for (const it of items) {
   // git in the home moves the home's tracked files, the kit among them. In a project the tamper check (flow-kit.js) is the net.
   if (it.kind === 'git' && realHome && H.same(it.abs, realHome) && anchors.some((a) => fs.existsSync(a))) block(KIT_GIT(it.sub));
-  if (it.kind === 'path' && (isKitFile(it.abs) || (it.folder && anchors.some((a) => W.reaches(it, a)))))
-    block(it.gitSub && realHome && L.rel(realHome, it.abs) !== null ? KIT_GIT(it.gitSub) : 'the flow hooks, their state, Claude settings and the kit cannot be changed while a flow is open (' + openNames + ').');
+  if (it.kind === 'path' && (isKitFile(it.abs) || (it.folder && anchors.some((a) => W.reaches(it, a))) || (it.glob && kitFolders.some((k) => W.reaches(it, k)))))
+    block(it.gitSub && realHome && L.rel(realHome, it.abs) !== null ? KIT_GIT(it.gitSub) : 'the flow hooks, their state, Claude settings and the kit cannot be changed while a flow is open (' + openNames + ').' + shortWhy(it));
 }
 
 // ---- pass 2: each open project's own rules ----
@@ -234,6 +237,8 @@ return written;
 }
 /** A write that lands on a transcript: a .jsonl under projects/, a sub-agent's transcript, or a whole project folder of them. Claude's
  *  own memory files beside them (projects/<p>/memory/) stay writable. */
+/** Why a Windows short name blocked: it may stand for the protected folder (walk reads one it cannot find as every name it fits). */
+function shortWhy(it) { return it && it.short ? ' (' + it.short + ' is a Windows short name: it may stand for that folder, so it counts as one. Write the long name.)' : ''; }
 function isTranscript(projectsDir, abs) {
   const r = L.rel(projectsDir, abs); if (r === null) return false;
   return r === '' || !r.includes('/') || /\.jsonl$/i.test(r) || r.split('/').includes('subagents');
