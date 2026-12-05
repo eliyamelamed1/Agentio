@@ -1,4 +1,5 @@
 'use strict';
+const TMP = require('./tmp.js');
 // docs/decisions/: the kit's own decision records (plans are not kept, decisions are). One short file per decision and a
 // generated INDEX.md that a test keeps current.
 const test = require('node:test'); const assert = require('node:assert');
@@ -13,8 +14,8 @@ const OLD_ROLES = ['backend-engineer', 'ceo', 'codebase-owner', 'cto', 'definiti
 
 test('The nineteen kit decisions are recorded, one short file each: Decision, Why, Rejected, Date', () => {
   const recs = D.list(DIR);
-  assert.equal(recs.length, 19, recs.map((r) => r.file).join());
-  assert.deepEqual(recs.map((r) => r.id), ['0001', '0002', '0003', '0004', '0005', '0006', '0007', '0008', '0009', '0010', '0011', '0012', '0013', '0014', '0015', '0016', '0017', '0018', '0019']);
+  assert.equal(recs.length, 20, recs.map((r) => r.file).join());
+  assert.deepEqual(recs.map((r) => r.id), ['0001', '0002', '0003', '0004', '0005', '0006', '0007', '0008', '0009', '0010', '0011', '0012', '0013', '0014', '0015', '0016', '0017', '0018', '0019', '0020']);
   for (const r of recs) {
     const head = read(path.join(DIR, r.file)).split(/^## /m)[0].trim().split('\n');
     assert.ok(head.length >= 5 && head.length <= 10, r.file + ': ' + head.length + ' lines before the first ## section');
@@ -34,7 +35,7 @@ test('Record 7 carries the migration table: every one of the 22 old roles has a 
 });
 test('INDEX.md is generated from the records and current; a new record without its index line fails the check', () => {
   assert.equal(read(path.join(DIR, 'INDEX.md')), D.indexText(D.list(DIR)));
-  const d = fs.mkdtempSync(path.join(os.tmpdir(), 'decisions-'));
+  const d = TMP.make('decisions-');
   for (const f of fs.readdirSync(DIR)) fs.copyFileSync(path.join(DIR, f), path.join(d, f));
   assert.deepEqual(D.check(d), []);
   fs.writeFileSync(path.join(d, '0011-a-new-one.md'), '# 0011 A new one\n\n- **Decision:** x.\n- **Why:** y.\n- **Rejected:** z.\n- **Date:** 2026-12-06\n');

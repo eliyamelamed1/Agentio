@@ -1,4 +1,5 @@
 'use strict';
+const TMP = require('./tmp.js');
 // Project packs (docs/decisions/0017-project-packs.md): install.js --home copies each projects/<name>/.claude/skills and agents into the
 // home's .claude/ under a "<name>-" prefix, merges the project's settings.json hooks into .claude/settings.local.json, and --check,
 // --remove and --cloud know about them. A throwaway HOME for every run; the project folders are never written.
@@ -9,7 +10,7 @@ const ROOT = path.resolve(__dirname, '..');
 const SH = process.platform === 'win32' ? 'bash' : '/bin/sh';
 const P = require(path.join(ROOT, 'workflow', 'hooks', 'agentio-packs.js'));
 const made = []; // every temp folder (they hold installed kit copies): removed when the file is done
-const tmp = (p) => { const d = fs.mkdtempSync(path.join(os.tmpdir(), p)).replace(/\\/g, '/'); made.push(d); return d; };
+const tmp = (p) => { const d = TMP.make(p).replace(/\\/g, '/'); made.push(d); return d; };
 test.after(() => { for (const d of made) ((d) => { try { fs.rmSync(d, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); } catch (e) { process.stderr.write('# temp folder left (' + e.code + ', still in use on Windows): ' + d + '\n'); } })(d); });
 const read = (f) => fs.readFileSync(f, 'utf8'); const json = (f) => JSON.parse(read(f));
 const put = (f, t) => { fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, t); };

@@ -18,6 +18,7 @@ the user asks.
    rejected option unless new evidence says otherwise; then name the record and say what changed.
 2. Read the sources in `sources.json`, in order (primary sources first). Look at what is new in the last 7 to 14 days.
 3. Read the pace of the last flows: `.flow/history/*/PACE.md` (newest 5) and `STATE stats` of each project. A time sink that repeats across flows may become one kit-wide proposal (a self-check line, a test split); never one that drops a review, a test or a user stop.
+   Then the value of the reviews: `STATE stats --value` of each project (the engine computes the per-lens table from `docs/flow-stats`; you never type a number). Put its proposals in the report in one line each. It may propose adding depth (the evals gate decides) or lowering it; you never apply a lowering, and a lowering is the owner's call. It never proposes dropping a lens with a critical escape in the last 20 flows, and gives no conclusion under 8 flows per change type: do not draw one yourself.
 4. Check every item of `depends-on.md` against what you read: a hook event, an input field, a settings key, a frontmatter
    field, how skills and agent descriptions load, the model aliases in `team/models.json`. A change to one of those comes first.
 5. Write the report (below). Then mark the run: `node .claude/factory/cli.js weekly-check done`. If the sources could not be

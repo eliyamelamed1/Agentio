@@ -1,11 +1,12 @@
 'use strict';
+const TMP = require('./tmp.js');
 // T7: other people's skills live in vendor/, copied only where the license allows, unedited, with a source line and a hash list per
 // owner. scripts/vendor.js checks it and generates LINKS.md, the README table and the root LICENSE's third-party section.
 const test = require('node:test'); const assert = require('node:assert');
 const fs = require('fs'); const os = require('os'); const path = require('path'); const cp = require('child_process');
 const ROOT = path.resolve(__dirname, '..');
 const V = require(path.join(ROOT, 'scripts', 'vendor.js'));
-const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'agentiovendor-')).replace(/\\/g, '/');
+const tmp = () => TMP.make('agentiovendor-').replace(/\\/g, '/');
 const put = (d, f, text) => { fs.mkdirSync(path.dirname(path.join(d, f)), { recursive: true }); fs.writeFileSync(path.join(d, f), text); };
 const read = (d, f) => fs.readFileSync(path.join(d, f), 'utf8');
 const MIT = 'MIT License\n\nCopyright (c) 2026 A Person\n\nPermission is hereby granted, free of charge, to any person obtaining a copy of this software.\n';

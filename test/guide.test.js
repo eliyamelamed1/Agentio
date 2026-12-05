@@ -1,9 +1,10 @@
 'use strict';
+const TMP = require('./tmp.js');
 // The guide page (scripts/guide.js, docs/guide.html, docs/guide.json): built from the repo, so it cannot go stale. Fixtures are
 // copies of the repo in a temp folder, changed one way at a time.
 const test = require('node:test'); const assert = require('node:assert');
 const fs = require('fs'); const os = require('os'); const path = require('path'); const cp = require('child_process');
-const HOME = fs.mkdtempSync(path.join(os.tmpdir(), 'guidehome-')); process.env.HOME = HOME; process.env.USERPROFILE = HOME; // measure() reads the user's own ~/.claude
+const HOME = TMP.make('guidehome-'); process.env.HOME = HOME; process.env.USERPROFILE = HOME; // measure() reads the user's own ~/.claude
 const ROOT = path.resolve(__dirname, '..');
 const G = require(path.join(ROOT, 'scripts', 'guide.js'));
 const H = require(path.join(ROOT, 'scripts', 'guide-html.js'));
@@ -12,7 +13,7 @@ const SKIP = new Set(['.git', 'node_modules', '.flow', 'test', '.claude', 'proje
 
 /** A copy of the repo's sources (no tests, no install, no history): enough for the page to build. */
 function fixture() {
-  const d = fs.mkdtempSync(path.join(os.tmpdir(), 'guidefix-'));
+  const d = TMP.make('guidefix-');
   (function copy(from, to) {
     fs.mkdirSync(to, { recursive: true });
     for (const e of fs.readdirSync(from, { withFileTypes: true })) {
@@ -44,7 +45,7 @@ test('Header: the three stops, the totals and the always-loaded characters again
   assert.match(html, new RegExp('<b>' + data.kit.totals.skills + '</b> skills')); assert.match(html, /always loaded: <b>[\d,]+<\/b> of [\d,]+ characters/);
 });
 test('The always-loaded characters are what a real install measures (skills and agents)', () => {
-  const t = fs.mkdtempSync(path.join(os.tmpdir(), 'guideinst-'));
+  const t = TMP.make('guideinst-');
   const r = cp.spawnSync(process.execPath, [path.join(ROOT, 'install.js'), t], { encoding: 'utf8', env: Object.assign({}, process.env, { HOME, USERPROFILE: HOME }) }); assert.equal(r.status, 0, r.stderr);
   const m = require(path.join(ROOT, 'guards', 'context.js')).measure(t);
   assert.equal(m.totals.skills, data.kit.totals.alwaysLoaded.skills); assert.equal(m.totals.agents, data.kit.totals.alwaysLoaded.agents);
@@ -174,7 +175,7 @@ test('Decisions link to their files, evals show the baseline, the vendor tab spl
   assert.ok(ev.extras.some((x) => /Baseline/.test(x.title) && x.rows.length)); assert.ok(ev.extras.some((x) => /no case yet/.test(x.title) && x.rows.length >= 10));
   const v = data.tabs[6].items; assert.equal(v.filter((i) => i.install === 'link-only').length, data.kit.totals.linkOnly); assert.ok(v.filter((i) => i.install !== 'link-only').every((i) => /^[\w.-]+$/.test(i.facet)));
   assert.deepEqual(data.tabs[0].extras[0].rows.map((r) => r[0]), ['feature', 'bug', 'refactor', 'research']);
-  assert.ok(data.tabs[1].extras.some((x) => /model table/.test(x.title) && x.rows.length === 11)); assert.ok(data.tabs[4].extras.some((x) => /Card life cycle/.test(x.title)));
+  assert.ok(data.tabs[1].extras.some((x) => /model table/.test(x.title) && x.rows.length === 12)); assert.ok(data.tabs[4].extras.some((x) => /Card life cycle/.test(x.title)));
 });
 
 // ---- the honest "what enforces it" column (review of the page) ----
@@ -184,7 +185,7 @@ const rowOf = (h, name) => h.split(' data-row ').slice(1).find((r) => r.includes
 const putMap = (d, enforced) => fs.writeFileSync(path.join(d, 'scripts', 'guide-enforcement.json'), JSON.stringify({ enforced }));
 // git with no user or system config: an empty file, not os.devNull (\\.\nul on Windows, which git there does not take as a config file).
 // A failed git call fails the test with git's own words: silently, the build would fall back to the filesystem walk and pass for git.
-const NO_GIT_CONFIG = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'gitcfg-')), 'empty'); fs.writeFileSync(NO_GIT_CONFIG, '');
+const NO_GIT_CONFIG = path.join(TMP.make('gitcfg-'), 'empty'); fs.writeFileSync(NO_GIT_CONFIG, '');
 const gitIn = (d, ...a) => {
   const r = cp.spawnSync('git', a, { cwd: d, encoding: 'utf8', env: Object.assign({}, process.env, { GIT_CONFIG_GLOBAL: NO_GIT_CONFIG, GIT_CONFIG_NOSYSTEM: '1' }) });
   assert.equal(r.status, 0, 'git ' + a.join(' ') + ' failed: ' + (r.error ? r.error.message : r.stderr));

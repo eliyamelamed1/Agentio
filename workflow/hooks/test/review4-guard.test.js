@@ -1,4 +1,5 @@
 'use strict';
+const TMP = require('../../../test/tmp.js');
 // Fourth review, part 1: bypasses of the shell guard. Each test opens a flow in projects/a at build with T1 red, so editing
 // src/login.js is allowed and only the rule under test can block. Every block is checked by its reason, not only its exit code.
 const test = require('node:test'); const assert = require('node:assert');
@@ -32,7 +33,7 @@ test('A1: patch, git apply and git am let the diff pick the files: unsure; "<" i
 
 test('A2: every spelling of the kit installer is blocked from anywhere while a flow is open; --check alone and --print pass', () => {
   const w = world(); const h = w.home;
-  const copy = fs.mkdtempSync(path.join(os.tmpdir(), 'kitcopy-')).replace(/\\/g, '/');
+  const copy = TMP.make('kitcopy-').replace(/\\/g, '/');
   fs.mkdirSync(copy + '/workflow/hooks', { recursive: true }); fs.writeFileSync(copy + '/install.js', ''); fs.writeFileSync(copy + '/workflow/hooks/agentio-user-hooks.js', '');
   const INSTALL = /installer|install\.js/;
   for (const c of ['node install --remove .', 'node ./install --home', 'node install.cjs --home', 'node install.mjs --cloud x', 'npm exec -- node install.js --home', 'npx node install.js --home',

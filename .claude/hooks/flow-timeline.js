@@ -4,7 +4,7 @@
 //   start {type, task} · phase {from, to} · review {round, lens, result, findings, ids, items [{ids, sev, files}], fixed refs} ·
 //   run {what, cmd, ms, ok} · reopen {} (the user answered the explain stop with words, not an approval) ·
 //   wait {from, ms, phase, stop} (a Stop of the main agent until the next prompt: the user's time, never work time) ·
-//   agent {phase, id (short hash), type} (the first write of a sub-agent in a phase) · seal {} · retro {kept, rolledBack} · end {how}
+//   task {id} (the engine moved to this task: its time is until the next task event or the review) · agent {phase, id (short hash), type} (the first write of a sub-agent in a phase) · seal {} · retro {kept, rolledBack} · end {how}
 // Written by flow-state.js (phases, red, verify, reviews, seals, the retro gate), the launcher (waits, agents) and flow-turn (end).
 // <id>.timelines.json keeps the summaries of the last HISTORY flows of this project. Nothing here holds prompt text or file contents.
 // Every number is derived from these machine records and from the guard's authors log (who wrote which file, when); the agent whose
@@ -56,7 +56,7 @@ function onEvent(dir, state, event, input, blocked) {
   } catch (e) { /* only a record */ }
 }
 /** The findings of one review record: the lines under ## Fix and ## Skipped, their checklist ids ([sec-input]) and short titles. */
-const SEV = /\[(high|medium|low)\]|\bseverity:\s*(high|medium|low)\b/i;
+const SEV = /\[(critical|high|medium|low)\]|\bseverity:\s*(critical|high|medium|low)\b/i;
 const FILE = /(?:^|[\s`(])((?:[\w.-]+\/)*[\w-]+\.[A-Za-z]{1,5})(?=[\s`),:;]|$)/g;
 function findingsOf(text) {
   const out = { n: 0, ids: [], titles: [], items: [], fixed: [] };
@@ -115,19 +115,32 @@ function summarize(events, now, writes) {
   const agents = ev.filter((e) => e.k === 'agent').map((e) => ({ phase: e.phase, type: e.type }));
   const retro = ev.filter((e) => e.k === 'retro').reduce((a, e) => ({ kept: a.kept + (e.kept || 0), rolledBack: a.rolledBack + (e.rolledBack || 0) }), { kept: 0, rolledBack: 0 });
   const totalMs = Math.max(0, to - from);
+  // Each task's own work time: from its task event to the next one, or to the first step into review, less the user's waits in it.
+  const taskEv = ev.filter((e) => e.k === 'task'); const intoReview = ev.find((e) => e.k === 'phase' && e.to === 'review'); const taskMs = {};
+  taskEv.forEach((e, i) => {
+    const a = t(e); const nextAt = taskEv[i + 1] ? t(taskEv[i + 1]) : intoReview && t(intoReview) > a ? t(intoReview) : to; const b = Math.max(a, nextAt);
+    const w = waits.filter((x) => t(x) > a && t(x) <= b).reduce((n, x) => n + (x.ms || 0), 0); taskMs[e.id] = (taskMs[e.id] || 0) + Math.max(0, b - a - w);
+  });
   // Real findings: each finding of a FAIL round, against the writes until the next review event (the fix round) and the next record.
   const revEv = ev.filter((e) => e.k === 'review'); let real = 0; let judged = 0; const sev = {};
-  for (const r of revEv) for (const it of r.items || []) if (it.sev) sev[it.sev] = (sev[it.sev] || 0) + 1;
+  // Per lens (decision 0020): rounds, findings by severity, round-1 against later rounds, and the review phase's work time shared equally by its records.
+  const lenses = {}; const lens = (l) => (lenses[l] = lenses[l] || { rounds: 0, fail: 0, findings: 0, sev: {}, real: 0, judged: 0, reviewMs: 0, round1: 0, later: 0, afterPass: 0, critAfterPass: 0 });
+  const share = revEv.length && phases.review ? phases.review.workMs / revEv.length : 0; const passedLens = new Set();
+  for (const r of revEv) {
+    const o = lens(r.lens); o.rounds += 1; o.findings += r.findings || 0; o.reviewMs += Math.round(share); if (r.result === 'FAIL') o.fail += 1; if (r.round > 1) o.later += r.findings || 0; else o.round1 += r.findings || 0;
+    for (const it of r.items || []) if (it.sev) { sev[it.sev] = (sev[it.sev] || 0) + 1; o.sev[it.sev] = (o.sev[it.sev] || 0) + 1; }
+    if (r.result === 'PASS') passedLens.add(r.lens); else if (passedLens.has(r.lens)) { o.afterPass += 1; if ((r.items || []).some((it) => it.sev === 'critical' || it.sev === 'high')) o.critAfterPass += 1; }
+  }
   revEv.forEach((r, i) => {
     if (r.result !== 'FAIL') return; const next = revEv.slice(i + 1).find((x) => x.round > r.round); const until = next ? t(next) : to;
     const w = (writes || []).filter((x) => Date.parse(x.at) > t(r) && Date.parse(x.at) <= until && x.cls !== 'flow' && !/^\.flow\//.test(x.file));
     const stem = (p) => String(p).split('/').pop().replace(/\.(test|spec)\./, '.').replace(/\.[^.]+$/, '');
     for (const it of (r.items || []).filter((x) => !x.skipped)) {
-      judged += 1;
+      judged += 1; lens(r.lens).judged += 1;
       const named = it.files.some((f) => w.some((x) => x.file === f || x.file.endsWith('/' + f)));
       const listed = next && (next.fixed || []).some((x) => it.ids.includes(x) || it.files.includes(x));
       const tested = w.some((x) => L.isTestFile(x.file) && it.files.some((f) => stem(f) === stem(x.file))); // a test of a file it names
-      if (named || tested || listed) real += 1;
+      if (named || tested || listed) { real += 1; lens(r.lens).real += 1; }
     }
   });
   // Escapes: defects found after a review passed, from sources independent of the builder.
@@ -141,7 +154,7 @@ function summarize(events, now, writes) {
     totalMs, waitMs, workMs: Math.max(0, totalMs - waitMs), stops: waits.filter((w) => w.stop).length, phases, reviews,
     rounds: new Set(reviews.map((r) => r.round)).size, failRounds: new Set(reviews.filter((r) => r.result === 'FAIL').map((r) => r.round)).size,
     runs, testMs: runs.reduce((n, r) => n + (r.ms || 0), 0), agents, seals: ev.filter((e) => e.k === 'seal').length, retro,
-    rejected, findings: reviews.reduce((n, r) => n + (r.findings || 0), 0), realFindings: real, judgedFindings: judged, severity: sev, escapes,
+    rejected, lenses, taskMs, findings: reviews.reduce((n, r) => n + (r.findings || 0), 0), realFindings: real, judgedFindings: judged, severity: sev, escapes,
     findingsPerReviewHour: phases.review && phases.review.workMs ? Math.round(reviews.reduce((n, r) => n + (r.findings || 0), 0) / (phases.review.workMs / 3600000) * 10) / 10 : null };
 }
 /** 1h40, 12m, 45s. */

@@ -20,15 +20,16 @@ function parseModel(s) {
   const words = String(s || '').toLowerCase().split(/[\s·/,|]+/).filter(Boolean);
   return { model: words[0] || null, effort: words.find((w) => EFFORTS.includes(w)) || null };
 }
-/** The model and effort a task runs on: the card's own model/effort when set, else the table row for its kind, else for its size,
+/** The model and effort a task runs on: the card's own model/effort when set, else security when the task declares security: true, else the table row for its kind, else for its size,
  *  else the table's default. Each field falls back on its own, so a card with only a model still gets an effort. */
 function modelFor(task, table) {
   const T = table || loadTable(); const t = task || {};
   const card = parseModel(t.model); if (t.effort && EFFORTS.includes(String(t.effort).toLowerCase())) card.effort = String(t.effort).toLowerCase();
   const kind = t.kind && (T.tiers[t.kind] ? t.kind : T.kinds[String(t.kind).toLowerCase()]);
   const size = t.size && T.sizes[String(t.size).toUpperCase()];
-  const tier = kind || size || T.default; const row = T.tiers[tier];
-  const source = card.model ? 'card' : kind ? 'kind' : size ? 'size' : 'default';
+  const sec = t.security === true && T.tiers.security ? 'security' : null; // a task that declares it is security work (decision 0020)
+  const tier = sec || kind || size || T.default; const row = T.tiers[tier];
+  const source = card.model ? 'card' : sec ? 'security' : kind ? 'kind' : size ? 'size' : 'default';
   return { model: card.model || row.model, effort: card.effort || row.effort, tier, source };
 }
 const cap = (s) => String(s).charAt(0).toUpperCase() + String(s).slice(1);

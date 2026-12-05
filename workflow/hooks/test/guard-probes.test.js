@@ -1,4 +1,5 @@
 'use strict';
+const TMP = require('../../../test/tmp.js');
 // The guard's literal-path probes: every known way a Bash command wrote a protected or out-of-scope path past the guard (must block),
 // and the harmless commands that must still pass (no false blocks). The deterministic check before any review of the guard
 // (workflow/skills/flow/review.md, self-check). Each probe runs on this OS and with process.platform forced to the other one, where the
@@ -25,7 +26,7 @@ const made = []; // the project folders this file makes, removed at the end (a f
 test.after(() => { for (const d of made) ((d) => { try { fs.rmSync(d, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); } catch (e) { process.stderr.write('# temp folder left (' + e.code + ', still in use on Windows): ' + d + '\n'); } })(d); });
 /** A project folder in lower case: the state file's name hashes the folder lower-cased on Windows, so a forced win32 run finds the flow. */
 function lowerProject() {
-  const t = fs.mkdtempSync(path.join(os.tmpdir(), 'flowprobe-')).replace(/\\/g, '/'); const d = t.toLowerCase() + '-p';
+  const t = TMP.make('flowprobe-').replace(/\\/g, '/'); const d = t.toLowerCase() + '-p';
   fs.mkdirSync(d); fs.rmSync(t, { recursive: true, force: true });
   made.push(d);
   fs.writeFileSync(d + '/check.js', "process.exit(require('fs').existsSync('green') ? 0 : 1)");

@@ -1,4 +1,5 @@
 'use strict';
+const TMP = require('../tmp.js');
 // T2: the plan page in the short format the owner picked (4 Dec). Everything above the dashed line is enough to approve;
 // the rest ("Depth") is folded. Checked on the built HTML, no browser: the page is static, so the markup is the contract.
 const test = require('node:test'); const assert = require('node:assert');
@@ -105,7 +106,7 @@ test('Questions and explain pages still build, and the plan page carries the has
   const fx = (n) => JSON.parse(fs.readFileSync(path.join(ROOT, 'workflow/skills/flow/test/fixtures', n + '.json'), 'utf8'));
   for (const k of ['questions', 'explain']) { assert.deepEqual(B.validate(k, fx(k)), []); assert.match(B.render(k, fx(k)), /<title>[^<]*Lock an account/); }
   const os = require('os'); const cp = require('child_process');
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 't2page-')); fs.mkdirSync(dir + '/.flow'); fs.writeFileSync(dir + '/.flow/plan.json', JSON.stringify(plan()));
+  const dir = TMP.make('t2page-'); fs.mkdirSync(dir + '/.flow'); fs.writeFileSync(dir + '/.flow/plan.json', JSON.stringify(plan()));
   const r = cp.spawnSync(process.execPath, [path.join(ROOT, 'workflow/skills/flow/build-page.js'), 'plan', '--dir', dir], { encoding: 'utf8' }); assert.equal(r.status, 0, r.stderr);
   assert.match(fs.readFileSync(dir + '/.flow/plan.html', 'utf8'), /<meta name="flow-plan" content="[0-9a-f]{40}">/);
 });
@@ -127,4 +128,18 @@ test('The questions and explain pages keep a placeholder-looking or $&-style tit
     assert.equal(/<title>([^<]*)<\/title>/.exec(h)[1], (kind === 'questions' ? 'Questions: ' : 'Explain: ') + title.replace(/&/g, '&amp;'), kind + ' ' + title);
     assert.ok(h.includes('var FLOW='), kind + ': data block is present: ' + title);
   }
+});
+
+test('T14 item 3: the tickets show an estimate each and the whole job; a half-filled or bad estimate is refused; none stays valid', () => {
+  const d = plan((x) => { x.tasks.forEach((t, i) => { t.estimate = 20 + i * 15; }); x.estimate = 95; });
+  assert.deepEqual(B.validate('plan', d), []);
+  const fmt = (n) => (n < 60 ? n + 'm' : Math.floor(n / 60) + 'h' + String(n % 60).padStart(2, '0'));
+  const s = html(d); const tickets = between(s, 'id="tickets"', 'data-stop');
+  d.tasks.forEach((t) => assert.match(between(tickets, 'data-ticket="' + t.id + '"', '</li>'), new RegExp('data-estimate="' + t.id + '">~' + fmt(t.estimate) + '<')));
+  assert.match(between(s, 'data-estimate-total', '</div>'), /whole job.*1h35/i);
+  const sum = plan((x) => { x.tasks.forEach((t) => { t.estimate = 30; }); }); assert.ok(between(html(sum), 'data-estimate-total', '</div>').includes(fmt(sum.tasks.length * 30)), 'no whole-job value: the tasks add up');
+  const half = plan((x) => { x.tasks[0].estimate = 30; }); assert.match(B.validate('plan', half).join('|'), /estimate.*every task/i);
+  for (const bad of [0, -5, 'soon', 5000]) assert.match(B.validate('plan', plan((x) => { x.tasks.forEach((t) => { t.estimate = bad; }); })).join('|'), /estimate must be a number of minutes from 1 to 600/);
+  assert.match(B.validate('plan', plan((x) => { x.tasks.forEach((t) => { t.estimate = 10; }); x.estimate = 'a day'; })).join('|'), /plan: estimate must be a number of minutes/);
+  const none = plan(); assert.deepEqual(B.validate('plan', none), []); assert.match(html(none), /data-estimate-total[^>]*>[^<]*no estimate/i, 'shown, never silent');
 });

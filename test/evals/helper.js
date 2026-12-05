@@ -1,9 +1,10 @@
 'use strict';
+const TMP = require('../tmp.js');
 // Shared setup for the evals tests: a HOME of its own, a copy of the kit (the working tree) to weaken or break, and the evals CLIs run
 // the way a user runs them. Never the real home.
 const fs = require('fs'); const os = require('os'); const path = require('path'); const cp = require('child_process');
 const ROOT = path.resolve(__dirname, '..', '..');
-const tmp = (p) => fs.mkdtempSync(path.join(os.tmpdir(), p)).replace(/\\/g, '/');
+const tmp = (p) => TMP.make(p).replace(/\\/g, '/');
 const HOME = tmp('evalshome-'); process.env.HOME = HOME; process.env.USERPROFILE = HOME;
 process.env.AGENTIO_TEST = '1'; // a launcher run by a test is never a real Claude Code firing (guards/firings.js seen)
 const env = (extra) => { const e = Object.assign({}, process.env, { HOME, USERPROFILE: HOME }, extra || {}); delete e.FLOW_HOOK; delete e.CLAUDE_PROJECT_DIR; delete e.NODE_TEST_CONTEXT; return e; };

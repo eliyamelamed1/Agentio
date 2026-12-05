@@ -1,4 +1,5 @@
 'use strict';
+const TMP = require('../../../test/tmp.js');
 // Start to end: install into an empty home, then run a toy bug task through every gate.
 // The hooks are called the way Claude Code calls them (JSON on stdin); Claude Code itself is not part of this test.
 const test = require('node:test'); const assert = require('node:assert');
@@ -7,9 +8,9 @@ const PACK = path.resolve(__dirname, '..', '..'); // workflow/
 const ROOT = path.resolve(PACK, '..');
 
 test('install, then a toy bug task passes every gate and produces the explain and lesson page', () => {
-  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'flowhome-')).replace(/\\/g, '/');
+  const home = TMP.make('flowhome-').replace(/\\/g, '/');
   const env = Object.assign({}, process.env, { HOME: home, USERPROFILE: home }); delete env.FLOW_HOOK; delete env.CLAUDE_PROJECT_DIR;
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'flowproj-')).replace(/\\/g, '/');
+  const dir = TMP.make('flowproj-').replace(/\\/g, '/');
   fs.mkdirSync(dir + '/.claude'); fs.writeFileSync(dir + '/.claude/settings.json', JSON.stringify({ model: 'x', hooks: { Stop: [{ hooks: [{ type: 'command', command: 'echo mine' }] }] } }));
   const inst = () => cp.spawnSync(process.execPath, [path.join(ROOT, 'install.js'), dir], { encoding: 'utf8', env });
   assert.equal(inst().status, 0); assert.equal(inst().status, 0); // twice: no duplicates
@@ -80,16 +81,16 @@ test('install, then a toy bug task passes every gate and produces the explain an
 });
 
 test('install keeps other hooks, even in a shared group, and refuses a broken settings.json before copying', () => {
-  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'flowhome-')).replace(/\\/g, '/');
+  const home = TMP.make('flowhome-').replace(/\\/g, '/');
   const env = Object.assign({}, process.env, { HOME: home, USERPROFILE: home });
   const inst = (repo, ...a) => cp.spawnSync(process.execPath, [path.join(ROOT, 'install.js'), ...a, repo], { encoding: 'utf8', env });
-  const repo = fs.mkdtempSync(path.join(os.tmpdir(), 'flowproj-')).replace(/\\/g, '/'); fs.mkdirSync(repo + '/.claude');
+  const repo = TMP.make('flowproj-').replace(/\\/g, '/'); fs.mkdirSync(repo + '/.claude');
   const mine = { hooks: [{ type: 'command', command: 'node workflow-guard.js' }, { type: 'command', command: 'node mine.js' }] };
   fs.writeFileSync(repo + '/.claude/settings.json', '\uFEFF' + JSON.stringify({ hooks: { PreToolUse: [mine] } }));
   assert.equal(inst(repo).status, 0); assert.equal(inst(repo, '--remove').status, 0);
   assert.deepEqual(JSON.parse(fs.readFileSync(repo + '/.claude/settings.json', 'utf8')).hooks.PreToolUse, [mine]);
   for (const bad of ['null', '{"hooks":{"Stop":{}}}', '{oops']) {
-    const r2 = fs.mkdtempSync(path.join(os.tmpdir(), 'flowproj-')); fs.mkdirSync(r2 + '/.claude'); fs.writeFileSync(r2 + '/.claude/settings.json', bad);
+    const r2 = TMP.make('flowproj-'); fs.mkdirSync(r2 + '/.claude'); fs.writeFileSync(r2 + '/.claude/settings.json', bad);
     const r = inst(r2);
     assert.equal(r.status, 1, bad); assert.equal(fs.existsSync(r2 + '/.claude/hooks'), false, 'nothing copied for ' + bad);
   }

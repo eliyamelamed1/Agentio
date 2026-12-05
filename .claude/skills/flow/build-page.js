@@ -36,6 +36,7 @@ function checkItem(it, name, problems, opts) {
   else if (it.files !== undefined && !(Array.isArray(it.files) && it.files.every(str))) bad('files', 'must be a list of paths'); // research steps may have none
   // Shown on the plan page only; optional so an older plan still builds.
   if (it.model !== undefined && (!str(it.model) || it.model.length > LIM.model)) bad('model', 'is too long or empty (limit ' + LIM.model + ' characters), e.g. "Sonnet · high"');
+  if (it.estimate !== undefined && !(typeof it.estimate === 'number' && Number.isFinite(it.estimate) && it.estimate >= 1 && it.estimate <= 600)) bad('estimate', 'must be a number of minutes from 1 to 600'); // the planner's guess; the stats record keeps it against the actual time
   if (it.does !== undefined && (!str(it.does) || it.does.length > LIM.does)) bad('does', 'is too long or empty (limit ' + LIM.does + ' characters)');
   if (it.tests !== undefined) list('tests', LIM.tests, LIM.testLine, false);
   if (opts.mustCheck && !str(it.check)) bad('check', 'is missing: the summary needs one "check by hand" step for the user');
@@ -142,6 +143,9 @@ function validate(kind, d, opts) {
     checkRound(d, problems, opts && opts.card);
   } else if (kind === 'plan') {
     if (!d.spec) problems.push('spec is missing'); else { checkItem(Object.assign({ id: 'spec', map: 'Full spec' }, d.spec), 'spec', problems, {}); checkCanBreak(d.spec.canBreak, type, problems); checkShort(d.spec.short, problems); }
+    // Estimates: all or none of the tasks, and the whole job's own number (else the tasks add up).
+    if (d.estimate !== undefined && !(typeof d.estimate === 'number' && Number.isFinite(d.estimate) && d.estimate >= 1 && d.estimate <= 9999)) problems.push('plan: estimate must be a number of minutes from 1 to 9999 (the whole job)');
+    if (Array.isArray(d.tasks) && d.tasks.some((t) => t && t.estimate !== undefined) && d.tasks.some((t) => t && t.estimate === undefined)) problems.push('tasks: estimate is missing on some tasks: give every task an estimate (minutes), or none');
     // Coverage: everything the spec promises must be built by a task, and every task must build something promised.
     const delivers = d.spec && d.spec.delivers;
     if (!Array.isArray(delivers) || !delivers.length || !delivers.every(str)) problems.push('spec: delivers is missing: list every thing this plan promises to deliver (each part, page, tool), one short name each');

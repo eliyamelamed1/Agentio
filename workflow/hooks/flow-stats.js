@@ -33,10 +33,47 @@ function kitVersion(root, state) {
 }
 /** The always-loaded and per-turn cost now (guards/context.js), or null when it cannot be measured. */
 function cost(root) { try { const m = L.guard('context').measure(root).totals; return { alwaysLoaded: m.total, perTurn: m.hookFlow }; } catch (e) { return null; } }
+/** True when a failing test run was recorded for the task (task.redAt, set by flow-state.js red) before the first write to one of its code files (the guard's authors log). */
+function redFirst(t, writes) {
+  if (!t.redAt) return false; const re = (g) => new RegExp('^(?:.*/)?' + String(g).replace(/\\/g, '/').replace(/^\.\//, '').replace(/[.+^$(){}|[\]]/g, '\\$&').replace(/\*\*/g, '\u0000').replace(/\*/g, '[^/]*').replace(/\u0000/g, '.*') + '$');
+  const pats = (t.files || []).map(re); const first = (writes || []).filter((w) => !L.isTestFile(w.file) && pats.some((p) => p.test(String(w.file).replace(/\\/g, '/')))).map((w) => Date.parse(w.at)).filter(Number.isFinite).sort((a, b) => a - b)[0];
+  return first === undefined || Date.parse(t.redAt) <= first;
+}
+const LAST_FLOWS = 20;
+/** The weekly value analysis (decision 0020): proposals from the lens table, per change type with at least MIN_FLOWS flows. Never applied here.
+ *  A lens with a critical escape in the last 20 flows is never proposed for lowering; adding depth goes to the evals gate like any change. */
+function valueReport(recs) {
+  const recent = lensRows(recs.slice(-LAST_FLOWS)).rows; const prot = Object.keys(recent).filter((l) => recent[l].criticalEscapes > 0).sort();
+  const proposals = []; const tooFew = [];
+  for (const [type, g] of Object.entries(lensTable(recs).byType)) {
+    if (!g.enough) { tooFew.push(type + ' ' + g.n); continue; }
+    for (const l of Object.keys(g.lenses).sort()) {
+      const o = g.lenses[l]; const at = l + ' on ' + type + ' (N=' + o.n + ')';
+      if (o.criticalEscapes > 0) proposals.push({ type, lens: l, action: 'add', why: o.criticalEscapes + ' critical escape' + (o.criticalEscapes === 1 ? '' : 's') + ' got past this lens: more depth (a round, a second reader)', at });
+      else if (o.marginal && o.marginal.ratio !== null && o.marginal.ratio >= 1) proposals.push({ type, lens: l, action: 'add', why: 'later rounds find as much as round 1 (' + o.marginal.ratio + 'x): the first round stops too early', at });
+      else if (o.n >= MIN_FLOWS && o.critMajor === 0 && o.escapes === 0 && !prot.includes(l)) proposals.push({ type, lens: l, action: 'lower', why: 'no critical or high finding in ' + o.n + ' flows and no escapes: a candidate for less depth', at });
+    }
+  }
+  return { applied: false, proposals, protected: prot, tooFew, min: MIN_FLOWS, last: LAST_FLOWS };
+}
+function valueText(v) {
+  const l = ['Value report (proposals only: the owner decides; the evals gate checks any change; nothing is applied here)'];
+  for (const p of v.proposals) l.push('PROPOSE ' + p.action + ': ' + p.at + ': ' + p.why);
+  if (!v.proposals.length) l.push('No change proposed.');
+  if (v.protected.length) l.push('Never proposed for lowering (a critical escape in the last ' + v.last + ' flows): ' + v.protected.join(', '));
+  if (v.tooFew.length) l.push('No conclusion for ' + v.tooFew.join(', ') + ': too few flows (needs ' + v.min + ' per change type)');
+  return l.join('\n');
+}
+/** The planner's estimate against the actual work time, per task and in all (minutes). Missing estimates are null, never 0. */
+function estimateOf(state, s, writes) {
+  const num = (x) => (typeof x === 'number' && Number.isFinite(x) && x > 0 ? x : null); const tasks = (state.tasks || []).map((t) => ({ id: t.id, estimateMin: num(t.estimate), actualMin: Math.round(((s.taskMs || {})[t.id] || 0) / 60000), redFirst: redFirst(t, writes) }));
+  const sum = tasks.length && tasks.every((t) => t.estimateMin !== null) ? tasks.reduce((n, t) => n + t.estimateMin, 0) : null;
+  return { totalMin: num(state.estimateTotal) || sum, actualMin: Math.round((s.workMs || 0) / 60000), tasks, missing: tasks.filter((t) => t.estimateMin === null).length };
+}
 /** The record of one flow. root: the home or repo (its .claude/), dir: the project. */
 function build(dir, root, state, now) {
   const s = T.summarize(T.read(dir), now, T.authors(dir));
-  const lens = {}; for (const r of s.reviews) { const x = lens[r.lens] = lens[r.lens] || { rounds: 0, fail: 0, findings: 0 }; x.rounds += 1; if (r.result === 'FAIL') x.fail += 1; x.findings += r.findings || 0; }
+  const lens = s.lenses; // per lens: rounds, fail, findings, sev, real, judged, reviewMs, round1, later, afterPass, critAfterPass
   const cats = {}; for (const r of s.reviews) for (const id of r.ids) cats[id] = (cats[id] || 0) + 1;
   const models = {}; for (const a of s.agents) { const k = (a.type || 'unknown') + ' · ' + modelOf(root, a.type); models[k] = (models[k] || 0) + 1; }
   return {
@@ -47,6 +84,7 @@ function build(dir, root, state, now) {
     reviews: { rounds: s.rounds, failRounds: s.failRounds, byLens: lens }, findingCategories: cats,
     findings: { total: s.findings, real: s.realFindings, judged: s.judgedFindings, severity: s.severity, perReviewHour: s.findingsPerReviewHour }, escapes: s.escapes,
     files: Array.from(new Set((state.tasks || []).flatMap((t) => (t.files || []).concat(t.tests || [])))).slice(0, 40), // paths only: a later bug flow on them is an escape
+    estimate: estimateOf(state, s, T.authors(dir)),
     runs: s.runs.map((r) => ({ what: r.what, ms: r.ms, ok: r.ok })), testMs: s.testMs,
     agents: { count: s.agents.length, models }, pace: { none: !!(state.pace && state.pace.none), by: require('./flow-pace').writer(dir) }, retro: s.retro, sealBreaks: s.seals, blocks: blocks(dir, state.started),
     cost: state.statsCost || null, kit: kitVersion(root, state),
@@ -111,6 +149,7 @@ function aggregate(recs) {
   const reviewMs = recs.reduce((n, r) => n + ((r.phases && r.phases.review && r.phases.review.workMs) || 0), 0);
   return {
     escapes, laterBugFlows: later.reduce((a, b) => a + b, 0), findings, real, judged, findingsPerReviewHour: reviewMs ? Math.round(findings / (reviewMs / 3600000) * 10) / 10 : null,
+    lensTable: lensTable(recs), estimates: estimates(recs), redFirst: redFirstShare(recs),
     flows: recs.length, byType: by((r) => r.type), byTier: by((r) => r.card && r.card.tier),
     paceNoneShare: recs.length ? recs.filter((r) => r.pace && r.pace.none).length / recs.length : 0, paceByMain: recs.filter((r) => r.pace && r.pace.by === 'main').length,
     failRoundShare: recs.length ? recs.filter((r) => r.reviews && r.reviews.failRounds > 0).length / recs.length : 0,
@@ -119,7 +158,53 @@ function aggregate(recs) {
     testShare: work ? test / work : 0, trend, last: last.map((r) => ({ file: r.file, type: r.type, workMs: r.workMs })),
   };
 }
+const MIN_FLOWS = 8; const SEVS = ['critical', 'high', 'medium', 'low']; const PREFIX = { code: 'code', sec: 'security', page: 'page' }; // a finding category's prefix names the lens that owns it
+const medF = (a) => { if (!a.length) return null; const x = a.slice().sort((p, q) => p - q); const m = Math.floor(x.length / 2); return Math.round((x.length % 2 ? x[m] : (x[m - 1] + x[m]) / 2) * 100) / 100; };
+/** Value of each lens over some flows: rows by lens, and the escapes no lens owns (the user's words at explain, a later bug flow with no known category). */
+function lensRows(recs) {
+  const rows = {}; let unattributed = 0;
+  const row = (l) => (rows[l] = rows[l] || { n: 0, rounds: 0, fail: 0, reviewMs: 0, findings: 0, sev: { critical: 0, high: 0, medium: 0, low: 0 }, confirmed: 0, judged: 0, escapes: 0, criticalEscapes: 0, round1Findings: 0, laterRounds: 0, laterFindings: 0 });
+  recs.forEach((r, i) => {
+    const by = (r.reviews && r.reviews.byLens) || {};
+    for (const [l, x] of Object.entries(by)) {
+      const o = row(l); o.n += 1; o.rounds += x.rounds || 0; o.fail += x.fail || 0; o.reviewMs += x.reviewMs || 0; o.findings += x.findings || 0; o.confirmed += x.real || 0; o.judged += x.judged || 0;
+      for (const k of SEVS) o.sev[k] += (x.sev && x.sev[k]) || 0;
+      o.escapes += x.afterPass || 0; o.criticalEscapes += x.critAfterPass || 0; o.round1Findings += x.round1 || 0; o.laterRounds += Math.max(0, (x.rounds || 0) - 1); o.laterFindings += x.later || 0;
+    }
+    unattributed += (r.escapes && r.escapes.reopened) || 0;
+    // A later bug flow on the same files is a defect that got past review. A category of its own ("sec-input") names the lens that should have seen it;
+    // none: it is counted, owned by no lens. It counts as critical: it was real enough to need its own flow.
+    for (const b of recs.slice(i + 1).filter((x) => x.type === 'bug' && (x.files || []).some((f) => (r.files || []).includes(f)))) {
+      const owners = Array.from(new Set(Object.keys(b.findingCategories || {}).map((c) => PREFIX[c.split('-')[0]]).filter((l) => l && by[l])));
+      if (!owners.length) unattributed += 1; for (const l of owners) { row(l).escapes += 1; row(l).criticalEscapes += 1; }
+    }
+  });
+  for (const o of Object.values(rows)) {
+    o.critMajor = o.sev.critical + o.sev.high; o.yieldPerHour = o.reviewMs ? Math.round(o.critMajor / (o.reviewMs / 3600000) * 10) / 10 : null; o.confirmedRate = o.judged ? o.confirmed / o.judged : null;
+    o.marginal = o.laterRounds ? { laterRounds: o.laterRounds, laterFindings: o.laterFindings, ratio: o.round1Findings ? Math.round((o.laterFindings / o.laterRounds) / (o.round1Findings / o.n) * 100) / 100 : null } : null;
+  }
+  return { rows, unattributed };
+}
+function lensTable(recs) {
+  const all = lensRows(recs); const byType = {}; const types = {}; for (const r of recs) if (r.type) (types[r.type] = types[r.type] || []).push(r);
+  for (const [k, g] of Object.entries(types)) byType[k] = { n: g.length, enough: g.length >= MIN_FLOWS, lenses: lensRows(g).rows };
+  return { min: MIN_FLOWS, all: all.rows, unattributedEscapes: all.unattributed, byType };
+}
+/** The planner's estimate against what it took: median actual/estimate for the whole job and per task. */
+function estimates(recs) {
+  const withE = recs.filter((r) => r.estimate && r.estimate.totalMin > 0 && r.estimate.actualMin > 0); const tasks = withE.flatMap((r) => r.estimate.tasks || []).filter((t) => t.estimateMin > 0 && t.actualMin > 0);
+  return { flows: withE.length, medianRatio: medF(withE.map((r) => r.estimate.actualMin / r.estimate.totalMin)), tasks: tasks.length, taskMedianRatio: medF(tasks.map((t) => t.actualMin / t.estimateMin)), flowsWithout: recs.length - withE.length };
+}
+const redFirstShare = (recs) => { const t = recs.flatMap((r) => (r.estimate && r.estimate.tasks) || []).filter((x) => typeof x.redFirst === 'boolean'); return { tasks: t.length, first: t.filter((x) => x.redFirst).length }; };
 const pct = (x) => Math.round(x * 100) + '%';
+/** The lens table as lines: every number with its N, and per change type whether there are enough flows to conclude. */
+function lensText(t) {
+  const names = Object.keys(t.all).sort(); if (!names.length) return ['Lens value: no review rounds recorded yet'];
+  const plural = (n, w) => n + ' ' + w + (n === 1 ? '' : 's');
+  return ['Lens value (N = flows that ran the lens; no conclusion under ' + t.min + ' flows per change type):'].concat(names.map((l) => { const o = t.all[l];
+    return '  ' + l + ': N=' + o.n + ' · rounds ' + o.rounds + ' · review ' + T.dur(o.reviewMs) + ' · findings ' + o.findings + ' (' + SEVS.map((k) => k + ' ' + o.sev[k]).join(', ') + ') · confirmed ' + o.confirmed + ' of ' + o.judged + ' · escapes ' + o.escapes + ' (critical ' + o.criticalEscapes + ') · critical+high per review hour ' + (o.yieldPerHour === null ? 'n/a' : o.yieldPerHour); }),
+  ['Change types: ' + (Object.entries(t.byType).map(([k, v]) => k + ' ' + plural(v.n, 'flow') + (v.enough ? ' (enough to conclude)' : ' (too few: needs ' + t.min + ')')).join(' · ') || 'none') + (t.unattributedEscapes ? ' · escapes no lens owns ' + t.unattributedEscapes : '')]);
+}
 /** The aggregates as short lines. */
 function text(a) {
   if (!a.flows) return 'No flow stats yet (docs/flow-stats/ is empty).';
@@ -128,9 +213,12 @@ function text(a) {
     'Median work time by type: ' + grp(a.byType), 'By tier: ' + grp(a.byTier),
     'Flows with a FAIL review round: ' + pct(a.failRoundShare) + ' · with no pace record (pace --none) ' + pct(a.paceNoneShare) + ' · pace written by the main agent ' + a.paceByMain,
     'Findings per review hour: ' + (a.findingsPerReviewHour === null ? 'n/a' : a.findingsPerReviewHour) + ' · real ' + a.real + ' of ' + a.judged + ' fail-round findings · escapes ' + a.escapes + ' (later bug flows on the same files ' + a.laterBugFlows + ')',
+    ...lensText(a.lensTable),
+    ...(a.estimates.flows ? ['Estimate accuracy: actual is ' + a.estimates.medianRatio + 'x the estimate for the whole job (' + a.estimates.flows + ' flow' + (a.estimates.flows === 1 ? '' : 's') + ')' + (a.estimates.tasks ? ', ' + a.estimates.taskMedianRatio + 'x per task (' + a.estimates.tasks + ' task' + (a.estimates.tasks === 1 ? '' : 's') + ')' : '') + ' · flows with no estimate ' + a.estimates.flowsWithout] : ['Estimate accuracy: no flow has an estimate yet']),
+    ...(a.redFirst.tasks ? ['Tasks that went red before the first code edit: ' + pct(a.redFirst.first / a.redFirst.tasks) + ' (' + a.redFirst.first + ' of ' + a.redFirst.tasks + ')'] : []),
     'Top finding categories: ' + (a.topCategories.map(([k, n]) => k + ' ' + n).join(' · ') || 'none'),
     'Slowest phase (all flows): ' + (a.slowestPhase ? (L.LABEL[a.slowestPhase[0]] || a.slowestPhase[0]) + ' ' + T.dur(a.slowestPhase[1]) : 'none'),
     'Test time share of work time: ' + pct(a.testShare),
     'Trend (last ' + Math.min(TREND, a.flows) + '): ' + (a.trend ? 'median work ' + T.dur(a.trend.earlierMedianWorkMs) + ' → ' + T.dur(a.trend.laterMedianWorkMs) : 'needs 4 flows')].join('\n');
 }
-module.exports = { verified, ledgerPath, hashOf, tampered, relDir, build, write, list, aggregate, text, blocks, median, VERSION };
+module.exports = { valueReport, valueText, MIN_FLOWS, lensRows, lensTable, estimates, verified, ledgerPath, hashOf, tampered, relDir, build, write, list, aggregate, text, blocks, median, VERSION };

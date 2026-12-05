@@ -1,4 +1,5 @@
 'use strict';
+const TMP = require('../../../test/tmp.js');
 // Fourth review, part 4: the tamper check. Whatever slips past the guard and changes the live kit or its settings during a flow
 // is caught on the next user prompt and the next stop: approval and proof are void until the user types "kit ok".
 const test = require('node:test'); const assert = require('node:assert');
@@ -9,7 +10,7 @@ const U = require('../agentio-user-hooks');
 
 /** A repo with its own live kit copy (.claude/hooks, build-page.js, page-template.html, settings.json), like install.js makes it. */
 function kitRepo() {
-  const d = fs.mkdtempSync(path.join(os.tmpdir(), 'flowkit-')).replace(/\\/g, '/');
+  const d = TMP.make('flowkit-').replace(/\\/g, '/');
   fs.mkdirSync(d + '/.claude/hooks', { recursive: true }); fs.mkdirSync(d + '/.claude/skills/flow', { recursive: true });
   for (const f of fs.readdirSync(SRC)) if (f.endsWith('.js')) fs.copyFileSync(SRC + '/' + f, d + '/.claude/hooks/' + f);
   for (const f of ['build-page.js', 'page-template.html']) fs.copyFileSync(SRC + '/../skills/flow/' + f, d + '/.claude/skills/flow/' + f);

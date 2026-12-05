@@ -1,4 +1,5 @@
 'use strict';
+const TMP = require('./tmp.js');
 // Project packs, security review of 790c3b6 (decision 0017): manifest names never reach a delete outside .claude/{skills,agents}, merged
 // hooks run whenever a path could reach their project, only blocking results leave an unsure run, symlinks are never copied, only our
 // tags are ours, the addendum lookup reads the home's manifest only, runner failures block a PreToolUse, and the budget is enforced.
@@ -10,7 +11,7 @@ const SH = process.platform === 'win32' ? 'bash' : '/bin/sh';
 const RUN = path.join(ROOT, 'workflow', 'hooks', 'agentio-packs-run.js');
 const R = require(RUN);
 const made = []; // every temp folder (installed kit copies): removed when the file is done
-const tmp = (p) => { const d = fs.mkdtempSync(path.join(os.tmpdir(), p)).replace(/\\/g, '/'); made.push(d); return d; };
+const tmp = (p) => { const d = TMP.make(p).replace(/\\/g, '/'); made.push(d); return d; };
 test.after(() => { for (const d of made) ((d) => { try { fs.rmSync(d, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); } catch (e) { process.stderr.write('# temp folder left (' + e.code + ', still in use on Windows): ' + d + '\n'); } })(d); });
 const read = (f) => fs.readFileSync(f, 'utf8'); const json = (f) => JSON.parse(read(f));
 const put = (f, t) => { fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, t); };

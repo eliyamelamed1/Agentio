@@ -37,6 +37,7 @@ Added for the short plan page:
 
 - **`spec.canBreak`** (required except for research): 1 to 5 lines, each `what could break → how we will notice` (up to 160 characters), found by looking at what calls the code or reads the data the plan changes. The only other form is one line `nothing: <reason>`; the reason is required. The first 3 show above the stop line, all of them under Depth.
 - `spec.short` (optional): `{ "problem", "fix", "first" }`, up to 120 characters each, for the three In-short rows. Missing: the first sentence of `why` and `how`, and the first ticket's result.
+- **Estimates** (always fill them): each task `estimate`, whole minutes from 1 to 600 (your work, not the user's waiting), and the plan's own `estimate` for the whole job (else the tasks add up). All tasks or none; the page shows `~35m` per ticket and the whole job under the list, and says so when there is none. The engine stores them with the actual time per task and in total (`STATE stats` shows how accurate they are).
 - On each task, optional: `model` (who builds it, e.g. `Sonnet · high`, shown as a chip), `does` (one line, up to 140 characters), `tests` (up to 10 lines).
 
 The page, top to bottom: **In short** (Problem, Fix, First result) · **the spec**, open · **What else could break** · **the tickets**, a plain list of id, title, model · a dashed **stop here** line, enough to approve · **Depth**, folded (per ticket what it does, done when, risk; tests; what could break; risks; how it is verified) · one note box. The reader can approve from what is above the line.

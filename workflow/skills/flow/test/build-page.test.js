@@ -1,4 +1,5 @@
 'use strict';
+const TMP = require('../../../../test/tmp.js');
 const test = require('node:test'); const assert = require('node:assert');
 const fs = require('fs'); const os = require('os'); const path = require('path'); const cp = require('child_process');
 const B = require('../build-page.js');
@@ -46,7 +47,7 @@ test('text cannot break out of the page', () => {
   assert.equal((html.match(/<\/script>/g) || []).length, 1); assert.doesNotMatch(html, /<img/);
 });
 test('command line: writes .flow/plan.html, or exits 1 and lists every problem', () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'flowp-')); fs.mkdirSync(dir + '/.flow');
+  const dir = TMP.make('flowp-'); fs.mkdirSync(dir + '/.flow');
   fs.writeFileSync(dir + '/.flow/plan.json', JSON.stringify(fx('plan')));
   const run = () => cp.spawnSync(process.execPath, [path.join(__dirname, '..', 'build-page.js'), 'plan', '--dir', dir], { encoding: 'utf8' });
   assert.equal(run().status, 0);

@@ -80,7 +80,9 @@ test('A full flow through the installed kit: timeline, pace gate, explain line, 
   assert.match(early[0], /^\d{4}-\d{2}-\d{2}-add-login\.json$/);
   assert.equal(rec.type, 'feature'); assert.equal(rec.closed, 'done'); assert.equal(rec.card, null);
   assert.ok(rec.waitMs >= WAIT_MS + 50 && rec.workMs === rec.totalMs - rec.waitMs, JSON.stringify(rec));
-  assert.deepEqual(rec.reviews, { rounds: 2, failRounds: 1, byLens: { code: { rounds: 2, fail: 1, findings: 1 } } });
+  const code = rec.reviews.byLens.code; assert.ok(Number.isInteger(code.reviewMs) && code.reviewMs >= 0); // T14: the per-lens value fields; the time is measured
+  assert.deepEqual(rec.reviews, { rounds: 2, failRounds: 1, byLens: { code: { rounds: 2, fail: 1, findings: 1, sev: {}, real: 0, judged: 1, reviewMs: code.reviewMs, round1: 1, later: 0, afterPass: 0, critAfterPass: 0 } } });
+  assert.ok(rec.estimate && rec.estimate.missing >= 0 && Array.isArray(rec.estimate.tasks), 'T14: the record holds the estimate section');
   assert.deepEqual(rec.findingCategories, { 'code-edge': 1 });
   assert.ok(rec.runs.some((r) => r.what === 'red' && r.ok === false) && rec.runs.every((r) => Number.isInteger(r.ms)));
   assert.equal(rec.agents.count, 5, 'critic, two reviewers, two pace writers: ' + JSON.stringify(rec.agents));

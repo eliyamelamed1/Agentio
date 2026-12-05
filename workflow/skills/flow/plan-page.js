@@ -18,6 +18,10 @@ const splitBreak = (s) => { const m = /^([\s\S]*?)\s*(?:→|->)\s*([\s\S]*)$/.ex
 const TEAM = (() => { for (const p of [path.join(__dirname, 'team', 'lib.js'), path.join(__dirname, '..', '..', 'team', 'lib.js'), path.join(__dirname, '..', '..', '..', 'team', 'lib.js')]) if (fs.existsSync(p)) return require(p); return null; })();
 /** The model a ticket runs on: its own, else the table's row for its kind or size (team/lib.js modelFor). */
 const modelOf = (t) => t.model || (TEAM ? TEAM.label(TEAM.modelFor(t)) : '');
+/** 35m, 1h35 (minutes in). */
+const mins = (n) => (n < 60 ? Math.round(n) + 'm' : Math.floor(n / 60) + 'h' + String(Math.round(n % 60)).padStart(2, '0'));
+/** The whole job's estimate: its own number, else the tasks added up; null when no task has one. */
+const jobEstimate = (d) => (typeof d.estimate === 'number' ? d.estimate : (d.tasks || []).every((t) => typeof t.estimate === 'number') && (d.tasks || []).length ? d.tasks.reduce((n, t) => n + t.estimate, 0) : null);
 const doneWhen = (it) => (it.test ? 'when ' + it.test[1] + ', it should ' + it.test[2] + '.' : it.check || (it.proof || [])[0] || it.afterEnd || '');
 
 function renderPlan(d, { esc, chips, reply }) {
@@ -44,7 +48,8 @@ function renderPlan(d, { esc, chips, reply }) {
     (brk.length > SHOWN_BREAKS ? '<p class="muted bk-more">' + (brk.length - SHOWN_BREAKS) + ' more in Depth</p>' : '') + '</section>' : '';
 
   const tickets = '<section id="tickets"><h3>The ' + T.length + ' ticket' + (T.length > 1 ? 's' : '') + ', in build order</h3><ol class="tk">' + T.map((t) =>
-    '<li data-ticket="' + e(t.id) + '"><span class="id">' + e(t.id) + '</span><span class="nm">' + e(t.title) + '</span>' + (modelOf(t) ? '<span class="chip mdl">' + e(modelOf(t).split(' ')[0]) + '</span>' : '<span></span>') + '</li>').join('') + '</ol></section>';
+    '<li data-ticket="' + e(t.id) + '"><span class="id">' + e(t.id) + '</span><span class="nm">' + e(t.title) + '</span>' + (modelOf(t) ? '<span class="chip mdl">' + e(modelOf(t).split(' ')[0]) + '</span>' : '<span></span>') + (typeof t.estimate === 'number' ? '<span class="est" data-estimate="' + e(t.id) + '">~' + mins(t.estimate) + '</span>' : '<span></span>') + '</li>').join('') + '</ol>' +
+    '<div class="est-total" data-estimate-total>' + (jobEstimate(d) === null ? 'Whole job: no estimate yet. Ask the planner to fill one per ticket and for the whole job.' : 'Whole job: ~' + mins(jobEstimate(d)) + ' of work, not counting your time') + '</div></section>';
 
   const stop = '<div class="cut" data-stop role="separator">Stop here: you can approve now. Below is depth, if you want it.</div>';
 

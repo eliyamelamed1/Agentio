@@ -1,10 +1,11 @@
 'use strict';
+const TMP = require('../tmp.js');
 // T2: the engine lives in workflow/. The installed layout (.claude/hooks/flow-*.js, .claude/skills/flow/) and the /flow command
 // do not change, so these tests pin both sides: sources under workflow/, names in a target as users already know them.
 const test = require('node:test'); const assert = require('node:assert');
 const fs = require('fs'); const os = require('os'); const path = require('path'); const cp = require('child_process');
 const ROOT = path.resolve(__dirname, '..', '..');
-const tmp = (p) => fs.mkdtempSync(path.join(os.tmpdir(), p)).replace(/\\/g, '/');
+const tmp = (p) => TMP.make(p).replace(/\\/g, '/');
 const read = (f) => fs.readFileSync(f);
 function world() {
   const home = tmp('t2home-'); const env = Object.assign({}, process.env, { HOME: home, USERPROFILE: home }); delete env.FLOW_HOOK; delete env.CLAUDE_PROJECT_DIR;

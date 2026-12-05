@@ -63,3 +63,32 @@ test('A skill tagged code only is not loaded on a research task', () => {
   for (const n of any) assert.ok(line.includes(n), n); for (const n of code) assert.ok(!new RegExp('\\b' + n + '\\b').test(line.split('do not apply')[0]), n + ' listed');
   assert.match(line, new RegExp('The ' + code.length + ' code-only guides do not apply\\.$'));
 });
+
+// ---- T14 item 4: the context a role starts with ----
+const roleChars = (d, role, guides, headings) => {
+  const rd = (f) => fs.readFileSync(path.join(d, f), 'utf8').length;
+  const review = fs.readFileSync(path.join(d, '.claude/skills/flow/review.md'), 'utf8');
+  const sect = (h) => (new RegExp('^## ' + h + '[^\\n]*\\n[\\s\\S]*?(?=^## |(?![\\s\\S]))', 'm').exec(review) || [''])[0].length;
+  return rd('.claude/agents/' + role + '.md') + guides.reduce((n, g) => n + rd('.claude/skills/' + g + '/SKILL.md'), 0) + headings.reduce((n, h) => n + sect(h), 0);
+};
+test('T14: per role, the context is its file + the guides it names + its spawn prompt template; each is shown and held to roleChars', () => {
+  const d = repo(); const m = C.measure(d);
+  const by = Object.fromEntries(m.roles.map((r) => [r.name, r])); assert.deepEqual(Object.keys(by).sort(), ['builder', 'codebase-owner', 'definition-checker', 'research-auditor', 'researcher', 'user-advocate']);
+  assert.deepEqual(by['codebase-owner'].guides, ['architecture', 'claude-md', 'code-style', 'structure', 'testing']);
+  assert.equal(by['codebase-owner'].chars, roleChars(d, 'codebase-owner', by['codebase-owner'].guides, ['Code review', 'Security review']));
+  assert.equal(by['definition-checker'].chars, roleChars(d, 'definition-checker', ['claude-md', 'task-definition'], ['Plan critic']));
+  assert.equal(by.researcher.promptChars, 0, 'no spawn template: the role file is the brief'); assert.ok(by.builder.chars > fs.statSync(d + '/.claude/agents/builder.md').size / 2);
+  const r = ctx(d, '--check'); assert.equal(r.code, 0, r.out + r.err);
+  assert.match(r.out, /^role codebase-owner +\d+ \/ \d+/m); assert.match(r.out, /^role builder +\d+ \/ \d+/m);
+});
+test('T14: a role over its roleChars budget fails --check, and the plain run, naming the role and what it loads', () => {
+  const d = repo(); const m = C.measure(d); const own = m.roles.find((r) => r.name === 'codebase-owner');
+  const c = JSON.parse(fs.readFileSync(d + '/agentio.config.json', 'utf8')); c.contextBudget.roleChars = Object.assign({}, c.contextBudget.roleChars, { 'codebase-owner': own.chars - 1 }); config(d, c);
+  for (const a of [['--check'], []]) { const r = ctx(d, ...a); assert.equal(r.code, 1, r.out + r.err); assert.match(r.out + r.err, /role codebase-owner \d+ > \d+/); assert.match(r.err, /codebase-owner.*role file \d+.*guides \d+.*prompt \d+/s); }
+  c.contextBudget.roleChars['codebase-owner'] = own.chars; config(d, c); assert.equal(ctx(d, '--check').code, 0, 'at the budget is fine');
+});
+test('T14: the kit\'s own config budgets every role at its size now plus ~10%, and the repo is inside them', () => {
+  const m = C.measure(H.ROOT); const b = m.budget.roleChars; assert.ok(b, 'contextBudget.roleChars is set');
+  for (const r of m.roles) { assert.ok(Number.isInteger(b[r.name]), r.name + ' has a budget'); assert.ok(r.chars <= b[r.name], r.name + ' ' + r.chars + ' > ' + b[r.name]); assert.ok(b[r.name] <= Math.ceil(r.chars * 1.1 / 100) * 100 + 100, r.name + ': the budget sits near the size (' + r.chars + ' of ' + b[r.name] + ')'); }
+  const ex = JSON.parse(fs.readFileSync(path.join(H.ROOT, 'agentio.config.example.json'), 'utf8')); assert.deepEqual(ex.contextBudget.roleChars, b, 'the example config carries the same defaults');
+});
