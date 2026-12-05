@@ -204,7 +204,14 @@ test('scope: a merged project hook concerns its project only (tool paths, shell 
     assert.equal(R.inScope(home, 'a', pre({ command: 'npm test' }, j('projects', 'a'))), true, 'the command runs in the project');
     assert.equal(R.inScope(home, 'a', pre({ command: 'npm test' }, j('projects', 'b'))), false);
     assert.equal(R.inScope(home, 'a', { hook_event_name: 'UserPromptSubmit', cwd: j('projects', 'a', 'src') }), true);
-    assert.equal(R.inScope(home, 'a', { hook_event_name: 'Stop', cwd: home }), false, 'no flow open, session at the home');
+    assert.equal(R.inScope(home, 'a', { hook_event_name: 'Stop', cwd: home }), true, 'fail closed: no flow open, session at the home root');
+    assert.equal(R.inScope(home, 'a', { hook_event_name: 'Stop', cwd: j('projects', 'b') }), false, 'clearly another project');
+    assert.equal(R.inScope(home, 'a', { hook_event_name: 'Stop' }), true, 'no cwd: run');
+    assert.equal(R.inScope(home, 'a', pre({ command: 'npm test' }, home)), true, 'fail closed: no path, home root');
+    assert.equal(R.inScope(home, 'a', { hook_event_name: 'PreToolUse', tool_name: 'WebFetch', tool_input: { url: 'https://example.com' }, cwd: home }), true, 'a tool with no path at the home root');
+    assert.equal(R.inScope(home, 'a', { hook_event_name: 'PreToolUse', tool_name: 'WebFetch', tool_input: { url: 'https://example.com' }, cwd: j('projects', 'b') }), false);
+    for (const c of ['rm -rf $DIR/x', 'cat "$(pwd)/x"', 'cat `ls`', 'ls ~/x', 'rm projects/*/tmp']) assert.equal(R.inScope(home, 'a', pre({ command: c }, j('projects', 'b'))), true, 'unreadable: ' + c);
+    assert.equal(R.inScope(home, 'a', pre({ command: 'cat ' + ['projects', 'b', 'x.md'].join(sep) }, home)), false, 'every path read, none in a');
   }
   assert.equal(R.inScope('D:/work/h', 'a', pre({ file_path: 'd:\\WORK\\H\\projects\\a\\x.js' }, 'D:/work/h')), true, 'Windows paths compare without case');
   assert.equal(R.inScope('D:/work/h', 'a', pre({ file_path: 'd:\\work\\h\\projects\\a\\x.js' }, 'D:/work/h')), true);
@@ -218,6 +225,14 @@ test('scope: the home\'s active flow project counts for prompt and stop events',
   assert.deepEqual(JSON.parse(r.stdout), [true, false]);
 });
 
+test('scope: several flows open and none picked: every project\'s prompt and stop hooks run (fail closed)', () => {
+  const w = world(); const st = path.join(ROOT, 'workflow', 'hooks', 'flow-state.js');
+  for (const p of ['a', 'b']) { cp.spawnSync('git', ['init', '-q'], { cwd: w.dir + '/projects/' + p }); assert.equal(cp.spawnSync(process.execPath, [st, 'start', 'feature', 'x ' + p], { cwd: w.dir + '/projects/' + p, encoding: 'utf8', env: w.env }).status, 0); }
+  const code = "const R=require(process.argv[1]+'/agentio-packs-run.js');const s={hook_event_name:'UserPromptSubmit',cwd:process.argv[2]};console.log(JSON.stringify([R.inScope(process.argv[2],'a',s),R.inScope(process.argv[2],'b',s),R.inScope(process.argv[2],'c',s)]))";
+  const r = cp.spawnSync(process.execPath, ['-e', code, path.join(ROOT, 'workflow', 'hooks'), w.dir], { encoding: 'utf8', env: w.env }); assert.equal(r.status, 0, r.stderr);
+  assert.deepEqual(JSON.parse(r.stdout), [true, true, true]);
+});
+
 test('scope: the installed command runs the project hook in scope (its cwd, CLAUDE_PROJECT_DIR, exit 2 kept) and stays silent out of scope', () => {
   const w = world(); assert.equal(w.run('--home', w.dir).status, 0);
   const cmd = tagged(json(w.dir + '/.claude/settings.local.json')).find((h) => h.ev === 'PreToolUse').command;
@@ -227,4 +242,5 @@ test('scope: the installed command runs the project hook in scope (its cwd, CLAU
   assert.equal(r.status, 2, r.stderr); assert.equal(r.stderr, 'rule-a Edit ' + fs.realpathSync(w.dir) + '/projects/a ' + w.dir + '/projects/a');
   r = fire(w.dir + '/projects/b/x.js'); assert.equal(r.status, 0); assert.equal(r.stderr + r.stdout, '');
   r = fire(w.dir + '/src/x.js'); assert.equal(r.status, 0); assert.equal(r.stderr + r.stdout, '');
+  r = cp.spawnSync('/bin/sh', ['-c', cmd], { input: 'not json', encoding: 'utf8', env }); assert.equal(r.status, 1, 'an unreadable payload runs the hook (here: its JSON.parse fails)');
 });
