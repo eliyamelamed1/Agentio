@@ -138,6 +138,7 @@ test('no-skip-tests: adding skip, only, todo, fixme or xit to a test file in git
   const d = project(); const edit = (f, a, b) => pre(d, 'Edit', { file_path: d + '/' + f, old_string: a, new_string: b });
   for (const f of ['src/_tests/a.test.ts', 'test/b.test.js', 'e2e/c.spec.ts', 'test/d.test.js', 'test/e.test.js']) { fs.mkdirSync(H.path.dirname(d + '/' + f), { recursive: true }); fs.writeFileSync(d + '/' + f, "test('x', () => {})\n"); }
   H.gitInit(d); // the tests exist at HEAD
+  say(d, 'flow off'); // edits across files with no flow are flow-first's (0019); this test is about skips only
   blocked(edit('src/_tests/a.test.ts', "test('a', () => {", "test.skip('a', () => {"), 'no-skip-tests', /src\/_tests\/a\.test\.ts/);
   blocked(edit('test/b.test.js', "it('b'", "it.only('b'"), 'no-skip-tests');
   blocked(pre(d, 'MultiEdit', { file_path: d + '/e2e/c.spec.ts', edits: [{ old_string: 'test(', new_string: 'test.fixme(' }] }), 'no-skip-tests');
@@ -147,7 +148,7 @@ test('no-skip-tests: adding skip, only, todo, fixme or xit to a test file in git
   blocked(edit('test/b.test.js', 'def t', '@pytest.mark.skip\ndef t'), 'no-skip-tests');
 });
 test('no-skip-tests: a brand-new test file may hold a skip (with a note); a locked test may not', () => {
-  const d = project(); H.gitInit(d);
+  const d = project(); H.gitInit(d); say(d, 'flow off'); // a new file with no flow is flow-first's (0019); this test is about skips
   const r = pre(d, 'Write', { file_path: d + '/test/new.test.js', content: "test.skip('later', () => {})" }); allowed(r);
   assert.match(JSON.parse(r.out).hookSpecificOutput.additionalContext, /^\[no-skip-tests\] test\/new\.test\.js is a new test file, so a skip is allowed; say in the report why the test is skipped\.$/);
   // A test the flow locked (it ran red), not yet committed: still refused.

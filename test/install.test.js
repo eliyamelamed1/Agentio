@@ -29,7 +29,7 @@ test('Install twice: the repo keeps its own hooks, ours are added once, a second
   assert.deepEqual(s.hooks.PreToolUse[0], MINE.hooks.PreToolUse[0]); // the shared group is untouched
   assert.equal(s.hooks.PreToolUse.length, 2);
   const pre = s.hooks.PreToolUse.find((g) => (g.hooks || []).some((h) => OURS.test(h.command)));
-  assert.equal(pre.matcher, 'Edit|Write|MultiEdit|NotebookEdit|Bash|PowerShell'); assert.equal(pre.hooks[0].timeout, 300); assert.equal(pre.hooks[0].onFailure, 'block');
+  assert.equal(pre.matcher, 'Edit|Write|MultiEdit|NotebookEdit|Bash|PowerShell|Agent|Task'); assert.equal(pre.hooks[0].timeout, 300); assert.equal(pre.hooks[0].onFailure, 'block');
   assert.equal(handlers(s, 'Stop').find((h) => OURS.test(h.command)).timeout, 900);
   assert.equal(handlers(s, 'UserPromptSubmit')[0].command, 'node "${CLAUDE_PROJECT_DIR}/.claude/guards/launch.js" UserPromptSubmit');
   assert.ok(fs.existsSync(w.repo + '/.claude/settings.json.before-agentio'));

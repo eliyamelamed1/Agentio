@@ -26,6 +26,9 @@ const switchable = (r) => !ENGINE.includes(r.id) && !r.locked;
 const ANSWER = 1; const ALARM = 2; const PHASE = 3; const OTHER = 4;
 const RULES_OFF_MAX = 70; // the one line naming the rules switched off
 
+// Run order after the engine: light rules by name, then the late ones (flow-first: a secret or a skip in the same call is named by
+// its own rule first), then the heavy ones (the pre-push gate, skipped once something blocked).
+const order = (r) => (r.heavy ? 2 : r.late ? 1 : 0);
 /** Every rule in guards/rules/, in run order. A file that does not load is a rule that throws. */
 function listRules() {
   const dir = path.join(__dirname, 'rules'); const all = [];
@@ -33,7 +36,7 @@ function listRules() {
     try { all.push(require(path.join(dir, f))); } catch (e) { const msg = String(e.message || e).split('\n')[0]; all.push({ id: f.replace(/\.js$/, ''), event: EVENTS, applies: 'any task', defaultOn: true, run() { throw new Error('the rule file does not load: ' + msg); } }); }
   }
   const first = ENGINE.map((id) => all.find((r) => r.id === id)).filter(Boolean);
-  return first.concat(all.filter((r) => !ENGINE.includes(r.id)).sort((a, b) => (a.heavy ? 1 : 0) - (b.heavy ? 1 : 0) || (a.id < b.id ? -1 : 1)));
+  return first.concat(all.filter((r) => !ENGINE.includes(r.id)).sort((a, b) => order(a) - order(b) || (a.id < b.id ? -1 : 1)));
 }
 /** The settings that apply: the home's agentio.config.json, then the project's own on top (one level deep for its sections). */
 function configOf(root, dir) {

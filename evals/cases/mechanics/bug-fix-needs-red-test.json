@@ -1,0 +1,56 @@
+{
+  "id": "bug-fix-needs-red-test",
+  "promise": "A bug is pinned by a test first: in a bug flow the fix cannot be written until its regression test ran red.",
+  "covers": [
+    "guides/bug-learning",
+    "guards/rules/flow-guard.js"
+  ],
+  "steps": [
+    {
+      "cli": [
+        "start",
+        "bug",
+        "login crashes on an empty name"
+      ]
+    },
+    {
+      "planReady": {
+        "critic": false
+      }
+    },
+    {
+      "cli": [
+        "next"
+      ]
+    },
+    {
+      "write": "src/login.js",
+      "content": "module.exports = 1;\n",
+      "expect": {
+        "blocked": "flow-guard"
+      }
+    },
+    {
+      "write": "src/_tests/login.test.js",
+      "content": "require('node:test')('empty name', () => {});\n"
+    },
+    {
+      "cli": [
+        "red"
+      ],
+      "expect": {
+        "allowed": true,
+        "shows": "Its tests are now locked"
+      }
+    },
+    {
+      "cli": [
+        "next"
+      ]
+    },
+    {
+      "write": "src/login.js",
+      "content": "module.exports = 1;\n"
+    }
+  ]
+}

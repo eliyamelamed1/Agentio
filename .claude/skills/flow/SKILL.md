@@ -56,7 +56,7 @@ For the next task: `STATE task <id>`, write its test, `STATE red`, then its code
 
 While building, run only the tests the change touches: the project's `testChanged` command if its config has one, else the task's test files. **verify** runs the full set.
 
-**verify.** `STATE verify` runs tests, typecheck and lint and writes `.flow/VERIFY.md`. Red: fix the code, never the test. Also do the hand check you promised in the plan if you can run the app. `STATE next`.
+**verify.** `STATE verify` runs tests, typecheck and lint and writes `.flow/VERIFY.md`. Red: fix the code, never the test. Also do the hand check you promised in the plan if you can run the app. A task that changed a UI file (component, style, page) leaves verify only with a desktop and a phone screenshot taken after the last UI edit, named in `.flow/screens.json`: `{ "desktop": "<png>", "phone": "<png>" }`. `STATE next`.
 
 **simplify** (feature). Reread your diff. Remove what the task did not need: dead code, extra options, comments that repeat the code. `STATE verify` again, `STATE next`.
 

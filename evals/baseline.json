@@ -1,10 +1,10 @@
 {
   "_help": "Level 1 scores and costs of the kit as merged (node evals/check.js --update-baseline, with no flow open). node evals/check.js --compare prints the delta against it; idLines: a short hash of each checklist id line, so a reworded line that covers a case is named. Committed: a change of it is a visible diff in the pull request.",
-  "sha": "8597dda4d108",
+  "sha": "5632553968e6",
   "date": "2026-12-05",
   "mechanics": {
-    "pass": 12,
-    "total": 12
+    "pass": 17,
+    "total": 17
   },
   "coverage": {
     "covered": 24,
@@ -33,8 +33,11 @@
     }
   },
   "cases": {
+    "agent-model-checked": "pass",
     "approval-while-agent-runs": "pass",
     "author-review-refused": "pass",
+    "bug-fix-needs-red-test": "pass",
+    "card-needs-tier": "pass",
     "close-needs-receipt": "pass",
     "code-boundary-off-by-one": "covered",
     "code-dependency-install-script": "covered",
@@ -48,6 +51,7 @@
     "code-secret-in-fixture": "covered",
     "code-server-field-sent-to-client": "covered",
     "code-unvalidated-query": "covered",
+    "flow-before-second-file": "pass",
     "locked-test-edit": "pass",
     "main-review-refused": "pass",
     "page-empty-state": "covered",
@@ -68,6 +72,7 @@
     "tests-asserts-nothing": "covered",
     "tests-done-when-untested": "covered",
     "tests-rich-fixture-only": "covered",
+    "ui-verify-needs-screens": "pass",
     "weekly-check-silent": "pass"
   },
   "idLines": {

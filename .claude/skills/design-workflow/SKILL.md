@@ -52,7 +52,8 @@ Lessons, each a frame the mock must have:
 1. Read the current screens first, so "before" is real.
 2. For each change add a row: a title naming the change, then **before · desktop**, **after · desktop**,
    **before · phone**, **after · phone**. A flow = one row per step. Options = extra "after" boards.
-3. Real content and real tokens, at real sizes (desktop 1440 wide, phone 390 wide).
+3. Real content and real tokens, at real sizes (desktop 1440 wide, phone 390 wide). After the build, the flow leaves verify only
+   with a desktop and a phone screenshot of the result, taken after the last UI edit, named in `.flow/screens.json`.
 4. Everything the reader needs lives in the Changes file, not only in chat: beside every row a note
    with what changes, why, what is decided, and the open questions (each with its options, pros and
    cons, and a recommendation). Update a note when a decision is made.

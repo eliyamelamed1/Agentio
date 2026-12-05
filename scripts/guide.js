@@ -134,7 +134,7 @@ function context(root, opts, problems) {
   let sealed = []; try { sealed = require(path.join(root, KIT_SEAL)).kitFiles().map((f) => fwd(path.relative(root, f))); } catch (e) { problems.push(KIT_SEAL + ': ' + e.message); }
   let declared = {}; const dt = rd(path.join(root, 'scripts', 'guide-enforcement.json'));
   if (dt === null) problems.push('scripts/guide-enforcement.json is missing'); else { try { declared = JSON.parse(dt); } catch (e) { problems.push('scripts/guide-enforcement.json is not valid JSON (' + e.message + ')'); } }
-  return { root, opts: opts || {}, problems, L, E, rules, cases, allCases, ids, checkers, sealed, declared: declared.enforced || {}, used: new Set() };
+  return { root, opts: opts || {}, problems, L, E, rules, cases, allCases, ids, checkers, sealed, declared: declared.enforced || {}, unenforceable: declared.unenforceable || {}, used: new Set() };
 }
 /** A folder is sealed when every file under it (but a test folder) is on the tamper seal's list; a file when it is on the list. */
 function sealedPath(cx, p) {
@@ -187,7 +187,10 @@ function makeItem(cx, tab, o) {
   const who = tab + '/' + o.name; const d = o.desc;
   if (!TAGS.includes(o.tag)) cx.problems.push(who + ': tag must be "any task" or "code only", got "' + o.tag + '"');
   const it = { id: who, tab, name: o.name, description: d.text, full: d.full === d.text ? '' : d.full, tag: o.tag, facet: o.facet || '', kind: o.kind, size: o.size == null ? null : o.size, install: o.install,
-    path: fwd(o.path), group: o.group || '', detail: o.detail || [], impl: !!o.impl };
+    path: fwd(o.path), group: o.group || '', detail: (o.detail || []).slice(), impl: !!o.impl };
+  // A must no hook can enforce (docs/decisions/0019): the reason shows on its row; the state stays what the owners prove.
+  const no = cx.unenforceable[who];
+  if (no !== undefined) { cx.used.add('!' + who); if (String(no).length < 20) cx.problems.push(who + ': the reason no hook can enforce it is too short'); else it.detail.push(['no hook can', String(no)]); }
   const e = gather(cx, it, { coverage: o.coverage, ruleOn: o.ruleOn });
   Object.assign(it, { enforced: e.enforced, coverage: e.coverage, form: e.form, off: e.off });
   it.state = o.agents ? 'agents' : it.impl ? 'implementation' : it.enforced.length ? 'enforced' : it.coverage.length ? 'coverage' : it.form.length ? 'form' : 'instruction';
@@ -387,6 +390,7 @@ function build(root, opts) {
   const items = [].concat(...tabs.map((t) => t.items));
   const seen = new Set(); for (const i of items) { if (seen.has(i.id)) problems.push('two items share the id ' + i.id); seen.add(i.id); if (!i.tag || !i.enforcement) problems.push(i.id + ': an item needs a tag and an enforcement cell'); }
   for (const k of Object.keys(cx.declared)) if (!cx.used.has(k)) problems.push('scripts/guide-enforcement.json names "' + k + '", which is not an item of the page');
+  for (const k of Object.keys(cx.unenforceable)) if (!cx.used.has('!' + k)) problems.push('scripts/guide-enforcement.json unenforceable names "' + k + '", which is not an item of the page');
   problems.push(...folderProblems(root, items, null));
   const readme = rd(path.join(root, 'README.md')) || ''; const para = (/^# .*\n\n([^\n]+)/.exec(nl(readme)) || [])[1] || ''; const sentence = (/^(.+?[.!?])(\s|$)/.exec(para) || [])[1] || para;
   if (!sentence) problems.push('README.md: no first paragraph to take the one-line description from');

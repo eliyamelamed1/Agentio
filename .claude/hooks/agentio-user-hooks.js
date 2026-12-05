@@ -27,7 +27,7 @@ function wanted(dir) {
   const hook = (ev) => ({ type: 'command', command: 'node "' + base + '/guards/launch.js" ' + ev, timeout: HOOK_TIMEOUT[ev] });
   return {
     UserPromptSubmit: { hooks: [hook('UserPromptSubmit')] },
-    PreToolUse: { matcher: 'Edit|Write|MultiEdit|NotebookEdit|Bash|PowerShell', hooks: [Object.assign(hook('PreToolUse'), { onFailure: 'block' })] },
+    PreToolUse: { matcher: 'Edit|Write|MultiEdit|NotebookEdit|Bash|PowerShell|Agent|Task', hooks: [Object.assign(hook('PreToolUse'), { onFailure: 'block' })] },
     Stop: { hooks: [hook('Stop')] },
   };
 }

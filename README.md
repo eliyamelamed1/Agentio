@@ -33,6 +33,7 @@ Why the kit is built the way it is: the decision records in [docs/decisions/](do
 ## guards in short
 
 - `settings.json` runs one command per event, `.claude/guards/launch.js`: the flow's rules first, then generic ones (secrets, force-push, `rm -r` on a root, a push to main the user did not ask for, a push while checks are red). One answer per event.
+- Musts are hooks, not advice ([0019](docs/decisions/0019-musts-are-enforced.md)): a spawn runs on the model `team/models.json` gives its role or task (`model ok` allows one other); with no flow open in a code repo a second or a new file is blocked (`flow off` allows the session); UI work leaves verify only with a fresh desktop and phone screenshot.
 - Switch a generic rule off per project: `"rules": { "<id>": false }` in `agentio.config.json`. The list: [guards/README.md](guards/README.md).
 - `node guards/context.js` counts the text that loads on every turn against `contextBudget`; the hooks' own text per turn is capped.
 - An approval counts only when it is your whole message, and each one leaves a receipt: the same turn says what was approved, and `flow-state.js status` lists every approval with its time and message, so a forged one shows up in `status` (if you look; it is not refused).

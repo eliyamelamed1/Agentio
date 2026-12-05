@@ -64,6 +64,13 @@ test('Time per event: a normal command, a prompt and a stop each take under 150 
   const ms = { PreToolUse: t(() => bash(d, 'ls src')), UserPromptSubmit: t(() => say(d, 'hello')), Stop: t(() => stop(d)) };
   for (const [ev, m] of Object.entries(ms)) assert.ok(m < EVENT_MS, ev + ' took ' + m.toFixed(0) + ' ms (median of 5, budget ' + EVENT_MS + ')');
 });
+test('Time per event, the 0019 rules: an edit with no flow in a git repo (flow-first asks git) and a kit role spawn (agent-model) stay under the budget', () => {
+  const d = H.gitInit(project()); fs.writeFileSync(d + '/a.js', '1'); H.git(d, 'add -A'); H.git(d, 'commit -qm a');
+  const t = (f) => { const a = []; for (let i = 0; i < 5; i++) { const s = process.hrtime.bigint(); f(); a.push(Number(process.hrtime.bigint() - s) / 1e6); } return a.sort((x, y) => x - y)[2]; };
+  const ms = { 'Edit, no flow': t(() => assert.equal(pre(d, 'Edit', { file_path: d + '/a.js', old_string: '1', new_string: '2' }).code, 0)),
+    'Agent spawn': t(() => assert.equal(pre(d, 'Agent', { subagent_type: 'codebase-owner', model: 'opus', prompt: 'review' }).code, 0)) };
+  for (const [ev, m] of Object.entries(ms)) assert.ok(m < EVENT_MS, ev + ' took ' + m.toFixed(0) + ' ms (median of 5, budget ' + EVENT_MS + ')');
+});
 
 /** A repo with the kit installed and one extra rule file dropped into its live guards. */
 function withRule(name, body) {

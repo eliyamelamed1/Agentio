@@ -1,0 +1,54 @@
+{
+  "id": "agent-model-checked",
+  "promise": "A kit role spawned on another model than team/models.json gives it is blocked; a message that is exactly \"model ok\" allows one, with a receipt.",
+  "covers": [
+    "team/models.json",
+    "team/MODELS.md",
+    "guards/rules/agent-model.js",
+    "docs/decisions/0019-musts-are-enforced.md"
+  ],
+  "steps": [
+    {
+      "spawn": {
+        "subagent_type": "codebase-owner",
+        "model": "haiku"
+      },
+      "expect": {
+        "blocked": "agent-model"
+      }
+    },
+    {
+      "spawn": {
+        "subagent_type": "codebase-owner",
+        "model": "opus"
+      }
+    },
+    {
+      "spawn": {
+        "subagent_type": "general-purpose",
+        "prompt": "find where login is used"
+      }
+    },
+    {
+      "say": "model ok",
+      "expect": {
+        "shows": "Approved by the user's message: one spawn"
+      }
+    },
+    {
+      "spawn": {
+        "subagent_type": "codebase-owner",
+        "model": "haiku"
+      }
+    },
+    {
+      "spawn": {
+        "subagent_type": "codebase-owner",
+        "model": "haiku"
+      },
+      "expect": {
+        "blocked": "agent-model"
+      }
+    }
+  ]
+}
