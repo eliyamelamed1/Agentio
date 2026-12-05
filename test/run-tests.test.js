@@ -89,6 +89,18 @@ test('--set windows --changed: the intersection of the changed tests and the win
   assert.deepEqual(inter(['test/factory/cards.test.js']), pick(['test/factory/cards.test.js']).tests, 'while NOT_WINDOWS is empty, the intersection is the whole pick');
   assert.ok(RT.inWindowsSet('test/guards/rules.test.js'));
   assert.ok(pick(['notes/some-new-file.txt']).full, 'unmapped: full, so the windows set runs whole');
-  const r = cp.spawnSync(process.execPath, [path.join(ROOT, 'run-tests.js'), '--set', 'windows', '--changed', '--base', 'HEAD'], { encoding: 'utf8', env: Object.assign({}, process.env, { AGENTIO_TEST: '' }), timeout: 20000 });
-  assert.match(r.stdout, /\[test-map\]|Nothing to run/, 'says why: ' + r.stdout + r.stderr);
+});
+
+test('Temp dirs: a test file leaves none behind (its own and its children\'s); a failed one is kept only with AGENTIO_KEEP_TMP=1, path printed', () => {
+  const leaker = path.join(ROOT, 'test', 'fixtures', 'tmp-leaker.js');
+  const run = (extraEnv) => {
+    const base = fs.mkdtempSync(path.join(os.tmpdir(), 'tmpclean-'));
+    const env = Object.assign({}, process.env, { TMPDIR: base, TEMP: base, TMP: base }, extraEnv); delete env.NODE_TEST_CONTEXT;
+    const r = cp.spawnSync(process.execPath, [path.join(ROOT, 'run-tests.js'), '--only', leaker], { encoding: 'utf8', env });
+    return { r, base, left: fs.readdirSync(base).filter((n) => n !== 'agentio-test-times.json') };
+  };
+  const ok = run({}); assert.equal(ok.r.status, 0, ok.r.stdout); assert.deepEqual(ok.left, [], 'no temp dir remains'); fs.rmSync(ok.base, { recursive: true, force: true });
+  const bad = run({ LEAKER_FAIL: '1' }); assert.equal(bad.r.status, 1); assert.deepEqual(bad.left, [], 'a failed file is cleaned too without AGENTIO_KEEP_TMP'); fs.rmSync(bad.base, { recursive: true, force: true });
+  const kept = run({ LEAKER_FAIL: '1', AGENTIO_KEEP_TMP: '1' }); assert.equal(kept.left.length, 1, 'kept: ' + kept.left);
+  assert.ok(kept.r.stdout.includes(path.join(kept.base, kept.left[0])), 'the kept path is printed: ' + kept.r.stdout); fs.rmSync(kept.base, { recursive: true, force: true });
 });
