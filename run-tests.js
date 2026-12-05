@@ -6,8 +6,8 @@
 //                                guide page's freshness (scripts/guide.js --check). The gate: verify and before a push.
 //   node run-tests.js --quick    while building: everything except the installed-kit layer (test/installed/) and evals Level 1
 //   node run-tests.js --set windows  the files where Windows behaves differently (paths, shells, processes, the installer, hooks); pull
-//                                requests run this on the Windows job, everything else runs the full set. Skips the pure-logic files
-//                                listed in NOT_WINDOWS and the evals/guide extras, and prints how many.
+//                                requests run this on the Windows job, everything else runs the full set. Skips the evals/guide extras and any
+//                                pure-logic file listed in NOT_WINDOWS, and prints how many.
 //   node run-tests.js --set windows --changed [--base <ref>]  the intersection of the two (full --changed fallbacks keep the whole windows set)
 //   node run-tests.js --changed [--base <ref>]  while building: only the tests that cover the files changed since <ref> (default:
 //                                the merge-base with main) plus uncommitted ones (scripts/test-map.js says which and why); an
@@ -27,25 +27,11 @@ const QUICK_OUT = [/^test\/installed\//, /^test\/evals\/(level1|gate)\.test\.js$
 // --set windows: the DEFAULT is to run a file; a file leaves the set only by being named here, with the reason it behaves the same on every OS
 // (no path, shell, line-ending or process behaviour is under test; the temp dirs and spawned node/git it uses are plumbing). test/run-tests.test.js
 // pins this list: every path exists, none mentions win32/platform, and a new test file is in the set until someone lists it here.
-const NOT_WINDOWS = {
-  'test/evals/gate.test.js': 'retro gate: scores Level 1 cases against a fake runner',
-  'test/evals/level1.test.js': 'Level 1 mechanics: scoring and baseline text',
-  'test/evals/private.test.js': 'private-case grep over the repo',
-  'test/evals/run.test.js': 'eval runner with canned results and scorer answers',
-  'test/factory/cards.test.js': 'card logic',
-  'test/factory/gates.test.js': 'gate logic over card files',
-  'test/factory/pages.test.js': 'decision/card page render',
-  'test/factory/tracker.test.js': 'tracker logic',
-  'test/factory/weekly.test.js': 'weekly report logic',
-  'test/decisions.test.js': 'decision records text checks',
-  'test/facts.test.js': 'facts scan: text rules',
-  'test/guides.test.js': 'guides library text checks',
-  'test/vendor.test.js': 'vendored-skill text checks (vendor-install.test.js stays in the set)',
-  'test/flow-stats.test.js': 'flow statistics arithmetic',
-  'test/workflow/blast-radius.test.js': 'plan page render',
-  'test/workflow/plan-page.test.js': 'plan page render',
-  'workflow/skills/flow/test/build-page.test.js': 'page render'
-};
+// Audited file by file (2026-12): none qualifies. Even the logic-heavy ones (factory cards/tracker/weekly/gates, evals, decisions, facts, guides,
+// vendor, flow-stats, plan pages) go through helpers that make temp HOMEs, git repos and spawned node processes, so they stay in. An entry needs a
+// reason AND must pass the guard in test/run-tests.test.js (no spawn/git/tmpdir/HOME/hooks/installer/CRLF, in the file or in a local helper it requires).
+// What the windows set skips today is the evals Level 1 and guide-page jobs (Linux runs them); the real saving is --changed.
+const NOT_WINDOWS = {};
 const TIMES = path.join(os.tmpdir(), 'agentio-test-times.json');
 const rel = (f) => path.relative(ROOT, f).replace(/\\/g, '/');
 function find(dir, acc) {

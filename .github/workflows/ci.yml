@@ -70,10 +70,14 @@ jobs:
       # Pull requests on Windows: only the files where Windows behaves differently (run-tests.js NOT_WINDOWS lists the rest and why).
       # Linux always runs everything; Windows runs everything on main, the nightly run and manual runs.
       - name: Test suite (run-tests.js)
+        env:
+          EVENT: ${{ github.event_name }}
+          OS: ${{ matrix.os }}
+          BASE_REF: ${{ github.base_ref }}
         run: |
-          if [ "${{ github.event_name }}" = "pull_request" ] && [ "${{ matrix.os }}" = "windows-latest" ]; then
+          if [ "$EVENT" = "pull_request" ] && [ "$OS" = "windows-latest" ]; then
             # Intersected with --changed against the PR base; an unmapped change falls back to the whole windows set (it says why).
-            node run-tests.js --set windows --changed --base "origin/${{ github.base_ref }}"
+            node run-tests.js --set windows --changed --base "origin/$BASE_REF"
           else
             node run-tests.js
           fi
