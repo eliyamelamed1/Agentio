@@ -20,7 +20,48 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
-The folder workflow/vendor/mattpocock/ holds skills from github.com/mattpocock/skills,
-under their own MIT license (workflow/vendor/mattpocock/LICENSE).
-The folder workflow/vendor/ayghri/ holds the skill from github.com/ayghri/i-have-adhd,
-under its own MIT license (workflow/vendor/ayghri/LICENSE).
+Third-party skills
+------------------
+Agentio copies the skills below, unedited, from their authors, each under its own license; the full license text of each is in vendor/<owner>/LICENSE.
+Generated from vendor/sources.json by node scripts/vendor.js --write.
+
+github.com/ayghri/i-have-adhd · MIT · vendor/ayghri/LICENSE
+  Copyright (c) 2026 Ayoub Ghriss
+  i-have-adhd · MIT · vendor/ayghri/i-have-adhd
+
+github.com/emilkowalski/skill · MIT · vendor/emilkowalski/LICENSE
+  Copyright (c) 2026 Emil Kowalski
+  animation-vocabulary · MIT · vendor/emilkowalski/animation-vocabulary
+  apple-design · MIT · vendor/emilkowalski/apple-design
+  emil-design-eng · MIT · vendor/emilkowalski/emil-design-eng
+  find-animation-opportunities · MIT · vendor/emilkowalski/find-animation-opportunities
+  improve-animations · MIT · vendor/emilkowalski/improve-animations
+  pick-ui-library · MIT · vendor/emilkowalski/pick-ui-library
+  prototype · MIT · vendor/emilkowalski/prototype
+  review-animations · MIT · vendor/emilkowalski/review-animations
+
+github.com/mattpocock/skills · MIT · vendor/mattpocock/LICENSE
+  Copyright (c) 2026 Matt Pocock
+  code-review · MIT · vendor/mattpocock/code-review
+  codebase-design · MIT · vendor/mattpocock/codebase-design
+  diagnosing-bugs · MIT · vendor/mattpocock/diagnosing-bugs
+  domain-modeling · MIT · vendor/mattpocock/domain-modeling
+  grill-me · MIT · vendor/mattpocock/grill-me
+  grill-with-docs · MIT · vendor/mattpocock/grill-with-docs
+  grilling · MIT · vendor/mattpocock/grilling
+  improve-codebase-architecture · MIT · vendor/mattpocock/improve-codebase-architecture
+  retro · MIT · vendor/mattpocock/retro
+  tdd · MIT · vendor/mattpocock/tdd
+  to-spec · MIT · vendor/mattpocock/to-spec
+  to-tickets · MIT · vendor/mattpocock/to-tickets
+  wayfinder · MIT · vendor/mattpocock/wayfinder
+  writing-for-agents · MIT · vendor/mattpocock/writing-for-agents
+
+github.com/neondatabase/agent-skills · Apache-2.0 · vendor/neondatabase/LICENSE
+  no copyright holder stated upstream (the LICENSE is the unfilled Apache-2.0 appendix template)
+  neon · Apache-2.0 · vendor/neondatabase/neon
+  neon-postgres · Apache-2.0 · vendor/neondatabase/neon-postgres
+
+github.com/rebelytics/one-skill-to-rule-them-all · CC-BY-4.0 · vendor/rebelytics/LICENSE
+  Copyright (c) 2026 Eoghan Henn / rebelytics.com (as stated in the upstream README)
+  task-observer · CC-BY-4.0 · vendor/rebelytics/task-observer

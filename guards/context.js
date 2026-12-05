@@ -75,9 +75,14 @@ function measure(dir) {
   const totals = { rules: sum(rules), skills: sum(desc.filter((x) => x.kind === 'skill')), agents: sum(desc.filter((x) => x.kind === 'agent')), hookNoFlow: hooks.none, hookFlow: hooks.open };
   totals.total = totals.rules + totals.skills + totals.agents + totals.hookNoFlow;
   const sources = rules.concat(desc, [{ kind: 'hook', name: 'hooks, no flow open', chars: hooks.none }, { kind: 'hook', name: 'hooks, flow open', chars: hooks.open }]).sort((a, b) => b.chars - a.chars);
+  // The skills the project opted into with "vendor" in agentio.config.json (the manifest lists what the installer put there): their share of the skills total.
+  const manifest = (() => { try { return JSON.parse(read(path.join(dir, '.claude', 'agentio-installed.json'))) || {}; } catch (e) { return {}; } })();
+  const vnames = Array.isArray(manifest.vendor) ? manifest.vendor : [];
+  const vend = desc.filter((x) => x.kind === 'skill' && x.file.startsWith(dir + '/.claude/skills/') && vnames.includes(x.file.slice((dir + '/.claude/skills/').length).split('/')[0]));
+  const vendored = { names: vend.map((x) => x.file.slice((dir + '/.claude/skills/').length).split('/')[0]), chars: sum(vend) };
   const rows = [['total', totals.total, budget.alwaysLoadedTotalChars], ['rule files', totals.rules, budget.alwaysLoadedChars], ['skills', totals.skills, budget.skillDescriptionChars], ['agents', totals.agents, budget.agentDescriptionChars], ['per turn (flow open)', totals.hookFlow, budget.perTurnChars]];
   const over = rows.filter(([, n, b]) => Number.isInteger(b) && n > b).map(([k, n, b]) => k + ' ' + n + ' > ' + b);
-  return { dir, sources, totals, budget, rows, over, missing: rules.missing || [] };
+  return { dir, sources, totals, budget, rows, over, vendored, missing: rules.missing || [] };
 }
 /** The source added last: the newest commit touching it (ties: the bigger one), or an uncommitted file. */
 function lastAdded(m) {
@@ -92,11 +97,13 @@ function lastAdded(m) {
 function overText(m) {
   const big = m.sources.filter((s) => s.kind !== 'hook').slice(0, 3).map((s) => s.name + ' (' + s.chars + ')');
   const last = lastAdded(m);
-  return ['Over budget: ' + m.over.join('; ') + '.', 'Biggest: ' + big.join(', '), last ? 'Last added: ' + last.s.name + ' (' + last.why + ')' : null].filter(Boolean).join('\n');
+  const vend = m.vendored && m.vendored.names.length ? 'Your vendored skills (the "vendor" list in agentio.config.json) account for ' + m.vendored.chars + ' characters: ' + m.vendored.names.join(', ') + '. Take a name out of the list, or raise the budget.' : null;
+  return ['Over budget: ' + m.over.join('; ') + '.', 'Biggest: ' + big.join(', '), vend, last ? 'Last added: ' + last.s.name + ' (' + last.why + ')' : null].filter(Boolean).join('\n');
 }
 function table(m) {
   const pad = (s, n) => String(s).padEnd(n);
   const lines = m.rows.map(([k, n, b]) => pad(k, 22) + n + ' / ' + (Number.isInteger(b) ? b : '(no budget)') + (Number.isInteger(b) && n > b ? '  OVER' : ''));
+  if (m.vendored && m.vendored.names.length) lines.push('', 'vendored skills (opt-in, in the skills total): ' + m.vendored.chars + ' characters in ' + m.vendored.names.length + ': ' + m.vendored.names.join(', '));
   lines.push('', 'Biggest sources:'); for (const s of m.sources.slice(0, 8)) lines.push('  ' + pad(s.chars, 7) + s.name);
   for (const x of m.missing) lines.push('Missing import: ' + x);
   return lines.join('\n');

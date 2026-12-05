@@ -13,7 +13,7 @@ function world() {
 
 test('All existing tests pass from workflow/: the engine sources are under workflow/ and flow/ is gone', () => {
   for (const f of ['workflow/hooks/flow-guard.js', 'workflow/hooks/flow-state.js', 'workflow/hooks/test/helper.js', 'workflow/skills/flow/SKILL.md', 'workflow/skills/flow/build-page.js',
-    'workflow/skills/flow/test/build-page.test.js', 'workflow/vendor/mattpocock/LICENSE', 'workflow/INSTALL.md']) assert.ok(fs.existsSync(path.join(ROOT, f)), f + ' is missing');
+    'workflow/skills/flow/test/build-page.test.js', 'vendor/mattpocock/LICENSE', 'workflow/INSTALL.md']) assert.ok(fs.existsSync(path.join(ROOT, f)), f + ' is missing');
   assert.equal(fs.existsSync(path.join(ROOT, 'flow')), false, 'the old flow/ folder must be removed');
 });
 
@@ -25,7 +25,7 @@ test('the test runner looks in workflow/ and nowhere else for the engine tests',
 test('install --home on a temp dir copies from workflow/ and keeps the installed names', () => {
   const w = world(); const r = w.run(path.join(ROOT, 'install.js'), '--home', w.dir); assert.equal(r.status, 0, r.stderr + r.stdout);
   const pairs = [['.claude/hooks/flow-guard.js', 'workflow/hooks/flow-guard.js'], ['.claude/hooks/flow-turn.js', 'workflow/hooks/flow-turn.js'], ['.claude/skills/flow/SKILL.md', 'workflow/skills/flow/SKILL.md'],
-    ['.claude/skills/flow/build-page.js', 'workflow/skills/flow/build-page.js'], ['.claude/skills/flow/vendor/mattpocock/LICENSE', 'workflow/vendor/mattpocock/LICENSE']];
+    ['.claude/skills/flow/build-page.js', 'workflow/skills/flow/build-page.js'], ['.claude/skills/flow/vendor/mattpocock/LICENSE', 'vendor/mattpocock/LICENSE']];
   for (const [to, from] of pairs) assert.ok(read(path.join(w.dir, to)).equals(read(path.join(ROOT, from))), to + ' must be the copy of ' + from);
   assert.equal(fs.existsSync(w.dir + '/.claude/workflow'), false, 'no workflow/ folder inside a target');
   assert.equal(fs.existsSync(w.dir + '/.claude/hooks/test'), false);
@@ -70,11 +70,11 @@ test('no old source path flow/hooks, flow/skills, flow/vendor, flow/INSTALL or f
 test('Guard: with a flow open in a project of a home, workflow/hooks/flow-guard.js is blocked and workflow/skills/flow/SKILL.md is editable', () => {
   const { homeRepo, hcli, hedit } = require('../../workflow/hooks/test/helper');
   const w = homeRepo(); const h = w.home;
-  for (const f of ['workflow/hooks/flow-guard.js', 'workflow/hooks/agentio-user-hooks.js', 'workflow/skills/flow/build-page.js', 'workflow/skills/flow/SKILL.md', 'workflow/skills/flow/LESSONS.md', 'workflow/vendor/x/LICENSE', 'install.js']) {
+  for (const f of ['workflow/hooks/flow-guard.js', 'workflow/hooks/agentio-user-hooks.js', 'workflow/skills/flow/build-page.js', 'workflow/skills/flow/SKILL.md', 'workflow/skills/flow/LESSONS.md', 'vendor/x/LICENSE', 'install.js']) {
     fs.mkdirSync(path.dirname(h + '/' + f), { recursive: true }); fs.writeFileSync(h + '/' + f, '');
   }
   assert.equal(hcli(h, w.a, 'start', 'bug', 'fix a').code, 0);
-  for (const f of ['workflow/hooks/flow-guard.js', 'workflow/hooks/new.js', 'workflow/skills/flow/build-page.js', 'workflow/vendor/x/LICENSE', 'install.js'])
+  for (const f of ['workflow/hooks/flow-guard.js', 'workflow/hooks/new.js', 'workflow/skills/flow/build-page.js', 'vendor/x/LICENSE', 'install.js'])
     assert.equal(hedit(h, h, h + '/' + f, 'Write').code, 2, 'blocked: ' + f);
   for (const f of ['workflow/skills/flow/SKILL.md', 'workflow/skills/flow/LESSONS.md']) assert.equal(hedit(h, h, h + '/' + f).code, 0, 'editable: ' + f);
 });

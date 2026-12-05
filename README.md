@@ -19,6 +19,7 @@ flowchart LR
 | [`install.js`](install.js) | Installs the kit into a repo, the cloud, or a chat pack | Ready |
 | [`guides/`](guides/) | The how-to guides, tagged `any task` or `code only`, project values from the config, installed as skills | Ready |
 | [`team/`](team/) | 6 agents (installed in `.claude/agents/`: a builder, four reviewers, a researcher), the one model table, and the rule "who wrote it does not review it" | Ready |
+| [`vendor/`](vendor/) | Other people's skills copied where their license allows (unedited, with their LICENSE and a source line); the rest are links. Opt-in install | Ready |
 | [`guards/`](guards/) | One launcher per event runs the engine and the generic rules (secrets, force-push, the pre-push gate ...), caps the text per turn, and checks that an approval is the user's own | Ready |
 | [`factory/`](factory/) | Opt-in cards on top of `/flow`: intake rounds, risk tiers, the three stops as gates, an optional tracker, and the weekly check | Ready |
 | `evals/` | The last part, answering one question (see its README) | Empty, filled by a later ticket |
@@ -112,7 +113,7 @@ So in the build phase everyday git (`pull`, `checkout main`, `revert`, `stash`, 
 - Claude settings: `.claude/settings.json`, `.claude/settings.local.json`, `~/.claude/settings.json`.
 - Flow state: `~/.claude/flow-state/`; in each project `.flow/state.json`, `VERIFY.md`, `config.json`, the pages, and `plan.json`/`tasks.json` once approved.
 - `agentio.config.json` and `.claude/agentio-cloud-setup.sh`.
-- In a home: the sources `workflow/`, `install.js`, `scripts/install/`, `run-tests.js`, `guards/*.js` (the README stays editable), `factory/*.js` and `factory/templates/`, `team/lib.js`, `team/models.json`; running the installer (only `--home --check`, `--print`, `--help` and `--chat <dir>` pass); and git in the home that moves tracked files (pull, merge, checkout of a branch, reset, restore, stash, clean).
+- In a home: the sources `workflow/`, `vendor/`, `install.js`, `scripts/install/`, `run-tests.js`, `guards/*.js` (the README stays editable), `factory/*.js` and `factory/templates/`, `team/lib.js`, `team/models.json`; running the installer (only `--home --check`, `--print`, `--help` and `--chat <dir>` pass); and git in the home that moves tracked files (pull, merge, checkout of a branch, reset, restore, stash, clean).
 - Not protected: the skill's `.md` text (the retro edits it), the role files (`team/roles/`, `.claude/agents/`), and a project's cards (`backlog/`, the factory's working records: the tier and acceptance that count are kept out of the repo). Build output, `node_modules`, `.env` and what `.gitignore` ignores are free.
 
 A fingerprint of the hooks and settings is taken when a flow opens. If it changes during the flow, every prompt shows `KIT CHANGED DURING A FLOW` and nothing can be approved or proven until you type `kit ok`.
@@ -128,9 +129,51 @@ When done, pull the change into the home and run `node install.js --home` with n
 - Hooks stop the normal shortcuts. They are not a security wall: a determined agent can still get around them.
 - Tested by calling the hooks the way Claude Code calls them. Run the 2-minute check in `INSTALL.md` on your setup.
 
+## Third-party skills
+
+Other people's skills live in [`vendor/`](vendor/), one folder per author with their `LICENSE` and a `SOURCE.md` (where, which commit, when, what changed, a hash of every file). A skill is copied only where its license clearly allows it, and taken from upstream unedited; the rest are links in [`vendor/LINKS.md`](vendor/LINKS.md). The skills the flow calls install with it; every other one installs only when `agentio.config.json` lists it, e.g. `"vendor": ["task-observer", "grill-me"]`, because each installed skill adds an always-loaded description. A plain copy of the repo carries every copied skill; none ships a script that downloads anything (the two cloud-database skills still tell the agent to use the network for their subject: see Offline in vendor/README.md). More: [vendor/README.md](vendor/README.md), [decision 0012](docs/decisions/0012-third-party-skills-copied-only-where-the-license-allows.md).
+
+<!-- vendor:start -->
+| skill | license | where | installs |
+|---|---|---|---|
+| i-have-adhd | MIT | vendor/ayghri/i-have-adhd | with the flow |
+| animation-vocabulary | MIT | vendor/emilkowalski/animation-vocabulary | opt-in |
+| apple-design | MIT | vendor/emilkowalski/apple-design | opt-in |
+| emil-design-eng | MIT | vendor/emilkowalski/emil-design-eng | opt-in |
+| find-animation-opportunities | MIT | vendor/emilkowalski/find-animation-opportunities | opt-in |
+| improve-animations | MIT | vendor/emilkowalski/improve-animations | opt-in |
+| pick-ui-library | MIT | vendor/emilkowalski/pick-ui-library | opt-in |
+| prototype | MIT | vendor/emilkowalski/prototype | opt-in |
+| review-animations | MIT | vendor/emilkowalski/review-animations | opt-in |
+| code-review | MIT | vendor/mattpocock/code-review | with the flow |
+| codebase-design | MIT | vendor/mattpocock/codebase-design | opt-in |
+| diagnosing-bugs | MIT | vendor/mattpocock/diagnosing-bugs | with the flow |
+| domain-modeling | MIT | vendor/mattpocock/domain-modeling | opt-in |
+| grill-me | MIT | vendor/mattpocock/grill-me | opt-in |
+| grill-with-docs | MIT | vendor/mattpocock/grill-with-docs | opt-in |
+| grilling | MIT | vendor/mattpocock/grilling | with the flow |
+| improve-codebase-architecture | MIT | vendor/mattpocock/improve-codebase-architecture | opt-in |
+| retro | MIT | vendor/mattpocock/retro | with the flow |
+| tdd | MIT | vendor/mattpocock/tdd | with the flow |
+| to-spec | MIT | vendor/mattpocock/to-spec | with the flow |
+| to-tickets | MIT | vendor/mattpocock/to-tickets | with the flow |
+| wayfinder | MIT | vendor/mattpocock/wayfinder | opt-in |
+| writing-for-agents | MIT | vendor/mattpocock/writing-for-agents | with the flow |
+| neon | Apache-2.0 | vendor/neondatabase/neon | opt-in |
+| neon-postgres | Apache-2.0 | vendor/neondatabase/neon-postgres | opt-in |
+| task-observer | CC-BY-4.0 | vendor/rebelytics/task-observer | opt-in |
+| impeccable | Apache-2.0 | https://github.com/pbakaus/impeccable/tree/fd00b34ef636a3b69b82e500b18370664dc9274e/.claude/skills/impeccable | link only |
+| neon-ai-gateway | Apache-2.0 | https://github.com/neondatabase/agent-skills/tree/main/skills/neon-ai-gateway | link only |
+| neon-auth | Apache-2.0 | https://github.com/neondatabase/agent-skills/tree/main/skills/neon-auth | link only |
+| neon-functions | Apache-2.0 | https://github.com/neondatabase/agent-skills/tree/main/skills/neon-functions | link only |
+| neon-object-storage | Apache-2.0 | https://github.com/neondatabase/agent-skills/tree/main/skills/neon-object-storage | link only |
+| neon-realtime | Apache-2.0 | https://github.com/neondatabase/agent-skills/tree/main/skills/neon-realtime | link only |
+<!-- vendor:end -->
+
 ## Credits
 
 Method skills (grilling, spec, tickets, TDD, code review, retro) from [mattpocock/skills](https://github.com/mattpocock/skills), MIT.
 Reply style from [ayghri/i-have-adhd](https://github.com/ayghri/i-have-adhd), MIT.
+The other copied skills and their authors: the table above and the third-party section of [LICENSE](LICENSE).
 
 MIT © 2026 Eliya Melamed

@@ -48,6 +48,18 @@
       "pattern": "hebrew",
       "lineRe": "אוקי",
       "reason": "Lists the Hebrew approval words flow-turn.js accepts."
+    },
+    {
+      "path": "README.md",
+      "pattern": "stack-choice",
+      "lineRe": "^\\| neon[a-z-]* \\|",
+      "reason": "The generated table of third-party skills names the vendored skills (neon, neon-postgres) and their link-only siblings; they are other people's skills, not a stack choice of this kit."
+    },
+    {
+      "path": "vendor/neondatabase/SOURCE.md",
+      "pattern": "stack-as-law",
+      "lineRe": "lakebase-search-drizzle\\.md$",
+      "reason": "The hash list names an upstream file whose own name holds the word; the file is third-party and is not scanned."
     }
   ]
 }

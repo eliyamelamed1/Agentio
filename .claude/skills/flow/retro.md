@@ -9,4 +9,4 @@ Runs before the explain page, without the user. Its job: the same correction sho
 5. A lesson about this repo only (a convention, a gotcha): list it in RETRO.md under "For the repo's notes"; project files cannot change in this phase. The explain page shows it so the user can add it.
 
 The best lesson of the task becomes the lesson card and quiz on the explain page.
-Method reference: `vendor/mattpocock/retro/SKILL.md`.
+Method reference: `vendor/mattpocock/retro/SKILL.md`; the method tells you to read `vendor/mattpocock/writing-for-agents/SKILL.md` before editing a steering file, so it ships with the flow.
