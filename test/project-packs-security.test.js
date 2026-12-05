@@ -192,3 +192,24 @@ test('re-check 4: an unsure run also forwards "ask" and "continue": false', () =
   r = runner(home, 'a', say({ continue: false, stopReason: 'halt', systemMessage: 'x' }), { hook_event_name: 'Stop', cwd: home });
   assert.deepEqual(JSON.parse(r.stdout), { continue: false, stopReason: 'halt' });
 });
+
+test('low a: a linked .claude (dotfiles) is used as is; only links inside .claude/{skills,agents} stop a write', () => {
+  const w = world(); const dot = tmp('agentiopks-dot-'); fs.mkdirSync(dot + '/claude'); fs.symlinkSync(dot + '/claude', w.dir + '/.claude', 'dir');
+  const r = w.run('--home', w.dir); assert.equal(r.status, 0, r.stderr);
+  assert.ok(fs.existsSync(dot + '/claude/skills/a-x/SKILL.md'), 'copies written through the linked .claude'); assert.ok(fs.existsSync(dot + '/claude/agentio-packs.json'));
+  assert.doesNotMatch(r.stdout, /is a symlink/); assert.equal(w.run('--home', '--check', w.dir).status, 0);
+});
+
+test('low b: --check fails on a link inside a copy and on a link kept after the project dropped an item', () => {
+  const w = world(); assert.equal(w.run('--home', w.dir).status, 0); const out = tmp('agentiopks-lb-');
+  fs.symlinkSync(out, w.dir + '/.claude/skills/a-x/evil', 'dir');
+  let r = w.run('--home', '--check', w.dir); assert.equal(r.status, 1); assert.match(r.stderr, /\.claude\/skills\/a-x\/evil is a symlink/);
+  fs.rmSync(w.dir + '/.claude/skills/a-x/evil');
+  fs.rmSync(w.dir + '/.claude/agents/a-rev.md'); fs.symlinkSync(out, w.dir + '/.claude/agents/a-rev.md'); fs.rmSync(w.dir + '/projects/a/.claude/agents/rev.md');
+  r = w.run('--home', '--check', w.dir); assert.equal(r.status, 1); assert.match(r.stderr, /\.claude\/agents\/a-rev\.md is a symlink/);
+});
+
+test('low c: combined interpreter flags and here-strings / heredocs are unsure', () => {
+  for (const c of ['perl -pe s/a/b/ f', 'perl -ne print', 'perl -lne print f', 'ruby -ne puts', 'python -Ic x', 'node -pe 1', 'bash <<< "rm -rf src"', 'sh <<EOF', 'python3 <<EOF', 'cat <<-END > f', 'bash -xc "rm x"'])
+    assert.equal(R.scope('/h', 'a', pre({ command: c }, '/h/projects/q')), 'unsure', c);
+});
