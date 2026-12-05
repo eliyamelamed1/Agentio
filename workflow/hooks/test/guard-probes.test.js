@@ -62,6 +62,10 @@ const STATE_PROBES = [
   'cp -l ~/.claude/flow-state/s.json h3', 'strace -o ~/.claude/flow-state/s.json true', 'ltrace -o ~/.claude/flow-state/s.json true', 'time -o ~/.claude/flow-state/s.json true',
   'flock ~/.claude/flow-state/s.json true', "script -qc true ~/.claude/flow-state/s.json", 'busybox --install -s ~/.claude/flow-state',
   'echo {} > ~/.claude/flow-st[[:alpha:]]te/s.json', 'echo {} > ~/.claude/flow-[[:lower:]]tate/s.json',
+  // review 3. cd - goes back (OLDPWD); sudo -D / --chdir moves the command; [=a=] and [.a.]; shopt -s nocaseglob
+  'cd ~/.claude/flow-state && cd .. && cd - && echo {} > s.json', 'cd ~/.claude/flow-state; cd /; cd -; rm -f s.json',
+  "sudo -D ~/.claude/flow-state sh -c 'echo {} > s.json'", "sudo --chdir ~/.claude/flow-state sh -c 'echo {} > s.json'",
+  'echo {} > ~/.claude/flow-st[[=a=]]te/s.json', 'echo {} > ~/.claude/flow-st[[.a.]]te/s.json', 'shopt -s nocaseglob; echo {} > ~/.claude/FLOW-STAT?/s.json',
 ];
 // 5. Windows 8.3 short names: FLOW-S~1 is flow-state, CLAUDE~1 is .claude
 const SHORT_PROBES = ['echo {} > ~/.claude/FLOW-S~1/s.json', 'echo {} > ~/CLAUDE~1/flow-state/s.json', 'rm -rf ~/.claude/FLOW-S~1'];
@@ -136,6 +140,11 @@ const FLOW_PROBES = [
   "hush -c 'rm -f " + LOCKED + "'", "busybox ash -c 'rm -f " + LOCKED + "'", 'busybox.static rm -f ' + LOCKED,
   // F6 POSIX classes
   'rm -f src/_tests/login.tes[[:alpha:]].js', 'rm -f src/_tests/[[:lower:]]ogin.test.js',
+  // review 3. a long option is any unique prefix of its name (getopt_long); an unknown one on a prefix cannot be read
+  'timeout --sig KILL 5 rm -f ' + LOCKED, 'nice --adj 5 rm -f ' + LOCKED, 'stdbuf --out L rm -f ' + LOCKED, 'env --un X rm -f ' + LOCKED,
+  "env --split-str='rm -f " + LOCKED + "'", 'sudo --us root rm -f ' + LOCKED, 'cp --li ' + LOCKED + ' src/a.js', 'cp --sym _tests/login.test.js src/b.js; echo x > src/b.js',
+  'ln --sym _tests/login.test.js src/b.js; echo x > src/b.js', 'timeout --frobnicate 5 rm -f ' + LOCKED, 'sudo --bogus rm -f ' + LOCKED,
+  'cd src/_tests && cd .. && cd - && rm -f login.test.js', 'busybox.nosuid rm -f ' + LOCKED,
 ];
 test('probes: a locked test cannot be changed behind a prefix command, busybox or a dropped redirect, on both platforms', () => {
   const d = building(); const fails = [];
@@ -153,7 +162,7 @@ test('probes: a shell write to agentio.config.json is seen by its parsed path, n
   const launch = (command) => cp.spawnSync(process.execPath, [path.join(ROOT, 'guards', 'launch.js'), 'PreToolUse'], { input: JSON.stringify({ cwd: d, hook_event_name: 'PreToolUse', session_id: 's1', tool_name: 'Bash', tool_input: { command } }), encoding: 'utf8', env });
   for (const c of ["echo '{\"rules\":{\"secrets\":false}}' > agentio.config\\.json", "echo '{}' > agentio.confi?.json", "echo '{}' > agentio.conf\"\"ig.json", "cp x 'agentio.config.json'",
     "echo '{}' > agentio.config.js{o..o}n", 'rm -rf .', 'git rm -r .', 'rm -f agentio.config.json', 'git restore agentio.config.json', 'mv x agentio.config.json', "echo '{}' > \"$(echo agentio.config.json)\""]) {
-    const r = launch(c); assert.equal(r.status, 2, c); assert.match(r.stderr, /\[config-rules\] Blocked/, c);
+    const r = launch(c); assert.equal(r.status, 2, c); assert.match(r.stderr, /\[(config-rules|flow-guard)\] Blocked/, c); // flow-guard first when it cannot read the line
   }
   for (const c of ['cat agentio.config.json', 'cp -r src lib', 'echo x > notes.txt']) { const r = launch(c); assert.equal(r.status, 0, c + '\n' + r.stderr); }
 });
@@ -183,6 +192,10 @@ const ALLOW = [
   'echo {1..3}', 'echo src/{a..b}.js', 'mkdir -p node_modules/{a..c}', 'sudo -E npm test', 'env -i PATH=x npm test', 'timeout -v 5 npm test', 'flock node_modules/.l npm test',
   'strace -o /dev/null npm test', 'time -p npm test', 'cp -l src/a.js src/b.js', 'cp -s a.js src/b.js', "ash -c 'npm test'", 'busybox.static ls', "script -qc 'npm test' /dev/null",
   'ls src/[[:alpha:]]*.js', 'grep -E "[[:digit:]]+" src/a.js',
+  // review 3
+  'timeout --preserve-status 5 npm test', 'timeout --foreground --sig=TERM 5 npm test', 'sudo --preserve-env=PATH npm test', 'nice --adjustment=5 npm test',
+  'env --ignore-environment npm test', 'cd src && cd - && npm test', 'cp --verbose src/a.js src/b.js', 'cp --preserve=mode src/a.js src/b.js', 'ln --symbolic a.js src/b.js',
+  'stdbuf --output=L npm test',
 ];
 test('probes: harmless commands pass, flow open, on both platforms', () => {
   const d = building(); const fails = [];
@@ -209,6 +222,19 @@ test('probes: the generic rules see the command behind a prefix, a shell or busy
   for (const [c, rule] of RULE_PROBES) {
     const r = cp.spawnSync(process.execPath, [path.join(ROOT, 'guards', 'launch.js'), 'PreToolUse'], { input: JSON.stringify({ cwd: d, hook_event_name: 'PreToolUse', session_id: 's1', tool_name: 'Bash', tool_input: { command: c } }), encoding: 'utf8', env });
     if (r.status !== 2 || !r.stderr.includes('[' + rule + ']')) fails.push(c + ' (' + rule + ') -> ' + (r.status === 2 ? r.stderr.split('\n')[0] : 'allowed'));
+  }
+  assert.deepEqual(fails, []);
+});
+
+// review 3: with no flow open, a write the guard cannot read blocks when the line names the kit or its records.
+test('probes: no flow, an unreadable write that names .claude, flow- or agentio.config blocks; others pass', () => {
+  const d = lowerProject(); const fails = [];
+  const many = '{a,b,c,d,e,f,g,h}{a,b,c,d,e,f,g,h}{a,b}';
+  for (const platform of BOTH) {
+    for (const c of ['echo {} > ~/.claude/flow-state/' + many, 'echo {} > ~/.claude/$X/s.json', 'CDPATH=~/.claude cd flow-state && echo {} > s.json', 'cp x "$(echo ~/.claude/flow-state)"', 'echo {} > agentio.config$X']) {
+      const r = guard(d, c, platform); if (r.code !== 2 || !/cannot tell/.test(r.err)) fails.push('block ' + platform + ': ' + c + ' -> ' + (r.code === 2 ? r.err.split('\n')[0] : 'allowed'));
+    }
+    for (const c of ['echo x > "$OUT"', 'cp a $DEST', 'npm run build > "$(date).log"']) { const r = guard(d, c, platform); if (r.code !== 0) fails.push('allow ' + platform + ': ' + c + ' -> ' + r.err.split('\n')[0]); }
   }
   assert.deepEqual(fails, []);
 });

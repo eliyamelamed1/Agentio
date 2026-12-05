@@ -46,79 +46,109 @@ function parse(cmd, win) {
 /** Quotes a word again when it holds spaces, so joining words and parsing them again gives the same words. */
 const quote = (w) => (/[\s;&|<>()]/.test(w) ? "'" + w.replace(/'/g, "'\\''") + "'" : w);
 // Prefix commands that run the rest of the line (sudo X, timeout 5 X ...). v: the short flags that take a value (in a cluster, the first
-// such letter takes the rest of the cluster or else the next word: sudo -Eu root); long: the long flags that take one; skip: plain words
-// before the command (timeout's duration, taskset's mask, flock's lock file); out/outLong: flags whose value is a file it writes
-// (strace -o f); cmd/cmdLong: a flag whose value is the command (flock -c 'x', script -c 'x'). Only the prefix's own leading flags go:
-// the inner command keeps its flags (env sh -c 'x' must stay sh -c 'x').
-const P = (v, long, more) => Object.assign({ v: v || '', long: long || [] }, more || {});
-const TIMEOUT = P('sk', ['signal', 'kill-after'], { skip: 1 });
+// such letter takes the rest of the cluster or else the next word: sudo -Eu root); long: the long flags that take one; b: its long flags
+// that take none (or only as --x=y). A long flag is any unique prefix of its name (getopt_long: --sig is --signal); one the table does
+// not know, without "=", may or may not take the next word, so the line cannot be read (unsure). skip: plain words before the command
+// (timeout's duration, taskset's mask, flock's lock file); out/outLong: flags whose value is a file it writes (strace -o f);
+// cmd/cmdLong: a flag whose value is the command (flock -c 'x'); dir/dirLong: a flag whose value is the folder the command runs in
+// (sudo -D d, env -C d). Only the prefix's own leading flags go: the inner command keeps its flags (env sh -c 'x' stays sh -c 'x').
+const P = (v, long, more) => Object.assign({ v: v || '', long: long || [], b: [] }, more || {});
+const HV = ['help', 'version'];
+const TIMEOUT = P('sk', ['signal', 'kill-after'], { skip: 1, b: ['preserve-status', 'foreground', 'verbose'].concat(HV) });
 const TRACE = { out: 'o', outLong: ['output'] };
 const PREFIX = {
-  sudo: P('ugpCDhrtUT', ['user', 'group', 'prompt', 'chdir', 'host', 'role', 'type', 'close-from', 'other-user']), doas: P('uC'), pkexec: P('', ['user']),
-  run0: P('uGD', ['user', 'group', 'chdir', 'unit', 'property', 'description', 'slice', 'machine', 'nice', 'setenv']),
-  nice: P('n', ['adjustment']), env: P('uCP', ['unset', 'chdir', 'block-signal', 'default-signal', 'ignore-signal'], { assigns: true }),
-  timeout: TIMEOUT, gtimeout: TIMEOUT, ionice: P('cnpPu', ['class', 'classdata', 'pid', 'pgid', 'uid']), stdbuf: P('ioe', ['input', 'output', 'error']),
-  taskset: P('', [], { skip: 1 }), chrt: P('TPD', ['sched-runtime', 'sched-period', 'sched-deadline'], { skip: 1 }),
-  time: P('fo', ['format', 'output'], TRACE), exec: P('a'), wsl: P('du', ['distribution', 'user', 'cd']),
-  setsid: P(), nohup: P(), command: P(), builtin: P(), start: P(), unbuffer: P(), firejail: P(), faketime: P('', [], { skip: 1 }),
-  fakeroot: P('lsi', ['lib', 'faked', 'save-file', 'load-file'], { out: 's', outLong: ['save-file'] }),
-  flock: P('wE', ['timeout', 'conflict-exit-code'], { skip: 1, skipWrites: true, cmd: 'c', cmdLong: ['command'] }),
-  strace: P('oeEpPsSuXIbaU', ['output', 'trace', 'signal', 'attach', 'user', 'string-limit'], TRACE),
-  ltrace: P('oeEpsuAaDnlLxw', ['output', 'library'], TRACE),
-  numactl: P('NmCpiP', ['cpunodebind', 'membind', 'physcpubind', 'preferred', 'interleave']),
-  'systemd-run': P('pEuMH', ['unit', 'property', 'description', 'slice', 'uid', 'gid', 'setenv', 'working-directory', 'on-calendar', 'on-active', 'machine', 'host', 'nice']),
-  nsenter: P('tSG', ['target', 'setuid', 'setgid']), unshare: P('RwSG', ['root', 'wd', 'setuid', 'setgid', 'map-user', 'map-group', 'propagation', 'setgroups']),
-  chroot: P('', ['userspec', 'groups'], { skip: 1, root: true }), prlimit: P('p', ['pid']),
-  script: P('cEOBIT', ['command', 'echo', 'log-out', 'log-io', 'log-in', 'log-timing', 'logging-format'], { cmd: 'c', cmdLong: ['command'], out: 'OBIT', outLong: ['log-out', 'log-io', 'log-in', 'log-timing'], files: true }),
-  proot: P('rbwqkm', ['rootfs', 'bind', 'cwd', 'qemu', 'kernel-release', 'mount']), cpulimit: P('lpe', ['limit', 'pid', 'exe']), trickle: P('udwtnL'), caffeinate: P('tw'),
+  sudo: P('ugpCDhrtUT', ['user', 'group', 'prompt', 'chdir', 'host', 'role', 'type', 'close-from', 'other-user', 'command-timeout', 'chroot'], { dir: 'D', dirLong: ['chdir'],
+    b: ['preserve-env', 'login', 'shell', 'non-interactive', 'background', 'edit', 'list', 'validate', 'reset-timestamp', 'remove-timestamp', 'set-home', 'stdin', 'askpass', 'bell', 'preserve-groups'].concat(HV) }),
+  doas: P('uC'), pkexec: P('', ['user'], { b: ['disable-internal-agent', 'keep-cwd'].concat(HV) }),
+  run0: P('uGD', ['user', 'group', 'chdir', 'unit', 'property', 'description', 'slice', 'machine', 'nice', 'setenv', 'background'], { dir: 'D', dirLong: ['chdir'], b: ['no-ask-password'].concat(HV) }),
+  nice: P('n', ['adjustment'], { b: HV }),
+  env: P('uCPS', ['unset', 'chdir', 'split-string', 'argv0'], { assigns: true, dir: 'C', dirLong: ['chdir'],
+    b: ['ignore-environment', 'null', 'debug', 'list-signal-handling', 'block-signal', 'default-signal', 'ignore-signal'].concat(HV) }),
+  timeout: TIMEOUT, gtimeout: TIMEOUT, ionice: P('cnpPu', ['class', 'classdata', 'pid', 'pgid', 'uid'], { b: ['ignore'].concat(HV) }),
+  stdbuf: P('ioe', ['input', 'output', 'error'], { b: HV }), taskset: P('', [], { skip: 1, b: ['all-tasks', 'pid', 'cpu-list'].concat(HV) }),
+  chrt: P('TPD', ['sched-runtime', 'sched-period', 'sched-deadline'], { skip: 1, b: ['batch', 'deadline', 'fifo', 'idle', 'other', 'rr', 'all-tasks', 'pid', 'reset-on-fork', 'max', 'verbose'].concat(HV) }),
+  time: P('fo', ['format', 'output'], Object.assign({ b: ['append', 'portability', 'verbose', 'quiet'].concat(HV) }, TRACE)), exec: P('a'),
+  wsl: P('du', ['distribution', 'user', 'cd'], { dir: '', dirLong: ['cd'], b: ['exec', 'shell-type', 'system'].concat(HV) }),
+  setsid: P('', [], { b: ['ctty', 'fork', 'wait'].concat(HV) }), nohup: P('', [], { b: HV }), command: P(), builtin: P(), start: P(), unbuffer: P(), firejail: P(),
+  faketime: P('', [], { skip: 1, b: ['exclude-monotonic', 'disable-shm', 'date-prog'] }),
+  fakeroot: P('lsi', ['lib', 'faked', 'save-file', 'load-file'], { out: 's', outLong: ['save-file'], b: ['unknown-is-real'].concat(HV) }),
+  flock: P('wE', ['timeout', 'conflict-exit-code'], { skip: 1, skipWrites: true, cmd: 'c', cmdLong: ['command'], b: ['shared', 'exclusive', 'unlock', 'nonblock', 'nb', 'close', 'no-fork', 'verbose', 'fcntl'].concat(HV) }),
+  strace: P('oeEpPsSuXIbaU', ['output', 'trace', 'signal', 'attach', 'user', 'string-limit'], Object.assign({ b: ['follow-forks', 'summary-only', 'output-separately'].concat(HV) }, TRACE)),
+  ltrace: P('oeEpsuAaDnlLxw', ['output', 'library'], Object.assign({ b: ['demangle', 'indent', 'align'].concat(HV) }, TRACE)),
+  numactl: P('NmCpiP', ['cpunodebind', 'membind', 'physcpubind', 'preferred', 'interleave'], { b: ['localalloc', 'hardware', 'show'].concat(HV) }),
+  'systemd-run': P('pEuMH', ['unit', 'property', 'description', 'slice', 'uid', 'gid', 'setenv', 'working-directory', 'on-calendar', 'on-active', 'machine', 'host', 'nice'],
+    { dirLong: ['working-directory'], dir: '', b: ['user', 'system', 'scope', 'wait', 'pipe', 'pty', 'quiet', 'collect', 'same-dir', 'no-block', 'no-ask-password'].concat(HV) }),
+  nsenter: P('tSG', ['target', 'setuid', 'setgid'], { b: ['mount', 'uts', 'ipc', 'net', 'pid', 'user', 'cgroup', 'time', 'root', 'wd', 'preserve-credentials', 'no-fork', 'all'].concat(HV) }),
+  unshare: P('RwSG', ['root', 'wd', 'setuid', 'setgid', 'map-user', 'map-group', 'propagation', 'setgroups'], { dir: 'w', dirLong: ['wd'],
+    b: ['mount', 'uts', 'ipc', 'net', 'pid', 'user', 'cgroup', 'time', 'fork', 'map-root-user', 'map-current-user', 'kill-child', 'mount-proc'].concat(HV) }),
+  chroot: P('', ['userspec', 'groups'], { skip: 1, root: true, b: ['skip-chdir'].concat(HV) }), prlimit: P('p', ['pid'], { b: ['raw', 'noheadings', 'verbose'].concat(HV) }),
+  script: P('cEOBIT', ['command', 'echo', 'log-out', 'log-io', 'log-in', 'log-timing', 'logging-format'], { cmd: 'c', cmdLong: ['command'], out: 'OBIT', outLong: ['log-out', 'log-io', 'log-in', 'log-timing'], files: true,
+    b: ['append', 'flush', 'force', 'quiet', 'return', 'timing'].concat(HV) }),
+  proot: P('rbwqkm', ['rootfs', 'bind', 'cwd', 'qemu', 'kernel-release', 'mount'], { dir: 'w', dirLong: ['cwd'], b: ['verbose', 'link2symlink', 'kill-on-exit'].concat(HV) }),
+  cpulimit: P('lpe', ['limit', 'pid', 'exe'], { b: ['lazy', 'include-children', 'verbose'].concat(HV) }), trickle: P('udwtnL'), caffeinate: P('tw'),
 };
-// xargs flags that take a value (xargs -I {} rm {}: {} is the placeholder, rm the command; -rI {} the same).
-const XARGS = P('ILnPsdEa', ['arg-file', 'delimiter', 'max-lines', 'max-args', 'max-procs', 'max-chars', 'process-slot-var', 'eof']);
+// xargs flags that take a value (xargs -I {} rm {}: {} is the placeholder, rm the command; -rI {} the same). --replace, --max-lines and
+// --eof take one only as --x=y.
+const XARGS = P('ILnPsdEa', ['arg-file', 'delimiter', 'max-args', 'max-procs', 'max-chars', 'process-slot-var'],
+  { b: ['replace', 'max-lines', 'eof', 'null', 'no-run-if-empty', 'interactive', 'verbose', 'exit', 'open-tty', 'show-limits'].concat(HV) });
 // Shells that run "-c 'X'".
 const SHELL_C = /^(bash|sh|zsh|dash|ksh|fish|su|ash|mksh|csh|tcsh|yash|hush)$/;
 const SHELL_WRAP = new RegExp('^(bash|sh|zsh|dash|ksh|fish|ash|mksh|csh|tcsh|yash|hush|cmd|cmd\\.exe|powershell|powershell\\.exe|pwsh|pwsh\\.exe|eval|su|npx|xargs|find|parallel|watch|'
   + 'Invoke-Expression|iex|Start-Process|bunx|' + Object.keys(PREFIX).join('|') + ')$', 'i');
-/** One option at rest[k] of a prefix with spec: { n: words it takes, val: its value or null, flag: its name, letter: the short letter }. null: no option. */
+/** A long option's full name: itself, or the one known name it is a prefix of (getopt_long). null: unknown or ambiguous. */
+function longName(name, names) {
+  if (names.includes(name)) return name;
+  const hits = [...new Set(names.filter((n) => n.startsWith(name)))]; return hits.length === 1 ? hits[0] : null;
+}
+/** One option at rest[k] of a prefix with spec: { n: words it takes, val: its value or null, flag: its full name, letter: the short
+ *  letter }, { unsure } for a long flag the table does not know (without "="), or null: no option. */
 function option(spec, rest, k) {
   const a = rest[k];
   if (!/^-./.test(a) || a === '--') return null;
   const long = /^--([^=]+)(?:=(.*))?$/s.exec(a);
-  if (long) { const takes = spec.long.concat(spec.cmdLong || [], spec.outLong || []).includes(long[1]); return long[2] !== undefined ? { n: 1, val: long[2], flag: long[1] } : { n: takes ? 2 : 1, val: takes ? rest[k + 1] : null, flag: long[1] }; }
+  if (long) {
+    const valued = spec.long.concat(spec.cmdLong || [], spec.outLong || [], spec.dirLong || []); const name = longName(long[1], valued.concat(spec.b));
+    if (long[2] !== undefined) return { n: 1, val: long[2], flag: name || long[1] };
+    if (!name) return { unsure: 'an option it does not know (' + a + ')' };
+    const takes = valued.includes(name); return { n: takes ? 2 : 1, val: takes ? rest[k + 1] : null, flag: name };
+  }
   for (let j = 1; j < a.length; j++) {
-    if (!(spec.v + (spec.cmd || '') + (spec.out || '')).includes(a[j])) continue;
+    if (!(spec.v + (spec.cmd || '') + (spec.out || '') + (spec.dir || '')).includes(a[j])) continue;
     return j < a.length - 1 ? { n: 1, val: a.slice(j + 1), letter: a[j] } : { n: 2, val: rest[k + 1], letter: a[j] };
   }
   return { n: 1, val: null };
 }
 /** The command after a prefix's own flags (PREFIX), then a "> file" for each file the prefix itself writes. null: it cannot be read
- *  (chroot into another root). env -S 'x y' splits its value into the command. */
+ *  (an option it does not know; chroot into another root). env -S 'x y' splits its value into the command; sudo -D d runs it in d. */
 function afterPrefix(v, rest) {
-  const spec = PREFIX[v]; let k = 0; let split = ''; let cmd = null; const files = [];
+  const spec = PREFIX[v]; let k = 0; let split = ''; let cmd = null; const files = []; const dirs = [];
+  const is = (o, letters, longs) => (o.letter && (letters || '').includes(o.letter)) || (o.flag && (longs || []).includes(o.flag));
   const take = (o) => {
     if (o.val === null || o.val === undefined) return;
-    if ((o.letter && (spec.out || '').includes(o.letter)) || (o.flag && (spec.outLong || []).includes(o.flag))) files.push(o.val);
-    if ((o.letter && o.letter === spec.cmd) || (o.flag && (spec.cmdLong || []).includes(o.flag))) cmd = o.val;
+    if (is(o, spec.out, spec.outLong)) files.push(o.val);
+    if (is(o, spec.cmd, spec.cmdLong)) cmd = o.val;
+    if (is(o, spec.dir, spec.dirLong)) dirs.push(o.val);
+    if (v === 'env' && is(o, 'S', ['split-string'])) split = o.val;
   };
   while (k < rest.length) {
     const a = rest[k];
     if (a === '--') { k++; break; }
     if (spec.assigns && /^[A-Za-z_][A-Za-z0-9_]*=/.test(a)) { k++; continue; }
-    if (v === 'env' && /^-[a-zA-Z]*S/.test(a)) { const j = a.indexOf('S'); split = j < a.length - 1 ? a.slice(j + 1) : rest[k + 1] || ''; k += j < a.length - 1 ? 1 : 2; continue; }
-    if (v === 'env' && /^--split-string(=|$)/.test(a)) { split = a.includes('=') ? a.slice(a.indexOf('=') + 1) : rest[k + 1] || ''; k += a.includes('=') ? 1 : 2; continue; }
-    const o = option(spec, rest, k); if (!o) break;
+    const o = option(spec, rest, k); if (!o) break; if (o.unsure) return null;
     take(o); k += o.n;
   }
   for (let n = 0; n < (spec.skip || 0) && k < rest.length; n++, k++) {
     if (spec.root && !/^\/+$/.test(rest[k])) return null; // chroot <dir>: the command's paths are inside <dir>
     if (spec.skipWrites) files.push(rest[k]);
   }
-  if (spec.cmd && rest[k] !== undefined) { const o = option(spec, rest, k); if (o && o.n) { take(o); if (cmd !== null) k += o.n; } }
+  if (spec.cmd && rest[k] !== undefined) { const o = option(spec, rest, k); if (o && o.unsure) return null; if (o && o.n) { take(o); if (cmd !== null) k += o.n; } }
   if (spec.files) { files.push(...rest.slice(k)); k = rest.length; } // script [file]: the file is its log, not a command
   const line = cmd !== null ? cmd : rest.slice(k).map(quote).join(' ');
-  return [split ? split + (line ? ' ' + line : '') : line].concat(files.map((x) => '> ' + quote(x)));
+  const inDir = dirs.map((d) => 'cd ' + quote(d) + ' && ').join('');
+  return [inDir + (split ? split + (line ? ' ' + line : '') : line)].concat(files.map((x) => '> ' + quote(x)));
 }
 // busybox rm, toybox sh -c, busybox.static ash -c: the applet is the command.
-const BUSYBOX = /^(busybox|toybox)([.-]static)?(\.exe)?$/i;
+const BUSYBOX = /^(busybox|toybox)([.-][A-Za-z0-9_]+)*$/i; // busybox.static, busybox.nosuid, busybox.exe
 /** The words with busybox/toybox taken off the front: { words, install } where install lists the folders "busybox --install [-s] dir"
  *  writes its links into (then words is empty). One reading for the engine (flow-walk) and the generic rules (guards/cmd.js). */
 function applet(words) {
@@ -139,7 +169,7 @@ function inner(words) {
   if (v === 'eval' || v === 'invoke-expression' || v === 'iex') return [rest.join(' ')];
   if (Object.prototype.hasOwnProperty.call(PREFIX, v)) return afterPrefix(v, rest);
   if (v === 'xargs' || v === 'parallel' || v === 'watch') {
-    let k = 0; while (k < rest.length && /^-/.test(rest[k])) k += v === 'xargs' ? option(XARGS, rest, k).n : 1;
+    let k = 0; while (k < rest.length && /^-/.test(rest[k])) { const o = v === 'xargs' ? option(XARGS, rest, k) : { n: 1 }; if (o.unsure) return null; k += o.n; }
     return k < rest.length ? [rest.slice(k).map(quote).join(' ') + ' __UNKNOWN_ARGS__'] : null;
   }
   if (v === 'find') {
@@ -152,4 +182,4 @@ function inner(words) {
   return [];
 }
 
-module.exports = { parse, writes: C.writes, inner, applet, quote, SHELL_WRAP, FS_WRITE_CALL: C.FS_WRITE_CALL, NULLS: C.NULLS };
+module.exports = { parse, writes: C.writes, inner, applet, longName, quote, SHELL_WRAP, FS_WRITE_CALL: C.FS_WRITE_CALL, NULLS: C.NULLS };

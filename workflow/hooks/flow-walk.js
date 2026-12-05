@@ -18,6 +18,7 @@ const UNREADABLE = /[$`]|%[A-Za-z_][A-Za-z0-9_]*%|^~/;
 const GLOB = /[*?[]/;
 // A backslash the two readings of parse() differ on: before a plain character (\a \_ \. \- \1).
 const WIN_BACKSLASH = /\\[^\s'"$`\\;&|<>(){}*?[\]!#]/;
+const NOCASEGLOB = /\bshopt\b[^;&|\n]*\s-s\b[^;&|\n]*\bnocaseglob\b/;
 const SHELL_WORD = /^(do|then|else|elif|if|while|until|!|\{|\}|done|fi)$/;
 /** Flags that move a command into another folder, per command. "--x=dir" or "--x dir". Each one is read like a cd for that command only. */
 const DIR_FLAGS = {
@@ -186,7 +187,7 @@ function walk(command, base0, home, depth, acc, rebound, oneReading, windowsFirs
   if (cmd.length > MAX_CMD) { out.push({ kind: 'unsure', why: 'the command is too long to read (' + cmd.length + ' characters)' }); return out; }
   if ((depth || 0) > 4) { out.push({ kind: 'unsure', why: 'commands nested too deep' }); return out; }
   const locals = {}; const R = resolver(home, rb, locals, out.links);
-  let cwd = base0; let prev = base0; const stack = [];
+  let cwd = base0; let prev = null; const stack = []; const n0 = out.length; const cdpath = /\bCDPATH\s*=/.test(cmd) || !!process.env.CDPATH;
   for (const d of C.dotnetWrites(cmd)) out.push(...(typeof d === 'string' ? R.target(d, cwd) : [{ kind: 'unsure', why: d.unsure }]));
   for (const seg of parse(cmd, out.win)) {
     // Leading assignments and shell keywords (do rm x, then rm x, { rm x; }) are not the command: the next word is.
@@ -205,12 +206,12 @@ function walk(command, base0, home, depth, acc, rebound, oneReading, windowsFirs
     // source / . run a script in this shell: allowed like any script file (the seals catch what it changes), but the folder the rest
     // of the line runs in is no longer known.
     if (v0 === 'source' || v0 === '.') { segRedirs(cwd); const why = scriptReach(ws[1], cwd, R); if (why) out.push({ kind: 'scriptrun', why }); prev = cwd; cwd = null; continue; }
-    const to = ws.slice(1).find((a) => !/^-/.test(a));
+    const to = ws.slice(1).find((a) => a === '-' || !/^-/.test(a));
     if (/^(cd|chdir|Set-Location|sl|pushd)$/i.test(v0)) {
       if (++out.cds > MAX_CDS) { out.push({ kind: 'unsure', why: 'more than ' + MAX_CDS + ' folder changes' }); return out; }
       segRedirs(cwd);
       if (/^pushd$/i.test(v0)) stack.push(cwd);
-      const next = to === undefined ? R.dir('~', cwd) : to === '-' ? prev : R.dir(to, cwd);
+      const next = to === undefined ? R.dir('~', cwd) : to === '-' ? prev : cdpath && !/^(\.{1,2}(\/|$)|[/~]|[A-Za-z]:)/.test(to) ? null : R.dir(to, cwd);
       prev = cwd; cwd = next; continue;
     }
     if (/^popd$/i.test(v0)) { segRedirs(cwd); prev = cwd; cwd = stack.length ? stack.pop() : null; continue; }
@@ -218,7 +219,7 @@ function walk(command, base0, home, depth, acc, rebound, oneReading, windowsFirs
     out.cds += d.dirs.length;
     if (out.cds > MAX_CDS) { out.push({ kind: 'unsure', why: 'more than ' + MAX_CDS + ' folder changes' }); return out; }
     for (const x of d.dirs) here = R.dir(x, here);
-    ws = d.words;
+    ws = d.words; const lo = P.longOpts(d.verb, ws); if (lo.unsure) { out.push({ kind: 'unsure', why: lo.unsure }); continue; } ws = lo.words;
     if (d.dirs.length && here === null) { out.push({ kind: 'unsure', why: 'the folder given to ' + d.verb + ' cannot be read' }); continue; }
     const hook = hookRun(ws, here, R);
     if (hook) { out.push({ kind: 'hookrun', why: hook }); continue; }
@@ -261,6 +262,7 @@ function walk(command, base0, home, depth, acc, rebound, oneReading, windowsFirs
     // A link counts for the rest of the line, after its own write (the link's name) is checked as written.
     if (P.makesLinks(d.verb, ws.slice(1))) out.push(...P.linksOf(ws.slice(1), here, R, out.links, d.verb));
   }
+  if (NOCASEGLOB.test(cmd)) for (let k = n0; k < out.length; k++) if (out[k].glob) out[k].nocase = true; // shopt -s nocaseglob
   return out;
 }
 /** The work tree git acts on: the nearest folder up with a .git, else the folder itself. */
@@ -281,7 +283,7 @@ function reaches(w, p) {
   if (!w.glob) return true;
   // Segment by segment: "x*" reaches x1/a but not y/a; "**" reaches anything below.
   const segs = r.split('/');
-  for (let i = 0; i < Math.min(segs.length, w.glob.length); i++) { if (w.glob[i] === '**') return true; if (!M.segMatch(w.glob[i], segs[i], process.platform === 'win32')) return false; }
+  for (let i = 0; i < Math.min(segs.length, w.glob.length); i++) { if (w.glob[i] === '**') return true; if (!M.segMatch(w.glob[i], segs[i], process.platform === 'win32' || !!w.nocase)) return false; }
   return true;
 }
 /** The writes of one tool call: the Bash tool reads backslashes as bash does first, PowerShell as Windows paths first; the other reading

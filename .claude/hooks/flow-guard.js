@@ -89,6 +89,11 @@ const statsDirs = (homeRepo ? H.projects(homeRepo).concat([homeRepo]) : [root]).
 const statsHit = items.find((it) => it.kind === 'path' && statsDirs.some((sd) => L.rel(sd, it.abs) !== null));
 if (statsHit) block('the flow stats records (' + statsDirs.find((sd) => L.rel(sd, statsHit.abs) !== null) + ') are written by the engine from the timeline only; their numbers are never typed or edited. flow-state.js stats --rewrite rebuilds the current one.');
 if (hookRun) block('this runs a kit hook by hand (' + hookRun.why + '). Hooks are run by Claude Code only: fed a made-up prompt, they would take it as the user\'s (an approval, "kit ok", "seal ok", /flow reset). Use flow-state.js for phase changes; ask the user for the rest.');
+// No flow open: a write the guard cannot read is let through, unless the line names the kit or its records (more names than the braces
+// expansion reads, nocaseglob, a variable or substitution in the path ...): then it blocks, flow or not.
+const blind = items.find((it) => it.kind === 'unsure');
+if (!flows.length && blind && shell && /\.claude|flow-|agentio\.config/i.test(String(ti.command || '').replace(/["'\\]/g, '')))
+  block('the guard cannot tell which files this command changes (' + blind.why + '), and it names the kit or its records (.claude, flow-, agentio.config). Write each path out, or use the Edit tool.');
 if (!flows.length) return [];
 const openNames = flows.map((f) => (homeRepo ? H.nameOf(homeRepo, f.dir) : path.basename(f.dir))).join(', ');
 

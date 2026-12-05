@@ -21,12 +21,12 @@ function segMatch(pat, s, nocase) {
   while (toks[p] === '*') p++;
   return p === toks.length;
 }
-/** Where the bracket expression starting at pat[i] ends: a ] first in it is literal, and [:alpha:] inside it is one item. -1: none. */
+/** Where the bracket expression starting at pat[i] ends: a ] first in it is literal, and [:alpha:], [=a=], [.a.] inside it are one item. -1: none. */
 function classEnd(pat, i) {
   let j = i + 1; if (pat[j] === '!' || pat[j] === '^') j++; if (pat[j] === ']') j++;
   for (; j < pat.length; j++) {
     if (pat[j] === ']') return j;
-    if (pat.startsWith('[:', j)) { const k = pat.indexOf(':]', j + 2); if (k > 0) j = k + 1; }
+    const t = /^\[([:=.])/.exec(pat.slice(j, j + 2)); if (t) { const k = pat.indexOf(t[1] + ']', j + 2); if (k > 0) j = k + 1; }
   }
   return -1;
 }
@@ -36,6 +36,9 @@ const POSIX = { alpha: /[A-Za-z]/, digit: /[0-9]/, alnum: /[A-Za-z0-9]/, upper: 
 function inClass(cls, ch) {
   const neg = cls[0] === '!' || cls[0] === '^'; const body = neg ? cls.slice(1) : cls; let hit = false;
   for (let i = 0; i < body.length; i++) {
+    // [=a=] (equivalence class) and [.a.] (collating symbol): the character a itself.
+    const same = body[i] === '[' ? /^\[([=.])(.)\1\]/.exec(body.slice(i)) : null;
+    if (same) { if (same[2] === ch) hit = true; i += same[0].length - 1; continue; }
     const named = body.startsWith('[:', i) ? /^\[:([a-z]+):\]/.exec(body.slice(i)) : null;
     if (named) { const re = POSIX[named[1]]; if (re && (re.test(ch) || (NOCASE && /^(upper|lower)$/.test(named[1]) && /[a-z]/i.test(ch)))) hit = true; i += named[0].length - 1; continue; }
     if (body[i + 1] === '-' && i + 2 < body.length) { if (ch >= body[i] && ch <= body[i + 2]) hit = true; i += 2; } else if (body[i] === ch) hit = true;

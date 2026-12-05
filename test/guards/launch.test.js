@@ -145,7 +145,7 @@ test('config-rules: an agent write that switches a rule off is blocked, flow or 
   r = pre(d, 'MultiEdit', { file_path: f, edits: [{ old_string: '"no-poll": true', new_string: '"no-poll": false' }] }); assert.equal(r.code, 2); assert.match(r.err, /switches off no-poll/);
   r = pre(d, 'Edit', { file_path: f, old_string: '"no-poll": true', new_string: '' }); assert.equal(r.code, 2, 'taking a true away');
   for (const cmd of ['echo \'{"rules":{"secrets":false}}\' > agentio.config.json', 'node -e "require(\'fs\').writeFileSync(\'agentio.config.json\', \'{}\')"', 'sed -i s/x/y/ agentio.config.json'])
-    { r = bash(d, cmd); assert.equal(r.code, 2, cmd); assert.match(r.err, /^\[config-rules\] Blocked: this shell command may write agentio\.config\.json/); }
+    { r = bash(d, cmd); assert.equal(r.code, 2, cmd); assert.match(r.err, /^\[config-rules\] Blocked: this shell command may write agentio\.config\.json|^\[flow-guard\] Blocked: the guard cannot tell .* names the kit/); } // an inline script: flow-guard (no flow, names the kit) answers first
   assert.equal(pre(d, 'Edit', { file_path: f, old_string: '"English"', new_string: '"Hebrew"' }).code, 0, 'another key, no flow open');
   assert.equal(bash(d, 'cat agentio.config.json').code, 0, 'reading it');
   assert.equal(fs.readFileSync(f, 'utf8'), now);

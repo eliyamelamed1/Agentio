@@ -2,7 +2,7 @@
 // How flow-walk reads the spelling of a path a command writes: Git Bash's /c/... and //?/ forms and 8.3 short names on Windows, and
 // links made earlier on the same command line (ln -s target link). Each one could name a protected folder by another name.
 const fs = require('fs'); const path = require('path');
-const L = require('./flow-lib');
+const L = require('./flow-lib'); const { longName } = require('./flow-shell');
 const win = () => process.platform === 'win32';
 const isAbs = (p) => /^([A-Za-z]:)?\//.test(p);
 const base = (w) => String(w || '').replace(/^.*[\\/]/, '');
@@ -41,6 +41,25 @@ function longNames(raw, p, cwd) {
     short = short || segs[i]; segs[i] = shortGlob(segs[i]);
   }
   return { p: segs.join('/'), short };
+}
+// The long options of cp and ln (GNU): a prefix of one (--li, --sym) is that option; any other --x cannot be read.
+const LONGS = {
+  cp: ['archive', 'attributes-only', 'backup', 'copy-contents', 'debug', 'dereference', 'force', 'interactive', 'link', 'no-dereference', 'no-clobber', 'preserve', 'no-preserve',
+    'parents', 'recursive', 'reflink', 'remove-destination', 'sparse', 'strip-trailing-slashes', 'suffix', 'symbolic-link', 'target-directory', 'no-target-directory', 'update',
+    'verbose', 'one-file-system', 'context', 'keep-directory-symlink', 'help', 'version'],
+  ln: ['backup', 'directory', 'force', 'interactive', 'logical', 'no-dereference', 'physical', 'relative', 'symbolic', 'suffix', 'target-directory', 'no-target-directory', 'verbose', 'help', 'version'],
+};
+/** cp/ln words with each long option written in full: { words } or { unsure }. Other commands come back as they are. */
+function longOpts(verb, words) {
+  const names = LONGS[String(verb).toLowerCase()]; if (!names) return { words };
+  const out = [words[0]];
+  for (let i = 1; i < words.length; i++) {
+    const a = words[i]; if (a === '--') { out.push(...words.slice(i)); break; }
+    const m = /^--([^=]+)(=.*)?$/s.exec(a); if (!m) { out.push(a); continue; }
+    const name = longName(m[1], names); if (!name) return { unsure: verb + ' with an option it does not know (' + a + ')' };
+    out.push('--' + name + (m[2] || ''));
+  }
+  return { words: out };
 }
 // cp flags that make links instead of copies: -l / --link (hard), -s / --symbolic-link (symbolic), alone or in a cluster (-rs, -lf).
 const CP_LINK = /^(--link|--symbolic-link|-[a-zA-Z]*[ls][a-zA-Z]*)$/;
@@ -82,4 +101,4 @@ function linksOf(args, here, R, links, verb) {
   }
   return out;
 }
-module.exports = { winPath, shortGlob, longNames, follow, linksOf, makesLinks };
+module.exports = { winPath, shortGlob, longNames, follow, linksOf, makesLinks, longOpts };
