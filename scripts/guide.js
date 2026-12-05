@@ -25,7 +25,7 @@ const FACET = { workflow: '', team: 'model · effort', guides: '', guards: 'even
 const CLAIMS = {
   workflow: [{ p: 'workflow', tree: true }], team: [{ p: 'team', tree: true }], guides: [{ p: 'guides', tree: true }], guards: [{ p: 'guards', tree: true }],
   factory: [{ p: 'factory', tree: true }], evals: [{ p: 'evals', tree: true }], vendor: [{ p: 'vendor', tree: true }], decisions: [{ p: 'docs/decisions', tree: true }],
-  repo: [{ p: 'scripts', tree: true }, { p: 'test', tree: true }, { p: 'chat-pack', tree: true }, { p: 'projects', tree: true }, { p: '.claude', tree: true }, { p: 'docs' }],
+  repo: [{ p: 'scripts', tree: true }, { p: 'test', tree: true }, { p: 'chat-pack', tree: true }, { p: 'projects', tree: true }, { p: '.claude', tree: true }, { p: '.github', tree: true }, { p: 'docs' }],
 };
 /** The folders that are not a part: one line each (a small mapping, as the ticket allows). A folder missing here fails the build. */
 const OTHER = {
@@ -33,6 +33,7 @@ const OTHER = {
   'test': 'The kit\'s own tests (node:test), one folder per part; node run-tests.js runs them all.',
   'docs': 'The kit\'s decision records and this guide page.',
   '.claude': 'The kit installed into this repo (node install.js --home), so it works right after a clone.',
+  '.github': 'CI: the workflow that runs the tests and checks on Linux and Windows for every pull request and push to main.',
   'chat-pack': 'The project-rules template for Claude app chats (the pack itself is built by node install.js --chat).',
   'projects': 'Your projects when the kit is a home repo; gitignored, each has its own remote.',
 };
@@ -344,7 +345,7 @@ function walkDirs(root) {
   const out = []; const ign = ignoreTests(root);
   (function walk(rel) {
     for (const n of dirs(path.join(root, rel))) {
-      const r = rel ? rel + '/' + n : n; if (SKIP_DIRS.has(n) || IGNORED.includes(r) || /^projects\/[^/]+/.test(r) || (n.startsWith('.') && n !== '.claude') || ign.some((f) => f(r))) continue;
+      const r = rel ? rel + '/' + n : n; if (SKIP_DIRS.has(n) || IGNORED.includes(r) || /^projects\/[^/]+/.test(r) || (n.startsWith('.') && n !== '.claude' && n !== '.github') || ign.some((f) => f(r))) continue;
       out.push(r); walk(r);
     }
   })('');
