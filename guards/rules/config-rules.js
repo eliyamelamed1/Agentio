@@ -40,13 +40,13 @@ module.exports = {
     try { items = W.walk(C.withoutHeredocs(cmd), cwd, L.real(L.home())); } catch (e) { items = [{ kind: 'unsure' }]; }
     // A write the guard cannot read counts when the text names the file (an unreadable write elsewhere is not this rule's).
     const names = /agentio/i.test(cmd.replace(/["'\\]/g, ''));
-    const configs = [L.real(ctx.root) + '/' + NAME, cwd + '/' + NAME];
+    const configs = [L.real(ctx.root) + '/' + NAME, cwd + '/' + NAME].filter((c) => fs.existsSync(c)); // a delete counts only where the file is
     // A folder write counts only when it can delete or replace the file itself: rm -r / git rm -r of a folder that holds it, or a glob
     // whose last name matches it. Writes into the folder (cp x ., tar -x, git restore ., prettier --write .) leave its keys to the
     // result check (guards/rules-off.js).
     const holds = (it) => configs.some((c) => W.reaches(it, c)) || (!it.glob && fs.existsSync(it.abs + '/' + NAME));
     const deletes = (it) => it.rm || it.gitSub === 'rm';
-    const globHit = (it) => it.glob && configs.some((c) => W.reaches(it, c)) && M.segMatch(it.glob[it.glob.length - 1], NAME, process.platform === 'win32');
+    const globHit = (it) => it.glob && [L.real(ctx.root) + '/' + NAME, cwd + '/' + NAME].some((c) => W.reaches(it, c)) && M.segMatch(it.glob[it.glob.length - 1], NAME, process.platform === 'win32');
     const hit = items.some((it) => (it.kind === 'unsure' && names) || (it.kind === 'path' && (L.lower(path.basename(it.abs || '')) === NAME
       || (it.folder && (globHit(it) || (deletes(it) && holds(it)))))));
     return hit ? { block: 'this shell command may write ' + NAME + ', and the guard cannot tell whether it switches a rule off (' + WHY + '). Change other keys with the Edit tool.' } : null;

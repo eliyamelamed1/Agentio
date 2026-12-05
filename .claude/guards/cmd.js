@@ -8,7 +8,9 @@ const SH = require(path.join(HOOKS, 'flow-shell.js')); const W = require(path.jo
 const HEREDOC = /<<-?\s*(['"]?)(\w+)\1[^\n]*\n[\s\S]*?\n\2(?=\s|$)/g;
 const withoutHeredocs = (c) => String(c || '').replace(HEREDOC, '<<heredoc');
 const base = (w) => String(w || '').replace(/^.*[\\/]/, '').toLowerCase();
-const UNWRAP = /^(sudo|env|nohup|time|nice|exec|command|builtin|timeout|bash|sh|zsh|dash|ksh|eval|xargs)$/;
+// The wrappers to look inside: the engine's own list (prefixes like timeout -vk 1 5, doas, flock -c; shells; xargs, find -exec ...), so
+// the rules and flow-guard read a command line the same way.
+const UNWRAP = SH.SHELL_WRAP;
 /** The folder a literal path names from `here`; null when it holds a variable, a glob or the folder is not known. */
 function dirOf(word, here) {
   const w = String(word || ''); if (!here || /[$`*?{}]|%\w+%/.test(w)) return /^~(\/|$)/.test(w) ? L.norm(path.resolve(L.home(), w.slice(2))) : null;
@@ -23,6 +25,7 @@ function commands(command, cwd, depth, acc) {
     while (ws.length && /^[A-Za-z_][A-Za-z0-9_]*=/.test(ws[0])) { const i = ws[0].indexOf('='); env[ws[0].slice(0, i)] = ws[0].slice(i + 1); ws.shift(); }
     if (ws[0] === 'export') for (const a of ws.slice(1)) { const i = a.indexOf('='); if (i > 0) env[a.slice(0, i)] = a.slice(i + 1); }
     while (/^(do|then|else|elif|if|while|until|!|\{|\})$/.test(ws[0] || '')) ws.shift();
+    ws = SH.applet(ws).words;
     if (!ws.length) { if (Object.keys(env).length) out.push({ words: [], env, here, redirs: seg.redirs }); continue; }
     const v = base(ws[0]);
     if (/^(cd|chdir|pushd|set-location|sl)$/.test(v)) { if (v === 'pushd') stack.push(here); const to = ws.slice(1).find((a) => !/^-/.test(a)); here = to === undefined ? L.home() : dirOf(to, here); continue; }

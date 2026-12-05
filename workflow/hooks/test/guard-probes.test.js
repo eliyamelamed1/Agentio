@@ -195,3 +195,20 @@ test('probes: harmless commands pass, flow open, on both platforms', () => {
 
 test('probes: the test HOME is the one the guard reads', () => assert.equal(L.stateHome(), L.norm(HOME) + '/.claude/flow-state'));
 void cli;
+
+// ---- the generic rules (guards/cmd.js) unwrap prefixes, shells and busybox the way the engine does ----
+const RULE_PROBES = [
+  ['timeout -vk 1 5 git push --force', 'force-push'], ['sudo -Eu u git push -f origin x', 'force-push'], ["busybox ash -c 'git push -f'", 'force-push'],
+  ['doas git push --force', 'force-push'], ["flock node_modules/.l -c 'git push -f'", 'force-push'], ['stdbuf -oL ionice -c 2 git push --force', 'force-push'],
+  ['sudo -Eu u rm -rf /', 'rm-root'], ['doas rm -rf .', 'rm-root'], ['busybox rm -rf /', 'rm-root'], ['timeout -k 1 5 rm -rf .', 'rm-root'],
+  ["csh -c 'rm -rf /'", 'rm-root'], ['env -iu X rm -rf /', 'rm-root'], ['chrt -f 99 rm -rf ./', 'rm-root'],
+];
+test('probes: the generic rules see the command behind a prefix, a shell or busybox', () => {
+  const d = lowerProject(); const fails = [];
+  const env = Object.assign({}, process.env, { CLAUDE_PROJECT_DIR: d, AGENTIO_TEST: '1' }); delete env.FLOW_HOOK;
+  for (const [c, rule] of RULE_PROBES) {
+    const r = cp.spawnSync(process.execPath, [path.join(ROOT, 'guards', 'launch.js'), 'PreToolUse'], { input: JSON.stringify({ cwd: d, hook_event_name: 'PreToolUse', session_id: 's1', tool_name: 'Bash', tool_input: { command: c } }), encoding: 'utf8', env });
+    if (r.status !== 2 || !r.stderr.includes('[' + rule + ']')) fails.push(c + ' (' + rule + ') -> ' + (r.status === 2 ? r.stderr.split('\n')[0] : 'allowed'));
+  }
+  assert.deepEqual(fails, []);
+});

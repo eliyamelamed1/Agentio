@@ -5,7 +5,7 @@
 // so one rule covers every spelling of an unreadable target instead of one rule per command.
 const fs = require('fs'); const path = require('path');
 const L = require('./flow-lib');
-const { parse, writes, inner, quote, SHELL_WRAP, NULLS } = require('./flow-shell');
+const { parse, writes, inner, applet, quote, SHELL_WRAP, NULLS } = require('./flow-shell');
 const C = require('./flow-cmds'); const M = require('./flow-match'); const P = require('./flow-paths');
 const { LAUNCHER, HOOK_TEXT, scriptRun, scriptReach, SHELLS, trusted } = require('./flow-script');
 // Caps on the work one command may cost: the hook has a time limit, and a hook that runs out of time lets the call through.
@@ -18,7 +18,6 @@ const UNREADABLE = /[$`]|%[A-Za-z_][A-Za-z0-9_]*%|^~/;
 const GLOB = /[*?[]/;
 // A backslash the two readings of parse() differ on: before a plain character (\a \_ \. \- \1).
 const WIN_BACKSLASH = /\\[^\s'"$`\\;&|<>(){}*?[\]!#]/;
-const BUSYBOX = /^(busybox|toybox)([.-]static)?(\.exe)?$/i;
 const SHELL_WORD = /^(do|then|else|elif|if|while|until|!|\{|\}|done|fi)$/;
 /** Flags that move a command into another folder, per command. "--x=dir" or "--x dir". Each one is read like a cd for that command only. */
 const DIR_FLAGS = {
@@ -193,8 +192,7 @@ function walk(command, base0, home, depth, acc, rebound, oneReading, windowsFirs
     // Leading assignments and shell keywords (do rm x, then rm x, { rm x; }) are not the command: the next word is.
     let ws = seg.words.slice(); const assigns = [];
     while (ws.length && (/^[A-Za-z_][A-Za-z0-9_]*\+?=/.test(ws[0]) || SHELL_WORD.test(ws[0]))) { if (!SHELL_WORD.test(ws[0])) assigns.push(ws[0]); ws.shift(); }
-    // busybox rm, toybox sh -c, busybox.static ash -c: the applet is the command. busybox --install [-s] dir writes its links into dir.
-    while (ws.length > 1 && BUSYBOX.test(base(ws[0]))) { if (ws[1] === '--install') { for (const x of ws.slice(2).filter((a) => !/^-/.test(a))) out.push(...R.target(x, cwd)); ws = []; break; } ws.shift(); }
+    const ap = applet(ws); ws = ap.words; for (const x of ap.install) out.push(...R.target(x, cwd)); // busybox X is X; --install writes dir
     // A redirect writes even where the segment runs no command of its own ("> f", "{ ...; } > f", "done > f", "cd x > f"): bash opens
     // it in the folder the segment starts in.
     const segRedirs = (at) => { for (const t of seg.redirs.filter((x) => !NULLS.test(x))) out.push(...R.target(t, at, true)); };

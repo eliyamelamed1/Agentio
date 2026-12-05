@@ -117,6 +117,18 @@ function afterPrefix(v, rest) {
   const line = cmd !== null ? cmd : rest.slice(k).map(quote).join(' ');
   return [split ? split + (line ? ' ' + line : '') : line].concat(files.map((x) => '> ' + quote(x)));
 }
+// busybox rm, toybox sh -c, busybox.static ash -c: the applet is the command.
+const BUSYBOX = /^(busybox|toybox)([.-]static)?(\.exe)?$/i;
+/** The words with busybox/toybox taken off the front: { words, install } where install lists the folders "busybox --install [-s] dir"
+ *  writes its links into (then words is empty). One reading for the engine (flow-walk) and the generic rules (guards/cmd.js). */
+function applet(words) {
+  let ws = words;
+  while (ws.length > 1 && BUSYBOX.test(String(ws[0]).replace(/^.*[\\/]/, ''))) {
+    if (ws[1] === '--install') return { words: [], install: ws.slice(2).filter((a) => !/^-/.test(a)) };
+    ws = ws.slice(1);
+  }
+  return { words: ws, install: [] };
+}
 /** The inner command of a wrapper: bash -c "X", cmd /c X, powershell -c X, eval X, sudo X, xargs rm, find ... -exec X ;  */
 function inner(words) {
   const v = (words[0] || '').replace(/^.*[\\/]/, '').toLowerCase();
@@ -140,4 +152,4 @@ function inner(words) {
   return [];
 }
 
-module.exports = { parse, writes: C.writes, inner, quote, SHELL_WRAP, FS_WRITE_CALL: C.FS_WRITE_CALL, NULLS: C.NULLS };
+module.exports = { parse, writes: C.writes, inner, applet, quote, SHELL_WRAP, FS_WRITE_CALL: C.FS_WRITE_CALL, NULLS: C.NULLS };
