@@ -12,6 +12,7 @@ const K = require('./flow-kit');
 const S = require('./flow-seal');
 const IND = L.guard('independence'); // who wrote it does not review it (team/INDEPENDENCE.md)
 const R = L.guard('receipts');
+const T = require('./flow-timeline'); const ST = require('./flow-stats'); const P = require('./flow-pace');
 // The priority of each text (guards/launch.js caps a turn's text by it): 1 the answer to the user's own approval-type action (and
 // any refusal of it), 2 alarms (SEAL BROKEN, KIT CHANGED, a damaged state), 3 the flow's phase text. 1 and 2 are never dropped.
 const ANSWER = 1; const ALARM = 2; const PHASE = 3;
@@ -55,6 +56,7 @@ function turn(input) {
       kitOk: /^\/?(?:flow\s+)?kit\s+ok[\s.!]*$/i.test(t),
       sealOk: /^\/?(?:flow\s+)?seal\s+ok(?:\s+([^\s.!]+))?[\s.!]*$/i.exec(t),
       scopeOk: /^\/?(?:flow\s+)?scope\s+ok(?:\s+([^\s.!]+))?[\s.!]*$/i.exec(t),
+      depthOk: /^\/?(?:flow\s+)?depth\s+ok[\s.!]*$/i.test(t),
     };
   };
   const nameOf = (d) => (homeRepo ? H.nameOf(homeRepo, d) : require('path').basename(d));
@@ -78,7 +80,9 @@ function turn(input) {
   // Words that change something count by FORM only: the whole message must be the approval (words() above). Nothing is refused for
   // where it came from (the docs give no field for that); every accepted action leaves a receipt instead.
   const prompt = typed;
-  const { plainOk, okWords, named, cmd, reset, kitOk, sealOk, scopeOk } = words(typed);
+  const { plainOk, okWords, named, cmd, reset, kitOk, sealOk, scopeOk, depthOk } = words(typed);
+  // ---- depth ok: the user accepts a lower review depth for the open flows that dropped checklist items (flow-pace.js) ----
+  if (depthOk) { const hit = openDirs.filter((d) => { const s = L.readState(d); return !s.depthOk && P.dropped(root, s.depth).length; }); for (const d of hit) { const s = L.readState(d); s.depthOk = true; L.writeState(d, s); receipt(d, 'a lower review depth'); } got.push(hit.length ? '[flow] The user accepted the lower review depth (depth ok: ' + hit.map(nameOf).join(', ') + '). It counts for this flow only.' : '[flow] depth ok: no checklist item was removed. Nothing changed.'); }
   const describe = (list) => list.map((x) => nameOf(x.dir) + ' waits for ' + (x.w.kind === 'approval' ? x.w.text : 'an answer to "' + x.w.text + '"')).join('; ');
 
   // ---- /flow reset [name]: the user clears a damaged (or any) flow state. Only typed words reach here. ----
@@ -158,6 +162,11 @@ function turn(input) {
   const page = (name) => fs.existsSync(L.flowDir(dir) + '/' + name);
 
   function approve() {
+    if (state.phase === 'explain' && !state.approvals.explain) { // first: the clearest line; the scope seal names the same file
+      const gone = state.depthOk ? [] : P.dropped(root, state.depth); if (gone.length) { out.push('Nothing was approved: ' + P.depthLine(gone)); return; }
+      const forged = ST.tampered(dir, state); // the stats record must be the one the engine wrote from the timeline
+      if (forged) { out.push('Nothing was approved: ' + forged.replace('flow-state.js stats --rewrite', STATE_CLI + ' stats --rewrite') + '. Rebuild the explain page, then ask again.'); return; }
+    }
     if (broken.has(dir) && waits(state)) { out.push('Nothing was approved: a sealed file changed, or a file outside the task (see the first lines). It must be restored, or the user types seal ok (scope ok for files outside the task).'); return; }
     if (state.kitChanged && waits(state)) { out.push('Nothing was approved: the kit changed during this flow (see the first line). Only the user can accept that, by typing kit ok.'); return; }
     if (state.phase === 'plan' && !state.approvals.plan) {
@@ -176,6 +185,7 @@ function turn(input) {
       // Decisions are kept, plans are not: a flow closes only with its decision record or an explicit "none" (flow-state.js decision).
       if (!state.decision) { out.push('Nothing was approved: this flow has no decision record yet. Run: ' + STATE_CLI + ' decision (from .flow/decision.json), or ' + STATE_CLI + ' decision --none "<reason>"; rebuild the explain page, then ask again.'); return; }
       state.approvals.explain = true; state.active = false; state.done = new Date().toISOString(); receipt(dir, 'the result (explain page)'); kept(state, 'explain');
+      T.add(dir, { k: 'end', how: 'done' }); try { ST.write(dir, root, state); } catch (e) { /* the record written at explain stays */ }
       const tail = state.card && L.factory() ? L.factory().onDone(dir, state) : null;
       out.push('The user approved the result. The flow is closed. Say so in one line.' + (tail ? '\n' + tail : '')); return;
     }
@@ -192,7 +202,7 @@ function turn(input) {
     let okUsed = false; // a bare ok already spent on a stop: it is not also the answer to a question
     if (verb === 'off') { state.paused = true; receipt(dir, 'pausing the flow'); out.push('Flow paused by the user. Hooks are quiet until /flow on. Answer normally.'); }
     else if (verb === 'on') { state.paused = false; receipt(dir, 'resuming the flow'); out.push('Flow resumed.'); }
-    else if (verb === 'stop') { state.active = false; state.stopped = new Date().toISOString(); receipt(dir, 'stopping the flow'); const back = state.card && L.factory() ? L.factory().onStopped(dir, state) : null; out.push('The user stopped the flow. It is closed; hooks are quiet. Say so in one line.' + (back ? '\n' + back : '')); }
+    else if (verb === 'stop') { state.active = false; state.stopped = new Date().toISOString(); T.add(dir, { k: 'end', how: 'stopped' }); receipt(dir, 'stopping the flow'); const back = state.card && L.factory() ? L.factory().onStopped(dir, state) : null; out.push('The user stopped the flow. It is closed; hooks are quiet. Say so in one line.' + (back ? '\n' + back : '')); }
     else if (state.paused) { /* paused: no other command applies */ }
     else if (verb === 'ok') approve();
     else if (verb === 'type') {
@@ -212,8 +222,9 @@ function turn(input) {
       if (asked && state.needYou) out.push('Still open for the user: "' + asked + '". The ok approved the stop; it did not answer this.');
     } else if (plainOk && !answerOnly && L.waiting(state) && !asked) approve();
     else if (plainOk && !L.waiting(state) && !state.paused) out.push('Nothing was approved: nothing waits for approval right now (phase: ' + state.phase + '). Take the message as it is.');
-    if (asText && !approveNamed && !kitOk && !sealOk && !scopeOk && prompt && !state.paused && state.phase === 'questions' && state.asked && !state.answered) { state.answered = true; receipt(dir, 'the answers to the questions page'); out.push('The user answered the questions. Write each answer to .flow/DECISIONS.md, then run: ' + STATE_CLI + ' next'); }
-    else if (asked && asText && !okUsed && !approveNamed && !sealOk && !scopeOk && prompt && !state.paused) {
+    else if (prompt && !plainOk && !state.paused && state.phase === 'explain' && !state.approvals.explain && !kitOk && !sealOk && !scopeOk && !depthOk) T.add(dir, { k: 'reopen' }); // words, not an ok, at the explain stop: the user found something (an escape)
+    if (asText && !approveNamed && !kitOk && !sealOk && !scopeOk && !depthOk && prompt && !state.paused && state.phase === 'questions' && state.asked && !state.answered) { state.answered = true; receipt(dir, 'the answers to the questions page'); out.push('The user answered the questions. Write each answer to .flow/DECISIONS.md, then run: ' + STATE_CLI + ' next'); }
+    else if (asked && asText && !okUsed && !approveNamed && !sealOk && !scopeOk && !depthOk && prompt && !state.paused) {
       receipt(dir, 'an answer to "' + String(asked).slice(0, 40) + '"'); out.push('You had asked the user: "' + asked + '". This message is their answer.');
       if (state.needKind === 'review') { state.reviewRounds = L.MAX_ROUNDS - 1; out.push('One more review round is allowed.'); }
       state.needYou = null; state.needBy = null; state.needKind = null; state.redNoted = false;

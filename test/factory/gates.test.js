@@ -49,7 +49,7 @@ test('Gate A shows the plan page; Gate B shows the explain page', () => {
   assert.deepEqual(state(d).card.acceptance, ['Given 5 failed logins in 15 minutes, when the user tries again, then the login is refused with the minutes left.', 'Lock check → unit test login.lock.test.js passes'], 'acceptance as approved, kept out of the repo');
   setState(d, { phase: 'retro' }); fs.writeFileSync(d + '/.flow/RETRO.md', '- a lesson\n');
   assert.match(cli(d, 'next').err, /Cannot leave "retro": no decision record yet\. Write \.flow\/decision\.json and run: .*flow-state\.js" decision, or: .*decision --none "<reason>"/);
-  assert.equal(cli(d, 'decision', '--none', 'only a bug fix, nothing to decide').code, 0);
+  assert.equal(cli(d, 'decision', '--none', 'only a bug fix, nothing to decide').code, 0); assert.equal(cli(d, 'pace', '--none', 'not under test').code, 0);
   assert.equal(cli(d, 'next').code, 0); assert.equal(meta(c.file).status, 'gate-b');
   fs.writeFileSync(d + '/.flow/explain.html', '<html>');
   assert.match(say(d, 'what now?').out, /^NEED YOU: check the explain page \(\.flow\/explain\.html\)/m);

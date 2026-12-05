@@ -4,6 +4,7 @@ const fs = require('fs'); const os = require('os'); const path = require('path')
 const HOOKS = process.env.AGENTIO_TEST_HOOKS ? path.resolve(process.env.AGENTIO_TEST_HOOKS) : path.resolve(__dirname, '..');
 // A home of its own: the real state file lives in <home>/.claude/flow-state/.
 const HOME = fs.mkdtempSync(path.join(os.tmpdir(), 'flowtesthome-')); process.env.HOME = HOME; process.env.USERPROFILE = HOME;
+process.env.AGENTIO_TEST = '1'; // a launcher run by a test is never a real Claude Code firing (guards/firings.js seen)
 const L = require('../flow-lib');
 /** Claude Code's own transcript of the test session (under HOME/.claude/projects/), idle, as a real prompt names it. */
 const TRANSCRIPT = (() => { const d = HOME + '/.claude/projects/-test'; fs.mkdirSync(d, { recursive: true }); const f = d + '/test-session.jsonl';

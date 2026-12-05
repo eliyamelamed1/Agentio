@@ -7,6 +7,7 @@ const L = require('./flow-lib');
 const H = require('./flow-home');
 const K = require('./flow-kit');
 const S = require('./flow-seal');
+const T = require('./flow-timeline');
 
 /** One Stop call: { code: 0 | 2, err, note }. note: the damaged-state lines (L.damagedLine), for the user; the stop is not blocked
  *  for them. The launcher (guards/launch.js) calls it; run alone, the file exits with it. */
@@ -57,6 +58,7 @@ function proof(root, dir, name) {
   if (state.verified && tree && tree === state.verifiedTree) return ok; // nothing changed since the last green run
 
   const checks = L.runChecks(dir);
+  for (const r of checks.results) T.run(dir, 'proof ' + r.key, r.cmd, r.ms, r.ok);
   if (state.needYou && checks.results.length && !checks.green) {
     // The agent asked the user something itself. It may stop, but once, after saying that the checks are red.
     L.writeVerify(dir, checks); state.verified = false;

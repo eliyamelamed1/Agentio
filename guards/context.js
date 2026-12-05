@@ -52,8 +52,24 @@ function described(dir) {
 function launcherOf(dir) { for (const f of ['.claude/guards/launch.js', 'guards/launch.js']) if (fs.existsSync(path.join(dir, f))) return path.join(dir, f); return null; }
 /** What the target's hooks add to one prompt, in a throwaway project with an empty home: no flow, and a feature flow at its plan stop.
  *  The kit's own paths are left out (they differ per machine). */
+/** A key of the code the hooks run (every .js and .json file of the kit tree the launcher sits in): the hook text depends on nothing
+ *  else (it is measured in a throwaway project with an empty home), so it is measured once per key and kept in the temp folder. */
+function codeKey(kit) {
+  const h = require('crypto').createHash('sha1'); const skip = new Set(['.git', 'node_modules', 'projects', 'test', 'fixtures', 'results', 'docs', '.flow', 'temp', 'vendor']);
+  const walk = (d, rel) => { let es = []; try { es = fs.readdirSync(d, { withFileTypes: true }); } catch (e) { return; } for (const e of es.sort((x, y) => (x.name < y.name ? -1 : 1))) { if (skip.has(e.name)) continue; const p = path.join(d, e.name); if (e.isDirectory()) walk(p, rel + '/' + e.name); else if (/\.(js|json)$/.test(e.name)) h.update(rel + '/' + e.name + '\0' + fs.readFileSync(p) + '\n'); } };
+  walk(kit, ''); return h.digest('hex').slice(0, 20);
+}
+const hookMemo = new Map();
 function hookText(dir) {
   const launch = launcherOf(dir); if (!launch) return { none: 0, open: 0 };
+  const kitDir = path.resolve(path.dirname(launch), '..'); const key = codeKey(kitDir); const file = path.join(os.tmpdir(), 'agentio-hooktext', key + '.json');
+  if (hookMemo.has(key)) return hookMemo.get(key);
+  if (process.env.AGENTIO_NO_CACHE !== '1') { try { const v = JSON.parse(fs.readFileSync(file, 'utf8')); if (Number.isInteger(v.none) && Number.isInteger(v.open)) { hookMemo.set(key, v); return v; } } catch (e) { /* measure it */ } }
+  const v = hookTextNow(launch);
+  hookMemo.set(key, v); try { fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file + '.' + process.pid, JSON.stringify(v)); fs.renameSync(file + '.' + process.pid, file); } catch (e) { /* only a cache */ }
+  return v;
+}
+function hookTextNow(launch) {
   const t = fs.mkdtempSync(path.join(os.tmpdir(), 'agentio-ctx-')); const h = fs.mkdtempSync(path.join(os.tmpdir(), 'agentio-ctxhome-'));
   const env = Object.assign({}, process.env, { CLAUDE_PROJECT_DIR: t, HOME: h, USERPROFILE: h }); delete env.FLOW_HOOK; delete env.CLAUDE_CONFIG_DIR;
   const kit = norm(path.resolve(path.dirname(launch), '..')); const hooks = fs.existsSync(kit + '/hooks/flow-lib.js') ? kit + '/hooks' : kit + '/workflow/hooks';

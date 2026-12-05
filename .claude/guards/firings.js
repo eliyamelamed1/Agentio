@@ -32,4 +32,33 @@ function record(dir, entry, max) {
     return true;
   } catch (e) { return false; }
 }
-module.exports = { filePath, line, record, MAX_BYTES, REASON_MAX };
+// What a REAL Claude Code session fired, per home or repo (not per project): ~/.claude/flow-state/<root id>.seen.json, read by
+// node install.js --doctor. Real: the payload carries transcript_path (Claude Code always sends it) and AGENTIO_TEST is not set (the
+// kit's own tests set it). { events: { <event>: { count, last } }, agents: { count, last, type }, recent: [<= SEEN_MAX firings] }.
+const SEEN_MAX = 20;
+const seenPath = (root) => filePath(root).replace(/\.firings\.jsonl$/, '.seen.json');
+// Claude Code's transcript of the session: a file under ~/.claude/projects (or $CLAUDE_CONFIG_DIR/projects), written to during the
+// session, so its time is recent. A payload that names any other path, or an old file, is not Claude Code's. This makes a forged firing
+// harder, not impossible: an agent with shell access can write the seen file itself (the doctor says so).
+const TRANSCRIPT_FRESH_MS = 2 * 60 * 60 * 1000;
+function isReal(input) {
+  if (process.env.AGENTIO_TEST === '1' || !input || typeof input.transcript_path !== 'string' || !input.transcript_path) return false;
+  const base = norm(process.env.CLAUDE_CONFIG_DIR || norm(os.homedir()) + '/.claude') + '/projects/';
+  let real; try { real = norm(fs.realpathSync(input.transcript_path)); } catch (e) { return false; }
+  if (!lower(real).startsWith(lower(base))) return false;
+  try { return Date.now() - fs.statSync(real).mtimeMs < TRANSCRIPT_FRESH_MS; } catch (e) { return false; }
+}
+/** Records one firing when it is real; never throws. */
+function seen(root, event, input) {
+  if (!isReal(input)) return false;
+  try {
+    const f = seenPath(root); let s = {}; try { s = JSON.parse(fs.readFileSync(f, 'utf8')) || {}; } catch (e) { s = {}; }
+    const at = new Date().toISOString(); const agent = input.agent_id ? String(input.agent_id).slice(0, 80) : null;
+    s.events = s.events || {}; const e = s.events[event] = s.events[event] || { count: 0 }; e.count += 1; e.last = at;
+    if (agent) s.agents = { count: ((s.agents && s.agents.count) || 0) + 1, last: at, type: input.agent_type ? String(input.agent_type).slice(0, 60) : null };
+    s.recent = (s.recent || []).concat({ at, event, session: input.session_id ? String(input.session_id).slice(0, 80) : null, transcript: true, hookEventName: input.hook_event_name === event, agent: !!agent }).slice(-SEEN_MAX);
+    fs.mkdirSync(path.dirname(f), { recursive: true }); const tmp = f + '.' + process.pid + '.tmp'; fs.writeFileSync(tmp, JSON.stringify(s)); fs.renameSync(tmp, f);
+    return true;
+  } catch (e) { return false; }
+}
+module.exports = { filePath, line, record, seen, seenPath, isReal, MAX_BYTES, REASON_MAX, SEEN_MAX };

@@ -11,6 +11,7 @@
 //   node install.js --remove <repo> take our hooks out of the repo's settings.json (files stay)
 //   node install.js --git-hook <repo>  a real git pre-push hook that runs the pre-push gate (guards/prepush.js)
 //   node install.js --print         print the hooks block
+//   node install.js --doctor [dir]  one line per check (installed, wired, same as the sources, runs here, seen in a real session)
 const fs = require('fs'); const path = require('path');
 const { fwd, die } = require('./scripts/install/util');
 const C = require('./scripts/install/copy'); const S = require('./scripts/install/settings');
@@ -25,6 +26,7 @@ const USAGE = `Agentio installer
   node install.js --remove <repo>   take our hooks out of <repo>/.claude/settings.json (files stay)
   node install.js --git-hook <repo> add a git pre-push hook that runs the project's checks before a push (an existing hook is never overwritten)
   node install.js --print           print the hooks block
+  node install.js --doctor [dir]    check the install in 5 seconds: one line per check with its fix (dir: this kit's folder by default)
   node install.js --help            this text
 
 The guides in guides/ are installed as skills in <target>/.claude/skills/<guide>/, the roles in team/roles/ as agents in <target>/.claude/agents/:\na repo gets them filled in with its agentio.config.json, a home keeps the {{config.*}} values in. Your own skills and agents with the same name are kept.
@@ -44,6 +46,8 @@ function installRepo(repo, cloud, home) {
   const madeConfig = C.copyKit(repo);
   const { kept, removed, retired } = C.writeManaged(repo, outs);
   if (home) C.markHome(repo);
+  // The review depth the kit came with (checklist ids per reviewer file), out of the repo: a flow may not close with fewer (flow-pace.js).
+  require('./workflow/hooks/flow-pace.js').writeBaseline(require('./workflow/hooks/flow-lib.js'), fwd(repo));
   const count = (set) => Array.from(new Set(Object.keys(outs[set]).map(C.SETS[set].name))).length - kept[set].length;
   const lines = kept.guides.map(C.SETS.guides.kept).concat(kept.vendor.map(C.SETS.vendor.kept), kept.agents.map(C.SETS.agents.kept), C.removedLines(removed), C.retiredLines(retired), ['Installed into ' + fwd(repo) + '/.claude/ (hooks, guards, skill, vendor, ' + count('guides') + ' guides as skills, ' + count('agents') + ' roles as agents' + (count('vendor') ? ', ' + count('vendor') + ' vendored skill' + (count('vendor') === 1 ? '' : 's') + ' you asked for' : '') + ').', madeConfig ? 'Created agentio.config.json: fill in your commands.' : 'Kept your agentio.config.json.']);
   if (home) lines.push('Home repo: open Claude Code in ' + fwd(repo) + ' and put projects in projects/<name>/ (git clone <url> projects/<name>).');
@@ -68,14 +72,15 @@ function check(home, pos) {
 
 const args = process.argv.slice(2);
 const flags = args.filter((a) => a.startsWith('--')); const pos = args.filter((a) => !a.startsWith('--'));
-const known = ['--cloud', '--chat', '--remove', '--print', '--help', '--home', '--check', '--git-hook'];
+const known = ['--cloud', '--chat', '--remove', '--print', '--help', '--home', '--check', '--git-hook', '--doctor'];
 if (flags.some((f) => !known.includes(f))) die('Unknown option: ' + flags.find((f) => !known.includes(f)) + '\n\n' + USAGE);
 // One mode per run. A mixed line (--check --remove) would run the first mode the code tests, which may not be the one meant.
-const modes = flags.filter((f) => ['--remove', '--print', '--chat', '--check', '--help', '--git-hook'].includes(f)); const target = flags.filter((f) => f === '--home' || f === '--cloud');
+const modes = flags.filter((f) => ['--remove', '--print', '--chat', '--check', '--help', '--git-hook', '--doctor'].includes(f)); const target = flags.filter((f) => f === '--home' || f === '--cloud');
 if (modes.length > 1 || (modes.length && target.length && !(modes[0] === '--check' && target.length === 1 && target[0] === '--home')))
   die('These options cannot be combined: ' + flags.join(' ') + '. Nothing was changed.\n\n' + USAGE);
 if (!args.length || flags.includes('--help')) console.log(USAGE);
 else if (flags.includes('--print')) console.log(S.printBlock());
+else if (flags.includes('--doctor')) { const lines = require('./scripts/install/doctor').run(repoArg(pos[0] || __dirname)); console.log(lines.join('\n')); process.exitCode = lines.some((l) => l.startsWith('✗')) ? 1 : 0; }
 else if (flags.includes('--chat')) require('./scripts/install/chat').buildChat(pos[0], USAGE);
 else if (flags.includes('--remove')) S.removeRepo(repoArg(pos[0]));
 else if (flags.includes('--git-hook')) S.gitHook(repoArg(pos[0]));

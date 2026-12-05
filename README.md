@@ -55,7 +55,7 @@ Why the kit is built the way it is: the decision records in [docs/decisions/](do
 - **Tests first**: the agent cannot edit code until the task's test ran red. Approved tests are locked.
 - **Proof**: the agent cannot end its turn while tests, typecheck or lint are red.
 - **Review**: fresh agents (code + security; claims and numbers for research) sort findings into fix and skip-with-reason. A review or plan critique signed by the agent that wrote the work is refused ([team/INDEPENDENCE.md](team/INDEPENDENCE.md)). You see only what got fixed.
-- **Retro**: the agent writes its own lessons and turns a repeated one into a rule.
+- **Retro**: the agent writes its own lessons and turns a repeated one into a rule; a fresh agent reads the flow's timeline and writes how the next flow can be faster (`.flow/PACE.md`). Each flow leaves a stats record in `docs/flow-stats/` (`flow-state.js stats`): tamper-evident against edits that leave the out-of-repo ledger alone; an agent with shell access between flows can rewrite both.
 - **Explain page**: summary with real numbers, the changes in the order the code runs, the review, a lesson card with a quiz, and one check for you to do by hand.
 
 Task types: `feature`, `bug`, `refactor`, `research`. Every reply starts with the step list and ends with a `🔴 Need you` line only when it needs you.
@@ -68,8 +68,12 @@ Node 18+, Claude Code. Offline, no dependencies.
 git clone https://github.com/eliyamelamed1/Agentio
 cd Agentio
 node install.js /path/to/your/repo          # kit into <repo>/.claude/, one launcher per event into <repo>/.claude/settings.json
+node install.js --doctor                    # one line per check: installed, wired, runs here, seen in a real session
 node run-tests.js                           # optional: all tests
 ```
+
+First time on a machine: the 5-minute check in a real Claude Code session, [docs/VERIFY.md](docs/VERIFY.md).
+The kit's tests: `node run-tests.js --changed` (only what the change touches) or `--quick` (no installed-kit layer, no evals Level 1) while building; the full `node run-tests.js` before a push and in verify.
 
 Commit `.claude/` and `agentio.config.json` with your code; teammates get the kit on pull. Fill in `agentio.config.json` (test, typecheck, lint commands, branches, language). Restart Claude Code and describe a task.
 
@@ -110,7 +114,7 @@ To set up another folder as a home: `node install.js --home <dir>` (it also adds
 
 | How | What |
 |---|---|
-| **Blocked before it happens** (the guard reads the tool call) | Edits by the file tools to locked tests, files outside the task, the frozen plan and the kit; shell commands whose target it can read (`>`, `rm`, `mv`, `cp`, `tee`, `sed -i` ...); commands it cannot read; running the installer; running a hook or the launcher by hand, or a script file whose text mentions them (always, flow open or not; see the limits in `workflow/INSTALL.md`); any write to Claude's own transcripts or the hooks' own records (`~/.claude/flow-state/`); an agent write that switches a rule off. |
+| **Blocked before it happens** (the guard reads the tool call) | Edits by the file tools to locked tests, files outside the task, the frozen plan and the kit; shell commands whose target it can read (`>`, `rm`, `mv`, `cp`, `tee`, `sed -i` ...); commands it cannot read; running the installer; running a hook or the launcher by hand, or a script file whose text mentions them (always, flow open or not; see the limits in `workflow/INSTALL.md`); a write the guard can read to Claude's own transcripts, the hooks' own records (`~/.claude/flow-state/`: state, timeline, stats ledger, review-depth baseline) or the flow stats records (`docs/flow-stats/`), flow open or not; a command it cannot read only while a flow is open (between flows a disguised `node -e` can still rewrite them); an agent write that switches a rule off. |
 | **Caught after it happens** (a seal: a fingerprint kept outside the repo) | The locked tests (sealed at red), every project file before the plan is approved (questions, plan, reproduce), and the approved plan; from build on, in a git project, a file outside the task (`CHANGED OUTSIDE THE TASK`, accepted only by your `scope ok`). Whatever command changed one, every prompt then shows `SEAL BROKEN in <project>: <files>`, and nothing moves on, is approved or proven until the file is restored (it heals by itself) or you type `seal ok` (`seal ok <project>` in a home; a bare `seal ok` with several broken projects clears none). A seal record that is missing or damaged counts as broken. |
 
 So in the build phase everyday git (`pull`, `checkout main`, `revert`, `stash`, `reset --hard`) is allowed in a project: if it changes a locked test, the seal says so.
@@ -119,7 +123,7 @@ So in the build phase everyday git (`pull`, `checkout main`, `revert`, `stash`, 
 - Claude settings: `.claude/settings.json`, `.claude/settings.local.json`, `~/.claude/settings.json`.
 - Flow state: `~/.claude/flow-state/`; in each project `.flow/state.json`, `VERIFY.md`, `config.json`, the pages, and `plan.json`/`tasks.json` once approved.
 - `agentio.config.json` and `.claude/agentio-cloud-setup.sh`.
-- In a home: the sources `workflow/`, `vendor/`, `install.js`, `scripts/install/`, `run-tests.js`, `guards/*.js` (the README stays editable), `factory/*.js` and `factory/templates/`, `evals/*.js` and `evals/baseline.json` (the cases stay editable), `team/lib.js`, `team/models.json`; running the installer (only `--home --check`, `--print`, `--help` and `--chat <dir>` pass); and git in the home that moves tracked files (pull, merge, checkout of a branch, reset, restore, stash, clean).
+- In a home: the sources `workflow/`, `vendor/`, `install.js`, `scripts/install/`, `run-tests.js`, `guards/*.js` (the README stays editable), `factory/*.js` and `factory/templates/`, `evals/*.js` and `evals/baseline.json` (the cases stay editable), `team/lib.js`, `team/models.json`; running the installer (only `--home --check`, `--doctor`, `--print`, `--help` and `--chat <dir>` pass); and git in the home that moves tracked files (pull, merge, checkout of a branch, reset, restore, stash, clean).
 - Not protected: the skill's `.md` text (the retro edits it), the role files (`team/roles/`, `.claude/agents/`), and a project's cards (`backlog/`, the factory's working records: the tier and acceptance that count are kept out of the repo). Build output, `node_modules`, `.env` and what `.gitignore` ignores are free.
 
 A fingerprint of the hooks and settings is taken when a flow opens. If it changes during the flow, every prompt shows `KIT CHANGED DURING A FLOW` and nothing can be approved or proven until you type `kit ok`.

@@ -2,7 +2,7 @@
 
 Who wrote it does not review it: `team/INDEPENDENCE.md` (in `.claude/team/` once installed). Give each reviewer the prompt below, the task and the STATE command, nothing about what you think is right; same model, so say so when blind spots may be shared.
 
-Each checklist item carries a short id in brackets (`[sec-input]`): the evals use it to check a reviewer is told to look for a kind of defect (`evals/README.md`); it is not part of the finding.
+Each checklist item carries a short id in brackets (`[sec-input]`): the evals use it to check a reviewer is told to look for a kind of defect (`evals/README.md`). End each finding with the id it falls under and its severity (`[high]`, `[medium]` or `[low]`); the flow stats count them, and name the files it is about.
 
 Every reviewer writes the record with the Write tool (or Edit; never a shell redirect or heredoc, which is blocked: the hooks record exactly what you wrote) and starts its part with this header, at the top of the file (the hash from `STATE hash`; a stale one is refused; a header further down does not count):
 
@@ -101,6 +101,12 @@ Research cards: the same lenses, role `research-auditor`, class `result` (page s
 > - list what the result says that no source supports [res-unsupported]
 >
 > Same output file and shape (role `research-auditor`, class `result`; never the agent that wrote the result).
+
+## Self-check before review
+
+Before you spawn reviewers, check your own diff for each line here (the pace retro adds a line when review keeps finding the same thing):
+
+- every new error path has a test, and every new user-facing text is where the project keeps its texts.
 
 ## After the review
 

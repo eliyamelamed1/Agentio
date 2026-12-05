@@ -114,7 +114,9 @@ function flowContext(dir) {
   let st = null; try { st = L ? L.readState(dir) : null; } catch (e) { /* none */ }
   if (!st || st.corrupt) { try { st = JSON.parse(fs.readFileSync(dir + '/.flow/state.json', 'utf8')); } catch (e) { st = null; } }
   let receipts = null; try { if (L && st && st.started) receipts = L.guard('receipts').list(dir, st.started).map((e) => [e.at.replace('T', ' ').slice(0, 16), e.what, e.prompt]); } catch (e) { /* no guards */ }
-  return { state: st, card: st && st.card ? st.card : null, receipts, decision: st && st.decision ? st.decision : null };
+  // The pace line (flow-timeline.js) and the pace record's changes (flow-pace.js): only where the hooks are, with a flow behind the page.
+  let pace = null; try { if (L && st && st.started) { const T = require(path.join(path.dirname(lib), 'flow-timeline.js')); const P = require(path.join(path.dirname(lib), 'flow-pace.js')); const p = P.parse(P.read(dir)); const sm = T.summarize(T.read(dir), Date.now(), T.authors(dir)); pace = { line: T.line(sm, p.sink), quality: T.qualityLine(sm) + ' · ' + P.writerLine(P.writer(dir), st.pace && st.pace.none), changes: p.changes, none: st.pace && st.pace.none ? st.pace.none : null }; } } catch (e) { /* no timeline */ }
+  return { state: st, card: st && st.card ? st.card : null, receipts, decision: st && st.decision ? st.decision : null, pace };
 }
 /** opts.type decides what a plan needs: research is not code, so it needs no files per step and no can-break note. Else the plan's own "type", else feature (the strict one). */
 function validate(kind, d, opts) {
@@ -195,6 +197,7 @@ function recordItem(d, flow) {
   return { id: 'rec', map: 'Record', tag: 'RECORD', special: 'rec', title: 'Record: ' + [acc.length ? proven + ' of ' + acc.length + ' acceptance lines proven' : null, rc ? rc.length + ' approval' + (rc.length === 1 ? '' : 's') : null].filter(Boolean).join(' · ').replace(/^$/, 'what was approved and proven'),
     // No flow state (a chat): no approvals block at all; acceptance and "not verified" still show.
     accLabel: acc.length ? 'Acceptance: ' + proven + ' of ' + acc.length + ' proven' : '', acc, rc: flow.state ? rc || [] : null, rcNone: rc ? (rc.length ? '' : 'No approvals in this flow yet.') : 'No approvals could be read for this flow.',
+    pace: flow.pace ? flow.pace.line : '', paceQ: flow.pace ? flow.pace.quality : '', paceList: flow.pace ? flow.pace.changes : [], paceNone: flow.pace && flow.pace.none ? 'No pace record: ' + flow.pace.none : '',
     nv: d.notVerified || [], nvNone: d.notVerified ? (d.notVerified.length ? '' : 'Nothing: every line above was run.') : 'Not stated here: see "Know before you approve" on the Summary.', dec };
 }
 function hash(text) { let h = 0; for (const c of text) h = (h * 31 + c.charCodeAt(0)) | 0; return (h >>> 0).toString(36); }

@@ -52,7 +52,10 @@ function featureFlow(kit) {
   ok(K.write(kit, '.flow/REVIEW.md', K.sig('codebase-owner', 'code', K.hashOf(kit, 'code')) + body, 'codebase-owner-1'), 'a reviewer sub-agent writes it');
   assert.match(ok(K.cli(kit, 'next'), 'review → retro').out, /^Independence: strong mode/m);
   fs.writeFileSync(kit.proj + '/.flow/RETRO.md', '- one lesson\n'); assert.match(K.cli(kit, 'next').err, /no decision record yet/);
-  ok(K.cli(kit, 'decision', '--none', 'nothing new was decided'), 'the flow\'s decision: none, said explicitly'); ok(K.cli(kit, 'next'), 'retro → explain');
+  ok(K.cli(kit, 'decision', '--none', 'nothing new was decided'), 'the flow\'s decision: none, said explicitly');
+  assert.match(K.cli(kit, 'next').err, /\.flow\/PACE\.md is missing/, 'the pace retro comes before explain');
+  ok(K.write(kit, '.flow/PACE.md', '# PACE\nWork time: 1m · waiting for you: 0s\n## Time sinks\n1. Build: 1m\n## Changes\n- none: a toy task\n', 'general-purpose-1'), 'a fresh agent writes the pace record');
+  ok(K.cli(kit, 'next'), 'retro → explain');
   const page = K.explainPage(kit); assert.equal(page.code, 0, page.err);
   assert.match(K.say(kit, 'ok').out, /^\[flow\] Approved by the user's message: the result \(explain page\) of project /m);
   assert.equal(K.state(kit).active, false); assert.deepEqual(K.state(kit).approvals, { plan: true, explain: true });
@@ -102,13 +105,10 @@ test('Installed kit: every installed .js file loads in a child process (no missi
   assert.deepEqual(missing, []);
 });
 
-test('Installed kit: the whole hook and guard suites, run once against the installed tree', { timeout: 600000 }, () => {
-  // workflow/hooks/test and test/guards spawn their hooks from AGENTIO_TEST_HOOKS / AGENTIO_TEST_LAUNCH when set (their helpers).
-  const kit = K.install('repo');
-  const suites = ['workflow/hooks/test', 'test/guards'].flatMap((d) => fs.readdirSync(path.join(K.ROOT, d)).filter((f) => f.endsWith('.test.js')).map((f) => path.join(K.ROOT, d, f)));
-  const env = K.cleanEnv({ AGENTIO_TEST_HOOKS: kit.claude + '/hooks', AGENTIO_TEST_LAUNCH: kit.launcher }); delete env.NODE_TEST_CONTEXT;
-  const r = cp.spawnSync(process.execPath, ['--test', '--test-reporter=tap'].concat(suites), { cwd: K.ROOT, encoding: 'utf8', env, maxBuffer: 64 * 1024 * 1024 });
-  const n = (k) => Number((new RegExp('^# ' + k + ' (\\d+)$', 'm').exec(r.stdout) || [, -1])[1]);
-  assert.ok(n('tests') > 200, 'ran ' + n('tests'));
-  assert.equal(n('fail'), 0, r.stdout.split('\n').filter((l) => /^\s*not ok|error:|expected|actual/.test(l)).slice(0, 40).join('\n'));
+// The whole hook and guard suites against the installed tree: test/installed/suites-*.test.js (three files, so they run in parallel).
+test('Installed kit: the three suite files together still require more than 200 tests (each asserts more than its floor)', () => {
+  const files = fs.readdirSync(path.join(K.ROOT, 'test', 'installed')).filter((f) => /^suites-.*\.test\.js$/.test(f)).sort();
+  assert.deepEqual(files, ['suites-guards.test.js', 'suites-hooks-a.test.js', 'suites-hooks-b.test.js']);
+  for (const f of files) assert.match(fs.readFileSync(path.join(K.ROOT, 'test', 'installed', f), 'utf8'), /const MIN = K\.FLOORS\['[\w-]+'\];[\s\S]*assert\.ok\(r\.tests > MIN/, f + ' asserts its floor');
+  assert.ok(Object.values(K.FLOORS).reduce((n, x) => n + x + 1, 0) > 200, 'sum of the floors: ' + JSON.stringify(K.FLOORS));
 });

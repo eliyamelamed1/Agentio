@@ -1,10 +1,23 @@
 #!/usr/bin/env node
 'use strict';
-// Runs every *.test.js under test/ and workflow/, then evals Level 1 (node evals/check.js --compare), then the guide page's freshness
-// (node scripts/guide.js --check). Works on Windows shells that do
-// not expand globs. Node 18+.
-const fs = require('fs'); const path = require('path'); const cp = require('child_process');
+// The kit's tests. Node 18+, Windows and Linux (no shell globs). Test FILES run in parallel, each in its own process with its own
+// temp HOME (the helpers make one), at most 4 at once (fewer on fewer CPUs; --workers <n> or AGENTIO_TEST_WORKERS overrides).
+//   node run-tests.js            full: every *.test.js under test/ and workflow/, evals Level 1 (evals/check.js --compare), the
+//                                guide page's freshness (scripts/guide.js --check). The gate: verify and before a push.
+//   node run-tests.js --quick    while building: everything except the installed-kit layer (test/installed/) and evals Level 1
+//   node run-tests.js --changed [--base <ref>]  while building: only the tests that cover the files changed since <ref> (default:
+//                                the merge-base with main) plus uncommitted ones (scripts/test-map.js says which and why); an
+//                                unmapped change runs the full set and says why
+// Output: one line per file as it finishes, then every failure in full, then the totals. Exit 1 when anything failed.
+// Each run writes its times to os.tmpdir()/agentio-test-times.json (node scripts/test-times.js --last prints the slowest).
+const fs = require('fs'); const os = require('os'); const path = require('path'); const cp = require('child_process');
+const ROOT = __dirname;
 const SKIP = new Set(['node_modules', '.git', 'fixtures', 'vendor']);
+// Files that cannot share the machine with others. Empty: every file makes its own temp HOME, lock dir and ports.
+const SERIAL = [];
+const QUICK_OUT = [/^test\/installed\//, /^test\/evals\/(level1|gate)\.test\.js$/]; // the installed-kit e2e layer, evals Level 1 mechanics
+const TIMES = path.join(os.tmpdir(), 'agentio-test-times.json');
+const rel = (f) => path.relative(ROOT, f).replace(/\\/g, '/');
 function find(dir, acc) {
   if (!fs.existsSync(dir)) return acc;
   for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
@@ -14,10 +27,63 @@ function find(dir, acc) {
   }
   return acc;
 }
-const files = ['test', 'workflow'].reduce((acc, d) => find(path.join(__dirname, d), acc), []);
-const r = cp.spawnSync(process.execPath, ['--test', ...files], { stdio: 'inherit' });
-// Then evals Level 1 against the committed baseline (evals/README.md): a case that got worse fails the run.
-const e = cp.spawnSync(process.execPath, [path.join(__dirname, 'evals', 'check.js'), '--compare', '--no-record'], { stdio: 'inherit' });
-// And the guide page (docs/guide.html) and the generated block of guards/README.md must be what the repo builds now.
-const g = cp.spawnSync(process.execPath, [path.join(__dirname, 'scripts', 'guide.js'), '--check'], { stdio: 'inherit' });
-process.exit(r.status === null || e.status === null || g.status === null ? 1 : r.status || e.status || g.status);
+const allFiles = () => ['test', 'workflow'].reduce((acc, d) => find(path.join(ROOT, d), acc), []).sort();
+const EVALS = { name: 'evals Level 1 (evals/check.js --compare)', args: [path.join(ROOT, 'evals', 'check.js'), '--compare', '--no-record'] };
+const GUIDE = { name: 'guide page (scripts/guide.js --check)', args: [path.join(ROOT, 'scripts', 'guide.js'), '--check'] };
+module.exports = { allFiles, QUICK_OUT, SERIAL };
+if (require.main !== module) return;
+
+const argv = process.argv.slice(2);
+const opt = (k) => { const i = argv.indexOf(k); return i >= 0 ? argv[i + 1] : null; };
+const mode = argv.includes('--quick') ? 'quick' : argv.includes('--changed') ? 'changed' : 'full';
+const cpus = (os.availableParallelism ? os.availableParallelism() : os.cpus().length) || 1;
+const workers = Math.max(1, Number(opt('--workers') || process.env.AGENTIO_TEST_WORKERS) || Math.min(4, cpus));
+let files = allFiles(); let extra = [EVALS, GUIDE];
+if (mode === 'quick') { files = files.filter((f) => !QUICK_OUT.some((re) => re.test(rel(f)))); extra = [GUIDE]; }
+if (mode === 'changed') {
+  const pick = require('./scripts/test-map').pick(ROOT, { base: opt('--base') });
+  for (const l of pick.why) console.log(l);
+  if (!pick.full) { files = pick.tests.map((t) => path.join(ROOT, t)); extra = pick.guide ? [GUIDE] : []; }
+  if (!files.length && !extra.length) { console.log('Nothing to run.'); process.exit(0); }
+}
+let last = {}; try { last = JSON.parse(fs.readFileSync(TIMES, 'utf8')).files || {}; } catch (e) { /* first run */ }
+// Slowest first, so the long ones do not start last; the serial ones after the pool.
+const jobs = files.map((f) => ({ name: rel(f), args: ['--test', f], serial: SERIAL.includes(rel(f)) })).concat(extra.map((x) => Object.assign({ serial: false }, x)))
+  .sort((a, b) => (last[b.name] || 30000) - (last[a.name] || 30000));
+const env = Object.assign({}, process.env, { AGENTIO_TEST: '1' }); delete env.NODE_TEST_CONTEXT;
+const t0 = Date.now(); const done = []; const fmt = (ms) => (ms / 1000).toFixed(1) + ' s';
+const num = (out, k) => { const m = new RegExp('^# ' + k + ' (\\d+)\\s*$', 'gm'); let v = 0; let x; while ((x = m.exec(out))) v = Number(x[1]); return v; };
+function runOne(job) {
+  return new Promise((resolve) => {
+    const start = Date.now(); const child = cp.spawn(process.execPath, job.args, { cwd: ROOT, env }); let out = '';
+    child.stdout.on('data', (d) => { out += d; }); child.stderr.on('data', (d) => { out += d; });
+    child.on('close', (code) => {
+      const r = { job, code, out, ms: Date.now() - start, tests: num(out, 'tests'), pass: num(out, 'pass'), fail: num(out, 'fail'), skipped: num(out, 'skipped') };
+      const ok = code === 0;
+      console.log((ok ? '✓ ' : '✗ ') + job.name + '  ' + (job.args[0] === '--test' ? r.tests + ' tests' + (r.fail ? ', ' + r.fail + ' failed' : '') + (r.skipped ? ', ' + r.skipped + ' skipped' : '') + '  ' : '') + fmt(r.ms));
+      done.push(r); resolve();
+    });
+  });
+}
+async function pool(list, n) { const q = list.slice(); await Promise.all(Array.from({ length: Math.min(n, q.length) }, async () => { while (q.length) await runOne(q.shift()); })); }
+/** The failing tests of one TAP output, each with its diagnostics block; a crash with no "not ok" line shows its last lines. */
+function failures(r) {
+  const lines = r.out.split(/\r?\n/); const keep = [];
+  for (let i = 0; i < lines.length; i++) {
+    const m = /^(\s*)not ok /.exec(lines[i]); if (!m) continue;
+    keep.push(lines[i]); for (let j = i + 1; j < lines.length; j++) { keep.push(lines[j]); if (lines[j] === m[1] + '  ...') { i = j; break; } }
+  }
+  return keep.length ? keep.join('\n') : lines.slice(-40).join('\n');
+}
+(async () => {
+  console.log('run-tests ' + mode + ': ' + jobs.length + ' jobs, ' + workers + ' workers');
+  await pool(jobs.filter((j) => !j.serial), workers);
+  await pool(jobs.filter((j) => j.serial), 1);
+  const bad = done.filter((r) => r.code !== 0);
+  for (const r of bad) console.log('\n===== FAILED: ' + r.job.name + ' (exit ' + r.code + ') =====\n' + (r.job.args[0] === '--test' ? failures(r) : r.out.trim()));
+  const sum = (k) => done.reduce((n, r) => n + r[k], 0);
+  const wall = Date.now() - t0;
+  try { fs.writeFileSync(TIMES, JSON.stringify({ mode, workers, wallMs: wall, files: Object.fromEntries(Object.entries(last).concat(done.map((r) => [r.job.name, r.ms]))) })); } catch (e) { /* only a convenience */ }
+  console.log('\n# tests ' + sum('tests') + ' / pass ' + sum('pass') + ' / fail ' + sum('fail') + ' / skipped ' + sum('skipped') + ' · ' + (jobs.length - bad.length) + ' of ' + jobs.length + ' jobs ok · ' + mode + ' · ' + fmt(wall));
+  process.exit(bad.length ? 1 : 0);
+})();
