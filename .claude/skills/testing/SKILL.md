@@ -1,6 +1,6 @@
 ---
 name: testing
-description: Use when you write or change code that decides something (rules, calculations, parsing), add a test, fix a bug, or are about to say a change is done.
+description: Use when writing or changing code that decides something (rules, calculations, parsing), adding a test, fixing a bug, or about to say a change is done.
 applies: code only
 ---
 Values written as `{{config.…}}` in this guide come from the current project's `agentio.config.json`.
@@ -76,6 +76,47 @@ these close the gap without any e2e test re-checking domain values.
 - **Mutation testing** (does a test *notice* if the code is wrong, not just run without error) is
   the deeper layer beneath all of the above (see `mutation-testing`); don't treat coverage
   numbers as a proxy for test quality.
+
+## Before the build: find what the task missed
+
+The test is written before its code, by the task's builder, and reviewed by someone who did not write it. Before the
+first line of code, add a test for each thing the task missed: edge cases, concurrency (double tap, two tabs, two users),
+bad input. Each "done when" line gets its happy, edge and concurrency tests, or n/a with the reason. Run every test red
+(paste the failing line): it must fail for the missing behaviour, not a typo. A test that passes at once proves nothing.
+Replace a duplicate test, never layer one on top. A test that contradicts a decision of the user is a bug in the test: fix
+it and say so.
+
+## Lessons that hold in every project
+
+- **Interaction tests click, then assert the aftermath:** no full reload, one loader, header present, scroll and focus
+  where the spec says. A test that loads each page by URL cannot see transitions.
+- **Always test the degenerate state:** nothing selected, nothing changed, one item, zero matches, the user's own content.
+- **Thin data, not only the rich fixture:** any minimum count, cap or "hide below N" gets an invariant test over 0-, 1-
+  and 2-item data ("data exists, so at least one item shows").
+- **A redesign ports guarantees, not only screens:** before deleting a test, write down what it guaranteed and pin it again.
+- **Fixtures can disagree with fixed lists:** seed data that is absent from any hard-coded option list.
+- **Tests come from the task and the user's decisions, never from the code as it is today.**
+- **A safety rule is an invariant over every fixture and every entry path,** not one example.
+- **A fix is tested through every real entry path** that reaches the state, not only its function.
+- **Two paths that must agree get one test that compares them.**
+
+## After the merge and before a release
+
+| When | What |
+|---|---|
+| After every merge to the integration branch | The scripted check (`commands.smoke` in the config), if configured, against the merged commit: first confirm the test site serves that commit. Exit 0 green, 1 red, 2 not checked (the site never became healthy or never served the commit: a blocker). |
+| After a merge that changes a screen | A walk of the changed flows by the `user-advocate` agent, on the test site if configured |
+| Before each release | A full walk; every screen against its design, accessibility, speed, a sweep for each bug class found since |
+| Every escaped bug | `bug-learning`: a regression test named after it, and the mechanism that ends its class |
+
+- **Merge freeze:** while the check after a merge is red, nothing else merges. Name the merge that counts as the fix; lift
+  the freeze when the check is green.
+- A red check is reported with its id, page, viewport, message and screenshot. The same failure as the last run says
+  "still red since <time>" and is not filed again. Whoever runs the check never fixes in the same step.
+- A flaky test is fixed at its cause or quarantined with a task, never re-run until it passes.
+- Every finding is a lesson (a verify red, a review finding, a flaky test): it gets a check at the earliest stage that can
+  hold it. A lesson is not done until a check enforces it; a rule written only in prose is not done.
+- Green runs stay quiet. Raw logs never reach the user.
 
 ## Verification (pre-flight)
 

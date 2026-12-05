@@ -1,6 +1,6 @@
 ---
 name: claude-md
-description: Use before adding, moving or deleting any instruction in AGENTS.md, CLAUDE.md, a skill, a hook or a gate: where a rule belongs, and the size budget for always-loaded files.
+description: Use before adding, moving or deleting any instruction in AGENTS.md, CLAUDE.md, a skill or a hook: where a rule belongs, and the budget for always-loaded text.
 applies: any task
 ---
 Values written as `{{config.…}}` in this guide come from the current project's `agentio.config.json`.
@@ -53,3 +53,26 @@ committing" is the same story: a pre-commit hook, rung 3.
 **No line leaves until the claim it makes is grep-provable in a named destination.** If it has no
 home, either it stays, or you add it to the destination skill *in the same commit* so the two
 cannot drift.
+
+## Shared or project?
+
+In a kit shared between projects: a project value in a shared file belongs in the config (read as a config value), a
+project rule in the project's own files, and a generic procedure written into a project file in a shared guide.
+
+## Token cost of a plan or a change
+
+Every turn re-reads the whole context, and a wake-up after the prompt cache expired rewrites it at a higher price. So a
+task costs mostly **context length × turns**, not the work itself. Measure first; a number you did not measure is
+marked "estimate". On a plan or a change, check:
+
+1. **Prompt size:** always-loaded text stays in budget; a brief names only the guides and file sections the task needs.
+2. **Repeated context:** no document read whole when a section will do, none read twice; append-only logs are appended.
+3. **Passes:** review depth matches the change; targeted tests while iterating, one full run at the end.
+4. **Cache and restarts:** work is batched so the session is not woken after its cache expired; no "still waiting"
+   messages; past the context cap, one fresh session from a short handoff note.
+5. **Tool output:** tracker and connector calls ask for the fields they need; screenshots are checked by a helper that
+   returns a verdict; test output quiet, full logs to a file.
+6. **A model call in the product:** caching of the stable prefix, a sized output limit, usage logged.
+
+Never remove or weaken a review, a test or an approval step to save tokens, and never go below the model tier the table
+sets for safety, auth, data or prompts. Cheaper and wrong costs more.

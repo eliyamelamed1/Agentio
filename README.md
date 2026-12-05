@@ -18,11 +18,13 @@ flowchart LR
 | [`workflow/`](workflow/) | The one engine, `/flow`: the skill, its hooks + a state script, the page builders, a version for Claude app chats | Ready |
 | [`install.js`](install.js) | Installs the kit into a repo, the cloud, or a chat pack | Ready |
 | [`guides/`](guides/) | The how-to guides, tagged `any task` or `code only`, project values from the config, installed as skills | Ready |
-| [`team/`](team/) | 22 roles (installed as agents in `.claude/agents/`), the one model table, and the rule "who wrote it does not review it" | Ready |
+| [`team/`](team/) | 6 agents (installed in `.claude/agents/`: a builder, four reviewers, a researcher), the one model table, and the rule "who wrote it does not review it" | Ready |
 | [`guards/`](guards/) | One launcher per event runs the engine and the generic rules (secrets, force-push, the pre-push gate ...), caps the text per turn, and checks that an approval is the user's own | Ready |
 | `factory/` `evals/` | The other two parts, each answering one question (see its README) | Empty, filled by later tickets |
 
 Roadmap: a card-based factory workflow with role agents and gates, and reusable skills and roles.
+
+Why the kit is built the way it is: the decision records in [docs/decisions/](docs/decisions/).
 
 ## guards in short
 

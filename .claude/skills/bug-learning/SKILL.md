@@ -1,6 +1,6 @@
 ---
 name: bug-learning
-description: Use when a bug, regression or production failure is found or fixed: pin it with a regression test, then name its class and install a mechanism so the whole class cannot recur.
+description: Use when a bug, regression or production failure is found or fixed: pin it with a regression test, then name its class and install a mechanism against it.
 applies: code only
 ---
 Values written as `{{config.…}}` in this guide come from the current project's `agentio.config.json`.
@@ -43,6 +43,26 @@ are still prose-only as **not built**.
 Say so explicitly and take the highest rung you can. Prefer, in order: a type that makes the state
 unrepresentable · a lint rule · a test that fails on the pattern rather than the instance · a gate.
 Only then prose.
+
+## Level 3 — why did our process miss it?
+
+When the user found it, not our checks, fix the **process** too:
+
+1. **Reproduce it** the way a person reaches it (clicks, not loading a URL).
+2. **Find what should have caught it, and why it didn't.** Read the brief and the method used. Name the gap: not in the
+   brief · checked statically instead of in motion · one entry path only · happy path only · empty or no-change state
+   skipped · copy not read as a user · assumed instead of measured. First check whether it was seen and under-rated: then
+   the fix is the severity rule, not a new check.
+3. **Name the class, not the instance:** "loader jump on one page" becomes "transitions were never observed frame by frame".
+4. **Change the instructions that missed it** (an agent's role file, a guide, the flow's `LESSONS.md`): a short,
+   checkable, dated line, merged with an existing one rather than piled beside it. A lesson kept in one place only
+   protects nobody: land it where builders and test writers read it.
+5. **Ask for a guard** (an end-to-end spec, a lint rule, a unit test): the guard is the real fix.
+6. **A review case:** a miss the review should have caught keeps the parent commit, the bad diff, the bug and the expected
+   finding, replayed when a review prompt, a tool or a model changes.
+
+Never blame the model; blame the brief or the method, and fix that. Report in 5 lines: what was missed · why · what rule
+changed where · which guard.
 
 ## Record it
 

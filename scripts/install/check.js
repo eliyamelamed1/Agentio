@@ -39,9 +39,13 @@ function checkHome(dir, notes, home) {
     }
     if (set === 'guides') for (const n of ours) for (const f of C.listRel(path.join(c, 'skills', n), null, '', [])) if (!(n + '/' + f in want)) problems.push('extra    .claude/skills/' + n + '/' + f);
     notes.push(...kept.map(S.kept));
+    // Ours by the manifest, gone from the kit, still on disk: the next install removes it.
+    for (const n of C.obsolete(dir, set, want)) if (fs.existsSync(path.join(c, S.base, S.spot(n)))) problems.push('extra    .claude/' + S.base + '/' + S.spot(n) + ' (a ' + S.what.replace(/s$/, '') + ' the kit no longer has)');
   }
   const mf = path.join(c, C.MANIFEST);
-  if (!fs.existsSync(mf)) problems.push('missing  .claude/' + C.MANIFEST); else if (fs.readFileSync(mf, 'utf8') !== C.manifestText(owned)) problems.push('differs  .claude/' + C.MANIFEST);
+  if (!fs.existsSync(mf)) problems.push('missing  .claude/' + C.MANIFEST); else if (fs.readFileSync(mf, 'utf8') !== C.manifestText(owned, C.hashesOf(C.managedOutputs(dir, home), owned))) problems.push('differs  .claude/' + C.MANIFEST);
+  const ret = C.retiredNames(dir);
+  if (ret.length) notes.push('Kept in .claude/' + C.RETIRED + '/ (old files of ours that you had edited; Claude Code does not load them): ' + ret.join(', ') + '. Take what you need, then delete them.');
   // The copy alone does nothing: the hooks must be wired (or the cloud setup script present) and the config must say "home".
   const cfg = U.readSettings(path.join(dir, 'agentio.config.json'));
   if (home && (cfg.error || !cfg.s || cfg.s.home !== true)) problems.push('marker   agentio.config.json has no "home": true');

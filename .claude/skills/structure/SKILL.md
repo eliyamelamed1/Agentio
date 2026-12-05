@@ -1,6 +1,6 @@
 ---
 name: structure
-description: Use when you are about to create a new file, module or component, name a folder, split a file over the size limit, or decide where new code goes.
+description: Use when about to create a new file, module or component, name a folder, split a file over the size limit, or decide where new code goes.
 applies: code only
 ---
 Values written as `{{config.…}}` in this guide come from the current project's `agentio.config.json`.

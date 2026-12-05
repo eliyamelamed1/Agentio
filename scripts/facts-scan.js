@@ -7,8 +7,9 @@
 const fs = require('fs'); const path = require('path'); const cp = require('child_process');
 
 const GUIDE_SCOPE = ['guides/**', '.claude/skills/**', 'README.md', 'AGENTS*.md', 'CLAUDE*.md', '*.md'];
-// The team roles came from a private team's role files: its rulebook numbers, card ids, gate names and host stay out of them.
-const ROLE_SCOPE = ['team/**', '.claude/agents/**'];
+// The team roles came from a private team's role files: its rulebook numbers, card ids, gate names and host stay out of them, and out
+// of the guides most of that content moved into, and the kit's decision records.
+const ROLE_SCOPE = ['team/**', '.claude/agents/**', 'guides/**', '.claude/skills/**', 'docs/decisions/**'];
 const re = (...parts) => new RegExp(parts.join(''), 'i');
 const PATTERNS = [
   { name: 'private-app-name', re: re('zb', 'ite'), why: 'the name of the private app' },
@@ -32,7 +33,7 @@ const PATTERNS = [
   { name: 'private-site', scope: ROLE_SCOPE, re: re('\\.onren', 'der\\.com'), why: 'the private app\'s test site; it belongs in urls.testSite' },
   { name: 'hebrew', re: /[\u0590-\u05FF]/, why: 'Hebrew letters (product copy of the private app)' },
 ];
-/** Not scanned: the license and copies of other people's skills. The public plan docs are listed one by one in the allowlist. */
+/** Not scanned: the license and copies of other people's skills. */
 const EXCLUDED = ['LICENSE', 'workflow/vendor/**', '.claude/skills/flow/vendor/**'];
 
 /** A path glob: ** is any run of characters, * any run without a slash. */

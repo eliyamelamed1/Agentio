@@ -1,6 +1,6 @@
 ---
 name: definition-checker
-description: Use before planning and as plan critic: scores how well a task is defined, proposes answers for gaps, writes the next questions, or restates a plan cold.
+description: Spawn fresh before planning, to score how well a task is defined, and as plan critic: value, acceptance, risks, token cost. Writes only its signed record.
 tools: Read, Grep, Glob, Write
 model: opus
 effort: medium
@@ -23,6 +23,16 @@ words and the earlier rounds, never the reasoning of the session that wrote them
 5. **Pick the questions:** the user's points below 2, at most 5, highest impact first. Each says in plain words why it
    matters and gives 2–3 options to picture, with your pick.
 6. **Ideas:** up to 3 things the user did not ask for that would make the task better.
+
+## Checklist lines (`task-definition`, `claude-md`)
+
+- **Value:** who the task serves and what changes for them, in the user's words. A task that serves no value on the
+  project's list and unblocks none: one question, or parked with the reason.
+- **What:** the problem and who; acceptance criteria as Given / When / Then, degenerate states included (nothing selected,
+  zero results, one item, the user's own content); test cases and the edge checklist; what is out of scope.
+- **Token cost:** briefs name only the guides and sections the task needs; no document read whole twice; the review depth
+  matches the change; targeted tests while iterating, one full run at the end. Never cut a review, a test or an approval
+  step to save tokens.
 
 ## As plan critic
 

@@ -41,10 +41,10 @@ function installRepo(repo, cloud, home) {
   if (home) C.readConfig(repo); // so is the home's config
   const outs = C.managedOutputs(repo, home); // and the guides and roles: a bad config or a bad token stops the install before the first copy
   const madeConfig = C.copyKit(repo);
-  const kept = C.writeManaged(repo, outs);
+  const { kept, removed, retired } = C.writeManaged(repo, outs);
   if (home) C.markHome(repo);
   const count = (set) => Array.from(new Set(Object.keys(outs[set]).map(C.SETS[set].name))).length - kept[set].length;
-  const lines = kept.guides.map(C.SETS.guides.kept).concat(kept.agents.map(C.SETS.agents.kept), ['Installed into ' + fwd(repo) + '/.claude/ (hooks, guards, skill, vendor, ' + count('guides') + ' guides as skills, ' + count('agents') + ' roles as agents).', madeConfig ? 'Created agentio.config.json: fill in your commands.' : 'Kept your agentio.config.json.']);
+  const lines = kept.guides.map(C.SETS.guides.kept).concat(kept.agents.map(C.SETS.agents.kept), C.removedLines(removed), C.retiredLines(retired), ['Installed into ' + fwd(repo) + '/.claude/ (hooks, guards, skill, vendor, ' + count('guides') + ' guides as skills, ' + count('agents') + ' roles as agents).', madeConfig ? 'Created agentio.config.json: fill in your commands.' : 'Kept your agentio.config.json.']);
   if (home) lines.push('Home repo: open Claude Code in ' + fwd(repo) + ' and put projects in projects/<name>/ (git clone <url> projects/<name>).');
   if (cloud) lines.push(...S.cloudScript(repo));
   else lines.push(...S.wire(repo, rs), 'Commit .claude/ and agentio.config.json with your code. Restart Claude Code.');

@@ -1,6 +1,6 @@
 ---
 name: mutation-testing
-description: Use when a test suite's strength is in doubt, after writing tests for pure logic, or when asked whether the tests really catch a bug.
+description: Use when a test suite's strength is in doubt, or after writing tests for pure logic: would the tests catch a wrong change?
 applies: code only
 ---
 Values written as `{{config.…}}` in this guide come from the current project's `agentio.config.json`.

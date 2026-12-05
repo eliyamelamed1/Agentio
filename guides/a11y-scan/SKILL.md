@@ -1,6 +1,6 @@
 ---
 name: a11y-scan
-description: Use when adding or running the automated accessibility scan (axe-core) in real-browser journeys, or when a scan finding appears.
+description: Use when adding or running the automated accessibility scan (axe-core) in browser journeys, or when it finds something.
 applies: code only
 ---
 

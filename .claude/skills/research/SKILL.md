@@ -12,8 +12,14 @@ Values written as `{{config.…}}` in this guide come from the current project's
 
 - Write the question in one sentence, and what a good answer lets the reader do or decide. If you
   cannot, ask before you search.
+- A brief for the `researcher` agent holds the question, why it matters, and what would change the decision.
 - Split it into sub-questions that a source can answer. Say what is out of scope.
 - Write down what you already believe. It is a guess to test, not a finding.
+
+## Look first
+
+- The project's research index, findings record and decision records first. If the answer exists, return it with its path
+  and confidence, and say if its review date has passed. Much reading goes to the `researcher` agent.
 
 ## Where to look
 
@@ -43,3 +49,10 @@ Values written as `{{config.…}}` in this guide come from the current project's
 4. The next step, if there is one.
 
 Check facts and numbers with `checking-claims` before you send. Do not pad.
+
+## File the result
+
+- Same task: the report with its header in the research folder, its index row, its findings with permanent ids.
+- Nothing is deleted: an outdated report is marked replaced. A fact with no source is judgement, not knowledge.
+- Reviewed by the `research-auditor` agent, never by its writer. Before a release, one line: reports past their review
+  date, duplicates, broken links, research no task used for 60 days.

@@ -139,13 +139,15 @@ const hashOf = (dir, cls) => (cls === 'plan' ? L.planHash(dir) : L.treeHash(dir)
 const kitRoles = () => (L.readJson(ROLES_JSON, null) || {}).roles || {};
 const ourAgents = (dir) => { const j = L.readJson(dir + '/.claude/agentio-installed.json', null); return j && Array.isArray(j.agents) ? j.agents : []; };
 /** The `reviews:` list of a reviewer role, or null when there is no such role. The project's own agent file counts when it is ours
- *  (in the install manifest) or a role of the user's own that says `reviews:`; a user's file that shadows a kit role, or lacks the
- *  key, falls back to the kit's definition of that name (team/roles.json), so a user's agent cannot block or widen a kit role. */
+ *  (in the install manifest) and the kit still has that role, or a role of the user's own that says `reviews:`; a user's file that
+ *  shadows a kit role, or lacks the key, falls back to the kit's definition of that name (team/roles.json), so a user's agent cannot
+ *  block or widen a kit role. A file of ours for a role the kit no longer has (an older install left it) is no role at all. */
 function roleReviews(dir, role) {
-  const kit = kitRoles(); const f = path.join(dir, '.claude', 'agents', role + '.md');
+  const kit = kitRoles(); const f = path.join(dir, '.claude', 'agents', role + '.md'); const ours = ourAgents(dir).includes(role);
+  if (ours && !kit[role]) return null;
   if (fs.existsSync(f)) {
     const text = fs.readFileSync(f, 'utf8'); const has = TEAM.hasReviews(text);
-    if (has && (ourAgents(dir).includes(role) || !kit[role])) return TEAM.reviewsOf(text);
+    if (has && (ours || !kit[role])) return TEAM.reviewsOf(text);
   }
   return kit[role] ? kit[role].reviews || [] : null;
 }

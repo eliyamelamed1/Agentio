@@ -1,6 +1,6 @@
 ---
 name: readable-plans
-description: Use when writing or formatting an implementation or strategy plan (plan mode or any plans folder): the house format for scannable, conclusion-first plans.
+description: Use when writing or formatting an implementation or strategy plan (plan mode, a plans folder): the house format for scannable, conclusion-first plans.
 applies: any task
 ---
 

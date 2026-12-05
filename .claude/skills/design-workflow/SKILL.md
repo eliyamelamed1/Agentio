@@ -24,6 +24,29 @@ shows both. Use whichever the project already has, and say which in the plan.
 **Never put an unapproved idea in the source of truth.** Every proposal, and every revision of one,
 is drawn only in the task's own Changes file, so parallel work never writes the same file.
 
+## Designing
+
+Keep the project's existing design language: new controls are built from components the page already has.
+
+- **Design for the real setting** the product is used in (one hand busy, a glance from arm's length, a slow phone): large
+  touch targets, readable steps, nothing that times out.
+- **Error and empty states are part of the design:** say what went wrong and what to do next, no apology, no blame. The
+  empty state is what every first-time user sees.
+- **Copy:** every user-facing string lives in the owning feature's constants file, never inline. Fine print gets the same
+  plain-language pass as headings.
+- Status is never conveyed by color alone (`a11y` for the semantics). Wording is checked by the `user-advocate` agent.
+
+Lessons, each a frame the mock must have:
+
+- **The no-op state of every control:** what reset and apply look like when nothing changed (disabled or hidden), and what
+  an option that leaves zero results does (hidden). Check: a "nothing selected" frame.
+- **The thin-data frame:** every screen built from rows or strips gets a 1-item and a 2-item frame. No frame with data
+  renders an empty page.
+- **Where the page lands** after every choice (sort, filter, tab, clear, save): top of results unless stated.
+- **The logo is a link** on every page, the home page included.
+- **Option lists come from the data:** a filter or example offers only what real data contains, with counts.
+- **Every entity screen says what its owner sees.**
+
 ## Proposing a change (in the Changes file)
 
 1. Read the current screens first, so "before" is real.

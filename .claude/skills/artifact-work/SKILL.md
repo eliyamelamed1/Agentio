@@ -1,6 +1,6 @@
 ---
 name: artifact-work
-description: Use when building or changing one page, tool or dashboard made in a chat or kept as a single file (not a change in a code repo): real-browser checks on desktop and phone, light and dark.
+description: Use when building or changing one page, tool or dashboard made in a chat or kept as one file (not a code repo): real-browser checks, desktop and phone, light and dark.
 applies: any task
 ---
 Values written as `{{config.…}}` in this guide come from the current project's `agentio.config.json`.

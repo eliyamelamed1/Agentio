@@ -1,6 +1,6 @@
 ---
 name: performance
-description: Use when tempted to add memoization, when rendering large lists or tables, or when changing a hot-path algorithm's loops, caps or budgets.
+description: Use when tempted to add memoization, rendering large lists or tables, or changing a hot-path algorithm's loops, caps or budgets.
 applies: code only
 ---
 

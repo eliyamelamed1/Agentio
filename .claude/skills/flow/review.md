@@ -34,7 +34,7 @@ A plan changed after its critic (the user asked for an edit): give the new criti
 
 ## Security review (always; it may find nothing)
 
-> Same output file and shape, with your own header (role `cto`, class `code`) right under the first header at the top of the file; write the whole file again with the Write tool, adding your findings under the same headings, and set RESULT to FAIL if you add a fix. Check: input validation at the boundary, injection, authorization on every new path, secrets in code or logs, unsafe file or shell use, data exposed to the client.
+> Same output file and shape, with your own header (role `codebase-owner`, class `code`) right under the first header at the top of the file; write the whole file again with the Write tool, adding your findings under the same headings, and set RESULT to FAIL if you add a fix. Check: input validation at the boundary, injection, authorization on every new path, secrets in code or logs, unsafe file or shell use, data exposed to the client.
 
 ## Research review (research type, instead of code and security)
 

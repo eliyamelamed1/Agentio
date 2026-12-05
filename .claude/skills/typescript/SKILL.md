@@ -1,6 +1,6 @@
 ---
 name: typescript
-description: Use when writing or editing TypeScript: typing props or DTOs, creating a union or fixed value set, reaching for an enum or any, or writing type-only imports.
+description: Use when writing TypeScript: typing props or DTOs, a union or fixed value set, an enum or any, type-only imports.
 applies: code only
 ---
 Values written as `{{config.…}}` in this guide come from the current project's `agentio.config.json`.
