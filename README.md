@@ -24,7 +24,7 @@ flowchart LR
 | [`factory/`](factory/) | Opt-in cards on top of `/flow`: intake rounds, risk tiers, the three stops as gates, an optional tracker, and the weekly check | Ready |
 | [`evals/`](evals/) | Did a change to the kit help? Level 1 (coverage, mechanics, cost) on every change; Level 2 (blind full runs by fresh agents) before a release; the retro gate | Ready |
 
-Why the kit is built the way it is: the decision records in [docs/decisions/](docs/decisions/).
+Why the kit is built the way it is: the decision records in [docs/decisions/](docs/decisions/). What is in it, when each thing runs, on which model and what enforces it: one page built from the repo, [docs/guide.html](docs/guide.html) (`node scripts/guide.js`; `--check` runs with `node run-tests.js`).
 
 ## guards in short
 

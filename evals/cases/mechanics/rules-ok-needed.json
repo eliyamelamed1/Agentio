@@ -1,6 +1,11 @@
 {
   "id": "rules-ok-needed",
   "promise": "A rule switched off in agentio.config.json stays on until the user says rules ok.",
+  "covers": [
+    "guards/rules/config-rules.js",
+    "guards/rules/no-bypass.js",
+    "docs/decisions/0004-rule-switch-off-needs-rules-ok.md"
+  ],
   "steps": [
     {
       "config": {

@@ -277,7 +277,9 @@ function optInOutputs(list, root) {
   return out;
 }
 
-module.exports = { ALLOWED_LICENSES, MAX_FILE_BYTES, GAPS_START, GAPS_END, references, installCommand, check, generate, write, seal, loadSources, parseSource, hashFile, flowSkip, validateOptIn, optInOutputs, VSTART, VEND };
+/** What `node scripts/vendor.js --check` reads (scripts/guide.js shows it as the form check of these paths). */
+const CHECKED = { cmd: 'node scripts/vendor.js --check', reads: ['vendor'] };
+module.exports = { CHECKED, ALLOWED_LICENSES, MAX_FILE_BYTES, GAPS_START, GAPS_END, references, installCommand, check, generate, write, seal, loadSources, parseSource, hashFile, flowSkip, validateOptIn, optInOutputs, VSTART, VEND };
 
 if (require.main === module) {
   const args = process.argv.slice(2); const flag = args.find((a) => a.startsWith('--')); const pos = args.filter((a) => !a.startsWith('--'));

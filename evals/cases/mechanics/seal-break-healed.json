@@ -1,6 +1,10 @@
 {
   "id": "seal-break-healed",
   "promise": "A locked test changed behind the hooks stops the flow (SEAL BROKEN); restoring it heals the seal by itself.",
+  "covers": [
+    "guards/rules/flow-proof.js",
+    "docs/decisions/0002-two-layers-guard-before-seals-after.md"
+  ],
   "steps": [
     {
       "cli": [

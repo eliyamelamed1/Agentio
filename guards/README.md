@@ -23,12 +23,16 @@ then the generic rules (by name; the pre-push gate last).
 
 ## What is caught, and when
 
+Generated from `guards/layers.json` (`node guards/context.js --rules --write`), which `docs/guide.html` reads too:
+
+<!-- layers -->
 | | What |
 |---|---|
 | **Blocked before** (a rule reads the tool call) | The flow's locks (plan, tests, task files, the kit); Claude's transcripts and the hooks' own records (`~/.claude/flow-state/`), flow or not; a hook, the launcher or a script file that mentions them run by hand; a rule switched off in `agentio.config.json` by the agent; secrets written or typed; force-push; skipped checks; a push to the main branch the user did not ask for; `rm -r` on a root; printing or sending `.env`; a skip added to a committed or locked test; a push while a check is red. |
 | **Caught after** (fingerprints kept out of the repo) | The seals (locked tests, the tree before approval, the plan); the kit and its guards changed during a flow; in build and later, files changed outside the task (`scope ok` accepts them); a review record changed outside a recorded write. |
 | **Visible afterwards** (receipts) | Every accepted approval (`ok`, `kit ok`, `seal ok`, `scope ok`, `push ok`, `rules ok`, `/flow reset`, other `/flow` commands, answers): one line in the same turn, and a record with time, prompt and session that `flow-state.js status` lists. A forged approval shows there. |
 | **Not caught** | See the limits in [`workflow/INSTALL.md`](../workflow/INSTALL.md#limits-honestly): a program that hides what it does; a process the agent started that pipes a prompt into a hook (not refused: its receipt shows it); the Read tool on `.env`. |
+<!-- /layers -->
 
 ## The rules
 

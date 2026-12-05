@@ -11,7 +11,9 @@ const D = require(path.join(__dirname, '..', 'workflow', 'hooks', 'flow-decision
 
 const DIR = path.join(__dirname, '..', 'docs', 'decisions');
 const list = D.list; const check = D.check;
-module.exports = { DIR, list: D.list, indexText: D.indexText, check: D.check };
+/** What `node scripts/decisions.js --check` reads (scripts/guide.js shows it as the form check of these paths). */
+const CHECKED = { cmd: 'node scripts/decisions.js --check', reads: ['docs/decisions'] };
+module.exports = { CHECKED, DIR, list: D.list, indexText: D.indexText, check: D.check };
 
 if (require.main === module) {
   const a = process.argv.slice(2); const dir = path.resolve(a.find((x) => !x.startsWith('--')) || DIR);

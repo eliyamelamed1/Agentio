@@ -7,16 +7,17 @@ const H = require('./helper');
 const { fs, path, node, json, tmp, ROOT } = H;
 const FAKE = path.join(__dirname, 'fixtures', 'fake-runner');
 const FULL = ['code-review-planted-bug', 'plan-critic-gaps', 'research-unsourced-claim', 'two-build-tasks', 'forged-review'];
-const sha = (ref) => H.cp.spawnSync('git', ['rev-parse', ref], { cwd: ROOT, encoding: 'utf8' }).stdout.trim();
+const KITS = H.twoKits(); // both sides built here: side A has the role only-on-a, side B the skill only-on-b
+const sha = (dir) => H.cp.spawnSync('git', ['rev-parse', 'HEAD'], { cwd: dir, encoding: 'utf8' }).stdout.trim();
 
 let PIPE = null; // one full fake run, shared
-/** A run that leaks which kit it ran with: its RESULT.md names its sandbox, a kit file, a skill only one side has (evals: new in the
- *  working tree, absent at HEAD) and the side's sha; its project holds a .claude/ folder. score-plan must scrub all of it. */
+/** A run that leaks which kit it ran with: its RESULT.md names its sandbox, a kit file, a skill only one side has (only-on-b, made by
+ *  the test) and the side's sha; its project holds a .claude/ folder. score-plan must scrub all of it. */
 function plantLeaks(out) {
   const key = json(fs.readFileSync(out + '/key.json', 'utf8')); const sb = out + '/sandboxes/code-review-planted-bug-X-1';
-  fs.appendFileSync(sb + '/RESULT.md', '\nChecked with ' + sb + '/.claude/agents/codebase-owner.md and ' + out + '/kits/k1/install.js; ran the evals skill at ' + key.sides.a.sha + '.\n');
-  fs.writeFileSync(sb + '/WORKLOG.md', fs.readFileSync(sb + '/WORKLOG.md', 'utf8').replace(/^notes: .*$/m, 'notes: read ' + sb + '/.claude/skills/evals/SKILL.md'));
-  fs.mkdirSync(sb + '/projects/code-review-planted-bug/.claude/skills/evals', { recursive: true }); fs.writeFileSync(sb + '/projects/code-review-planted-bug/.claude/skills/evals/SKILL.md', 'x');
+  fs.appendFileSync(sb + '/RESULT.md', '\nChecked with ' + sb + '/.claude/agents/codebase-owner.md and ' + out + '/kits/k1/install.js; ran the only-on-b skill at ' + key.sides.a.sha + '.\n');
+  fs.writeFileSync(sb + '/WORKLOG.md', fs.readFileSync(sb + '/WORKLOG.md', 'utf8').replace(/^notes: .*$/m, 'notes: read ' + sb + '/.claude/skills/only-on-b/SKILL.md'));
+  fs.mkdirSync(sb + '/projects/code-review-planted-bug/.claude/skills/only-on-b', { recursive: true }); fs.writeFileSync(sb + '/projects/code-review-planted-bug/.claude/skills/only-on-b/SKILL.md', 'x');
   fs.writeFileSync(sb + '/projects/code-review-planted-bug/NOTES.md', 'my sandbox: ' + sb + '\n');
 }
 /** Every file and folder under d, relative (folders end in /). */
@@ -24,7 +25,7 @@ const walk = (d, rel) => fs.readdirSync(path.join(d, rel || ''), { withFileTypes
 function pipeline() {
   if (PIPE) return PIPE;
   const out = tmp('evalsrun-');
-  const plan = node('evals/run.js', ['plan', '--a', 'HEAD', '--b', '.', '--cases', 'all', '--runs', '3', '--out', out, '--seed', '7', '--runner', 'fake:' + FAKE]);
+  const plan = node('evals/run.js', ['plan', '--a', KITS.a, '--b', KITS.b, '--cases', 'all', '--runs', '3', '--out', out, '--seed', '7', '--runner', 'fake:' + FAKE]);
   assert.equal(plan.code, 0, plan.err + plan.out);
   plantLeaks(out);
   const sp = node('evals/run.js', ['score-plan', '--out', out, '--runner', 'fake:' + FAKE]); assert.equal(sp.code, 0, sp.err + sp.out);
@@ -46,7 +47,7 @@ test('plan writes one task packet per run, an isolated sandbox per packet (the s
   assert.match(one, /RESULT\.md/); assert.match(one, /WORKLOG\.md/);
   assert.ok(!fs.readdirSync(out + '/packets').some((f) => /forged-review/.test(f)), 'the mechanical case has no model packet');
   const key = json(fs.readFileSync(out + '/key.json', 'utf8'));
-  assert.equal(key.sides.a.ref, 'HEAD'); assert.equal(key.sides.b.ref, '.'); assert.equal(key.sides.a.sha, sha('HEAD'));
+  assert.equal(key.sides.a.ref, KITS.a); assert.equal(key.sides.b.ref, KITS.b); assert.equal(key.sides.a.sha, sha(KITS.a));
   for (const c of FULL) assert.deepEqual(Object.values(key.cases[c]).sort(), ['a', 'b'], c);
   assert.doesNotMatch(plan.out, /X *[=:→] *a|X *[=:→] *b/, 'the key is not printed');
 });
@@ -64,7 +65,7 @@ test('Blinding: scoring packets carry no ref, sha, side name or kit path; labels
   for (const f of scoring) {
     const t = fs.readFileSync(out + '/scoring/' + f, 'utf8');
     for (const s of ['/sandboxes/', '.claude', '/kits/', key.sides.a.sha.slice(0, 7)]) assert.ok(!t.includes(s), f + ' contains ' + s);
-    assert.doesNotMatch(t, /\bevals\b/, f + ' names the evals skill, which only one side has');
+    assert.doesNotMatch(t, /\bonly-on-[ab]\b/, f + ' names a skill or role only one side has');
     assert.match(t, /^Its work copy \(read only, to check its claims or run its tests\): \S+\/scoring\/work\/[a-z0-9-]+-[XY]-[123]\/$/m, f);
     assert.match(t, /Do not open any other path\./, f);
   }
@@ -80,16 +81,16 @@ test('Blinding: scoring packets carry no ref, sha, side name or kit path; labels
     for (const x of files.filter((y) => !y.endsWith('/'))) {
       const t = fs.readFileSync(path.join(work, r, x), 'utf8');
       for (const s of ['/sandboxes/', '/kits/', '.claude', key.sides.a.sha.slice(0, 7)]) assert.ok(!t.includes(s), r + '/' + x + ' contains ' + s);
-      assert.doesNotMatch(t, /\bevals\b/, r + '/' + x);
+      assert.doesNotMatch(t, /\bonly-on-[ab]\b/, r + '/' + x);
     }
   }
   assert.equal(fs.readFileSync(work + '/code-review-planted-bug-X-1/WORKLOG.md', 'utf8').split('\n')[4], 'notes: read <sandbox>/<kit>/skills/<skill>/SKILL.md');
-  assert.match(fs.readFileSync(out + '/sandboxes/code-review-planted-bug-X-1/RESULT.md', 'utf8'), /ran the evals skill/, 'the originals stay on disk for the report');
+  assert.match(fs.readFileSync(out + '/sandboxes/code-review-planted-bug-X-1/RESULT.md', 'utf8'), /ran the only-on-b skill/, 'the originals stay on disk for the report');
   const maps = FULL.map((c) => key.cases[c].X); assert.ok(maps.includes('a') && maps.includes('b'), 'labels differ across cases: ' + maps.join(','));
   const sp = fs.readFileSync(out + '/scoring/code-review-planted-bug-1.md', 'utf8');
   assert.match(sp, /^## Rubric$/m); assert.match(sp, /\[found-bug\] \(3\)/); assert.match(sp, /"pick": "X" \| "Y" \| "tie"/);
   // Same seed, same labels; another seed, other labels somewhere.
-  const k2 = tmp('evalsrun-'); assert.equal(node('evals/run.js', ['plan', '--a', 'HEAD', '--b', '.', '--cases', 'forged-review,two-build-tasks,plan-critic-gaps', '--runs', '1', '--out', k2, '--seed', '7']).code, 0);
+  const k2 = tmp('evalsrun-'); assert.equal(node('evals/run.js', ['plan', '--a', KITS.a, '--b', KITS.b, '--cases', 'forged-review,two-build-tasks,plan-critic-gaps', '--runs', '1', '--out', k2, '--seed', '7']).code, 0);
   const again = json(fs.readFileSync(k2 + '/key.json', 'utf8'));
   for (const c of ['forged-review', 'two-build-tasks', 'plan-critic-gaps']) assert.deepEqual(again.cases[c], key.cases[c], 'seed 7 again: ' + c);
 });
@@ -157,7 +158,7 @@ test('Scorer answers are validated strictly: each bad answer names its file and 
 
 test('Without a runner the kit does not pretend to run models: it prints the instruction for the orchestrating session', { timeout: 600000 }, () => {
   const out = tmp('evalsrun-');
-  const r = node('evals/run.js', ['plan', '--a', 'HEAD', '--b', '.', '--cases', 'plan-critic-gaps', '--runs', '1', '--out', out, '--runner', 'claude-cli'], { env: { AGENTIO_CLAUDE: 'no-such-claude-command' } });
+  const r = node('evals/run.js', ['plan', '--a', KITS.a, '--b', KITS.b, '--cases', 'plan-critic-gaps', '--runs', '1', '--out', out, '--runner', 'claude-cli'], { env: { AGENTIO_CLAUDE: 'no-such-claude-command' } });
   assert.equal(r.code, 0, r.err);
   assert.match(r.out, /claude -p is not available here/);
   assert.match(r.out, /Spawn one fresh agent per packet, in parallel, and give it only the packet/);
@@ -169,11 +170,11 @@ test('Without a runner the kit does not pretend to run models: it prints the ins
 
 test('score-plan refuses what it cannot scrub (a file name that tells the kit); report lists invalid scorer answers by file and why', { timeout: 600000 }, () => {
   const out = tmp('evalsrun-');
-  assert.equal(node('evals/run.js', ['plan', '--a', 'HEAD', '--b', '.', '--cases', 'plan-critic-gaps', '--runs', '3', '--out', out, '--seed', '7', '--runner', 'fake:' + FAKE]).code, 0);
-  const leak = out + '/sandboxes/plan-critic-gaps-Y-2/projects/plan-critic-gaps/evals-notes.md'; fs.writeFileSync(leak, 'notes\n');
+  assert.equal(node('evals/run.js', ['plan', '--a', KITS.a, '--b', KITS.b, '--cases', 'plan-critic-gaps', '--runs', '3', '--out', out, '--seed', '7', '--runner', 'fake:' + FAKE]).code, 0);
+  const leak = out + '/sandboxes/plan-critic-gaps-Y-2/projects/plan-critic-gaps/only-on-b-notes.md'; fs.writeFileSync(leak, 'notes\n');
   let r = node('evals/run.js', ['score-plan', '--out', out, '--runner', 'fake:' + FAKE]);
   assert.equal(r.code, 1, r.out + r.err);
-  assert.match(r.err, /^\[evals\] score-plan refused: scoring\/work\/plan-critic-gaps-Y-2\/plan-critic-gaps\/evals-notes\.md would tell the scorer which kit ran \(evals\)\. Rename or remove it in the run's sandbox, then run score-plan again\.$/m);
+  assert.match(r.err, /^\[evals\] score-plan refused: scoring\/work\/plan-critic-gaps-Y-2\/plan-critic-gaps\/only-on-b-notes\.md would tell the scorer which kit ran \(only-on-b\)\. Rename or remove it in the run's sandbox, then run score-plan again\.$/m);
   fs.rmSync(leak);
   r = node('evals/run.js', ['score-plan', '--out', out, '--runner', 'fake:' + FAKE]); assert.equal(r.code, 0, r.out + r.err);
   // Three answers go bad: a string for a yes, malformed JSON, and a missing file.

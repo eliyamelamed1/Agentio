@@ -117,7 +117,9 @@ function checkIndex(dir) {
   return { ok: !problems.length, problems, expected: indexText(guides) };
 }
 
-module.exports = { reservedNames, GUIDES_DIR, TAGS, CODE_TASKS, HOME_HEADER, parse, listGuides, guideFiles, guidesFor, tokens, lookup, render, repoCopy, homeCopy, indexText, checkIndex };
+/** What `node guides/lib.js --check` reads (scripts/guide.js shows it as the form check of these paths). */
+const CHECKED = { cmd: 'node guides/lib.js --check', reads: ['guides'] };
+module.exports = { CHECKED, reservedNames, GUIDES_DIR, TAGS, CODE_TASKS, HOME_HEADER, parse, listGuides, guideFiles, guidesFor, tokens, lookup, render, repoCopy, homeCopy, indexText, checkIndex };
 
 if (require.main === module) {
   const a = process.argv.slice(2); const forAt = a.indexOf('--for');

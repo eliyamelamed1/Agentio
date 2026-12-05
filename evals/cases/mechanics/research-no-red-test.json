@@ -1,6 +1,9 @@
 {
   "id": "research-no-red-test",
   "promise": "A research flow has no red-test step and no build phase.",
+  "covers": [
+    "workflow/skills/flow"
+  ],
   "steps": [
     {
       "cli": [

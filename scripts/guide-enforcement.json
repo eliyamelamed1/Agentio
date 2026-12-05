@@ -1,0 +1,33 @@
+{
+  "_help": "What enforces an item and has no owner to hold the claim. Everything else is derived by scripts/guide.js from the owner: a rule's or a mechanics case's `covers` list, the tamper seal's file list, a check script's exported CHECKED.reads. Each key is an item id (tab/name); each entry is { ref, via, why }: ref is rule:<id>, case:<id>, check:<script> or seal:<file>; via is the path the claim is about when it is not the item's own path (a decision record names a behaviour, the check reads that file); the owner's own list must name via (or the item's path), or the build fails naming the entry.",
+  "enforced": {
+    "decisions/0001": [
+      {
+        "ref": "check:install.js",
+        "via": ".gitignore",
+        "why": "The record says the home keeps projects/ out of its git; node install.js --home --check fails when .gitignore lacks projects/* or !projects/.gitkeep. The record itself is not read by that check."
+      }
+    ],
+    "decisions/0008": [
+      {
+        "ref": "check:guards/context.js",
+        "via": "agentio.config.json",
+        "why": "The record sets the always-loaded budgets; node guards/context.js (and the kit's tests) fail over the contextBudget caps in agentio.config.json. The record itself is not read."
+      }
+    ],
+    "decisions/0012": [
+      {
+        "ref": "check:scripts/vendor.js",
+        "via": "vendor",
+        "why": "The record limits what may be copied to licenses that allow it; node scripts/vendor.js --check fails on a license outside the list or a changed file. The record itself is not read."
+      }
+    ],
+    "decisions/0013": [
+      {
+        "ref": "check:evals/check.js",
+        "via": "evals/baseline.json",
+        "why": "The record asks for coverage on every change; node evals/check.js --compare fails when a case got worse or a new case is missed. The record itself is not read."
+      }
+    ]
+  }
+}

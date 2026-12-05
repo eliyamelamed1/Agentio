@@ -1,0 +1,7 @@
+# 0015 The team of six is kept after a blind comparison with the old team of 22
+
+- **Decision:** Keep the six sub-agents (record 0007). A Level 2 run compared the kit just before the change (22 role agents) with the kit after it (6 agents, the rest as guides): 3 cases (code review with a planted boundary bug, plan critic with two gaps, research review with a false unsourced claim), 3 runs per side, Sonnet agents given only their packet, blind Sonnet scorers. Result: all three cases "same (within noise)". Code review 0.92 vs 0.79 mean with overlapping runs (0.75–1.00 vs 0.75–0.88); plan critic 1.00 vs 1.00; research 1.00 vs 1.00. Every run on both sides found the planted defect. Always-loaded text: 8,468 vs 6,229 characters.
+- **Why:** The smaller team costs about a quarter less always-loaded text and showed no measurable loss on what was tested.
+- **Limits:** This does not prove the two are equal. Two of the three cases hit the ceiling on both sides, so they cannot tell a good reviewer from a better one; 3 runs per side show only a large difference; the runs read their role and skill files directly and did not go through real hooks or a real Claude Code session; the two-build-tasks case (isolation, parallel work) was not run. Harder cases are needed before this comparison can separate designs.
+- **Rejected:** Reverting to 22 agents on a 0.13 difference in one case with overlapping runs; calling the new team "better" (the data does not show that either).
+- **Date:** 2026-12-05

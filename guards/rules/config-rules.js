@@ -19,7 +19,9 @@ function lost(before, after, rules) {
   return rules.filter((r) => (!off(b, r) && off(a, r)) || (b[r.id] === true && a[r.id] !== true)).map((r) => r.id);
 }
 module.exports = {
-  id: 'config-rules', event: 'PreToolUse', applies: 'any task', defaultOn: true, locked: true,
+  id: 'config-rules',
+  covers: ['docs/decisions/0004-rule-switch-off-needs-rules-ok.md'],
+  event: 'PreToolUse', applies: 'any task', defaultOn: true, locked: true,
   what: 'An agent write that switches a rule off in agentio.config.json (only the user may)',
   run(input, ctx) {
     const tool = input.tool_name; const ti = input.tool_input || {};

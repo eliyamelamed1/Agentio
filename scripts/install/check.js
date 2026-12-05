@@ -48,6 +48,8 @@ function checkHome(dir, notes, home) {
   // The copy alone does nothing: the hooks must be wired (or the cloud setup script present) and the config must say "home".
   const cfg = U.readSettings(path.join(dir, 'agentio.config.json'));
   if (home && (cfg.error || !cfg.s || cfg.s.home !== true)) problems.push('marker   agentio.config.json has no "home": true');
+  // A home keeps its projects out of its own git (copy.js markHome writes these lines): a lost line would let a project's files into the home's commits.
+  if (home) { const gi = path.join(dir, '.gitignore'); const have = fs.existsSync(gi) ? fs.readFileSync(gi, 'utf8').split(/\r?\n/) : []; for (const l of C.HOME_IGNORE) if (!have.includes(l)) problems.push('gitignore .gitignore has no line "' + l + '" (node install.js --home adds it)'); }
   // Weaker settings count as drift too: a narrower matcher, a shorter timeout, disableAllHooks (also in settings.local.json).
   const want = U.wanted(REPO_CLAUDE); const cloud = fs.existsSync(path.join(c, 'agentio-cloud-setup.sh'));
   for (const [f, hooks] of [['settings.json', !cloud], ['settings.local.json', false]]) {
@@ -86,4 +88,15 @@ function contextLines(dir) {
     return m.over.length ? ['Warning: over the context budget (guards/context.js): ' + X.overText(m).split('\n').join('; ')] : [];
   } catch (e) { return ['Note: the context check could not run (' + String(e.message || e).split('\n')[0] + ').']; }
 }
-module.exports = { checkHome, modeMismatch, budgetLine, contextLines };
+/** What `node install.js --home --check` reads, as repo paths (scripts/guide.js shows it as the form check of what it names): a whole folder
+ *  when the installer copies all of it, else the files it copies; the guides and roles it installs as skills and agents; the installed copy; the home's .gitignore. */
+function checkedPaths() {
+  const out = []; const files = C.kitFiles();
+  for (const p of C.KIT_PARTS) {
+    const mine = files.filter((k) => k.part === p); const all = C.listRel(p.from, null, '', []).filter((r) => !/^test(\/|$)/.test(r)); const rel = (f) => fwd(path.relative(ROOT, f));
+    if (mine.length === all.length) out.push(rel(p.from)); else out.push(...mine.map((k) => rel(k.src)));
+  }
+  return out.concat(['guides', 'team/roles', '.claude', '.gitignore']);
+}
+const CHECKED = { cmd: 'node install.js --home --check', reads: checkedPaths() };
+module.exports = { checkHome, modeMismatch, budgetLine, contextLines, CHECKED };

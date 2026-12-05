@@ -11,7 +11,9 @@ function why(c) {
   return null;
 }
 module.exports = {
-  id: 'no-bypass', event: 'PreToolUse', applies: 'any task', defaultOn: true,
+  id: 'no-bypass',
+  covers: ['guides/git'],
+  event: 'PreToolUse', applies: 'any task', defaultOn: true,
   what: '--no-verify, git commit -n, HUSKY=0, core.hooksPath: skipping the checks',
   run(input) {
     if (input.tool_name !== 'Bash' && input.tool_name !== 'PowerShell') return null;

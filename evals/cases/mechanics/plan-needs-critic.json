@@ -1,6 +1,11 @@
 {
   "id": "plan-needs-critic",
   "promise": "The plan cannot be approved without a critic record from an agent that did not write the plan (strong mode: the hooks name each agent).",
+  "covers": [
+    "guards/rules/independence.js",
+    "team/roles/definition-checker.md",
+    "docs/decisions/0005-independence-by-agent-id.md"
+  ],
   "steps": [
     {
       "cli": [

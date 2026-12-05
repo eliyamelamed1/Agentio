@@ -1,6 +1,12 @@
 {
   "id": "close-needs-receipt",
   "promise": "The flow closes only on the user's own approval of the explain page, which leaves a receipt; the agent cannot close it.",
+  "covers": [
+    "guards/rules/flow-turn.js",
+    "team/roles/research-auditor.md",
+    "docs/decisions/0003-receipts-instead-of-refusing-approvals.md",
+    "docs/decisions/0011-the-result-is-always-shown-to-the-user.md"
+  ],
   "steps": [
     {
       "cli": [
