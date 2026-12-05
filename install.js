@@ -60,6 +60,7 @@ function installRepo(repo, cloud, home) {
   if (cloud) lines.push(...S.cloudScript(repo, projects));
   else lines.push(...S.wire(repo, rs), 'Commit .claude/ and agentio.config.json with your code. Restart Claude Code.');
   const budget = require('./scripts/install/check').budgetLine(repo); if (/^Warning/.test(budget)) lines.push(budget); // over budget: said at the end, where it is read
+  if (home) lines.push(...require('./scripts/install/check').packLines(repo).filter((l) => /^Warning/.test(l))); // kit + project packs over it too
   console.log(lines.join('\n'));
 }
 function check(home, pos) {

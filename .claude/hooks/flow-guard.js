@@ -13,6 +13,7 @@ const H = require('./flow-home');
 const W = require('./flow-walk');
 const M = require('./flow-match');
 const S = require('./flow-seal');
+const PK = require('./agentio-packs-lib'); // a home's project packs: their manifest, copies, hooks and hook scripts are locked like the kit
 class Blocked { constructor(text) { this.text = text; } }
 const block = (why) => { throw new Blocked('[flow-guard] Blocked: ' + why + '\nIf this block is wrong, tell the user. They can type /flow add <file> or /flow off.\n'); };
 /** Who wrote what, for "who wrote it does not review it" (guards/independence.js). */
@@ -37,7 +38,7 @@ const ti = input.tool_input || {};
 const home = L.real(L.home());
 const startDir = L.real(L.clean(path.resolve(root, L.norm(input.cwd || root))));
 // The kit inside a project (.claude/ and agentio.config.json). The agent never edits it while that project's flow is open.
-const KIT_IN_PROJECT = /^(\.claude\/hooks\/(flow-[^/]*\.js|agentio-(user-hooks|packs|packs-run)\.js|independence\.js)|\.claude\/guards\/.+\.js|\.claude\/factory\/.+|\.claude\/team\/(lib\.js|models\.json|roles\.json)|\.claude\/settings(\.local)?\.json|\.claude\/skills\/flow\/(build-page\.js|plan-page\.js|page-template\.html|plan-template\.html)|agentio\.config\.json|\.claude\/agentio-cloud-setup\.sh)$/;
+const KIT_IN_PROJECT = /^(\.claude\/hooks\/(flow-[^/]*\.js|agentio-(user-hooks|packs(-run|-lib)?)\.js|independence\.js)|\.claude\/guards\/.+\.js|\.claude\/factory\/.+|\.claude\/team\/(lib\.js|models\.json|roles\.json)|\.claude\/settings(\.local)?\.json|\.claude\/skills\/flow\/(build-page\.js|plan-page\.js|page-template\.html|plan-template\.html)|agentio\.config\.json|\.claude\/agentio-cloud-setup\.sh)$/;
 // The evals' scripts and baseline are locked like them: the retro gate and the scores must not be edited to pass; the cases stay editable.
 // The kit's sources in a home: install.js copies them over the live hooks, so they are as live as the hooks (the independence guard and the model table too; the role .md files stay editable). guides/lib.js is loaded by install.js; the facts scan and its allowlist decide what may ship, so they are locked too; the guides' own .md text stays editable.
 const KIT_SOURCE = /^(workflow\/.+|vendor\/.+|factory\/(.+\.js|templates\/.+)|evals\/([^/]+\.js|baseline\.json)|install\.js|scripts\/install\/.+\.js|run-tests\.js|guides\/lib\.js|scripts\/facts-(scan\.js|allow\.json)|guards\/.+\.js|team\/(lib\.js|models\.json|roles\.json))$/;
@@ -102,18 +103,21 @@ for (const it of items) {
 }
 const realHome = homeRepo ? L.real(homeRepo) : null;
 const kitRoots = flows.map((f) => L.real(f.dir)).concat(realHome ? [realHome] : []);
+const packs = realHome ? PK.locked(realHome) : null; // decision 0017
 function isKitFile(abs) {
   const a = L.lower(abs), h = L.lower(home) + '/.claude';
   if (a.startsWith(h + '/hooks/flow-') || a.startsWith(h + '/flow-state/') || a === h + '/flow-state' || a === h + '/settings.json' || a === h + '/settings.local.json' || ['build-page.js', 'plan-page.js', 'page-template.html', 'plan-template.html'].some((f) => a === h + '/skills/flow/' + f)) return true;
   if (kitRoots.some((k) => { const r = L.rel(k, abs); return r !== null && KIT_IN_PROJECT.test(L.lower(r)); })) return true;
   const rs = realHome ? L.rel(realHome, abs) : null;
+  if (rs !== null && packs && (packs.files.some((x) => L.lower(x) === L.lower(rs)) || packs.dirs.some((d) => L.lower(rs) === L.lower(d) || L.lower(rs).startsWith(L.lower(d) + '/')))) return true;
   return rs !== null && KIT_SOURCE.test(rs) && !SKILL_TEXT.test(rs);
 }
 // One file in each kit folder: a write whose folder holds one of these (rm -rf .claude, git restore ., cp -r x ~/.claude) reaches the kit.
 const anchors = [home + '/.claude/hooks/flow-guard.js', home + '/.claude/flow-state/x', home + '/.claude/settings.json', home + '/.claude/skills/flow/build-page.js']
   // A project's own kit counts where it has one: a project without .claude/ is not "the kit" (that wording would mislead).
   .concat(...kitRoots.map((k) => (fs.existsSync(k + '/.claude') ? [k + '/.claude/hooks/flow-guard.js', k + '/.claude/guards/launch.js', k + '/.claude/settings.json', k + '/.claude/skills/flow/build-page.js', k + '/.claude/factory/lib.js'] : []).concat(fs.existsSync(k + '/agentio.config.json') ? [k + '/agentio.config.json'] : [])))
-  .concat(realHome ? ['workflow/hooks/flow-guard.js', 'workflow/skills/flow/build-page.js', 'vendor/x', 'install.js', 'scripts/install/copy.js', 'run-tests.js', 'guides/lib.js', 'scripts/facts-scan.js', 'guards/independence.js', 'guards/launch.js', 'team/lib.js', 'factory/lib.js'].map((f) => realHome + '/' + f) : []);
+  .concat(realHome ? ['workflow/hooks/flow-guard.js', 'workflow/skills/flow/build-page.js', 'vendor/x', 'install.js', 'scripts/install/copy.js', 'run-tests.js', 'guides/lib.js', 'scripts/facts-scan.js', 'guards/independence.js', 'guards/launch.js', 'team/lib.js', 'factory/lib.js'].map((f) => realHome + '/' + f) : [])
+  .concat(packs ? packs.files.concat(packs.dirs.map((d) => d + '/x')).map((x) => realHome + '/' + x) : []);
 const KIT_GIT = (sub) => 'git ' + sub + ' runs on the home repo, and this would change the kit while a flow is open (' + openNames + ') — finish or `/flow off` first. git push, fetch, status, add and commit are fine.';
 for (const it of items) {
   // git in the home moves the home's tracked files, the kit among them. In a project the tamper check (flow-kit.js) is the net.

@@ -6,6 +6,9 @@ const fs = require('fs'); const os = require('os'); const path = require('path')
 const ROOT = path.resolve(__dirname, '..');
 const FLOW = path.join(ROOT, 'workflow', 'skills', 'flow'); const CHAT = path.join(ROOT, 'workflow', 'skills', 'flow-chat');
 const { plan } = require('./workflow/plan-fixture');
+// Every temp folder this file makes (kit copies) is removed when it ends, also when run directly with node --test.
+const madeTmp = []; const mkTmp = fs.mkdtempSync; fs.mkdtempSync = (...a) => { const d = mkTmp.apply(fs, a); madeTmp.push(d); return d; };
+test.after(() => { for (const d of madeTmp) fs.rmSync(d, { recursive: true, force: true }); });
 const tmp = (p) => fs.mkdtempSync(path.join(os.tmpdir(), p)).replace(/\\/g, '/');
 const { readZip } = require('./zip-reader');
 const SHARED = ['build-page.js', 'plan-page.js', 'page-template.html', 'plan-template.html'];

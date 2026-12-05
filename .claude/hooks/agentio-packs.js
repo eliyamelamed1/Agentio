@@ -9,23 +9,22 @@
 // install.js --home, --home --check and --remove load it as a module. It never writes into a project folder.
 // Offline, no dependencies, Node 18+.
 const fs = require('fs'); const os = require('os'); const path = require('path'); const crypto = require('crypto'); const cp = require('child_process');
-const U = require('./agentio-user-hooks');
-const fwd = (p) => String(p).replace(/\\/g, '/');
-const NAME = /^[a-z0-9]+(-[a-z0-9]+)*$/; // a skill or agent name Claude Code accepts, and so a usable prefix
+const U = require('./agentio-user-hooks'); const PL = require('./agentio-packs-lib');
+const { NAME, MANIFEST, TAGGED, fwd, readManifest, spot, hookCommand, stripOurs, taggedKeys, addendumRole, safeRel } = PL;
 const DESC_MAX = 1024; // Claude Code's limit for a skill's description; a longer one is not prefixed
-const MANIFEST = 'agentio-packs.json'; const TAG = (p) => ' # agentio-pack:' + p;
-const TAGGED = /# agentio-pack:([a-z0-9-]+)\s*$/;
 const KIT_SKILLS = ['flow', 'flow-chat', 'factory', 'weekly-check', 'evals']; // installed by the kit under these names
 const SKIP_DIRS = new Set(['.git', 'node_modules']);
 const EXCLUDE_START = '# >>> agentio project packs (node install.js --home writes this block; do not edit)'; const EXCLUDE_END = '# <<< agentio project packs';
 const sha = (b) => crypto.createHash('sha256').update(b).digest('hex');
-const readJson = (f) => { try { return JSON.parse(fs.readFileSync(f, 'utf8').replace(/^﻿/, '')); } catch (e) { return null; } };
+const readJson = PL.readJson;
 const list = (d) => { try { return fs.readdirSync(d, { withFileTypes: true }).sort((a, b) => (a.name < b.name ? -1 : 1)); } catch (e) { return []; } };
-function files(dir, rel, acc) {
+const isLink = (p) => { try { return fs.lstatSync(p).isSymbolicLink(); } catch (e) { return false; } };
+/** Every file under dir (relative, "/"), never through a symlink: a link (file or folder) goes to links, unfollowed, so no loop. */
+function files(dir, rel, acc, links) {
   for (const e of list(path.join(dir, rel))) {
     if (SKIP_DIRS.has(e.name)) continue; const r = rel ? rel + '/' + e.name : e.name; const p = path.join(dir, r);
-    let st; try { st = fs.statSync(p); } catch (err) { continue; }
-    if (st.isDirectory()) files(dir, r, acc); else acc.push(r);
+    let st; try { st = fs.lstatSync(p); } catch (err) { continue; }
+    if (st.isSymbolicLink()) { if (links) links.push(r); } else if (st.isDirectory()) files(dir, r, acc, links); else if (st.isFile()) acc.push(r);
   } return acc;
 }
 
@@ -80,18 +79,8 @@ function kitNames(home) {
   const arr = (x) => (Array.isArray(x) ? x : []);
   return { guides: arr(k.guides), skills: KIT_SKILLS.concat(arr(k.guides), arr(k.vendor)), agents: arr(k.agents) };
 }
-function readManifest(home) {
-  const j = readJson(path.join(home, '.claude', MANIFEST)) || {};
-  const projects = j.projects && typeof j.projects === 'object' && !Array.isArray(j.projects) ? j.projects : {};
-  const all = (k) => Object.values(projects).flatMap((x) => (x && Array.isArray(x[k]) ? x[k] : []));
-  return { projects, skills: all('skills'), agents: all('agents'), hashes: j.hashes && typeof j.hashes === 'object' ? j.hashes : {} };
-}
-
-/** A project's hook command: agentio-packs-run.js runs it only when the event concerns that project, from the project folder with
- *  CLAUDE_PROJECT_DIR pointing at it; tagged as ours. Forward slashes only: the path comes from ${CLAUDE_PROJECT_DIR} at run time. */
-const hookCommand = (p, cmd) => 'node "${CLAUDE_PROJECT_DIR}/.claude/hooks/agentio-packs-run.js" ' + p + " '" + cmd.replace(/'/g, "'\\''") + "'" + TAG(p);
 /** The project's settings.json hooks as groups to merge: { event: [group] }. The kit's own launcher is left out (the home runs it already). */
-function projectHooks(home, p, notes) {
+function projectHooks(home, p, notes, user, hookFiles) {
   const file = path.join(home, 'projects', p, '.claude', 'settings.json'); if (!fs.existsSync(file)) return {};
   const s = readJson(file);
   if (!s || typeof s !== 'object') { notes.push('projects/' + p + '/.claude/settings.json is not valid JSON: its hooks were not merged.'); return {}; }
@@ -104,7 +93,10 @@ function projectHooks(home, p, notes) {
       for (const h of g.hooks) {
         if (!h || h.type !== 'command' || typeof h.command !== 'string') { other++; continue; }
         if (U.OURS.test(h.command)) { kit++; continue; }
-        hooks.push(Object.assign({}, h, { command: hookCommand(p, h.command) }));
+        hooks.push(Object.assign(ev === 'PreToolUse' ? { onFailure: 'block' } : {}, h, { command: hookCommand(p, h.command, user) })); // a PreToolUse that cannot run blocks
+        for (const w of String(h.command).replace(/\$\{?CLAUDE_PROJECT_DIR\}?/g, '.').replace(/["']/g, ' ').split(/[\s;|&<>()]+/)) { // the scripts it runs: locked during a flow
+          const r = fwd(path.posix.normalize(fwd(w))); if (/[\/.]/.test(w) && safeRel(r) && fs.existsSync(path.join(home, 'projects', p, r)) && !hookFiles.includes(r)) hookFiles.push(r);
+        }
       }
       if (hooks.length) (out[ev] = out[ev] || []).push(Object.assign(g.matcher !== undefined ? { matcher: g.matcher } : {}, { hooks }));
     }
@@ -116,7 +108,7 @@ function projectHooks(home, p, notes) {
 
 /** Everything a pack install would place: { files: { 'skills/<t>/<f>' | 'agents/<t>.md': Buffer }, projects: { p: { skills, agents, hooks } },
  *  hooks: { event: [group] }, notes }. Nothing is written. */
-function plan(home) {
+function plan(home, user) {
   const { names, notes } = projectNames(home); const kit = kitNames(home); const mf = readManifest(home);
   const files_ = {}; const projects = {}; const hooks = {}; const owner = {};
   const take = (kind, target, p, src) => {
@@ -127,27 +119,34 @@ function plan(home) {
     owner[kind + target] = p; return true;
   };
   for (const p of names) {
-    const base = path.join(home, 'projects', p, '.claude'); const mine = { skills: [], agents: [], addenda: {}, hooks: 0 };
-    for (const e of list(path.join(base, 'skills'))) {
-      const dir = path.join(base, 'skills', e.name); if (!fs.existsSync(path.join(dir, 'SKILL.md')) || !NAME.test(e.name)) continue;
+    const base = path.join(home, 'projects', p, '.claude'); const mine = { skills: [], agents: [], addenda: {}, hooks: 0, hookFiles: [] };
+    const skip = (r) => notes.push('projects/' + p + ': symlink .claude/' + r + ' skipped (a pack copies real files only).');
+    if (isLink(base)) { skip(''); continue; }
+    for (const k of ['skills', 'agents']) if (isLink(path.join(base, k))) skip(k);
+    for (const e of isLink(path.join(base, 'skills')) ? [] : list(path.join(base, 'skills'))) {
+      const dir = path.join(base, 'skills', e.name); if (e.isSymbolicLink()) { skip('skills/' + e.name); continue; }
+      if (!fs.existsSync(path.join(dir, 'SKILL.md')) || !NAME.test(e.name)) continue;
       const target = p + '-' + e.name; if (!take('skills', target, p, '.claude/skills/' + e.name)) continue;
       const guide = kit.guides.includes(e.name) ? e.name : null;
-      for (const f of files(dir, '', [])) {
+      const links = []; const own = files(dir, '', [], links); links.forEach((l) => skip('skills/' + e.name + '/' + l));
+      if (!own.includes('SKILL.md')) continue;
+      for (const f of own) {
         let data = fs.readFileSync(path.join(dir, f));
         if (f === 'SKILL.md') { const r = rewrite(data.toString('utf8'), p, target, guide); if (r.note) notes.push('projects/' + p + ': ' + r.note + '.'); data = Buffer.from(r.text, 'utf8'); }
         files_['skills/' + target + '/' + f] = data;
       }
       mine.skills.push(target); if (guide) mine.addenda[target] = e.name;
     }
-    for (const e of list(path.join(base, 'agents'))) {
+    for (const e of isLink(path.join(base, 'agents')) ? [] : list(path.join(base, 'agents'))) {
       const n = e.name.replace(/\.md$/, ''); if (!e.name.endsWith('.md') || !NAME.test(n)) continue;
-      let isFile = false; try { isFile = fs.statSync(path.join(base, 'agents', e.name)).isFile(); } catch (err) { /* broken link */ }
+      if (e.isSymbolicLink()) { skip('agents/' + e.name); continue; }
+      const isFile = e.isFile();
       const target = p + '-' + n; if (!isFile || !take('agents', target, p, '.claude/agents/' + e.name)) continue;
       const role = kit.agents.includes(n) ? n : null; // an addendum of a kit role: installed beside it, never instead of it
       const r = rewrite(fs.readFileSync(path.join(base, 'agents', e.name), 'utf8'), p, target, null, role); if (r.note) notes.push('projects/' + p + ': ' + r.note + '.');
       files_['agents/' + target + '.md'] = Buffer.from(r.text, 'utf8'); mine.agents.push(target); if (role) mine.addenda[target] = role;
     }
-    const h = projectHooks(home, p, notes);
+    const h = projectHooks(home, p, notes, user, mine.hookFiles);
     for (const [ev, groups] of Object.entries(h)) { (hooks[ev] = hooks[ev] || []).push(...groups); mine.hooks += groups.reduce((n, g) => n + g.hooks.length, 0); }
     if (mine.skills.length || mine.agents.length || mine.hooks) projects[p] = mine;
   }
@@ -155,38 +154,18 @@ function plan(home) {
 }
 const hashesOf = (fl) => Object.fromEntries(Object.keys(fl).sort().map((k) => [k, sha(fl[k])]));
 const manifestText = (pl) => JSON.stringify({ _help: 'Project packs installed by Agentio (node install.js --home): copies of projects/<name>/.claude/skills and agents under a "<name>-" prefix, and how many of the project\'s hooks went into the settings. Edit the project\'s own files, then run the install again: these copies are replaced. Never committed (the home\'s .git/info/exclude lists them).', projects: Object.fromEntries(Object.keys(pl.projects).sort().map((p) => [p, pl.projects[p]])), hashes: hashesOf(pl.files) }, null, 2) + '\n';
+const known = (pl, mf) => Array.from(new Set(Object.keys(pl.projects).concat(Object.keys(mf.projects)))); // projects whose tags are ours
 const label = (home, f) => { const r = fwd(path.relative(home, f)); return r.startsWith('..') ? fwd(f) : r; };
 const itemPath = (kind, n) => path.join(kind, kind === 'skills' ? n : n + '.md');
 
-/** Our tagged handlers out of a parsed settings object; empty groups, events and "hooks" go too. Other entries are never touched. */
-function stripOurs(s) {
-  let n = 0; if (!s.hooks || typeof s.hooks !== 'object') return 0;
-  for (const ev of Object.keys(s.hooks)) {
-    if (!Array.isArray(s.hooks[ev])) continue;
-    s.hooks[ev] = s.hooks[ev].map((g) => {
-      if (!g || !Array.isArray(g.hooks)) return g;
-      const keep = g.hooks.filter((h) => !(h && typeof h.command === 'string' && TAGGED.test(h.command))); n += g.hooks.length - keep.length;
-      return keep.length === g.hooks.length ? g : Object.assign({}, g, { hooks: keep });
-    }).filter((g) => !g || !Array.isArray(g.hooks) || g.hooks.length);
-    if (!s.hooks[ev].length) delete s.hooks[ev];
-  }
-  if (!Object.keys(s.hooks).length) delete s.hooks;
-  return n;
-}
-function mergeHooks(file, hooks) {
+function mergeHooks(file, hooks, ours) {
   const r = U.readSettings(file); if (r.error) throw new Error(r.error);
-  stripOurs(r.s);
+  stripOurs(r.s, ours);
   for (const [ev, groups] of Object.entries(hooks)) { r.s.hooks = r.s.hooks || {}; r.s.hooks[ev] = (Array.isArray(r.s.hooks[ev]) ? r.s.hooks[ev] : []).concat(groups); }
   if (r.raw === null && !r.s.hooks) return false; // nothing to add, no file to make
   return U.save(file, r.s, r.raw, true);
 }
-/** The tagged handlers a settings file holds, as comparable keys: "<event> <matcher> <handler json>". */
-function taggedKeys(s) {
-  const out = [];
-  for (const [ev, groups] of Object.entries((s && s.hooks) || {})) for (const g of Array.isArray(groups) ? groups : []) for (const h of (g && Array.isArray(g.hooks) ? g.hooks : [])) if (h && typeof h.command === 'string' && TAGGED.test(h.command)) out.push(ev + ' ' + JSON.stringify(g.matcher === undefined ? null : g.matcher) + ' ' + JSON.stringify(h));
-  return out;
-}
-const wantedKeys = (hooks) => taggedKeys({ hooks });
+const wantedKeys = (hooks, ours) => taggedKeys({ hooks }, ours);
 
 /** The block in the home's git exclude file (never the committed .gitignore: the names would land in the home's history). */
 function gitExclude(home, entries) {
@@ -207,29 +186,33 @@ function validate(settings) { if (!settings) return {}; const r = U.readSettings
 
 /** Installs every pack. settings: the file the project hooks go to (null: none, e.g. a --cloud home on this machine). Returns lines. */
 function install(home, settings) {
-  const pl = plan(home); const mf = readManifest(home); const c = path.join(home, '.claude'); const lines = []; const kept = [];
+  const c0 = path.join(home, '.claude'); const user = !!settings && fwd(path.resolve(settings)) !== fwd(path.resolve(c0, 'settings.local.json'));
+  const pl = plan(home, user); const mf = readManifest(home); const c = path.join(home, '.claude'); const lines = []; const kept = [];
   // Ours by the manifest, no longer in any project: removed when untouched, kept (and no longer ours) when edited.
   for (const kind of ['skills', 'agents']) for (const n of mf[kind]) {
     if (Object.values(pl.projects).some((x) => x[kind].includes(n))) continue;
-    const spot = path.join(c, itemPath(kind, n)); if (!fs.existsSync(spot)) continue;
-    if (edited(c, kind, n, mf.hashes)) kept.push('.claude/' + fwd(itemPath(kind, n))); else fs.rmSync(spot, { recursive: true, force: true });
+    const at = spot(home, kind, n); if (!at || !fs.existsSync(at)) continue;
+    if (edited(home, kind, n, mf.hashes)) kept.push('.claude/' + fwd(itemPath(kind, n))); else fs.rmSync(at, { recursive: true, force: true });
   }
   for (const p of Object.keys(pl.projects)) for (const n of pl.projects[p].skills) { // a skill folder holds exactly the project's files
     const want = new Set(Object.keys(pl.files).filter((k) => k.startsWith('skills/' + n + '/')).map((k) => k.slice(('skills/' + n + '/').length)));
-    for (const f of files(path.join(c, 'skills', n), '', [])) if (!want.has(f)) fs.rmSync(path.join(c, 'skills', n, f), { force: true });
+    const at = spot(home, 'skills', n); if (!at) continue;
+    for (const f of files(at, '', [])) if (!want.has(f)) fs.rmSync(path.join(at, f), { force: true });
   }
-  for (const [rel, data] of Object.entries(pl.files)) { const dst = path.join(c, rel); fs.mkdirSync(path.dirname(dst), { recursive: true }); if (!fs.existsSync(dst) || !fs.readFileSync(dst).equals(data)) fs.writeFileSync(dst, data); }
+  for (const [rel, data] of Object.entries(pl.files)) { const [kind, n] = rel.split('/'); if (!spot(home, kind, n.replace(/\.md$/, ''))) continue; const dst = path.join(c, rel); fs.mkdirSync(path.dirname(dst), { recursive: true }); if (!fs.existsSync(dst) || !fs.readFileSync(dst).equals(data)) fs.writeFileSync(dst, data); }
   const mfFile = path.join(c, MANIFEST);
   if (Object.keys(pl.projects).length) { const t = manifestText(pl); if (!fs.existsSync(mfFile) || fs.readFileSync(mfFile, 'utf8') !== t) { fs.mkdirSync(c, { recursive: true }); fs.writeFileSync(mfFile, t); } } else fs.rmSync(mfFile, { force: true });
-  if (settings) mergeHooks(settings, pl.hooks);
-  gitExclude(home, excludeEntries(pl, !!settings && fwd(settings) === fwd(path.join(c, 'settings.local.json'))));
+  if (settings) mergeHooks(settings, pl.hooks, known(pl, mf));
+  gitExclude(home, excludeEntries(pl, !!settings && !user));
   for (const p of Object.keys(pl.projects)) { const x = pl.projects[p]; lines.push('Project pack ' + p + ': ' + x.skills.length + ' skill(s), ' + x.agents.length + ' agent(s)' + (x.hooks ? ', ' + x.hooks + ' hook(s) into ' + (settings ? label(home, settings) : '(none here: the cloud setup script merges them)') : '') + '.'); }
   for (const k of kept) lines.push('Kept ' + k + ': its project no longer has it, but you edited the copy. It is yours now; delete it when done.');
   return lines.concat(pl.notes);
 }
-function edited(c, kind, n, hashes) {
-  const spot = path.join(c, itemPath(kind, n)); const rels = kind === 'skills' ? files(spot, '', []).map((f) => 'skills/' + n + '/' + f) : ['agents/' + n + '.md'];
-  return rels.some((r) => hashes[r] !== sha(fs.readFileSync(path.join(c, r))));
+/** Whether a copy of ours differs from what we wrote (by the manifest's hashes); a link or a name that is not ours counts as edited. */
+function edited(home, kind, n, hashes) {
+  const at = spot(home, kind, n); if (!at) return true; const links = [];
+  const rels = kind === 'skills' ? files(at, '', [], links).map((f) => 'skills/' + n + '/' + f) : ['agents/' + n + '.md'];
+  return links.length > 0 || isLink(at) || rels.some((r) => hashes[r] !== sha(fs.readFileSync(path.join(home, '.claude', r))));
 }
 
 /** Drift, per project: what --home --check reports. settings: where the project hooks should be (null: not checked). */
@@ -242,10 +225,10 @@ function check(home, settings) {
       const dst = path.join(c, rel);
       if (!fs.existsSync(dst)) say('missing  .claude/' + rel); else if (!fs.readFileSync(dst).equals(pl.files[rel])) say('differs  .claude/' + rel + ' (the project changed it, or the copy was edited)');
     }
-    for (const n of x.skills) for (const f of files(path.join(c, 'skills', n), '', [])) if (!pl.files['skills/' + n + '/' + f]) say('extra    .claude/skills/' + n + '/' + f);
+    for (const n of x.skills) { const at = spot(home, 'skills', n); for (const f of at ? files(at, '', []) : []) if (!pl.files['skills/' + n + '/' + f]) say('extra    .claude/skills/' + n + '/' + f); }
   }
   for (const kind of ['skills', 'agents']) for (const n of mf[kind]) {
-    if (Object.values(pl.projects).some((x) => x[kind].includes(n)) || !fs.existsSync(path.join(c, itemPath(kind, n)))) continue;
+    const at = spot(home, kind, n); if (Object.values(pl.projects).some((x) => x[kind].includes(n)) || !at || !fs.existsSync(at)) continue;
     const p = Object.keys(mf.projects).find((q) => (mf.projects[q][kind] || []).includes(n)) || '?';
     out.push('pack ' + p + ': extra    .claude/' + fwd(itemPath(kind, n)) + ' (the project no longer has it)' + fix);
   }
@@ -255,7 +238,7 @@ function check(home, settings) {
     const r = U.readSettings(settings); const where = label(home, settings);
     if (r.error) out.push('packs: ' + r.error);
     else {
-      const have_ = taggedKeys(r.s); const wantK = wantedKeys(pl.hooks); const pOf = (k) => (TAGGED.exec(JSON.parse(k.slice(k.indexOf('{'))).command) || [])[1];
+      const ours = known(pl, mf); const have_ = taggedKeys(r.s, ours); const wantK = wantedKeys(pl.hooks, ours); const pOf = (k) => (TAGGED.exec(JSON.parse(k.slice(k.indexOf('{'))).command) || [])[1];
       const missing = wantK.filter((k) => !have_.includes(k)); const extra = have_.filter((k) => !wantK.includes(k));
       for (const p of Array.from(new Set(missing.map(pOf)))) out.push('pack ' + p + ': hooks    ' + where + ' lacks ' + missing.filter((k) => pOf(k) === p).length + ' of the project\'s hook(s)' + fix);
       for (const p of Array.from(new Set(extra.map(pOf)))) out.push('pack ' + p + ': hooks    ' + where + ' has ' + extra.filter((k) => pOf(k) === p).length + ' Agentio-written hook(s) the project no longer has' + fix);
@@ -268,24 +251,17 @@ function check(home, settings) {
 function remove(home, settings) {
   const mf = readManifest(home); const c = path.join(home, '.claude'); const lines = []; let n = 0;
   for (const kind of ['skills', 'agents']) for (const x of mf[kind]) {
-    const spot = path.join(c, itemPath(kind, x)); if (!fs.existsSync(spot)) continue;
-    if (edited(c, kind, x, mf.hashes)) lines.push('Kept .claude/' + fwd(itemPath(kind, x)) + ': you edited this copy of a project pack. Delete it by hand.'); else { fs.rmSync(spot, { recursive: true, force: true }); n++; }
+    const at = spot(home, kind, x); if (!at || !fs.existsSync(at)) continue;
+    if (edited(home, kind, x, mf.hashes)) lines.push('Kept .claude/' + fwd(itemPath(kind, x)) + ': you edited this copy of a project pack. Delete it by hand.'); else { fs.rmSync(at, { recursive: true, force: true }); n++; }
   }
   fs.rmSync(path.join(c, MANIFEST), { force: true });
   let h = 0;
-  if (settings && fs.existsSync(settings)) { const r = U.readSettings(settings); if (r.error) lines.push('Note: ' + r.error + ' Its project hooks were left in.'); else { h = stripOurs(r.s); U.save(settings, r.s, r.raw, true); } }
+  if (settings && fs.existsSync(settings)) { const r = U.readSettings(settings); if (r.error) lines.push('Note: ' + r.error + ' Its project hooks were left in.'); else { h = stripOurs(r.s, Object.keys(mf.projects)); U.save(settings, r.s, r.raw, true); } }
   gitExclude(home, []);
   if (n || h) lines.unshift('Removed ' + n + ' project pack item(s) and ' + h + ' project hook(s) Agentio had merged. The projects were not changed.');
   return lines;
 }
 
-/** The kit role a pack agent adds to ("addenda" in the home's pack manifest), or null: guards/independence.js reads a signer
- *  `<project>-<role>` as that kit role. dir: the home or a project folder in it. */
-function addendumRole(dir, name) {
-  const d = path.resolve(dir); const homes = [d].concat(path.basename(path.dirname(d)) === 'projects' ? [path.dirname(path.dirname(d))] : []);
-  for (const h of homes) { const mf = readManifest(h); for (const x of Object.values(mf.projects)) if (x && x.addenda && typeof x.addenda[name] === 'string' && (x.agents || []).includes(name)) return x.addenda[name]; }
-  return null;
-}
 module.exports = { addendumRole, projectNames, MANIFEST, DESC_MAX, TAGGED, plan, install, check, remove, descLines, validate, hookCommand, rewrite, NAME, readManifest, stripOurs, excludeStart: EXCLUDE_START };
 
 if (require.main === module) {
