@@ -19,6 +19,7 @@ const pi = argv.indexOf('--project'); const pick = pi >= 0 ? argv.splice(pi, 2)[
 const ci = argv.indexOf('--card'); const cardId = ci >= 0 ? argv.splice(ci, 2)[1] || '' : null;
 const DEC = require('./flow-decisions');
 const T = require('./flow-timeline'); const P = require('./flow-pace'); const ST = require('./flow-stats');
+const SCR = require('./flow-screens'); // UI work: a desktop and a phone screenshot after the last UI edit (docs/decisions/0019)
 const root = L.projectDir({ cwd: process.cwd() });
 const homeRepo = H.isHome(root) ? root : null;
 const [verb, ...rest] = argv;
@@ -152,10 +153,11 @@ const GATES = {
   tests: () => (L.currentTask(state) && L.currentTask(state).redSeen ? null : 'the test of ' + state.current + ' has not run red. Write it, then run: flow-state.js red'),
   build: () => { const t = state.tasks.find((x) => !x.redSeen); return t ? 'task ' + t.id + ' never went red, so it was not built test-first. Run: flow-state.js task ' + t.id : null; },
   work: () => null,
-  verify: () => (isVerified() ? null : 'not verified. Run: flow-state.js verify (tests, typecheck and lint must be green on the current files).'),
-  simplify: () => (isVerified() ? null : 'the simplify pass changed files. Run: flow-state.js verify'),
+  verify: () => (isVerified() ? SCR.why(L, dir, state) : 'not verified. Run: flow-state.js verify (tests, typecheck and lint must be green on the current files).'),
+  simplify: () => (isVerified() ? SCR.why(L, dir, state) : 'the simplify pass changed files. Run: flow-state.js verify'),
   review: () => {
     if (isCode() && !isVerified()) return 'files changed since the last green run. Run: flow-state.js verify';
+    const shots = SCR.why(L, dir, state); if (shots) return shots;
     const text = read('REVIEW.md'); const m = /^RESULT: (PASS|FAIL)\s*$/m.exec(text);
     if (!m) return '.flow/REVIEW.md needs one line that is exactly "RESULT: PASS" or "RESULT: FAIL", written by the review agent.';
     const ind = IND.check(dir, state, 'review'); if (!ind.ok) return ind.why; // a FAIL from the author counts no more than a PASS

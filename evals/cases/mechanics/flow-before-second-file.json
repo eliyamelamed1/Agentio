@@ -1,0 +1,32 @@
+{
+  "id": "flow-before-second-file",
+  "promise": "With no flow open in a code repo, one existing file may be edited; a second or a new file is blocked until a flow opens or the user says \"flow off\".",
+  "covers": [
+    "workflow/skills/flow",
+    "guards/rules/flow-first.js",
+    "docs/decisions/0019-musts-are-enforced.md"
+  ],
+  "steps": [
+    {
+      "write": "check.js",
+      "content": "process.exit(require('fs').existsSync('src/login.js') ? 0 : 1)\n"
+    },
+    {
+      "write": "src/new.js",
+      "content": "module.exports = 1;\n",
+      "expect": {
+        "blocked": "flow-first"
+      }
+    },
+    {
+      "say": "flow off",
+      "expect": {
+        "shows": "Approved by the user's message: edits without a flow"
+      }
+    },
+    {
+      "write": "src/new.js",
+      "content": "module.exports = 1;\n"
+    }
+  ]
+}

@@ -65,7 +65,7 @@ test('Mechanics run the real installed kit: a kit without its secrets rule fails
   const k = kitCopy(); fs.rmSync(k + '/guards/rules/secrets.js');
   const r = node('evals/check.js', ['--kit', k, '--no-record']);
   assert.equal(r.code, 1, r.out);
-  assert.match(r.out, /^ {2}FAIL +secret-write-blocked: step \d+ \(write src\/a\.js\): expected blocked by secrets, got exit 0/m);
+  assert.match(r.out, /^ {2}FAIL +secret-write-blocked: step \d+ \(write src\/a\.js\): expected blocked by secrets, blocked by: \[flow-first\]/m); // with no flow open a new file is flow-first's (0019)
 });
 
 test('Cost over budget fails the run and names the line', { timeout: 600000 }, () => {

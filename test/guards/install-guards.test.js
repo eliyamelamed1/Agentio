@@ -12,7 +12,7 @@ test('The installed settings hold one command per event: the launcher', () => {
   const d = tmp('instrepo-'); const r = installInto(d); assert.equal(r.status, 0, r.stderr + r.stdout);
   const s = json(d + '/.claude/settings.json');
   assert.deepEqual(cmds(s), { UserPromptSubmit: [LAUNCH('UserPromptSubmit')], PreToolUse: [LAUNCH('PreToolUse')], Stop: [LAUNCH('Stop')] });
-  assert.equal(s.hooks.PreToolUse[0].matcher, 'Edit|Write|MultiEdit|NotebookEdit|Bash|PowerShell');
+  assert.equal(s.hooks.PreToolUse[0].matcher, 'Edit|Write|MultiEdit|NotebookEdit|Bash|PowerShell|Agent|Task');
   assert.equal(s.hooks.PreToolUse[0].hooks[0].timeout, 300, 'the pre-push gate stops 30 s before this');
   assert.equal(s.hooks.PreToolUse[0].hooks[0].onFailure, 'block', 'a guard that times out or crashes blocks the call');
   assert.equal(s.hooks.Stop[0].hooks[0].timeout, 900);

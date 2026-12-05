@@ -1,0 +1,118 @@
+{
+  "id": "ui-verify-needs-screens",
+  "promise": "A task that changed a UI file cannot leave verify until a desktop and a phone screenshot, taken after the last UI edit, are named in .flow/screens.json.",
+  "covers": [
+    "guides/design-workflow",
+    "workflow/hooks/flow-screens.js",
+    "docs/decisions/0019-musts-are-enforced.md"
+  ],
+  "steps": [
+    {
+      "cli": [
+        "start",
+        "feature",
+        "login screen"
+      ]
+    },
+    {
+      "cli": [
+        "next"
+      ]
+    },
+    {
+      "planReady": {
+        "tasks": [
+          {
+            "id": "T1",
+            "title": "login screen",
+            "files": [
+              "src/login.js",
+              "src/login.css"
+            ],
+            "tests": [
+              "src/_tests/login.test.js"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "say": "ok",
+      "expect": {
+        "shows": "Approved by the user's message: the plan"
+      }
+    },
+    {
+      "cli": [
+        "next"
+      ]
+    },
+    {
+      "write": "src/_tests/login.test.js",
+      "content": "require('node:test')('login', () => {});\n"
+    },
+    {
+      "cli": [
+        "red"
+      ]
+    },
+    {
+      "cli": [
+        "next"
+      ]
+    },
+    {
+      "write": "src/login.js",
+      "content": "module.exports = 1;\n"
+    },
+    {
+      "write": "src/login.css",
+      "content": ".login { color: red; }\n"
+    },
+    {
+      "cli": [
+        "next"
+      ]
+    },
+    {
+      "cli": [
+        "verify"
+      ]
+    },
+    {
+      "cli": [
+        "next"
+      ],
+      "expect": {
+        "refused": "changed UI files \\(src/login\\.css\\).*desktop and a phone screenshot"
+      }
+    },
+    {
+      "image": ".flow/screens/desktop.png",
+      "size": [
+        1440,
+        900
+      ]
+    },
+    {
+      "image": ".flow/screens/phone.png",
+      "size": [
+        390,
+        844
+      ]
+    },
+    {
+      "file": ".flow/screens.json",
+      "content": "{ \"desktop\": \".flow/screens/desktop.png\", \"phone\": \".flow/screens/phone.png\" }\n"
+    },
+    {
+      "cli": [
+        "next"
+      ],
+      "expect": {
+        "allowed": true,
+        "shows": "Now in: Simplify"
+      }
+    }
+  ]
+}

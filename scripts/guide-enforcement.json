@@ -1,5 +1,5 @@
 {
-  "_help": "What enforces an item and has no owner to hold the claim. Everything else is derived by scripts/guide.js from the owner: a rule's or a mechanics case's `covers` list, the tamper seal's file list, a check script's exported CHECKED.reads. Each key is an item id (tab/name); each entry is { ref, via, why }: ref is rule:<id>, case:<id>, check:<script> or seal:<file>; via is the path the claim is about when it is not the item's own path (a decision record names a behaviour, the check reads that file); the owner's own list must name via (or the item's path), or the build fails naming the entry.",
+  "_help": "What enforces an item and has no owner to hold the claim. Everything else is derived by scripts/guide.js from the owner: a rule's or a mechanics case's `covers` list, the tamper seal's file list, a check script's exported CHECKED.reads. Each key is an item id (tab/name); each entry is { ref, via, why }: ref is rule:<id>, case:<id>, check:<script> or seal:<file>; via is the path the claim is about when it is not the item's own path (a decision record names a behaviour, the check reads that file); the owner's own list must name via (or the item's path), or the build fails naming the entry. unenforceable: a MUST (docs/decisions/0019) or the part of one that no hook can see, item id -> the reason; it shows on the row as \"no hook can\", and the row keeps the state its owners prove.",
   "enforced": {
     "decisions/0001": [
       {
@@ -28,6 +28,20 @@
         "via": "evals/baseline.json",
         "why": "The record asks for coverage on every change; node evals/check.js --compare fails when a case got worse or a new case is missed. The record itself is not read."
       }
+    ],
+    "factory/factory": [
+      {
+        "ref": "case:card-needs-tier",
+        "via": "factory/templates/risk-tiers.json",
+        "why": "The skill says a card with no risk tier never starts a flow; the engine (factory/lib.js, called by flow-state.js start --card) refuses it against the tiers of risk-tiers.json, and the mechanics case card-needs-tier proves it through an installed kit. The skill text itself is not read."
+      }
     ]
+  },
+  "unenforceable": {
+    "workflow/flow-chat": "No hooks run in a Claude app chat (no tool calls to read, no Stop to refuse), so its three stops stay instructions there.",
+    "guides/bug-learning": "A one-file fix with no flow open: a hook cannot tell a bug fix from a small tweak. A fix across files needs a flow (flow-first), and a bug flow cannot write the fix before its test ran red.",
+    "guides/design-workflow": "What a screenshot shows: the verify gate proves a decodable desktop and phone picture, inside the project, written after the last UI edit, not what is on it (an agent could render a fake one; a file time set by hand passes).",
+    "guides/checking-claims": "Whether a fact was checked against its source is judgement; a hook cannot tell it from a guess. Enforced around it: a research result gets a fresh research-auditor review.",
+    "guides/task-definition": "Whether a definition and its acceptance lines are good is judgement. Enforced around it: the plan needs a signed critic record and the user's approval."
   }
 }

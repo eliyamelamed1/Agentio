@@ -1,0 +1,43 @@
+{
+  "id": "card-needs-tier",
+  "promise": "With the factory on, a card with no risk tier cannot start a flow; with one it can.",
+  "covers": [
+    "factory/templates/risk-tiers.json"
+  ],
+  "steps": [
+    {
+      "config": {
+        "factory": {
+          "enabled": true
+        }
+      }
+    },
+    {
+      "file": "backlog/001-login.md",
+      "content": "---\nid: 001\ntitle: login\nstatus: intake\ntier:\nkind: feature\n---\n\n# 001 login\n"
+    },
+    {
+      "cli": [
+        "start",
+        "feature",
+        "--card",
+        "1"
+      ],
+      "expect": {
+        "refused": "no risk tier"
+      }
+    },
+    {
+      "file": "backlog/001-login.md",
+      "content": "---\nid: 001\ntitle: login\nstatus: intake\ntier: low\nkind: feature\n---\n\n# 001 login\n"
+    },
+    {
+      "cli": [
+        "start",
+        "feature",
+        "--card",
+        "1"
+      ]
+    }
+  ]
+}

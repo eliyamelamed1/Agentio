@@ -5,7 +5,7 @@
       "id": "before",
       "label": "Blocked before",
       "how": "a rule reads the tool call",
-      "what": "The flow's locks (plan, tests, task files, the kit); Claude's transcripts and the hooks' own records (`~/.claude/flow-state/`), flow or not; a hook, the launcher or a script file that mentions them run by hand; a rule switched off in `agentio.config.json` by the agent; secrets written or typed; force-push; skipped checks; a push to the main branch the user did not ask for; `rm -r` on a root; printing or sending `.env`; a skip added to a committed or locked test; a push while a check is red."
+      "what": "The flow's locks (plan, tests, task files, the kit); Claude's transcripts and the hooks' own records (`~/.claude/flow-state/`), flow or not; a hook, the launcher or a script file that mentions them run by hand; a rule switched off in `agentio.config.json` by the agent; secrets written or typed; force-push; skipped checks; a push to the main branch the user did not ask for; `rm -r` on a root; printing or sending `.env`; a skip added to a committed or locked test; a push while a check is red; a spawn on another model than `team/models.json` gives its role or task (`model ok` allows one); with no flow open in a code repo, a second or a new file (`flow off` allows the session); UI work leaving verify, simplify or review without a desktop and a phone screenshot taken after the last UI edit (`.flow/screens.json`, the flow engine)."
     },
     {
       "id": "after",
@@ -17,7 +17,7 @@
       "id": "visible",
       "label": "Visible afterwards",
       "how": "receipts",
-      "what": "Every accepted approval (`ok`, `kit ok`, `seal ok`, `scope ok`, `push ok`, `rules ok`, `/flow reset`, other `/flow` commands, answers): one line in the same turn, and a record with time, prompt and session that `flow-state.js status` lists. A forged approval shows there."
+      "what": "Every accepted approval (`ok`, `kit ok`, `seal ok`, `scope ok`, `push ok`, `rules ok`, `model ok`, `flow off`, `/flow reset`, other `/flow` commands, answers): one line in the same turn, and a record with time, prompt and session that `flow-state.js status` lists. A forged approval shows there."
     },
     {
       "id": "not",

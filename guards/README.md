@@ -5,9 +5,9 @@ Question it answers: what is blocked when a step is skipped?
 ## One launcher per event
 
 `.claude/settings.json` holds one command per event: `node .claude/guards/launch.js <Event>` for `UserPromptSubmit`,
-`PreToolUse` (Edit, Write, MultiEdit, NotebookEdit, Bash, PowerShell) and `Stop`. In one node process it runs
+`PreToolUse` (Edit, Write, MultiEdit, NotebookEdit, Bash, PowerShell, Agent, Task) and `Stop`. In one node process it runs
 the rules of `guards/rules/` in a fixed order: the workflow engine (flow-turn, flow-guard, flow-proof), the independence guard,
-then the generic rules (by name; the pre-push gate last).
+then the generic rules (by name; flow-first after them, the pre-push gate last).
 
 - **One answer.** The first block wins: exit 2, one reason on stderr, starting with the rule's id (`[secrets] Blocked: ...`).
   Every rule still runs once and is logged; the heavy one (the pre-push gate) is skipped once something blocked.
@@ -28,9 +28,9 @@ Generated from `guards/layers.json` (`node guards/context.js --rules --write`), 
 <!-- layers -->
 | | What |
 |---|---|
-| **Blocked before** (a rule reads the tool call) | The flow's locks (plan, tests, task files, the kit); Claude's transcripts and the hooks' own records (`~/.claude/flow-state/`), flow or not; a hook, the launcher or a script file that mentions them run by hand; a rule switched off in `agentio.config.json` by the agent; secrets written or typed; force-push; skipped checks; a push to the main branch the user did not ask for; `rm -r` on a root; printing or sending `.env`; a skip added to a committed or locked test; a push while a check is red. |
+| **Blocked before** (a rule reads the tool call) | The flow's locks (plan, tests, task files, the kit); Claude's transcripts and the hooks' own records (`~/.claude/flow-state/`), flow or not; a hook, the launcher or a script file that mentions them run by hand; a rule switched off in `agentio.config.json` by the agent; secrets written or typed; force-push; skipped checks; a push to the main branch the user did not ask for; `rm -r` on a root; printing or sending `.env`; a skip added to a committed or locked test; a push while a check is red; a spawn on another model than `team/models.json` gives its role or task (`model ok` allows one); with no flow open in a code repo, a second or a new file (`flow off` allows the session); UI work leaving verify, simplify or review without a desktop and a phone screenshot taken after the last UI edit (`.flow/screens.json`, the flow engine). |
 | **Caught after** (fingerprints kept out of the repo) | The seals (locked tests, the tree before approval, the plan); the kit and its guards changed during a flow; in build and later, files changed outside the task (`scope ok` accepts them); a review record changed outside a recorded write. |
-| **Visible afterwards** (receipts) | Every accepted approval (`ok`, `kit ok`, `seal ok`, `scope ok`, `push ok`, `rules ok`, `/flow reset`, other `/flow` commands, answers): one line in the same turn, and a record with time, prompt and session that `flow-state.js status` lists. A forged approval shows there. |
+| **Visible afterwards** (receipts) | Every accepted approval (`ok`, `kit ok`, `seal ok`, `scope ok`, `push ok`, `rules ok`, `model ok`, `flow off`, `/flow reset`, other `/flow` commands, answers): one line in the same turn, and a record with time, prompt and session that `flow-state.js status` lists. A forged approval shows there. |
 | **Not caught** | See the limits in [`workflow/INSTALL.md`](../workflow/INSTALL.md#limits-honestly): a program that hides what it does; a process the agent started that pipes a prompt into a hook (not refused: its receipt shows it); the Read tool on `.env`. |
 <!-- /layers -->
 
@@ -60,6 +60,7 @@ Generated from `guards/rules/` (`node guards/context.js --rules --write`):
 | flow-guard | PreToolUse | any task | on | cannot be switched off | Plan lock, test lock, task files, the kit and Claude's transcripts; hooks or kit scripts run by hand |
 | flow-proof | Stop | any task | on | cannot be switched off | No end of turn while the checks are red, a seal is broken or files changed outside the task |
 | independence | PreToolUse | any task | on | cannot be switched off | Records who wrote what, so a review by its own author is refused |
+| agent-model | PreToolUse, UserPromptSubmit | any task | on | "agent-model": false | A spawn on another model than its role or task row in team/models.json ("model ok" allows one) |
 | config-rules | PreToolUse | any task | on | cannot be switched off | An agent write that switches a rule off in agentio.config.json (only the user may) |
 | env-files | PreToolUse | any task | on | "env-files": false | Printing or sending a .env file from the shell (loading it is fine) |
 | force-push | PreToolUse | any task | on | "force-push": false | git push --force, -f, --force-with-lease, +ref or --mirror |
@@ -70,6 +71,7 @@ Generated from `guards/rules/` (`node guards/context.js --rules --write`):
 | rm-root | PreToolUse | any task | on | "rm-root": false | rm -r on /, ~, the project root, a folder above it, or a bare variable |
 | secrets | PreToolUse | any task | on | "secrets": false | A key, token or password written into a file (not .env) or put into a command; documented examples are fine |
 | weekly-check | UserPromptSubmit | any task | on | "weekly-check": false | Once a week, with no flow open: one line to run the weekly-check skill ("weekly skip" postpones it); otherwise no text |
+| flow-first | PreToolUse, UserPromptSubmit | code only | on | "flow-first": false | With no flow open in a code repo, a second file or a new file edited in one session ("flow off" allows the session) |
 | prepush | PreToolUse | any task | on | "prepush": false | A git push while a check (commands.test, typecheck, lint) of the pushed project is red |
 <!-- /rules -->
 

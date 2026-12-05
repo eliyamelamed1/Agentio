@@ -12,6 +12,7 @@ const SECRET = () => 'sk-' + 'ant-' + 'a1B2'.repeat(8);
 function expand(kit, text) {
   return String(text || '').replace(/\{\{secret\}\}/g, SECRET).replace(/\{\{sig:([a-z-]+):([a-z]+)\}\}/g, (all, role, cls) => K.sig(role, cls, K.hashOf(kit, cls)));
 }
+const { png } = require(path.join(__dirname, '..', 'test', 'fixtures', 'images.js')); // a real, decodable PNG (what flow-screens.js reads)
 const agentOf = (s) => (s.agent ? { agent_id: s.agent, agent_type: s.agent.replace(/-\d+$/, '') } : {});
 /** Runs one step; returns { r: { code, out, err }, what, checkByDefault }. */
 function act(kit, s, kitRoot) {
@@ -19,12 +20,17 @@ function act(kit, s, kitRoot) {
   if (s.say !== undefined) return { r: K.say(kit, s.say), what: 'say "' + s.say + '"' };
   if (s.write) return { r: K.write(kit, s.write, expand(kit, s.content), s.agent), what: 'write ' + s.write + (s.agent ? ' as ' + s.agent : ''), dflt: true };
   if (s.bash) return { r: K.bash(kit, s.bash, agentOf(s)), what: 'bash ' + s.bash + (s.agent ? ' as ' + s.agent : ''), dflt: true };
+  if (s.spawn) return { r: K.pre(kit, 'Agent', Object.assign({ description: 'a task', prompt: 'do it' }, s.spawn)), what: 'spawn ' + (s.spawn.subagent_type || 'agent') + (s.spawn.model ? ' on ' + s.spawn.model : ''), dflt: true };
   if (s.stop) return { r: K.stop(kit), what: 'stop' };
   if (s.planReady) { const o = s.planReady === true ? {} : s.planReady; const r = K.planReady(kit, o.tasks, o); return { r: r || { code: 0, out: '', err: '' }, what: 'plan ready' + (o.critic === false ? ' (no critic)' : ''), dflt: true }; }
   if (s.explainPage) return { r: K.explainPage(kit, kitRoot), what: 'explain page', dflt: true };
   if (s.file) { // a change no hook sees: the user's editor, or a command that hides what it writes
     const f = kit.proj + '/' + s.file; fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, expand(kit, s.content));
     return { r: { code: 0, out: '', err: '' }, what: 'file ' + s.file };
+  }
+  if (s.image) { // a screenshot file as a browser tool writes it: a decodable PNG of the given size
+    const f = kit.proj + '/' + s.image; fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, png(s.size[0], s.size[1]));
+    return { r: { code: 0, out: '', err: '' }, what: 'image ' + s.image };
   }
   if (s.config) { // the user's own edit of the project's agentio.config.json
     const f = kit.proj + '/agentio.config.json'; let c = {}; try { c = JSON.parse(fs.readFileSync(f, 'utf8')); } catch (e) { c = {}; }
