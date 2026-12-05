@@ -16,8 +16,8 @@ const tooDeep = (p) => p.split('/').length > MAX_DEPTH;
 
 const UNREADABLE = /[$`]|%[A-Za-z_][A-Za-z0-9_]*%|^~/;
 const GLOB = /[*?[]/;
-// A backslash the two readings of parse() differ on: before a plain character that is not a letter (\_ \. \- \1).
-const WIN_BACKSLASH = /\\[^\sa-zA-Z'"$`\\;&|<>(){}*?[\]!#]/;
+// A backslash the two readings of parse() differ on: before a plain character (\a \_ \. \- \1).
+const WIN_BACKSLASH = /\\[^\s'"$`\\;&|<>(){}*?[\]!#]/;
 const SHELL_WORD = /^(do|then|else|elif|if|while|until|!|\{|\}|done|fi)$/;
 /** Flags that move a command into another folder, per command. "--x=dir" or "--x dir". Each one is read like a cd for that command only. */
 const DIR_FLAGS = {
