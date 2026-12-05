@@ -122,3 +122,39 @@ test('flow-first: a single new file is named as a new file, with the one-line wa
   assert.doesNotMatch(r.err, /across files/); assert.match(r.err, /new file \(src\/new\.js\).*\/flow.*flow off/s);
   allowed(edit(d, 'src/a.js')); assert.match(edit(d, 'src/b.js').err, /change across files/);
 });
+
+// ---- review round 2 (0019) ----
+test('agent-model: read-only means every tool is a known reader (any list form, any case); *, mcp__ and unknown tools write', () => {
+  const d = project(); H.atPlan(d);
+  setState(d, { phase: 'build', approvals: { plan: true, explain: false }, tasks: [Object.assign({ redSeen: true, locked: true, kind: 'bug' }, TASKS[0])], current: 'T1' });
+  const agent = (name, tools) => { fs.mkdirSync(d + '/.claude/agents', { recursive: true }); fs.writeFileSync(d + '/.claude/agents/' + name + '.md', '---\nname: ' + name + '\ndescription: x\n' + tools + '\nwrites: [code]\n---\n# ' + name + '\n'); };
+  const go = (name) => spawn(d, { subagent_type: name, model: 'haiku', prompt: 'Do T1' });
+  agent('r1', 'tools: ["read", \'Grep\', glob]'); allowed(go('r1'));
+  agent('r2', 'tools:\n  - Read\n  - WebFetch\n  - WebSearch'); allowed(go('r2'));
+  agent('w1', 'tools: [Read, "edit"]'); blocked(go('w1'), 'agent-model');
+  agent('w2', 'tools:\n  - Read\n  - Write'); blocked(go('w2'), 'agent-model');
+  agent('w3', 'tools: "*"'); blocked(go('w3'), 'agent-model');
+  agent('w4', 'tools: Read, mcp__github__create_file'); blocked(go('w4'), 'agent-model');
+  agent('w5', 'tools: Read, SomeNewTool'); blocked(go('w5'), 'agent-model');
+  agent('w6', 'applies: code only'); blocked(go('w6'), 'agent-model'); // no tools line: every tool
+});
+test('agent-model: a spawn with no type is general-purpose; Explore or Plan defined by the project is judged by its tools', () => {
+  const d = project(); H.atPlan(d);
+  setState(d, { phase: 'build', approvals: { plan: true, explain: false }, tasks: [Object.assign({ redSeen: true, locked: true, kind: 'bug' }, TASKS[0])], current: 'T1' });
+  blocked(pre(d, 'Agent', { prompt: 'Implement T1', model: 'haiku' }), 'agent-model', /T1.*opus/);
+  blocked(pre(d, 'Agent', { subagent_type: '', prompt: 'Implement T1', model: 'haiku' }), 'agent-model');
+  fs.mkdirSync(d + '/.claude/agents', { recursive: true });
+  fs.writeFileSync(d + '/.claude/agents/Explore.md', '---\nname: Explore\ndescription: x\ntools: Read, Edit, Write\nwrites: [code]\n---\n# x\n');
+  blocked(spawn(d, { subagent_type: 'Explore', model: 'haiku', prompt: 'Do T1' }), 'agent-model');
+  allowed(spawn(d, { subagent_type: 'Plan', model: 'haiku', prompt: 'Do T1' })); // the built-in one
+});
+test('flow-first: "flow off" in a home also covers a project created after it', () => {
+  const home = H.tmp('ffhome2-'); H.config(home, { home: true }); H.gitInit(home);
+  const r = H.launch('UserPromptSubmit', home, { prompt: 'flow off', transcript_path: H.transcript(H.IDLE, 's1') }, { root: home }); allowed(r);
+  const nw = home + '/projects/later'; fs.mkdirSync(nw + '/src', { recursive: true });
+  fs.writeFileSync(nw + '/package.json', JSON.stringify({ name: 'later', scripts: { test: 'node -e 0' } })); fs.writeFileSync(nw + '/src/a.js', '1'); H.gitInit(nw);
+  allowed(pre(home, 'Write', { file_path: nw + '/src/new.js', content: 'x' }, { root: home }));
+  allowed(pre(home, 'Write', { file_path: nw + '/src/new2.js', content: 'x' }, { root: home }));
+  const other = H.launch('PreToolUse', home, { tool_name: 'Write', tool_input: { file_path: nw + '/src/new3.js', content: 'x' }, session_id: 's9' }, { root: home });
+  blocked(other, 'flow-first'); // another session: not covered
+});

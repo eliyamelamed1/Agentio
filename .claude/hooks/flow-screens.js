@@ -71,7 +71,7 @@ function why(L, dir, state) {
   const shot = {};
   for (const k of ['desktop', 'phone']) {
     if (typeof rec[k] !== 'string' || !rec[k].trim()) return RECORD + ' has no "' + k + '" screenshot. ' + how;
-    const abs = path.resolve(dir, rec[k]); const inside = L.rel(dir, L.real(abs));
+    const abs = path.resolve(dir, rec[k]); const inside = L.rel(L.real(dir), L.real(abs)); // both real: a project reached through a link
     if (inside === null || inside === '' || inside.startsWith('..')) return 'the ' + k + ' screenshot ' + rec[k] + ' is outside the project: keep it under .flow/screens/. ' + how;
     if (!fs.existsSync(abs)) return 'the ' + k + ' screenshot ' + rec[k] + ' does not exist. ' + how;
     const s = size(abs); if (!s) return 'the ' + k + ' screenshot ' + rec[k] + ' is not a decodable PNG or JPEG image. ' + how;

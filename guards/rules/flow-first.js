@@ -4,7 +4,7 @@
 // flow-state.js start) or the user says "flow off" (the whole message: this session edits without a flow, with a receipt). A flow the
 // user paused counts as that answer. Not counted: .flow/ and .claude/, gitignored files, anything outside the project. The count is kept
 // out of the repo per project and session, and grows only when no rule blocked the call (commit). In a home, "flow off" is recorded for
-// the home and every project under it. A project in a subfolder of a git repo (a monorepo) counts: git itself says whether it is one.
+// the home and every project under it, and the home's record also covers a project made after it. A project in a subfolder of a git repo (a monorepo) counts: git itself says whether it is one.
 const fs = require('fs'); const path = require('path'); const cp = require('child_process'); const crypto = require('crypto');
 const { EDITS } = require('../common'); const R = require('../receipts');
 const ANSWER = 1; // the answer to the user's own "flow off"
@@ -42,6 +42,7 @@ module.exports = {
     if (!ctx.L.readConfig(proj).test) return null; // no test command: not a code repo
     const f = recordFile(ctx, proj); const rec = ctx.L.readJson(f, null) || {}; const sid = input.session_id || null;
     if (rec.off && rec.off === sid) return null;
+    if (ctx.home && !ctx.H.same(proj, ctx.home) && (ctx.L.readJson(recordFile(ctx, ctx.home), null) || {}).off === sid) return null; // "flow off" at the home: every project, made before or after
     const files = rec.session === sid && Array.isArray(rec.files) ? rec.files : [];
     if (files.includes(rel)) return null;
     if (gitSays(proj, rel) !== 'tracked') return null; // ignored, or not in a git work tree

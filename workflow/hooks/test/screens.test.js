@@ -70,3 +70,12 @@ test('screens: a screenshot path outside the project is refused', () => {
   try { fs.writeFileSync(d + '/.flow/screens.json', JSON.stringify({ desktop: out, phone: '.flow/screens/phone.png' })); assert.match(leave(d).err, /desktop.*outside the project/);
     fs.writeFileSync(d + '/.flow/screens.json', JSON.stringify({ desktop: '../x.png', phone: '.flow/screens/phone.png' })); assert.match(leave(d).err, /desktop.*outside the project/); } finally { fs.rmSync(out, { force: true }); }
 });
+test('screens: a project reached through a symlink (macOS /tmp, a junction) still finds its own screenshots inside', () => {
+  const real = project(); const link = require('path').join(require('os').tmpdir(), 'screens-link-' + process.pid);
+  fs.symlinkSync(real, link, process.platform === 'win32' ? 'junction' : 'dir');
+  try {
+    at(link, 'verify', { tasks: UI_TASKS }); fs.mkdirSync(link + '/src', { recursive: true }); fs.writeFileSync(link + '/src/Login.tsx', 'x\n'); fs.writeFileSync(link + '/green', '');
+    past(link, 'src/Login.tsx', 60); shots(link, png(1440, 900), png(390, 844));
+    const r = leave(link); assert.equal(r.code, 0, r.err); assert.equal(state(link).phase, 'simplify');
+  } finally { fs.rmSync(link, { force: true }); }
+});
