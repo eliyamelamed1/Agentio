@@ -36,9 +36,10 @@ const PATH_KEYS = ['file_path', 'path', 'notebook_path', 'cwd', 'directory'];
 // Words that move where the rest of a command runs, or hide a path in a flag: the command cannot be read.
 const MOVES = /^(cd|pushd|popd|chdir|set-location|push-location|pop-location|sl)$/i;
 // Text run as code: piped into a shell, xargs, eval, source / ., base64 decoding, an interpreter given code inline (-e, -c, -i, -p, -r, --eval),
-// awk calling system(). Its paths are not in the command line.
+// (a flag cluster too: perl -pe, ruby -ne, bash -xc), awk calling system(), a here-string or heredoc. Its paths are not in the command line.
 const AS_CODE = [/\|\s*(sudo\s+)?(sh|bash|zsh|dash|ksh|fish|pwsh|powershell)\b/i, /(^|[\s;|&(])(xargs|eval|source|exec)\b/, /(^|[;|&(]\s*)\.\s+\S/, /\bbase64\b[^|;&]*\s(-d|-D|--decode)\b/,
-  /\b(perl|ruby|python[\d.]*|node|nodejs|deno|bun|php|pwsh|powershell|bash|sh|zsh|dash|ksh|osascript|lua|tclsh)(\.exe)?\s+(-\S*\s+)*(-[ecipr]\b|--eval\b|-command\b)/i, /\b[gm]?awk\b[^|;&]*\bsystem\s*\(/];
+  /\b(perl|ruby|python[\d.]*|node|nodejs|deno|bun|php|pwsh|powershell|bash|sh|zsh|dash|ksh|osascript|lua|tclsh)(\.exe)?\s+(-\S*\s+)*(-[A-Za-z]*[ecipr][A-Za-z]*\b|--eval\b|-command\b)/i, /\b[gm]?awk\b[^|;&]*\bsystem\s*\(/,
+  /<</]; // a here-string or heredoc: its text goes to whatever reads it (bash <<< …, sh <<EOF, python3 <<EOF)
 const unreadable = (cmd) => AS_CODE.some((re) => re.test(cmd)) || /[$`~*?]/.test(cmd) || cmd.replace(/["']/g, ' ').split(/[\s;|&<>()]+/).some((w) => MOVES.test(w) || /^-C/.test(w) || (/^-/.test(w) && /[=\/\\]/.test(w)));
 /** The words of a shell command that may be paths: every non-flag word (a bare `projects` counts), split on spaces and operators. */
 const words = (cmd) => String(cmd || '').replace(/["']/g, ' ').split(/[\s;|&<>()]+/).filter((w) => w && !w.startsWith('-'));

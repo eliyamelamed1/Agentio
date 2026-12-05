@@ -32,10 +32,11 @@ function readManifest(home) {
   return { projects, skills: all('skills'), agents: all('agents'), hashes };
 }
 const isLink = (p) => { try { return fs.lstatSync(p).isSymbolicLink(); } catch (e) { return false; } };
-/** The first symlink on the way from <home>/.claude to <home>/.claude/<rel> (rel: "skills/a-x/ref/notes.md"), as ".claude/…", or null.
- *  Nothing is ever written or deleted through a link: it could lead anywhere (a victim folder, ~/.bashrc). */
+/** The first symlink from <home>/.claude/<kind> down to <home>/.claude/<rel> (rel: "skills/a-x/ref/notes.md"), as ".claude/…", or null.
+ *  Nothing is written or deleted through a link inside .claude/{skills,agents}: it could lead anywhere (a victim folder, ~/.bashrc).
+ *  .claude itself may be a link (a dotfiles setup): by design the manifest, the settings and the copies are written through it. */
 function linkIn(home, rel) {
-  let cur = path.resolve(home, '.claude'); if (isLink(cur)) return '.claude';
+  let cur = path.resolve(home, '.claude');
   for (const s of fwd(rel).split('/')) { cur = path.join(cur, s); if (isLink(cur)) return '.claude/' + fwd(path.relative(path.resolve(home, '.claude'), cur)); }
   return null;
 }

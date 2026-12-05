@@ -245,7 +245,7 @@ function check(home, settings) {
       const dst = path.join(c, rel); if (linkSkip(home, rel)) continue;
       if (!fs.existsSync(dst)) say('missing  .claude/' + rel); else if (!fs.readFileSync(dst).equals(pl.files[rel])) say('differs  .claude/' + rel + ' (the project changed it, or the copy was edited)');
     }
-    for (const n of x.skills) { const at = spot(home, 'skills', n); for (const f of at ? files(at, '', []) : []) if (!pl.files['skills/' + n + '/' + f]) say('extra    .claude/skills/' + n + '/' + f); }
+    for (const n of x.skills) { const at = spot(home, 'skills', n); const lk = []; for (const f of at ? files(at, '', [], lk) : []) if (!pl.files['skills/' + n + '/' + f]) say('extra    .claude/skills/' + n + '/' + f); lk.forEach((l) => linked.add('.claude/skills/' + n + '/' + l)); }
   }
   for (const kind of ['skills', 'agents']) for (const n of mf[kind]) {
     const at = spot(home, kind, n); if (!at) linkSkip(home, kind + '/' + (kind === 'skills' ? n : n + '.md'));
