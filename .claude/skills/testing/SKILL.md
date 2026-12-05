@@ -10,7 +10,8 @@ Values written as `{{config.…}}` in this guide come from the current project's
 
 This project: tests live in `{{config.paths.tests}}`. Run everything with `{{config.commands.test}}`,
 one file with `{{config.commands.testFile}}`, then typecheck (`{{config.commands.typecheck}}`) and lint
-(`{{config.commands.lint}}`).
+(`{{config.commands.lint}}`). While building, only the tests the change touches (`commands.testChanged` when set, else the
+task's test files); before done, the whole suite.
 
 Every logic change gets a test, written first. The cycle:
 1. **Pre-check** — run the full suite; if anything is already red, stop and report before adding

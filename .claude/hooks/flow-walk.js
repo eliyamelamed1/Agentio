@@ -99,7 +99,7 @@ function installerRun(ws, cwd, R) {
   const args = ws.slice(k + 1); const has = (re) => args.some((a) => re.test(a));
   if (has(/^--(remove|cloud)$/)) return true;
   if (has(/^--home$/)) return !has(/^--check$/) || has(/^--(print|chat)$/);
-  if (!isKit || has(/^--(check|print|help|chat)$/)) return false;
+  if (!isKit || has(/^--(check|print|help|chat|doctor)$/)) return false;
   return args.length > 0; // no arguments prints the usage
 }
 /** npx / bunx / npm exec / pnpm dlx / yarn dlx run a tool the guard does not know. Its path arguments (outside the project, checked

@@ -4,6 +4,7 @@
 const fs = require('fs'); const os = require('os'); const path = require('path'); const cp = require('child_process');
 const ROOT = path.resolve(__dirname, '..', '..');
 const HOME = fs.mkdtempSync(path.join(os.tmpdir(), 'guardshome-')).replace(/\\/g, '/'); process.env.HOME = HOME; process.env.USERPROFILE = HOME;
+process.env.AGENTIO_TEST = '1'; // a launcher run by a test is never a real Claude Code firing (guards/firings.js seen)
 const L = require(path.join(ROOT, 'workflow', 'hooks', 'flow-lib.js'));
 // AGENTIO_TEST_LAUNCH / AGENTIO_TEST_HOOKS: drive an installed kit instead of the sources (test/installed/kit.test.js).
 const LAUNCH = process.env.AGENTIO_TEST_LAUNCH ? path.resolve(process.env.AGENTIO_TEST_LAUNCH) : path.join(ROOT, 'guards', 'launch.js');

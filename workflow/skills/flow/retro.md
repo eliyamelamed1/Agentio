@@ -9,5 +9,7 @@ Runs before the explain page, without the user. Its job: the same correction sho
    In the kit's own repo (it has `evals/gate.js`) a rule is measured, not argued: `STATE next` runs the gate (`node evals/gate.js --since HEAD` against the skill text as it was when retro began). A rule that makes any eval case worse, or pushes the cost over budget, is rolled back and kept in `.flow/rejected-rule.md`; say so in RETRO.md and do not add it again. A rule that keeps or improves every case stays.
 5. A lesson about this repo only (a convention, a gotcha): list it in RETRO.md under "For the repo's notes"; project files cannot change in this phase. The explain page shows it so the user can add it.
 
+6. The pace retro (`pace.md`): a fresh agent reads the timeline (`STATE timeline`) and the project's flow stats (`STATE stats`) and writes `.flow/PACE.md`: the biggest time sinks and at most 3 changes. A change it proposes is applied like a lesson above, through the same gate; never one that drops a review, a test or a user stop.
+
 The best lesson of the task becomes the lesson card and quiz on the explain page.
 Method reference: `vendor/mattpocock/retro/SKILL.md`; the method tells you to read `vendor/mattpocock/writing-for-agents/SKILL.md` before editing a steering file, so it ships with the flow.

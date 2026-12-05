@@ -22,7 +22,7 @@ Cloud sessions ignore hooks in a repo's `settings.json`. Use `node install.js --
 
 `node install.js --home [dir]` (default: the kit's own folder) does the repo install in `<dir>`, adds `"home": true` to `<dir>/agentio.config.json`, creates `projects/.gitkeep` and adds `projects/*` and `!projects/.gitkeep` to `<dir>/.gitignore` (lines already there stay). A broken `settings.json` or `agentio.config.json` stops it before anything is written. Open Claude Code in `<dir>`; clone each project to `projects/<name>/`. Add `--cloud` for cloud sessions (the setup script goes to `<dir>/.claude/`). `node install.js --home --check [dir]` exits 1 and lists what is wrong, each line with its fix: a file of `.claude/` that differs from `workflow/` (`LESSONS.md` is skipped: it is edited in place), a hook missing from `.claude/settings.json` (a `--cloud` home has its setup script instead), or no `"home": true`. `--home` repairs all of it, our matcher and timeouts included; a `disableAllHooks` you set is left alone and named, for you to delete by hand. `node install.js --check <repo>` does the same check for a repo install. Both print one line with the always-loaded total (every skill and agent name + description, plus the flow hook's no-flow line) against `contextBudget.alwaysLoadedTotalChars`: over it is a warning, never a failure.
 
-Each project, and the home itself, has its own flow state, `.flow/` and commands (`agentio.config.json` or `.flow/config.json` in that project). The guard checks every file a tool call touches against the flow of the project it belongs to, after following symlinks. While any project has a flow open, the kit stays locked from everywhere in the home: the home's `.claude/` (as a folder too: `rm -rf .claude`, `git restore .`), its `agentio.config.json`, the sources `workflow/`, `guards/`, `install.js`, `scripts/install/` and `run-tests.js`, `~/.claude/flow-state/`, and every run of `install.js` except `--check`, `--print`, `--help` and `--chat`. The skill's text (`.claude/skills/flow/*.md` and `workflow/skills/flow/*.md`) stays editable for the retro.
+Each project, and the home itself, has its own flow state, `.flow/` and commands (`agentio.config.json` or `.flow/config.json` in that project). The guard checks every file a tool call touches against the flow of the project it belongs to, after following symlinks. While any project has a flow open, the kit stays locked from everywhere in the home: the home's `.claude/` (as a folder too: `rm -rf .claude`, `git restore .`), its `agentio.config.json`, the sources `workflow/`, `guards/`, `install.js`, `scripts/install/` and `run-tests.js`, `~/.claude/flow-state/`, and every run of `install.js` except `--check`, `--doctor`, `--print`, `--help` and `--chat`. The skill's text (`.claude/skills/flow/*.md` and `workflow/skills/flow/*.md`) stays editable for the retro.
 
 Choosing the project: the folder the shell is in decides; from the home folder, `flow-state.js use <name>` (or `use home`) picks one and `flow-state.js projects` lists them. `--project <name>` works on any `flow-state.js` command. `home` and `.` always mean the home: a folder `projects/home` is not a project (its files count as the home's; the commands say so). Approving: with one thing waiting, `ok` approves it (or answers it, when it is a question); with several, a bare `ok` approves none and the agent lists them: reply `ok <name>` (`OK A`, `ok, a`, `lgtm a`, `approve a` work too).
 
@@ -30,9 +30,9 @@ Claude app chats have no hooks. `node install.js --chat <out-dir>` builds `flow-
 
 Prefer to edit settings by hand? `node install.js --print` prints the block.
 
-## Check that it works (2 minutes)
+## Check that it works (2 minutes; the full 5-minute check in a real session: docs/VERIFY.md)
 
-1. `node run-tests.js` at the repo root → all tests pass.
+1. `node install.js --doctor` → every line ✓ (or ? with what to do); `node run-tests.js` at the repo root → all tests pass.
 2. Open Claude Code in a small repo. Describe a task that needs planning. The reply should start with a step list.
 3. Before approving the plan, ask it to edit a source file → the edit is blocked with a reason.
 
@@ -46,7 +46,7 @@ Nothing to set up when `package.json` has a `test` script (and `typecheck`, `lin
 { "test": "npm test", "typecheck": "npx --no-install tsc --noEmit", "lint": "npx --no-install eslint .", "testFile": "npx vitest run {files}", "timeoutSec": 240 }
 ```
 
-`testFile` is optional: the command for running only one task's test files when recording red. Add `.flow/` to `.git/info/exclude` if you do not want it in git.
+`testFile` is optional: the command for running only one task's test files when recording red. `testChanged` (in `agentio.config.json` `commands`) is optional too: the tests related to the changed files, run while building (`vitest related`, `jest --findRelatedTests`, a script); verify always runs `test`. Add `.flow/` to `.git/info/exclude` if you do not want it in git.
 
 ## Commands you type
 
@@ -60,6 +60,7 @@ Nothing to set up when `package.json` has a `test` script (and `typecheck`, `lin
 | `/flow unlock` | Unlock the current task's tests for one fix, when the test itself is wrong. |
 | `/flow add <file>` | Let the current task touch one more file (a glob works). |
 | `/flow stop` | Close the flow for good, so a new one can start. |
+| `depth ok` | Accept that review checklist items were removed during this flow (the flow cannot close otherwise). This flow only. |
 | `/flow reset [name]` | Clear a project's flow state (use it when the state file is damaged or a flow is stuck; see Recovery). |
 | `kit ok` | Accept a change to the kit (hooks or settings) made during a flow. Until then nothing is approved or proven. |
 | `seal ok` · `seal ok <name>` | Accept files as they are now after `SEAL BROKEN` (a locked test, a file before plan approval, or the plan changed). Say it only if the change is yours. |

@@ -73,6 +73,13 @@
     },
     {
       "cli": [
+        "pace",
+        "--none",
+        "not under test"
+      ]
+    },
+    {
+      "cli": [
         "next"
       ]
     },

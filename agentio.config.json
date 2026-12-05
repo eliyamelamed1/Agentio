@@ -6,6 +6,7 @@
     "typecheck": null,
     "lint": null,
     "testFile": null,
+    "testChanged": "node run-tests.js --changed",
     "smoke": null
   },
   "paths": {
