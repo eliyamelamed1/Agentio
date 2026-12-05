@@ -25,7 +25,8 @@ test('install, then a toy bug task passes every gate and produces the explain an
   const penv = Object.assign({}, env, { CLAUDE_PROJECT_DIR: dir });
   const hook = (name, input) => { const r = cp.spawnSync(process.execPath, [H + '/' + name], { input: JSON.stringify(Object.assign({ cwd: dir }, input)), encoding: 'utf8', env: penv }); return { code: r.status, out: r.stdout, err: r.stderr }; };
   const cli = (...a) => { const r = cp.spawnSync(process.execPath, [H + '/flow-state.js', ...a], { cwd: dir, encoding: 'utf8', env: penv }); return { code: r.status, out: r.stdout, err: r.stderr }; };
-  const say = (prompt) => hook('flow-turn.js', { hook_event_name: 'UserPromptSubmit', session_id: 'test-session', prompt });
+  const tdir = home + '/.claude/projects/-e2e'; fs.mkdirSync(tdir, { recursive: true }); fs.writeFileSync(tdir + '/test-session.jsonl', JSON.stringify({ type: 'assistant', message: { content: [{ type: 'text', text: 'ok' }] } }) + '\n');
+  const say = (prompt) => hook('flow-turn.js', { hook_event_name: 'UserPromptSubmit', session_id: 'test-session', transcript_path: tdir + '/test-session.jsonl', prompt }); // a real prompt names Claude's own transcript
   const edit = (file) => hook('flow-guard.js', { tool_name: 'Edit', tool_input: { file_path: dir + '/' + file } });
   const stop = () => hook('flow-proof.js', { hook_event_name: 'Stop' });
   const st = () => JSON.parse(fs.readFileSync(dir + '/.flow/state.json', 'utf8'));

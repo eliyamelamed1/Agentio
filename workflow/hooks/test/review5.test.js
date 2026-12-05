@@ -97,7 +97,7 @@ test('finding 3: --home repairs our matcher and timeout and says it cannot fix d
   r = run('--home', dir); assert.equal(r.status, 0); assert.match(r.stdout, /NOT FIXED: \.claude\/settings\.json has "disableAllHooks": true/);
   const after = JSON.parse(fs.readFileSync(file, 'utf8'));
   assert.ok(after.hooks.PreToolUse.some((g) => g.matcher === 'Edit' && g.hooks.some((h) => h.command === 'echo mine')), 'the user\'s handler keeps its matcher');
-  assert.ok(after.hooks.PreToolUse.some((g) => /Bash/.test(g.matcher) && g.hooks.some((h) => /flow-guard/.test(h.command))), 'ours is back under our matcher');
+  assert.ok(after.hooks.PreToolUse.some((g) => /Bash/.test(g.matcher) && g.hooks.some((h) => /guards\/launch\.js" PreToolUse/.test(h.command))), 'ours is back under our matcher');
   r = run('--home', '--check', dir); assert.equal(r.status, 1); assert.match(r.stderr, /switched off.*does not change that/); assert.doesNotMatch(r.stderr, /matcher|timeout/);
   delete after.disableAllHooks; fs.writeFileSync(file, JSON.stringify(after)); assert.equal(run('--home', '--check', dir).status, 0);
 });

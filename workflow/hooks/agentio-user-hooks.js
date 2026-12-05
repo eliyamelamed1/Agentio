@@ -1,21 +1,34 @@
 #!/usr/bin/env node
 'use strict';
-// The one safe way to add or remove our three hooks in a Claude settings.json. Offline, no dependencies.
+// The one safe way to add or remove our hooks in a Claude settings.json: one command per event, the launcher
+// (.claude/guards/launch.js <Event>). Offline, no dependencies.
 // Run on its own it adds the hooks to the USER settings (~/.claude/settings.json), pointing at this copy of the kit
 // by an absolute path worked out now. That is what the cloud setup script does: cloud sessions ignore a repo's own hooks.
 // install.js loads it as a module for the repo settings.
 const fs = require('fs'); const os = require('os'); const path = require('path');
 const fwd = (p) => String(p).replace(/\\/g, '/');
-// Only our own three handlers are ours. Other handlers, even in the same group, are never touched.
-const OURS = /[\\/]\.claude[\\/]hooks[\\/]flow-(turn|guard|proof)\.js/;
+// Only our own handlers are ours: the launcher, and the three hooks of the layout before it (replaced on install, so an upgrade
+// leaves nothing twice). Other handlers, even in the same group, are never touched.
+const OURS = /[\\/]\.claude[\\/](hooks[\\/]flow-(turn|guard|proof)\.js|guards[\\/]launch\.js)/;
 const EVENTS = ['UserPromptSubmit', 'PreToolUse', 'Stop'];
-/** The hooks block. hooksDir is the folder the commands point at: "${CLAUDE_PROJECT_DIR}/.claude/hooks" or an absolute path. */
-function wanted(hooksDir) {
-  const cmd = (f) => 'node "' + hooksDir + '/' + f + '"';
+// Events an older layout wired that are no longer ours: our handler there is taken out on install (SessionStart fed the prompt
+// check's busy/free record, which is gone).
+const OLD_EVENTS = ['SessionStart'];
+// Seconds Claude Code waits for each hook (https://code.claude.com/docs/en/hooks). UserPromptSubmit reads state only. Stop runs the
+// flow's proof (test, typecheck, lint: up to timeoutSec 240 each) and a timed-out Stop hook does not block, so it gets room for all
+// three. PreToolUse runs the pre-push gate, which accepts a recent green record at once and otherwise runs the checks with its own
+// deadline of this minus 30 s (guards/prepush.js): 300 s covers one ordinary suite; a slower one is run by hand and remembered.
+const HOOK_TIMEOUT = { UserPromptSubmit: 15, PreToolUse: 300, Stop: 900 };
+/** The hooks block. dir is the .claude folder the commands point at: "${CLAUDE_PROJECT_DIR}/.claude" or an absolute path (a path
+ *  to its hooks/ folder is read as that .claude folder). PreToolUse has "onFailure": "block" (Claude Code v2.1.295+): a guard that
+ *  times out or crashes blocks the tool call instead of letting it through. */
+function wanted(dir) {
+  const base = String(dir).replace(/[\\/]hooks[\\/]?$/, '');
+  const hook = (ev) => ({ type: 'command', command: 'node "' + base + '/guards/launch.js" ' + ev, timeout: HOOK_TIMEOUT[ev] });
   return {
-    UserPromptSubmit: { hooks: [{ type: 'command', command: cmd('flow-turn.js'), timeout: 15 }] },
-    PreToolUse: { matcher: 'Edit|Write|MultiEdit|NotebookEdit|Bash|PowerShell', hooks: [{ type: 'command', command: cmd('flow-guard.js'), timeout: 15 }] },
-    Stop: { hooks: [{ type: 'command', command: cmd('flow-proof.js'), timeout: 900 }] },
+    UserPromptSubmit: { hooks: [hook('UserPromptSubmit')] },
+    PreToolUse: { matcher: 'Edit|Write|MultiEdit|NotebookEdit|Bash|PowerShell', hooks: [Object.assign(hook('PreToolUse'), { onFailure: 'block' })] },
+    Stop: { hooks: [hook('Stop')] },
   };
 }
 /** { s, raw } (raw is null when the file does not exist) or { error }. Nothing is changed here. */
@@ -26,15 +39,15 @@ function readSettings(file) {
   try { s = JSON.parse(raw.replace(/^﻿/, '')); } catch (e) { return { error: file + ' is not valid JSON (' + e.message + ').' }; }
   if (s === null || typeof s !== 'object' || Array.isArray(s)) return { error: file + ' is not a JSON object.' };
   if (s.hooks !== undefined && (s.hooks === null || typeof s.hooks !== 'object' || Array.isArray(s.hooks))) return { error: '"hooks" in ' + file + ' is not an object.' };
-  for (const ev of EVENTS) if (s.hooks && s.hooks[ev] !== undefined && !Array.isArray(s.hooks[ev])) return { error: '"hooks.' + ev + '" in ' + file + ' is not a list.' };
-  for (const ev of EVENTS) for (const g of (s.hooks && s.hooks[ev]) || []) if (g === null || typeof g !== 'object' || (g.hooks !== undefined && !Array.isArray(g.hooks))) return { error: '"hooks.' + ev + '" in ' + file + ' holds an entry that is not a group with a "hooks" list.' };
+  for (const ev of EVENTS.concat(OLD_EVENTS)) if (s.hooks && s.hooks[ev] !== undefined && !Array.isArray(s.hooks[ev])) return { error: '"hooks.' + ev + '" in ' + file + ' is not a list.' };
+  for (const ev of EVENTS.concat(OLD_EVENTS)) for (const g of (s.hooks && s.hooks[ev]) || []) if (g === null || typeof g !== 'object' || (g.hooks !== undefined && !Array.isArray(g.hooks))) return { error: '"hooks.' + ev + '" in ' + file + ' holds an entry that is not a group with a "hooks" list.' };
   return { s, raw };
 }
 /** Drops every handler whose command matches isOurs; groups, events and "hooks" that end up empty go too. Returns how many handlers went. */
 function strip(s, isOurs) {
   let n = 0;
   if (!s.hooks) return 0;
-  for (const ev of EVENTS) {
+  for (const ev of EVENTS.concat(OLD_EVENTS)) {
     if (!s.hooks[ev]) continue;
     s.hooks[ev] = s.hooks[ev].map((g) => {
       if (!Array.isArray(g.hooks)) return g;
@@ -52,6 +65,7 @@ function strip(s, isOurs) {
  *  the user's other handlers in that group keep their matcher. disableAllHooks is never touched (the user set it). */
 function put(s, want) {
   s.hooks = s.hooks || {};
+  for (const ev of OLD_EVENTS) if (s.hooks[ev]) { const only = { hooks: { [ev]: s.hooks[ev] } }; strip(only, (cmd) => OURS.test(cmd)); if (only.hooks && only.hooks[ev]) s.hooks[ev] = only.hooks[ev]; else delete s.hooks[ev]; }
   for (const ev of EVENTS) {
     const groups = s.hooks[ev] = s.hooks[ev] || [];
     let done = false;
@@ -67,11 +81,12 @@ function put(s, want) {
     if (!done) s.hooks[ev].push(want[ev]);
   }
 }
-/** Writes s to file only when it differs from raw. The very first original is kept once as <file>.before-agentio. Returns true when written. */
-function save(file, s, raw) {
+/** Writes s to file only when it differs from raw. The very first original is kept once as <file>.before-agentio, unless
+ *  noBackup (the kit's own folder: its settings.json is in git already). Returns true when written. */
+function save(file, s, raw, noBackup) {
   const text = JSON.stringify(s, null, 2) + '\n';
   if (text === raw) return false;
-  if (raw !== null && !fs.existsSync(file + '.before-agentio')) fs.writeFileSync(file + '.before-agentio', raw);
+  if (raw !== null && !noBackup && !fs.existsSync(file + '.before-agentio')) fs.writeFileSync(file + '.before-agentio', raw);
   fs.mkdirSync(path.dirname(file), { recursive: true });
   const tmp = file + '.tmp'; fs.writeFileSync(tmp, text); fs.renameSync(tmp, file);
   return true;
@@ -94,16 +109,19 @@ function problems(s, label, want, hooks) {
       out.push('matcher  ' + label + ' hooks.' + ev + ': the group with ' + cmd + ' has "matcher": "' + groups[0].matcher + '", narrower than "' + w.matcher + '"' + fix);
     const t = Math.max(...groups.map((g) => g.hooks.filter((h) => h && h.command === cmd).map((h) => Number(h.timeout) || DEFAULT_TIMEOUT)).flat());
     if (t < w.hooks[0].timeout) out.push('timeout  ' + label + ' hooks.' + ev + ': ' + cmd + ' has "timeout": ' + t + ' (seconds), below the kit\'s ' + w.hooks[0].timeout + fix);
+    // "onFailure": "block" may be there or not (an older Claude Code ignores it): both shapes are accepted.
   }
+  for (const ev of OLD_EVENTS) for (const g of ((s && s.hooks) || {})[ev] || []) for (const h of g.hooks || []) if (h && OURS.test(h.command || '')) out.push('old      ' + label + ' hooks.' + ev + ' still runs ' + h.command + ', which the kit no longer uses. Fix: node install.js --home takes it out');
   return out;
 }
-module.exports = { OURS, EVENTS, wanted, readSettings, strip, put, save, fwd, problems, covers };
+module.exports = { OURS, EVENTS, OLD_EVENTS, HOOK_TIMEOUT, wanted, readSettings, strip, put, save, fwd, problems, covers };
 
 if (require.main === module) {
   const file = path.join(os.homedir(), '.claude', 'settings.json');
   const r = readSettings(file);
   if (r.error) { console.error(r.error + ' Nothing was changed.'); process.exit(1); }
-  put(r.s, wanted(fwd(__dirname)));
+  const kit = fwd(path.dirname(__dirname)); // .claude/ of the repo copy this file sits in
+  put(r.s, wanted(kit));
   const changed = save(file, r.s, r.raw);
-  console.log(changed ? 'Agentio hooks added to ' + fwd(file) + ' (pointing at ' + fwd(__dirname) + ').' : 'Agentio hooks already in ' + fwd(file) + '.');
+  console.log(changed ? 'Agentio hooks added to ' + fwd(file) + ' (pointing at ' + kit + '/guards/launch.js).' : 'Agentio hooks already in ' + fwd(file) + '.');
 }

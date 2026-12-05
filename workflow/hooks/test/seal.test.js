@@ -14,7 +14,8 @@ const TEST = 'src/_tests/login.test.js';
 /** A git project at build, T1's test committed in its own commit, red recorded (so locked and sealed). */
 function lockedRepo() {
   const d = project(); fs.mkdirSync(d + '/src/_tests', { recursive: true }); fs.writeFileSync(d + '/src/login.js', '');
-  fs.writeFileSync(d + '/.gitignore', '.flow/\n'); git(d, 'init -q'); git(d, 'add -A'); git(d, 'commit -qm base');
+  // green: the toy test's switch, ignored so it is no part of any change (T5's scope check)
+  fs.writeFileSync(d + '/.gitignore', '.flow/\ngreen\n'); git(d, 'init -q'); git(d, 'add -A'); git(d, 'commit -qm base');
   fs.writeFileSync(d + '/' + TEST, 'test("login", () => { throw 1; });\n'); git(d, 'add -A'); git(d, 'commit -qm test');
   at(d, 'build'); const r = cli(d, 'red'); assert.equal(r.code, 0, r.err); assert.equal(state(d).tasks[0].locked, true);
   return d;

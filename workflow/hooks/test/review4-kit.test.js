@@ -3,7 +3,7 @@
 // is caught on the next user prompt and the next stop: approval and proof are void until the user types "kit ok".
 const test = require('node:test'); const assert = require('node:assert');
 const path = require('path'); const os = require('os'); const cp = require('child_process');
-const { fs, L, state, page, critic, TASKS } = require('./helper');
+const { fs, L, state, page, critic, TASKS, TRANSCRIPT } = require('./helper');
 const SRC = path.resolve(__dirname, '..');
 const U = require('../agentio-user-hooks');
 
@@ -15,9 +15,10 @@ function kitRepo() {
   for (const f of ['build-page.js', 'page-template.html']) fs.copyFileSync(SRC + '/../skills/flow/' + f, d + '/.claude/skills/flow/' + f);
   // install.js also puts the independence guard beside the hooks, the model table in .claude/team/ and the roles in .claude/agents/.
   const KIT = path.resolve(SRC, '..', '..'); fs.copyFileSync(KIT + '/guards/independence.js', d + '/.claude/hooks/independence.js');
+  fs.cpSync(KIT + '/guards', d + '/.claude/guards', { recursive: true, filter: (f) => !/independence\.js$|README\.md$/.test(f) }); // the launcher, its rules, the receipts
   fs.mkdirSync(d + '/.claude/team'); for (const f of ['lib.js', 'models.json']) fs.copyFileSync(KIT + '/team/' + f, d + '/.claude/team/' + f);
   fs.cpSync(KIT + '/team/roles', d + '/.claude/agents', { recursive: true });
-  const s = {}; U.put(s, U.wanted('${CLAUDE_PROJECT_DIR}/.claude/hooks')); fs.writeFileSync(d + '/.claude/settings.json', JSON.stringify(s, null, 2));
+  const s = {}; U.put(s, U.wanted('${CLAUDE_PROJECT_DIR}/.claude')); fs.writeFileSync(d + '/.claude/settings.json', JSON.stringify(s, null, 2));
   fs.writeFileSync(d + '/check.js', "process.exit(require('fs').existsSync('green') ? 0 : 1)");
   fs.writeFileSync(d + '/package.json', JSON.stringify({ name: 'k', scripts: { test: 'node check.js' } }));
   return d;
@@ -27,7 +28,7 @@ function run(d, file, input, args) {
   const r = cp.spawnSync(process.execPath, [d + '/.claude/hooks/' + file].concat(args || []), { cwd: d, input: JSON.stringify(Object.assign({ cwd: d }, input || {})), encoding: 'utf8', env });
   return { code: r.status, out: r.stdout, err: r.stderr };
 }
-const say = (d, prompt) => run(d, 'flow-turn.js', { hook_event_name: 'UserPromptSubmit', session_id: 'test-session', prompt });
+const say = (d, prompt) => run(d, 'flow-turn.js', { hook_event_name: 'UserPromptSubmit', session_id: 'test-session', transcript_path: TRANSCRIPT, prompt });
 const stop = (d) => run(d, 'flow-proof.js', { hook_event_name: 'Stop' });
 const cli = (d, ...a) => run(d, 'flow-state.js', {}, a);
 /** A feature flow at plan, with a page that matches the plan. */

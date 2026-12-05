@@ -165,7 +165,12 @@ function treeHash(dir) {
   const ignored = cp.spawnSync('git check-ignore -q .', { cwd: dir, shell: true }).status === 0;
   if (diff2.status === 0 && others.status === 0 && !ignored) {
     h.update(diff2.stdout);
-    for (const f of others.stdout.split(/\r?\n/).filter(Boolean)) { try { const st = fs.statSync(dir + '/' + f); h.update(f + ':' + st.size + ':' + st.mtimeMs + '\n'); } catch (e) { /* gone */ } }
+    // A nested repo shows as "x/" and a submodule as one gitlink entry: git sees neither's files, so they are walked.
+    const subs = String(cp.spawnSync('git ls-files -s -- .', { cwd: dir, shell: true, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 }).stdout || '').split(/\r?\n/).filter((l) => /^160000 /.test(l)).map((l) => l.split('\t')[1] + '/');
+    for (const f of others.stdout.split(/\r?\n/).filter(Boolean).concat(subs)) {
+      const files = f.endsWith('/') ? walkFiles(dir + '/' + f.slice(0, -1), '', []).map((x) => f + x) : [f];
+      for (const g of files) { try { const st = fs.statSync(dir + '/' + g); h.update(g + ':' + st.size + ':' + st.mtimeMs + '\n'); } catch (e) { /* gone */ } }
+    }
     return h.digest('hex');
   }
   for (const f of walkFiles(dir, '', []).sort()) { try { const st = fs.statSync(dir + '/' + f); h.update(f + ':' + st.size + ':' + st.mtimeMs + '\n'); } catch (e) { /* gone */ } }
@@ -200,8 +205,19 @@ function planHash(dir) {
 function damaged(dir, name, inHome) {
   return "the flow state of " + name + " is damaged (" + statePath(dir) + "), so the hooks block changes there. Only the user can clear it: tell them to type /flow reset" + (inHome ? " " + name : "") + " (or fix or delete that file). You cannot clear it yourself.";
 }
-/** A guard module: beside the hooks once installed (.claude/hooks/<name>.js), under guards/ in the kit's sources. */
-function guard(name) { const p = path.join(__dirname, name + '.js'); return require(fs.existsSync(p) ? p : path.join(__dirname, '..', '..', 'guards', name + '.js')); }
+/** The words that approve when they are the whole message (any case, a final "." or "!"); workflow/INSTALL.md lists the same, a
+ *  test keeps the two equal. APPROVAL_NAMED: the words that may come before a project name in a home ("ok a"). */
+const APPROVAL_WORDS = ['ok', 'okay', 'yes', 'yep', 'lgtm', 'approve', 'approved', 'i approve', 'ok i approve', 'ok, i approve', 'ok approved', 'אוקיי', 'אוקי', 'כן', 'מאשר', 'מאושר', 'כן מאשר'];
+const APPROVAL_NAMED = ['ok', 'okay', 'yes', 'lgtm', 'approve', 'אוקיי', 'מאשר'];
+const wordsRe = (words) => words.map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, (c) => '\\' + c).replace(/ /g, '\\s+')).join('|');
+/** The one line every hook gives about a damaged state: the prompt's alarm, and the Stop's message to the user. */
+const damagedLine = (dir, name, inHome) => '[flow] The ' + damaged(dir, name, inHome).replace(/^the /, '') + ' Tell the user in one line.';
+/** A guard module: beside the hooks (.claude/hooks/independence.js) or in .claude/guards/ once installed, under guards/ in the
+ *  kit's sources. */
+function guard(name) {
+  const at = [path.join(__dirname, name + '.js'), path.join(__dirname, '..', 'guards', name + '.js'), path.join(__dirname, '..', '..', 'guards', name + '.js')];
+  return require(at.find((p) => fs.existsSync(p)) || at[2]);
+}
 function readStdin() { try { return JSON.parse(fs.readFileSync(0, 'utf8') || '{}'); } catch (e) { return {}; } }
 
-module.exports = { guard, damaged, real, stateHome, mirrorPath, planHash, isType, walkFiles, TYPES, LABEL, PROOF_PHASES, MAX_ROUNDS, norm, lower, clean, projectDir, flowDir, statePath, readJson, readState, writeState, isOn, rel, globToRe, matchAny, isTestFile, taskOf, currentTask, readConfig, detectConfig, run, tail, runChecks, treeHash, writeVerify, stepList, waiting, readStdin, home: () => norm(os.homedir()) };
+module.exports = { APPROVAL_WORDS, APPROVAL_NAMED, wordsRe, guard, damaged, damagedLine, real, stateHome, mirrorPath, planHash, isType, walkFiles, TYPES, LABEL, PROOF_PHASES, MAX_ROUNDS, norm, lower, clean, projectDir, flowDir, statePath, readJson, readState, writeState, isOn, rel, globToRe, matchAny, isTestFile, taskOf, currentTask, readConfig, detectConfig, run, tail, runChecks, treeHash, writeVerify, stepList, waiting, readStdin, home: () => norm(os.homedir()) };

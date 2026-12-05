@@ -15,14 +15,21 @@ flowchart LR
 
 | Folder | What | Status |
 |---|---|---|
-| [`workflow/`](workflow/) | The one engine, `/flow`: the skill, 3 hooks + a state script, the page builders, a version for Claude app chats | Ready |
+| [`workflow/`](workflow/) | The one engine, `/flow`: the skill, its hooks + a state script, the page builders, a version for Claude app chats | Ready |
 | [`install.js`](install.js) | Installs the kit into a repo, the cloud, or a chat pack | Ready |
 | [`guides/`](guides/) | The how-to guides, tagged `any task` or `code only`, project values from the config, installed as skills | Ready |
 | [`team/`](team/) | 22 roles (installed as agents in `.claude/agents/`), the one model table, and the rule "who wrote it does not review it" | Ready |
-| [`guards/`](guards/) | `independence.js`: refuses a review written by the author of what it reviews; the other hooks still live in `workflow/hooks/` | Started |
+| [`guards/`](guards/) | One launcher per event runs the engine and the generic rules (secrets, force-push, the pre-push gate ...), caps the text per turn, and checks that an approval is the user's own | Ready |
 | `factory/` `evals/` | The other two parts, each answering one question (see its README) | Empty, filled by later tickets |
 
 Roadmap: a card-based factory workflow with role agents and gates, and reusable skills and roles.
+
+## guards in short
+
+- `settings.json` runs one command per event, `.claude/guards/launch.js`: the flow's rules first, then generic ones (secrets, force-push, `rm -r` on a root, a push to main the user did not ask for, a push while checks are red). One answer per event.
+- Switch a generic rule off per project: `"rules": { "<id>": false }` in `agentio.config.json`. The list: [guards/README.md](guards/README.md).
+- `node guards/context.js` counts the text that loads on every turn against `contextBudget`; the hooks' own text per turn is capped.
+- An approval counts only when it is your whole message, and each one leaves a receipt: the same turn says what was approved, and `flow-state.js status` lists every approval with its time and message, so a forged one is visible.
 
 ## /flow in one minute
 
@@ -44,7 +51,7 @@ Node 18+, Claude Code. Offline, no dependencies.
 ```bash
 git clone https://github.com/eliyamelamed1/Agentio
 cd Agentio
-node install.js /path/to/your/repo          # kit into <repo>/.claude/, 3 hooks into <repo>/.claude/settings.json
+node install.js /path/to/your/repo          # kit into <repo>/.claude/, one launcher per event into <repo>/.claude/settings.json
 node run-tests.js                           # optional: all tests
 ```
 
@@ -57,8 +64,9 @@ Commit `.claude/` and `agentio.config.json` with your code; teammates get the ki
 | Claude cloud sessions (they ignore a repo's hooks) | `node install.js --cloud <repo>`, then put `sh .claude/agentio-cloud-setup.sh` in the environment's setup script |
 | Claude app chats (no hooks there) | `node install.js --chat <out-dir>`: gives `flow-chat.skill` and `PROJECT-RULES.template.md` |
 | Take the hooks out | `node install.js --remove <repo>` |
+| A git pre-push hook that runs your checks | `node install.js --git-hook <repo>` |
 
-Re-running updates the kit in place and keeps your config and `LESSONS.md`. An older install in `~/.claude` is switched off (only its 3 hooks are removed from `~/.claude/settings.json`) so nothing fires twice. Details, commands and limits: [`workflow/INSTALL.md`](workflow/INSTALL.md).
+Re-running updates the kit in place and keeps your config and `LESSONS.md`; an older install's hook commands are replaced by the launcher. An older install in `~/.claude` is switched off (only its hooks are removed from `~/.claude/settings.json`) so nothing fires twice. Details, commands and limits: [`workflow/INSTALL.md`](workflow/INSTALL.md).
 
 ## Home repo
 
@@ -86,16 +94,16 @@ To set up another folder as a home: `node install.js --home <dir>` (it also adds
 
 | How | What |
 |---|---|
-| **Blocked before it happens** (the guard reads the tool call) | Edits by the file tools to locked tests, files outside the task, the frozen plan and the kit; shell commands whose target it can read (`>`, `rm`, `mv`, `cp`, `tee`, `sed -i` ...); commands it cannot read; running the installer; running a hook by hand when the hook's path is in the command (always, flow open or not; a script file that calls a hook is not caught, see the limits in `workflow/INSTALL.md`). |
-| **Caught after it happens** (a seal: a fingerprint kept outside the repo) | The locked tests (sealed at red), every project file before the plan is approved (questions, plan, reproduce), and the approved plan. Whatever command changed one, every prompt then shows `SEAL BROKEN in <project>: <files>`, and nothing moves on, is approved or proven until the file is restored (it heals by itself) or you type `seal ok` (`seal ok <project>` in a home; a bare `seal ok` with several broken projects clears none). A seal record that is missing or damaged counts as broken. |
+| **Blocked before it happens** (the guard reads the tool call) | Edits by the file tools to locked tests, files outside the task, the frozen plan and the kit; shell commands whose target it can read (`>`, `rm`, `mv`, `cp`, `tee`, `sed -i` ...); commands it cannot read; running the installer; running a hook or the launcher by hand, or a script file whose text mentions them (always, flow open or not; see the limits in `workflow/INSTALL.md`); any write to Claude's own transcripts or the hooks' own records (`~/.claude/flow-state/`); an agent write that switches a rule off. |
+| **Caught after it happens** (a seal: a fingerprint kept outside the repo) | The locked tests (sealed at red), every project file before the plan is approved (questions, plan, reproduce), and the approved plan; from build on, in a git project, a file outside the task (`CHANGED OUTSIDE THE TASK`, accepted only by your `scope ok`). Whatever command changed one, every prompt then shows `SEAL BROKEN in <project>: <files>`, and nothing moves on, is approved or proven until the file is restored (it heals by itself) or you type `seal ok` (`seal ok <project>` in a home; a bare `seal ok` with several broken projects clears none). A seal record that is missing or damaged counts as broken. |
 
 So in the build phase everyday git (`pull`, `checkout main`, `revert`, `stash`, `reset --hard`) is allowed in a project: if it changes a locked test, the seal says so.
 
-- The live hooks and page builder: `.claude/hooks/flow-*.js`, `agentio-user-hooks.js`, `independence.js`, `.claude/team/lib.js` and `models.json`, `.claude/skills/flow/build-page.js`, `plan-page.js`, `page-template.html` and `plan-template.html`.
+- The live hooks and page builder: `.claude/hooks/flow-*.js`, `agentio-user-hooks.js`, `independence.js`, `.claude/guards/**/*.js`, `.claude/team/lib.js` and `models.json`, `.claude/skills/flow/build-page.js`, `plan-page.js`, `page-template.html` and `plan-template.html`.
 - Claude settings: `.claude/settings.json`, `.claude/settings.local.json`, `~/.claude/settings.json`.
 - Flow state: `~/.claude/flow-state/`; in each project `.flow/state.json`, `VERIFY.md`, `config.json`, the pages, and `plan.json`/`tasks.json` once approved.
 - `agentio.config.json` and `.claude/agentio-cloud-setup.sh`.
-- In a home: the sources `workflow/`, `install.js`, `run-tests.js`, `guards/independence.js`, `team/lib.js`, `team/models.json`; running the installer (only `--home --check`, `--print`, `--help` and `--chat <dir>` pass); and git in the home that moves tracked files (pull, merge, checkout of a branch, reset, restore, stash, clean).
+- In a home: the sources `workflow/`, `install.js`, `scripts/install/`, `run-tests.js`, `guards/*.js` (the README stays editable), `team/lib.js`, `team/models.json`; running the installer (only `--home --check`, `--print`, `--help` and `--chat <dir>` pass); and git in the home that moves tracked files (pull, merge, checkout of a branch, reset, restore, stash, clean).
 - Not protected: the skill's `.md` text (the retro edits it) and the role files (`team/roles/`, `.claude/agents/`). Build output, `node_modules`, `.env` and what `.gitignore` ignores are free.
 
 A fingerprint of the hooks and settings is taken when a flow opens. If it changes during the flow, every prompt shows `KIT CHANGED DURING A FLOW` and nothing can be approved or proven until you type `kit ok`.

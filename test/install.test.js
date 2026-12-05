@@ -12,7 +12,7 @@ function world() {
 }
 const read = (f) => fs.readFileSync(f, 'utf8');
 const json = (f) => JSON.parse(read(f));
-const OURS = /[\\/]hooks[\\/]flow-(turn|guard|proof)\.js/;
+const OURS = /[\\/]hooks[\\/]flow-(turn|guard|proof)\.js|[\\/]guards[\\/]launch\.js/;
 const handlers = (s, ev) => ((s.hooks || {})[ev] || []).flatMap((g) => g.hooks || []);
 const ourCount = (s) => ['UserPromptSubmit', 'PreToolUse', 'Stop'].reduce((n, ev) => n + handlers(s, ev).filter((h) => OURS.test(h.command)).length, 0);
 const MINE = { hooks: { Stop: [{ hooks: [{ type: 'command', command: 'echo mine' }] }], PreToolUse: [{ matcher: 'Bash', hooks: [{ type: 'command', command: 'node workflow-guard.js' }, { type: 'command', command: 'node mine.js' }] }] }, model: 'x' };
@@ -26,9 +26,9 @@ test('Install twice: the repo keeps its own hooks, ours are added once, a second
   assert.deepEqual(s.hooks.PreToolUse[0], MINE.hooks.PreToolUse[0]); // the shared group is untouched
   assert.equal(s.hooks.PreToolUse.length, 2);
   const pre = s.hooks.PreToolUse.find((g) => (g.hooks || []).some((h) => OURS.test(h.command)));
-  assert.equal(pre.matcher, 'Edit|Write|MultiEdit|NotebookEdit|Bash|PowerShell'); assert.equal(pre.hooks[0].timeout, 15);
+  assert.equal(pre.matcher, 'Edit|Write|MultiEdit|NotebookEdit|Bash|PowerShell'); assert.equal(pre.hooks[0].timeout, 300); assert.equal(pre.hooks[0].onFailure, 'block');
   assert.equal(handlers(s, 'Stop').find((h) => OURS.test(h.command)).timeout, 900);
-  assert.equal(handlers(s, 'UserPromptSubmit')[0].command, 'node "${CLAUDE_PROJECT_DIR}/.claude/hooks/flow-turn.js"');
+  assert.equal(handlers(s, 'UserPromptSubmit')[0].command, 'node "${CLAUDE_PROJECT_DIR}/.claude/guards/launch.js" UserPromptSubmit');
   assert.ok(fs.existsSync(w.repo + '/.claude/settings.json.before-agentio'));
   assert.deepEqual(json(w.repo + '/.claude/settings.json.before-agentio'), MINE);
   const bytes = read(w.repo + '/.claude/settings.json'); const backup = read(w.repo + '/.claude/settings.json.before-agentio');
@@ -93,7 +93,7 @@ test('--cloud: no hooks in the repo settings, a setup script, and the user hooks
   const go = () => cp.spawnSync(process.execPath, [hooksJs], { encoding: 'utf8', env: w.env, cwd: tmp('elsewhere-') });
   assert.equal(go().status, 0);
   const s = json(w.home + '/.claude/settings.json'); assert.equal(ourCount(s), 3);
-  const cmd = handlers(s, 'UserPromptSubmit')[0].command; assert.ok(cmd.includes(w.repo + '/.claude/hooks/flow-turn.js'), cmd); assert.ok(!cmd.includes('CLAUDE_PROJECT_DIR'));
+  const cmd = handlers(s, 'UserPromptSubmit')[0].command; assert.ok(cmd.includes(w.repo + '/.claude/guards/launch.js'), cmd); assert.ok(!cmd.includes('CLAUDE_PROJECT_DIR'));
   const bytes = read(w.home + '/.claude/settings.json'); assert.equal(go().status, 0); assert.equal(read(w.home + '/.claude/settings.json'), bytes);
   // the shell script itself runs on Linux/macOS and does the same
   if (process.platform !== 'win32') {
@@ -114,7 +114,7 @@ test('--remove takes out only our handlers; the repo keeps its own exactly', () 
 });
 test('--print shows the hooks block; no args and --help show usage', () => {
   const w = world(); const p = w.run('--print'); assert.equal(p.status, 0);
-  const b = JSON.parse(p.stdout); assert.equal(b.hooks.Stop[0].hooks[0].timeout, 900); assert.match(b.hooks.PreToolUse[0].hooks[0].command, /CLAUDE_PROJECT_DIR.*flow-guard\.js/);
+  const b = JSON.parse(p.stdout); assert.equal(b.hooks.Stop[0].hooks[0].timeout, 900); assert.match(b.hooks.PreToolUse[0].hooks[0].command, /CLAUDE_PROJECT_DIR.*guards\/launch\.js" PreToolUse$/);
   for (const a of [[], ['--help']]) { const r = w.run(...a); assert.equal(r.status, 0); assert.match(r.stdout, /--cloud/); assert.match(r.stdout, /--chat/); assert.match(r.stdout, /--remove/); }
 });
 test('A missing repo path is an error, not a silent install in the current folder', () => {
@@ -174,4 +174,11 @@ test('after a repo install the hooks work from the repo copy', () => {
   assert.equal(edit(w.repo + '/.claude/skills/flow/SKILL.md').status, 0);
   const sh = hook('flow-guard.js', { hook_event_name: 'PreToolUse', tool_name: 'Bash', tool_input: { command: 'echo x > .claude/settings.json' } });
   assert.equal(sh.status, 2, sh.stderr);
+});
+test('The settings backup: a user repo keeps its first original once; the kit\'s own folder (settings.json in git) gets none', () => {
+  const U = require(path.join(__dirname, '..', 'workflow', 'hooks', 'agentio-user-hooks.js'));
+  const d = fs.mkdtempSync(path.join(os.tmpdir(), 'bak-')); const f = d + '/settings.json'; fs.writeFileSync(f, '{}');
+  assert.equal(U.save(f, { a: 1 }, '{}', true), true); assert.equal(fs.existsSync(f + '.before-agentio'), false, 'no backup when asked');
+  assert.equal(U.save(f, { a: 2 }, fs.readFileSync(f, 'utf8')), true); assert.equal(fs.existsSync(f + '.before-agentio'), true, 'a user repo keeps one');
+  assert.match(fs.readFileSync(path.join(__dirname, '..', 'scripts', 'install', 'settings.js'), 'utf8'), /U\.save\(rs\.file, rs\.s, rs\.raw, kitItself\)/);
 });

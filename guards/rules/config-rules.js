@@ -1,0 +1,39 @@
+'use strict';
+// The rule switches in agentio.config.json ("rules": { "<id>": false }) are the user's. Flow or no flow, an agent write that turns a
+// rule off, or takes away a "true" (one switched on), is blocked. Edit, Write and MultiEdit are judged by the file they would leave;
+// a shell command that names that file cannot be judged, so it is blocked too. Other keys stay editable (with no flow open).
+// This block gives the helpful reason; it cannot read every shell spelling. The real protection checks the result: a switch-off
+// counts only once the user says "rules ok" (guards/rules-off.js).
+// locked: this rule cannot be switched off itself (guards/launch.js).
+const path = require('path');
+const C = require('../cmd'); const { engine, EDITS, fileAfter, readOr } = require('../common');
+const NAME = 'agentio.config.json';
+const WHY = 'a rule can be switched off only by the user editing the file';
+const parse = (t) => { try { const c = JSON.parse(String(t || '').replace(/^﻿/, '')); return c && typeof c === 'object' && !Array.isArray(c) ? c : {}; } catch (e) { return {}; } };
+const rulesOf = (c) => (c.rules && typeof c.rules === 'object' && !Array.isArray(c.rules) ? c.rules : {});
+/** The ids a change turns off or whose "true" it takes away. */
+function lost(before, after, rules) {
+  const b = rulesOf(before); const a = rulesOf(after); const has = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
+  const off = (o, r) => (has(o, r.id) ? o[r.id] === false : !r.defaultOn);
+  return rules.filter((r) => (!off(b, r) && off(a, r)) || (b[r.id] === true && a[r.id] !== true)).map((r) => r.id);
+}
+module.exports = {
+  id: 'config-rules', event: 'PreToolUse', applies: 'any task', defaultOn: true, locked: true,
+  what: 'An agent write that switches a rule off in agentio.config.json (only the user may)',
+  run(input, ctx) {
+    const tool = input.tool_name; const ti = input.tool_input || {};
+    const rules = ctx.rules().filter(ctx.switchable);
+    if (EDITS.includes(tool)) {
+      const file = String(ti.file_path || ti.notebook_path || ''); if (path.basename(file) !== NAME) return null;
+      const after = fileAfter(tool, ti); if (after === null) return null; // the edit itself fails: nothing changes
+      const ids = lost(parse(readOr(file, '{}')), parse(after), rules);
+      return ids.length ? { block: 'this switches off ' + ids.join(', ') + ' in ' + NAME + ': ' + WHY + '. Ask the user to do it if it is needed.' } : null;
+    }
+    if (tool !== 'Bash' && tool !== 'PowerShell') return null;
+    const cmd = String(ti.command || ''); if (!cmd.includes(NAME)) return null;
+    const W = engine('flow-walk'); const L = ctx.L; let items;
+    try { items = W.walk(C.withoutHeredocs(cmd), L.real(L.clean(path.resolve(ctx.root, L.norm(input.cwd || ctx.root)))), L.real(L.home())); } catch (e) { items = [{ kind: 'unsure' }]; }
+    const hit = items.some((it) => it.kind === 'unsure' || (it.kind === 'path' && (path.basename(it.abs || '') === NAME || it.folder)));
+    return hit ? { block: 'this shell command may write ' + NAME + ', and the guard cannot tell whether it switches a rule off (' + WHY + '). Change other keys with the Edit tool.' } : null;
+  },
+};

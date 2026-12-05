@@ -62,9 +62,10 @@ test('A4: input work is capped: a 50k-char command and 32 globs each finish in u
   allowed(r, 'long cd chain'); assert.ok(Date.now() - t < 1000, 'cd chain took ' + (Date.now() - t) + 'ms');
 });
 
-test('A5: source and "." run a script the guard cannot read', () => {
-  const w = world();
-  for (const c of ['source s.sh', '. s.sh', '. ./s.sh && npm test']) blocked(hbash(w.home, w.a, c), UNSURE, c);
+test('A5 (changed in T5): source and "." run a script like any script file; the folder after them is unknown, so a relative write is unreadable', () => {
+  const w = world(); fs.writeFileSync(w.a + '/s.sh', 'echo hi\n');
+  for (const c of ['source s.sh', '. s.sh', '. ./s.sh && npm test']) assert.equal(hbash(w.home, w.a, c).code, 0, c);
+  blocked(hbash(w.home, w.a, 'source s.sh && echo x > src/login.js'), UNSURE, 'after source');
 });
 test('A5: npx / npm exec / pnpm dlx / yarn dlx with a path outside the project: that path is a write target', () => {
   const w = world(); const PLAN = /plan is not approved/;

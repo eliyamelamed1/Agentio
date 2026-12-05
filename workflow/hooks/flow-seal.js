@@ -6,6 +6,10 @@
 //   tree   the whole project while no project file may change (questions, plan, reproduce), sealed at phase entry.
 //          Tracked + untracked files that git does not ignore; .flow/, the skill's .md text and, in a home, projects/ are left out.
 //   plan   plan.json + tasks.json after the user approved them (state.approvedPlan, from flow-lib planHash).
+//   scope  from build entry on (code tasks, in a git project): every file of the tree. A file that changes, appears or goes and is
+//          in no task, no test, no snapshot and not ignored is "changed outside the task" (git, a formatter, a script made it). The
+//          agent reverts it, or the user's own "scope ok" accepts it. A missing scope record is taken again at the next check.
+// Nested repos and submodules inside a project are walked like its own folders, each with its own .gitignore.
 // Checked by flow-turn (every prompt), flow-proof (every stop) and the flow-state commands that move on or record red/verify.
 // Dependency lockfiles are left out of the tree seal: a plain install writes them. A seal record that is missing counts as broken.
 // A broken seal heals by itself when the file is back to its sealed bytes; else only the user's own "seal ok" re-seals.
@@ -50,19 +54,23 @@ function treeFiles(dir) {
   const home = isHome(dir); let files = null;
   if (fs.existsSync(dir + '/.git')) {
     const r = cp.spawnSync('git', ['ls-files', '-co', '--exclude-standard', '-z'], { cwd: dir, encoding: 'utf8', maxBuffer: 256 * 1024 * 1024 });
-    if (r.status === 0) files = r.stdout.split('\0').filter(Boolean);
+    // git lists a nested repo as "x/" and a submodule as one entry: their files are walked, with their own .gitignore.
+    if (r.status === 0) files = r.stdout.split('\0').filter(Boolean).flatMap((f) => (isRepo(dir + '/' + f.replace(/\/$/, '')) ? walk(dir, f.replace(/\/$/, ''), [], dir + '/' + f.replace(/\/$/, '')) : [f]));
   }
   if (!files) files = walk(dir, '', []);
   // What the guard lets change in every phase is left out: build output, .env files, ignored files, the skill's text.
   return files.filter((f) => !SKIP.test(f) && !SKILL_TEXT.test(f) && !LOCKFILE.test(f) && !(home && /^projects\//.test(f)) && !/(^|\/)LESSONS\.md$/.test(f) && !M.localOnly(dir, f));
 }
-/** Without git: every file, minus build output, local-only files and what the project's .gitignore ignores. */
-function walk(dir, rel, acc) {
+const isRepo = (p) => { try { return fs.statSync(p).isDirectory() && fs.existsSync(p + '/.git'); } catch (e) { return false; } };
+/** Without git: every file, minus build output, local-only files and what the project's .gitignore ignores. A nested repo inside
+ *  (root: its folder) is walked with its own .gitignore; no .git folder is ever walked. */
+function walk(dir, rel, acc, root) {
+  const base = root || dir;
   let entries = []; try { entries = fs.readdirSync(rel ? dir + '/' + rel : dir, { withFileTypes: true }); } catch (e) { return acc; }
   for (const e of entries) {
-    const r = rel ? rel + '/' + e.name : e.name;
-    if (SKIP.test(r) || M.localOnly(dir, r)) continue;
-    if (e.isDirectory()) walk(dir, r, acc); else acc.push(r);
+    const r = rel ? rel + '/' + e.name : e.name; const inner = L.rel(base, dir + '/' + r);
+    if (e.name === '.git' || SKIP.test(r) || M.localOnly(base, inner)) continue;
+    if (e.isDirectory()) walk(dir, r, acc, isRepo(dir + '/' + r) ? dir + '/' + r : base); else acc.push(r);
   }
   return acc;
 }
@@ -90,6 +98,28 @@ function sync(dir, state, create) {
   const s = read(dir);
   if (treePhase(state) && !s.tree) { if (create) sealTree(dir, state); }
   else if (!treePhase(state) && s.tree) { delete s.tree; write(dir, s); }
+  const s2 = read(dir);
+  if (scopePhase(dir, state) && !s2.scope) { if (create) rescope(dir, state); }
+  else if (!scopePhase(dir, state) && s2.scope) { delete s2.scope; write(dir, s2); }
+}
+// ---- scope: files changed outside the task, from build entry on ----
+const SCOPE_PHASES = ['build', 'verify', 'simplify', 'review', 'retro', 'explain'];
+const scopePhase = (dir, state) => state.type !== 'research' && SCOPE_PHASES.includes(state.phase) && fs.existsSync(dir + '/.git');
+const SNAPSHOT = /(^|\/)__snapshots__\/|\.snap$/;
+/** The user said "scope ok" (or build begins): the tree as it is now is the scope's base. */
+function rescope(dir, state) { const s = read(dir); s.scope = { files: fingerprint(dir, treeFiles(dir)) }; write(dir, s); void state; }
+/** Files changed, new or gone since the scope's base that belong to no task, test or snapshot. */
+function outside(dir, state, s) {
+  if (!s.scope || !s.scope.files) return { list: [], dirty: false };
+  const globs = (state.tasks || []).flatMap((t) => [].concat(t.files || [], t.tests || []));
+  const own = (f) => L.matchAny(globs, f) || L.isTestFile(f) || SNAPSHOT.test(f);
+  const sealed = s.scope.files; const list = []; let dirty = false;
+  for (const [f, old] of Object.entries(sealed)) {
+    if (own(f)) continue; const now = look(dir + '/' + f, old);
+    if (!now || now.h !== old.h) list.push(f); else if (now !== old) { sealed[f] = now; dirty = true; }
+  }
+  for (const f of treeFiles(dir)) if (!sealed[f] && !own(f) && !SCRATCH.test(f)) list.push(f);
+  return { list, dirty };
 }
 
 const SAME = (a, b) => (process.platform === 'win32' ? a.toLowerCase() === b.toLowerCase() : a === b);
@@ -99,6 +129,7 @@ const planApproved = (state) => { const pi = state.phases.indexOf('plan'); retur
 function check(dir, state) {
   const bad = []; Object.defineProperty(bad, 'kinds', { value: {}, enumerable: false });
   if (!L.isOn(state)) return bad;
+  if (scopePhase(dir, state) && !read(dir).scope) rescope(dir, state); // a missing scope record is taken again (see the header)
   const s = read(dir); let dirty = false;
   const add = (f, kind) => { if (!(f in bad.kinds)) { bad.push(f); bad.kinds[f] = kind; } };
   const compare = (sealed) => {
@@ -117,6 +148,7 @@ function check(dir, state) {
     if (!s.plan) add('seal record for the plan', 'missing');
     else if (L.planHash(dir) !== state.approvedPlan) add('.flow/plan.json or tasks.json', 'changed');
   }
+  if (scopePhase(dir, state)) { const o = outside(dir, state, s); for (const f of o.list) add(f, 'outside'); dirty = dirty || o.dirty; }
   if (dirty) { try { write(dir, s); } catch (e) { /* the cache only saves time */ } }
   return bad;
 }
@@ -141,6 +173,11 @@ const list = (files) => files.slice(0, SHOWN).join(', ') + (files.length > SHOWN
 /** The one loud line. The advice fits each case: a changed or deleted file is restored, a new one deleted, a missing record is the user's. */
 function loudLine(name, files) {
   const kinds = files.kinds || {}; const of = (...k) => files.filter((f) => k.includes(kinds[f] || 'changed'));
+  const out = of('outside'); const scope = out.length ? 'CHANGED OUTSIDE THE TASK in ' + name + ': ' + list(out) + '. Revert ' + (out.length > 1 ? 'them' : 'it') + ' (git checkout/restore), or the user must say "scope ok". Run the formatter only on task files.' : '';
+  if (out.length === files.length) return scope;
+  return sealLine(name, files, of) + (scope ? ' ' + scope : '');
+}
+function sealLine(name, files, of) {
   const ch = of('changed', 'deleted'); const nw = of('new'); const ms = of('missing'); const parts = []; const advice = [];
   if (ch.length) { parts.push(list(ch) + ' changed after it was locked'); advice.push('Restore it (git checkout/restore)'); }
   if (nw.length) { parts.push(list(nw) + (nw.length > 1 ? ' are' : ' is') + ' new since it was locked'); advice.push('Delete ' + (nw.length > 1 ? 'them' : 'it') + ' (rm ' + nw.slice(0, SHOWN).join(' ') + ')'); }
@@ -149,4 +186,4 @@ function loudLine(name, files) {
   return 'SEAL BROKEN in ' + name + ': ' + parts.join('; ') + '. ' + tail;
 }
 
-module.exports = { sha, TREE_PHASES, sealPath, sealTree, sealTests, sealPlan, sync, check, newFiles, reseal, drop, loudLine, treeFiles };
+module.exports = { sha, TREE_PHASES, sealPath, sealTree, sealTests, sealPlan, sync, check, newFiles, reseal, rescope, drop, loudLine, treeFiles };

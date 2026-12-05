@@ -3,16 +3,34 @@
 // Stop hook. From the build phase on, the agent cannot end its turn while tests, typecheck or lint are red.
 // Exit 2 blocks the stop; stderr goes back to the agent. After MAX_ROUNDS red rounds it lets go and asks the user.
 // In a home (flow-home.js) every project with an open flow is checked, each in its own folder with its own commands.
-if (process.env.FLOW_HOOK) process.exit(0); // we are inside a check this hook started
 const L = require('./flow-lib');
 const H = require('./flow-home');
 const K = require('./flow-kit');
 const S = require('./flow-seal');
-const input = L.readStdin();
-const root = L.projectDir(input);
+
+/** One Stop call: { code: 0 | 2, err, note }. note: the damaged-state lines (L.damagedLine), for the user; the stop is not blocked
+ *  for them. The launcher (guards/launch.js) calls it; run alone, the file exits with it. */
+function run(input) {
+  if (process.env.FLOW_HOOK) return { code: 0, err: '' }; // we are inside a check this hook started
+  const root = L.projectDir(input || {}); const home = H.isHome(root);
+  const r = home ? homeProof(root) : proof(root, root, require('path').basename(root));
+  const bad = (home ? H.projects(root) : [root]).filter((d) => { const s = L.readState(d); return s && s.corrupt; });
+  return Object.assign(r, { note: bad.map((d) => L.damagedLine(d, home ? H.nameOf(root, d) : require('path').basename(d), home)).join('\n') });
+}
+function homeProof(root) {
+  // A home: each red project is named, so the agent knows where .flow/VERIFY.md is.
+  let code = 0; let err = '';
+  for (const dir of H.projects(root)) {
+    const r = proof(root, dir, H.nameOf(root, dir));
+    if (r.code) { code = 2; err += '[project ' + (H.same(dir, root) ? 'home' : 'projects/' + H.nameOf(root, dir)) + ': ' + dir + ']\n' + r.err; }
+  }
+  return { code, err };
+}
+module.exports = { run };
+if (require.main === module) { const r = run(L.readStdin()); process.stderr.write(r.err); if (!r.code && r.note) process.stdout.write(JSON.stringify({ systemMessage: r.note })); process.exit(r.code); }
 
 /** One project's proof. Returns { code: 0 | 2, err } instead of exiting, so a home can check several. */
-function proof(dir, name) {
+function proof(root, dir, name) {
   const ok = { code: 0, err: '' }; const stop = (err) => ({ code: 2, err });
   const state = L.readState(dir);
   if (!L.isOn(state)) return ok;
@@ -64,11 +82,3 @@ function proof(dir, name) {
   return stop('[flow-proof] Not done: checks are red (round ' + state.proofRounds + ' of ' + L.MAX_ROUNDS + '). Fix the code, not the tests.\n' + report + '\n');
 }
 
-if (!H.isHome(root)) { const r = proof(root, require('path').basename(root)); process.stderr.write(r.err); process.exit(r.code); }
-// A home: each red project is named, so the agent knows where .flow/VERIFY.md is.
-let code = 0;
-for (const dir of H.projects(root)) {
-  const r = proof(dir, H.nameOf(root, dir));
-  if (r.code) { code = 2; process.stderr.write('[project ' + (H.same(dir, root) ? 'home' : 'projects/' + H.nameOf(root, dir)) + ': ' + dir + ']\n' + r.err); }
-}
-process.exit(code);

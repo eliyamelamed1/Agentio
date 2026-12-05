@@ -1,0 +1,65 @@
+'use strict';
+// The installer's settings work: our hooks into <repo>/.claude/settings.json (one launcher per event; an older layout's three
+// commands are replaced in place), the cloud setup script, taking our hooks out, old ~/.claude hooks, and a real git pre-push hook.
+const fs = require('fs'); const os = require('os'); const path = require('path'); const cp = require('child_process');
+const { ROOT, U, fwd, REPO_CLAUDE, die } = require('./util');
+
+function readRepoSettings(repo) {
+  const file = path.join(repo, '.claude', 'settings.json');
+  const r = U.readSettings(file);
+  if (r.error) die(r.error + ' Nothing was changed. Fix it first, or add the block from "node install.js --print" by hand.');
+  return Object.assign({ file }, r);
+}
+/** Old installs put the flow hooks in ~/.claude. Left there they would fire a second time, so only those handlers come out. */
+function removeOldGlobal() {
+  const file = path.join(os.homedir(), '.claude', 'settings.json');
+  const r = U.readSettings(file);
+  if (r.error) { console.log('Note: could not check ' + fwd(file) + ' for old flow hooks (' + r.error + ')'); return 0; }
+  const old = fwd(path.join(os.homedir(), '.claude', 'hooks')).toLowerCase() + '/flow-';
+  const n = U.strip(r.s, (cmd) => fwd(cmd).toLowerCase().includes(old) && U.OURS.test(cmd));
+  if (n) U.save(file, r.s, r.raw);
+  return n;
+}
+/** The hooks into the repo's settings (rs read before anything was copied). Returns the lines to print. */
+function wire(repo, rs) {
+  const lines = [];
+  U.put(rs.s, U.wanted(REPO_CLAUDE));
+  const kitItself = fwd(path.resolve(repo)).toLowerCase() === fwd(ROOT).toLowerCase(); // its settings.json is in git: no backup beside it
+  lines.push(U.save(rs.file, rs.s, rs.raw, kitItself) ? 'Hooks added to .claude/settings.json: one launcher per event' + (kitItself ? '' : ' (first original kept as settings.json.before-agentio)') + '.' : 'Hooks already in .claude/settings.json.');
+  for (const f of ['settings.json', 'settings.local.json']) {
+    const r = U.readSettings(path.join(repo, '.claude', f));
+    if (!r.error && r.s.disableAllHooks === true) lines.push('NOT FIXED: .claude/' + f + ' has "disableAllHooks": true, so no hook runs. You set it; delete that line by hand to turn the hooks on.');
+  }
+  const n = removeOldGlobal();
+  if (n) lines.push('Removed ' + n + ' old flow hook(s) from ~/.claude/settings.json so nothing fires twice. Old files in ~/.claude were left in place.');
+  return lines;
+}
+/** Cloud sessions ignore a repo's hooks: a setup script adds them to the user settings, pointing at this repo copy. */
+function cloudScript(repo) {
+  const sh = path.join(repo, '.claude', 'agentio-cloud-setup.sh');
+  fs.writeFileSync(sh, '#!/bin/sh\n# Agentio cloud setup. Cloud sessions ignore hooks in a repo\'s settings.json, so this adds them to the user settings,\n# pointing at this repo copy (.claude/guards/launch.js, one command per event). Run it from the cloud environment\'s setup step.\n# Safe to run again.\nset -e\nHERE="$(cd "$(dirname "$0")" && pwd)"\nexec node "$HERE/hooks/agentio-user-hooks.js"\n', { mode: 0o755 });
+  fs.chmodSync(sh, 0o755);
+  return ['No hooks were added to the repo settings.', 'Cloud setup: add this one line to the environment\'s setup script (run from the repo root):', '  sh .claude/agentio-cloud-setup.sh'];
+}
+function removeRepo(repo) {
+  const r = readRepoSettings(repo);
+  if (r.raw === null) { console.log('No .claude/settings.json in ' + fwd(repo) + ': nothing to remove.'); return; }
+  const n = U.strip(r.s, (cmd) => U.OURS.test(cmd));
+  U.save(r.file, r.s, r.raw);
+  console.log('Removed ' + n + ' Agentio hook(s) from .claude/settings.json. Files were left in place.');
+}
+const GIT_HOOK_MARK = '# agentio pre-push gate';
+/** A real git pre-push hook that runs the same gate as the PreToolUse rule (guards/prepush.js). Never overwrites a hook that is not ours. */
+function gitHook(repo) {
+  const r = cp.spawnSync('git', ['rev-parse', '--git-path', 'hooks'], { cwd: repo, encoding: 'utf8' });
+  if (r.status !== 0) die(fwd(repo) + ' is not a git repository. Nothing was changed.');
+  const dir = path.resolve(repo, r.stdout.trim()); const file = path.join(dir, 'pre-push');
+  const own = path.join(repo, '.claude', 'guards', 'prepush.js'); const gate = fwd(fs.existsSync(own) ? own : path.join(ROOT, 'guards', 'prepush.js'));
+  const text = '#!/bin/sh\n' + GIT_HOOK_MARK + ' (node install.js --git-hook): the push waits for this project\'s test, typecheck and lint.\nexec node "' + gate + '" --git-hook "$@"\n';
+  if (fs.existsSync(file) && !fs.readFileSync(file, 'utf8').includes(GIT_HOOK_MARK))
+    die(fwd(file) + ' already has a pre-push hook that is not ours. Nothing was changed. To run the gate too, add this line to it:\n  node "' + gate + '" --git-hook || exit 1');
+  fs.mkdirSync(dir, { recursive: true }); fs.writeFileSync(file, text); fs.chmodSync(file, 0o755);
+  console.log('Installed the pre-push hook ' + fwd(file) + ': a push waits for the project\'s checks (' + gate + ').');
+}
+const printBlock = () => JSON.stringify({ hooks: Object.fromEntries(Object.entries(U.wanted(REPO_CLAUDE)).map(([k, v]) => [k, [v]])) }, null, 2);
+module.exports = { readRepoSettings, wire, cloudScript, removeRepo, gitHook, printBlock };

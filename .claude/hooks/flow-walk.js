@@ -7,6 +7,7 @@ const fs = require('fs'); const path = require('path');
 const L = require('./flow-lib');
 const { parse, writes, inner, quote, SHELL_WRAP, NULLS } = require('./flow-shell');
 const C = require('./flow-cmds'); const M = require('./flow-match');
+const { LAUNCHER, HOOK_TEXT, scriptRun, scriptReach, SHELLS, trusted } = require('./flow-script');
 // Caps on the work one command may cost: the hook has a time limit, and a hook that runs out of time lets the call through.
 const MAX_CMD = 20000;
 const MAX_CDS = 1000; // folder changes (cd, pushd, -C ...) one command may make; past it the guard stops reading: unsure
@@ -114,7 +115,6 @@ function runnerOf(ws) {
 // A kit hook run by hand gets whatever stdin the agent writes, so a fake "ok", "kit ok", "seal ok" or "/flow reset" would count as
 // the user's. Only Claude Code runs them. flow-state.js is the agent's own command and stays runnable.
 const HOOK_FILE = /^(flow-turn|flow-proof|flow-guard|agentio-user-hooks)(\.[cm]?js)?$/i;
-const HOOK_TEXT = /flow-(turn|proof|guard|lib|kit|seal|home)\b|agentio-user-hooks|\.claude[\\/]+hooks|flow[\\/]+hooks/i;
 // Inline code that loads or runs one of them: require("./.claude/hooks/flow-" + "turn"), spawn("node", [".../flow-turn.js"]).
 const HOOK_LOAD = new RegExp('\\b(require|import|fork|spawn\\w*|exec\\w*)\\s*\\([^)]*(' + HOOK_TEXT.source + ')', 'i');
 const JS_RUN = /^(node|nodejs|bun|deno|tsx|ts-node)(\.exe)?$/i;
@@ -123,7 +123,7 @@ const CODE_FLAG = /^(-[a-zA-Z]*[epr]|--(eval|print|require|import|loader|experim
 const hookDirs = [__dirname]; let sigs = null;
 function hookSigs() {
   if (sigs) return sigs; sigs = new Map();
-  for (const d of hookDirs) for (const f of ['flow-turn.js', 'flow-proof.js', 'flow-guard.js', 'agentio-user-hooks.js']) {
+  for (const d of hookDirs) for (const f of ['flow-turn.js', 'flow-proof.js', 'flow-guard.js', 'agentio-user-hooks.js', 'launch.js']) {
     try { const b = fs.readFileSync(d + '/' + f); if (b.length) sigs.set(b.length + ':' + require('crypto').createHash('sha1').update(b).digest('hex'), f); } catch (e) { /* not there */ }
   }
   return sigs;
@@ -134,7 +134,7 @@ function hookCopy(word, here, R) {
   for (const f of [p, p + '.js']) {
     let st; try { st = fs.statSync(f); } catch (e) { continue; }
     if (!st.isFile() || st.size > 200000) continue;
-    if (HOOK_FILE.test(base(f))) return base(f);
+    if (HOOK_FILE.test(base(f)) || LAUNCHER.test(L.norm(f))) return base(f);
     if (![...hookSigs().keys()].some((k) => k.startsWith(st.size + ':'))) continue;
     const b = fs.readFileSync(f); const hit = hookSigs().get(b.length + ':' + require('crypto').createHash('sha1').update(b).digest('hex'));
     if (hit) return hit + ' (copied to ' + word + ')';
@@ -144,13 +144,13 @@ function hookCopy(word, here, R) {
 /** Why this simple command runs a kit hook, or null. */
 function hookRun(ws, here, R) {
   const v = base(ws[0]);
-  if (HOOK_FILE.test(v)) return v;
+  if (HOOK_FILE.test(v) || LAUNCHER.test(ws[0] || '')) return v;
   if (/[\\/]|\.[cm]?js$/i.test(ws[0] || '')) { const c = hookCopy(ws[0], here, R); if (c) return c; }
   if (!JS_RUN.test(v)) return null;
   let script = false; // the first plain word is the script (checked by its bytes too); every word is checked by its name
   for (let i = 1; i < ws.length; i++) {
     const a = ws[i]; const val = a.includes('=') ? a.slice(a.indexOf('=') + 1) : a; const code = CODE_FLAG.test(ws[i - 1] || '') && !ws[i - 1].includes('=');
-    if (HOOK_FILE.test(base(val))) return base(val);
+    if (HOOK_FILE.test(base(val)) || LAUNCHER.test(val)) return base(val);
     const flag = code ? ws[i - 1] : CODE_FLAG.test(a) && a.includes('=') ? a : '';
     const loads = /^-[a-zA-Z]*r$|^--(require|import|loader|experimental-loader)/.test(flag) ? HOOK_TEXT : HOOK_LOAD;
     if (flag && loads.test(val)) return 'inline code that loads the hooks';
@@ -182,7 +182,9 @@ function walk(command, base0, home, depth, acc, rebound) {
     if (BINDERS.test(v0)) for (const k of Object.keys(locals)) delete locals[k];
     if (!ws.length) continue;
     if (/[$\`]/.test(ws[0])) { out.push({ kind: 'unsure', why: 'the command itself is a variable (' + ws[0] + ')' }); continue; }
-    if (v0 === 'source' || v0 === '.') { out.push({ kind: 'unsure', why: v0 + ' runs a script whose writes cannot be read' }); continue; }
+    // source / . run a script in this shell: allowed like any script file (the seals catch what it changes), but the folder the rest
+    // of the line runs in is no longer known.
+    if (v0 === 'source' || v0 === '.') { const why = scriptReach(ws[1], cwd, R); if (why) out.push({ kind: 'scriptrun', why }); prev = cwd; cwd = null; continue; }
     const to = ws.slice(1).find((a) => !/^-/.test(a));
     if (/^(cd|chdir|Set-Location|sl|pushd)$/i.test(v0)) {
       if (++out.cds > MAX_CDS) { out.push({ kind: 'unsure', why: 'more than ' + MAX_CDS + ' folder changes' }); return out; }
@@ -200,11 +202,18 @@ function walk(command, base0, home, depth, acc, rebound) {
     const hook = hookRun(ws, here, R);
     if (hook) { out.push({ kind: 'hookrun', why: hook }); continue; }
     if (installerRun(ws, here, R)) { out.push({ kind: 'install' }); continue; }
+    const script = scriptRun(ws, here, R, kitInstaller);
+    if (script) { out.push({ kind: 'scriptrun', why: script }); continue; }
     const redirs = seg.redirs;
     const tool = runnerOf(ws);
     if (tool !== null) {
       walk(tool, here, home, (depth || 0) + 1, out, rb);
       for (const a of ws.slice(1)) if (PATH_ARG(a)) for (const t of R.target(a, here)) out.push(Object.assign(t, { viaTool: true }));
+      for (const t of redirs.filter((x) => !NULLS.test(x))) out.push(...R.target(t, here, true));
+      continue;
+    }
+    if (SHELLS.test(v0) && !ws.slice(1).some((a) => /^-[a-z]*c$/i.test(a)) && ws.slice(1).some((a) => !/^-/.test(a))) {
+      // bash run.sh: a script file, read above like ./run.sh and node x.js. Only its redirects are known writes.
       for (const t of redirs.filter((x) => !NULLS.test(x))) out.push(...R.target(t, here, true));
       continue;
     }
@@ -252,4 +261,4 @@ function reaches(w, p) {
   for (let i = 0; i < Math.min(segs.length, w.glob.length); i++) { if (w.glob[i] === '**') return true; if (!M.segMatch(w.glob[i], segs[i], process.platform === 'win32')) return false; }
   return true;
 }
-module.exports = { walk, fileTarget, reaches, dirFlags, hookDirs };
+module.exports = { walk, fileTarget, reaches, dirFlags, hookDirs, trusted };
