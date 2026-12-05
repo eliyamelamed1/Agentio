@@ -1,5 +1,5 @@
 {
-  "_help": "The one model table. Pick a row by what a wrong answer costs, not by size. A task card's own model/effort wins; else a declared security task (security: true); else its kind; else its size; else the default, the mid tier (build): unknown work is treated as a well-specified build, so the planner sets kind (debug, design, guard ...) for hard work. Unsure between two rows: take the higher one. Role files must use a model/effort pair from this table. Model values are Claude Code aliases (the agent `model:` field). Split (decision 0020): a build is Sonnet unless the task is security, guard or installer work, which is Opus; the main code review is Opus; a narrow re-check of a fix is Sonnet; a simple check is Haiku.",
+  "_help": "The one model table. Pick a row by what a wrong answer costs, not by size. A task card's own model/effort wins; else a declared security task (security: true) or one whose files match securityPaths (the kit's guards, hooks and installer: Opus whatever its kind, and a card model below Opus is refused there); else its kind; else its size; else the default, the mid tier (build): unknown work is treated as a well-specified build, so the planner sets kind (debug, design, guard ...) for hard work. Unsure between two rows: take the higher one. Role files must use a model/effort pair from this table. Model values are Claude Code aliases (the agent `model:` field). Split (decision 0020): a build is Sonnet unless the task is security, guard or installer work, which is Opus; the main code review is Opus; a narrow re-check of a fix is Sonnet; a simple check is Haiku.",
   "default": "build",
   "tiers": {
     "lookup": { "model": "haiku", "effort": "low", "when": "Reading, finding, running checks: where is X used, read the logs, run the test command" },
@@ -16,5 +16,6 @@
     "critical": { "model": "fable", "effort": "xhigh", "when": "Rare and hard to undo: architecture that cannot be rolled back, a deep security review. Say why in the brief" }
   },
   "kinds": { "feature": "build", "bug": "debug", "refactor": "mechanical", "research": "research", "rename": "mechanical", "move": "mechanical", "docs": "research", "guard": "security", "installer": "security", "security": "security", "review": "review", "recheck": "recheck", "check": "lookup" },
+  "securityPaths": ["guards/**", "workflow/hooks/**", ".claude/guards/**", ".claude/hooks/**", "install.js", "scripts/install/**", "team/lib.js", "**/agentio-packs*"],
   "sizes": { "XS": "mechanical", "S": "build", "M": "build", "L": "build", "XL": "build" }
 }

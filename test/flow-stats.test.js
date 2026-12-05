@@ -119,8 +119,8 @@ test('T14 item 1: the value table over flows: yield of critical+high per review 
   assert.deepEqual([c.escapes, c.criticalEscapes], [0, 0]); assert.equal(t.unattributedEscapes, 1, 'the user\'s words at explain belong to no lens');
   assert.equal(t.all.security.yieldPerHour, 0);
   const text = ST.text(ST.aggregate([f1, f2]));
-  assert.match(text, /^Lens value .*N = flows/m); assert.match(text, /^ {2}code: N=2 · rounds 4 · review 1h00 · findings 3 \(critical 0, high 1, medium 1, low 1\) · confirmed 2 of 3 · escapes 0 \(critical 0\) · critical\+high per review hour 1$/m);
-  assert.match(text, /^ {2}security: N=1 .*escapes 1 \(critical 1\)/m);
+  assert.match(text, /^Lens value .*N = flows/m); assert.match(text, /^ {2}code: N=2 · rounds 4 · review 1h00 · findings 3 \(critical 0, high 1, medium 1, low 1\) · confirmed 2 of 3 · escapes 0 \(critical\/high 0\) · no severity 0 · critical\+high per review hour 1$/m);
+  assert.match(text, /^ {2}security: N=1 .*escapes 1 \(critical\/high 1\)/m);
 });
 test('T14 item 1: no conclusions under 8 flows per change type: the table says so, per type', () => {
   const mk = (type) => withLens(rec(type, null, 10 * M, false, {}, {}, 0), { code: lensRow({ reviewMs: 10 * M }) });
@@ -137,7 +137,7 @@ test('T14 item 3: the record holds the estimate and the actual per task and in t
   for (const e of ev) T.add(d, e);
   const state = { type: 'feature', task: 'x', started: at(0), done: true, tasks: [{ id: 'T1', estimate: 30 }, { id: 'T2', estimate: 10 }], estimateTotal: 40 };
   const r = ST.build(d, root, state, Date.parse(at(4300)));
-  assert.deepEqual(r.estimate, { totalMin: 40, actualMin: 60, tasks: [{ id: 'T1', estimateMin: 30, actualMin: 30, redFirst: false }, { id: 'T2', estimateMin: 10, actualMin: 20, redFirst: false }], missing: 0 });
+  assert.deepEqual(r.estimate, { totalMin: 40, actualMin: 60, tasks: [{ id: 'T1', estimateMin: 30, actualMin: 30, redFirst: null }, { id: 'T2', estimateMin: 10, actualMin: 20, redFirst: null }], missing: 0 });
   const none = ST.build(d, root, Object.assign({}, state, { tasks: [{ id: 'T1' }, { id: 'T2' }], estimateTotal: undefined }), Date.parse(at(4300)));
   assert.deepEqual([none.estimate.totalMin, none.estimate.missing], [null, 2], 'no estimate is recorded as missing, never as zero');
   const a = ST.aggregate([r, none, rec('bug', null, 5 * M, false, {}, {}, 0)]).estimates;
@@ -154,9 +154,9 @@ test('T14: per task redFirst: a failing test run was recorded before the first c
   fs.writeFileSync(L.statePath(d).replace(/\.json$/, '.authors.jsonl'), [{ at: at(20), file: 'src/a.js', who: 'builder', cls: 'work' }, { at: at(100), file: 'src/b.js', who: 'builder', cls: 'work' }, { at: at(30), file: 'src/_tests/a.test.js', who: 'builder', cls: 'work' }].map((x) => JSON.stringify(x)).join('\n') + '\n');
   const state = { type: 'feature', task: 'x', started: at(0), tasks: [{ id: 'T1', files: ['src/a.js'], tests: ['src/_tests/a.test.js'], redAt: at(10) }, { id: 'T2', files: ['src/*.js'], redAt: at(500) }, { id: 'T3', files: ['src/c.js'] }] };
   const r = ST.build(d, root, state, Date.parse(at(900)));
-  assert.deepEqual(r.estimate.tasks.map((t) => [t.id, t.redFirst]), [['T1', true], ['T2', false], ['T3', false]], 'T2 was edited (src/a.js matches its glob) before its red run; T3 never went red');
-  assert.deepEqual(ST.aggregate([r]).redFirst, { tasks: 3, first: 1 });
-  assert.match(ST.text(ST.aggregate([r])), /^Tasks that went red before the first code edit: 33% \(1 of 3\)$/m);
+  assert.deepEqual(r.estimate.tasks.map((t) => [t.id, t.redFirst]), [['T1', true], ['T2', false], ['T3', null]], 'T2 was edited (src/a.js matches its glob) before its red run; T3 has no recorded write: unknown, not a yes or a no');
+  assert.deepEqual(ST.aggregate([r]).redFirst, { tasks: 2, first: 1 }, 'a task with no recorded writes is left out of the share');
+  assert.match(ST.text(ST.aggregate([r])), /^Tasks that went red before the first code edit: 50% \(1 of 2\)$/m);
   for (const x of [d, root]) fs.rmSync(x, { recursive: true, force: true });
 });
 
@@ -166,7 +166,7 @@ test('T14 item 2: the weekly value report proposes depth from the table; lowerin
   eight[3] = withLens(rec('feature', null, 10 * M, false, {}, {}, 0), { code: lensRow({ reviewMs: 30 * M }), security: lensRow({ reviewMs: 30 * M, rounds: 2, fail: 1, afterPass: 1, critAfterPass: 1 }) });
   const v = ST.valueReport(eight);
   assert.deepEqual(v.proposals.map((p) => [p.type, p.lens, p.action]), [['feature', 'code', 'lower'], ['feature', 'security', 'add']]);
-  assert.equal(v.applied, false); assert.match(v.proposals[0].why, /no critical or high finding in 8 flows/); assert.match(v.proposals[1].why, /critical escape/);
+  assert.equal(v.applied, false); assert.match(v.proposals[0].why, /no critical or high finding in 8 flows/); assert.match(v.proposals[1].why, /critical\/high escape/);
   assert.deepEqual(v.protected, ['security'], 'a lens with a critical escape in the last 20 flows is never proposed for lowering');
   const t = ST.valueText(v); assert.match(t, /^PROPOSE lower: code on feature/m); assert.match(t, /^PROPOSE add: security on feature/m); assert.match(t, /owner decides; the evals gate checks any change/);
   assert.deepEqual(ST.valueReport(eight.slice(0, 7)).proposals, [], 'under 8 flows of a change type: no conclusion'); assert.match(ST.valueText(ST.valueReport(eight.slice(0, 7))), /too few flows/);
@@ -175,4 +175,17 @@ test('T14 item 2: the weekly value report proposes depth from the table; lowerin
 test('T14 item 2: the weekly-check skill runs the value report, reports it, and never applies a lowering', () => {
   const t = fs.readFileSync(path.join(ROOT, 'factory', 'weekly-check', 'SKILL.md'), 'utf8');
   assert.match(t, /stats --value/); assert.match(t, /never apply a lowering|never applies a lowering/i); assert.match(t, /critical escape/); assert.match(t, /evals gate/);
+});
+
+test('T14 review: an escape no lens owns in the last 20 flows blocks every lowering; findings with no severity are counted and shown', () => {
+  const mk = (type, extra, by) => withLens(rec(type, null, 10 * M, false, {}, {}, 0), by || { code: lensRow({ reviewMs: 30 * M }), security: lensRow({ reviewMs: 30 * M }) }, extra);
+  const clean = Array.from({ length: 8 }, () => mk('feature', { files: ['src/a.js'] }));
+  assert.deepEqual(ST.valueReport(clean).proposals.map((p) => p.action), ['lower', 'lower'], 'with nothing unowned the lowering stands');
+  const bug = mk('bug', { files: ['src/a.js'] }); // a later bug flow on src/a.js with no category: no lens owns this escape
+  const v = ST.valueReport(clean.concat([bug])); assert.ok(v.unattributed >= 1); assert.deepEqual(v.proposals.filter((p) => p.action === 'lower'), []);
+  assert.match(ST.valueText(v), /No lowering proposed: \d+ escape\(s\) in the last 20 flows no lens owns/);
+  const reopened = clean.slice(); reopened[2] = mk('feature', { files: ['src/b.js'], escapes: { total: 1, reopened: 1 } }); assert.equal(ST.valueReport(reopened).unattributed, 1, 'the user\'s words at explain count too');
+  const old = [bug].concat(Array.from({ length: 20 }, () => mk('feature', { files: ['src/z.js'] }))); assert.equal(ST.valueReport(old).unattributed, 0, 'older than the last 20 flows: no longer blocks');
+  const nosev = mk('feature', {}, { code: lensRow({ findings: 3, sev: { high: 1 }, reviewMs: 30 * M }) }); assert.equal(ST.aggregate([nosev]).lensTable.all.code.noSeverity, 2);
+  assert.match(ST.text(ST.aggregate([nosev])), /no severity 2/);
 });

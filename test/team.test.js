@@ -252,10 +252,23 @@ test('T14 item 6: the model split. Builder on Sonnet unless the task is security
   for (const kind of ['guard', 'installer', 'security']) assert.deepEqual(T.modelFor({ kind, size: 'S' }), { model: 'opus', effort: 'high', tier: 'security', source: 'kind' }, kind);
   assert.deepEqual(T.modelFor({ kind: 'feature', size: 'S', security: true }), { model: 'opus', effort: 'high', tier: 'security', source: 'security' }, 'a task that declares security');
   assert.equal(T.modelFor({ kind: 'feature', security: false }).model, 'sonnet');
-  assert.equal(T.modelFor({ kind: 'feature', security: true, model: 'sonnet' }).model, 'sonnet', 'the card\'s own model still wins');
+  assert.equal(T.modelFor({ kind: 'feature', security: true, model: 'sonnet' }).model, 'opus', 'a card model below the security tier is refused when security applies'); assert.equal(T.modelFor({ kind: 'feature', security: 'true' }).model, 'opus', 'the string counts too'); assert.equal(T.modelFor({ kind: 'feature', security: true, model: 'fable' }).model, 'fable', 'a model above the tier is fine');
   assert.equal(T.modelFor({ kind: 'bug' }).tier, 'debug', 'T13: a bug is still debug on Opus'); assert.equal(T.modelFor({ kind: 'bug' }).model, 'opus');
   assert.deepEqual(T.modelFor({ kind: 'review' }), { model: 'opus', effort: 'high', tier: 'review', source: 'kind' });
   assert.deepEqual(T.modelFor({ kind: 'recheck' }), { model: 'sonnet', effort: 'medium', tier: 'recheck', source: 'kind' });
   assert.deepEqual(T.modelFor({ kind: 'check' }), { model: 'haiku', effort: 'low', tier: 'lookup', source: 'kind' });
   assert.deepEqual(T.checkRoles(), [], 'every role still uses a model/effort pair of the table');
+});
+
+test('T14 review: a task touching a security path runs on the security tier whatever its kind; a card model below it is refused', () => {
+  const PATHS = ['guards/x.js', 'guards/rules/a.js', 'workflow/hooks/flow-state.js', '.claude/guards/launch.js', '.claude/hooks/a.js', 'install.js', 'scripts/install/copy.js', 'team/lib.js', 'projects/p/agentio-packs.json', 'workflow/hooks/agentio-packs-lib.js'];
+  assert.ok(Array.isArray(TABLE.securityPaths) && TABLE.securityPaths.length >= 8);
+  for (const f of PATHS) assert.deepEqual(T.modelFor({ kind: 'feature', files: [f] }), { model: 'opus', effort: 'high', tier: 'security', source: 'path' }, f);
+  assert.equal(T.modelFor({ kind: 'feature', files: ['./guards/x.js'] }).source, 'path', 'a leading ./');
+  assert.equal(T.modelFor({ kind: 'feature', files: ['src/a.js', 'guards/*.js'] }).model, 'opus', 'a glob in the list');
+  for (const f of ['src/guards-doc.js', 'docs/install.js.md', 'src/a.js', 'team/README.md']) assert.equal(T.modelFor({ kind: 'feature', files: [f] }).model, 'sonnet', f);
+  assert.equal(T.modelFor({ kind: 'feature', files: ['guards/x.js'], model: 'sonnet' }).model, 'opus', 'a card model below the tier is refused');
+  assert.equal(T.modelFor({ kind: 'feature', files: ['guards/x.js'], model: 'fable' }).model, 'fable');
+  assert.equal(T.modelFor({ kind: 'bug', files: ['guards/x.js'] }).tier, 'debug', 'a kind already on Opus stays as it is');
+  assert.equal(T.modelFor({ kind: 'feature', files: ['guards/x.js'], model: 'sonnet' }).source, 'path');
 });

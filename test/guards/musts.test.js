@@ -171,3 +171,12 @@ test('agent-model: a task declared security (kind installer/guard, or security: 
   blocked(spawn(d, { subagent_type: 'builder', model: 'opus', prompt: 'Build T4' }), 'agent-model', /T4.*sonnet/);
   allowed(spawn(d, { subagent_type: 'builder', model: 'sonnet', prompt: 'Build the current task' }));
 });
+
+test('agent-model: a task whose files are on a security path needs Opus even when its kind is feature', () => {
+  const d = project(); H.atPlan(d);
+  const t = (id, files, extra) => Object.assign({ id, title: id, files, tests: ['src/_tests/' + id + '.test.js'], redSeen: true, locked: true }, extra);
+  setState(d, { phase: 'build', approvals: { plan: true, explain: false }, tasks: [t('T1', ['guards/x.js'], { kind: 'feature' }), t('T2', ['src/y.js'], { kind: 'feature' })], current: 'T2' });
+  blocked(spawn(d, { subagent_type: 'builder', model: 'sonnet', prompt: 'Build T1' }), 'agent-model', /T1.*opus.*path/);
+  allowed(spawn(d, { subagent_type: 'builder', model: 'opus', prompt: 'Build T1' }));
+  allowed(spawn(d, { subagent_type: 'builder', model: 'sonnet', prompt: 'Build T2' }));
+});

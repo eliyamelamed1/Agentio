@@ -35,31 +35,34 @@ function kitVersion(root, state) {
 function cost(root) { try { const m = L.guard('context').measure(root).totals; return { alwaysLoaded: m.total, perTurn: m.hookFlow }; } catch (e) { return null; } }
 /** True when a failing test run was recorded for the task (task.redAt, set by flow-state.js red) before the first write to one of its code files (the guard's authors log). */
 function redFirst(t, writes) {
-  if (!t.redAt) return false; const re = (g) => new RegExp('^(?:.*/)?' + String(g).replace(/\\/g, '/').replace(/^\.\//, '').replace(/[.+^$(){}|[\]]/g, '\\$&').replace(/\*\*/g, '\u0000').replace(/\*/g, '[^/]*').replace(/\u0000/g, '.*') + '$');
+  const re = (g) => new RegExp('^(?:.*/)?' + String(g).replace(/\\/g, '/').replace(/^\.\//, '').replace(/[.+^$(){}|[\]]/g, '\\$&').replace(/\*\*/g, '\u0000').replace(/\*/g, '[^/]*').replace(/\u0000/g, '.*') + '$');
   const pats = (t.files || []).map(re); const first = (writes || []).filter((w) => !L.isTestFile(w.file) && pats.some((p) => p.test(String(w.file).replace(/\\/g, '/')))).map((w) => Date.parse(w.at)).filter(Number.isFinite).sort((a, b) => a - b)[0];
-  return first === undefined || Date.parse(t.redAt) <= first;
+  if (first === undefined) return null; // no recorded write to the task's files: nothing to compare, left out of the share
+  return !!t.redAt && Date.parse(t.redAt) <= first;
 }
 const LAST_FLOWS = 20;
 /** The weekly value analysis (decision 0020): proposals from the lens table, per change type with at least MIN_FLOWS flows. Never applied here.
  *  A lens with a critical escape in the last 20 flows is never proposed for lowering; adding depth goes to the evals gate like any change. */
 function valueReport(recs) {
   const recent = lensRows(recs.slice(-LAST_FLOWS)).rows; const prot = Object.keys(recent).filter((l) => recent[l].criticalEscapes > 0).sort();
+  const unattributed = lensRows(recs.slice(-LAST_FLOWS)).unattributed; // escapes no lens owns (a later bug flow with no category, the user's words at explain)
   const proposals = []; const tooFew = [];
   for (const [type, g] of Object.entries(lensTable(recs).byType)) {
     if (!g.enough) { tooFew.push(type + ' ' + g.n); continue; }
     for (const l of Object.keys(g.lenses).sort()) {
       const o = g.lenses[l]; const at = l + ' on ' + type + ' (N=' + o.n + ')';
-      if (o.criticalEscapes > 0) proposals.push({ type, lens: l, action: 'add', why: o.criticalEscapes + ' critical escape' + (o.criticalEscapes === 1 ? '' : 's') + ' got past this lens: more depth (a round, a second reader)', at });
+      if (o.criticalEscapes > 0) proposals.push({ type, lens: l, action: 'add', why: o.criticalEscapes + ' critical/high escape' + (o.criticalEscapes === 1 ? '' : 's') + ' got past this lens: more depth (a round, a second reader)', at });
       else if (o.marginal && o.marginal.ratio !== null && o.marginal.ratio >= 1) proposals.push({ type, lens: l, action: 'add', why: 'later rounds find as much as round 1 (' + o.marginal.ratio + 'x): the first round stops too early', at });
-      else if (o.n >= MIN_FLOWS && o.critMajor === 0 && o.escapes === 0 && !prot.includes(l)) proposals.push({ type, lens: l, action: 'lower', why: 'no critical or high finding in ' + o.n + ' flows and no escapes: a candidate for less depth', at });
+      else if (!unattributed && o.n >= MIN_FLOWS && o.critMajor === 0 && o.escapes === 0 && !prot.includes(l)) proposals.push({ type, lens: l, action: 'lower', why: 'no critical or high finding in ' + o.n + ' flows and no escapes: a candidate for less depth', at });
     }
   }
-  return { applied: false, proposals, protected: prot, tooFew, min: MIN_FLOWS, last: LAST_FLOWS };
+  return { applied: false, proposals, unattributed, protected: prot, tooFew, min: MIN_FLOWS, last: LAST_FLOWS };
 }
 function valueText(v) {
   const l = ['Value report (proposals only: the owner decides; the evals gate checks any change; nothing is applied here)'];
   for (const p of v.proposals) l.push('PROPOSE ' + p.action + ': ' + p.at + ': ' + p.why);
   if (!v.proposals.length) l.push('No change proposed.');
+  if (v.unattributed) l.push('No lowering proposed: ' + v.unattributed + ' escape(s) in the last ' + v.last + ' flows no lens owns, so no lens can be cleared');
   if (v.protected.length) l.push('Never proposed for lowering (a critical escape in the last ' + v.last + ' flows): ' + v.protected.join(', '));
   if (v.tooFew.length) l.push('No conclusion for ' + v.tooFew.join(', ') + ': too few flows (needs ' + v.min + ' per change type)');
   return l.join('\n');
@@ -163,13 +166,13 @@ const medF = (a) => { if (!a.length) return null; const x = a.slice().sort((p, q
 /** Value of each lens over some flows: rows by lens, and the escapes no lens owns (the user's words at explain, a later bug flow with no known category). */
 function lensRows(recs) {
   const rows = {}; let unattributed = 0;
-  const row = (l) => (rows[l] = rows[l] || { n: 0, rounds: 0, fail: 0, reviewMs: 0, findings: 0, sev: { critical: 0, high: 0, medium: 0, low: 0 }, confirmed: 0, judged: 0, escapes: 0, criticalEscapes: 0, round1Findings: 0, laterRounds: 0, laterFindings: 0 });
+  const row = (l) => (rows[l] = rows[l] || { n: 0, rounds: 0, fail: 0, reviewMs: 0, findings: 0, sev: { critical: 0, high: 0, medium: 0, low: 0 }, confirmed: 0, judged: 0, escapes: 0, criticalEscapes: 0, noSeverity: 0, round1Findings: 0, laterRounds: 0, laterFindings: 0 });
   recs.forEach((r, i) => {
     const by = (r.reviews && r.reviews.byLens) || {};
     for (const [l, x] of Object.entries(by)) {
       const o = row(l); o.n += 1; o.rounds += x.rounds || 0; o.fail += x.fail || 0; o.reviewMs += x.reviewMs || 0; o.findings += x.findings || 0; o.confirmed += x.real || 0; o.judged += x.judged || 0;
       for (const k of SEVS) o.sev[k] += (x.sev && x.sev[k]) || 0;
-      o.escapes += x.afterPass || 0; o.criticalEscapes += x.critAfterPass || 0; o.round1Findings += x.round1 || 0; o.laterRounds += Math.max(0, (x.rounds || 0) - 1); o.laterFindings += x.later || 0;
+      o.noSeverity += Math.max(0, (x.findings || 0) - SEVS.reduce((n, k) => n + ((x.sev && x.sev[k]) || 0), 0)); o.escapes += x.afterPass || 0; o.criticalEscapes += x.critAfterPass || 0; o.round1Findings += x.round1 || 0; o.laterRounds += Math.max(0, (x.rounds || 0) - 1); o.laterFindings += x.later || 0;
     }
     unattributed += (r.escapes && r.escapes.reopened) || 0;
     // A later bug flow on the same files is a defect that got past review. A category of its own ("sec-input") names the lens that should have seen it;
@@ -202,7 +205,7 @@ function lensText(t) {
   const names = Object.keys(t.all).sort(); if (!names.length) return ['Lens value: no review rounds recorded yet'];
   const plural = (n, w) => n + ' ' + w + (n === 1 ? '' : 's');
   return ['Lens value (N = flows that ran the lens; no conclusion under ' + t.min + ' flows per change type):'].concat(names.map((l) => { const o = t.all[l];
-    return '  ' + l + ': N=' + o.n + ' · rounds ' + o.rounds + ' · review ' + T.dur(o.reviewMs) + ' · findings ' + o.findings + ' (' + SEVS.map((k) => k + ' ' + o.sev[k]).join(', ') + ') · confirmed ' + o.confirmed + ' of ' + o.judged + ' · escapes ' + o.escapes + ' (critical ' + o.criticalEscapes + ') · critical+high per review hour ' + (o.yieldPerHour === null ? 'n/a' : o.yieldPerHour); }),
+    return '  ' + l + ': N=' + o.n + ' · rounds ' + o.rounds + ' · review ' + T.dur(o.reviewMs) + ' · findings ' + o.findings + ' (' + SEVS.map((k) => k + ' ' + o.sev[k]).join(', ') + ') · confirmed ' + o.confirmed + ' of ' + o.judged + ' · escapes ' + o.escapes + ' (critical/high ' + o.criticalEscapes + ') · no severity ' + o.noSeverity + ' · critical+high per review hour ' + (o.yieldPerHour === null ? 'n/a' : o.yieldPerHour); }),
   ['Change types: ' + (Object.entries(t.byType).map(([k, v]) => k + ' ' + plural(v.n, 'flow') + (v.enough ? ' (enough to conclude)' : ' (too few: needs ' + t.min + ')')).join(' · ') || 'none') + (t.unattributedEscapes ? ' · escapes no lens owns ' + t.unattributedEscapes : '')]);
 }
 /** The aggregates as short lines. */
