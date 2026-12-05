@@ -326,8 +326,10 @@ const BUILDERS = { workflow: workflowTab, team: teamTab, guides: guidesTab, guar
  *  untracked folder (.vscode, a scratch dir) cannot break the build. Outside git: the filesystem, without .git, node_modules, .flow, dot folders
  *  the kit does not own (.claude is its own), whatever .gitignore names, a project's own files and ignored output. */
 function gitFolders(root) {
-  let top; try { top = cp.execFileSync('git', ['rev-parse', '--show-toplevel'], { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim(); } catch (e) { return null; }
-  if (path.resolve(top) !== path.resolve(root) && fs.realpathSync(top) !== fs.realpathSync(root)) return null;
+  // git itself says whether root is the top level (empty "cdup"): comparing paths fails on Windows, where the temp folder may be
+  // spelled with an 8.3 short name and git prints the long form with forward slashes.
+  let up; try { up = cp.execFileSync('git', ['rev-parse', '--show-cdup'], { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim(); } catch (e) { return null; }
+  if (up !== '') return null;
   let out; try { out = cp.execFileSync('git', ['ls-files', '-z', '--cached'], { cwd: root, encoding: 'utf8', maxBuffer: 1 << 26, stdio: ['ignore', 'pipe', 'ignore'] }); } catch (e) { return null; }
   const set = new Set();
   for (const f of out.split('\0').filter(Boolean)) { const parts = f.split('/'); parts.pop(); for (let i = 1; i <= parts.length; i++) set.add(parts.slice(0, i).join('/')); }

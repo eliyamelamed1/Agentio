@@ -62,7 +62,9 @@ test('finding 1: in a plain repo the installer and the .claude folder are locked
 test('finding 2: approval cannot be forged from another project by an unreadable path or an inline script', () => {
   const w = kitHome(); const h = w.home;
   const forged = ['echo {} > $HOME/.claude/flow-state/x.json', 'echo {} > ${HOME}/.claude/flow-state/x.json', 'echo {} > ~/.claude/flow-state/x.json', 'echo {} >> ~/.claude/flow-state/x.json',
-    'echo {} > %USERPROFILE%/.claude/flow-state/x.json', 'cp x ~/.claude/flow-state/', 'cp x ' + HOME + '/.claude/flow-state', 'echo {} > ${X}/y.json', 'echo {} > $X', 'echo {} > $(echo x)', 'echo {} > `echo x`',
+    'echo {} > %USERPROFILE%/.claude/flow-state/x.json', 'cp x ~/.claude/flow-state/', 'cp x ' + HOME + '/.claude/flow-state',
+    // A Windows path in backslashes (D:\a\_temp\...\.claude): "\_" and "\." are separators there, not escapes. Written so on every OS.
+    'cp x ' + HOME.replace(/\//g, '\\') + '\\.claude\\flow-state', 'echo {} > ' + HOME.replace(/\//g, '\\') + '\\.claude\\flow-state\\x.json', 'echo {} > ${X}/y.json', 'echo {} > $X', 'echo {} > $(echo x)', 'echo {} > `echo x`',
     'echo {} > %APPDATA%/x', 'echo x > ~other/x', 'pwsh -c "Set-Content $env:USERPROFILE/.claude/flow-state/x.json x"',
     'node -e "const p=require(\'os\').homedir()+\'/.claude/flow-\'+\'state/x.json\';require(\'fs\').writeFileSync(p,\'{}\')"',
     'python3 -c "open(\'x\',\'w\').write(1)"', 'perl -e "open(F,\'>x\')"', 'ruby -e "File.write(\'x\',\'y\')"', 'php -r "file_put_contents(\'x\',\'y\');"',
