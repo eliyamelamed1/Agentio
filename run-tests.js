@@ -5,6 +5,10 @@
 //   node run-tests.js            full: every *.test.js under test/ and workflow/, evals Level 1 (evals/check.js --compare), the
 //                                guide page's freshness (scripts/guide.js --check). The gate: verify and before a push.
 //   node run-tests.js --quick    while building: everything except the installed-kit layer (test/installed/) and evals Level 1
+//   node run-tests.js --set windows  the files where Windows behaves differently (paths, shells, processes, the installer, hooks); pull
+//                                requests run this on the Windows job, everything else runs the full set. Skips the evals/guide extras and any
+//                                pure-logic file listed in NOT_WINDOWS, and prints how many.
+//   node run-tests.js --set windows --changed [--base <ref>]  the intersection of the two (full --changed fallbacks keep the whole windows set)
 //   node run-tests.js --changed [--base <ref>]  while building: only the tests that cover the files changed since <ref> (default:
 //                                the merge-base with main) plus uncommitted ones (scripts/test-map.js says which and why); an
 //                                unmapped change runs the full set and says why
@@ -20,6 +24,14 @@ const SKIP = new Set(['node_modules', '.git', 'fixtures', 'vendor']);
 const TIMING = ['test/guards/launch.test.js', 'workflow/hooks/test/seal.test.js'];
 const SERIAL = TIMING.concat(['test/installed/suites-timing.test.js']);
 const QUICK_OUT = [/^test\/installed\//, /^test\/evals\/(level1|gate)\.test\.js$/]; // the installed-kit e2e layer, evals Level 1 mechanics
+// --set windows: the DEFAULT is to run a file; a file leaves the set only by being named here, with the reason it behaves the same on every OS
+// (no path, shell, line-ending or process behaviour is under test; the temp dirs and spawned node/git it uses are plumbing). test/run-tests.test.js
+// pins this list: every path exists, none mentions win32/platform, and a new test file is in the set until someone lists it here.
+// Audited file by file (2026-12): none qualifies. Even the logic-heavy ones (factory cards/tracker/weekly/gates, evals, decisions, facts, guides,
+// vendor, flow-stats, plan pages) go through helpers that make temp HOMEs, git repos and spawned node processes, so they stay in. An entry needs a
+// reason AND must pass the guard in test/run-tests.test.js (no spawn/git/tmpdir/HOME/hooks/installer/CRLF, in the file or in a local helper it requires).
+// What the windows set skips today is the evals Level 1 and guide-page jobs (Linux runs them); the real saving is --changed.
+const NOT_WINDOWS = {};
 const TIMES = path.join(os.tmpdir(), 'agentio-test-times.json');
 const rel = (f) => path.relative(ROOT, f).replace(/\\/g, '/');
 function find(dir, acc) {
@@ -34,11 +46,14 @@ function find(dir, acc) {
 const allFiles = () => ['test', 'workflow'].reduce((acc, d) => find(path.join(ROOT, d), acc), []).sort();
 const EVALS = { name: 'evals Level 1 (evals/check.js --compare)', args: [path.join(ROOT, 'evals', 'check.js'), '--compare', '--no-record'] };
 const GUIDE = { name: 'guide page (scripts/guide.js --check)', args: [path.join(ROOT, 'scripts', 'guide.js'), '--check'] };
-module.exports = { allFiles, QUICK_OUT, SERIAL, TIMING };
+const inWindowsSet = (relPath) => !NOT_WINDOWS[relPath];
+module.exports = { inWindowsSet, NOT_WINDOWS, allFiles, QUICK_OUT, SERIAL, TIMING };
 if (require.main !== module) return;
 
 const argv = process.argv.slice(2);
 const opt = (k) => { const i = argv.indexOf(k); return i >= 0 ? argv[i + 1] : null; };
+const set = opt('--set');
+if (set && set !== 'windows') { console.error('run-tests: unknown --set ' + set + ' (known: windows)'); process.exit(2); }
 const mode = argv.includes('--quick') ? 'quick' : argv.includes('--changed') ? 'changed' : 'full';
 const cpus = (os.availableParallelism ? os.availableParallelism() : os.cpus().length) || 1;
 const workers = Math.max(1, Number(opt('--workers') || process.env.AGENTIO_TEST_WORKERS) || Math.min(4, cpus));
@@ -49,6 +64,12 @@ if (mode === 'changed') {
   for (const l of pick.why) console.log(l);
   if (!pick.full) { files = pick.tests.map((t) => path.join(ROOT, t)); extra = pick.guide ? [GUIDE] : []; }
   if (!files.length && !extra.length) { console.log('Nothing to run.'); process.exit(0); }
+}
+let skipped = 0;
+// --set windows --changed: the intersection. --changed that falls back to the full set (unmapped change, no base) leaves all of the windows set.
+if (set === 'windows') {
+  const n = files.length; files = files.filter((f) => inWindowsSet(rel(f))); skipped = n - files.length; extra = [];
+  if (!files.length) { console.log('Nothing to run: no changed test is in the windows set.'); process.exit(0); }
 }
 let last = {}; try { last = JSON.parse(fs.readFileSync(TIMES, 'utf8')).files || {}; } catch (e) { /* first run */ }
 // Slowest first, so the long ones do not start last; the serial ones after the pool.
@@ -80,7 +101,7 @@ function failures(r) {
   return keep.length ? keep.join('\n') : lines.slice(-40).join('\n');
 }
 (async () => {
-  console.log('run-tests ' + mode + ': ' + jobs.length + ' jobs, ' + workers + ' workers');
+  console.log('run-tests ' + mode + (set ? ' --set ' + set + ' (' + skipped + ' files skipped, evals and guide checks left to the Linux job)' : '') + ': ' + jobs.length + ' jobs, ' + workers + ' workers');
   await pool(jobs.filter((j) => !j.serial), workers);
   await pool(jobs.filter((j) => j.serial), 1);
   const bad = done.filter((r) => r.code !== 0);

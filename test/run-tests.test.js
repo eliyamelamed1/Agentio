@@ -61,3 +61,34 @@ test('--changed with no main or master to compare with says so and runs the full
   const r = M.pick(d, {});
   assert.equal(r.full, true); assert.match(r.why.join('\n'), /^\[test-map\] No main or master branch to compare with \(give --base <ref>\): the full run\.$/m);
 });
+
+const OS_SENSITIVE = /child_process|spawnSync|execSync|execFileSync|spawn\(|mkdtemp|tmpdir|\.git\b|install\.js|hooks?\b|\\r\\n|CRLF|kitCopy|twoKits|H\.(run|bash|git|project)|gitInit|HOME|USERPROFILE|win32|process\.platform|os\.platform|path\.sep/;
+test('--set windows: every excluded file exists, is a test, and is not OS-sensitive; a new file stays in the set until listed', () => {
+  const all = RT.allFiles().map((f) => path.relative(ROOT, f).replace(/\\/g, '/'));
+  const names = Object.keys(RT.NOT_WINDOWS);
+  assert.ok(OS_SENSITIVE.test(fs.readFileSync(path.join(ROOT, 'test/evals/gate.test.js'), 'utf8')), 'the guard recognises a test that spawns and uses HOME');
+  for (const n of names) {
+    assert.ok(all.includes(n), n + ' is listed in NOT_WINDOWS but is not a test file');
+    assert.ok(RT.NOT_WINDOWS[n].length > 5, n + ' needs a reason');
+    const src = fs.readFileSync(path.join(ROOT, n), 'utf8');
+    assert.ok(!OS_SENSITIVE.test(src), n + ' touches processes, git, temp dirs, HOME, hooks or the installer: it belongs in the windows set');
+    for (const m of src.matchAll(/require\((['"])(\.[^'"]*)\1\)/g)) { // a local helper that does, makes the file as sensitive
+      const hp = path.join(path.dirname(path.join(ROOT, n)), m[2]).replace(/(\.js)?$/, '.js');
+      assert.ok(!OS_SENSITIVE.test(fs.readFileSync(hp, 'utf8')), n + ' requires ' + hp + ', which touches processes, git, temp dirs or HOME');
+    }
+  }
+  for (const must of ['test/guards/', 'workflow/hooks/test/', 'test/installed/', 'test/doctor.test.js', 'test/chat-pack.test.js', 'test/home-install.test.js', 'test/independence.test.js', 'test/guards/prepush.test.js'])
+    assert.ok(!names.some((n) => n.startsWith(must)), must + ' must stay in the windows set');
+  const r = cp.spawnSync(process.execPath, [path.join(ROOT, 'run-tests.js'), '--set', 'bogus'], { encoding: 'utf8' });
+  assert.equal(r.status, 2);
+});
+
+test('--set windows --changed: the intersection of the changed tests and the windows set; an unmapped change falls back to the full pick', () => {
+  const inter = (files) => pick(files).tests.filter(RT.inWindowsSet);
+  assert.ok(inter(['guards/rules/no-poll.js']).includes('test/guards/rules.test.js'));
+  assert.deepEqual(inter(['test/factory/cards.test.js']), pick(['test/factory/cards.test.js']).tests, 'while NOT_WINDOWS is empty, the intersection is the whole pick');
+  assert.ok(RT.inWindowsSet('test/guards/rules.test.js'));
+  assert.ok(pick(['notes/some-new-file.txt']).full, 'unmapped: full, so the windows set runs whole');
+  const r = cp.spawnSync(process.execPath, [path.join(ROOT, 'run-tests.js'), '--set', 'windows', '--changed', '--base', 'HEAD'], { encoding: 'utf8', env: Object.assign({}, process.env, { AGENTIO_TEST: '' }), timeout: 20000 });
+  assert.match(r.stdout, /\[test-map\]|Nothing to run/, 'says why: ' + r.stdout + r.stderr);
+});

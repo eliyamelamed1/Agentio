@@ -4,6 +4,8 @@ on:
   pull_request:
   push:
     branches: [main]
+  schedule:
+    - cron: '17 1 * * *'
   workflow_dispatch:
 
 permissions:
@@ -22,7 +24,9 @@ jobs:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, windows-latest]
-        node: [18, 22]
+        # Pull requests: Node 22 only (Windows Node 18 was the slowest job, ~40 min).
+        # Main, the nightly run and manual runs: Node 18 and 22, so the oldest supported Node is still checked every day.
+        node: ${{ fromJSON(github.event_name == 'pull_request' && '[22]' || '[18, 22]') }}
     defaults:
       run:
         shell: bash
@@ -63,8 +67,20 @@ jobs:
           git config --get core.autocrlf || echo "core.autocrlf unset"
 
       # run-tests.js = every *.test.js, then evals/check.js --compare, then scripts/guide.js --check.
+      # Pull requests on Windows: only the files where Windows behaves differently (run-tests.js NOT_WINDOWS lists the rest and why).
+      # Linux always runs everything; Windows runs everything on main, the nightly run and manual runs.
       - name: Test suite (run-tests.js)
-        run: node run-tests.js
+        env:
+          EVENT: ${{ github.event_name }}
+          OS: ${{ matrix.os }}
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          if [ "$EVENT" = "pull_request" ] && [ "$OS" = "windows-latest" ]; then
+            # Intersected with --changed against the PR base; an unmapped change falls back to the whole windows set (it says why).
+            node run-tests.js --set windows --changed --base "origin/$BASE_REF"
+          else
+            node run-tests.js
+          fi
 
       - name: Installed hooks and skills are current (install.js --home --check)
         run: node install.js --home --check
