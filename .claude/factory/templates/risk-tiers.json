@@ -1,0 +1,8 @@
+{
+  "_help": "The risk tiers, lowest first. Override per project with \"factory\": { \"tiers\": [...] } in agentio.config.json (same shape). name: the word on the card. means: which changes take it (the highest that matches wins). lenses: the review lenses it needs, from code, security, second (code always); each lens is its own record (.flow/REVIEW.md, REVIEW-security.md, REVIEW-second.md) signed by ONE fresh reviewer, a different agent per lens (factory/risk-tiers.md). A plan may add the page lens (\"lenses\": [\"page\"] in plan.json). There is no auto-pass: the user always checks the result on the explain page.",
+  "tiers": [
+    { "name": "low", "means": "Nothing a user can see changes: tests, docs, tooling, internals with no contract change.", "lenses": ["code"], "review": "The code lens." },
+    { "name": "medium", "means": "A visible change; a shared contract or shared domain logic; a safety file (CI, hooks, agent settings).", "lenses": ["code", "security"], "review": "The code and security lenses, two different fresh agents." },
+    { "name": "high", "means": "Sign-in, deleting or rewriting user data, schema migrations, AI prompts, backup and restore.", "lenses": ["code", "security", "second"], "review": "The code, security and second lenses, three different fresh agents; the exact change is spelled out on the plan page." }
+  ]
+}

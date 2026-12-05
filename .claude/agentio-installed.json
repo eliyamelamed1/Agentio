@@ -41,7 +41,7 @@
   "hashes": {
     "agents/builder.md": "2e0649ff4cb42e0df30b256894086f127936ffeab115f8acef0a3a14b66d4b2d",
     "agents/codebase-owner.md": "a92def3ca18186848b4d258a5f52e20a3b7e99dd8938b9e7cf5dc1c38a68c905",
-    "agents/definition-checker.md": "7906ac84cbb18b8bdf3df99b84d31788c19cfff90ea1f699fdd19711bdbbf4ab",
+    "agents/definition-checker.md": "f3ab48db924d350d117ab2da0823c466047fd180550f3fe68124e61867e8a1bb",
     "agents/research-auditor.md": "739960d99c9a3aafad67c91e067622d7e3cb86c2e2294bfee78ddee010e9b46b",
     "agents/researcher.md": "7f234029751a77c355a9776076e8ae7827ede0a38792662ccc0d0b5d0a36fe42",
     "agents/user-advocate.md": "817e77c5bf22b42dccd07d82efecd9ba11a6ed13d07fd88d07ecb028296387a4",

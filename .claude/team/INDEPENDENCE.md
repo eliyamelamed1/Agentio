@@ -46,6 +46,10 @@ of its writers also wrote what it reviews. A `Write` of the whole record starts 
 
 **Mode, detected at run time:** strong once any write in this flow carried an `agent_id` (from then on a write without one
 can only be the main agent's); weak before that. The mode is said in one line when a review is recorded.
+**The main agent is never the reviewer.** It runs the flow: it has seen the author's reasoning and the other reviews. In strong mode a
+review or critic record (REVIEW.md, REVIEW-security / -second / -page, PLAN-CRITIC.md, a research result's review) whose final writer
+is the main agent is refused: "the main agent runs the flow, so it cannot be the reviewer: spawn a reviewer agent". Factory on or off.
+A flow with no sub-agent at all (weak mode) is not affected.
 **Weak mode proves freshness and intent, not identity:** the main agent could sign a header itself.
 
 ## What the platform gives us (checked 2026-12-05)

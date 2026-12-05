@@ -59,7 +59,9 @@ function treeFiles(dir) {
   }
   if (!files) files = walk(dir, '', []);
   // What the guard lets change in every phase is left out: build output, .env files, ignored files, the skill's text.
-  return files.filter((f) => !SKIP.test(f) && !SKILL_TEXT.test(f) && !LOCKFILE.test(f) && !(home && /^projects\//.test(f)) && !/(^|\/)LESSONS\.md$/.test(f) && !M.localOnly(dir, f));
+  // The factory's cards are its working records, edited in every phase like .flow/ (the tier and acceptance that count are kept in the state).
+  const cards = L.cardsDir(dir); const isCard = (f) => !!cards && (f === cards || f.startsWith(cards + '/'));
+  return files.filter((f) => !SKIP.test(f) && !SKILL_TEXT.test(f) && !LOCKFILE.test(f) && !(home && /^projects\//.test(f)) && !/(^|\/)LESSONS\.md$/.test(f) && !isCard(f) && !M.localOnly(dir, f));
 }
 const isRepo = (p) => { try { return fs.statSync(p).isDirectory() && fs.existsSync(p + '/.git'); } catch (e) { return false; } };
 /** Without git: every file, minus build output, local-only files and what the project's .gitignore ignores. A nested repo inside
@@ -169,6 +171,13 @@ function reseal(dir, state) {
   if (state.approvals && state.approvals.plan && state.approvedPlan) { state.approvedPlan = L.planHash(dir); s.plan = { h: state.approvedPlan }; }
   write(dir, s);
 }
+/** Files the engine itself just wrote (the decision record and its index): taken into the tree and scope seals as they are now,
+ *  so the flow's own write is not reported as a change outside the task. */
+function accept(dir, files) {
+  const s = read(dir); let dirty = false;
+  for (const part of [s.tree, s.scope]) if (part && part.files) for (const f of files) { const x = look(dir + '/' + f, null); if (x) { part.files[f] = x; dirty = true; } }
+  if (dirty) write(dir, s);
+}
 const list = (files) => files.slice(0, SHOWN).join(', ') + (files.length > SHOWN ? ' and ' + (files.length - SHOWN) + ' more' : '');
 /** The one loud line. The advice fits each case: a changed or deleted file is restored, a new one deleted, a missing record is the user's. */
 function loudLine(name, files) {
@@ -186,4 +195,4 @@ function sealLine(name, files, of) {
   return 'SEAL BROKEN in ' + name + ': ' + parts.join('; ') + '. ' + tail;
 }
 
-module.exports = { sha, TREE_PHASES, sealPath, sealTree, sealTests, sealPlan, sync, check, newFiles, reseal, rescope, drop, loudLine, treeFiles };
+module.exports = { accept, sha, TREE_PHASES, sealPath, sealTree, sealTests, sealPlan, sync, check, newFiles, reseal, rescope, drop, loudLine, treeFiles };

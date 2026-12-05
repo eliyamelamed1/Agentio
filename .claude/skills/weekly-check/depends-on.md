@@ -1,0 +1,28 @@
+# What the kit depends on
+
+What the kit's code reads from Claude Code. A change to any line is the first thing the weekly report names. A test
+(`test/factory/weekly.test.js`) checks this list against the code: a new field the hooks read must be added here.
+
+## Hook events (one launcher each, `guards/launch.js`)
+
+- `UserPromptSubmit`: approvals, receipts, the per-turn text (its cap: `contextBudget.perTurnChars`).
+- `PreToolUse`: the guard and the rules; exit code 2 blocks; `hookSpecificOutput.additionalContext` adds text.
+- `Stop`: the proof (checks green before a turn ends); `systemMessage` reaches the user.
+
+## Hook input fields
+
+`session_id`, `cwd`, `prompt`, `hook_event_name`, `tool_name`, `tool_input` (`file_path`, `content`, `command`, `old_string`,
+`new_string`, `edits`, `replace_all`, `notebook_path`, `new_source`), `agent_id` and `agent_type` (who wrote what: independence),
+`transcript_path`. The environment variable `CLAUDE_PROJECT_DIR`.
+
+## Hook settings keys
+
+`matcher` (Edit, Write, MultiEdit, NotebookEdit, Bash, PowerShell), `timeout`, `onFailure` (`"block"`), `disableAllHooks`
+(also in `settings.local.json` and the user's `~/.claude/settings.json`).
+
+## Skills and agents
+
+- Frontmatter read: `name`, `description` (listed in every session: the context budget counts them), `tools`, `model`, `effort`;
+  the kit's own keys `applies` and `reviews`.
+- Skills load from `.claude/skills/<name>/SKILL.md`, agents from `.claude/agents/<name>.md`; both by their `name`.
+- Model aliases: the values in `team/models.json` and the agents' `model:` field.

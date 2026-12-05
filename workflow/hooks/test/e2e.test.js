@@ -58,6 +58,8 @@ test('install, then a toy bug task passes every gate and produces the explain an
   fs.writeFileSync(dir + '/.flow/REVIEW.md', review);
   { const r = cli('next'); assert.equal(r.code, 0, r.err); assert.match(r.out, /strong mode/); } // → retro, the author (main) did not review
   fs.writeFileSync(dir + '/.flow/RETRO.md', '- Reproduce with a failing test before touching the code.\n');
+  assert.match(cli('next').err, /no decision record yet/);                     // decisions are kept: one record, or "none"
+  assert.equal(cli('decision', '--none', 'a bug fix: nothing new was decided').code, 0);
   assert.equal(cli('next').code, 0);                                          // → explain
   assert.match(say('status?').out, /NEED YOU: check the explain page/);
   fs.copyFileSync(path.join(PACK, 'skills/flow/test/fixtures/explain.json'), dir + '/.flow/explain.json');

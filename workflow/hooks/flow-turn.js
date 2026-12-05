@@ -32,6 +32,8 @@ function turn(input) {
   const label = (d) => 'project ' + (homeRepo ? H.nameOf(homeRepo, d) : require('path').basename(d));
   /** An accepted approval-type action: its receipt (out of the repo) and its one line in this turn's text. */
   const receipt = (d, what) => got.push(R.record(d, input, what + ' of ' + label(d)));
+  /** The approval's receipt kept in the flow state too: the engine closes a flow only with the explain one (flow-lib closeProblem). */
+  const kept = (s, kind) => { s.receipts = Object.assign({}, s.receipts, { [kind]: { at: new Date().toISOString(), prompt: typed.slice(0, R.PROMPT_MAX), session: input.session_id } }); };
   const tagged = (list, priority) => list.filter(Boolean).map((text) => ({ text, priority }));
   let alarms = []; // filled once the kit and the seals are read (priority ALARM)
   const say = (line) => { throw new Said(tagged(got.concat(line), ANSWER).concat(tagged(alarms, ALARM))); };
@@ -65,10 +67,11 @@ function turn(input) {
   /** What a flow waits for from the user: a question (the agent's or the hook's need, or the questions page) or an approval. */
   function waits(s) {
     if (!L.isOn(s)) return null;
-    if (s.needYou) return { kind: 'question', text: s.needYou };
-    if (s.phase === 'questions' && s.asked && !s.answered) return { kind: 'question', text: 'the questions page' };
+    // The user's stops come first: a bare ok approves the plan or the result even while an agent's question is open.
     if (s.phase === 'plan' && !s.approvals.plan) return { kind: 'approval', text: 'plan approval' };
     if (s.phase === 'explain' && !s.approvals.explain) return { kind: 'approval', text: 'approval of the explain page' };
+    if (s.needYou) return { kind: 'question', text: s.needYou };
+    if (s.phase === 'questions' && s.asked && !s.answered) return { kind: 'question', text: 'the questions page' };
     return null;
   }
   const openDirs = homeRepo ? H.openProjects(homeRepo) : L.isOn(L.readState(root)) ? [root] : [];
@@ -82,9 +85,10 @@ function turn(input) {
   if (reset) {
     const target = reset[1] ? (homeRepo ? pick(reset[1]) : reset[1].toLowerCase() === nameOf(root).toLowerCase() ? root : null) : homeRepo ? H.activeProject(homeRepo, input.cwd) : root;
     if (!target) say('[flow] Nothing was reset: no project "' + (reset[1] || '') + '"' + (homeRepo ? '. Projects: ' + ['home'].concat(H.names(homeRepo)).join(', ') : '') + '.');
+    const gone = L.readState(target); const back = gone && !gone.corrupt && gone.card && L.factory() ? L.factory().onStopped(target, gone) : null; // before the state goes
     for (const f of [L.statePath(target), L.mirrorPath(target)]) fs.rmSync(f, { force: true });
     S.drop(target); IND.drop(target); receipt(target, 'a reset of the flow state');
-    say('[flow] The user cleared the flow state of ' + nameOf(target) + ' (' + L.statePath(target) + '). No flow is open there now. Say so in one line.');
+    say('[flow] The user cleared the flow state of ' + nameOf(target) + ' (' + L.statePath(target) + '). No flow is open there now. Say so in one line.' + (back ? '\n' + back : ''));
   }
 
   // ---- the tamper check (flow-kit.js), on every open flow ----
@@ -163,13 +167,17 @@ function turn(input) {
       // The plan critic's record must come from an agent that did not write the plan, and must be of this plan (team/INDEPENDENCE.md).
       const ind = IND.check(dir, state, 'critic');
       if (!ind.ok) { out.push('Nothing was approved: ' + ind.why); return; }
-      state.approvals.plan = true; state.approvedPlan = L.planHash(dir); S.sealPlan(dir, state); receipt(dir, 'the plan');
+      state.approvals.plan = true; state.approvedPlan = L.planHash(dir); S.sealPlan(dir, state); receipt(dir, 'the plan'); kept(state, 'plan');
+      if (state.card && L.factory()) L.factory().onPlanApproved(dir, state); // the card is built now; its tier and acceptance are kept
       out.push('The user approved the plan. .flow/plan.json and tasks.json are now frozen. Run: ' + STATE_CLI + ' next', IND.modeLine(ind.mode)); return;
     }
     if (state.phase === 'explain' && !state.approvals.explain) {
       if (!page('explain.html')) { out.push('The user said ok, but there is no explain page yet, so nothing was approved. Build .flow/explain.html and show it.'); return; }
-      state.approvals.explain = true; state.active = false; state.done = new Date().toISOString(); receipt(dir, 'the result (explain page)');
-      out.push('The user approved the result. The flow is closed. Say so in one line.'); return;
+      // Decisions are kept, plans are not: a flow closes only with its decision record or an explicit "none" (flow-state.js decision).
+      if (!state.decision) { out.push('Nothing was approved: this flow has no decision record yet. Run: ' + STATE_CLI + ' decision (from .flow/decision.json), or ' + STATE_CLI + ' decision --none "<reason>"; rebuild the explain page, then ask again.'); return; }
+      state.approvals.explain = true; state.active = false; state.done = new Date().toISOString(); receipt(dir, 'the result (explain page)'); kept(state, 'explain');
+      const tail = state.card && L.factory() ? L.factory().onDone(dir, state) : null;
+      out.push('The user approved the result. The flow is closed. Say so in one line.' + (tail ? '\n' + tail : '')); return;
     }
     out.push('Nothing is waiting for approval right now (phase: ' + state.phase + ').');
   }
@@ -181,9 +189,10 @@ function turn(input) {
     const verb = answerOnly ? null : approveNamed ? 'ok' : cmd ? cmd[1].toLowerCase() : null;
     const asText = !cmd || answerOnly;
     const asked = state.needYou; // what the flow asked the user before this message
+    let okUsed = false; // a bare ok already spent on a stop: it is not also the answer to a question
     if (verb === 'off') { state.paused = true; receipt(dir, 'pausing the flow'); out.push('Flow paused by the user. Hooks are quiet until /flow on. Answer normally.'); }
     else if (verb === 'on') { state.paused = false; receipt(dir, 'resuming the flow'); out.push('Flow resumed.'); }
-    else if (verb === 'stop') { state.active = false; state.stopped = new Date().toISOString(); receipt(dir, 'stopping the flow'); out.push('The user stopped the flow. It is closed; hooks are quiet. Say so in one line.'); }
+    else if (verb === 'stop') { state.active = false; state.stopped = new Date().toISOString(); receipt(dir, 'stopping the flow'); const back = state.card && L.factory() ? L.factory().onStopped(dir, state) : null; out.push('The user stopped the flow. It is closed; hooks are quiet. Say so in one line.' + (back ? '\n' + back : '')); }
     else if (state.paused) { /* paused: no other command applies */ }
     else if (verb === 'ok') approve();
     else if (verb === 'type') {
@@ -198,10 +207,13 @@ function turn(input) {
     } else if (verb === 'add') {
       const t = L.currentTask(state);
       if (t) { t.files = (t.files || []).concat(cmd[2]); receipt(dir, 'adding ' + cmd[2] + ' to task ' + t.id); out.push('The user added ' + cmd[2] + ' to task ' + t.id + '.'); }
+    } else if (plainOk && !answerOnly && L.stopWaiting(state)) { // a bare ok is the approval of the STOP, never the answer to a question that waits beside it
+      approve(); okUsed = true;
+      if (asked && state.needYou) out.push('Still open for the user: "' + asked + '". The ok approved the stop; it did not answer this.');
     } else if (plainOk && !answerOnly && L.waiting(state) && !asked) approve();
     else if (plainOk && !L.waiting(state) && !state.paused) out.push('Nothing was approved: nothing waits for approval right now (phase: ' + state.phase + '). Take the message as it is.');
     if (asText && !approveNamed && !kitOk && !sealOk && !scopeOk && prompt && !state.paused && state.phase === 'questions' && state.asked && !state.answered) { state.answered = true; receipt(dir, 'the answers to the questions page'); out.push('The user answered the questions. Write each answer to .flow/DECISIONS.md, then run: ' + STATE_CLI + ' next'); }
-    else if (asked && asText && !approveNamed && !sealOk && !scopeOk && prompt && !state.paused) {
+    else if (asked && asText && !okUsed && !approveNamed && !sealOk && !scopeOk && prompt && !state.paused) {
       receipt(dir, 'an answer to "' + String(asked).slice(0, 40) + '"'); out.push('You had asked the user: "' + asked + '". This message is their answer.');
       if (state.needKind === 'review') { state.reviewRounds = L.MAX_ROUNDS - 1; out.push('One more review round is allowed.'); }
       state.needYou = null; state.needBy = null; state.needKind = null; state.redNoted = false;
@@ -211,7 +223,9 @@ function turn(input) {
 
   const phase = []; // the flow's phase text (priority PHASE)
   if (L.isOn(state)) {
-    const wait = L.waiting(state);
+    const stop = L.stopWaiting(state); const wait = stop && state.needYou
+      ? '2 things wait:\n1. Question: "' + state.needYou + '" — answer it in words.\n2. Stop: ' + stop.replace(/\.? Reply \/flow ok, or say .*$/, '') + ' — `ok` approves the ' + (state.phase === 'plan' ? 'plan' : 'result') + ', it does not answer the question; to change the ' + (state.phase === 'plan' ? 'plan' : 'result') + ', say what.'
+      : L.waiting(state);
     phase.push(
       '[flow] Task: ' + state.task + ' (type: ' + state.type + ')',
       'Start your reply with this step list, then ONE short line on what you did or do next:',

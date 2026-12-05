@@ -13,7 +13,7 @@
 :root[data-theme="dark"]{color-scheme:dark;--bg:#101515;--card:#182020;--ink:#e4edec;--muted:#98a8a6;--line:#2a3635;--accent:#9fcacb;--accent-ink:#9fcacb;--gate:#f2a063;--gate-bg:#3a2617;--ok:#63c796;--ok-bg:#17301f;--no:#f08a8d;--no-bg:#3a1c1e}
 *{box-sizing:border-box}
 html,body{margin:0}
-body{background:var(--bg);color:var(--ink);font:400 14.5px/1.5 var(--sans);padding:0 0 28px}
+body{background:var(--bg);color:var(--ink);font:400 14.5px/1.5 var(--sans);padding:0 0 28px;overflow-wrap:anywhere}
 b{font-weight:600}
 code{font-family:var(--mono);font-size:12.5px}
 button{font:inherit;color:inherit}
@@ -111,7 +111,22 @@ li::before{display:inline-block;width:1.25em;text-indent:0;font-weight:600}
 .qo em{order:3;margin-top:2px;font-style:normal;font:600 10.5px var(--mono);text-transform:uppercase;letter-spacing:.05em;color:var(--accent-ink)}
 .out{background:var(--card);border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:0 12px 12px 0;padding:10px 14px;display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center}
 .out code{flex:1 1 300px;font-size:13px;white-space:pre-wrap}
+/* A long unbroken word (a path, a URL) in any free text wraps instead of widening the page at 390 px. */
+.u-veto li,.panel.w li,.out code,#ans,.ansbar,.note{overflow-wrap:anywhere;min-width:0}
 .out button{background:var(--ink);color:var(--card);border:0;border-radius:8px;padding:6px 14px;cursor:pointer;font-weight:600}
+.qmeta{display:flex;flex-direction:column;gap:6px}
+.und{margin:0;display:flex;flex-wrap:wrap;gap:4px 12px;align-items:baseline;border-left:4px solid var(--accent);background:color-mix(in srgb,var(--accent) 10%,var(--card));border-radius:0 9px 9px 0;padding:7px 12px}
+.und b{font-size:15px}.und span{color:var(--muted);font-size:13.5px;overflow-wrap:anywhere}
+.qmeta details{background:var(--card);border:1px solid var(--line);border-radius:9px;padding:6px 12px;font-size:13.5px}
+.qmeta summary{cursor:pointer;color:var(--muted)}
+.qmeta details ul{margin-top:6px}
+.qn{margin-top:8px;width:100%;font:inherit;font-size:13.5px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:6px 10px}
+.rtab{display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px 12px;align-items:baseline}
+.rtab .y{color:var(--ok);font-weight:600}.rtab .n{color:var(--no);font-weight:600}
+.rtab span{overflow-wrap:anywhere}.rtab small{display:block;color:var(--muted);font-size:12.5px;margin-top:1px}
+.rcp{display:grid;grid-template-columns:auto minmax(0,1fr);gap:3px 12px;font-size:13.5px}
+.rcp code{color:var(--muted);white-space:nowrap}.rcp span{overflow-wrap:anywhere}.rcp q{color:var(--muted)}
+@media (max-width:820px){.rtab,.rcp{grid-template-columns:1fr;gap:0}.rcp code,.rtab b:not(:first-child){margin-top:9px}}
 </style><style>
 .note{border:1px dashed var(--muted);border-radius:9px;padding:6px 11px;font-size:12.5px;color:var(--muted);margin:0 0 9px}
 .mock b{color:var(--muted);font-weight:400}
@@ -153,7 +168,8 @@ pre{margin:0;background:var(--bg);border:1px solid var(--line);border-radius:8px
   <div id="main"><div class="tmap"><div class="cols" id="map"></div><p class="maphint" id="hint"></p></div>
   <div id="view"></div><div class="navrow" id="navrow"></div></div>
   <section class="qs" id="qsec" aria-label="Questions for you">
-    <p>Nothing picked = the marked default.</p>
+    <div class="qmeta" id="qmeta"></div>
+    <p>Nothing picked = the marked default. Default = my proposal. Pick another to disagree, or add a note to expand.</p>
     <div id="qs"></div>
     <div class="out"><code id="ans"></code><button type="button" id="copy">Copy answers</button></div>
   </section>
@@ -170,12 +186,12 @@ var THEMES=[
  {k:'pine',n:'Pine',l:['#ecf0ef','#fafcfb','#1a2424','#52605f','#d3dcda','#2f5a5c','#2f5a5c'],d:['#101515','#182020','#e4edec','#98a8a6','#2a3635','#9fcacb','#9fcacb']},
  {k:'marker',n:'Marker',l:['#f2f2ee','#fdfdfb','#1b1b18','#5d5d57','#dcdcd4','#e0b400','#6b5200'],d:['#141412','#1e1e1b','#eeeee8','#a3a39a','#34342f','#ffd84d','#ffd84d']}];
 
-var A={},QZ={};
+var A={},QZ={},NT={};
 var KEYS=['--bg','--card','--ink','--muted','--line','--accent','--accent-ink'];
 var STAGES=FLOW.filter(function(f){return f[0]}).map(function(f){return f[0]});
 var S={t:'paper',st:STAGES[0],cur:{x:X.length?X[0].id:''}};
-try{var sv=JSON.parse(localStorage.getItem(KEY)||'{}');if(sv.st&&STAGES.indexOf(sv.st)>=0)S.st=sv.st;if(sv.cur)S.cur=sv.cur;if(sv.A)A=sv.A}catch(e){}
-function save(){try{localStorage.setItem(KEY,JSON.stringify({st:S.st,cur:S.cur,A:A}))}catch(e){}}
+try{var sv=JSON.parse(localStorage.getItem(KEY)||'{}');if(sv.st&&STAGES.indexOf(sv.st)>=0)S.st=sv.st;if(sv.cur)S.cur=sv.cur;if(sv.A)A=sv.A;if(sv.NT)NT=sv.NT}catch(e){}
+function save(){try{localStorage.setItem(KEY,JSON.stringify({st:S.st,cur:S.cur,A:A,NT:NT}))}catch(e){}}
 function isDark(){var a=document.documentElement.getAttribute('data-theme');if(a==='dark')return true;if(a==='light')return false;return window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches}
 function applyTheme(){var t=THEMES.filter(function(x){return x.k===S.t})[0]||THEMES[0],d=isDark(),v=d?t.d:t.l,st=document.documentElement.style;KEYS.forEach(function(k,i){st.setProperty(k,v[i])});var sem=d?SEM_D:SEM_L;Object.keys(sem).forEach(function(k){st.setProperty(k,sem[k])});st.setProperty('color-scheme',d?'dark':'light')}
 if(window.matchMedia)matchMedia('(prefers-color-scheme: dark)').addEventListener('change',applyTheme);
@@ -191,6 +207,11 @@ function proofHtml(it){return (it.test?'<p style="margin:0 0 4px"><span class="t
 function item(it){
  var L=LB[S.st],hd='<div class="hd"><span class="kind">'+h(it.kind||it.tag)+'</span><h2>'+h(it.title)+'</h2>'+(it.meta?'<span class="meta">'+h(it.meta)+'</span>':'')+'</div>';
  if(it.special==='rev')return '<section class="item">'+hd+'<div class="proof"><span class="lbl" style="color:var(--ok)">Fixed · found by a fresh review agent</span>'+it.fixed.map(function(r){return '<div class="pair"><b>'+h(r[0])+'</b><span>✓ '+h(r[1])+'</span></div>'}).join('')+'</div>'+(it.left.length?'<div class="panel w"><span class="lbl">Left out · becomes a new task</span>'+it.left.map(function(r){return '<div class="pair"><b>'+h(r[0])+'</b><span>'+h(r[1])+'</span></div>'}).join('')+'</div>':'')+'<p class="muted">Findings judged as noise are not shown here. They stay in REVIEW.md with a reason each.</p></section>';
+ if(it.special==='rec')return '<section class="item">'+hd+
+  (it.acc.length?'<div class="proof"><span class="lbl">'+h(it.accLabel)+'</span><div class="rtab">'+it.acc.map(function(a){return '<b class="'+(a[1]?'y':'n')+'">'+(a[1]?'✓ proven':'✕ not proven')+'</b><span>'+h(a[0])+' <small>'+h(a[2])+'</small></span>'}).join('')+'</div></div>':'')+
+  (it.rc===null?'':'<div class="proof"><span class="lbl">Approvals · receipts of this flow</span>'+(it.rc.length?'<div class="rcp">'+it.rc.map(function(r){return '<code>'+h(r[0])+'</code><span>'+h(r[1])+' <q>'+h(r[2])+'</q></span>'}).join('')+'</div>':'<p class="muted">'+h(it.rcNone)+'</p>')+'</div>')+
+  '<div class="panel w"><span class="lbl">Not verified</span>'+(it.nv.length?ul('u-veto',it.nv):'<p class="muted" style="margin:0">'+h(it.nvNone)+'</p>')+'</div>'+
+  (it.dec?'<p class="muted">'+h(it.dec)+'</p>':'')+'</section>';
  if(it.special==='les')return '<section class="item">'+hd+'<p class="card2">'+h(it.card)+'</p>'+it.quiz.map(function(q,qi){var p=QZ[qi];return '<div class="qz"><p>'+(qi+1)+'. '+h(q[0])+'</p><div class="ops">'+q[1].map(function(o,oi){return '<button type="button" data-qz="'+qi+'" data-o="'+oi+'" class="'+(p===undefined?'':(oi===q[2]?'ok':(p===oi?'no':'')))+'">'+h(o)+'</button>'}).join('')+'</div>'+(p===undefined?'':'<p class="fb">'+(p===q[2]?'✓ Right. ':'✕ Not this one. ')+h(q[3])+'</p>')+'</div>'}).join('')+'<p class="muted">Saved with the task as a lesson card. The retro also saved it to the lessons file the agent reads before the next task.</p></section>';
  var body='<div class="panel w"><span class="lbl">'+L[0]+'</span><p class="why">'+h(it.why)+'</p></div>'+
   '<div class="g2">'+pan('b',L[1],it.today,it.todayEnd,it.todayPic)+'<div class="panel s"><span class="lbl">'+L[2]+'</span><p class="why">'+h(it.how)+'</p>'+(it.howPic||'')+(it.code?'<pre>'+h(it.code)+'</pre>':'')+'</div></div>'+
@@ -198,12 +219,16 @@ function item(it){
   '<div class="rows"><div class="rw"><span class="lbl">'+L[5]+'</span>'+ul('u-veto',it.watch)+'</div></div>';
  return '<section class="item">'+hd+body+(it.tail?'<p class="muted">'+h(it.tail)+'</p>':'')+'</section>'}
 function renderQ(){
+ var M=typeof QM==='undefined'?{}:QM,mt=document.getElementById('qmeta');
+ mt.innerHTML=(M.und?'<p class="und"><b>'+h(M.und)+'</b>'+(M.unk?'<span>'+h(M.unk)+'</span>':'')+'</p>':'')+(M.dec?'<details><summary>'+h(M.dec)+'</summary>'+ul('u-auto',M.decList)+'</details>':'');mt.style.display=mt.innerHTML?'':'none';
  var el=document.getElementById('qs');
- el.innerHTML=QS.map(function(q,i){var c=qcur(q);return '<div class="q" style="margin-bottom:10px"><h3><small>Q'+(i+1)+'</small>'+h(q.q)+'</h3><div class="qo" role="group" aria-label="'+h(q.q)+'">'+q.o.map(function(o){return '<button type="button" data-q="'+h(q.k)+'" data-a="'+h(o[0])+'" aria-pressed="'+(c===o[0])+'">'+(o[3]?'<em>default</em>':'')+'<b>'+h(o[1])+'</b><span>'+h(o[2])+'</span>'+(o[4]||'')+'</button>'}).join('')+'</div></div>'}).join('');
+ el.innerHTML=QS.map(function(q,i){var c=qcur(q);return '<div class="q" style="margin-bottom:10px"><h3><small>Q'+(i+1)+'</small>'+h(q.q)+'</h3><div class="qo" role="group" aria-label="'+h(q.q)+'">'+q.o.map(function(o){return '<button type="button" data-q="'+h(q.k)+'" data-a="'+h(o[0])+'" aria-pressed="'+(c===o[0])+'">'+(o[3]?'<em>default</em>':'')+'<b>'+h(o[1])+'</b><span>'+h(o[2])+'</span>'+(o[4]||'')+'</button>'}).join('')+'</div><input class="qn" data-qn="'+h(q.k)+'" aria-label="Note on '+h(q.s)+'" placeholder="Note (optional): what to change or add" value="'+h(NT[q.k]||'')+'"></div>'}).join('');
  el.querySelectorAll('button').forEach(function(b){b.addEventListener('click',function(){A[b.dataset.q]=b.dataset.a;save();FOCUS='[data-q="'+b.dataset.q+'"][data-a="'+b.dataset.a+'"]';render()})});
- document.getElementById('ans').textContent=QS.map(function(q){var c=qcur(q);return q.s+': '+q.o.filter(function(o){return o[0]===c})[0][1]}).join(' · ');
+ el.querySelectorAll('.qn').forEach(function(n){n.addEventListener('input',function(){NT[n.dataset.qn]=n.value;save();ansLine()})});
+ ansLine();
  document.getElementById('copy').textContent='Copy answers';
 }
+function ansLine(){document.getElementById('ans').textContent=QS.map(function(q){var c=qcur(q),n=(NT[q.k]||'').trim();return q.s+': '+q.o.filter(function(o){return o[0]===c})[0][1]+(n?' (note: '+n+')':'')}).join(' · ')}
 function go(id){S.cur[S.st]=id;save();FOCUS='.blk[data-go="'+id+'"]';render()}
 var FOCUS=null;
 function render(){
@@ -218,7 +243,7 @@ function render(){
   var I=items(),c=cur(),i=I.indexOf(c);
   var m=document.getElementById('map');m.style.setProperty('--mw',(I.length*128)+'px');
   m.innerHTML=I.map(function(it,k){return (k?'<span class="arr">→</span>':'')+'<div class="col"><button type="button" class="blk" data-go="'+h(it.id)+'" aria-current="'+(c===it)+'"><small>'+h(it.tag)+'</small><b>'+h(it.map)+'</b></button></div>'}).join('');
-  document.getElementById('hint').innerHTML=(S.st==='x'?'Left to right: summary, the 4 code changes (C1 to C4) in the order a request runs through them, review, lesson.':'Build order, left to right. S, M, L = small, medium, large.')+' Click a block<span class="kh">, or use ← →</span>.';
+  document.getElementById('hint').innerHTML=(S.st==='x'?'Left to right: summary, the changes in the order a request runs through them, review, record (proof and approvals), lesson.':'Build order, left to right. S, M, L = small, medium, large.')+' Click a block<span class="kh">, or use ← →</span>.';
   document.getElementById('view').innerHTML=item(c);
   document.getElementById('navrow').innerHTML=(i>0?'<button type="button" data-go="'+h(I[i-1].id)+'">← '+h(I[i-1].map)+'</button>':'<span></span>')+(i<I.length-1?'<button type="button" data-go="'+h(I[i+1].id)+'">'+h(I[i+1].map)+' →</button>':'<span class="muted">Last one</span>');
   document.querySelectorAll('[data-go]').forEach(function(b){b.addEventListener('click',function(){go(b.dataset.go)})});

@@ -140,3 +140,15 @@ test('A2: install.js refuses mixed mode flags', () => {
   }
   assert.equal(fs.existsSync(w.dir + '/.claude'), false, 'nothing was installed');
 });
+
+test('--check: a repo-mode check of a HOME install says so in one line (no diff noise), and the reverse; the matching mode still passes', () => {
+  const h = world(); assert.equal(h.run('--home', h.dir).status, 0);
+  let r = h.run('--check', h.dir); assert.equal(r.status, 1);
+  assert.match(r.stderr, /this folder is an Agentio home: run `node install\.js --home --check .+`/); assert.doesNotMatch(r.stderr + r.stdout, /differs/);
+  assert.equal(r.stderr.trim().split('\n').length, 1, r.stderr);
+  const p = world(); fs.mkdirSync(p.dir + '/.git'); assert.equal(p.run(p.dir).status, 0);
+  r = p.run('--home', '--check', p.dir); assert.equal(r.status, 1);
+  assert.match(r.stderr, /this folder is a repo install, not an Agentio home: run `node install\.js --check .+`/); assert.doesNotMatch(r.stderr + r.stdout, /differs/);
+  assert.equal(r.stderr.trim().split('\n').length, 1, r.stderr);
+  assert.equal(h.run('--home', '--check', h.dir).status, 0); assert.equal(p.run('--check', p.dir).status, 0, p.run('--check', p.dir).stderr);
+});

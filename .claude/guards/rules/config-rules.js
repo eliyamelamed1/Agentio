@@ -1,7 +1,8 @@
 'use strict';
 // The rule switches in agentio.config.json ("rules": { "<id>": false }) are the user's. Flow or no flow, an agent write that turns a
 // rule off, or takes away a "true" (one switched on), is blocked. Edit, Write and MultiEdit are judged by the file they would leave;
-// a shell command that names that file cannot be judged, so it is blocked too. Other keys stay editable (with no flow open).
+// a shell command that names that file cannot be judged, so it is blocked too. Other keys stay editable (with no flow open). No key
+// can skip the user's check of the result: there is no auto-pass (docs/decisions/0011), so no other key needs guarding here.
 // This block gives the helpful reason; it cannot read every shell spelling. The real protection checks the result: a switch-off
 // counts only once the user says "rules ok" (guards/rules-off.js).
 // locked: this rule cannot be switched off itself (guards/launch.js).
@@ -26,7 +27,7 @@ module.exports = {
     if (EDITS.includes(tool)) {
       const file = String(ti.file_path || ti.notebook_path || ''); if (path.basename(file) !== NAME) return null;
       const after = fileAfter(tool, ti); if (after === null) return null; // the edit itself fails: nothing changes
-      const ids = lost(parse(readOr(file, '{}')), parse(after), rules);
+      const before = parse(readOr(file, '{}')); const now = parse(after); const ids = lost(before, now, rules);
       return ids.length ? { block: 'this switches off ' + ids.join(', ') + ' in ' + NAME + ': ' + WHY + '. Ask the user to do it if it is needed.' } : null;
     }
     if (tool !== 'Bash' && tool !== 'PowerShell') return null;

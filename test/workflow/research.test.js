@@ -24,7 +24,7 @@ test('A research task runs questions → plan → work → review → retro → 
   go(); // work → review needs nothing from the code side
   assert.equal(state(d).phase, 'review');
   signedReview(d, 'RESULT: PASS\n## Skipped\n', 'result'); go(); // signed by a fresh reviewer (team/INDEPENDENCE.md)
-  fs.writeFileSync(d + '/.flow/RETRO.md', '1 lesson'); go();
+  fs.writeFileSync(d + '/.flow/RETRO.md', '1 lesson'); assert.equal(cli(d, 'decision', '--none', 'the result is the answer; nothing to keep').code, 0); go();
   assert.deepEqual(seen, ['questions', 'plan', 'work', 'review', 'retro', 'explain']);
 });
 

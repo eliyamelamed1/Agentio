@@ -52,7 +52,10 @@ function installRepo(repo, cloud, home) {
 }
 function check(home, pos) {
   const K = require('./scripts/install/check');
-  const dir = repoArg(home ? pos[0] || __dirname : pos[0]); const notes = []; const problems = K.checkHome(dir, notes, home);
+  const dir = repoArg(home ? pos[0] || __dirname : pos[0]); const notes = [];
+  // The wrong mode says so in one line instead of listing every file that differs.
+  const mode = K.modeMismatch(dir, home); if (mode) die(mode);
+  const problems = K.checkHome(dir, notes, home);
   console.log([K.budgetLine(dir)].concat(K.contextLines(dir)).join('\n')); // a warning at most, never the reason for exit 1
   // Each line says its own fix: --home repairs files, hooks, matchers and timeouts; a disableAllHooks is the user's to remove by hand.
   const byHand = problems.every((p) => /^disable/.test(p));

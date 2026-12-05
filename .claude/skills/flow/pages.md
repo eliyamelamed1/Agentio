@@ -45,14 +45,15 @@ The page, top to bottom: **In short** (Problem, Fix, First result) · **the spec
 
 ## explain.json
 
-`{ "title", "summary": item, "changes": [item, ...], "review": { "fixed": [{finding, fix}], "left": [{finding, why}] }, "lesson": { "title", "card", "quiz": [{ "q", "options", "answer", "why" }] } }`
+`{ "title", "summary": item, "changes": [item, ...], "review": { "fixed": [{finding, fix}], "left": [{finding, why}] }, "lesson": { "title", "card", "quiz": [{ "q", "options", "answer", "why" }] }, "acceptance": [{ "item", "proven", "how" }], "notVerified": [..] }`
 
 - **summary**: `proof` = what actually ran, copied from `.flow/VERIFY.md` (numbers, not "tests pass"). `check` = the one hand check. `watch` = what was not run, what is weaker than planned, what needs the user.
 - **changes**: one per real change, in the order a request runs through the code, not the order you wrote them. Each has `files`, `where` ("file · function"), and `from` ("from task T2" or "added in review"). `code` = the few real lines that carry the change. `watch` = hidden behaviour and the alternative you rejected.
 - **review**: `fixed` = findings that were fixed. `left` = findings left out on purpose that the user should know. Noise stays in REVIEW.md.
 - up to 7 changes.
+- **acceptance** (required for a factory card): every acceptance line approved at the plan stop, word for word, `proven` true or false, and `how` (the test, the number, or why not). **notVerified**: up to 5 lines. The page's Record item adds the approvals' receipts (time, what, the message) and the decision record by itself; in a chat (no flow state) it has no approvals block.
 - **lesson**: one card (the rule, max 320 characters) and a quiz of 2 to 4 questions about flow, data, failure, why and risk. Not about syntax. `answer` is the 0-based index of the right option.
 
 ## questions.json
 
-`{ "title", "questions": [{ "key", "label", "question", "options": [{ "id", "title", "why", "default": true, "bars": ["warn", "", ""] }] }] }`: up to 5 questions, 2 to 4 options each, exactly one default (your recommendation). `bars` draws a tiny layout sketch.
+`{ "title", "questions": [{ "key", "label", "question", "options": [{ "id", "title", "why", "default": true, "bars": ["warn", "", ""] }] }], "understanding": { "score", "bar", "unknown": [..] }, "decided": [..] }`: up to 5 questions, 2 to 4 options each, exactly one default (your recommendation). `bars` draws a tiny layout sketch. Each question also takes a free note (to expand or disagree). `understanding` (required for a factory card): the score 0–100 from `rubric.md`, its bar, up to 5 things still unknown. `decided`: up to 30 lines the decisions index already settles, shown folded as "Already decided: N — not asked again".

@@ -129,3 +129,32 @@ test('The mode line does not grow flow-turn: an ordinary prompt prints no more t
   for (const ph of ['plan', 'build', 'review']) { const d = project(); at(d, ph); const o = strip(say(d, 'hello there').out); assert.ok(o.length <= BEFORE[ph], ph + ': ' + o.length); assert.doesNotMatch(o, /strong mode|weak mode/); }
   assert.ok(strip(say(project(), 'hello there').out).length <= BEFORE.none);
 });
+
+// ---- the main agent runs the flow: in strong mode it is never a reviewer (team/INDEPENDENCE.md) ----
+const MAIN_REFUSED = /the main agent runs the flow, so it cannot be the reviewer: spawn a reviewer agent/;
+test('Strong mode: a REVIEW.md whose final writer is the main agent is refused even when a sub-agent built the code', () => {
+  const d = reviewReady('builder-1'); review(d, null, sig('codebase-owner', 'code', hashOf(d, 'code')) + PASS);
+  const r = cli(d, 'next'); assert.notEqual(r.code, 0); assert.match(r.err, MAIN_REFUSED); assert.match(r.err, /who wrote it does not review it/i); assert.equal(state(d).phase, 'review');
+  review(d, 'reviewer-1', sig('codebase-owner', 'code', hashOf(d, 'code')) + PASS); assert.equal(cli(d, 'next').code, 0, 'a reviewer agent writing it again is accepted');
+});
+test('Strong mode: a main-agent Edit on top of a reviewer\'s record makes the main agent a writer of it: refused', () => {
+  const d = reviewReady('builder-1'); const text = sig('codebase-owner', 'code', hashOf(d, 'code')) + PASS; review(d, 'reviewer-1', text);
+  const e = { file_path: d + '/.flow/REVIEW.md', old_string: 'RESULT: PASS', new_string: 'RESULT: PASS\n' }; const next = text.replace(e.old_string, e.new_string);
+  assert.equal(hook('flow-guard.js', d, { hook_event_name: 'PreToolUse', tool_name: 'Edit', tool_input: e }).code, 0); fs.writeFileSync(d + '/.flow/REVIEW.md', next);
+  assert.match(cli(d, 'next').err, MAIN_REFUSED);
+});
+test('Strong mode: the plan critic record written by the main agent is refused', () => {
+  const d = planReady('builder-1'); critic(d, null);
+  const r = say(d, '/flow ok'); assert.match(r.out, /Nothing was approved/); assert.match(r.out, MAIN_REFUSED); assert.equal(state(d).approvals.plan, false);
+});
+test('Weak mode is unchanged: a bug flow the main agent did alone, with no sub-agent ever seen, passes on the signed header', () => {
+  const d = project(); cli(d, 'start', 'bug', 'fix it'); setState(d, { phase: 'review', approvals: { plan: true, explain: false } });
+  fs.mkdirSync(d + '/src', { recursive: true }); fs.writeFileSync(d + '/src/a.js', 'x'); // the main agent's own work: no agent id anywhere in this flow
+  fs.writeFileSync(d + '/green', ''); assert.equal(cli(d, 'verify').code, 0);
+  review(d, null, sig('codebase-owner', 'code', hashOf(d, 'code')) + PASS);
+  const r = cli(d, 'next'); assert.equal(r.code, 0, r.err); assert.match(r.out, /weak mode/);
+});
+test('The main agent wrote the code, then ONE reviewer sub-agent wrote the review: accepted in strong mode', () => {
+  const d = reviewReady(null); review(d, 'reviewer-1', sig('codebase-owner', 'code', hashOf(d, 'code')) + PASS);
+  const r = cli(d, 'next'); assert.equal(r.code, 0, r.err); assert.match(r.out, /strong mode/);
+});

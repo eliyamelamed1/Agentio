@@ -1,0 +1,13 @@
+{
+  "_help": "What the weekly check reads, in order. Primary sources first; add or remove freely. what: why it is on the list.",
+  "sources": [
+    { "url": "https://code.claude.com/docs/en/changelog", "what": "Claude Code release notes: new and changed hooks, settings, tools" },
+    { "url": "https://code.claude.com/docs/en/hooks", "what": "Hook events, their input fields and output, timeouts, onFailure" },
+    { "url": "https://code.claude.com/docs/en/settings", "what": "Settings keys, permissions, disableAllHooks" },
+    { "url": "https://code.claude.com/docs/en/skills", "what": "How skills load: frontmatter fields, descriptions, when they trigger" },
+    { "url": "https://code.claude.com/docs/en/sub-agents", "what": "Sub-agent files: tools, model, effort, how descriptions are listed" },
+    { "url": "https://www.anthropic.com/news", "what": "Anthropic news: new models and model aliases" },
+    { "url": "https://www.anthropic.com/engineering", "what": "Anthropic engineering posts on agents and context" },
+    { "url": "https://claude.com/blog", "what": "Claude blog: product changes for coding agents" }
+  ]
+}

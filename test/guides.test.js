@@ -114,13 +114,14 @@ test('The flow skill tells the agent to pick guides, in at most 3 added lines, a
   assert.match(lines.join('\n'), /any task/); assert.match(lines.join('\n'), /research/i);
 });
 
-test('Skill descriptions fit the budget: name + description of every skill the kit installs (flow + guides) stay within contextBudget.skillDescriptionChars', () => {
-  const limit = EXAMPLE.contextBudget.skillDescriptionChars; assert.equal(limit, 4500, 'the budget key exists and is 4,500');
+test('Skill descriptions fit the budget: name + description of every skill the kit installs (flow + guides + factory + weekly-check) stay within contextBudget.skillDescriptionChars', () => {
+  const limit = EXAMPLE.contextBudget.skillDescriptionChars; assert.equal(limit, 4770, 'the budget key exists and is 4,770 (4,500 before the two factory skills)');
   assert.match(EXAMPLE._help, /skillDescriptionChars/, 'documented in _help');
   const skills = guides.map((g) => g.meta).concat(fs.readdirSync(path.join(ROOT, 'workflow', 'skills')).filter((n) => n === 'flow').map((n) => G.parse(read(path.join(ROOT, 'workflow', 'skills', n, 'SKILL.md'))).meta));
-  assert.ok(skills.length === guides.length + 1);
+  for (const f of ['factory/SKILL.md', 'factory/weekly-check/SKILL.md']) skills.push(G.parse(read(path.join(ROOT, f))).meta);
+  assert.ok(skills.length === guides.length + 3);
   const total = skills.reduce((n, m) => n + m.name.length + m.description.length, 0);
-  assert.ok(total <= limit, 'name + description total ' + total + ' > ' + limit);
+  assert.ok(total <= limit, 'name + description total ' + total + ' > ' + limit); assert.ok(limit - total <= 20, 'a tight ceiling (' + total + ' of ' + limit + ')');
 });
 test('The vaguest descriptions say WHEN precisely, and artifact-work and design-workflow are clearly different', () => {
   assert.doesNotMatch(byName('testing').description, /any logic/);

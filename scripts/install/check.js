@@ -58,6 +58,17 @@ function checkHome(dir, notes, home) {
   return problems;
 }
 
+/** One line when <dir> is installed in the other mode than the one asked: a home (marker "home": true in agentio.config.json) checked as a
+ *  repo, or a repo install (kit installed, no marker, no projects/ folder) checked as a home. Else null. A home whose marker was lost
+ *  still has projects/, so it keeps the "marker" problem of checkHome. */
+function modeMismatch(dir, home) {
+  const cfg = U.readSettings(path.join(dir, 'agentio.config.json')); const marked = !!(cfg && !cfg.error && cfg.s && cfg.s.home === true);
+  if (!home && marked) return 'this folder is an Agentio home: run `node install.js --home --check ' + fwd(dir) + '`';
+  const installed = fs.existsSync(path.join(dir, '.claude', C.MANIFEST));
+  if (home && !marked && installed && !fs.existsSync(path.join(dir, 'projects'))) return 'this folder is a repo install, not an Agentio home: run `node install.js --check ' + fwd(dir) + '`';
+  return null;
+}
+
 /** The text Claude Code loads in every session of <dir>: the name and description of every skill and agent installed under
  *  .claude/ (the user's own too), and what the hooks say on a prompt when no flow is open (their path left out). */
 function alwaysLoaded(dir) {
@@ -93,4 +104,4 @@ function contextLines(dir) {
     return m.over.length ? ['Warning: over the context budget (guards/context.js): ' + X.overText(m).split('\n').join('; ')] : [];
   } catch (e) { return ['Note: the context check could not run (' + String(e.message || e).split('\n')[0] + ').']; }
 }
-module.exports = { checkHome, alwaysLoaded, budgetLine, contextLines };
+module.exports = { checkHome, modeMismatch, alwaysLoaded, budgetLine, contextLines };
