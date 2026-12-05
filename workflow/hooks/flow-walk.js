@@ -18,6 +18,7 @@ const UNREADABLE = /[$`]|%[A-Za-z_][A-Za-z0-9_]*%|^~/;
 const GLOB = /[*?[]/;
 // A backslash the two readings of parse() differ on: before a plain character (\a \_ \. \- \1).
 const WIN_BACKSLASH = /\\[^\s'"$`\\;&|<>(){}*?[\]!#]/;
+const BUSYBOX = /^(busybox|toybox)([.-]static)?(\.exe)?$/i;
 const SHELL_WORD = /^(do|then|else|elif|if|while|until|!|\{|\}|done|fi)$/;
 /** Flags that move a command into another folder, per command. "--x=dir" or "--x dir". Each one is read like a cd for that command only. */
 const DIR_FLAGS = {
@@ -48,7 +49,7 @@ function resolver(home, rebound, locals, links) {
   function target(raw, base, redirect) {
     let p = expand(raw); let short = null;
     if (UNREADABLE.test(p)) return [{ kind: 'unsure', why: 'a variable or command substitution in ' + raw }];
-    if (/\{[^{}]*,[^{}]*\}/.test(p)) {
+    if (/\{[^{}]*,[^{}]*\}/.test(p) || M.SEQ.test(p)) {
       const alts = M.braces(p);
       if (!alts) return [{ kind: 'unsure', why: 'too many names from the braces in ' + raw }];
       return alts.flatMap((alt) => target(alt, base, redirect));
@@ -192,8 +193,8 @@ function walk(command, base0, home, depth, acc, rebound, oneReading, windowsFirs
     // Leading assignments and shell keywords (do rm x, then rm x, { rm x; }) are not the command: the next word is.
     let ws = seg.words.slice(); const assigns = [];
     while (ws.length && (/^[A-Za-z_][A-Za-z0-9_]*\+?=/.test(ws[0]) || SHELL_WORD.test(ws[0]))) { if (!SHELL_WORD.test(ws[0])) assigns.push(ws[0]); ws.shift(); }
-    // busybox rm, toybox sh -c: the applet is the command.
-    while (ws.length > 1 && /^(busybox|toybox)(\.exe)?$/i.test(base(ws[0]))) ws.shift();
+    // busybox rm, toybox sh -c, busybox.static ash -c: the applet is the command. busybox --install [-s] dir writes its links into dir.
+    while (ws.length > 1 && BUSYBOX.test(base(ws[0]))) { if (ws[1] === '--install') { for (const x of ws.slice(2).filter((a) => !/^-/.test(a))) out.push(...R.target(x, cwd)); ws = []; break; } ws.shift(); }
     // A redirect writes even where the segment runs no command of its own ("> f", "{ ...; } > f", "done > f", "cd x > f"): bash opens
     // it in the folder the segment starts in.
     const segRedirs = (at) => { for (const t of seg.redirs.filter((x) => !NULLS.test(x))) out.push(...R.target(t, at, true)); };
@@ -260,7 +261,7 @@ function walk(command, base0, home, depth, acc, rebound, oneReading, windowsFirs
       for (const r of R.target(t.path, here, t.redirect || redirs.includes(t.path))) out.push(Object.assign(r, r.kind === 'path' ? extra : {}));
     }
     // A link counts for the rest of the line, after its own write (the link's name) is checked as written.
-    if (/^ln$/i.test(d.verb)) out.push(...P.linksOf(ws.slice(1), here, R, out.links));
+    if (P.makesLinks(d.verb, ws.slice(1))) out.push(...P.linksOf(ws.slice(1), here, R, out.links, d.verb));
   }
   return out;
 }

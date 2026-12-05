@@ -31,7 +31,7 @@ function scriptReach(word, here, R) {
   const what = reachOf(fs.readFileSync(p, 'utf8')); return what ? base(word) + ' mentions ' + what : null;
 }
 const SCRIPT_RUNTIME = /^(node|nodejs|bun|deno|tsx|ts-node|python[0-9.]*|py|ruby|perl|php)(\.exe)?$/i;
-const SHELLS = /^(bash|sh|zsh|dash|ksh|fish)(\.exe)?$/i;
+const SHELLS = /^(bash|sh|zsh|dash|ksh|fish|ash|mksh|csh|tcsh|yash|hush)(\.exe)?$/i;
 /** Why this simple command runs a script that reaches the kit, or null: ./x, a runtime or a shell with a file, npm/pnpm/yarn run <script>. */
 function scriptRun(ws, here, R, kitInstaller) {
   const v = base(ws[0]).toLowerCase(); const plain = (from) => ws.slice(from).find((a) => !/^-/.test(a));

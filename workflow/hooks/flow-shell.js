@@ -45,46 +45,89 @@ function parse(cmd, win) {
 }
 /** Quotes a word again when it holds spaces, so joining words and parsing them again gives the same words. */
 const quote = (w) => (/[\s;&|<>()]/.test(w) ? "'" + w.replace(/'/g, "'\\''") + "'" : w);
-// Prefix commands that run the rest of the line: their flags that take a value as the next word (sudo -u root, nice -n 5), and how
-// many plain words come before the command (timeout's duration, taskset's mask, chrt's priority). Only the prefix's own leading flags
-// go: the inner command keeps its flags (env sh -c 'x' must stay sh -c 'x').
+// Prefix commands that run the rest of the line (sudo X, timeout 5 X ...). v: the short flags that take a value (in a cluster, the first
+// such letter takes the rest of the cluster or else the next word: sudo -Eu root); long: the long flags that take one; skip: plain words
+// before the command (timeout's duration, taskset's mask, flock's lock file); out/outLong: flags whose value is a file it writes
+// (strace -o f); cmd/cmdLong: a flag whose value is the command (flock -c 'x', script -c 'x'). Only the prefix's own leading flags go:
+// the inner command keeps its flags (env sh -c 'x' must stay sh -c 'x').
+const P = (v, long, more) => Object.assign({ v: v || '', long: long || [] }, more || {});
+const TIMEOUT = P('sk', ['signal', 'kill-after'], { skip: 1 });
+const TRACE = { out: 'o', outLong: ['output'] };
 const PREFIX = {
-  sudo: { valued: /^-[ugpCDhrtUT]$|^--(user|group|prompt|chdir|host|role|type|close-from|other-user)$/ },
-  nice: { valued: /^-n$|^--adjustment$/ }, env: { valued: /^-[uCP]$|^--(unset|chdir|block-signal|default-signal|ignore-signal)$/, assigns: true },
-  timeout: { valued: /^-[sk]$|^--(signal|kill-after)$/, skip: 1 }, ionice: { valued: /^-[cnpPu]$|^--(class|classdata|pid|pgid|uid)$/ },
-  stdbuf: { valued: /^-[ioe]$|^--(input|output|error)$/ }, taskset: { skip: 1 }, chrt: { valued: /^-[TPD]$|^--sched-(runtime|period|deadline)$/, skip: 1 },
-  time: { valued: /^-[fo]$|^--(format|output)$/ }, exec: { valued: /^-a$/ }, wsl: { valued: /^-[du]$|^--(distribution|user|cd)$/ },
-  setsid: {}, nohup: {}, command: {}, builtin: {}, start: {},
+  sudo: P('ugpCDhrtUT', ['user', 'group', 'prompt', 'chdir', 'host', 'role', 'type', 'close-from', 'other-user']), doas: P('uC'), pkexec: P('', ['user']),
+  run0: P('uGD', ['user', 'group', 'chdir', 'unit', 'property', 'description', 'slice', 'machine', 'nice', 'setenv']),
+  nice: P('n', ['adjustment']), env: P('uCP', ['unset', 'chdir', 'block-signal', 'default-signal', 'ignore-signal'], { assigns: true }),
+  timeout: TIMEOUT, gtimeout: TIMEOUT, ionice: P('cnpPu', ['class', 'classdata', 'pid', 'pgid', 'uid']), stdbuf: P('ioe', ['input', 'output', 'error']),
+  taskset: P('', [], { skip: 1 }), chrt: P('TPD', ['sched-runtime', 'sched-period', 'sched-deadline'], { skip: 1 }),
+  time: P('fo', ['format', 'output'], TRACE), exec: P('a'), wsl: P('du', ['distribution', 'user', 'cd']),
+  setsid: P(), nohup: P(), command: P(), builtin: P(), start: P(), unbuffer: P(), firejail: P(), faketime: P('', [], { skip: 1 }),
+  fakeroot: P('lsi', ['lib', 'faked', 'save-file', 'load-file'], { out: 's', outLong: ['save-file'] }),
+  flock: P('wE', ['timeout', 'conflict-exit-code'], { skip: 1, skipWrites: true, cmd: 'c', cmdLong: ['command'] }),
+  strace: P('oeEpPsSuXIbaU', ['output', 'trace', 'signal', 'attach', 'user', 'string-limit'], TRACE),
+  ltrace: P('oeEpsuAaDnlLxw', ['output', 'library'], TRACE),
+  numactl: P('NmCpiP', ['cpunodebind', 'membind', 'physcpubind', 'preferred', 'interleave']),
+  'systemd-run': P('pEuMH', ['unit', 'property', 'description', 'slice', 'uid', 'gid', 'setenv', 'working-directory', 'on-calendar', 'on-active', 'machine', 'host', 'nice']),
+  nsenter: P('tSG', ['target', 'setuid', 'setgid']), unshare: P('RwSG', ['root', 'wd', 'setuid', 'setgid', 'map-user', 'map-group', 'propagation', 'setgroups']),
+  chroot: P('', ['userspec', 'groups'], { skip: 1, root: true }), prlimit: P('p', ['pid']),
+  script: P('cEOBIT', ['command', 'echo', 'log-out', 'log-io', 'log-in', 'log-timing', 'logging-format'], { cmd: 'c', cmdLong: ['command'], out: 'OBIT', outLong: ['log-out', 'log-io', 'log-in', 'log-timing'], files: true }),
+  proot: P('rbwqkm', ['rootfs', 'bind', 'cwd', 'qemu', 'kernel-release', 'mount']), cpulimit: P('lpe', ['limit', 'pid', 'exe']), trickle: P('udwtnL'), caffeinate: P('tw'),
 };
-// xargs flags that take a value as the next word (xargs -I {} rm {}: {} is the placeholder, rm the command).
-const XARGS_VALUE = /^-[ILnPsdEa]$|^--(arg-file|delimiter|max-lines|max-args|max-procs|max-chars|process-slot-var|eof)$/;
-const SHELL_WRAP = /^(bash|sh|zsh|dash|ksh|fish|cmd|cmd\.exe|powershell|powershell\.exe|pwsh|pwsh\.exe|eval|wsl|su|sudo|env|nohup|time|timeout|nice|ionice|stdbuf|taskset|chrt|setsid|npx|xargs|find|parallel|watch|exec|command|builtin|start|Invoke-Expression|iex|Start-Process|bunx)$/i;
-/** The command after a prefix's own flags (PREFIX). env -S 'x y' splits its value into the command. */
+// xargs flags that take a value (xargs -I {} rm {}: {} is the placeholder, rm the command; -rI {} the same).
+const XARGS = P('ILnPsdEa', ['arg-file', 'delimiter', 'max-lines', 'max-args', 'max-procs', 'max-chars', 'process-slot-var', 'eof']);
+// Shells that run "-c 'X'".
+const SHELL_C = /^(bash|sh|zsh|dash|ksh|fish|su|ash|mksh|csh|tcsh|yash|hush)$/;
+const SHELL_WRAP = new RegExp('^(bash|sh|zsh|dash|ksh|fish|ash|mksh|csh|tcsh|yash|hush|cmd|cmd\\.exe|powershell|powershell\\.exe|pwsh|pwsh\\.exe|eval|su|npx|xargs|find|parallel|watch|'
+  + 'Invoke-Expression|iex|Start-Process|bunx|' + Object.keys(PREFIX).join('|') + ')$', 'i');
+/** One option at rest[k] of a prefix with spec: { n: words it takes, val: its value or null, flag: its name, letter: the short letter }. null: no option. */
+function option(spec, rest, k) {
+  const a = rest[k];
+  if (!/^-./.test(a) || a === '--') return null;
+  const long = /^--([^=]+)(?:=(.*))?$/s.exec(a);
+  if (long) { const takes = spec.long.concat(spec.cmdLong || [], spec.outLong || []).includes(long[1]); return long[2] !== undefined ? { n: 1, val: long[2], flag: long[1] } : { n: takes ? 2 : 1, val: takes ? rest[k + 1] : null, flag: long[1] }; }
+  for (let j = 1; j < a.length; j++) {
+    if (!(spec.v + (spec.cmd || '') + (spec.out || '')).includes(a[j])) continue;
+    return j < a.length - 1 ? { n: 1, val: a.slice(j + 1), letter: a[j] } : { n: 2, val: rest[k + 1], letter: a[j] };
+  }
+  return { n: 1, val: null };
+}
+/** The command after a prefix's own flags (PREFIX), then a "> file" for each file the prefix itself writes. null: it cannot be read
+ *  (chroot into another root). env -S 'x y' splits its value into the command. */
 function afterPrefix(v, rest) {
-  const spec = PREFIX[v]; let k = 0; let split = '';
+  const spec = PREFIX[v]; let k = 0; let split = ''; let cmd = null; const files = [];
+  const take = (o) => {
+    if (o.val === null || o.val === undefined) return;
+    if ((o.letter && (spec.out || '').includes(o.letter)) || (o.flag && (spec.outLong || []).includes(o.flag))) files.push(o.val);
+    if ((o.letter && o.letter === spec.cmd) || (o.flag && (spec.cmdLong || []).includes(o.flag))) cmd = o.val;
+  };
   while (k < rest.length) {
     const a = rest[k];
     if (a === '--') { k++; break; }
     if (spec.assigns && /^[A-Za-z_][A-Za-z0-9_]*=/.test(a)) { k++; continue; }
-    if (!/^-./.test(a)) break;
-    if (v === 'env' && /^(-S|--split-string)$/.test(a)) { split = rest[k + 1] || ''; k += 2; continue; }
-    if (v === 'env' && /^(-S.|--split-string=)/.test(a)) { split = a.replace(/^(-S|--split-string=)/, ''); k++; continue; }
-    k += spec.valued && spec.valued.test(a) ? 2 : 1;
+    if (v === 'env' && /^-[a-zA-Z]*S/.test(a)) { const j = a.indexOf('S'); split = j < a.length - 1 ? a.slice(j + 1) : rest[k + 1] || ''; k += j < a.length - 1 ? 1 : 2; continue; }
+    if (v === 'env' && /^--split-string(=|$)/.test(a)) { split = a.includes('=') ? a.slice(a.indexOf('=') + 1) : rest[k + 1] || ''; k += a.includes('=') ? 1 : 2; continue; }
+    const o = option(spec, rest, k); if (!o) break;
+    take(o); k += o.n;
   }
-  const cmd = rest.slice(k + (spec.skip || 0)).map(quote).join(' ');
-  return split ? split + (cmd ? ' ' + cmd : '') : cmd;
+  for (let n = 0; n < (spec.skip || 0) && k < rest.length; n++, k++) {
+    if (spec.root && !/^\/+$/.test(rest[k])) return null; // chroot <dir>: the command's paths are inside <dir>
+    if (spec.skipWrites) files.push(rest[k]);
+  }
+  if (spec.cmd && rest[k] !== undefined) { const o = option(spec, rest, k); if (o && o.n) { take(o); if (cmd !== null) k += o.n; } }
+  if (spec.files) { files.push(...rest.slice(k)); k = rest.length; } // script [file]: the file is its log, not a command
+  const line = cmd !== null ? cmd : rest.slice(k).map(quote).join(' ');
+  return [split ? split + (line ? ' ' + line : '') : line].concat(files.map((x) => '> ' + quote(x)));
 }
 /** The inner command of a wrapper: bash -c "X", cmd /c X, powershell -c X, eval X, sudo X, xargs rm, find ... -exec X ;  */
 function inner(words) {
   const v = (words[0] || '').replace(/^.*[\\/]/, '').toLowerCase();
   const rest = words.slice(1);
-  if (/^(bash|sh|zsh|dash|ksh|fish|su)$/.test(v)) { const k = rest.findIndex((a) => /^-[a-z]*c$/.test(a)); return k >= 0 ? [rest.slice(k + 1).join(' ')] : null; }
+  if (SHELL_C.test(v)) { const k = rest.findIndex((a) => /^-[a-z]*c$/.test(a)); return k >= 0 ? [rest.slice(k + 1).join(' ')] : null; }
   if (/^cmd(\.exe)?$/.test(v)) { const k = rest.findIndex((a) => /^\/[ck]$/i.test(a)); return k >= 0 ? [rest.slice(k + 1).join(' ')] : null; }
   if (/^(powershell|pwsh)(\.exe)?$/.test(v)) { const k = rest.findIndex((a) => /^-(c|command|encodedcommand|ec|file|f)$/i.test(a)); if (k >= 0 && /^-(e|ec|encodedcommand)/i.test(rest[k])) return null; return k >= 0 ? [rest.slice(k + 1).join(' ')] : null; }
   if (v === 'eval' || v === 'invoke-expression' || v === 'iex') return [rest.join(' ')];
-  if (Object.prototype.hasOwnProperty.call(PREFIX, v)) return [afterPrefix(v, rest)];
+  if (Object.prototype.hasOwnProperty.call(PREFIX, v)) return afterPrefix(v, rest);
   if (v === 'xargs' || v === 'parallel' || v === 'watch') {
-    let k = 0; while (k < rest.length && /^-/.test(rest[k])) k += v === 'xargs' && XARGS_VALUE.test(rest[k]) ? 2 : 1;
+    let k = 0; while (k < rest.length && /^-/.test(rest[k])) k += v === 'xargs' ? option(XARGS, rest, k).n : 1;
     return k < rest.length ? [rest.slice(k).map(quote).join(' ') + ' __UNKNOWN_ARGS__'] : null;
   }
   if (v === 'find') {

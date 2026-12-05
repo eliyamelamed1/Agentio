@@ -8,6 +8,7 @@
 // locked: this rule cannot be switched off itself (guards/launch.js).
 const fs = require('fs'); const path = require('path');
 const C = require('../cmd'); const { engine, EDITS, fileAfter, readOr } = require('../common');
+const M = engine('flow-match');
 const NAME = 'agentio.config.json';
 const WHY = 'a rule can be switched off only by the user editing the file';
 const parse = (t) => { try { const c = JSON.parse(String(t || '').replace(/^﻿/, '')); return c && typeof c === 'object' && !Array.isArray(c) ? c : {}; } catch (e) { return {}; } };
@@ -37,11 +38,17 @@ module.exports = {
     const cmd = String(ti.command || ''); const W = engine('flow-walk'); const L = ctx.L; let items;
     const cwd = L.real(L.clean(path.resolve(ctx.root, L.norm(input.cwd || ctx.root))));
     try { items = W.walk(C.withoutHeredocs(cmd), cwd, L.real(L.home())); } catch (e) { items = [{ kind: 'unsure' }]; }
-    // A write the guard cannot read counts when the text could be naming the file (an unreadable write elsewhere is not this rule's).
-    const names = /agentio|config/i.test(cmd.replace(/["'\\]/g, ''));
+    // A write the guard cannot read counts when the text names the file (an unreadable write elsewhere is not this rule's).
+    const names = /agentio/i.test(cmd.replace(/["'\\]/g, ''));
     const configs = [L.real(ctx.root) + '/' + NAME, cwd + '/' + NAME];
+    // A folder write counts only when it can delete or replace the file itself: rm -r / git rm -r of a folder that holds it, or a glob
+    // whose last name matches it. Writes into the folder (cp x ., tar -x, git restore ., prettier --write .) leave its keys to the
+    // result check (guards/rules-off.js).
+    const holds = (it) => configs.some((c) => W.reaches(it, c)) || (!it.glob && fs.existsSync(it.abs + '/' + NAME));
+    const deletes = (it) => it.rm || it.gitSub === 'rm';
+    const globHit = (it) => it.glob && configs.some((c) => W.reaches(it, c)) && M.segMatch(it.glob[it.glob.length - 1], NAME, process.platform === 'win32');
     const hit = items.some((it) => (it.kind === 'unsure' && names) || (it.kind === 'path' && (L.lower(path.basename(it.abs || '')) === NAME
-      || (it.folder && (configs.some((c) => W.reaches(it, c)) || (it.glob ? it.glob.length === 1 && it.glob[0] === '**' : fs.existsSync(it.abs + '/' + NAME)))))));
+      || (it.folder && (globHit(it) || (deletes(it) && holds(it)))))));
     return hit ? { block: 'this shell command may write ' + NAME + ', and the guard cannot tell whether it switches a rule off (' + WHY + '). Change other keys with the Edit tool.' } : null;
   },
 };

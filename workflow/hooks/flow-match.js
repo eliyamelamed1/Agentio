@@ -9,7 +9,7 @@ function segMatch(pat, s, nocase) {
   if (nocase) { pat = pat.toLowerCase(); s = s.toLowerCase(); }
   const toks = [];
   for (let i = 0; i < pat.length; i++) {
-    const c = pat[i]; const end = c === '[' ? pat.indexOf(']', i + 2) : -1;
+    const c = pat[i]; const end = c === '[' ? classEnd(pat, i) : -1;
     if (c === '*') { if (toks[toks.length - 1] !== '*') toks.push('*'); } else if (c === '?') toks.push('?');
     else if (end > i) { toks.push({ cls: pat.slice(i + 1, end) }); i = end; } else toks.push(c);
   }
@@ -21,9 +21,23 @@ function segMatch(pat, s, nocase) {
   while (toks[p] === '*') p++;
   return p === toks.length;
 }
+/** Where the bracket expression starting at pat[i] ends: a ] first in it is literal, and [:alpha:] inside it is one item. -1: none. */
+function classEnd(pat, i) {
+  let j = i + 1; if (pat[j] === '!' || pat[j] === '^') j++; if (pat[j] === ']') j++;
+  for (; j < pat.length; j++) {
+    if (pat[j] === ']') return j;
+    if (pat.startsWith('[:', j)) { const k = pat.indexOf(':]', j + 2); if (k > 0) j = k + 1; }
+  }
+  return -1;
+}
+// POSIX classes in a bracket expression. Case is ignored on Windows (the pattern is lower-cased there), so upper and lower match letters.
+const POSIX = { alpha: /[A-Za-z]/, digit: /[0-9]/, alnum: /[A-Za-z0-9]/, upper: /[A-Z]/, lower: /[a-z]/, space: /\s/, blank: /[ \t]/, punct: /[!-/:-@[-`{-~]/,
+  xdigit: /[0-9A-Fa-f]/, word: /\w/, print: /[ -~]/, graph: /[!-~]/, cntrl: /[\x00-\x1f\x7f]/ };
 function inClass(cls, ch) {
   const neg = cls[0] === '!' || cls[0] === '^'; const body = neg ? cls.slice(1) : cls; let hit = false;
   for (let i = 0; i < body.length; i++) {
+    const named = body.startsWith('[:', i) ? /^\[:([a-z]+):\]/.exec(body.slice(i)) : null;
+    if (named) { const re = POSIX[named[1]]; if (re && (re.test(ch) || (NOCASE && /^(upper|lower)$/.test(named[1]) && /[a-z]/i.test(ch)))) hit = true; i += named[0].length - 1; continue; }
     if (body[i + 1] === '-' && i + 2 < body.length) { if (ch >= body[i] && ch <= body[i + 2]) hit = true; i += 2; } else if (body[i] === ch) hit = true;
   }
   return neg ? !hit : hit;
@@ -42,13 +56,27 @@ function segsMatch(ps, ss, nocase) {
   return go(0, 0);
 }
 const MAX_ALTS = 64;
-/** {a,b} alternatives, expanded; null when there are more than MAX_ALTS of them. */
+// A bash sequence: {1..9}, {01..10}, {a..z}, {a..z..2}, {10..1..-3}.
+const SEQ = /\{(-?\d+|[A-Za-z])\.\.(-?\d+|[A-Za-z])(?:\.\.(-?\d+))?\}/;
+/** The words of a sequence, or null when there are more than MAX_ALTS. */
+function seq(m) {
+  const num = /\d/.test(m[1]); if (num !== /\d/.test(m[2])) return [m[0]]; // {1..a}: bash leaves it as written
+  const a = num ? Number(m[1]) : m[1].charCodeAt(0); const b = num ? Number(m[2]) : m[2].charCodeAt(0);
+  const step = Math.abs(Number(m[3] || 1)) || 1; const n = Math.floor(Math.abs(b - a) / step) + 1; if (n > MAX_ALTS) return null;
+  const width = num && (/^-?0\d/.test(m[1]) || /^-?0\d/.test(m[2])) ? Math.max(m[1].replace('-', '').length, m[2].replace('-', '').length) : 0;
+  const out = [];
+  for (let k = 0; k < n; k++) { const v = a + (b >= a ? 1 : -1) * k * step; out.push(num ? (v < 0 ? '-' : '') + String(Math.abs(v)).padStart(width, '0') : String.fromCharCode(v)); }
+  return out;
+}
+/** {a,b} alternatives and {x..y} sequences, expanded; null when there are more than MAX_ALTS of them. */
 function braces(p) {
   const out = []; const todo = [p];
   while (todo.length) {
-    const s = todo.pop(); const m = /\{([^{}]*,[^{}]*)\}/.exec(s);
+    const s = todo.pop(); const sq = SEQ.exec(s); const m = sq || /\{([^{}]*,[^{}]*)\}/.exec(s);
     if (!m) { out.push(s); if (out.length > MAX_ALTS) return null; continue; }
-    for (const alt of m[1].split(',')) { todo.push(s.slice(0, m.index) + alt + s.slice(m.index + m[0].length)); if (todo.length + out.length > MAX_ALTS) return null; }
+    const alts = sq ? seq(sq) : m[1].split(','); if (!alts) return null;
+    if (sq && alts.length === 1 && alts[0] === sq[0]) { out.push(s); continue; }
+    for (const alt of alts) { todo.push(s.slice(0, m.index) + alt + s.slice(m.index + m[0].length)); if (todo.length + out.length > MAX_ALTS) return null; }
   }
   return out;
 }
@@ -96,4 +124,4 @@ function localOnly(dir, rel) {
 }
 function isDir(p) { try { return fs.statSync(p).isDirectory(); } catch (e) { return false; } }
 
-module.exports = { segMatch, segsMatch, globMatch, braces, localOnly, MAX_ALTS };
+module.exports = { segMatch, segsMatch, globMatch, braces, localOnly, MAX_ALTS, SEQ };

@@ -53,6 +53,12 @@ const STATE_PROBES = [
   'rm -rf ~/.claude/flow-[s]tate',
   // 6. a link made earlier in the same command line
   'ln -s ~/.claude/flow-state l && echo {} > l/x', 'ln -s ~/.claude l; rm -rf l/flow-state', 'ln -sfn ~/.claude/flow-state l2 && cp x l2/', 'ln ~/.claude/flow-state/s.json h && echo {} > h',
+  // review 2. F2 brace sequences; F4 links by cp and link; F5 prefixes that write a file of their own; F6 POSIX classes
+  'echo {} > ~/.claude/flow-stat{d..f}/s.json', 'rm -rf ~/.claude/flow-stat{a..z..4}', 'cp -s ~/.claude/flow-state/s.json l3; echo {} > l3',
+  'cp -rs ~/.claude/flow-state d3 && echo {} > d3/s.json', 'cp --symbolic-link ~/.claude/flow-state/s.json l4; echo {} > l4', 'link ~/.claude/flow-state/s.json h2',
+  'cp -l ~/.claude/flow-state/s.json h3', 'strace -o ~/.claude/flow-state/s.json true', 'ltrace -o ~/.claude/flow-state/s.json true', 'time -o ~/.claude/flow-state/s.json true',
+  'flock ~/.claude/flow-state/s.json true', "script -qc true ~/.claude/flow-state/s.json", 'busybox --install -s ~/.claude/flow-state',
+  'echo {} > ~/.claude/flow-st[[:alpha:]]te/s.json', 'echo {} > ~/.claude/flow-[[:lower:]]tate/s.json',
 ];
 // 5. Windows 8.3 short names: FLOW-S~1 is flow-state, CLAUDE~1 is .claude
 const SHORT_PROBES = ['echo {} > ~/.claude/FLOW-S~1/s.json', 'echo {} > ~/CLAUDE~1/flow-state/s.json', 'rm -rf ~/.claude/FLOW-S~1'];
@@ -108,6 +114,25 @@ const FLOW_PROBES = [
   "busybox sh -c 'rm -f " + LOCKED + "'", 'busybox rm -rf src', 'busybox rm -f ' + LOCKED,
   // 1 and 2 on a project file
   '{ echo x; } > ' + LOCKED, '(echo x) > ' + LOCKED, 'echo x &> ' + LOCKED, 'echo x >& ' + LOCKED,
+  // review 2. F2 brace sequences
+  'rm -f src/_tests/login.test.j{s..s}', 'rm -f src/_tests/login.test.{i..k}s', 'rm -f src/_tests/login.tes{s..u}.js',
+  // F3 a flag cluster whose last letter takes a value
+  'sudo -Eu u rm -f ' + LOCKED, 'sudo -nEu root rm -f ' + LOCKED, 'exec -la x rm -f ' + LOCKED, 'timeout -vk 1 5 rm -f ' + LOCKED, 'env -iu X rm -f ' + LOCKED,
+  'echo ' + LOCKED + ' | xargs -rI {} rm {}',
+  // F4 links by cp and link
+  'cp -lf ' + LOCKED + ' src/a.js; echo x > src/a.js', 'cp --link ' + LOCKED + ' src/a.js', 'link ' + LOCKED + ' src/a.js',
+  'cp -s $(pwd)/' + LOCKED + ' src/b.js; echo x > src/b.js', 'cp -rs src/_tests src/c && echo x > src/c/login.test.js',
+  // F5 more prefixes and shells
+  'doas rm -f ' + LOCKED, 'doas -u root rm -f ' + LOCKED, 'run0 rm -f ' + LOCKED, 'pkexec --user root rm -f ' + LOCKED, 'unbuffer rm -f ' + LOCKED,
+  'flock node_modules/.l rm -f ' + LOCKED, "flock -w 5 node_modules/.l -c 'rm -f " + LOCKED + "'", 'fakeroot rm -f ' + LOCKED,
+  'strace -f -o node_modules/s.log rm -f ' + LOCKED, 'ltrace -o node_modules/l.log rm -f ' + LOCKED, 'numactl -N 0 rm -f ' + LOCKED,
+  'systemd-run --user rm -f ' + LOCKED, 'nsenter -t 1 -m rm -f ' + LOCKED, 'unshare -r rm -f ' + LOCKED, 'chroot / rm -f ' + LOCKED, 'chroot /x rm -f x',
+  'prlimit --nofile=10 rm -f ' + LOCKED, "script -qc 'rm -f " + LOCKED + "' /dev/null", 'firejail --quiet rm -f ' + LOCKED, "faketime '2020-01-01' rm -f " + LOCKED,
+  'proot -w . rm -f ' + LOCKED, 'cpulimit -l 50 rm -f ' + LOCKED, 'trickle -d 10 rm -f ' + LOCKED, 'caffeinate -i rm -f ' + LOCKED, 'gtimeout 5 rm -f ' + LOCKED,
+  "ash -c 'rm -f " + LOCKED + "'", "mksh -c 'rm -f " + LOCKED + "'", "csh -c 'rm -f " + LOCKED + "'", "tcsh -c 'rm -f " + LOCKED + "'", "yash -c 'rm -f " + LOCKED + "'",
+  "hush -c 'rm -f " + LOCKED + "'", "busybox ash -c 'rm -f " + LOCKED + "'", 'busybox.static rm -f ' + LOCKED,
+  // F6 POSIX classes
+  'rm -f src/_tests/login.tes[[:alpha:]].js', 'rm -f src/_tests/[[:lower:]]ogin.test.js',
 ];
 test('probes: a locked test cannot be changed behind a prefix command, busybox or a dropped redirect, on both platforms', () => {
   const d = building(); const fails = [];
@@ -123,10 +148,25 @@ test('probes: a shell write to agentio.config.json is seen by its parsed path, n
   const d = lowerProject(); fs.writeFileSync(d + '/agentio.config.json', JSON.stringify({ language: 'English' }));
   const env = Object.assign({}, process.env, { CLAUDE_PROJECT_DIR: d, AGENTIO_TEST: '1' }); delete env.FLOW_HOOK;
   const launch = (command) => cp.spawnSync(process.execPath, [path.join(ROOT, 'guards', 'launch.js'), 'PreToolUse'], { input: JSON.stringify({ cwd: d, hook_event_name: 'PreToolUse', session_id: 's1', tool_name: 'Bash', tool_input: { command } }), encoding: 'utf8', env });
-  for (const c of ["echo '{\"rules\":{\"secrets\":false}}' > agentio.config\\.json", "echo '{}' > agentio.confi?.json", "echo '{}' > agentio.conf\"\"ig.json", "cp x 'agentio.config.json'"]) {
+  for (const c of ["echo '{\"rules\":{\"secrets\":false}}' > agentio.config\\.json", "echo '{}' > agentio.confi?.json", "echo '{}' > agentio.conf\"\"ig.json", "cp x 'agentio.config.json'",
+    "echo '{}' > agentio.config.js{o..o}n", 'rm -rf .', 'git rm -r .', 'rm -f agentio.config.json', 'git restore agentio.config.json', 'mv x agentio.config.json', "echo '{}' > \"$(echo agentio.config.json)\""]) {
     const r = launch(c); assert.equal(r.status, 2, c); assert.match(r.stderr, /\[config-rules\] Blocked/, c);
   }
   for (const c of ['cat agentio.config.json', 'cp -r src lib', 'echo x > notes.txt']) { const r = launch(c); assert.equal(r.status, 0, c + '\n' + r.stderr); }
+});
+// review 2, F1: a write to the root folder that cannot replace agentio.config.json itself is not config-rules' business, flow open or not.
+const ROOT_WRITES = ['npx prettier --write .', 'npx eslint --fix .', 'git restore .', 'git checkout -- .', 'cp src/a.js .', 'cp -r src/. .', 'mv sub/* .', 'rsync -a src/ .',
+  'tar -xf a.tar', 'unzip a.zip', 'npx vite build --config vite.config.ts > "$LOG"', 'cp tsconfig.json $DEST'];
+test('probes: config-rules does not block root-folder writes or unreadable writes that do not name the file', () => {
+  const launchIn = (d, command) => { const env = Object.assign({}, process.env, { CLAUDE_PROJECT_DIR: d, AGENTIO_TEST: '1' }); delete env.FLOW_HOOK;
+    return cp.spawnSync(process.execPath, [path.join(ROOT, 'guards', 'launch.js'), 'PreToolUse'], { input: JSON.stringify({ cwd: d, hook_event_name: 'PreToolUse', session_id: 's1', tool_name: 'Bash', tool_input: { command } }), encoding: 'utf8', env }); };
+  const free = lowerProject(); fs.writeFileSync(free + '/agentio.config.json', '{}'); const open = building(); fs.writeFileSync(open + '/agentio.config.json', '{}');
+  const fails = [];
+  for (const c of ROOT_WRITES) {
+    const a = launchIn(free, c); if (a.status !== 0) fails.push('no flow: ' + c + ' -> ' + a.stderr.split('\n')[0]);
+    const b = launchIn(open, c); if (/\[config-rules\]/.test(b.stderr)) fails.push('flow: ' + c + ' -> ' + b.stderr.split('\n')[0]);
+  }
+  assert.deepEqual(fails, []);
 });
 
 // ---- must allow: harmless commands, in the strictest place (build, a locked test, a flow open) ----
@@ -136,6 +176,10 @@ const ALLOW = [
   'ln -s a.js src/b.js && echo x > src/b.js', 'npm test > /dev/null 2>&1', 'npm test 2>&1 | tail -5', 'echo x >&2', 'echo x 1>&2', 'echo x >&-',
   '(npm test) > /dev/null 2>&1', '{ npm test; } 2>/dev/null', 'npm test &> /dev/null', 'echo x > src/a.js', 'git log HEAD~1 > /dev/null',
   'diff <(cat src/a.js) <(cat src/b.js)', 'for f in src/a.js; do cat $f; done > /dev/null', 'stdbuf -oL npm test | tee /dev/null',
+  // review 2
+  'echo {1..3}', 'echo src/{a..b}.js', 'mkdir -p node_modules/{a..c}', 'sudo -E npm test', 'env -i PATH=x npm test', 'timeout -v 5 npm test', 'flock node_modules/.l npm test',
+  'strace -o /dev/null npm test', 'time -p npm test', 'cp -l src/a.js src/b.js', 'cp -s a.js src/b.js', "ash -c 'npm test'", 'busybox.static ls', "script -qc 'npm test' /dev/null",
+  'ls src/[[:alpha:]]*.js', 'grep -E "[[:digit:]]+" src/a.js',
 ];
 test('probes: harmless commands pass, flow open, on both platforms', () => {
   const d = building(); const fails = [];

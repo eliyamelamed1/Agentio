@@ -34,6 +34,17 @@ Generated from `guards/layers.json` (`node guards/context.js --rules --write`), 
 | **Not caught** | See the limits in [`workflow/INSTALL.md`](../workflow/INSTALL.md#limits-honestly): a program that hides what it does; a process the agent started that pipes a prompt into a hook (not refused: its receipt shows it); the Read tool on `.env`. |
 <!-- /layers -->
 
+### Known limits of the shell guard
+
+The shell guard reads command text; it is not a sandbox. `workflow/hooks/test/guard-probes.test.js` lists every bypass it closes. Known
+spellings it does not read, left to the seals and the result checks:
+
+- ANSI-C quoting in a path: `$'\x66low-state'`.
+- `$PWD/…` (or another variable the guard does not know) after a link made on the same line.
+- `bash -O extglob` patterns: `@(…)`, `+(…)`, `!(…)`.
+- `git -C <the state folder> init` and other git commands that write into the folder they are pointed at.
+- A hard link made by a program the guard does not know, then written in a later call.
+
 ## The rules
 
 Generated from `guards/rules/` (`node guards/context.js --rules --write`):

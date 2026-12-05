@@ -42,10 +42,16 @@ function longNames(raw, p, cwd) {
   }
   return { p: segs.join('/'), short };
 }
-/** ln target link, ln t1 t2 dir/, ln -t dir t: records each link made (from: the link, to: what it leads to) for the rest of the line.
- *  A symbolic link's relative target counts from the link's folder; a hard link's from the folder ln runs in. Returns unsure items. */
-function linksOf(args, here, R, links) {
-  let dirOpt = null; let noDir = false; const ps = []; let sym = false; let after = false;
+// cp flags that make links instead of copies: -l / --link (hard), -s / --symbolic-link (symbolic), alone or in a cluster (-rs, -lf).
+const CP_LINK = /^(--link|--symbolic-link|-[a-zA-Z]*[ls][a-zA-Z]*)$/;
+/** Does this command make links (ln, link, cp -l / -s)? */
+const makesLinks = (verb, args) => /^(ln|link)$/i.test(verb) || (/^cp$/i.test(verb) && args.some((a) => CP_LINK.test(a) && !/^--(?!link$|symbolic-link$)/.test(a)));
+/** ln target link, ln t1 t2 dir/, ln -t dir t, link a b, cp -l / cp -s: records each link made (from: the link, to: what it leads to) for
+ *  the rest of the line. A symbolic link's relative target counts from the link's folder; a hard link's from the folder it runs in.
+ *  A hard link is a second name for the same file: writing through it later (in this call or the next) writes the file, so its
+ *  target counts as written now. Returns those writes and unsure items. */
+function linksOf(args, here, R, links, verb) {
+  let dirOpt = null; let noDir = false; const ps = []; let sym = false; let after = false; const cp = /^cp$/i.test(verb || '');
   for (let i = 0; i < args.length; i++) {
     const a = args[i];
     if (after || !/^-./.test(a)) { ps.push(a); continue; }
@@ -53,7 +59,8 @@ function linksOf(args, here, R, links) {
     if (/^(-t|--target-directory)$/.test(a)) { dirOpt = args[++i]; continue; }
     if (/^--target-directory=/.test(a)) { dirOpt = a.slice(a.indexOf('=') + 1); continue; }
     if (/^(-S|--suffix)$/.test(a)) { i++; continue; }
-    if (/^--symbolic$/.test(a) || /^-[a-zA-Z]*s/.test(a)) sym = true;
+    if (/^--(symbolic|symbolic-link)$/.test(a) || /^-[a-zA-Z]*s/.test(a)) sym = true;
+    if (cp && /^--[a-z]+=/.test(a)) continue;
     if (/^(--no-target-directory|-[a-zA-Z]*T[a-zA-Z]*)$/.test(a)) noDir = true;
   }
   if (here === null) return ps.length ? [{ kind: 'unsure', why: 'a link made where the folder is not known' }] : [];
@@ -71,7 +78,8 @@ function linksOf(args, here, R, links) {
     const to = from === null ? null : R.dir(src, sym ? L.norm(path.dirname(from)) : here); // an absolute src ignores the folder
     if (from === null || to === null) { out.push({ kind: 'unsure', why: 'a link whose ends cannot be read (' + src + ' -> ' + link + ')' }); continue; }
     if (from !== to) links.push({ from, to });
+    if (!sym) out.push(...R.target(src, here).map((t) => Object.assign(t, { hardLink: true })));
   }
   return out;
 }
-module.exports = { winPath, shortGlob, longNames, follow, linksOf };
+module.exports = { winPath, shortGlob, longNames, follow, linksOf, makesLinks };
