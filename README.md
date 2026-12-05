@@ -3,6 +3,10 @@
 A kit for working with coding agents on tasks that need planning. Claude Code only; the hooks are guard rails, not a sandbox.
 You stop three times; the agent does the rest, and hooks make sure no step is skipped.
 
+[![ci](https://github.com/eliyamelamed1/piano-falling-tiles/actions/workflows/ci.yml/badge.svg)](https://github.com/eliyamelamed1/piano-falling-tiles/actions/workflows/ci.yml)
+
+CI runs the full suite on Linux and Windows, Node 18 and 22.
+
 ```mermaid
 flowchart LR
   Q["1 · Questions<br/>you answer"]:::you --> P["2 · Plan page<br/>you approve"]:::you
@@ -31,7 +35,7 @@ Why the kit is built the way it is: the decision records in [docs/decisions/](do
 - `settings.json` runs one command per event, `.claude/guards/launch.js`: the flow's rules first, then generic ones (secrets, force-push, `rm -r` on a root, a push to main the user did not ask for, a push while checks are red). One answer per event.
 - Switch a generic rule off per project: `"rules": { "<id>": false }` in `agentio.config.json`. The list: [guards/README.md](guards/README.md).
 - `node guards/context.js` counts the text that loads on every turn against `contextBudget`; the hooks' own text per turn is capped.
-- An approval counts only when it is your whole message, and each one leaves a receipt: the same turn says what was approved, and `flow-state.js status` lists every approval with its time and message, so a forged one is visible.
+- An approval counts only when it is your whole message, and each one leaves a receipt: the same turn says what was approved, and `flow-state.js status` lists every approval with its time and message, so a forged one shows up in `status` (if you look; it is not refused).
 
 ## factory in short
 

@@ -43,7 +43,8 @@ const seenPath = (root) => filePath(root).replace(/\.firings\.jsonl$/, '.seen.js
 const TRANSCRIPT_FRESH_MS = 2 * 60 * 60 * 1000;
 function isReal(input) {
   if (process.env.AGENTIO_TEST === '1' || !input || typeof input.transcript_path !== 'string' || !input.transcript_path) return false;
-  const base = norm(process.env.CLAUDE_CONFIG_DIR || norm(os.homedir()) + '/.claude') + '/projects/';
+  const raw = norm(process.env.CLAUDE_CONFIG_DIR || norm(os.homedir()) + '/.claude') + '/projects';
+  let base; try { base = norm(fs.realpathSync(raw)) + '/'; } catch (e) { return false; } // real on both sides (Windows short names, symlinks)
   let real; try { real = norm(fs.realpathSync(input.transcript_path)); } catch (e) { return false; }
   if (!lower(real).startsWith(lower(base))) return false;
   try { return Date.now() - fs.statSync(real).mtimeMs < TRANSCRIPT_FRESH_MS; } catch (e) { return false; }
