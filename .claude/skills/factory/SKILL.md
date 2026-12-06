@@ -57,7 +57,7 @@ is refused) · `status` · `sync` (sends waiting status changes to the tracker) 
 
 ## Tracker
 
-Optional: `factory.tracker` in agentio.config.json (`type`: `jira`; `baseUrl`, `project`, `statusMap`, and the NAMES of the
-environment variables `userEnv` / `tokenEnv`). A token never goes in a file: a `token` key is refused at every command, and so is a
-plain-http `baseUrl` (except localhost). Each status change waits on the card
+Optional: `factory.tracker` in agentio.config.json (`type`: `github`; `repo` ("owner/name"), `statusMap` (status → label, or `closed`), and the NAME of the
+environment variable `tokenEnv`, default `GITHUB_TOKEN`). A token never goes in a file: a `token` key is refused at every command, and so is a
+plain-http `apiUrl` (except localhost). Each status change waits on the card
 (`trackerPending`); run `FACTORY sync` after each stop. A network failure is one warning line and a retry later, never a block.
