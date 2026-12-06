@@ -13,7 +13,7 @@ const ROLE_SCOPE = ['team/**', '.claude/agents/**', 'guides/**', '.claude/skills
 const re = (...parts) => new RegExp(parts.join(''), 'i');
 const PATTERNS = [
   { name: 'private-app-name', re: re('zb', 'ite'), why: 'the name of the private app' },
-  { name: 'ticket-key', re: re('\\bKA', 'N-\\d+'), why: 'a Jira key' },
+  { name: 'ticket-key', re: re('\\bKA', 'N-\\d+'), why: 'a tracker ticket key' },
   { name: 'owner-name', re: re('eli', 'ya|mela', 'med'), why: 'the owner\'s name (credit lives in LICENSE and README)' },
   { name: 'private-app-path', re: /app\/(server|client|docs|shared)\b/, why: 'a path inside the private app' },
   { name: 'private-host', re: re('neon', '\\.tech'), why: 'a private service host' },

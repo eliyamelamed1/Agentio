@@ -43,7 +43,7 @@ Why the kit is built the way it is: the decision records in [docs/decisions/](do
 - Off until a project's `agentio.config.json` says `"factory": { "enabled": true }`; plain `/flow` is unchanged without it.
 - A card is one file, `backlog/<id>-<slug>.md`: `node .claude/factory/cli.js new "<title>"`, then `start <id>` (a card with no risk tier is refused).
 - Its stops are the flow's: the questions page shows the understanding score, the plan page is Gate A, the explain page is Gate B (acceptance proven or not, the receipts).
-- The risk tier sets how many fresh reviewers sign; a tracker (Jira) is optional and never blocks; every flow ends with one decision record in `docs/decisions/`.
+- The risk tier sets how many fresh reviewers sign; a tracker (GitHub Issues) is optional and never blocks; every flow ends with one decision record in `docs/decisions/`.
 - `weekly-check`: once a week, with no flow open, one line offers a look at what is new for coding agents; otherwise no text. Details: [factory/README.md](factory/README.md).
 
 ## evals in short

@@ -39,7 +39,7 @@ function planReady(kit) {
 
 test('Installed kit: the factory\'s code, both skills, its templates and the weekly rule are in place', () => {
   for (const kit of [K.install('repo'), K.install('home')]) {
-    for (const f of ['factory/cli.js', 'factory/lib.js', 'factory/cards.js', 'factory/weekly.js', 'factory/trackers/jira.js', 'factory/trackers/none.js', 'factory/templates/card.md', 'factory/templates/risk-tiers.json',
+    for (const f of ['factory/cli.js', 'factory/lib.js', 'factory/cards.js', 'factory/weekly.js', 'factory/trackers/github.js', 'factory/trackers/none.js', 'factory/templates/card.md', 'factory/templates/risk-tiers.json',
       'skills/factory/SKILL.md', 'skills/factory/rubric.md', 'skills/factory/risk-tiers.md', 'skills/weekly-check/SKILL.md', 'skills/weekly-check/sources.json', 'skills/weekly-check/depends-on.md', 'guards/rules/weekly-check.js', 'hooks/flow-decisions.js'])
       assert.ok(fs.existsSync(kit.claude + '/' + f), kit.mode + ': ' + f);
     assert.equal(fs.existsSync(kit.claude + '/factory/README.md'), false, 'the README stays in the kit');
@@ -89,25 +89,24 @@ test('Installed kit, repo mode: one card from intake to done through the three s
 });
 test('Installed kit, home mode: the same card in projects/app', () => { cardToDone(K.install('home')); });
 
-test('Installed kit: with Jira in the config the card\'s ticket is created and moved (a local stand-in for Jira)', async () => {
-  const calls = K.tmp('jiracalls-') + '/calls.jsonl'; fs.writeFileSync(calls, '');
-  const srv = cp.spawn(process.execPath, [path.join(K.ROOT, 'test', 'factory', 'fake-jira.js'), calls], { stdio: ['ignore', 'pipe', 'inherit'] });
+test('Installed kit: with GitHub in the config the card\'s issue is created and moved (a local stand-in for GitHub)', async () => {
+  const calls = K.tmp('ghcalls-') + '/calls.jsonl'; fs.writeFileSync(calls, '');
+  const srv = cp.spawn(process.execPath, [path.join(K.ROOT, 'test', 'factory', 'fake-github.js'), calls], { stdio: ['ignore', 'pipe', 'inherit'] });
   try {
     const port = await new Promise((res, rej) => { srv.stdout.on('data', (b) => { const m = /port (\d+)/.exec(String(b)); if (m) res(m[1]); }); srv.on('exit', rej); });
-    const kit = K.install('repo'); const env = { T_USER: 'me@example.com', T_TOKEN: 'test-only' };
-    enable(kit, { tracker: { type: 'jira', baseUrl: 'http://127.0.0.1:' + port, project: 'PROJ', userEnv: 'T_USER', tokenEnv: 'T_TOKEN', statusMap: { building: 'In Progress', 'gate-b': 'In Review', done: 'Done' } } });
-    const n = ok(fc(kit, ['new', 'Add login'], env), 'new'); assert.match(n.out, /Ticket PROJ-1: http:\/\/127\.0\.0\.1:\d+\/browse\/PROJ-1/);
+    const kit = K.install('repo'); const env = { T_TOKEN: 'test-only' };
+    enable(kit, { tracker: { type: 'github', apiUrl: 'http://127.0.0.1:' + port, repo: 'o/r', tokenEnv: 'T_TOKEN', statusMap: { building: 'st: building', 'gate-b': 'st: review', done: 'closed' } } });
+    const n = ok(fc(kit, ['new', 'Add login'], env), 'new'); assert.match(n.out, /Ticket 1: https:\/\/github\.com\/o\/r\/issues\/1/);
     const file = kit.proj + '/' + /created: (\S+)/.exec(n.out)[1]; fill(file); fc(kit, ['set', '1', 'tier', 'low']); ok(fc(kit, ['start', '1']), 'start');
     ok(K.cli(kit, 'next'), 'questions'); planReady(kit); K.say(kit, 'ok'); assert.equal(field(file, 'trackerPending'), 'building');
-    assert.match(ok(fc(kit, ['sync'], env), 'sync').out, /^PROJ-1: To Do → In Progress$/m); assert.equal(field(file, 'trackerPending'), undefined);
+    assert.match(ok(fc(kit, ['sync'], env), 'sync').out, /^#1: open → st: building$/m); assert.equal(field(file, 'trackerPending'), undefined);
     const st = K.state(kit); st.phase = 'explain'; kit.L.writeState(kit.proj, st); ok(K.cli(kit, 'decision', '--none', 'x'), 'none');
     fs.writeFileSync(kit.proj + '/.flow/explain.html', '<html>'); assert.match(K.say(kit, 'ok').out, /Run: node .*cli\.js" sync/);
-    assert.match(ok(fc(kit, ['sync'], env), 'sync 2').out, /^PROJ-1: In Progress → Done$/m);
+    assert.match(ok(fc(kit, ['sync'], env), 'sync 2').out, /^#1: st: building → closed$/m);
     const got = fs.readFileSync(calls, 'utf8').trim().split('\n').map((l) => JSON.parse(l));
-    assert.deepEqual(got.filter((c) => c.method === 'POST').map((c) => c.url + ' ' + JSON.stringify(c.body)), [
-      '/rest/api/3/issue {"fields":{"project":{"key":"PROJ"},"summary":"Add login","issuetype":{"name":"Task"}}}',
-      '/rest/api/3/issue/PROJ-1/transitions {"transition":{"id":"21"}}', '/rest/api/3/issue/PROJ-1/transitions {"transition":{"id":"41"}}']);
-    assert.ok(got.every((c) => c.auth === 'Basic ' + Buffer.from('me@example.com:test-only').toString('base64')));
+    assert.deepEqual(got.filter((c) => c.method !== 'GET').map((c) => c.url + ' ' + JSON.stringify(c.body)), [
+      '/repos/o/r/issues {"title":"Add login"}', '/repos/o/r/issues/1 {"state":"open","labels":["st: building"]}', '/repos/o/r/issues/1 {"state":"closed","state_reason":"completed"}']);
+    assert.ok(got.every((c) => c.auth === 'Bearer test-only'));
     assert.doesNotMatch(fs.readFileSync(kit.proj + '/agentio.config.json', 'utf8') + fs.readFileSync(file, 'utf8'), /test-only/, 'the token is in no file');
   } finally { srv.kill(); }
 });

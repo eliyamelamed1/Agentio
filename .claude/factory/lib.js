@@ -41,8 +41,8 @@ function tiers(dir) {
 function configProblems(dir) {
   const t = cfgOf(dir).tracker; const p = [];
   if (t && typeof t === 'object') {
-    for (const k of ['token', 'apiToken', 'password']) if (Object.prototype.hasOwnProperty.call(t, k)) p.push('factory.tracker has a "' + k + '" key: never put a token in agentio.config.json. Remove the key and set the environment variable ' + (t.tokenEnv || 'JIRA_API_TOKEN') + '.');
-    if (typeof t.baseUrl === 'string' && !safeUrl(t.baseUrl)) p.push('factory.tracker.baseUrl must start with https:// (plain http only for localhost or 127.0.0.1), got "' + t.baseUrl + '".');
+    for (const k of ['token', 'apiToken', 'password']) if (Object.prototype.hasOwnProperty.call(t, k)) p.push('factory.tracker has a "' + k + '" key: never put a token in agentio.config.json. Remove the key and set the environment variable ' + (t.tokenEnv || 'GITHUB_TOKEN') + '.');
+    if (typeof t.apiUrl === 'string' && !safeUrl(t.apiUrl)) p.push('factory.tracker.apiUrl must start with https:// (plain http only for localhost or 127.0.0.1), got "' + t.apiUrl + '".');
   }
   return p;
 }
