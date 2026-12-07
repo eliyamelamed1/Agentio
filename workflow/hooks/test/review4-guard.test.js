@@ -53,14 +53,16 @@ test('A4: the guard fails closed: an exception blocks with a short reason', () =
 test('A4: input work is capped: a 50k-char command and 32 globs each finish in under a second', () => {
   const w = world(); const long = 'a'.repeat(30); const p = w.home + '/projects/' + long;
   fs.mkdirSync(p + '/src', { recursive: true }); fs.writeFileSync(p + '/package.json', '{}'); assert.equal(hcli(w.home, p, 'start', 'research', 'r').code, 0);
-  let t = Date.now(); let r = hbash(w.home, w.a, 'echo ' + 'x'.repeat(50000));
-  blocked(r, UNSURE, 'long command'); assert.match(r.err, /too long/); assert.ok(Date.now() - t < 1000, 'long command took ' + (Date.now() - t) + 'ms');
+  // Each call starts a hook process; on a loaded machine that alone can take a second. The cap is on the work: 1 s over a trivial call.
+  let t = Date.now(); hbash(w.home, w.a, 'echo x'); const CAP = Date.now() - t + 1000;
+  t = Date.now(); let r = hbash(w.home, w.a, 'echo ' + 'x'.repeat(50000));
+  blocked(r, UNSURE, 'long command'); assert.match(r.err, /too long/); assert.ok(Date.now() - t < CAP, 'long command took ' + (Date.now() - t) + 'ms');
   t = Date.now(); r = hbash(w.home, w.home, 'rm -rf projects/' + 'a*'.repeat(32) + 'b/x');
-  assert.ok(Date.now() - t < 1000, 'glob took ' + (Date.now() - t) + 'ms'); allowed(r, 'glob matches nothing open');
+  assert.ok(Date.now() - t < CAP, 'glob took ' + (Date.now() - t) + 'ms'); allowed(r, 'glob matches nothing open');
   t = Date.now(); r = hbash(w.home, w.a, 'echo > src/{a,b,c,d}{a,b,c,d}{a,b,c,d}{a,b,c,d}.js');
-  blocked(r, UNSURE, 'brace bomb'); assert.match(r.err, /too many/); assert.ok(Date.now() - t < 1000);
+  blocked(r, UNSURE, 'brace bomb'); assert.match(r.err, /too many/); assert.ok(Date.now() - t < CAP);
   t = Date.now(); r = hbash(w.home, w.a, Array(400).fill('cd src && cd ..').join(' && ') + ' && echo x > src/login.js');
-  allowed(r, 'long cd chain'); assert.ok(Date.now() - t < 1000, 'cd chain took ' + (Date.now() - t) + 'ms');
+  allowed(r, 'long cd chain'); assert.ok(Date.now() - t < CAP, 'cd chain took ' + (Date.now() - t) + 'ms');
 });
 
 test('A5 (changed in T5): source and "." run a script like any script file; the folder after them is unknown, so a relative write is unreadable', () => {
