@@ -35,7 +35,7 @@ test('The page has the nine tabs in order and every part of the kit on them', ()
   const T = data.kit.totals; const n = (id) => data.tabs.find((t) => t.id === id).items.length;
   assert.equal(n('team'), 6); assert.equal(T.agents, 6); assert.equal(n('guards'), T.rules); assert.equal(T.rules, require(path.join(ROOT, 'guards', 'launch.js')).listRules().length);
   assert.equal(n('guides'), require(path.join(ROOT, 'guides', 'lib.js')).listGuides().length); assert.equal(n('decisions'), require(path.join(ROOT, 'scripts', 'decisions.js')).list(path.join(ROOT, 'docs', 'decisions')).length);
-  assert.equal(T.evalCases, 46); assert.equal(T.items, data.tabs.reduce((s, t) => s + t.items.length, 0));
+  assert.equal(T.evalCases, 47); assert.equal(T.items, data.tabs.reduce((s, t) => s + t.items.length, 0));
   assert.equal(data.kit.stops.length, 3); assert.match(data.kit.sentence, /^A kit for working with coding agents/);
 });
 test('Header: the three stops, the totals and the always-loaded characters against the budget', () => {

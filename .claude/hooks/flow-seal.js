@@ -60,8 +60,8 @@ function treeFiles(dir) {
   if (!files) files = walk(dir, '', []);
   // What the guard lets change in every phase is left out: build output, .env files, ignored files, the skill's text.
   // The factory's cards are its working records, edited in every phase like .flow/ (the tier and acceptance that count are kept in the state).
-  const cards = L.cardsDir(dir); const isCard = (f) => !!cards && (f === cards || f.startsWith(cards + '/'));
-  return files.filter((f) => !SKIP.test(f) && !SKILL_TEXT.test(f) && !LOCKFILE.test(f) && !(home && /^projects\//.test(f)) && !/(^|\/)LESSONS\.md$/.test(f) && !isCard(f) && !M.localOnly(dir, f));
+  const cards = L.cardsDir(dir); const isCard = (f) => !!cards && (f === cards || f.startsWith(cards + '/')); const mods = L.modulesRel(dir);
+  return files.filter((f) => !SKIP.test(f) && !SKILL_TEXT.test(f) && L.lower(f) !== mods && !LOCKFILE.test(f) && !(home && /^projects\//.test(f)) && !/(^|\/)LESSONS\.md$/.test(f) && !isCard(f) && !M.localOnly(dir, f));
 }
 const isRepo = (p) => { try { return fs.statSync(p).isDirectory() && fs.existsSync(p + '/.git'); } catch (e) { return false; } };
 /** Without git: every file, minus build output, local-only files and what the project's .gitignore ignores. A nested repo inside

@@ -6,11 +6,11 @@
 <title>/*FLOW_TITLE*/</title>
 <style>
 /* layout idea: task map on top, one short story below (today, why, how, after, proof); theme + order pickers in a slim bar */
-:root{--bg:#ecf0ef;--card:#fafcfb;--ink:#1a2424;--muted:#52605f;--line:#d3dcda;--accent:#2f5a5c;--accent-ink:#2f5a5c;
+:root{--bg:#ffffff;--card:#f5f5f3;--ink:#1c1c1c;--muted:#666666;--line:#dddddd;--accent:#2f5a5c;--accent-ink:#2f5a5c;
 --gate:#a8400a;--gate-bg:#fdeee2;--ok:#1f7a4d;--ok-bg:#e4f3ea;--no:#a3262a;--no-bg:#fbe9e9;
 --sans:"Segoe UI",system-ui,-apple-system,"Helvetica Neue",Arial,sans-serif;--mono:"Cascadia Mono",Consolas,ui-monospace,"SF Mono",Menlo,monospace}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#101515;--card:#182020;--ink:#e4edec;--muted:#98a8a6;--line:#2a3635;--accent:#9fcacb;--accent-ink:#9fcacb;--gate:#f2a063;--gate-bg:#3a2617;--ok:#63c796;--ok-bg:#17301f;--no:#f08a8d;--no-bg:#3a1c1e}}
-:root[data-theme="dark"]{color-scheme:dark;--bg:#101515;--card:#182020;--ink:#e4edec;--muted:#98a8a6;--line:#2a3635;--accent:#9fcacb;--accent-ink:#9fcacb;--gate:#f2a063;--gate-bg:#3a2617;--ok:#63c796;--ok-bg:#17301f;--no:#f08a8d;--no-bg:#3a1c1e}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#151515;--card:#1e1e1e;--ink:#e8e8e8;--muted:#a0a0a0;--line:#383838;--accent:#9fcacb;--accent-ink:#9fcacb;--gate:#f2a063;--gate-bg:#3a2617;--ok:#63c796;--ok-bg:#17301f;--no:#f08a8d;--no-bg:#3a1c1e}}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#151515;--card:#1e1e1e;--ink:#e8e8e8;--muted:#a0a0a0;--line:#383838;--accent:#9fcacb;--accent-ink:#9fcacb;--gate:#f2a063;--gate-bg:#3a2617;--ok:#63c796;--ok-bg:#17301f;--no:#f08a8d;--no-bg:#3a1c1e}
 *{box-sizing:border-box}
 html,body{margin:0}
 body{background:var(--bg);color:var(--ink);font:400 14.5px/1.5 var(--sans);padding:0 0 28px;overflow-wrap:anywhere}
@@ -121,6 +121,10 @@ li::before{display:inline-block;width:1.25em;text-indent:0;font-weight:600}
 .qmeta summary{cursor:pointer;color:var(--muted)}
 .qmeta details ul{margin-top:6px}
 .qn{margin-top:8px;width:100%;font:inherit;font-size:13.5px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:6px 10px}
+.rb{border-left:4px solid var(--ok);display:flex;flex-direction:column;gap:6px}.rb h2{font-size:16px;font-weight:600;margin:0}
+.rb .lbl{margin:2px 0 0}.rb .qo{margin-top:4px}
+.shots{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px}.shots figure{margin:0}.shots img{display:block;max-width:100%;height:auto;border:1px solid var(--line);border-radius:8px}
+.shots figcaption{font-size:12.5px;color:var(--muted);margin-top:3px}
 .rtab{display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px 12px;align-items:baseline}
 .rtab .y{color:var(--ok);font-weight:600}.rtab .n{color:var(--no);font-weight:600}
 .rtab span{overflow-wrap:anywhere}.rtab small{display:block;color:var(--muted);font-size:12.5px;margin-top:1px}
@@ -161,15 +165,19 @@ pre{margin:0;background:var(--bg);border:1px solid var(--line);border-radius:8px
 .qz .fb{margin:6px 0 0;font-weight:400;font-size:13.5px;color:var(--muted)}
 .card2{border-left:4px solid var(--accent);background:color-mix(in srgb,var(--accent) 10%,var(--card));border-radius:0 10px 10px 0;padding:9px 13px;font-size:15.5px;font-weight:500;margin:0}
 @media (max-width:820px){.pair{grid-template-columns:1fr}}
+/* "What we changed": the module picture (modules-svg.js) reads the plan page's token names */
+#wc{--soft:var(--card);--acc:var(--accent);--gateB:var(--gate-bg);--okB:var(--ok-bg);background:var(--card);border:1px solid var(--line);border-radius:12px;padding:9px 14px;margin-bottom:10px}
+#wc:empty{display:none}#wc h3{margin:0 0 6px;font:600 11.5px var(--mono);text-transform:uppercase;letter-spacing:.05em;color:var(--accent-ink)}
 </style><div class="wrap">
   <p class="note" id="note"></p>
   <div class="flowbar" id="flow" role="group" aria-label="Your 3 stops"></div>
   <div class="title"><h1 id="h1"></h1><div class="ansbar" id="ansbar"></div></div>
-  <div id="main"><div class="tmap"><div class="cols" id="map"></div><p class="maphint" id="hint"></p></div>
+  <div id="main"><div id="wc">/*FLOW_WC*/</div><div class="tmap"><div class="cols" id="map"></div><p class="maphint" id="hint"></p></div>
   <div id="view"></div><div class="navrow" id="navrow"></div></div>
   <section class="qs" id="qsec" aria-label="Questions for you">
+    <div class="q rb" id="rb"></div>
     <div class="qmeta" id="qmeta"></div>
-    <p>Nothing picked = the marked default. Default = my proposal. Pick another to disagree, or add a note to expand.</p>
+    <p id="qhint">Nothing picked = the marked default. Default = my proposal. Pick another to disagree, or add a note to expand.</p>
     <div id="qs"></div>
     <div class="out"><code id="ans"></code><button type="button" id="copy">Copy answers</button></div>
   </section>
@@ -179,19 +187,14 @@ pre{margin:0;background:var(--bg);border:1px solid var(--line);border-radius:8px
 var SEM_L={'--gate':'#a8400a','--gate-bg':'#fdeee2','--ok':'#1f7a4d','--ok-bg':'#e4f3ea','--no':'#a3262a','--no-bg':'#fbe9e9'};
 var SEM_D={'--gate':'#f2a063','--gate-bg':'#3a2617','--ok':'#63c796','--ok-bg':'#17301f','--no':'#f08a8d','--no-bg':'#3a1c1e'};
 var THEMES=[
- {k:'paper',n:'Paper',l:['#ffffff','#f5f5f3','#1c1c1c','#666666','#dddddd','#2f5a5c','#2f5a5c'],d:['#151515','#1e1e1e','#e8e8e8','#a0a0a0','#383838','#9fcacb','#9fcacb']}, // the plan page's look, so the three pages share one
- {k:'graphite',n:'Graphite',l:['#f0f0ef','#fcfcfb','#1c1c1c','#5c5c5a','#dadad7','#1c1c1c','#1c1c1c'],d:['#131313','#1d1d1d','#ececec','#a0a09c','#333333','#ececec','#ececec']},
- {k:'stone',n:'Stone',l:['#f1ede6','#fdfbf7','#2a2420','#685d53','#dfd7ca','#4f463d','#4f463d'],d:['#1a1714','#24201c','#efe8df','#ab9f92','#3a332c','#d6cbbd','#d6cbbd']},
- {k:'plum',n:'Plum',l:['#f1eef4','#fcfbfd','#221a2b','#63586e','#dcd5e3','#6b2f8f','#6b2f8f'],d:['#15111a','#1f1a26','#ece6f2','#a69bb3','#352d40','#c79be8','#c79be8']},
- {k:'pine',n:'Pine',l:['#ecf0ef','#fafcfb','#1a2424','#52605f','#d3dcda','#2f5a5c','#2f5a5c'],d:['#101515','#182020','#e4edec','#98a8a6','#2a3635','#9fcacb','#9fcacb']},
- {k:'marker',n:'Marker',l:['#f2f2ee','#fdfdfb','#1b1b18','#5d5d57','#dcdcd4','#e0b400','#6b5200'],d:['#141412','#1e1e1b','#eeeee8','#a3a39a','#34342f','#ffd84d','#ffd84d']}];
+ {k:'paper',n:'Paper',l:['#ffffff','#f5f5f3','#1c1c1c','#666666','#dddddd','#2f5a5c','#2f5a5c'],d:['#151515','#1e1e1e','#e8e8e8','#a0a0a0','#383838','#9fcacb','#9fcacb']}]; // the plan page's look, so the pages share one (DESIGN.md: no other palette; the theme picker is gone)
 
-var A={},QZ={},NT={};
+var A={},QZ={},NT={},RBA={ok:true,note:''};
 var KEYS=['--bg','--card','--ink','--muted','--line','--accent','--accent-ink'];
 var STAGES=FLOW.filter(function(f){return f[0]}).map(function(f){return f[0]});
 var S={t:'paper',st:STAGES[0],cur:{x:X.length?X[0].id:''}};
-try{var sv=JSON.parse(localStorage.getItem(KEY)||'{}');if(sv.st&&STAGES.indexOf(sv.st)>=0)S.st=sv.st;if(sv.cur)S.cur=sv.cur;if(sv.A)A=sv.A;if(sv.NT)NT=sv.NT}catch(e){}
-function save(){try{localStorage.setItem(KEY,JSON.stringify({st:S.st,cur:S.cur,A:A,NT:NT}))}catch(e){}}
+try{var sv=JSON.parse(localStorage.getItem(KEY)||'{}');if(sv.st&&STAGES.indexOf(sv.st)>=0)S.st=sv.st;if(sv.cur)S.cur=sv.cur;if(sv.A)A=sv.A;if(sv.NT)NT=sv.NT;if(sv.RBA)RBA=sv.RBA}catch(e){}
+function save(){try{localStorage.setItem(KEY,JSON.stringify({st:S.st,cur:S.cur,A:A,NT:NT,RBA:RBA}))}catch(e){}}
 function isDark(){var a=document.documentElement.getAttribute('data-theme');if(a==='dark')return true;if(a==='light')return false;return window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches}
 function applyTheme(){var t=THEMES.filter(function(x){return x.k===S.t})[0]||THEMES[0],d=isDark(),v=d?t.d:t.l,st=document.documentElement.style;KEYS.forEach(function(k,i){st.setProperty(k,v[i])});var sem=d?SEM_D:SEM_L;Object.keys(sem).forEach(function(k){st.setProperty(k,sem[k])});st.setProperty('color-scheme',d?'dark':'light')}
 if(window.matchMedia)matchMedia('(prefers-color-scheme: dark)').addEventListener('change',applyTheme);
@@ -209,6 +212,7 @@ function item(it){
  if(it.special==='rev')return '<section class="item">'+hd+'<div class="proof"><span class="lbl" style="color:var(--ok)">Fixed · found by a fresh review agent</span>'+it.fixed.map(function(r){return '<div class="pair"><b>'+h(r[0])+'</b><span>✓ '+h(r[1])+'</span></div>'}).join('')+'</div>'+(it.left.length?'<div class="panel w"><span class="lbl">Left out · becomes a new task</span>'+it.left.map(function(r){return '<div class="pair"><b>'+h(r[0])+'</b><span>'+h(r[1])+'</span></div>'}).join('')+'</div>':'')+'<p class="muted">Findings judged as noise are not shown here. They stay in REVIEW.md with a reason each.</p></section>';
  if(it.special==='rec')return '<section class="item">'+hd+
   (it.acc.length?'<div class="proof"><span class="lbl">'+h(it.accLabel)+'</span><div class="rtab">'+it.acc.map(function(a){return '<b class="'+(a[1]?'y':'n')+'">'+(a[1]?'✓ proven':'✕ not proven')+'</b><span>'+h(a[0])+' <small>'+h(a[2])+'</small></span>'}).join('')+'</div></div>':'')+
+  (it.shots&&it.shots.length?'<div class="proof"><span class="lbl">Screens</span><div class="shots">'+it.shots.map(function(s){return '<figure><img src="'+h(s[1])+'" alt="'+h(s[0])+'"><figcaption>'+h(s[0])+'</figcaption></figure>'}).join('')+'</div></div>':'')+
   (it.rc===null?'':'<div class="proof"><span class="lbl">Approvals · receipts of this flow</span>'+(it.rc.length?'<div class="rcp">'+it.rc.map(function(r){return '<code>'+h(r[0])+'</code><span>'+h(r[1])+' <q>'+h(r[2])+'</q></span>'}).join('')+'</div>':'<p class="muted">'+h(it.rcNone)+'</p>')+'</div>')+
   (it.pace?'<div class="proof"><span class="lbl">Pace</span><p class="pace" style="margin:0">'+h(it.pace)+'</p>'+(it.paceQ?'<p class="muted" style="margin:0">'+h(it.paceQ)+'</p>':'')+(it.paceList.length?'<details><summary>'+it.paceList.length+' pace suggestion'+(it.paceList.length>1?'s':'')+' for the next flow</summary>'+ul('u-auto',it.paceList)+'</details>':(it.paceNone?'<p class="muted" style="margin:0">'+h(it.paceNone)+'</p>':''))+'</div>':'')+
   '<div class="panel w"><span class="lbl">Not verified</span>'+(it.nv.length?ul('u-veto',it.nv):'<p class="muted" style="margin:0">'+h(it.nvNone)+'</p>')+'</div>'+
@@ -219,7 +223,16 @@ function item(it){
   '<div class="g2">'+pan('a',L[3],it.after,it.afterEnd,it.afterPic)+'<div class="proof"><span class="lbl">'+L[4]+'</span>'+proofHtml(it)+'</div></div>'+
   '<div class="rows"><div class="rw"><span class="lbl">'+L[5]+'</span>'+ul('u-veto',it.watch)+'</div></div>';
  return '<section class="item">'+hd+body+(it.tail?'<p class="muted">'+h(it.tail)+'</p>':'')+'</section>'}
+function renderRB(){
+ var el=document.getElementById('rb');el.style.display=RB?'':'none';if(!RB)return;
+ el.innerHTML='<h2>This is what I understood</h2><p style="margin:0"><span class="lbl">For</span>'+h(RB.who)+'</p><div><span class="lbl">What it will do</span>'+ul('u-auto',RB.ex)+'</div>'+(RB.not.length?'<div><span class="lbl">Not doing</span>'+ul('u-veto',RB.not)+'</div>':'')+
+  '<div class="qo" role="group" aria-label="Is this right?"><button type="button" data-rb="ok" aria-pressed="'+(RBA.ok?'true':'false')+'"><b>Right</b><span>Build it like this.</span></button><button type="button" data-rb="fix" aria-pressed="'+(RBA.ok?'false':'true')+'"><b>Fix it</b><span>Say below what is wrong.</span></button></div>'+
+  '<input class="qn" id="rbn" aria-label="What to fix in the read-back" placeholder="What to fix (with Fix it)" value="'+h(RBA.note||'')+'">';
+ el.querySelectorAll('[data-rb]').forEach(function(b){b.addEventListener('click',function(){RBA.ok=b.dataset.rb==='ok';save();FOCUS=RBA.ok?'[data-rb="ok"]':'[data-rb="fix"]';render()})});
+ document.getElementById('rbn').addEventListener('input',function(){RBA.note=this.value;if(RBA.note.trim()&&RBA.ok){RBA.ok=false;el.querySelectorAll('[data-rb]').forEach(function(b){b.setAttribute('aria-pressed',String(b.dataset.rb==='fix'))})}save();ansLine()});
+}
 function renderQ(){
+ renderRB();document.getElementById('qhint').style.display=QS.length?'':'none';
  var M=typeof QM==='undefined'?{}:QM,mt=document.getElementById('qmeta');
  mt.innerHTML=(M.und?'<p class="und"><b>'+h(M.und)+'</b>'+(M.unk?'<span>'+h(M.unk)+'</span>':'')+'</p>':'')+(M.dec?'<details><summary>'+h(M.dec)+'</summary>'+ul('u-auto',M.decList)+'</details>':'');mt.style.display=mt.innerHTML?'':'none';
  var el=document.getElementById('qs');
@@ -229,7 +242,7 @@ function renderQ(){
  ansLine();
  document.getElementById('copy').textContent='Copy answers';
 }
-function ansLine(){document.getElementById('ans').textContent=QS.map(function(q){var c=qcur(q),n=(NT[q.k]||'').trim();return q.s+': '+q.o.filter(function(o){return o[0]===c})[0][1]+(n?' (note: '+n+')':'')}).join(' · ')}
+function ansLine(){var rb=RB?(RBA.ok?'Read-back: right':'Read-back: fix: '+((RBA.note||'').trim()||'(say what)')):'';document.getElementById('ans').textContent=[rb].concat(QS.map(function(q){var c=qcur(q),n=(NT[q.k]||'').trim();return q.s+': '+q.o.filter(function(o){return o[0]===c})[0][1]+(n?' (note: '+n+')':'')})).filter(Boolean).join(' · ')}
 function go(id){S.cur[S.st]=id;save();FOCUS='.blk[data-go="'+id+'"]';render()}
 var FOCUS=null;
 function render(){

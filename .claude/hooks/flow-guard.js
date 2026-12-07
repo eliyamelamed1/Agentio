@@ -38,10 +38,10 @@ const ti = input.tool_input || {};
 const home = L.real(L.home());
 const startDir = L.real(L.clean(path.resolve(root, L.norm(input.cwd || root))));
 // The kit inside a project (.claude/ and agentio.config.json). The agent never edits it while that project's flow is open.
-const KIT_IN_PROJECT = /^(\.claude\/hooks\/(flow-[^/]*\.js|agentio-(user-hooks|packs(-run|-lib)?)\.js|independence\.js)|\.claude\/guards\/.+\.js|\.claude\/factory\/.+|\.claude\/team\/(lib\.js|models\.json|roles\.json)|\.claude\/settings(\.local)?\.json|\.claude\/skills\/flow\/(build-page\.js|plan-page\.js|page-template\.html|plan-template\.html)|agentio\.config\.json|\.claude\/agentio-cloud-setup\.sh)$/;
+const KIT_IN_PROJECT = /^(\.claude\/hooks\/(flow-[^/]*\.js|agentio-(user-hooks|packs(-run|-lib)?)\.js|independence\.js)|\.claude\/guards\/.+\.js|\.claude\/factory\/.+|\.claude\/team\/(lib\.js|models\.json|roles\.json)|\.claude\/settings(\.local)?\.json|\.claude\/skills\/flow\/(build-page\.js|plan-page\.js|modules-svg\.js|page-template\.html|plan-template\.html|overview-template\.html)|agentio\.config\.json|\.claude\/agentio-cloud-setup\.sh)$/;
 // The evals' scripts and baseline are locked like them: the retro gate and the scores must not be edited to pass; the cases stay editable.
 // The kit's sources in a home: install.js copies them over the live hooks, so they are as live as the hooks (the independence guard and the model table too; the role .md files stay editable). guides/lib.js is loaded by install.js; the facts scan and its allowlist decide what may ship, so they are locked too; the guides' own .md text stays editable.
-const KIT_SOURCE = /^(workflow\/.+|vendor\/.+|factory\/(.+\.js|templates\/.+)|evals\/([^/]+\.js|baseline\.json)|install\.js|scripts\/install\/.+\.js|run-tests\.js|guides\/lib\.js|scripts\/facts-(scan\.js|allow\.json)|guards\/.+\.js|team\/(lib\.js|models\.json|roles\.json))$/;
+const KIT_SOURCE = /^(workflow\/.+|vendor\/.+|factory\/(.+\.js|templates\/.+)|evals\/([^/]+\.js|baseline\.json)|install\.js|scripts\/install\/.+\.js|run-tests\.js|scripts\/guide(-html)?\.js|guides\/lib\.js|scripts\/facts-(scan\.js|allow\.json)|guards\/.+\.js|team\/(lib\.js|models\.json|roles\.json))$/;
 // The skill's own text (SKILL.md, LESSONS.md ...) stays editable in every phase: the retro improves it. Its source too.
 const SKILL_TEXT = /^(\.claude|workflow)\/skills\/flow\/[^/]+\.md$/i;
 // The real state is outside the repo; the message names it, and the one command only the user can type (flow-turn handles it).
@@ -67,6 +67,7 @@ const shell = tool === 'Bash' || tool === 'PowerShell' || (typeof ti.command ===
 W.hookDirs.push(root + '/.claude/hooks', root + '/workflow/hooks', root + '/.claude/guards', root + '/guards');
 // A script file the guard reads before it runs (flow-walk scriptRun): the kit's own scripts are trusted, the rest are read.
 W.trusted.push((abs) => { const r = L.rel(L.real(root), abs); return r !== null && (KIT_IN_PROJECT.test(r) || (H.isHome(root) || fs.existsSync(root + '/workflow/hooks/flow-lib.js')) && KIT_SOURCE.test(r)); });
+W.trusted.push((abs) => worktreeKitScript(root, abs, (r) => KIT_IN_PROJECT.test(r) || KIT_SOURCE.test(r)));
 let items;
 try {
   items = shell ? W.walkFor(tool, ti.command, startDir, home) : ti.file_path || ti.notebook_path ? [W.fileTarget(ti.file_path || ti.notebook_path, startDir, home)] : [];
@@ -115,7 +116,7 @@ const kitRoots = flows.map((f) => L.real(f.dir)).concat(realHome ? [realHome] : 
 const packs = realHome ? PK.locked(realHome) : null; // decision 0017
 function isKitFile(abs) {
   const a = L.lower(abs), h = L.lower(home) + '/.claude';
-  if (a.startsWith(h + '/hooks/flow-') || a.startsWith(h + '/flow-state/') || a === h + '/flow-state' || a === h + '/settings.json' || a === h + '/settings.local.json' || ['build-page.js', 'plan-page.js', 'page-template.html', 'plan-template.html'].some((f) => a === h + '/skills/flow/' + f)) return true;
+  if (a.startsWith(h + '/hooks/flow-') || a.startsWith(h + '/flow-state/') || a === h + '/flow-state' || a === h + '/settings.json' || a === h + '/settings.local.json' || L.PAGE_FILES.some((f) => a === h + '/skills/flow/' + f)) return true;
   if (kitRoots.some((k) => { const r = L.rel(k, abs); return r !== null && KIT_IN_PROJECT.test(L.lower(r)); })) return true;
   const rs = realHome ? L.rel(realHome, abs) : null;
   if (rs !== null && packs && (packs.files.some((x) => L.lower(x) === L.lower(rs)) || packs.dirs.some((d) => L.lower(rs) === L.lower(d) || L.lower(rs).startsWith(L.lower(d) + '/')))) return true;
@@ -155,13 +156,13 @@ function guardProject(f) {
   };
   // Files the agent never writes. The plan files freeze once the user approved them.
   function protectedWhy(r) {
-    if (/^\.flow\/(state\.json|VERIFY\.md)$/i.test(r) || /^\.flow\/state\.json\./i.test(r)) return r + ' is written by the hooks only.';
+    if (/^\.flow\/(state\.json|VERIFY\.md|mutate-backup\.json)$/i.test(r) || /^\.flow\/state\.json\./i.test(r)) return r + ' is written by the hooks only.';
     if (/^\.flow\/[^/]+\.html$/i.test(r)) return r + ' is built by build-page.js only (run PAGE).';
     if (/^\.flow\/config\.json$/i.test(r)) return r + ' is set by the user only (it holds the test commands).';
     if (state.approvals && state.approvals.plan && /^\.flow\/(plan|tasks)\.json$/i.test(r)) return r + ' is frozen: the user approved this plan. A change to the plan goes through the user.';
     return null;
   }
-  const PROTECTED = ['.flow/state.json', '.flow/VERIFY.md', '.flow/config.json', '.flow/plan.html', '.flow/plan.json', '.flow/tasks.json'];
+  const PROTECTED = ['.flow/state.json', '.flow/VERIFY.md', '.flow/mutate-backup.json','.flow/config.json', '.flow/plan.html', '.flow/plan.json', '.flow/tasks.json'];
   function taskRules(r, it) {
     const owner = (state.tasks || []).find((t) => L.matchAny(t.tests, r));
     if (owner || L.isTestFile(r)) {
@@ -200,6 +201,7 @@ function guardProject(f) {
     && !(folder && globs.some((g) => { const pre = g.split(/[*?{[]/)[0].replace(/\/+$/, ''); return !pre || pre === r || pre.startsWith(r + '/'); }));
   let newList = null; const newOnes = (d, st) => (newList = newList || S.newFiles(d, st));
   const locked = noEdit || state.phase === 'tests';
+  const modulesRel = L.modulesRel(dir); // describes the repo like the skill text; the pages refuse a stale one, so it is editable in every phase
   for (const it of items) {
     if (it.kind === 'git') {
       // git on this project's work tree. push and fetch never get here (they change no working file).
@@ -225,7 +227,7 @@ function guardProject(f) {
       if (rec || folderHit) block((tool === 'NotebookEdit' ? 'a review record is not a notebook: ' : '') + 'write the review record with the Write tool, so the hooks can record exactly what the reviewer wrote (' + (rec || folderHit) + '; ' + IND.RULE + ').');
     }
     if (r.startsWith('.flow/') && !it.alt) written.push({ dir, rel: r });
-    if (r.startsWith('.flow/') || r === '.flow' || (!it.folder && SKILL_TEXT.test(r))) continue;
+    if (r.startsWith('.flow/') || r === '.flow' || (!it.folder && (SKILL_TEXT.test(r) || L.lower(r) === modulesRel))) continue;
     // The factory's cards are its working records (L.cardsDir): edited in every phase, like .flow/; out of the seals too.
     const cards = L.cardsDir(dir); if (cards && (r === cards || r.startsWith(cards + '/'))) continue;
     if (localOnly(r, it.folder)) continue;
@@ -251,6 +253,35 @@ return written;
  *  own memory files beside them (projects/<p>/memory/) stay writable. */
 /** Why a Windows short name blocked: it may stand for the protected folder (walk reads one it cannot find as every name it fits). */
 function shortWhy(it) { return it && it.short ? ' (' + it.short + ' is a Windows short name: it may stand for that folder, so it counts as one. Write the long name.)' : ''; }
+/** The checkout a file sits in, when it is a git worktree of root's own repository (its .git file points into root/.git/worktrees/). */
+function worktreeOf(root, abs) {
+  const into = L.lower(L.real(root) + '/.git/worktrees/');
+  for (let d = L.norm(path.dirname(abs)); ; ) {
+    let st = null; try { st = fs.statSync(d + '/.git'); } catch (e) { /* not this folder */ }
+    if (st) {
+      if (!st.isFile()) return null; // a repository of its own, not a worktree
+      const m = /^gitdir:\s*(.+?)\s*$/m.exec(fs.readFileSync(d + '/.git', 'utf8')); if (!m) return null;
+      const gd = L.real(L.norm(path.resolve(d, m[1]))); if (!L.lower(gd + '/').startsWith(into)) return null;
+      // The back-link: root's repository names this checkout as its worktree (a .git file alone can be written by anyone).
+      let back = ''; try { back = fs.readFileSync(gd + '/gitdir', 'utf8').trim(); } catch (e) { return null; }
+      return L.lower(L.real(L.norm(path.resolve(gd, back)))) === L.lower(L.real(d + '/.git')) ? d : null;
+    }
+    const up = L.norm(path.dirname(d)); if (up === d) return null; d = up;
+  }
+}
+/** Each worktree is its own project (docs/decisions/0021). A kit script in a worktree of root's repository is trusted like root's own
+ *  when that worktree has no open flow and the file is exactly as committed there: an edit, or a new file, is read like any script. */
+function worktreeKitScript(root, abs, isKit) {
+  const wt = worktreeOf(root, abs); if (!wt) return false;
+  const r = L.rel(L.real(wt), abs); if (!r || !isKit(r)) return false;
+  if (L.isOn(L.readState(wt))) return false;
+  // The file's text against the committed blob, line ends aside: the index can lie (assume-unchanged, skip-worktree, a put-back mtime),
+  // and reading a blob runs no filter or fsmonitor of the worktree's config.
+  const g = require('child_process').spawnSync('git', ['-c', 'core.fsmonitor=false', '-C', wt, 'cat-file', 'blob', 'HEAD:' + r], { encoding: 'utf8', timeout: 10000, maxBuffer: 64 * 1024 * 1024 });
+  let now = null; try { now = fs.readFileSync(abs, 'utf8'); } catch (e) { return false; }
+  const lf = (s) => s.replace(/\r\n/g, '\n');
+  return g.status === 0 && lf(g.stdout) === lf(now);
+}
 function isTranscript(projectsDir, abs) {
   const r = L.rel(projectsDir, abs); if (r === null) return false;
   return r === '' || !r.includes('/') || /\.jsonl$/i.test(r) || r.split('/').includes('subagents');

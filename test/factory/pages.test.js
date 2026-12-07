@@ -65,7 +65,7 @@ test('A factory explain page that leaves out an approved acceptance line is not 
   const { d } = explainReady();
   const r = build(d, 'explain', Object.assign(fx('explain'), { acceptance: [ACC[0]] })); assert.equal(r.code, 1);
   assert.match(r.err, /acceptance: the card's line "Lock check → unit test login\.lock\.test\.js passes" is missing: mark every line approved at the plan stop proven or not, with how/);
-  const none = build(d, 'explain', fx('explain')); assert.equal(none.code, 1); assert.match(none.err, /acceptance is missing/);
+  const bare = fx('explain'); delete bare.acceptance; const none = build(d, 'explain', bare); assert.equal(none.code, 1); assert.match(none.err, /acceptance is missing/);
 });
 
 test('Without a flow (a chat, a fixture) the explain page still builds, with its record', () => {

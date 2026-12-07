@@ -16,7 +16,7 @@ test('A full flow through the installed kit: timeline, pace gate, explain line, 
   const kit = K.install('repo');
   ok(K.cli(kit, 'start', 'feature', 'add login'), 'start');
   K.say(kit, PROMPT);
-  ok(K.cli(kit, 'next'), 'questions → plan');
+  K.readBack(kit); ok(K.cli(kit, 'next'), 'questions → plan');
   ok(K.planReady(kit), 'critic by a sub-agent');
   ok(K.stop(kit), 'the turn ends: the plan waits for the user');
   sleep(WAIT_MS);
@@ -114,7 +114,7 @@ test('A trivial flow: pace --none with its reason; the next flow keeps the last 
 
 /** A feature flow driven to its review phase (critic, approval, red, build, verify), through the installed kit. */
 function toReview(kit, started) {
-  if (!started) ok(K.cli(kit, 'start', 'feature', 'add login'), 'start'); ok(K.cli(kit, 'next'), 'questions → plan'); ok(K.planReady(kit), 'critic');
+  if (!started) ok(K.cli(kit, 'start', 'feature', 'add login'), 'start'); K.readBack(kit); ok(K.cli(kit, 'next'), 'questions → plan'); ok(K.planReady(kit), 'critic');
   ok(K.say(kit, 'ok'), 'approve'); ok(K.cli(kit, 'next'), 'plan → tests');
   ok(K.write(kit, 'src/_tests/login.test.js', "require('node:test')('login', () => {});\n"), 'the test'); ok(K.cli(kit, 'red'), 'red');
   ok(K.cli(kit, 'next'), 'tests → build'); ok(K.write(kit, 'src/login.js', 'module.exports = 1;\n'), 'build');

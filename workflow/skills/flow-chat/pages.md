@@ -44,7 +44,9 @@ The page: **In short** (3 rows) · the spec, open · **What else could break** �
 
 ## explain.json
 
-`{ "title", "summary": item, "changes": [item, ...], "review": { "fixed": [{finding, fix}], "left": [{finding, why}] }, "lesson": { "title", "card", "quiz": [{ "q", "options", "answer", "why" }] } }`
+`{ "title", "summary": item, "changes": [item, ...], "review": { "fixed": [{finding, fix}], "left": [{finding, why}] }, "lesson": { "title", "card", "quiz": [{ "q", "options", "answer", "why" }] }, "acceptance": [{ "item", "proven", "how" }], "notVerified": [..] }`
+
+- **acceptance** (required except for research): each "When X → Y" line the user confirmed (and the plan's `spec.agreed`, word for word), `proven` true or false, `how`. **notVerified**: up to 5 lines.
 
 - **summary**: `proof` = what actually ran (real numbers); `check` = the one hand check; `watch` = what was not run or is weaker than planned.
 - **changes** (up to 7): in the order a request runs through the code, each with `files`, `where`, `from`, optional `code` (up to 6 lines).
@@ -53,4 +55,4 @@ The page: **In short** (3 rows) · the spec, open · **What else could break** �
 
 ## questions.json
 
-`{ "title", "questions": [{ "key", "label", "question", "options": [{ "id", "title", "why", "default": true, "bars": ["warn", "", ""] }] }] }`: up to 5 questions, 2 to 4 options, exactly one default. `bars` draws a tiny layout sketch.
+`{ "title", "readBack": { "who", "examples": [..], "notDoing": [..] }, "questions": [{ "key", "label", "question", "options": [{ "id", "title", "why", "default": true, "bars": ["warn", "", ""] }] }] }`: `readBack` (required) is what you understood, shown first: `who` (140), 3 to 6 `examples` "When X → Y" (160 each), up to 5 `notDoing` (140); the user marks it right or writes a fix. Up to 5 questions (may be none), 2 to 4 options, exactly one default. `bars` draws a tiny layout sketch.

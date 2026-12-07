@@ -31,7 +31,7 @@ function featureFlow(kit) {
   fresh(kit);
   ok(K.cli(kit, 'start', 'feature', 'add login'), 'start');
   assert.match(K.say(kit, 'go').out, /1\. Questions \(Current\)/);
-  ok(K.cli(kit, 'next'), 'questions → plan');
+  K.readBack(kit); ok(K.cli(kit, 'next'), 'questions → plan');
   planReady(kit);
   const approve = K.say(kit, 'ok');
   assert.match(approve.out, /^\[flow\] Approved by the user's message: the plan of project /m, 'the critic write was recorded: ' + approve.out);
@@ -65,7 +65,7 @@ test('Installed kit, home mode: the same feature flow in projects/app', () => fe
 
 test('Installed kit: a research flow to its review, the auditor a sub-agent', () => {
   const kit = REPO; fresh(kit);
-  ok(K.cli(kit, 'start', 'research', 'compare two libraries'), 'start'); ok(K.cli(kit, 'next'), 'questions → plan');
+  ok(K.cli(kit, 'start', 'research', 'compare two libraries'), 'start'); K.readBack(kit); ok(K.cli(kit, 'next'), 'questions → plan');
   planReady(kit, [{ id: 'T1', title: 'compare' }]);
   assert.match(K.say(kit, 'ok').out, /Approved by the user's message: the plan/);
   ok(K.cli(kit, 'next'), 'plan → work'); ok(K.write(kit, 'notes.md', '# findings\n'), 'work'); ok(K.cli(kit, 'next'), 'work → review');
@@ -75,7 +75,7 @@ test('Installed kit: a research flow to its review, the auditor a sub-agent', ()
 
 test('Installed kit: a seal broken outside the hooks stops the flow; the user\'s "seal ok" heals it', () => {
   const kit = REPO; fresh(kit);
-  K.cli(kit, 'start', 'feature', 'add login'); K.cli(kit, 'next'); planReady(kit); K.say(kit, 'ok'); K.cli(kit, 'next');
+  K.cli(kit, 'start', 'feature', 'add login'); K.readBack(kit); K.cli(kit, 'next'); planReady(kit); K.say(kit, 'ok'); K.cli(kit, 'next');
   K.write(kit, 'src/_tests/login.test.js', "require('node:test')('login', () => {});\n"); ok(K.cli(kit, 'red'), 'red');
   fs.writeFileSync(kit.proj + '/src/_tests/login.test.js', '// changed behind the hooks\n');
   const r = K.cli(kit, 'next'); assert.equal(r.code, 1); assert.match(r.err, /^\[flow-state\] SEAL BROKEN in .*src\/_tests\/login\.test\.js/m);

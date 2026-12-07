@@ -223,7 +223,7 @@ function turn(input) {
     } else if (plainOk && !answerOnly && L.waiting(state) && !asked) approve();
     else if (plainOk && !L.waiting(state) && !state.paused) out.push('Nothing was approved: nothing waits for approval right now (phase: ' + state.phase + '). Take the message as it is.');
     else if (prompt && !plainOk && !state.paused && state.phase === 'explain' && !state.approvals.explain && !kitOk && !sealOk && !scopeOk && !depthOk) T.add(dir, { k: 'reopen' }); // words, not an ok, at the explain stop: the user found something (an escape)
-    if (asText && !approveNamed && !kitOk && !sealOk && !scopeOk && !depthOk && prompt && !state.paused && state.phase === 'questions' && state.asked && !state.answered) { state.answered = true; receipt(dir, 'the answers to the questions page'); out.push('The user answered the questions. Write each answer to .flow/DECISIONS.md, then run: ' + STATE_CLI + ' next'); }
+    if (asText && !approveNamed && !kitOk && !sealOk && !scopeOk && !depthOk && prompt && !state.paused && state.phase === 'questions' && state.asked && !state.answered) { state.answered = true; receipt(dir, 'the answers to the questions page'); out.push('The user answered the questions. Write each answer, and the confirmed read-back lines word for word, to .flow/DECISIONS.md, then run: ' + STATE_CLI + ' next'); }
     else if (asked && asText && !okUsed && !approveNamed && !sealOk && !scopeOk && !depthOk && prompt && !state.paused) {
       receipt(dir, 'an answer to "' + String(asked).slice(0, 40) + '"'); out.push('You had asked the user: "' + asked + '". This message is their answer.');
       if (state.needKind === 'review') { state.reviewRounds = L.MAX_ROUNDS - 1; out.push('One more review round is allowed.'); }

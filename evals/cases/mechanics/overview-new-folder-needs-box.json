@@ -1,0 +1,35 @@
+{
+  "id": "overview-new-folder-needs-box",
+  "promise": "A new top folder of the repo without a box in modules.json fails the modules check: the overview (and the plan and explain pages) is not built until the folder has a box.",
+  "covers": [
+    "workflow/skills/flow/modules-svg.js",
+    "workflow/skills/flow/build-page.js",
+    "workflow/skills/flow/pages.md"
+  ],
+  "steps": [
+    {
+      "file": "modules.json",
+      "content": "{ \"frame\": \"Toy\", \"boxes\": [{ \"id\": \"src\", \"name\": \"src/\", \"sub\": \"the app\", \"x\": 20, \"y\": 40, \"what\": \"The app.\", \"when\": \"Always.\", \"inside\": [] }], \"edges\": [], \"path\": { \"steps\": [{ \"id\": \"s1\", \"name\": \"Task\", \"sub\": \"you say it\", \"what\": \"You say what you want.\", \"when\": \"Once.\", \"inside\": [] }] } }\n"
+    },
+    {
+      "page": "overview"
+    },
+    {
+      "file": "lib/util.js",
+      "content": "module.exports = 1;\n"
+    },
+    {
+      "page": "overview",
+      "expect": {
+        "refused": "the folder \"lib/\" has no box"
+      }
+    },
+    {
+      "file": "modules.json",
+      "content": "{ \"frame\": \"Toy\", \"boxes\": [{ \"id\": \"src\", \"name\": \"src/\", \"sub\": \"the app\", \"x\": 20, \"y\": 40, \"what\": \"The app.\", \"when\": \"Always.\", \"inside\": [] }, { \"id\": \"lib\", \"name\": \"lib/\", \"sub\": \"helpers\", \"x\": 200, \"y\": 40, \"what\": \"Helpers.\", \"when\": \"Always.\", \"inside\": [] }], \"edges\": [], \"path\": { \"steps\": [{ \"id\": \"s1\", \"name\": \"Task\", \"sub\": \"you say it\", \"what\": \"You say what you want.\", \"when\": \"Once.\", \"inside\": [] }] } }\n"
+    },
+    {
+      "page": "overview"
+    }
+  ]
+}

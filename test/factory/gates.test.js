@@ -186,7 +186,8 @@ test('The engine\'s invariant: a state that closes as done without the explain a
 
 test('With the factory off, a flow has no card and runs exactly as before', () => {
   const d = H.gitInit(H.project()); assert.equal(cli(d, 'start', 'feature', 'x').code, 0);
-  assert.equal(state(d).card, undefined); assert.equal(cli(d, 'next').code, 0, 'questions → plan with no card check');
+  assert.equal(state(d).card, undefined); fs.writeFileSync(d + '/.flow/questions.html', '<html>'); cli(d, 'asked'); say(d, 'Read-back: right');
+  assert.equal(cli(d, 'next').code, 0, 'questions → plan with no card check');
   const e = H.gitInit(H.project()); const s = cli(e, 'start', 'feature', 'x', '--card', '1');
   assert.equal(s.code, 1); assert.match(s.err, /The factory is off for this project/); assert.equal(L.readState(e), null);
 });

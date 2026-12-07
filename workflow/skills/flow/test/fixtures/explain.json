@@ -39,6 +39,11 @@
    "watch": ["The log has the account id, never the password typed."],
    "files": ["src/web/LoginPage.tsx", "src/auth/login.ts"]}
  ],
+ "acceptance": [
+  {"item": "When a user types a wrong password 5 times in 15 minutes → the account locks for 15 minutes", "proven": true, "how": "login.lock.test.js: 5 failures lock the account, the 6th try is refused"},
+  {"item": "When a locked user types the right password → they see \"try again in N minutes\"", "proven": true, "how": "login.lock.test.js: the right password while locked shows the minutes left"},
+  {"item": "When 15 minutes have passed → the user can log in again", "proven": true, "how": "login.lock.test.js: a fake clock 15 minutes on lets the login through"}],
+ "notVerified": ["e2e: not run (no command): this project has no browser journey yet"],
  "review": {
   "fixed": [
    {"finding": "Two logins at the same moment could both pass the 5th try", "fix": "Row lock in the same transaction (C1); race test added"},

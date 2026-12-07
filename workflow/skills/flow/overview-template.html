@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>/*OV_TITLE*/</title>
+<style>
+/* The repo overview: the real top folders as boxes, the happy path of one task, a popover per box. Same tokens as the plan page (DESIGN.md). */
+:root{color-scheme:light dark;--bg:#fff;--ink:#1c1c1c;--muted:#666;--line:#ddd;--soft:#f5f5f3;--acc:#2f5a5c;--no:#a3262a;--ok:#1f7a4d;--gate:#a8400a;--noB:#fbe9e9;--okB:#e4f3ea;--gateB:#fdeee2;--accB:#e8efee;
+--mono:ui-monospace,"Cascadia Mono",Consolas,Menlo,monospace}
+@media (prefers-color-scheme:dark){:root{--bg:#151515;--ink:#e8e8e8;--muted:#a0a0a0;--line:#383838;--soft:#1e1e1e;--acc:#9fcacb;--no:#f08a8d;--ok:#63c796;--gate:#f2a063;--noB:#3a1c1e;--okB:#17301f;--gateB:#3a2617;--accB:#1c2a2a}}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.45 "Segoe UI",system-ui,-apple-system,sans-serif;overflow-wrap:anywhere}
+main{position:relative;max-width:1120px;margin:0 auto;padding:20px 16px 56px}
+h1{font-size:24px;font-weight:700;line-height:1.25;margin:0 0 6px}
+h2{font-size:17px;font-weight:700;margin:22px 0 2px}
+section{margin-bottom:22px}
+.cap{margin:0 0 6px;font-size:13px;color:var(--muted)}
+/*OV_CSS*/
+.mx-pop{position:absolute;z-index:5;width:min(420px,calc(100% - 20px));background:var(--bg);border:1.5px solid var(--acc);border-radius:12px;box-shadow:0 10px 30px color-mix(in srgb,var(--ink) 25%,transparent);padding:12px 14px}
+.mx-pop[hidden]{display:none}
+.mx-ph{display:flex;align-items:center;gap:8px;margin:0 0 8px}.mx-ph b{font-size:17px}
+.mx-close{margin-left:auto;border:0;background:var(--soft);color:var(--ink);border-radius:999px;width:32px;height:32px;font-size:18px;line-height:1;cursor:pointer}
+.mx-pg{display:grid;gap:10px}
+.mx-pg section{margin:0;border-left:3px solid var(--line);padding:0 0 0 10px}.mx-pg section:first-child{border-color:var(--acc)}
+.mx-pg h5{margin:0 0 2px;font:600 11px var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.mx-pg p{margin:0}.mx-pg ul{margin:0;padding-left:16px;font-size:14px}.mx-pg li{margin:0 0 2px}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+@media (max-width:700px){main{padding:14px 12px 44px}h1{font-size:21px}.mx-pop{position:fixed;left:8px!important;right:8px;bottom:8px;top:auto!important;width:auto;max-height:60vh;overflow:auto}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<main id="ov">
+/*OV_BODY*/
+</main>
+<script>
+(function(){
+var ov=document.getElementById('ov'),open=null,last=null;
+function pop(id){var l=ov.querySelectorAll('.mx-pop');for(var i=0;i<l.length;i++)if(l[i].getAttribute('data-pop')===id)return l[i];return null}
+function close(back){if(open===null)return;var p=pop(open),b=last;if(p)p.hidden=true;if(b)b.setAttribute('aria-expanded','false');open=null;last=null;if(back&&b&&b.focus)b.focus({preventScroll:true})}
+function place(p,b){if(window.innerWidth<=700){p.style.left='';p.style.top='';return}var c=ov.getBoundingClientRect(),r=b.getBoundingClientRect(),w=p.offsetWidth,l=r.right-c.left+10;if(l+w>c.width)l=r.left-c.left-w-10;l=Math.max(0,Math.min(l,c.width-w));p.style.left=l+'px';p.style.top=(r.top-c.top-6)+'px'}
+function show(b){var id=b.getAttribute('data-box');if(open===id){close(true);return}close(false);var p=pop(id);if(!p)return;p.hidden=false;b.setAttribute('aria-expanded','true');open=id;last=b;place(p,b);var x=p.querySelector('.mx-close');if(x)x.focus({preventScroll:true})}
+ov.addEventListener('click',function(e){var b=e.target.closest('[data-box]');if(b){show(b);return}if(e.target.closest('.mx-close')){close(true);return}if(!e.target.closest('.mx-pop'))close(false)});
+ov.addEventListener('keydown',function(e){var b=e.target.closest&&e.target.closest('[data-box]');if(b&&(e.key==='Enter'||e.key===' ')){e.preventDefault();show(b)}});
+document.addEventListener('keydown',function(e){if(e.key==='Escape')close(true)});
+document.addEventListener('click',function(e){if(open!==null&&!ov.contains(e.target))close(false)});
+window.addEventListener('resize',function(){if(open!==null&&last){var p=pop(open);if(p)place(p,last)}});
+})();
+</script>
+</body>
+</html>

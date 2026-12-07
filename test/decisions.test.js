@@ -14,13 +14,13 @@ const OLD_ROLES = ['backend-engineer', 'ceo', 'codebase-owner', 'cto', 'definiti
 
 test('The nineteen kit decisions are recorded, one short file each: Decision, Why, Rejected, Date', () => {
   const recs = D.list(DIR);
-  assert.equal(recs.length, 20, recs.map((r) => r.file).join());
-  assert.deepEqual(recs.map((r) => r.id), ['0001', '0002', '0003', '0004', '0005', '0006', '0007', '0008', '0009', '0010', '0011', '0012', '0013', '0014', '0015', '0016', '0017', '0018', '0019', '0020']);
+  assert.equal(recs.length, 21, recs.map((r) => r.file).join());
+  assert.deepEqual(recs.map((r) => r.id), ['0001', '0002', '0003', '0004', '0005', '0006', '0007', '0008', '0009', '0010', '0011', '0012', '0013', '0014', '0015', '0016', '0017', '0018', '0019', '0020', '0021']);
   for (const r of recs) {
     const head = read(path.join(DIR, r.file)).split(/^## /m)[0].trim().split('\n');
     assert.ok(head.length >= 5 && head.length <= 10, r.file + ': ' + head.length + ' lines before the first ## section');
     for (const k of ['Decision', 'Why', 'Rejected', 'Date']) assert.match(head.join('\n'), new RegExp('^- \\*\\*' + k + ':\\*\\* \\S', 'm'), r.file + ' ' + k);
-    assert.equal(r.date, '2026-12-05', r.file);
+    assert.match(r.date, /^\d{4}-\d{2}-\d{2}$/, r.file);
   }
   assert.deepEqual(D.check(DIR), []);
 });

@@ -24,6 +24,7 @@ function act(kit, s, kitRoot) {
   if (s.stop) return { r: K.stop(kit), what: 'stop' };
   if (s.planReady) { const o = s.planReady === true ? {} : s.planReady; const r = K.planReady(kit, o.tasks, o); return { r: r || { code: 0, out: '', err: '' }, what: 'plan ready' + (o.critic === false ? ' (no critic)' : ''), dflt: true }; }
   if (s.explainPage) return { r: K.explainPage(kit, kitRoot), what: 'explain page', dflt: true };
+  if (s.page) return { r: K.page(kit, s.page), what: 'page ' + s.page, dflt: true };
   if (s.file) { // a change no hook sees: the user's editor, or a command that hides what it writes
     const f = kit.proj + '/' + s.file; fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, expand(kit, s.content));
     return { r: { code: 0, out: '', err: '' }, what: 'file ' + s.file };

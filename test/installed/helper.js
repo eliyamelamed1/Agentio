@@ -97,6 +97,8 @@ const TASKS = [{ id: 'T1', title: 'login', files: ['src/login.js'], tests: ['src
 /** A plan for the toy task, its page stamped, and (unless opts.critic is false) the critic's record written by a sub-agent through the
  *  installed launcher. opts.author: the agent that writes plan.json and tasks.json with the Write tool ('main' for the main agent);
  *  without it they are written behind the hooks. Returns the critic write's answer (null without one). Shared with the evals. */
+/** The read-back stop: the questions page shown, then the user's "Read-back: right". */
+function readBack(kit) { fs.writeFileSync(kit.proj + '/.flow/questions.html', '<html>'); const a = cli(kit, 'asked'); if (a.code !== 0) throw new Error('asked: ' + a.err); say(kit, 'Read-back: right'); return a; }
 function planReady(kit, tasks, opts) {
   const t = tasks || TASKS; const o = opts || {};
   const put = (rel, text) => { if (!o.author) return fs.writeFileSync(kit.proj + '/' + rel, text); const r = write(kit, rel, text, o.author === 'main' ? null : o.author); if (r.code !== 0) throw new Error(rel + ': ' + r.err); };
@@ -110,6 +112,11 @@ function planReady(kit, tasks, opts) {
 function explainPage(kit, kitRoot) {
   fs.copyFileSync(path.join(kitRoot || ROOT, 'workflow', 'skills', 'flow', 'test', 'fixtures', 'explain.json'), kit.proj + '/.flow/explain.json');
   const r = cp.spawnSync(process.execPath, [kit.claude + '/skills/flow/build-page.js', 'explain'], { cwd: kit.proj, encoding: 'utf8', env: cleanEnv({ CLAUDE_PROJECT_DIR: kit.root }) });
+  return { code: r.status, out: r.stdout, err: r.stderr };
+}
+/** The installed build-page.js on the project's own data, e.g. kind "overview" (from modules.json). */
+function page(kit, kind) {
+  const r = cp.spawnSync(process.execPath, [kit.claude + '/skills/flow/build-page.js', kind], { cwd: kit.proj, encoding: 'utf8', env: cleanEnv({ CLAUDE_PROJECT_DIR: kit.proj }) });
   return { code: r.status, out: r.stdout, err: r.stderr };
 }
 /** Every file under dir, with "/". */
@@ -130,4 +137,4 @@ const suiteFiles = (dir, half) => { if (dir === 'timing') return TIMING.slice();
 /** The installed-tree suites run in four files (suites-*.test.js); each asserts more tests than its floor. The old single test asked for
  *  more than 200 in all: kit.test.js asserts that the floors keep that. */
 const FLOORS = { 'hooks-a': 70, 'hooks-b': 60, guards: 50, timing: 25 };
-module.exports = { FLOORS, ROOT, HOME, treeKey, suites, suiteFiles, tmp, toy, git, install, event, say, pre, bash, stop, write, cli, state, hashOf, sig, files, cleanEnv, TRANSCRIPT, TASKS, planReady, explainPage, fs, path, cp };
+module.exports = { FLOORS, ROOT, HOME, treeKey, suites, suiteFiles, tmp, toy, git, install, event, say, pre, bash, stop, write, cli, state, hashOf, sig, files, cleanEnv, TRANSCRIPT, TASKS, readBack, planReady, explainPage, page, fs, path, cp };

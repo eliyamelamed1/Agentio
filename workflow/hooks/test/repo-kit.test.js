@@ -4,7 +4,8 @@ const test = require('node:test'); const assert = require('node:assert');
 const { project, edit, bash, at, L, fs } = require('./helper');
 
 const PROTECTED = ['.claude/hooks/flow-guard.js', '.claude/hooks/flow-lib.js', '.claude/hooks/agentio-user-hooks.js', '.claude/settings.json', '.claude/settings.local.json',
-  '.claude/skills/flow/build-page.js', '.claude/skills/flow/page-template.html', '.claude/skills/flow/plan-page.js', '.claude/skills/flow/plan-template.html', 'agentio.config.json', '.claude/agentio-cloud-setup.sh'];
+  '.claude/skills/flow/build-page.js', '.claude/skills/flow/page-template.html', '.claude/skills/flow/plan-page.js', '.claude/skills/flow/plan-template.html',
+  '.claude/skills/flow/modules-svg.js', '.claude/skills/flow/overview-template.html', 'agentio.config.json', '.claude/agentio-cloud-setup.sh'];
 
 test('while a flow is open the kit copy inside the project cannot be edited', () => {
   const d = project(); at(d, 'build');
