@@ -12,7 +12,7 @@ const fs = require('fs');
 const path = require('path');
 
 // tasks: the plan page lists tickets as plain rows now (it used to draw one block each on a one-screen map), so 10 to 12 stay readable.
-const LIM = { score: 100, unknown: 5, unknownLine: 90, decided: 30, decidedLine: 140, acceptance: 12, accItem: 300, accHow: 160, notVerified: 5, nvLine: 160, title: 100, map: 24, why: 260, how: 240, step: 90, steps: 3, end: 80, proofs: 4, proof: 130, check: 190, watches: 4, watch: 190, codeLines: 6, tail: 240, tasks: 12, changes: 7, questions: 5, card: 320, model: 40, does: 140, tests: 10, testLine: 180, short: 120, canBreak: 5, breakItem: 160, who: 140, examplesMin: 3, examples: 6, example: 160, notDoing: 5, notLine: 140, agreed: 8 };
+const LIM = { score: 100, unknown: 5, unknownLine: 90, decided: 30, decidedLine: 140, acceptance: 12, accItem: 300, accHow: 160, notVerified: 5, nvLine: 160, title: 100, map: 24, why: 260, how: 240, step: 90, steps: 3, end: 80, proofs: 4, proof: 130, check: 190, watches: 4, watch: 190, codeLines: 6, tail: 240, tasks: 12, changes: 7, questions: 5, card: 320, model: 40, does: 140, tests: 10, testLine: 180, short: 120, canBreak: 5, breakItem: 160, who: 140, examplesMin: 3, examples: 6, example: 160, notDoing: 5, notLine: 140, agreed: 8, pagePara: 420, pageSpec: 160, pageBox: 30, pagePart: 40, pageRows: 4, pageRow: 9, pagePics: 3, pageAreas: 6, pageItems: 8, pageWhat: 160 };
 const str = (v) => typeof v === 'string' && v.trim().length > 0;
 
 function checkItem(it, name, problems, opts) {
@@ -80,6 +80,33 @@ function checkShort(sh, problems) {
   if (sh === undefined) return;
   if (!sh || typeof sh !== 'object') return problems.push('spec: short must be {"problem", "fix", "first"}');
   for (const k of ['problem', 'fix', 'first']) { if (!str(sh[k])) problems.push('spec: short.' + k + ' is missing'); else if (sh[k].length > LIM.short) problems.push('spec: short.' + k + ' is too long (' + sh[k].length + ' characters, limit ' + LIM.short + ')'); }
+}
+/** spec.page (optional): the short plan page's own words and pictures. Missing parts fall back to the spec (plan-page.js). */
+const MARKS = ['+', '~', '-'];
+function checkPic(p, where, problems) {
+  const bad = (m) => problems.push('spec: page.' + where + ' ' + m);
+  if (!p || typeof p !== 'object' || Array.isArray(p)) return bad('must be { "box", "rows": [[part, "→", part]], "outs": [[..]] }');
+  if (p.box !== undefined && (!str(p.box) || p.box.length > LIM.pageBox)) bad('box must be a name of up to ' + LIM.pageBox + ' characters');
+  const rowsOk = (rs, min) => Array.isArray(rs) && rs.length >= min && rs.length <= LIM.pageRows && rs.every((r) => Array.isArray(r) && r.length && r.length <= LIM.pageRow &&
+    r.every((x) => (str(x) && x.length <= LIM.pagePart) || (x && typeof x === 'object' && str(x.t) && x.t.length <= LIM.pagePart && (x.k === undefined || MARKS.includes(x.k)))));
+  if (!rowsOk(p.rows, 1)) bad('rows: 1 to ' + LIM.pageRows + ' rows of up to ' + LIM.pageRow + ' entries; an entry is a part or an arrow (up to ' + LIM.pagePart + ' characters) or { "t", "k": "+" | "~" | "-" }');
+  if (p.outs !== undefined && !rowsOk(p.outs, 0)) bad('outs: rows like rows, outside the box');
+}
+function checkPage(pg, problems) {
+  if (pg === undefined) return;
+  if (!pg || typeof pg !== 'object' || Array.isArray(pg)) return problems.push('spec: page must be { "today", "todayPic", "problem", "fix", "fixPics", "change", "spec" }');
+  for (const k of ['today', 'problem', 'fix']) if (pg[k] !== undefined && (!str(pg[k]) || pg[k].length > LIM.pagePara)) problems.push('spec: page.' + k + ' must be a paragraph of up to ' + LIM.pagePara + ' characters' + (str(pg[k]) ? ' (' + pg[k].length + ')' : ''));
+  if (pg.spec !== undefined && (!str(pg.spec) || pg.spec.length > LIM.pageSpec)) problems.push('spec: page.spec must be one line of up to ' + LIM.pageSpec + ' characters');
+  if (pg.todayPic !== undefined) checkPic(pg.todayPic, 'todayPic', problems);
+  if (pg.fixPics !== undefined) { if (!Array.isArray(pg.fixPics) || pg.fixPics.length > LIM.pagePics) problems.push('spec: page.fixPics must be a list of up to ' + LIM.pagePics + ' pictures'); else pg.fixPics.forEach((p, i) => checkPic(p, 'fixPics ' + (i + 1), problems)); }
+  const c = pg.change; if (c === undefined) return;
+  if (!Array.isArray(c) || !c.length || c.length > LIM.pageAreas) return problems.push('spec: page.change must be 1 to ' + LIM.pageAreas + ' areas: [{ "area", "items": [{ "name", "kind": "+" | "~" | "-", "what" }] }]');
+  c.forEach((a, i) => {
+    const n = 'spec: page.change ' + (i + 1) + ': ';
+    if (!a || !str(a.area) || a.area.length > LIM.pageBox) return problems.push(n + 'area must be a name of up to ' + LIM.pageBox + ' characters');
+    if (!Array.isArray(a.items) || !a.items.length || a.items.length > LIM.pageItems) return problems.push(n + 'items must be 1 to ' + LIM.pageItems + ' parts');
+    a.items.forEach((it, j) => { if (!it || !str(it.name) || it.name.length > LIM.pagePart || !MARKS.includes(it.kind) || !str(it.what) || it.what.length > LIM.pageWhat) problems.push(n + 'item ' + (j + 1) + ' needs a name (up to ' + LIM.pagePart + '), kind "+", "~" or "-", and what (one line, up to ' + LIM.pageWhat + ')'); });
+  });
 }
 const lines = (v, max, len) => Array.isArray(v) && v.length <= max && v.every((x) => str(x) && x.length <= len);
 const HAS_ARROW = /\S\s*(?:→|->)\s*\S/;
@@ -175,7 +202,7 @@ function validate(kind, d, opts) {
     });
     checkRound(d, problems, opts && opts.card);
   } else if (kind === 'plan') {
-    if (!d.spec) problems.push('spec is missing'); else { checkItem(Object.assign({ id: 'spec', map: 'Full spec' }, d.spec), 'spec', problems, {}); checkCanBreak(d.spec.canBreak, type, problems); checkShort(d.spec.short, problems); checkAgreed(d.spec.agreed, type, opts && opts.readBack, problems); }
+    if (!d.spec) problems.push('spec is missing'); else { checkItem(Object.assign({ id: 'spec', map: 'Full spec' }, d.spec), 'spec', problems, {}); checkCanBreak(d.spec.canBreak, type, problems); checkShort(d.spec.short, problems); checkPage(d.spec.page, problems); checkAgreed(d.spec.agreed, type, opts && opts.readBack, problems); }
     // Estimates: all or none of the tasks, and the whole job's own number (else the tasks add up).
     if (d.estimate !== undefined && !(typeof d.estimate === 'number' && Number.isFinite(d.estimate) && d.estimate >= 1 && d.estimate <= 9999)) problems.push('plan: estimate must be a number of minutes from 1 to 9999 (the whole job)');
     if (Array.isArray(d.tasks) && d.tasks.some((t) => t && t.estimate !== undefined) && d.tasks.some((t) => t && t.estimate === undefined)) problems.push('tasks: estimate is missing on some tasks: give every task an estimate (minutes), or none');
@@ -275,7 +302,7 @@ const REPLY = '/flow ok';
 function render(kind, d, opts) {
   const reply = (opts && opts.reply) || REPLY;
   if (kind === 'overview') return renderOverview(d);
-  if (kind === 'plan') return require('./plan-page.js').renderPlan(d, { esc, chips, reply, change: changePicture(kind, d, opts) }); // the short format has its own static template
+  if (kind === 'plan') return require('./plan-page.js').renderPlan(d, { esc, reply, change: changePicture(kind, d, opts), overview: !!(opts && opts.modules && opts.modules.m) }); // its own template; the Repo overview tab shows .flow/overview.html, written with it
   const v = { NOTE: '', FLOW: [], ANS: {}, H1: {}, QS: [], RB: null, X: [], KEY: 'flow-' + kind + '-' + hash(d.title) };
   if (kind === 'questions') {
     v.FLOW = [['q', '1', 'Questions']]; v.H1.q = 'Questions: ' + d.title;

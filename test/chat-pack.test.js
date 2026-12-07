@@ -54,15 +54,13 @@ test('SKILL.md names the build command, and the pack runs it', () => { assert.ma
 for (const type of ['build', 'code', 'research']) {
   test('unzipped pack: a ' + type + ' plan builds in the new short format with the chat reply wording', () => {
     const wd = tmp('chatwork-'); const r = run('plan', wd, chatPlan(type)); assert.equal(r.status, 0, r.err); const s = r.html;
-    assert.deepEqual([...s.matchAll(/data-short="(\w+)"/g)].map((m) => m[1]), ['problem', 'fix', 'first']);
-    assert.deepEqual([...s.matchAll(/data-spec="(\w+)"/g)].map((m) => m[1]), ['solve', 'today', 'suggest', 'after', 'done', 'not']);
+    for (const id of ['today', 'problem', 'fix', 'tickets']) assert.ok(s.includes('id="' + id + '"'), id);
     const d = chatPlan(type);
     assert.deepEqual([...s.matchAll(/<li data-ticket="([^"]+)">/g)].map((m) => m[1]), d.tasks.map((t) => t.id));
-    for (const t of d.tasks) assert.match(s, new RegExp('data-ticket="' + t.id + '"[\\s\\S]*?class="chip mdl">' + t.model.split(' ')[0] + '<'));
-    assert.ok(s.includes('data-stop'), 'stop line'); assert.match(s, /<details>/, 'folded depth'); assert.match(s, /<textarea id="note"/, 'notes box');
+    for (const t of d.tasks) assert.match(s, new RegExp('data-ticket="' + t.id + '"[\\s\\S]*?<em>' + t.model.split(' ')[0]));
+    assert.match(s, /Copy my answer/); assert.match(s, /<details id="more">/, 'folded More'); assert.doesNotMatch(s, /data-stop|<textarea/, 'no stop line, no notes box');
     assert.equal((s.match(/data-break="/g) || []).length, type === 'research' ? 0 : 3, 'can-break rows');
     assert.match(s, /<code id="reply">ok<\/code>/); assert.doesNotMatch(s, /\/flow ok/, 'no Claude Code command in a chat page');
-    assert.match(s, /Reply <b>ok<\/b>/);
     assert.ok(fs.existsSync(wd + '/.flow/plan.html'));
   });
 }
@@ -84,17 +82,16 @@ test('the builder keeps /flow ok as the default reply, and --reply works before 
   const wd = tmp('chatwork-'); fs.mkdirSync(wd + '/.flow'); fs.writeFileSync(wd + '/.flow/plan.json', JSON.stringify(plan()));
   const b = path.join(FLOW, 'build-page.js');
   let r = cp.spawnSync(process.execPath, [b, 'plan', '--dir', wd], { encoding: 'utf8' }); assert.equal(r.status, 0, r.stderr);
-  const dflt = fs.readFileSync(wd + '/.flow/plan.html', 'utf8'); assert.match(dflt, /<code id="reply">\/flow ok<\/code>/); assert.match(dflt, /Reply <b>\/flow ok<\/b>/);
-  r = cp.spawnSync(process.execPath, [b, '--reply', 'ok "yes"', '--dir', wd, 'plan'], { encoding: 'utf8' }); assert.equal(r.status, 0, r.stderr);
-  const s = fs.readFileSync(wd + '/.flow/plan.html', 'utf8'); assert.match(s, /<code id="reply">ok &quot;yes&quot;<\/code>/); assert.match(s, /\|\|"ok \\"yes\\""/, 'the script keeps the same reply, escaped');
+  const dflt = fs.readFileSync(wd + '/.flow/plan.html', 'utf8'); assert.match(dflt, /<code id="reply">\/flow ok<\/code>/);  r = cp.spawnSync(process.execPath, [b, '--reply', 'ok "yes"', '--dir', wd, 'plan'], { encoding: 'utf8' }); assert.equal(r.status, 0, r.stderr);
+  const s = fs.readFileSync(wd + '/.flow/plan.html', 'utf8'); assert.match(s, /<code id="reply">ok &quot;yes&quot;<\/code>/); assert.match(s, /:"ok \\"yes\\""\}/,'the script keeps the same reply, escaped');
 });
 
 test('pages.md: its plan.json example builds, and every field it shows is one the builder reads', () => {
   const doc = fs.readFileSync(path.join(CHAT, 'pages.md'), 'utf8'); const blocks = [...doc.matchAll(/```json\n([\s\S]*?)```/g)].map((m) => JSON.parse(m[1]));
   const ex = blocks.find((b) => b.tasks); assert.ok(ex, 'a plan.json example');
-  const B = require(path.join(FLOW, 'build-page.js')); assert.deepEqual(B.validate('plan', ex), []); assert.ok(B.render('plan', ex).includes('data-stop'));
+  const B = require(path.join(FLOW, 'build-page.js')); assert.deepEqual(B.validate('plan', ex), []); assert.ok(B.render('plan', ex).includes('id="tickets"'));
   const src = SHARED.filter((f) => f.endsWith('.js')).map((f) => fs.readFileSync(path.join(FLOW, f), 'utf8')).join('\n');
   const keys = new Set(); const walk = (o) => { if (Array.isArray(o)) o.forEach(walk); else if (o && typeof o === 'object') for (const k of Object.keys(o)) { keys.add(k); walk(o[k]); } }; walk(ex);
   for (const k of keys) assert.match(src, new RegExp('\\b' + k + '\\b'), 'builder does not read "' + k + '"');
-  for (const k of ['short', 'canBreak', 'delivers', 'covers', 'model', 'tests', 'does']) assert.ok(keys.has(k), 'pages.md example shows ' + k);
+  for (const k of ['page', 'change', 'fixPics', 'short', 'canBreak','delivers', 'covers', 'model', 'tests', 'does']) assert.ok(keys.has(k), 'pages.md example shows ' + k);
 });

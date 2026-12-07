@@ -68,7 +68,8 @@
       "owner": "mattpocock",
       "upstream": "https://github.com/mattpocock/skills/tree/72188b29f453b07d5759c56e303e1542cb1cea92/skills/engineering/domain-modeling",
       "license": "MIT",
-      "status": "vendored"
+      "status": "vendored",
+      "flow": true
     },
     {
       "name": "codebase-design",

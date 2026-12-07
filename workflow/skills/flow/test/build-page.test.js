@@ -56,7 +56,7 @@ test('command line: writes .flow/plan.html, or exits 1 and lists every problem',
   const esc = (t) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   const d = fx('plan'); const main = page.slice(page.indexOf('<h1>'));
   for (const t of d.tasks) { assert.ok(main.includes('data-ticket="' + t.id + '"'), 'ticket id ' + t.id); assert.ok(main.includes(esc(t.title)), 'ticket title ' + t.id); }
-  assert.ok(main.includes('data-stop') && main.includes('Stop here: you can approve now'), 'the stop line');
+  assert.ok(main.includes('id="reply"') && main.includes('Copy my answer'), 'the answer line');
   assert.ok(main.includes(esc(d.spec.title)) && main.includes(esc(d.spec.why)), 'the spec');
   assert.ok(page.length - tpl.length > 3000, 'the body adds real content beyond the template: ' + (page.length - tpl.length));
   const bad = fx('plan'); bad.spec.how = ''; bad.tasks[0].title = ''; fs.writeFileSync(dir + '/.flow/plan.json', JSON.stringify(bad)); fs.rmSync(dir + '/.flow/plan.html');
@@ -131,10 +131,10 @@ test('plan command line: every read-back line of .flow/questions.json must be in
   const r = cli('plan', dir, { '.flow/plan.json': d, '.flow/questions.json': fx('questions') }); assert.equal(r.code, 1); assert.match(r.err, /agreed is missing the confirmed line "When a user types a wrong password 5 times/);
   const ok = cli('plan', dir, { '.flow/plan.json': fx('plan') }); assert.equal(ok.code, 0, ok.err);
 });
-test('plan page: the agreed behaviour is a short list near the top, before In short; no tests list there', () => {
+test('plan page: the agreed behaviour is a list in the folded More, after the answer; no tests list there', () => {
   const d = fx('plan'); const s = B.render('plan', d);
-  const i = s.indexOf('id="agreed"'); assert.ok(i > 0 && i < s.indexOf('id="short"'), 'Agreed behaviour sits above In short');
-  const block = s.slice(i, s.indexOf('id="short"')); assert.match(block, /Agreed behaviour/);
+  const i = s.indexOf('id="agreed"'); assert.ok(i > s.indexOf('id="more"') && s.indexOf('id="more"') > s.indexOf('id="reply"'), 'Agreed behaviour sits in More, after the answer');
+  const block = s.slice(s.indexOf('id="more"'), s.indexOf('id="breaks"')); assert.match(block, /Agreed behaviour/);
   assert.equal((block.match(/data-agreed="\d+"/g) || []).length, d.spec.agreed.length);
   for (const x of d.spec.agreed) assert.ok(block.includes(x.replace(/"/g, '&quot;')), x);
   assert.doesNotMatch(block, /test/i, 'no tests on the agreed list');

@@ -9,6 +9,15 @@
   "title": "Weekly review tab", "type": "build",
   "spec": {
     "title": "Add a weekly review tab to the dashboard",
+    "page": {
+      "today": "The dashboard shows one day at a time; the week is added up by hand.",
+      "todayPic": { "box": "Dashboard", "rows": [["Day tab", "→", "Daily rows"]] },
+      "problem": "Nobody sees the week at a glance, so progress is easy to miss.",
+      "fix": "A Review tab sums the last 7 days into hours, tasks done and streak.",
+      "fixPics": [{ "box": "Dashboard", "rows": [["Day tab", "→", "Daily rows"], [{ "t": "Review tab", "k": "+" }, "→", { "t": "Weekly sums", "k": "+" }]] }],
+      "change": [{ "area": "Dashboard", "items": [{ "name": "Review tab", "kind": "+", "what": "a new tab with the 3 weekly numbers" }, { "name": "Tab bar", "kind": "~", "what": "one more tab, still fits a phone" }] }],
+      "spec": "A Review tab shows the week in 3 numbers."
+    },
     "short": { "problem": "No place to see the week at a glance", "fix": "A Review tab with 3 weekly numbers", "first": "T1: the tab opens empty" },
     "why": "The week is only visible day by day, so progress is easy to miss.",
     "today": ["Open the dashboard", "Add up the days by hand"], "todayEnd": "No weekly view",
@@ -36,11 +45,12 @@ Item fields (spec and each task): `id` (tasks only), `map` (24 characters), `tit
 
 - **`type`**: `build` (page, tool, document, design), `code` or `research`. `build` and `code` need `spec.canBreak`; `research` does not, and its tasks need no `files`.
 - **`spec.delivers`**: everything the plan promises, one short name each. Every task has `covers` naming what it builds; the build fails on a promise no task covers.
-- **`spec.canBreak`** (1 to 5, 160 characters each): `what could break → how we will notice`, found by looking at what uses the thing you change. Or one line `nothing: <reason>`. The first 3 show above the stop line.
-- **`spec.short`** (optional, 120 each): the In-short rows `problem`, `fix`, `first`. Missing: taken from `why`, `how` and the first ticket.
-- **Tasks** (up to 12, build order): `model` (the chip, e.g. `Sonnet · high`), `does` (140), `tests` (up to 10 lines).
+- **`spec.page`** (fill it): the page's own words. `today`, `problem`, `fix`: a short paragraph each (420). `todayPic` and `fixPics` (up to 3): `{ "box": frame name, "rows": [[part, "→", part]], "outs": [[..]] }`, a part being text (40) or `{ "t", "k": "+" | "~" | "-" }` for added, changed, removed. `change`: up to 6 areas `{ "area", "items": [{ "name", "kind", "what" }] }`, one line each. `spec`: the one line above the tickets (160). Missing parts come from `why`, `how`, `today`, `title`.
+- **`spec.canBreak`** (1 to 5, 160 characters each): `what could break → how we will notice`, found by looking at what uses the thing you change. Or one line `nothing: <reason>`. Shown folded under More.
+- **`spec.short`** (optional, 120 each): `problem` and `fix` stand in when `page` has none.
+- **Tasks** (up to 12, build order): `model` (e.g. `Sonnet · high`), `estimate` (minutes), `does` (140), `tests` (up to 10 lines).
 
-The page: **In short** (3 rows) · the spec, open · **What else could break** · **tickets** (id, title, model) · a **stop here** line, enough to approve · **Depth**, folded · a note box. It tells the user to answer `ok` (from `--reply ok`) or paste a note.
+The page: **Today** · **Problem** · **Fix** · **What we change** · **Spec and tickets** (one line, then id, title, model, minutes of agent work), each with a **?** that puts "Not clear to me: <part>" into the answer · the answer `ok` (from `--reply ok`) and **Copy my answer** · **More**, folded (agreed lines, what else could break, each ticket). No tests on this page.
 
 ## explain.json
 

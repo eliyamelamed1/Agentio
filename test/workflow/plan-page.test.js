@@ -1,86 +1,114 @@
 'use strict';
 const TMP = require('../tmp.js');
-// T2: the plan page in the short format the owner picked (4 Dec). Everything above the dashed line is enough to approve;
-// the rest ("Depth") is folded. Checked on the built HTML, no browser: the page is static, so the markup is the contract.
+// The plan page in the short layout the owner approved (7 Dec): Today, Problem, Fix, What we change, Spec and tickets, each with a "?";
+// the answer line and "Copy my answer"; the agreed lines, what else could break and each ticket's detail folded under "More".
+// Checked on the built HTML, no browser: the page reads without its script, so the markup is the contract.
 const test = require('node:test'); const assert = require('node:assert');
 const { B, plan, BREAK, fs, path, ROOT } = require('./plan-fixture');
-const html = (d) => B.render('plan', d || plan());
+const html = (d, opts) => B.render('plan', d || plan(), opts);
 const count = (s, re) => (s.match(re) || []).length;
 const at = (s, needle) => { const i = s.indexOf(needle); assert.ok(i >= 0, 'missing in the page: ' + needle); return i; };
 const between = (s, a, b) => { const i = at(s, a); const j = s.indexOf(b, i + 1); assert.ok(j >= 0, 'missing after ' + a + ': ' + b); return s.slice(i, j); };
 const withTitle = () => plan((d) => { d.tasks[0].title = '<script>alert("t")</script> Store tries'; d.spec.canBreak[0] = 'A <b>bold</b> break → the "test" fails'; d.spec.why = 'x </script><script>alert(1)</script>'; });
+/** The page words and pictures of the approved layout (pages.md, spec.page). */
+const PAGE = {
+  today: 'A wrong password says try again, as often as anyone likes.',
+  todayPic: { box: 'Login', rows: [['Form', '→', 'Check password']], outs: [['→', 'Session']] },
+  problem: 'A script can guess a weak password in minutes, and nothing shows it.',
+  fix: 'Count failed tries; after 5 in 15 minutes, refuse logins for 15 minutes and log it.',
+  fixPics: [{ box: 'Login', rows: [['Form', '→', { t: 'Try counter', k: '+' }, '→', { t: 'Check password', k: '~' }]] }],
+  change: [{ area: 'Auth', items: [{ name: 'Try counter', kind: '+', what: 'counts failed tries per account' }, { name: 'Login', kind: '~', what: 'refuses while locked' }] }, { area: 'Web', items: [{ name: 'Login page', kind: '~', what: 'shows the minutes left' }] }],
+  spec: 'Five wrong passwords lock the account for 15 minutes.',
+};
+const withPage = () => plan((d) => { d.spec.page = JSON.parse(JSON.stringify(PAGE)); });
 
-test('The plan page is built in the short format: 3 In-short rows, then the spec open', () => {
-  const s = html();
-  const short = between(s, 'id="short"', 'id="spec"');
-  assert.deepEqual([...short.matchAll(/data-short="(\w+)"/g)].map((m) => m[1]), ['problem', 'fix', 'first']);
-  for (const label of ['Problem', 'Fix', 'First result']) assert.match(short, new RegExp('>' + label + '<'));
-  assert.equal(count(short, /<li /g), 3, 'exactly three rows');
-  const specBlock = between(s, 'id="spec"', 'id="breaks"');
-  assert.deepEqual([...specBlock.matchAll(/data-spec="(\w+)"/g)].map((m) => m[1]), ['solve', 'today', 'suggest', 'after', 'done', 'not']);
-  for (const label of ['What we solve', 'Today', 'What I suggest', 'After', 'Done when', 'Not doing']) assert.match(specBlock, new RegExp('>' + label + '<'));
-  assert.doesNotMatch(specBlock, /<details/, 'the spec is shown openly, not folded');
+test('The plan page reads top to bottom: Today, Problem, Fix, What we change, Spec and tickets, then the answer and a folded More', () => {
+  const s = html(withPage());
+  const ids = ['id="today"', 'id="problem"', 'id="fix"', 'id="change"', 'id="tickets"', 'id="reply"', 'id="more"'];
+  ids.reduce((prev, id) => { const i = at(s, id); assert.ok(i > prev, id + ' is in order'); return i; }, -1);
+  for (const [id, label] of [['today', 'Today'], ['problem', 'Problem'], ['fix', 'Fix'], ['change', 'What we change'], ['tickets', 'Spec and tickets']]) {
+    const sec = between(s, 'id="' + id + '"', '</section>');
+    assert.match(sec, new RegExp('<h2>' + label + '</h2>'), label);
+    assert.equal(count(sec, /class="q"/g), 1, 'one ? beside ' + label); assert.match(sec, new RegExp('data-s="' + label + '"'));
+  }
+  assert.equal(count(s, /<details/g), 1, 'one fold, More'); assert.ok(at(s, '<details') > at(s, 'id="reply"'), 'nothing above the answer is folded');
+  assert.doesNotMatch(between(s, '<details', '>'), /\bopen\b/, 'More starts closed');
 });
 
-test('The plan page is built in the short format: In short falls back to the spec text and takes spec.short when given', () => {
-  const d = plan(); const s = html(d);
-  assert.match(between(s, 'data-short="first"', '</li>'), /T1/, 'first result names the first ticket');
-  d.spec.short = { problem: 'P short text', fix: 'F short text', first: 'First short text' };
-  assert.deepEqual(B.validate('plan', d), []); const t = html(d);
-  for (const x of ['P short text', 'F short text', 'First short text']) assert.ok(t.includes(x), x);
-  d.spec.short.fix = 'x'.repeat(200); assert.match(B.validate('plan', d).join('|'), /spec: short.*fix.*too long/);
-  delete d.spec.short.first; assert.match(B.validate('plan', d).join('|'), /spec: short.*first/);
+test('The plan page takes spec.page words and pictures, and falls back to the spec without them', () => {
+  const s = html(withPage());
+  for (const k of ['today', 'problem', 'fix', 'spec']) assert.ok(s.includes(PAGE[k]), k);
+  const d = plan(); const t = html(d);
+  assert.ok(between(t, 'id="today"', '</section>').includes(d.spec.todayEnd), 'Today: the spec\'s today lines and their end');
+  assert.ok(between(t, 'id="problem"', '</section>').includes(d.spec.why), 'Problem: the spec\'s why');
+  assert.ok(between(t, 'id="fix"', '</section>').includes(d.spec.how), 'Fix: the spec\'s how');
+  assert.ok(between(t, 'id="tickets"', '</ol>').includes(d.spec.title), 'Spec: the spec\'s title');
+  d.spec.short = { problem: 'P short text', fix: 'F short text', first: 'First short text' }; assert.deepEqual(B.validate('plan', d), []);
+  const u = html(d); assert.ok(u.includes('P short text') && u.includes('F short text'), 'spec.short still serves Problem and Fix');
 });
 
-test('The plan page is built in the short format: tickets are a plain list with id, title and model, one row each', () => {
-  const d = plan(); const s = html(d);
-  const tickets = between(s, 'id="tickets"', 'data-stop');
-  const rows = [...tickets.matchAll(/<li data-ticket="([^"]+)">([\s\S]*?)<\/li>/g)];
+test('The pictures: a dotted frame with its name, parts and arrows, parts outside it, + added and ~ changed filled dark', () => {
+  const s = html(withPage());
+  const today = between(s, 'id="today"', '</section>');
+  assert.match(today, /<div class="box"><em>Login<\/em><div class="row"><span class="n">Form<\/span><i>→<\/i><span class="n">Check password<\/span><\/div><\/div>/);
+  assert.match(today, /<div class="outs"><div class="row"><i>→<\/i><span class="n">Session<\/span>/);
+  const fix = between(s, 'id="fix"', '</section>');
+  assert.match(fix, /<span class="n new" data-mark="\+">\+ Try counter<\/span>/); assert.match(fix, /<span class="n ch" data-mark="~">~ Check password<\/span>/);
+  assert.doesNotMatch(today, /data-mark/, 'today has no marks');
+  const old = html(plan()); assert.match(between(old, 'id="fix"', '</section>'), /class="n hot">locked 15 min/, 'the older flat chips still draw, warn as hot');
+});
+
+test('What we change lists each part by area, + added or ~ changed, one line each; bad lists are refused', () => {
+  const s = html(withPage()); const w = between(s, 'id="change"', '</section>');
+  assert.deepEqual([...w.matchAll(/<b class="lb">([^<]+)<\/b>/g)].map((m) => m[1]), ['Auth', 'Web']);
+  assert.match(w, /<li data-part="\+"><mark>\+ Try counter<\/mark>added: counts failed tries per account<\/li>/);
+  assert.match(w, /<li data-part="~"><mark>~ Login<\/mark>changed: refuses while locked<\/li>/);
+  assert.doesNotMatch(html(plan()), /id="change"/, 'no list and no modules.json: no section');
+  const bad = (f) => B.validate('plan', plan((d) => { d.spec.page = JSON.parse(JSON.stringify(PAGE)); f(d.spec.page); })).join('|');
+  assert.match(bad((p) => { p.change[0].items[0].kind = '*'; }), /page\.change 1: item 1 needs/);
+  assert.match(bad((p) => { p.change = []; }), /page\.change must be 1 to/);
+  assert.match(bad((p) => { p.fix = 'x'.repeat(500); }), /page\.fix must be a paragraph of up to 420/);
+  assert.match(bad((p) => { p.todayPic.rows = []; }), /page\.todayPic rows/);
+  assert.match(bad((p) => { p.fixPics[0].rows[0].push({ t: 'X', k: 'new' }); }), /page\.fixPics 1 rows/);
+  assert.match(bad((p) => { p.spec = 'x'.repeat(200); }), /page\.spec must be one line/);
+});
+
+test('Spec and tickets: one line, then one row per ticket with model, effort and minutes of agent work, and the whole job', () => {
+  const d = plan((x) => { x.tasks.forEach((t, i) => { t.estimate = 20 + i * 25; }); }); const s = html(d);
+  const rows = [...between(s, 'id="tickets"', '</section>').matchAll(/<li data-ticket="([^"]+)">([\s\S]*?)<\/li>/g)];
   assert.deepEqual(rows.map((m) => m[1]), d.tasks.map((t) => t.id));
-  rows.forEach((m, i) => { assert.ok(m[2].includes(d.tasks[i].id)); assert.ok(m[2].includes(d.tasks[i].title)); assert.match(m[2], new RegExp('class="chip[^"]*">' + d.tasks[i].model.split(' ')[0] + '<')); });
-  assert.doesNotMatch(tickets, /<details|<p /, 'a plain list: no folds, no paragraphs');
+  rows.forEach((m, i) => { const t = d.tasks[i]; assert.ok(m[2].includes('<b>' + t.id + '</b>') && m[2].includes(t.title)); assert.ok(m[2].includes('>' + t.model + ' · ~' + t.estimate + ' min of agent work</em>'), m[2]); });
+  assert.match(between(s, 'data-estimate-total', '</p>'), /Whole job: ~2h15 of agent work/);
+  assert.match(between(html(plan((x) => { x.tasks.forEach((t) => { t.estimate = 10; }); })), 'data-estimate-total', '</p>'), /~30 min of agent work/);
+  const none = html(plan()); assert.match(none, /data-estimate-total>Whole job: no estimate yet/, 'shown, never silent');
+  assert.match(between(none, 'data-ticket="T1"', '</li>'), /<em>Sonnet · high<\/em>/, 'no estimate: the model alone');
   const noModel = plan((x) => { delete x.tasks[1].model; }); assert.deepEqual(B.validate('plan', noModel), [], 'model is optional'); assert.ok(html(noModel).includes('data-ticket="T2"'));
 });
 
-test('The plan page is built in the short format: what can break shows 3 rows above the line, all of them in Depth', () => {
+test('No tests, no "done when" and no stop line on the plan page; the agreed lines, what could break and each ticket sit in More', () => {
   const d = plan((x) => { x.spec.canBreak = ['A → a1', 'B → b1', 'C → c1', 'D → d1', 'E → e1']; }); const s = html(d);
-  const above = between(s, 'id="breaks"', 'id="tickets"');
-  assert.equal(count(above, /data-break="\d"/g), 3, 'at most 3 rows above the line');
-  assert.match(above, /2 more in Depth/);
-  const depth = s.slice(at(s, 'id="depth"'));
-  assert.equal(count(depth, /data-break-depth="\d"/g), 5, 'the full list is in Depth');
-  const one = html(plan()); assert.equal(count(between(one, 'id="breaks"', 'id="tickets"'), /data-break="\d"/g), 3);
-  assert.doesNotMatch(between(one, 'id="breaks"', 'id="tickets"'), /more in Depth/);
-  const none = plan((x) => { x.spec.canBreak = ['nothing: only a new file']; }); assert.match(between(html(none), 'id="breaks"', 'id="tickets"'), /nothing: only a new file/i);
-  const research = plan((x) => { x.type = 'research'; delete x.spec.canBreak; }); assert.doesNotMatch(html(research), /data-break=/, 'research without the field shows no empty section');
+  const top = s.slice(0, at(s, 'id="more"'));
+  assert.doesNotMatch(top, /Done when|Passed when|data-stop|Stop here|<h[23][^>]*>Tests/i);
+  assert.doesNotMatch(top, /data-agreed|data-break/, 'nothing of it above More');
+  const more = s.slice(at(s, 'id="more"'));
+  assert.equal(count(more, /data-agreed="\d"/g), d.spec.agreed.length); assert.equal(count(more, /data-break="\d"/g), 5);
+  for (const t of d.tasks) assert.match(between(more, 'data-depth-ticket="' + t.id + '"', '</p>'), /Risk:/);
+  assert.doesNotMatch(more, /Done when|Passed when|Tests/);
+  const research = plan((x) => { x.type = 'research'; delete x.spec.canBreak; delete x.spec.agreed; }); const r = html(research);
+  assert.doesNotMatch(r, /data-break=|data-agreed=/); assert.match(r, /<summary>More: each ticket<\/summary>/);
 });
 
-test('The plan page is built in the short format: a dashed stop line, then Depth folded with the per-ticket detail', () => {
-  const d = plan(); const s = html(d);
-  assert.ok(at(s, 'id="short"') < at(s, 'id="spec"') && at(s, 'id="spec"') < at(s, 'id="breaks"') && at(s, 'id="breaks"') < at(s, 'id="tickets"') && at(s, 'id="tickets"') < at(s, 'data-stop') && at(s, 'data-stop') < at(s, 'id="depth"') && at(s, 'id="depth"') < at(s, '<textarea'));
-  assert.equal(count(s, /data-stop/g), 1);
-  assert.doesNotMatch(s.slice(0, at(s, 'data-stop')), /<details/, 'nothing above the line is folded');
-  const depth = between(s, 'id="depth"', '<textarea');
-  const details = depth.match(/<details[^>]*>/g); assert.ok(details.length >= 4, 'tests, risks, verification and tickets are folded');
-  for (const tag of details) assert.doesNotMatch(tag, /\bopen\b/, 'Depth starts closed');
-  for (const t of d.tasks) {
-    const from = at(depth, 'data-depth-ticket="' + t.id + '"'); const next = depth.indexOf('data-depth-ticket', from + 10);
-    const row = depth.slice(from, next < 0 ? undefined : next);
-    assert.match(row, /Does/); assert.match(row, /Done when/); assert.match(row, /Risk/);
-  }
-  assert.doesNotMatch(depth, /<summary>Tests/, 'no tests list on the plan page: the result page proves each agreed line'); assert.match(depth, /Risks/); assert.match(depth, /verified/i);
-});
-
-test('The plan page is built in the short format: one note box at the end, a reply line, no external file', () => {
+test('The answer: /flow ok by default, "?" turns it into "Not clear to me: ...", Copy my answer; one script, nothing from the web', () => {
   const s = html();
-  assert.equal(count(s, /<textarea/g), 1, 'one note box');
-  assert.ok(at(s, '<textarea') > at(s, 'id="depth"'));
-  assert.match(s, /\/flow ok/);
+  assert.match(s, /<code id="reply">\/flow ok<\/code><button type="button" id="copy">Copy my answer<\/button>/);
+  assert.match(B.render('plan', plan(), { reply: 'kit ok' }), /<code id="reply">kit ok<\/code>/);
+  assert.match(s, /"Not clear to me: "\+u\.join\(", "\)/); assert.match(s, /navigator\.clipboard\.writeText/);
+  assert.equal(count(s, /<script/g), 1, 'one small script');
   assert.doesNotMatch(s, /https?:\/\//); assert.doesNotMatch(s, /<(link|img|iframe)\b|src=|@import|url\(/i);
   assert.match(s, /<meta name="viewport" content="width=device-width/);
   assert.match(s, /prefers-color-scheme:\s*dark/); assert.match(s, /@media\s*\(max-width/);
-  assert.equal(count(s, /<script/g), 1, 'one small script, for the reply line only');
   assert.doesNotMatch(s, /FLOW_DATA|FLOW_TITLE|\/\*PLAN_/);
+  assert.doesNotMatch(s, /role="tab"/, 'no modules.json: no Repo overview tab');
 });
 
 test('The plan page is built in the short format: all user text is escaped', () => {
@@ -90,6 +118,8 @@ test('The plan page is built in the short format: all user text is escaped', () 
   assert.ok(s.includes('A &lt;b&gt;bold&lt;/b&gt; break'));
   assert.doesNotMatch(s, /<b>bold<\/b>/);
   assert.match(s, /<title>[^<]*Lock an account/);
+  const p = plan((x) => { x.spec.page = { change: [{ area: '<i>A</i>', items: [{ name: '<img src=x>', kind: '+', what: '"q"' }] }], todayPic: { box: '<b>B</b>', rows: [['<u>n</u>']] } }; });
+  assert.deepEqual(B.validate('plan', p), []); const t = html(p); assert.doesNotMatch(t, /<img|<u>|<i>A|<b>B/);
 });
 
 test('The plan page keeps its limits, id checks and the delivers/covers coverage check', () => {
@@ -130,16 +160,10 @@ test('The questions and explain pages keep a placeholder-looking or $&-style tit
   }
 });
 
-test('T14 item 3: the tickets show an estimate each and the whole job; a half-filled or bad estimate is refused; none stays valid', () => {
-  const d = plan((x) => { x.tasks.forEach((t, i) => { t.estimate = 20 + i * 15; }); x.estimate = 95; });
-  assert.deepEqual(B.validate('plan', d), []);
-  const fmt = (n) => (n < 60 ? n + 'm' : Math.floor(n / 60) + 'h' + String(n % 60).padStart(2, '0'));
-  const s = html(d); const tickets = between(s, 'id="tickets"', 'data-stop');
-  d.tasks.forEach((t) => assert.match(between(tickets, 'data-ticket="' + t.id + '"', '</li>'), new RegExp('data-estimate="' + t.id + '">~' + fmt(t.estimate) + '<')));
-  assert.match(between(s, 'data-estimate-total', '</div>'), /whole job.*1h35/i);
-  const sum = plan((x) => { x.tasks.forEach((t) => { t.estimate = 30; }); }); assert.ok(between(html(sum), 'data-estimate-total', '</div>').includes(fmt(sum.tasks.length * 30)), 'no whole-job value: the tasks add up');
+test('T14 item 3: a half-filled or bad estimate is refused; none stays valid', () => {
+  assert.deepEqual(B.validate('plan', plan((x) => { x.tasks.forEach((t, i) => { t.estimate = 20 + i * 15; }); x.estimate = 95; })), []);
   const half = plan((x) => { x.tasks[0].estimate = 30; }); assert.match(B.validate('plan', half).join('|'), /estimate.*every task/i);
   for (const bad of [0, -5, 'soon', 5000]) assert.match(B.validate('plan', plan((x) => { x.tasks.forEach((t) => { t.estimate = bad; }); })).join('|'), /estimate must be a number of minutes from 1 to 600/);
   assert.match(B.validate('plan', plan((x) => { x.tasks.forEach((t) => { t.estimate = 10; }); x.estimate = 'a day'; })).join('|'), /plan: estimate must be a number of minutes/);
-  const none = plan(); assert.deepEqual(B.validate('plan', none), []); assert.match(html(none), /data-estimate-total[^>]*>[^<]*no estimate/i, 'shown, never silent');
+  assert.deepEqual(B.validate('plan', plan()), []);
 });
