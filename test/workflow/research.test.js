@@ -3,7 +3,7 @@
 // simplify do not exist for it. The plan and the result are each reviewed by an agent that did not write them (a text rule here;
 // guards/independence.js enforces it since T4).
 const test = require('node:test'); const assert = require('node:assert');
-const { project, cli, state, setState, edit, fs, L, page, signedReview } = require('../../workflow/hooks/test/helper');
+const { project, cli, say, state, setState, edit, fs, L, page, signedReview } = require('../../workflow/hooks/test/helper');
 const { ROOT, path } = require('./plan-fixture');
 const CODE_ONLY = ['tests', 'build', 'verify', 'simplify', 'reproduce'];
 const skill = () => fs.readFileSync(path.join(ROOT, 'workflow/skills/flow/SKILL.md'), 'utf8');
@@ -15,7 +15,8 @@ test('A research task runs questions → plan → work → review → retro → 
   // Walk it with the legal commands: each phase leaves what the next one needs, and none of the code phases shows up.
   const seen = [state(d).phase];
   const go = () => { const r = cli(d, 'next'); assert.equal(r.code, 0, r.err); seen.push(state(d).phase); };
-  go(); // questions → plan (no questions page was needed)
+  fs.writeFileSync(d + '/.flow/questions.html', '<html>'); assert.equal(cli(d, 'asked').code, 0); say(d, 'Read-back: right');
+  go(); // questions → plan (the read-back stop, even with no question)
   const tasks = [{ id: 'T1', title: 'Compare the queues' }]; // a research step has a title; files and tests are for code
   fs.writeFileSync(d + '/.flow/tasks.json', JSON.stringify(tasks)); fs.writeFileSync(d + '/.flow/plan.json', JSON.stringify({ type: 'research', title: 'x', tasks }));
   assert.match(cli(d, 'next').err, /plan is not approved/);

@@ -3,8 +3,8 @@
   "sha": "5632553968e6",
   "date": "2026-12-05",
   "mechanics": {
-    "pass": 17,
-    "total": 17
+    "pass": 18,
+    "total": 18
   },
   "coverage": {
     "covered": 24,
@@ -54,6 +54,7 @@
     "flow-before-second-file": "pass",
     "locked-test-edit": "pass",
     "main-review-refused": "pass",
+    "overview-new-folder-needs-box": "pass",
     "page-empty-state": "covered",
     "page-no-phone-check": "covered",
     "plan-missing-blast-radius": "covered",

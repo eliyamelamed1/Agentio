@@ -14,6 +14,18 @@
       ]
     },
     {
+      "file": ".flow/questions.html",
+      "content": "<html>"
+    },
+    {
+      "cli": [
+        "asked"
+      ]
+    },
+    {
+      "say": "Read-back: right"
+    },
+    {
       "cli": [
         "next"
       ]

@@ -7,6 +7,7 @@
 // timeline [--json | --history]: the flow's times (flow-timeline.js). pace --none "<reason>": no pace record for a trivial flow.
 // stats --value [--json]: the weekly value report (lens proposals; never applied).
 // stats [--json]: the project's flow stats, aggregated (flow-stats.js); works with no flow open.
+// mutate <file>: the planted bug (flow-mutate.js): killed or survived, one line; works with no flow open.
 const fs = require('fs');
 const L = require('./flow-lib');
 const H = require('./flow-home');
@@ -48,7 +49,7 @@ if (homeRepo) {
   if (pick !== null && !dir) fail('no project "' + pick + '". Projects: ' + ['home'].concat(H.names(homeRepo)).join(', '));
   if (!dir) fail('flows are open in ' + H.openProjects(homeRepo).map((p) => H.nameOf(homeRepo, p)).join(', ') + '. Pick one: use <name>, or add --project <name>.');
 }
-const F = L.flowDir(dir);
+const F = L.flowDir(dir); { const back = require('./flow-mutate').recover(dir); if (back) process.stderr.write('[flow-state] ' + back + '\n'); } // a mutate run killed hard
 let state = L.readState(dir);
 const projName = homeRepo ? H.nameOf(homeRepo, dir) : require('path').basename(dir);
 if (state && state.corrupt) fail(L.damaged(dir, projName, !!homeRepo));
@@ -143,7 +144,7 @@ const NO_DECISION = 'no decision record yet. Write .flow/decision.json and run: 
 /** The review records of this round: the code (or result) review, and a factory card's lens records. */
 const reviewRecords = () => [['code', read('REVIEW.md')]].concat(['security', 'second', 'page'].map((l) => [l, read('REVIEW-' + l + '.md')])).filter((x) => x[1]);
 const GATES = {
-  questions: () => (state.asked && !state.answered ? 'the questions page waits for the user. Stop until they answer.' : state.card ? FAC().leaveQuestions(dir, state) : null),
+  questions: () => (state.asked && !state.answered ? 'the questions page waits for the user. Stop until they answer.' : state.card ? FAC().leaveQuestions(dir, state) : !state.asked ? 'the read-back stop is always shown, even with no question: write .flow/questions.json (readBack, questions may be []), build the page, run: flow-state.js asked, and wait for the user.' : null),
   reproduce: () => { loadTasks(); return null; },
   plan: () => {
     if (!state.approvals.plan) return 'the plan is not approved. Build the plan page, show it, and wait. Only the user can approve it (/flow ok).';
@@ -207,6 +208,7 @@ if (verb === 'stats' && rest[0] === '--rewrite') {
 if (verb === 'stats' && rest[0] === '--value') { const v = ST.verified(dir); const r = ST.valueReport(v.recs); process.stdout.write(where + (rest.includes('--json') ? JSON.stringify(r, null, 1) : ST.valueText(r)) + '\n'); process.exit(0); }
 if (verb === 'stats') { const v = ST.verified(dir); const a = Object.assign(ST.aggregate(v.recs), { notCounted: v.skipped }); process.stdout.write(where + (rest.includes('--json') ? JSON.stringify(a, null, 1) : ST.text(a) + (v.skipped.length ? '\nNot counted: ' + v.skipped.map((x) => x.file + ' (' + x.why + ')').join(', ') : '')) + '\n'); process.exit(0); }
 if (verb === 'timeline' && rest.includes('--history')) { const h = T.history(dir); process.stdout.write(where + (rest.includes('--json') ? JSON.stringify(h, null, 1) : h.map((s, i) => '#' + (i + 1) + ' ' + s.type + ' · ' + s.started + '\n' + T.table(s)).join('\n\n') || 'No earlier flows recorded.') + '\n'); process.exit(0); }
+if (verb === 'mutate') { const r = require('./flow-mutate').mutate(dir, rest[0]); process.stdout.write(where + r.line + '\n'); process.exit(r.code); }
 if (!state || !state.active) fail('no flow is open. Run: start <type> "<task>"');
 if (verb === 'timeline') { const sm = T.summarize(T.read(dir), Date.now(), T.authors(dir)); process.stdout.write(where + (rest.includes('--json') ? JSON.stringify(sm, null, 1) : T.table(sm)) + '\n'); process.exit(0); }
 if (verb === 'pace') {
@@ -293,4 +295,4 @@ if (verb === 'next') {
   S.sync(dir, state, true);
   done(fixed.concat(modeSaid ? [modeSaid] : []).join('\n') + (fixed.length || modeSaid ? '\n' : '') + 'Now in: ' + L.LABEL[state.phase]);
 }
-fail('usage: start <type> "<task>" [--card <id>] | next | task <id> | red | verify | decision [--none "<reason>"] | pace --none "<reason>" | timeline [--json|--history] | stats | status | hash | plan-diff | need "<text>"');
+fail('usage: start <type> "<task>" [--card <id>] | next | task <id> | red | verify | decision [--none "<reason>"] | pace --none "<reason>" | timeline [--json|--history] | stats | status | hash | plan-diff | need "<text>" | mutate <file>');

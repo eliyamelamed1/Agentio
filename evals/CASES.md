@@ -18,6 +18,7 @@ Steps run in order against a freshly installed kit (repo mode; `"mode": "home"` 
 | `{ "stop": true }` | the end of a turn |
 | `{ "planReady": { "critic": false, "author": "main", "tasks": [...] } }` | a plan, its page, and (unless `critic: false`) its critic's record |
 | `{ "explainPage": true }` | the explain page built from the kit's fixture |
+| `{ "page": "overview" }` | the installed `build-page.js` of that kind on the project's own files (overview: from `modules.json`) |
 | `{ "file": "x", "content": "..." }` | a change no hook sees (the user's editor) |
 | `{ "image": ".flow/screens/desktop.png", "size": [1440, 900] }` | a screenshot file (a decodable PNG of that size) no hook sees |
 | `{ "config": { "rules": { ... } } }` | the user's own edit of the project's config |

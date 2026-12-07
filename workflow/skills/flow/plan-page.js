@@ -24,7 +24,7 @@ const mins = (n) => (n < 60 ? Math.round(n) + 'm' : Math.floor(n / 60) + 'h' + S
 const jobEstimate = (d) => (typeof d.estimate === 'number' ? d.estimate : (d.tasks || []).every((t) => typeof t.estimate === 'number') && (d.tasks || []).length ? d.tasks.reduce((n, t) => n + t.estimate, 0) : null);
 const doneWhen = (it) => (it.test ? 'when ' + it.test[1] + ', it should ' + it.test[2] + '.' : it.check || (it.proof || [])[0] || it.afterEnd || '');
 
-function renderPlan(d, { esc, chips, reply }) {
+function renderPlan(d, { esc, chips, reply, change }) {
   const e = esc; const rp = reply || '/flow ok'; const rpJs = JSON.stringify(rp).replace(/</g, '\\u003c').replace(/[\u2028\u2029]/g, ' '); const s = d.spec; const T = d.tasks; const t0 = T[0] || {};
   const ul = (cls, a) => '<ul class="' + cls + '">' + a.map((x) => '<li>' + e(x) + '</li>').join('') + '</ul>';
   const sh = s.short || {};
@@ -32,6 +32,9 @@ function renderPlan(d, { esc, chips, reply }) {
   const short = '<section id="short"><h3>In short</h3><ul class="tl">' + rows.map(([c, label, key, text]) =>
     '<li class="' + c + '" data-short="' + key + '"><svg viewBox="0 0 24 24" aria-hidden="true">' + ICONS[c] + '</svg><span class="k">' + label + '</span><span class="v">' + e(text) + '</span></li>').join('') + '</ul></section>';
 
+  // The behaviour the user confirmed on the questions page, word for word: the first thing to check before approving.
+  const ag = Array.isArray(s.agreed) ? s.agreed : [];
+  const agreed = ag.length ? '<section id="agreed"><h3>Agreed behaviour</h3><ul class="ag">' + ag.map((x, i) => '<li data-agreed="' + (i + 1) + '">' + e(x) + '</li>').join('') + '</ul></section>' : '';
   const row = (c, key, label, inner) => '<div class="' + c + '" data-spec="' + key + '"><span class="lb">' + label + '</span><span>' + inner + '</span></div>';
   const done = (s.proof || []).length ? ul('', s.proof) + (s.check ? '<p class="muted">By hand: ' + e(s.check) + '</p>' : '') : e(doneWhen(s));
   const spec = '<section id="spec"><h3>The spec: ' + e(s.title) + '</h3><div class="st">' +
@@ -41,6 +44,9 @@ function renderPlan(d, { esc, chips, reply }) {
     row('s4', 'after', 'After', e((s.after || []).join(' · ')) + ' → <b>' + e(s.afterEnd) + '</b>' + (chips(s.afterPic) || '')) +
     row('s5', 'done', 'Done when', done) +
     row('s6', 'not', 'Not doing', s.tail ? e(s.tail) : '<span class="muted">Nothing listed.</span>') + '</div></section>';
+
+  // The repo's modules with the boxes the tickets' files touch marked + or ~ (build-page.js, modules-svg.js); a line when there is no modules.json.
+  const what = change ? '<section id="change"><h3>What we change</h3>' + change + '</section>' : '';
 
   const brk = Array.isArray(s.canBreak) && s.canBreak.length ? s.canBreak : null;
   const brkRow = (x, attr, i) => { const p = splitBreak(x); return '<li ' + attr + '="' + i + '"' + (p.length === 1 ? ' class="one"' : '') + '>' + (p.length === 1 ? e(p[0]) : '<span class="bw">' + e(p[0]) + '</span><span class="ba">→</span><span class="bn">' + e(p[1]) + '</span>') + '</li>'; };
@@ -57,12 +63,11 @@ function renderPlan(d, { esc, chips, reply }) {
     '<div class="s3"><span class="lb">Does</span><span>' + e(t.does || first(t.how)) + '</span></div>' +
     '<div class="s4"><span class="lb">Done when</span><span>' + e(doneWhen(t)) + '</span></div>' +
     '<div class="s1"><span class="lb">Risk</span><span>' + e(first((t.watch || [])[0]) || 'None listed.') + '</span></div></div></div>').join('');
-  const tests = T.map((t) => { const l = Array.isArray(t.tests) && t.tests.length ? t.tests : t.test ? [t.test[0] + ': when ' + t.test[1] + ', should ' + t.test[2] + '.'] : []; return l.length ? '<p class="lb">' + e(t.id) + ' ' + e(t.map) + '</p>' + ul('dl', l) : ''; }).join('');
-  const nTests = T.reduce((n, t) => n + (Array.isArray(t.tests) && t.tests.length ? t.tests.length : t.test ? 1 : 0), 0);
   const risks = (s.watch || []).concat(T.filter((t) => (t.watch || []).length).map((t) => t.id + ': ' + first(t.watch[0])));
   const verified = (s.proof || []).concat(s.check ? ['By hand: ' + s.check] : []);
   const fold = (title, inner) => '<details><summary>' + title + '</summary>' + inner + '</details>';
-  const depth = '<section id="depth"><h3>Depth</h3>' + fold('Each ticket: what it does, done when, risk', ticketDepth) + (nTests ? fold('Tests (' + nTests + ')', tests) : '') +
+  const depth = '<section id="depth"><h3>Depth</h3>' + fold('Each ticket: what it does, done when, risk', ticketDepth) + // no tests list: the user trusts the review with tests; the result page proves each agreed line
+
     (brk ? fold('What else could break (' + brk.length + ')', '<ul class="bk">' + brk.map((x, i) => brkRow(x, 'data-break-depth', i + 1)).join('') + '</ul>') : '') +
     fold('Risks', ul('dl', risks.length ? risks : ['None listed.'])) + fold('How the whole thing is verified', verified.length ? ul('dl', verified) : '<p class="muted">Nothing listed.</p>') + '</section>';
 
@@ -73,7 +78,7 @@ function renderPlan(d, { esc, chips, reply }) {
     'b.addEventListener("click",function(){try{navigator.clipboard.writeText(r.textContent).then(function(){b.textContent="Copied"},function(){b.textContent="Select and copy"})}catch(x){b.textContent="Select and copy"}})</script>';
 
   const body = '<h1>Plan: ' + e(d.title) + '</h1><p class="need"><b>Need you:</b> approve the plan. Reply <b>' + e(rp) + '</b>, or write what to change in the box at the bottom.</p>' +
-    short + spec + breaks + tickets + stop + depth + note;
+    agreed + short + spec + what + breaks + tickets + stop + depth + note;
   const fill = { PLAN_TITLE: e('Plan: ' + d.title), PLAN_BODY: body }; // one pass: a title that looks like a placeholder is never re-scanned
   return fs.readFileSync(path.join(__dirname, 'plan-template.html'), 'utf8').replace(/\/\*(PLAN_TITLE|PLAN_BODY)\*\//g, (m, k) => fill[k]);
 }

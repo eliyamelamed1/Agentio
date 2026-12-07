@@ -143,7 +143,7 @@ function detectConfig(dir) {
 function repoCommands(dir) {
   const c = (readJson(dir + '/agentio.config.json', {}) || {}).commands;
   const out = {};
-  if (c && typeof c === 'object') for (const k of ['test', 'typecheck', 'lint', 'testFile', 'testChanged']) if (typeof c[k] === 'string' && c[k].trim()) out[k] = c[k];
+  if (c && typeof c === 'object') for (const k of ['test', 'typecheck', 'lint', 'testFile', 'testChanged', 'e2e']) if (typeof c[k] === 'string' && c[k].trim()) out[k] = c[k];
   if (c && Number(c.timeoutSec) > 0) out.timeoutSec = Number(c.timeoutSec);
   return out;
 }
@@ -159,11 +159,11 @@ function run(cmd, dir, timeoutSec) {
 }
 const tail = (text, lines) => String(text).split(/\r?\n/).slice(-lines).join('\n');
 
-/** Runs test, typecheck and lint. A missing command is listed as "not run", never as passed. */
+/** Runs test, typecheck, lint, then e2e (the real-app check, optional). A missing command is listed as "not run", never as passed. */
 function runChecks(dir) {
   const cfg = readConfig(dir);
   const results = []; const notRun = [];
-  for (const key of ['test', 'typecheck', 'lint']) {
+  for (const key of ['test', 'typecheck', 'lint', 'e2e']) {
     if (!cfg[key]) { notRun.push(key); continue; }
     results.push(Object.assign({ key }, run(cfg[key], dir, cfg.timeoutSec)));
   }
@@ -205,7 +205,8 @@ function treeHash(dir) {
 function writeVerify(dir, checks) {
   const lines = ['# VERIFY', '', 'RESULT: ' + (checks.green ? 'GREEN' : 'RED'), 'When: ' + new Date().toISOString(), ''];
   for (const r of checks.results) lines.push('## ' + r.key + ': ' + (r.ok ? 'pass' : r.timedOut ? 'TIMED OUT' : 'FAIL (exit ' + r.code + ')'), '`' + r.cmd + '`', '```', tail(r.out, 30), '```', '');
-  if (checks.notRun.length) lines.push('## Not run', checks.notRun.map((k) => '- ' + k + ': no command found. Set it in .flow/config.json').join('\n'), '');
+  // e2e not run is said in these words: the explain page must then name it under "not verified" (build-page.js).
+  if (checks.notRun.length) lines.push('## Not run', checks.notRun.map((k) => (k === 'e2e' ? '- e2e: not run (no command). Set commands.e2e in agentio.config.json to check the real app' : '- ' + k + ': no command found. Set it in .flow/config.json')).join('\n'), '');
   fs.mkdirSync(flowDir(dir), { recursive: true });
   fs.writeFileSync(flowDir(dir) + '/VERIFY.md', lines.join('\n'));
 }
@@ -276,6 +277,10 @@ function factory() {
   const at = [path.join(__dirname, '..', 'factory', 'lib.js'), path.join(__dirname, '..', '..', 'factory', 'lib.js')].find((p) => fs.existsSync(p));
   return at ? require(at) : null;
 }
+/** The page builder's files in skills/flow/: live kit code, protected and tamper-checked like the hooks. */
+const PAGE_FILES = ['build-page.js', 'plan-page.js', 'modules-svg.js', 'page-template.html', 'plan-template.html', 'overview-template.html'];
+/** The repo's module map (paths.modules, default modules.json), relative and lower-cased: editable in every phase, out of the seals. */
+function modulesRel(dir) { const p = ((readJson(dir + '/agentio.config.json', {}) || {}).paths || {}).modules; return lower(norm(typeof p === 'string' && p.trim() ? p.trim() : 'modules.json').replace(/^\.\//, '')); }
 function readStdin() { try { return JSON.parse(fs.readFileSync(0, 'utf8') || '{}'); } catch (e) { return {}; } }
 
-module.exports = { CLOSE_RULE, closeProblem, setting, factoryConfig, cardsDir, factory, APPROVAL_WORDS, APPROVAL_NAMED, wordsRe, guard, damaged, damagedLine, real, stateHome, mirrorPath, planHash, isType, walkFiles, TYPES, LABEL, PROOF_PHASES, MAX_ROUNDS, norm, lower, clean, projectDir, flowDir, statePath, readJson, readState, writeState, isOn, rel, globToRe, matchAny, isTestFile, taskOf, currentTask, readConfig, detectConfig, run, tail, runChecks, treeHash, writeVerify, stepList, waiting, stopWaiting, readStdin, nocase, keyLower, home: () => norm(os.homedir()) };
+module.exports = { PAGE_FILES, modulesRel, CLOSE_RULE, closeProblem, setting, factoryConfig, cardsDir, factory, APPROVAL_WORDS, APPROVAL_NAMED, wordsRe, guard, damaged, damagedLine, real, stateHome, mirrorPath, planHash, isType, walkFiles, TYPES, LABEL, PROOF_PHASES, MAX_ROUNDS, norm, lower, clean, projectDir, flowDir, statePath, readJson, readState, writeState, isOn, rel, globToRe, matchAny, isTestFile, taskOf, currentTask, readConfig, detectConfig, run, tail, runChecks, treeHash, writeVerify, stepList, waiting, stopWaiting, readStdin, nocase, keyLower, home: () => norm(os.homedir()) };

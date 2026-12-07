@@ -76,7 +76,7 @@ function cardToDone(kit) {
   ok(K.cli(kit, 'next'), 'retro → explain'); assert.equal(status(file), 'gate-b');
   // Stop 3, Gate B: the explain page with the acceptance proof and the receipts.
   const acc = BODY.Acceptance.split('\n').map((l, i) => ({ item: l.replace(/^- /, ''), proven: true, how: i ? 'login.test.js passes' : 'manual: 6th try refused' }));
-  const x = page(kit, 'explain', Object.assign(fx('explain'), { acceptance: acc, notVerified: ['The real database'] }));
+  const x = page(kit, 'explain', Object.assign(fx('explain'), { acceptance: acc, notVerified: ['The real database', 'e2e: not run (no command)'] }));
   assert.match(x, /Acceptance: 2 of 2 proven/); assert.match(x, /the plan of project [^"]*","ok"/); assert.match(x, /Decision kept: docs\/decisions\//);
   assert.match(K.say(kit, 'ok').out, /Approved by the user's message: the result \(explain page\)/);
   assert.equal(status(file), 'done'); assert.equal(K.state(kit).active, false);

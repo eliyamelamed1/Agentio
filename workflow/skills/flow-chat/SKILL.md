@@ -29,7 +29,7 @@ Decide alone whether the message needs the flow. If yes, say in the first line: 
 
 Building a page, for every stop: run `node build-page.js <kind> --dir <workdir> --reply ok` from this skill's folder (`<kind>` is questions, plan or explain). It reads and writes `<workdir>/.flow/<kind>.json` and `.html`; no state file is needed.
 
-**questions.** Look first: the user's memory, past chats, attached files, connected apps, the web. Ask only what you could not find and what changes the plan: up to 5 questions, 2 to 4 options each, one default. Write `questions.json`, build the page, publish it as an artifact. Stop: `🔴 Need you: answer the questions page`. No real question → skip the stop and say so.
+**questions.** Look first: the user's memory, past chats, attached files, connected apps, the web. Ask only what you could not find and what changes the plan: up to 5 questions, 2 to 4 options each, one default. Write `questions.json`, build the page, publish it as an artifact. Stop: `🔴 Need you: answer the questions page`. No real question → the page still opens with the read-back (`questions: []`) and you still stop: the user confirms the read-back.
 
 **plan.** Write `plan.json` by `pages.md`: `type`, the spec (what we solve → today → what I suggest → after → proof, plus `short`, `delivers`, `canBreak`), tickets with `model`; every ticket says how it is verified. Build the page. Then spawn ONE fresh agent as plan critic and fix what it finds. For a design, first spawn agents that act as the user and say how they would use it, and show 2 to 3 options as choices inside the page. Publish. Stop: `🔴 Need you: approve the plan page`. Only an explicit yes from the user counts.
 

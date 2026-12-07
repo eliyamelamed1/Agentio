@@ -22,7 +22,7 @@ function kitFiles() {
   const fac = [path.join(KIT, 'factory')].concat(path.basename(KIT) === 'workflow' ? [path.join(KIT, '..', 'factory')] : []).flatMap((d) => jsUnder(d));
   // The evals' scripts and baseline (evals/ beside workflow/ in the sources only): the retro gate runs them.
   const ev = path.basename(KIT) === 'workflow' ? jsUnder(path.join(KIT, '..', 'evals')).concat([path.join(KIT, '..', 'evals', 'baseline.json')].filter((f) => fs.existsSync(f))) : [];
-  return Array.from(new Set(hooks.map((f) => path.join(__dirname, f)).concat(['build-page.js', 'plan-page.js', 'page-template.html', 'plan-template.html'].map((f) => path.join(KIT, 'skills', 'flow', f)), more, guards, fac, ev)));
+  return Array.from(new Set(hooks.map((f) => path.join(__dirname, f)).concat(L.PAGE_FILES.map((f) => path.join(KIT, 'skills', 'flow', f)), more, guards, fac, ev)));
 }
 function jsUnder(dir) {
   let out = []; let entries = []; try { entries = fs.readdirSync(dir, { withFileTypes: true }); } catch (e) { return out; }

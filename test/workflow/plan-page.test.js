@@ -68,7 +68,7 @@ test('The plan page is built in the short format: a dashed stop line, then Depth
     const row = depth.slice(from, next < 0 ? undefined : next);
     assert.match(row, /Does/); assert.match(row, /Done when/); assert.match(row, /Risk/);
   }
-  assert.match(depth, /Tests/); assert.match(depth, /Risks/); assert.match(depth, /verified/i);
+  assert.doesNotMatch(depth, /<summary>Tests/, 'no tests list on the plan page: the result page proves each agreed line'); assert.match(depth, /Risks/); assert.match(depth, /verified/i);
 });
 
 test('The plan page is built in the short format: one note box at the end, a reply line, no external file', () => {

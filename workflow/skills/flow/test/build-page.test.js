@@ -84,3 +84,88 @@ test('coverage: a promised part with no task fails the build and is named', () =
   d = fx('plan'); delete d.tasks[0].covers; assert.match(B.validate('plan', d).join('|'), /T1: covers is missing/);
   d = fx('plan'); delete d.spec.delivers; assert.match(B.validate('plan', d).join('|'), /delivers is missing/);
 });
+
+// ---- The questions page reads the behaviour back; the plan and the result page carry the agreed lines ----
+const cli = (kind, dir, files) => {
+  fs.mkdirSync(dir + '/.flow', { recursive: true });
+  for (const [f, v] of Object.entries(files)) { fs.mkdirSync(path.dirname(dir + '/' + f), { recursive: true }); fs.writeFileSync(dir + '/' + f, typeof v === 'string' ? v : JSON.stringify(v)); }
+  const r = cp.spawnSync(process.execPath, [path.join(__dirname, '..', 'build-page.js'), kind, '--dir', dir], { encoding: 'utf8' });
+  let html = ''; try { html = fs.readFileSync(dir + '/.flow/' + kind + '.html', 'utf8'); } catch (e) { /* not built */ }
+  return { code: r.status, err: r.stderr, html };
+};
+test('questions: the read-back is required, 3 to 6 "When X → Y" lines, and is the only thing needed when nothing is asked', () => {
+  let d = fx('questions'); delete d.readBack; assert.match(B.validate('questions', d).join('|'), /readBack is missing/);
+  d = fx('questions'); d.readBack.examples = []; assert.match(B.validate('questions', d).join('|'), /readBack: examples/);
+  d = fx('questions'); d.readBack.examples = d.readBack.examples.slice(0, 2); assert.match(B.validate('questions', d).join('|'), /readBack: examples.*3 to 6/);
+  d = fx('questions'); d.readBack.examples[1] = 'The account locks'; assert.match(B.validate('questions', d).join('|'), /readBack: example 2 .*→/);
+  d = fx('questions'); d.readBack.examples[0] = 'When x -> ' + 'y'.repeat(160); assert.match(B.validate('questions', d).join('|'), /readBack: example 1 .*160/);
+  d = fx('questions'); d.readBack.who = ''; assert.match(B.validate('questions', d).join('|'), /readBack: who is missing/);
+  d = fx('questions'); d.readBack.notDoing = ['a', 'b', 'c', 'd', 'e', 'f']; assert.match(B.validate('questions', d).join('|'), /readBack: notDoing/);
+  d = fx('questions'); d.readBack.examples[2] = 'When the clock passes 15 minutes -> the login works'; assert.deepEqual(B.validate('questions', d), [], 'the ASCII arrow counts');
+  d = fx('questions'); delete d.readBack.notDoing; assert.deepEqual(B.validate('questions', d), [], 'notDoing may be left out');
+  d = fx('questions'); d.questions = []; assert.deepEqual(B.validate('questions', d), [], 'no real question: the read-back alone');
+  delete d.readBack; assert.match(B.validate('questions', d).join('|'), /readBack is missing/);
+});
+test('questions page: the read-back comes first, and the copied line says whether it is right', () => {
+  const d = fx('questions'); const html = B.render('questions', d);
+  const data = html.slice(html.indexOf('var RB='));
+  for (const x of d.readBack.examples) assert.ok(data.includes(JSON.stringify(x).slice(1, -1)), x);
+  assert.ok(data.includes(d.readBack.who)); assert.ok(data.includes(d.readBack.notDoing[0]));
+  const tpl = fs.readFileSync(path.join(__dirname, '..', 'page-template.html'), 'utf8');
+  assert.ok(tpl.indexOf('id="rb"') >= 0 && tpl.indexOf('id="rb"') < tpl.indexOf('id="qs"'), 'the read-back is above the questions');
+  assert.match(tpl, /This is what I understood/); assert.match(tpl, /'Read-back: right'/); assert.match(tpl, /'Read-back: fix: '/);
+  const none = B.render('questions', Object.assign(fx('questions'), { questions: [] })); assert.match(none, /is the read-back right\?/i);
+});
+test('plan: spec.agreed holds the confirmed "When X → Y" lines; required for feature and bug, optional for research and refactor', () => {
+  let d = fx('plan'); delete d.spec.agreed; assert.match(B.validate('plan', d).join('|'), /spec: agreed is missing/);
+  assert.match(B.validate('plan', d, { type: 'bug' }).join('|'), /spec: agreed is missing/);
+  for (const type of ['research', 'refactor']) assert.doesNotMatch(B.validate('plan', d, { type }).join('|'), /agreed/, type);
+  d = fx('plan'); d.spec.agreed[1] = 'Locked users see the minutes'; assert.match(B.validate('plan', d).join('|'), /spec: agreed line 2 .*→/);
+  d = fx('plan'); const rb = fx('questions').readBack;
+  assert.deepEqual(B.validate('plan', d, { readBack: rb }), []);
+  d.spec.agreed[0] = 'When a user types a wrong password 5 times → the account locks';
+  assert.match(B.validate('plan', d, { readBack: rb }).join('|'), /spec: agreed is missing the confirmed line "When a user types a wrong password 5 times in 15 minutes → the account locks for 15 minutes"/);
+});
+test('plan command line: every read-back line of .flow/questions.json must be in spec.agreed word for word', () => {
+  const dir = TMP.make('flowagreed-'); const d = fx('plan'); d.spec.agreed = d.spec.agreed.slice(1);
+  const r = cli('plan', dir, { '.flow/plan.json': d, '.flow/questions.json': fx('questions') }); assert.equal(r.code, 1); assert.match(r.err, /agreed is missing the confirmed line "When a user types a wrong password 5 times/);
+  const ok = cli('plan', dir, { '.flow/plan.json': fx('plan') }); assert.equal(ok.code, 0, ok.err);
+});
+test('plan page: the agreed behaviour is a short list near the top, before In short; no tests list there', () => {
+  const d = fx('plan'); const s = B.render('plan', d);
+  const i = s.indexOf('id="agreed"'); assert.ok(i > 0 && i < s.indexOf('id="short"'), 'Agreed behaviour sits above In short');
+  const block = s.slice(i, s.indexOf('id="short"')); assert.match(block, /Agreed behaviour/);
+  assert.equal((block.match(/data-agreed="\d+"/g) || []).length, d.spec.agreed.length);
+  for (const x of d.spec.agreed) assert.ok(block.includes(x.replace(/"/g, '&quot;')), x);
+  assert.doesNotMatch(block, /test/i, 'no tests on the agreed list');
+  const research = fx('plan'); delete research.spec.agreed; research.type = 'research'; delete research.spec.canBreak; assert.doesNotMatch(B.render('plan', research), /id="agreed"/);
+});
+test('explain: acceptance is required for every flow but research, and names every agreed line word for word', () => {
+  let d = fx('explain'); delete d.acceptance; assert.match(B.validate('explain', d).join('|'), /acceptance is missing/);
+  assert.match(B.validate('explain', d, { type: 'bug' }).join('|'), /acceptance is missing/);
+  assert.doesNotMatch(B.validate('explain', d, { type: 'research' }).join('|'), /acceptance/);
+  const agreed = fx('plan').spec.agreed; d = fx('explain');
+  assert.deepEqual(B.validate('explain', d, { agreed }), []);
+  d.acceptance.pop(); assert.match(B.validate('explain', d, { agreed }).join('|'), /acceptance: the agreed line "When 15 minutes have passed → the user can log in again" is missing/);
+});
+test('explain command line: agreed lines come from .flow/plan.json; "e2e not run" in VERIFY.md must be said under notVerified', () => {
+  const dir = TMP.make('flowx-'); const x = fx('explain'); x.acceptance = x.acceptance.slice(0, 2);
+  let r = cli('explain', dir, { '.flow/explain.json': x, '.flow/plan.json': fx('plan') }); assert.equal(r.code, 1); assert.match(r.err, /the agreed line "When 15 minutes have passed/);
+  const VER = '# VERIFY\n\nRESULT: GREEN\n\n## Not run\n- e2e: not run (no command). Set commands.e2e in agentio.config.json\n';
+  const y = fx('explain'); y.notVerified = ['The real database'];
+  r = cli('explain', dir, { '.flow/explain.json': y, '.flow/plan.json': fx('plan'), '.flow/VERIFY.md': VER }); assert.equal(r.code, 1); assert.match(r.err, /notVerified.*e2e/);
+  r = cli('explain', dir, { '.flow/explain.json': fx('explain') }); assert.equal(r.code, 0, r.err);
+  r = cli('explain', dir, { '.flow/explain.json': y, '.flow/VERIFY.md': '# VERIFY\n\nRESULT: GREEN\n\n## e2e: pass\n' }); assert.equal(r.code, 0, 'e2e ran: nothing to say: ' + r.err);
+});
+test('explain page: .flow/screens.json shows the screenshots in the Record, by relative path, before and after', () => {
+  const dir = TMP.make('flowshots-');
+  const r = cli('explain', dir, { '.flow/explain.json': fx('explain'), '.flow/screens/desk.png': 'x', '.flow/screens/phone.png': 'x', 'shots/old desk.png': 'x',
+    '.flow/screens.json': { desktop: '.flow/screens/desk.png', phone: '.flow/screens/phone.png', before: { desktop: 'shots/old desk.png', phone: 'https://example.com/a.png' } } });
+  assert.equal(r.code, 0, r.err);
+  const data = r.html.slice(r.html.indexOf('var X='));
+  assert.ok(data.includes('"screens/desk.png"') && data.includes('"screens/phone.png"'), 'paths relative to the page');
+  assert.ok(data.includes('"../shots/old%20desk.png"'), 'a before shot from the project root');
+  assert.doesNotMatch(r.html, /example\.com/, 'only local files: the page works offline');
+  assert.match(r.html, /<img src="'\+h\(/, 'the template draws the images, escaped');
+  const none = cli('explain', TMP.make('flownoshots-'), { '.flow/explain.json': fx('explain') }); assert.equal(none.code, 0); assert.doesNotMatch(none.html, /"shots":\[\{/);
+});

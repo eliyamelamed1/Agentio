@@ -21,6 +21,9 @@ b{font-weight:600}
 .need{color:var(--muted);margin-bottom:6px}.need b{color:var(--ink)}
 .muted{color:var(--muted);font-size:13px}
 .lb{font:600 11px var(--mono);text-transform:uppercase;letter-spacing:.04em;color:var(--muted)}
+/* Agreed behaviour: the confirmed "When X → Y" lines */
+.ag{display:flex;flex-direction:column;gap:3px;border-left:3px solid var(--ok);background:var(--okB);border-radius:0 8px 8px 0;padding:7px 12px}
+.ag li{padding-left:1em;text-indent:-1em}.ag li::before{content:"✓ ";color:var(--ok);font-weight:600}
 /* In short: three icon rows */
 .tl{display:flex;flex-direction:column;gap:6px}
 .tl li{display:grid;grid-template-columns:22px 104px minmax(0,1fr);gap:4px 10px;align-items:baseline;border-left:3px solid var(--c);background:var(--b);border-radius:0 8px 8px 0;padding:7px 12px}

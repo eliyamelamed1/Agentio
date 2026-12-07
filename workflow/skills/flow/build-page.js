@@ -1,7 +1,9 @@
 #!/usr/bin/env node
 'use strict';
-// Builds the three pages the user sees: questions, plan, explain.
-//   node build-page.js <questions|plan|explain> [--dir <project>] [--reply <word>]
+// Builds the three pages the user sees: questions, plan, explain; and the repo overview.
+//   node build-page.js <questions|plan|explain|overview> [--dir <project>] [--reply <word>]
+// The plan and explain pages draw the modules of modules.json (modules-svg.js) with the boxes they touch marked, and write
+// .flow/overview.html with them; `overview` alone builds only that page, by hand.
 // --reply: what the page tells the user to answer (default "/flow ok"; the chat skill passes "ok").
 // Reads .flow/<kind>.json, writes .flow/<kind>.html (one offline file). Exits 1 and lists every problem when
 // a required part is missing or an item is too long to fit one screen. Length is checked by character and
@@ -10,7 +12,7 @@ const fs = require('fs');
 const path = require('path');
 
 // tasks: the plan page lists tickets as plain rows now (it used to draw one block each on a one-screen map), so 10 to 12 stay readable.
-const LIM = { score: 100, unknown: 5, unknownLine: 90, decided: 30, decidedLine: 140, acceptance: 12, accItem: 300, accHow: 160, notVerified: 5, nvLine: 160, title: 100, map: 24, why: 260, how: 240, step: 90, steps: 3, end: 80, proofs: 4, proof: 130, check: 190, watches: 4, watch: 190, codeLines: 6, tail: 240, tasks: 12, changes: 7, questions: 5, card: 320, model: 40, does: 140, tests: 10, testLine: 180, short: 120, canBreak: 5, breakItem: 160 };
+const LIM = { score: 100, unknown: 5, unknownLine: 90, decided: 30, decidedLine: 140, acceptance: 12, accItem: 300, accHow: 160, notVerified: 5, nvLine: 160, title: 100, map: 24, why: 260, how: 240, step: 90, steps: 3, end: 80, proofs: 4, proof: 130, check: 190, watches: 4, watch: 190, codeLines: 6, tail: 240, tasks: 12, changes: 7, questions: 5, card: 320, model: 40, does: 140, tests: 10, testLine: 180, short: 120, canBreak: 5, breakItem: 160, who: 140, examplesMin: 3, examples: 6, example: 160, notDoing: 5, notLine: 140, agreed: 8 };
 const str = (v) => typeof v === 'string' && v.trim().length > 0;
 
 function checkItem(it, name, problems, opts) {
@@ -80,6 +82,32 @@ function checkShort(sh, problems) {
   for (const k of ['problem', 'fix', 'first']) { if (!str(sh[k])) problems.push('spec: short.' + k + ' is missing'); else if (sh[k].length > LIM.short) problems.push('spec: short.' + k + ' is too long (' + sh[k].length + ' characters, limit ' + LIM.short + ')'); }
 }
 const lines = (v, max, len) => Array.isArray(v) && v.length <= max && v.every((x) => str(x) && x.length <= len);
+const HAS_ARROW = /\S\s*(?:→|->)\s*\S/;
+/** The questions page's read-back: who it is for, 3 to 6 "When X → Y" lines, what it does not do. Required: the user confirms it even with no question. */
+function checkReadBack(rb, problems) {
+  const how = '{ "who": "who it is for", "examples": ["When X → Y", ...3 to ' + LIM.examples + '], "notDoing": [..] }';
+  if (!rb || typeof rb !== 'object' || Array.isArray(rb)) return problems.push('readBack is missing: say back what you understood, ' + how);
+  if (!str(rb.who)) problems.push('readBack: who is missing: who it is for, in a few words'); else if (rb.who.length > LIM.who) problems.push('readBack: who is too long (' + rb.who.length + ' characters, limit ' + LIM.who + ')');
+  const ex = rb.examples;
+  if (!Array.isArray(ex) || ex.length < LIM.examplesMin || ex.length > LIM.examples) problems.push('readBack: examples must be ' + LIM.examplesMin + ' to ' + LIM.examples + ' lines "When X → Y"');
+  else ex.forEach((x, i) => {
+    if (!str(x) || x.length > LIM.example) problems.push('readBack: example ' + (i + 1) + ' is empty or over ' + LIM.example + ' characters');
+    else if (!HAS_ARROW.test(x)) problems.push('readBack: example ' + (i + 1) + ' must read "When X → Y" (needs the → or ->)');
+  });
+  if (rb.notDoing !== undefined && !lines(rb.notDoing, LIM.notDoing, LIM.notLine)) problems.push('readBack: notDoing must be up to ' + LIM.notDoing + ' lines of up to ' + LIM.notLine + ' characters');
+}
+/** spec.agreed: the read-back lines the user confirmed, word for word (a feature or a bug must have them). */
+function checkAgreed(a, type, readBack, problems) {
+  if (a === undefined && !['feature', 'bug'].includes(type)) return;
+  if (!Array.isArray(a) || !a.length) return problems.push('spec: agreed is missing: copy the "When X → Y" lines the user confirmed on the questions page, word for word (1 to ' + LIM.agreed + ')');
+  if (a.length > LIM.agreed) problems.push('spec: agreed has ' + a.length + ' lines, limit ' + LIM.agreed);
+  a.forEach((x, i) => {
+    if (!str(x) || x.length > LIM.example) problems.push('spec: agreed line ' + (i + 1) + ' is empty or over ' + LIM.example + ' characters');
+    else if (!HAS_ARROW.test(x)) problems.push('spec: agreed line ' + (i + 1) + ' must read "When X → Y" (needs the → or ->)');
+  });
+  const want = readBack && Array.isArray(readBack.examples) ? readBack.examples.filter(str) : [];
+  for (const w of want) if (!a.some((x) => str(x) && x.trim() === w.trim())) problems.push('spec: agreed is missing the confirmed line "' + w + '": copy every read-back line word for word (if the user fixed it, fix readBack in questions.json too)');
+}
 /** A question round's extras: the understanding score and what is already decided. A factory card's round must show the score. */
 function checkRound(d, problems, card) {
   const u = d.understanding;
@@ -95,17 +123,20 @@ function checkRound(d, problems, card) {
   else if (d.decided && d.decided.length > LIM.decided) problems.push('decided has ' + d.decided.length + ' lines, limit ' + LIM.decided);
   else if (d.decided && !lines(d.decided, LIM.decided, LIM.decidedLine)) problems.push('decided has a line over ' + LIM.decidedLine + ' characters, or an empty one');
 }
-/** The explain page's record: each acceptance line proven or not (required, and complete, for a card), what was not verified. */
-function checkRecord(d, problems, card) {
-  const a = d.acceptance;
-  if (a === undefined) { if (card) problems.push('acceptance is missing: a card\'s explain page marks each acceptance line proven or not: [{ "item", "proven": true, "how" }]'); }
+/** The explain page's record: each acceptance line proven or not (required for every flow but research; complete for a card and
+ *  for the plan's agreed lines), what was not verified (it names e2e when verify could not run it). */
+function checkRecord(d, problems, opts) {
+  const card = opts.card; const a = d.acceptance;
+  if (a === undefined) { if (card || opts.type !== 'research') problems.push('acceptance is missing: the explain page marks each agreed line (spec.agreed of plan.json, word for word) proven or not: [{ "item", "proven": true, "how" }]'); }
   else if (!Array.isArray(a) || !a.length || a.length > LIM.acceptance) problems.push('acceptance must list 1 to ' + LIM.acceptance + ' lines');
   else {
     a.forEach((x, i) => { if (!x || !str(x.item) || x.item.length > LIM.accItem || typeof x.proven !== 'boolean' || !str(x.how) || x.how.length > LIM.accHow) problems.push('acceptance ' + (i + 1) + ': needs item (up to ' + LIM.accItem + '), proven (true or false) and how (up to ' + LIM.accHow + ')'); });
-    const want = card && Array.isArray(card.acceptance) ? card.acceptance : [];
-    for (const w of want) if (!a.some((x) => x && String(x.item).trim() === w.trim())) problems.push('acceptance: the card\'s line "' + w + '" is missing: mark every line approved at the plan stop proven or not, with how');
+    const has = (w) => a.some((x) => x && String(x.item).trim() === String(w).trim());
+    for (const w of card && Array.isArray(card.acceptance) ? card.acceptance : []) if (!has(w)) problems.push('acceptance: the card\'s line "' + w + '" is missing: mark every line approved at the plan stop proven or not, with how');
+    for (const w of Array.isArray(opts.agreed) ? opts.agreed.filter(str) : []) if (!has(w)) problems.push('acceptance: the agreed line "' + w + '" is missing: copy every spec.agreed line of plan.json word for word, proven or not, with how');
   }
   if (d.notVerified !== undefined && !lines(d.notVerified, LIM.notVerified, LIM.nvLine)) problems.push('notVerified must be up to ' + LIM.notVerified + ' lines of up to ' + LIM.nvLine + ' characters');
+  else if (opts.e2eNotRun && !(d.notVerified || []).some((x) => /\be2e\b/i.test(x))) problems.push('notVerified must say that e2e did not run: .flow/VERIFY.md says "e2e: not run (no command)". Add a line naming e2e and what that leaves unchecked');
 }
 /** The flow behind a page, when there is one: its state (the real one when the hooks are beside this skill, else the copy in
  *  .flow/state.json) and the receipts of its approvals (guards/receipts.js). A chat has neither: the page says so. */
@@ -121,13 +152,15 @@ function flowContext(dir) {
 }
 /** opts.type decides what a plan needs: research is not code, so it needs no files per step and no can-break note. Else the plan's own "type", else feature (the strict one). */
 function validate(kind, d, opts) {
+  if (kind === 'overview') { const M = modulesLib(); return M ? M.shapeProblems(d) : ['modules-svg.js is missing beside build-page.js']; }
   const problems = [];
   const type = (opts && opts.type) || (d && d.type) || 'feature';
   if (!d || typeof d !== 'object' || Array.isArray(d)) return [kind + '.json is not a JSON object'];
   if (!str(d.title)) problems.push('title is missing');
   if (kind === 'questions') {
+    checkReadBack(d.readBack, problems);
     const qs = d.questions;
-    if (!Array.isArray(qs) || !qs.length) return problems.concat('questions is missing');
+    if (!Array.isArray(qs)) return problems.concat('questions is missing: a list, empty when the read-back is all there is to confirm');
     const keys = qs.map((q) => q && q.key); if (new Set(keys).size !== keys.length) problems.push('questions: every key must be different');
     if (qs.length > LIM.questions) problems.push('questions: ' + qs.length + ' questions, limit ' + LIM.questions + '. Ask only what changes the plan.');
     qs.forEach((q, i) => {
@@ -142,7 +175,7 @@ function validate(kind, d, opts) {
     });
     checkRound(d, problems, opts && opts.card);
   } else if (kind === 'plan') {
-    if (!d.spec) problems.push('spec is missing'); else { checkItem(Object.assign({ id: 'spec', map: 'Full spec' }, d.spec), 'spec', problems, {}); checkCanBreak(d.spec.canBreak, type, problems); checkShort(d.spec.short, problems); }
+    if (!d.spec) problems.push('spec is missing'); else { checkItem(Object.assign({ id: 'spec', map: 'Full spec' }, d.spec), 'spec', problems, {}); checkCanBreak(d.spec.canBreak, type, problems); checkShort(d.spec.short, problems); checkAgreed(d.spec.agreed, type, opts && opts.readBack, problems); }
     // Estimates: all or none of the tasks, and the whole job's own number (else the tasks add up).
     if (d.estimate !== undefined && !(typeof d.estimate === 'number' && Number.isFinite(d.estimate) && d.estimate >= 1 && d.estimate <= 9999)) problems.push('plan: estimate must be a number of minutes from 1 to 9999 (the whole job)');
     if (Array.isArray(d.tasks) && d.tasks.some((t) => t && t.estimate !== undefined) && d.tasks.some((t) => t && t.estimate === undefined)) problems.push('tasks: estimate is missing on some tasks: give every task an estimate (minutes), or none');
@@ -172,7 +205,7 @@ function validate(kind, d, opts) {
       ids(d.changes, 'change', problems);
       d.changes.forEach((c, i) => { if (!c || typeof c !== 'object') return problems.push('change ' + (i + 1) + ': is not an object'); checkItem(c, c.id || 'change ' + (i + 1), problems, { files: true }); });
     }
-    checkRecord(d, problems, opts && opts.card);
+    checkRecord(d, problems, Object.assign({}, opts, { type }));
     const r = d.review;
     if (!r || !Array.isArray(r.fixed) || !Array.isArray(r.left)) problems.push('review is missing: {"fixed": [{finding, fix}], "left": [{finding, why}]}');
     else if (r.fixed.some((x) => !str(x.finding) || !str(x.fix)) || r.left.some((x) => !str(x.finding) || !str(x.why))) problems.push('review: every line needs both of its texts');
@@ -202,18 +235,53 @@ function recordItem(d, flow) {
     // No flow state (a chat): no approvals block at all; acceptance and "not verified" still show.
     accLabel: acc.length ? 'Acceptance: ' + proven + ' of ' + acc.length + ' proven' : '', acc, rc: flow.state ? rc || [] : null, rcNone: rc ? (rc.length ? '' : 'No approvals in this flow yet.') : 'No approvals could be read for this flow.',
     pace: flow.pace ? flow.pace.line : '', paceQ: flow.pace ? flow.pace.quality : '', paceList: flow.pace ? flow.pace.changes : [], paceNone: flow.pace && flow.pace.none ? 'No pace record: ' + flow.pace.none : '',
-    nv: d.notVerified || [], nvNone: d.notVerified ? (d.notVerified.length ? '' : 'Nothing: every line above was run.') : 'Not stated here: see "Know before you approve" on the Summary.', dec };
+    nv: d.notVerified || [], nvNone: d.notVerified ? (d.notVerified.length ? '' : 'Nothing: every line above was run.') : 'Not stated here: see "Know before you approve" on the Summary.', dec, shots: flow.shots || [] };
+}
+/** The screenshots named in .flow/screens.json ({ desktop, phone, before: { desktop, phone } }, paths from the project root), as
+ *  [label, src] with src relative to the page in .flow/, so the page works offline. A URL or a missing file is left out. */
+function screensOf(dir) {
+  let rec; try { rec = JSON.parse(fs.readFileSync(dir + '/.flow/screens.json', 'utf8')); } catch (e) { return []; }
+  if (!rec || typeof rec !== 'object') return [];
+  const out = [];
+  const put = (o, when) => { for (const k of ['desktop', 'phone']) {
+    const p = o && o[k]; if (!str(p) || /^[a-z][a-z0-9+.-]*:/i.test(p) && !/^[a-z]:[\\/]/i.test(p)) continue; // a URL is not offline
+    const abs = path.resolve(dir, p); const inside = path.relative(dir, abs);
+    if (!inside || inside.startsWith('..') || path.isAbsolute(inside) || !fs.existsSync(abs)) continue; // only files of the project
+    out.push([when + ' · ' + k, path.relative(path.join(dir, '.flow'), abs).split(path.sep).map(encodeURIComponent).join('/')]);
+  } };
+  put(rec.before, 'Before'); put(rec, 'After');
+  return out;
 }
 function hash(text) { let h = 0; for (const c of text) h = (h * 31 + c.charCodeAt(0)) | 0; return (h >>> 0).toString(36); }
+
+/** modules-svg.js, or null where it is not beside this file (a chat pack copies only the page files). */
+function modulesLib() { try { return require('./modules-svg.js'); } catch (e) { return null; } }
+/** The "What we change" picture of a plan or explain page: opts.modules = { m, dir } (a valid modules.json), or { none: true }. */
+function changePicture(kind, d, opts) {
+  const mo = opts && opts.modules; const M = mo ? modulesLib() : null;
+  if (!M) return '';
+  if (mo.none) return kind === 'plan' && ((opts && opts.type) || d.type) !== 'research' ? M.NO_MODULES : '';
+  const files = (kind === 'plan' ? d.tasks : d.changes || []).flatMap((t) => (t && Array.isArray(t.files) ? t.files : []));
+  return M.changeFigure(mo.m, files, mo.dir, 'wc');
+}
+/** The repo overview page (overview-template.html) from a valid modules.json. */
+function renderOverview(m) {
+  const M = modulesLib();
+  const fill = { OV_TITLE: esc(m.frame + ': how the repo is built'), OV_CSS: M.CSS, OV_BODY: M.overviewBody(m) };
+  return fs.readFileSync(path.join(__dirname, 'overview-template.html'), 'utf8').replace(/\/\*(OV_TITLE|OV_CSS|OV_BODY)\*\//g, (x, k) => fill[k]);
+}
 
 const REPLY = '/flow ok';
 function render(kind, d, opts) {
   const reply = (opts && opts.reply) || REPLY;
-  if (kind === 'plan') return require('./plan-page.js').renderPlan(d, { esc, chips, reply }); // the short format has its own static template
-  const v = { NOTE: '', FLOW: [], ANS: {}, H1: {}, QS: [], X: [], KEY: 'flow-' + kind + '-' + hash(d.title) };
+  if (kind === 'overview') return renderOverview(d);
+  if (kind === 'plan') return require('./plan-page.js').renderPlan(d, { esc, chips, reply, change: changePicture(kind, d, opts) }); // the short format has its own static template
+  const v = { NOTE: '', FLOW: [], ANS: {}, H1: {}, QS: [], RB: null, X: [], KEY: 'flow-' + kind + '-' + hash(d.title) };
   if (kind === 'questions') {
     v.FLOW = [['q', '1', 'Questions']]; v.H1.q = 'Questions: ' + d.title;
-    v.ANS.q = ['You answer: ' + d.questions.length + ' question' + (d.questions.length > 1 ? 's' : '') + '.', 'Pick, copy the line, paste it in the chat.'];
+    const n = d.questions.length;
+    v.ANS.q = [n ? 'You answer: is the read-back right, and ' + n + ' question' + (n > 1 ? 's' : '') + '.' : 'You answer: is the read-back right?', 'Pick, copy the line, paste it in the chat.'];
+    v.RB = { who: d.readBack.who, ex: d.readBack.examples, not: d.readBack.notDoing || [] };
     v.QS = d.questions.map((q) => ({ k: q.key, s: q.label, q: q.question, o: q.options.map((o) => [o.id, o.title, o.why, o.default ? 1 : 0, bars(o.bars)]) }));
     const u = d.understanding; const dec = d.decided || [];
     v.QM = { und: u ? 'Understanding ' + u.score + '%' + (u.bar !== undefined ? ' · bar ' + u.bar + '%' : '') : '', unk: u && u.unknown && u.unknown.length ? 'Still unknown: ' + u.unknown.join(' · ') : '', dec: dec.length ? 'Already decided: ' + dec.length + ' — not asked again' : '', decList: dec };
@@ -230,8 +298,9 @@ function render(kind, d, opts) {
   const js = Object.keys(v).map((k) => 'var ' + k + '=' + JSON.stringify(v[k]).replace(/</g, '\\u003c').replace(/[\u2028\u2029]/g, ' ') + ';').join('\n');
   const tpl = fs.readFileSync(path.join(__dirname, 'page-template.html'), 'utf8');
   // One pass: text put in by the first placeholder is never searched for the second, and a function keeps $& and $1 literal.
-  const fill = { FLOW_TITLE: esc(v.H1[v.FLOW[0][0]]), FLOW_DATA: js };
-  return tpl.replace(/\/\*(FLOW_TITLE|FLOW_DATA)\*\//g, (m, k) => fill[k]);
+  const wc = kind === 'explain' ? changePicture(kind, d, opts) : '';
+  const fill = { FLOW_TITLE: esc(v.H1[v.FLOW[0][0]]), FLOW_DATA: js, FLOW_WC: wc ? '<h3>What we changed</h3>' + wc : '' };
+  return tpl.replace(/\/\*(FLOW_TITLE|FLOW_DATA|FLOW_WC)\*\//g, (m, k) => fill[k]);
 }
 
 /** Same fingerprint as planHash in the hooks: the approval only counts for the plan this page shows. */
@@ -240,7 +309,16 @@ function planHash(flowDir) {
   for (const f of ['plan.json', 'tasks.json']) { try { h.update(f + '\n' + fs.readFileSync(flowDir + '/' + f, 'utf8')); } catch (e) { h.update(f + ' missing'); } }
   return h.digest('hex');
 }
-module.exports = { validate, render, LIM, planHash };
+/** The project's modules for a plan or explain page: { m, dir } when modules.json is valid, { none: true } when there is none, and
+ *  the problems that stop the page (a broken modules.json, a top folder with no box, a box with no folder). */
+function projectModules(dir) {
+  const M = modulesLib(); if (!M) return { modules: null, problems: [] };
+  const r = M.readModules(dir);
+  if (!r.data && !r.error) return { modules: { none: true }, problems: [] };
+  const problems = M.modulesProblems(dir);
+  return { modules: problems.length ? null : { m: r.data, dir }, problems };
+}
+module.exports = { validate, render, LIM, planHash, screensOf, projectModules };
 
 if (require.main === module) {
   const args = process.argv.slice(2);
@@ -249,7 +327,16 @@ if (require.main === module) {
   const kind = args.find((a, i) => !flagIdx.has(i)); // --dir and --reply may come first: in a home, PAGE already carries --dir
   const reply = ri >= 0 && str(args[ri + 1]) ? args[ri + 1] : undefined;
   const dir = (di >= 0 ? args[di + 1] : process.env.CLAUDE_PROJECT_DIR || process.cwd()).replace(/\\/g, '/');
-  if (!['questions', 'plan', 'explain'].includes(kind)) { process.stderr.write('usage: node build-page.js <questions|plan|explain> [--dir <project>] [--reply <word>]\n'); process.exit(1); }
+  if (!['questions', 'plan', 'explain', 'overview'].includes(kind)) { process.stderr.write('usage: node build-page.js <questions|plan|explain|overview> [--dir <project>] [--reply <word>]\n'); process.exit(1); }
+  // The repo overview is written with every plan and explain page (and by `overview` alone), so the pictures stay as true as the folders.
+  const mods = kind === 'questions' ? { modules: null, problems: [] } : projectModules(dir);
+  const writeOverview = () => { if (!mods.modules || !mods.modules.m) return; fs.mkdirSync(dir + '/.flow', { recursive: true }); fs.writeFileSync(dir + '/.flow/overview.html', renderOverview(mods.modules.m)); process.stdout.write('Built ' + dir + '/.flow/overview.html\n'); };
+  if (kind === 'overview') {
+    const M = modulesLib();
+    const p = !M ? ['modules-svg.js is missing beside build-page.js'] : mods.problems.length ? mods.problems : mods.modules && mods.modules.none ? M.modulesProblems(dir) : [];
+    if (p.length) { process.stderr.write('[build-page] overview page NOT built. Fix these, then run again:\n- ' + p.join('\n- ') + '\n'); process.exit(1); }
+    writeOverview();
+  } else {
   const src = dir + '/.flow/' + kind + '.json';
   let data; try { data = JSON.parse(fs.readFileSync(src, 'utf8')); } catch (e) { process.stderr.write('Cannot read ' + src + ': ' + e.message + '\n'); process.exit(1); }
   // The flow's own state (written by the hooks) is the truth about the task type: a plan cannot pick a lighter type for itself.
@@ -257,11 +344,19 @@ if (require.main === module) {
   let stateType; try { const t = JSON.parse(fs.readFileSync(dir + '/.flow/state.json', 'utf8')).type; if (str(t)) stateType = t; } catch (e) { /* no flow state */ }
   const planType = data && typeof data === 'object' ? data.type : undefined;
   if (stateType && planType !== undefined && planType !== stateType) { process.stderr.write('[build-page] ' + kind + ' page NOT built. plan.json says type "' + planType + '" but the open flow is "' + stateType + '". Remove "type" from plan.json or make it match; the flow decides what the plan needs.\n'); process.exit(1); }
-  const type = stateType || planType; const flow = flowContext(dir);
-  const problems = validate(kind, data, { type, card: flow.card });
+  // What the earlier stops agreed: the read-back the user confirmed (plan), the plan's agreed lines and whether e2e ran (explain).
+  const flowJson = (f) => { try { return JSON.parse(fs.readFileSync(dir + '/.flow/' + f, 'utf8')); } catch (e) { return null; } };
+  const readBack = kind === 'plan' ? ((flowJson('questions.json') || {}).readBack || null) : null;
+  const plan = kind === 'explain' ? flowJson('plan.json') : null; const agreed = plan && plan.spec && Array.isArray(plan.spec.agreed) ? plan.spec.agreed : null;
+  // Without a flow state (a chat), the explain page takes the type from the plan beside it: a research result needs no acceptance.
+  const type = stateType || planType || (plan && str(plan.type) ? plan.type : undefined); const flow = flowContext(dir); flow.shots = screensOf(dir);
+  let verifyText = ''; try { verifyText = fs.readFileSync(dir + '/.flow/VERIFY.md', 'utf8'); } catch (e) { /* not verified yet */ }
+  const problems = validate(kind, data, { type, card: flow.card, readBack, agreed, e2eNotRun: /\be2e: not run\b/i.test(verifyText) }).concat(mods.problems);
   if (problems.length) { process.stderr.write('[build-page] ' + kind + ' page NOT built. Fix these, then run again:\n- ' + problems.join('\n- ') + '\n'); process.exit(1); }
-  let html = render(kind, data, { reply, flow });
+  let html = render(kind, data, { reply, flow, type, modules: mods.modules });
   if (kind === 'plan') html = html.replace('<head>', () => '<head>\n<meta name="flow-plan" content="' + planHash(dir + '/.flow') + '">');
   fs.writeFileSync(dir + '/.flow/' + kind + '.html', html);
   process.stdout.write('Built ' + dir + '/.flow/' + kind + '.html\n');
+  writeOverview();
+  }
 }

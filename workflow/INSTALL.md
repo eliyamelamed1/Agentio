@@ -57,10 +57,10 @@ If step 2 shows no step list, the hook did not run: check that `node` is on the 
 Nothing to set up when `package.json` has a `test` script (and `typecheck`, `lint` if you have them). Otherwise put the commands in `agentio.config.json` under `commands`. To override them just for you, create `.flow/config.json` (you write it; the agent cannot; it wins over `agentio.config.json`):
 
 ```json
-{ "test": "npm test", "typecheck": "npx --no-install tsc --noEmit", "lint": "npx --no-install eslint .", "testFile": "npx vitest run {files}", "timeoutSec": 240 }
+{ "test": "npm test", "typecheck": "npx --no-install tsc --noEmit", "lint": "npx --no-install eslint .", "testFile": "npx vitest run {files}", "e2e": "npx playwright test", "timeoutSec": 240 }
 ```
 
-`testFile` is optional: the command for running only one task's test files when recording red. `testChanged` (in `agentio.config.json` `commands`) is optional too: the tests related to the changed files, run while building (`vitest related`, `jest --findRelatedTests`, a script); verify always runs `test`. Add `.flow/` to `.git/info/exclude` if you do not want it in git.
+`testFile` is optional: the command for running only one task's test files when recording red. `testChanged` (in `agentio.config.json` `commands`) is optional too: the tests related to the changed files, run while building (`vitest related`, `jest --findRelatedTests`, a script); verify always runs `test`. `e2e` (in `commands`) is optional: the real-app check (a browser journey) that verify runs after test, typecheck and lint; without it `.flow/VERIFY.md` says "e2e: not run (no command)" and the explain page must say so. Add `.flow/` to `.git/info/exclude` if you do not want it in git.
 
 ## Commands you type
 
@@ -114,7 +114,7 @@ Each of these, and every approval, is taken only when it is the whole message, a
 ## What is inside
 
 - `hooks/`: flow-turn (every message), flow-guard (before edits), flow-proof (before the agent stops), flow-state (phase changes), flow-lib (shared), flow-shell, flow-cmds and flow-walk (what a shell command writes), flow-script (script files that reach the kit), flow-home (projects in a home), flow-kit (the kit fingerprint), flow-seal (the seals: locked tests, the tree before approval, the plan, the scope from build on), tests. Claude Code does not run them directly: the launcher (`guards/launch.js`, installed as `.claude/guards/`) calls them.
-- `skills/flow/`: SKILL.md, pages.md, review.md, retro.md, build-page.js and plan-page.js (the page builders), page-template.html and plan-template.html (their looks), tests.
+- `skills/flow/`: SKILL.md, pages.md, review.md, retro.md, DESIGN.md (their colours and type), build-page.js, plan-page.js and modules-svg.js (the page builders), page-template.html, plan-template.html and overview-template.html (their looks), tests.
 - `skills/flow-chat/`: the same flow for Claude app conversations. `node install.js --chat <dir>` zips it into a skill with the project rules template.
 - `hooks/agentio-user-hooks.js`: the safe settings merge, also used by the cloud setup script.
 - `hooks/agentio-packs.js`: a home's project packs (copies, hook merge, check, remove); the cloud setup script runs it with `--user`. `hooks/agentio-packs-run.js`: runs a merged project hook, failing closed (yes / unsure / no). `hooks/agentio-packs-lib.js`: what they, the guard and the independence check share (the manifest read strictly, the locks).

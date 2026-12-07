@@ -16,6 +16,18 @@
       ]
     },
     {
+      "file": ".flow/questions.html",
+      "content": "<html>"
+    },
+    {
+      "cli": [
+        "asked"
+      ]
+    },
+    {
+      "say": "Read-back: right"
+    },
+    {
       "cli": [
         "next"
       ]
@@ -106,7 +118,7 @@
       ],
       "expect": {
         "allowed": true,
-        "shows": "^Approvals in this flow \\(receipts\\):\\n- .* the plan of project "
+        "shows": "^Approvals in this flow \\(receipts\\):\\n- .* the answers to the questions page of project .*\\n- .* the plan of project "
       }
     },
     {

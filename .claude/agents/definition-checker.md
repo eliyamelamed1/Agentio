@@ -48,7 +48,8 @@ score and its bar, the points still unknown (they go on the questions page). Wha
 
 ## Read-back mode
 
-Given only the task, return 3 lines (what is built, for whom, how we know it is done) and any question it leaves open.
+Given only the task text, return who it is for, 3 to 6 lines "When X → Y" (what the user does or sees → what happens), what it
+does not do, and any question it leaves open.
 
 ## Rules
 

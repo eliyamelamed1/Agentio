@@ -68,6 +68,10 @@ A plan changed after its critic (the user asked for an edit): give the new criti
 >
 > Where you write: in a plain flow, `.flow/REVIEW.md`, with your own header (role `codebase-owner`, class `code`) right under the first header at the top of the file; write the whole file again with the Write tool, adding your findings under the same headings, and set RESULT to FAIL if you add a fix. In a factory card's flow: your own record, the security lens below.
 
+## Try to break it (every feature and bug)
+
+One more fresh agent, beside code and security, in every feature or bug flow. It gets ONLY the diff and the agreed behaviour: `spec.agreed` of `.flow/plan.json` for a feature; for a bug (no plan) the bug as the user reported it and the cause line of `.flow/DECISIONS.md`. Not the plan's reasoning, not the other reviews. Its checklist is the second lens below: what would break in production, then each agreed line, one by one, does the diff make it true and does a test prove it. Role `codebase-owner`, class `code`: it writes its own signed part in `.flow/REVIEW.md`, like the security reviewer, and sets RESULT to FAIL if it adds a fix. When the task changed UI files it is a `user-advocate` instead and uses the page lens, in `.flow/REVIEW-page.md`. A card's flow whose tier names the second lens already has it. The hooks enforce its RESULT only through REVIEW.md: a page-lens fix left open goes on the explain page under review `left`.
+
 ## Review lenses (a factory card's flow)
 
 The card's risk tier names the lenses (`factory/risk-tiers.md`): low = code; medium = code, security; high = code, security, second; a plan with `"lenses": ["page"]` adds page. **Each lens is its own record, written by its own fresh agent; one agent never signs two lenses, and the builder signs none.** Every lens record has one header, then the lens, then findings, in this shape:
