@@ -10,13 +10,13 @@
  },
  "questions": [
   {"key": "limit", "label": "Limit", "question": "How many failed tries before the lock?", "options": [
-   {"id": "5", "title": "5 tries, 15 minutes", "why": "Common default. A typo-prone user rarely hits it.", "default": true},
+   {"id": "5", "title": "5 tries, 15 minutes", "why": "Common default. A typo-prone user rarely hits it."},
    {"id": "3", "title": "3 tries, 30 minutes", "why": "Stricter. More real users get locked."}]},
   {"key": "message", "label": "Message", "question": "What does a locked user see?", "options": [
-   {"id": "minutes", "title": "\"Try again in N minutes\"", "why": "Clear. Says the account exists (the page already does).", "default": true, "bars": ["warn", "", ""]},
+   {"id": "minutes", "title": "\"Try again in N minutes\"", "why": "Clear. Says the account exists (the page already does).", "bars": ["warn", "", ""]},
    {"id": "generic", "title": "Same as a wrong password", "why": "Hides the lock. The user keeps trying and stays locked.", "bars": ["", "", ""]}]},
   {"key": "scope", "label": "Scope", "question": "Count per account, or also per address?", "options": [
-   {"id": "account", "title": "Per account only", "why": "Simple. Does not stop one script trying many accounts.", "default": true},
+   {"id": "account", "title": "Per account only", "why": "Simple. Does not stop one script trying many accounts."},
    {"id": "both", "title": "Per account and per address", "why": "Stops both. More work, and shared office addresses can lock each other."}]}
  ]
 }

@@ -22,7 +22,7 @@ test('The question round page shows the understanding score', () => {
   const r = build(H.tmp('qpage-'), 'questions', q); assert.equal(r.code, 0, r.err);
   assert.match(r.html, /Understanding 64% · bar 90%/); assert.match(r.html, /Still unknown: Which page opens after login · Who may unlock an account/);
   assert.match(r.html, /Already decided: 1 — not asked again/); assert.match(r.html, /Count per account, not per address/);
-  assert.match(r.html, /Default = my proposal\. Pick another to disagree, or add a note to expand\./);
+  assert.match(r.html, /Nothing is picked for you: pick one answer per question, or write your own in its note\./);
   const bad = B.validate('questions', Object.assign(fx('questions'), { understanding: { score: 101, unknown: ['a', 'b', 'c', 'd', 'e', 'f'] }, decided: ['x'.repeat(141)] }));
   for (const re of [/understanding\.score must be a whole number from 0 to 100/, /understanding\.unknown has 6 lines, limit 5/, /decided has a line over 140 characters/]) assert.ok(bad.some((p) => re.test(p)), re + ' in ' + bad.join(' | '));
   assert.deepEqual(B.validate('questions', fx('questions')), [], 'a plain flow needs neither');

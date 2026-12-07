@@ -51,4 +51,10 @@ function agentWrite(d, rel, content, agent) {
 }
 const sig = (role, cls, hash) => 'Reviewer: ' + role + '\nModel: sonnet\nI did not write this.\nReviewed: ' + cls + ' ' + hash + '\n';
 const hashOf = (d, cls) => new RegExp('^' + cls + ' ([0-9a-f]+)$', 'm').exec(G.cli(d, 'hash').out)[1];
-module.exports = Object.assign({}, G, { FACTORY, CLI, fcli, factoryProject, fill, card, meta, agentWrite, sig, hashOf, BODY });
+/** The interview every flow starts with: the page is shown (STATE asked) and the user answers it. */
+function interview(d, answer) {
+  G.fs.writeFileSync(d + '/.flow/questions.html', '<html></html>');
+  const a = G.cli(d, 'asked'); if (a.code !== 0) throw new Error('asked: ' + a.err + a.out);
+  G.say(d, answer || 'Read-back: right · Scope: as written');
+}
+module.exports = Object.assign({}, G, { FACTORY, CLI, fcli, factoryProject, fill, card, meta, agentWrite, sig, hashOf, BODY, interview });

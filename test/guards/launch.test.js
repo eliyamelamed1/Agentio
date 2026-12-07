@@ -131,7 +131,7 @@ test('An approval, an alarm and the phase line together fit the shipped perTurnC
   const ex = JSON.parse(fs.readFileSync(path.join(H.ROOT, 'agentio.config.example.json'), 'utf8')); const cap = ex.contextBudget.perTurnChars;
   assert.ok(Number.isInteger(cap)); assert.match(ex._help, /perTurnChars/);
   const w = busyHome(cap); const out = launch('UserPromptSubmit', w.a, { prompt: 'push ok my-app' }, { root: w.home }).out;
-  for (const re of [/Approved by the user's message: one push/, /The user allowed one push/, /The flow state of other-app is damaged/, /\[flow\] Task: add login/, /4\. Build \(Current\)/]) assert.match(out, re);
+  for (const re of [/Approved by the user's message: one push/, /The user allowed one push/, /The flow state of other-app is damaged/, /\[flow\] Task: add login/, /4 Build \(Current\)/]) assert.match(out, re);
   assert.doesNotMatch(out, /shortened|dropped/, 'nothing gave way');
   const n = out.split(H.ROOT).join('').split(w.home).join('').length; // paths differ per machine: room is left for them
   assert.ok(n + 300 <= cap, n + ' + room for paths > ' + cap); assert.ok(cap - n <= 800, 'the cap is measured, not arbitrary (' + n + ' of ' + cap + ')');
@@ -244,7 +244,7 @@ test('rules ok: a config that already has rules off at install asks once; the li
   // The worst case on the shipped cap: an open flow, every switchable rule waiting.
   const cap = JSON.parse(fs.readFileSync(path.join(H.ROOT, 'agentio.config.example.json'), 'utf8')).contextBudget.perTurnChars;
   const d = project({ rules: JSON.parse(fs.readFileSync(repo + '/agentio.config.json', 'utf8')).rules, contextBudget: { perTurnChars: cap } }); atPlan(d);
-  const busy = say(d, 'hello').out; assert.match(busy, /switches off:/); assert.match(busy, /2\. Plan \(Current\)/);
+  const busy = say(d, 'hello').out; assert.match(busy, /switches off:/); assert.match(busy, /2 Plan \(Current\)/);
   assert.ok(busy.split(H.ROOT).join('').split(d).join('').length <= cap, busy.length); assert.doesNotMatch(busy, /dropped|shortened/);
 });
 test('rules ok in a home: bare when one project waits, "rules ok <name>" when several do', () => {

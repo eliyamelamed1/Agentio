@@ -5,10 +5,10 @@ const test = require('node:test'); const assert = require('node:assert');
 const H = require('./helper');
 const { fs, fcli, factoryProject, card, meta, cli, say, state, setState, L } = H;
 
-/** Starts card c of project d and walks to the plan stop: questions left (no question needed), plan built, critic signed. */
+/** Starts card c of project d and walks to the plan stop: the interview answered, plan built, critic signed. */
 function toPlan(d, c) {
   const s = fcli(d, ['start', c.id]); assert.equal(s.code, 0, s.err + s.out);
-  const n = cli(d, 'next'); assert.equal(n.code, 0, n.err);
+  H.interview(d); const n = cli(d, 'next'); assert.equal(n.code, 0, n.err);
   fs.writeFileSync(d + '/.flow/tasks.json', JSON.stringify(H.TASKS));
   fs.writeFileSync(d + '/.flow/plan.json', JSON.stringify({ title: 'x', tasks: H.TASKS.map((t) => ({ id: t.id, files: t.files.concat(t.tests) })) }));
   fs.writeFileSync(d + '/.flow/plan.html', '<html><head><meta name="flow-plan" content="' + L.planHash(d) + '"></head></html>');
@@ -28,14 +28,14 @@ test('start: the flow type comes from the card kind; the card and its tier are k
   const r = fcli(d, ['start', c.id]); assert.equal(r.code, 0, r.err); assert.match(r.out, /Flow opened\. Type: bug\./);
   const s = state(d); assert.equal(s.type, 'bug'); assert.equal(s.task, 'Fix the lock');
   assert.deepEqual([s.card.id, s.card.tier, s.card.file], ['0001', 'medium', 'backlog/0001-fix-the-lock.md']);
-  assert.equal(meta(c.file).status, 'ready', 'a bug has no questions stop: the card must already pass its check');
+  assert.equal(meta(c.file).status, 'intake', 'a bug starts with the interview too: the card stays in intake until it is answered');
   assert.match(fcli(d, ['start', c.id]).err, /a flow is already open/);
 });
 
 test('The questions stop is the intake round: leaving it needs a card with no open question; the card is then ready', () => {
   const d = factoryProject(); const c = card(d, 'A task', { body: { 'Open questions': '- Which page after login?' } });
   assert.equal(fcli(d, ['start', c.id]).code, 0); assert.equal(meta(c.file).status, 'intake');
-  const r = cli(d, 'next'); assert.equal(r.code, 1);
+  H.interview(d); const r = cli(d, 'next'); assert.equal(r.code, 1);
   assert.match(r.err, /^\[flow-state\] Cannot leave "questions": card 0001 is not ready to plan: Open questions: 1 still open \(Which page after login\?\)\. Ask them in a question round first\./m);
   H.fill(c.file, {}); // the answers went into the card (its folder is the factory's: editable in every phase)
   assert.equal(cli(d, 'next').code, 0); assert.equal(meta(c.file).status, 'ready'); assert.equal(state(d).phase, 'plan');

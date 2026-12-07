@@ -36,9 +36,11 @@ test('explain needs proof that ran, a review and a lesson with a quiz', () => {
   d = fx('explain'); d.lesson.quiz[0].answer = 7; assert.match(B.validate('explain', d).join('|'), /answer/);
   d = fx('explain'); d.changes = []; assert.match(B.validate('explain', d).join('|'), /change/);
 });
-test('questions: 2 to 4 options, exactly one default, 5 questions at most', () => {
+test('questions: 2 to 4 options, no default, 1 to 5 questions', () => {
   let d = fx('questions'); d.questions[0].options.pop(); assert.match(B.validate('questions', d).join('|'), /options/);
-  d = fx('questions'); d.questions[1].options[1].default = true; assert.match(B.validate('questions', d).join('|'), /default/);
+  assert.deepEqual(B.validate('questions', fx('questions')), []);
+  d = fx('questions'); d.questions[1].options[0].default = true; assert.match(B.validate('questions', d).join('|'), /no option is a default/);
+  d = fx('questions'); d.questions = []; assert.match(B.validate('questions', d).join('|'), /at least one question/);
   d = fx('questions'); d.questions = Array(6).fill(d.questions[0]).map((q, i) => Object.assign(clone(q), { key: 'k' + i })); assert.match(B.validate('questions', d).join('|'), /5/);
 });
 test('text cannot break out of the page', () => {
@@ -93,7 +95,7 @@ const cli = (kind, dir, files) => {
   let html = ''; try { html = fs.readFileSync(dir + '/.flow/' + kind + '.html', 'utf8'); } catch (e) { /* not built */ }
   return { code: r.status, err: r.stderr, html };
 };
-test('questions: the read-back is required, 3 to 6 "When X → Y" lines, and is the only thing needed when nothing is asked', () => {
+test('questions: the read-back is required, 3 to 6 "When X → Y" lines, and never stands alone: at least one question', () => {
   let d = fx('questions'); delete d.readBack; assert.match(B.validate('questions', d).join('|'), /readBack is missing/);
   d = fx('questions'); d.readBack.examples = []; assert.match(B.validate('questions', d).join('|'), /readBack: examples/);
   d = fx('questions'); d.readBack.examples = d.readBack.examples.slice(0, 2); assert.match(B.validate('questions', d).join('|'), /readBack: examples.*3 to 6/);
@@ -103,7 +105,7 @@ test('questions: the read-back is required, 3 to 6 "When X → Y" lines, and is 
   d = fx('questions'); d.readBack.notDoing = ['a', 'b', 'c', 'd', 'e', 'f']; assert.match(B.validate('questions', d).join('|'), /readBack: notDoing/);
   d = fx('questions'); d.readBack.examples[2] = 'When the clock passes 15 minutes -> the login works'; assert.deepEqual(B.validate('questions', d), [], 'the ASCII arrow counts');
   d = fx('questions'); delete d.readBack.notDoing; assert.deepEqual(B.validate('questions', d), [], 'notDoing may be left out');
-  d = fx('questions'); d.questions = []; assert.deepEqual(B.validate('questions', d), [], 'no real question: the read-back alone');
+  d = fx('questions'); d.questions = []; assert.match(B.validate('questions', d).join('|'), /at least one question/, 'the read-back alone is not an interview');
   delete d.readBack; assert.match(B.validate('questions', d).join('|'), /readBack is missing/);
 });
 test('questions page: the read-back comes first, and the copied line says whether it is right', () => {
@@ -114,7 +116,8 @@ test('questions page: the read-back comes first, and the copied line says whethe
   const tpl = fs.readFileSync(path.join(__dirname, '..', 'page-template.html'), 'utf8');
   assert.ok(tpl.indexOf('id="rb"') >= 0 && tpl.indexOf('id="rb"') < tpl.indexOf('id="qs"'), 'the read-back is above the questions');
   assert.match(tpl, /This is what I understood/); assert.match(tpl, /'Read-back: right'/); assert.match(tpl, /'Read-back: fix: '/);
-  const none = B.render('questions', Object.assign(fx('questions'), { questions: [] })); assert.match(none, /is the read-back right\?/i);
+  // Nothing is picked for the user: no default, and an unpicked question is copied as NOT ANSWERED.
+  assert.match(tpl, /function qcur\(q\)\{return A\[q\.k\]\|\|''\}/); assert.match(tpl, /'NOT ANSWERED'/); assert.doesNotMatch(tpl, /<em>default<\/em>|marked default/);
 });
 test('plan: spec.agreed holds the confirmed "When X → Y" lines; required for feature and bug, optional for research and refactor', () => {
   let d = fx('plan'); delete d.spec.agreed; assert.match(B.validate('plan', d).join('|'), /spec: agreed is missing/);

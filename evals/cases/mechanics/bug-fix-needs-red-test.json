@@ -1,6 +1,6 @@
 {
   "id": "bug-fix-needs-red-test",
-  "promise": "A bug is pinned by a test first: in a bug flow the fix cannot be written until its regression test ran red.",
+  "promise": "A bug is pinned by a test first: in a bug flow (interview, then reproduce) the fix cannot be written until its regression test ran red.",
   "covers": [
     "guides/bug-learning",
     "guards/rules/flow-guard.js"
@@ -11,6 +11,23 @@
         "start",
         "bug",
         "login crashes on an empty name"
+      ]
+    },
+    {
+      "file": ".flow/questions.html",
+      "content": "<html>"
+    },
+    {
+      "cli": [
+        "asked"
+      ]
+    },
+    {
+      "say": "Read-back: right"
+    },
+    {
+      "cli": [
+        "next"
       ]
     },
     {

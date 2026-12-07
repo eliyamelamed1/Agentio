@@ -177,7 +177,7 @@ pre{margin:0;background:var(--bg);border:1px solid var(--line);border-radius:8px
   <section class="qs" id="qsec" aria-label="Questions for you">
     <div class="q rb" id="rb"></div>
     <div class="qmeta" id="qmeta"></div>
-    <p id="qhint">Nothing picked = the marked default. Default = my proposal. Pick another to disagree, or add a note to expand.</p>
+    <p id="qhint">Nothing is picked for you: pick one answer per question, or write your own in its note.</p>
     <div id="qs"></div>
     <div class="out"><code id="ans"></code><button type="button" id="copy">Copy answers</button></div>
   </section>
@@ -205,7 +205,7 @@ function pan(cls,label,steps,end,pic){return '<div class="panel '+cls+'"><span c
 var LB={x:['1 · What we solved','2 · Before','3 · What changed','4 · Now','5 · Proof: what ran','Know before you approve']};
 function items(){return S.st==='x'?X:[]}
 function cur(){var I=items(),id=S.cur[S.st];return I.filter(function(x){return x.id===id})[0]||I[0]}
-function qcur(q){return A[q.k]||q.o.filter(function(o){return o[3]})[0][0]}
+function qcur(q){return A[q.k]||''}
 function proofHtml(it){return (it.test?'<p style="margin:0 0 4px"><span class="tname">'+h(it.test[0])+'</span>: when '+h(it.test[1])+', should '+h(it.test[2])+'.</p>':'')+(it.proof.length?ul('u-auto',it.proof):'')+(it.check?ul('u-chk',[it.check]):'<p class="muted">No hand check.</p>')}
 function item(it){
  var L=LB[S.st],hd='<div class="hd"><span class="kind">'+h(it.kind||it.tag)+'</span><h2>'+h(it.title)+'</h2>'+(it.meta?'<span class="meta">'+h(it.meta)+'</span>':'')+'</div>';
@@ -236,13 +236,13 @@ function renderQ(){
  var M=typeof QM==='undefined'?{}:QM,mt=document.getElementById('qmeta');
  mt.innerHTML=(M.und?'<p class="und"><b>'+h(M.und)+'</b>'+(M.unk?'<span>'+h(M.unk)+'</span>':'')+'</p>':'')+(M.dec?'<details><summary>'+h(M.dec)+'</summary>'+ul('u-auto',M.decList)+'</details>':'');mt.style.display=mt.innerHTML?'':'none';
  var el=document.getElementById('qs');
- el.innerHTML=QS.map(function(q,i){var c=qcur(q);return '<div class="q" style="margin-bottom:10px"><h3><small>Q'+(i+1)+'</small>'+h(q.q)+'</h3><div class="qo" role="group" aria-label="'+h(q.q)+'">'+q.o.map(function(o){return '<button type="button" data-q="'+h(q.k)+'" data-a="'+h(o[0])+'" aria-pressed="'+(c===o[0])+'">'+(o[3]?'<em>default</em>':'')+'<b>'+h(o[1])+'</b><span>'+h(o[2])+'</span>'+(o[4]||'')+'</button>'}).join('')+'</div><input class="qn" data-qn="'+h(q.k)+'" aria-label="Note on '+h(q.s)+'" placeholder="Note (optional): what to change or add" value="'+h(NT[q.k]||'')+'"></div>'}).join('');
+ el.innerHTML=QS.map(function(q,i){var c=qcur(q);return '<div class="q" style="margin-bottom:10px"><h3><small>Q'+(i+1)+'</small>'+h(q.q)+'</h3><div class="qo" role="group" aria-label="'+h(q.q)+'">'+q.o.map(function(o){return '<button type="button" data-q="'+h(q.k)+'" data-a="'+h(o[0])+'" aria-pressed="'+(c===o[0])+'">'+'<b>'+h(o[1])+'</b><span>'+h(o[2])+'</span>'+(o[3]||'')+'</button>'}).join('')+'</div><input class="qn" data-qn="'+h(q.k)+'" aria-label="Note on '+h(q.s)+'" placeholder="Note (optional): what to change or add" value="'+h(NT[q.k]||'')+'"></div>'}).join('');
  el.querySelectorAll('button').forEach(function(b){b.addEventListener('click',function(){A[b.dataset.q]=b.dataset.a;save();FOCUS='[data-q="'+b.dataset.q+'"][data-a="'+b.dataset.a+'"]';render()})});
  el.querySelectorAll('.qn').forEach(function(n){n.addEventListener('input',function(){NT[n.dataset.qn]=n.value;save();ansLine()})});
  ansLine();
  document.getElementById('copy').textContent='Copy answers';
 }
-function ansLine(){var rb=RB?(RBA.ok?'Read-back: right':'Read-back: fix: '+((RBA.note||'').trim()||'(say what)')):'';document.getElementById('ans').textContent=[rb].concat(QS.map(function(q){var c=qcur(q),n=(NT[q.k]||'').trim();return q.s+': '+q.o.filter(function(o){return o[0]===c})[0][1]+(n?' (note: '+n+')':'')})).filter(Boolean).join(' · ')}
+function ansLine(){var rb=RB?(RBA.ok?'Read-back: right':'Read-back: fix: '+((RBA.note||'').trim()||'(say what)')):'';document.getElementById('ans').textContent=[rb].concat(QS.map(function(q){var c=qcur(q),n=(NT[q.k]||'').trim(),o=q.o.filter(function(x){return x[0]===c})[0];return q.s+': '+(o?o[1]+(n?' (note: '+n+')':''):(n||'NOT ANSWERED'))})).filter(Boolean).join(' · ')}
 function go(id){S.cur[S.st]=id;save();FOCUS='.blk[data-go="'+id+'"]';render()}
 var FOCUS=null;
 function render(){

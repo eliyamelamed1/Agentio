@@ -187,7 +187,7 @@ function validate(kind, d, opts) {
   if (kind === 'questions') {
     checkReadBack(d.readBack, problems);
     const qs = d.questions;
-    if (!Array.isArray(qs)) return problems.concat('questions is missing: a list, empty when the read-back is all there is to confirm');
+    if (!Array.isArray(qs) || !qs.length) return problems.concat('questions is missing: every flow starts by interviewing the user, at least one question');
     const keys = qs.map((q) => q && q.key); if (new Set(keys).size !== keys.length) problems.push('questions: every key must be different');
     if (qs.length > LIM.questions) problems.push('questions: ' + qs.length + ' questions, limit ' + LIM.questions + '. Ask only what changes the plan.');
     qs.forEach((q, i) => {
@@ -198,7 +198,7 @@ function validate(kind, d, opts) {
       const o = q.options;
       if (!Array.isArray(o) || o.length < 2 || o.length > 4) return problems.push(n + ': options must be 2 to 4');
       if (o.some((x) => !x || !ID.test(String(x.id || '')) || !str(x.title) || !str(x.why))) problems.push(n + ': every option needs an id (letters, digits, - or _), a title and a why');
-      if (o.filter((x) => x.default).length !== 1) problems.push(n + ': exactly one option must be the default (your recommendation)');
+      if (o.some((x) => x && x.default !== undefined)) problems.push(n + ': no option is a default: the user picks every answer');
     });
     checkRound(d, problems, opts && opts.card);
   } else if (kind === 'plan') {
@@ -305,11 +305,11 @@ function render(kind, d, opts) {
   if (kind === 'plan') return require('./plan-page.js').renderPlan(d, { esc, reply, change: changePicture(kind, d, opts), overview: !!(opts && opts.modules && opts.modules.m) }); // its own template; the Repo overview tab shows .flow/overview.html, written with it
   const v = { NOTE: '', FLOW: [], ANS: {}, H1: {}, QS: [], RB: null, X: [], KEY: 'flow-' + kind + '-' + hash(d.title) };
   if (kind === 'questions') {
-    v.FLOW = [['q', '1', 'Questions']]; v.H1.q = 'Questions: ' + d.title;
+    v.FLOW = [['q', '1', 'Interview']]; v.H1.q = 'Interview: ' + d.title;
     const n = d.questions.length;
     v.ANS.q = [n ? 'You answer: is the read-back right, and ' + n + ' question' + (n > 1 ? 's' : '') + '.' : 'You answer: is the read-back right?', 'Pick, copy the line, paste it in the chat.'];
     v.RB = { who: d.readBack.who, ex: d.readBack.examples, not: d.readBack.notDoing || [] };
-    v.QS = d.questions.map((q) => ({ k: q.key, s: q.label, q: q.question, o: q.options.map((o) => [o.id, o.title, o.why, o.default ? 1 : 0, bars(o.bars)]) }));
+    v.QS = d.questions.map((q) => ({ k: q.key, s: q.label, q: q.question, o: q.options.map((o) => [o.id, o.title, o.why, bars(o.bars)]) }));
     const u = d.understanding; const dec = d.decided || [];
     v.QM = { und: u ? 'Understanding ' + u.score + '%' + (u.bar !== undefined ? ' · bar ' + u.bar + '%' : '') : '', unk: u && u.unknown && u.unknown.length ? 'Still unknown: ' + u.unknown.join(' · ') : '', dec: dec.length ? 'Already decided: ' + dec.length + ' — not asked again' : '', decList: dec };
   } else {

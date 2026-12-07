@@ -5,7 +5,7 @@ Go through the list for the stop you are about to make. Every line must be true.
 ## Before the questions page
 - [ ] I looked in memory, past chats, files and connected apps before asking.
 - [ ] Every question changes the plan depending on the answer.
-- [ ] 5 questions at most; each has 2 to 4 options and one marked default.
+- [ ] 5 questions at most; each has 2 to 4 options and none marked default.
 - [ ] The page built without problems and I opened it once.
 
 ## Before the plan page

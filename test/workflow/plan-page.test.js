@@ -155,7 +155,7 @@ test('The questions and explain pages keep a placeholder-looking or $&-style tit
   for (const kind of ['questions', 'explain']) for (const title of ['a /*FLOW_DATA*/ b', 'a /*FLOW_TITLE*/ b', 'a $& b $1']) {
     const d = JSON.parse(fs.readFileSync(path.join(ROOT, 'workflow', 'skills', 'flow', 'test', 'fixtures', kind + '.json'), 'utf8')); d.title = title;
     const h = B.render(kind, d);
-    assert.equal(/<title>([^<]*)<\/title>/.exec(h)[1], (kind === 'questions' ? 'Questions: ' : 'Explain: ') + title.replace(/&/g, '&amp;'), kind + ' ' + title);
+    assert.equal(/<title>([^<]*)<\/title>/.exec(h)[1], (kind === 'questions' ? 'Interview: ' : 'Explain: ') + title.replace(/&/g, '&amp;'), kind + ' ' + title);
     assert.ok(h.includes('var FLOW='), kind + ': data block is present: ' + title);
   }
 });

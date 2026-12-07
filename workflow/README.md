@@ -7,9 +7,13 @@ One engine, the `/flow` command. You stop three times (questions, plan, explain)
 | Task type | Phases |
 |---|---|
 | `feature` | questions → plan → tests → build → verify → simplify → review → retro → explain |
-| `bug` | reproduce → tests → build → verify → review → retro → explain |
-| `refactor` | plan → tests → build → verify → review → retro → explain |
+| `bug` | questions → reproduce → tests → build → verify → review → retro → explain |
+| `refactor` | questions → plan → tests → build → verify → review → retro → explain |
 | `research` | questions → plan → work → review → retro → explain (no red test, no build) |
+
+Every type starts by interviewing the user (questions, shown as `1 Interview`): at least one question, no default answers.
+
+**Status line.** `hooks/flow-statusline.js` keeps the phase list on screen (`1 Interview ✅ · [2 Plan] · 3 Tests first ...`). Turn it on in `~/.claude/settings.json`: `"statusLine": { "type": "command", "command": "node \"<repo>/.claude/hooks/flow-statusline.js\"" }`; `--then "<command>"` passes the same input to a status line you already have.
 
 Every flow ends with one decision record in the project (`flow-state.js decision`, from `.flow/decision.json`) or an explicit `decision --none "<reason>"`; the plan in `.flow/` is throwaway (the folder ignores itself). A flow may carry a factory card (`../factory/`).
 

@@ -65,4 +65,4 @@ The page: **Today** · **Problem** · **Fix** · **What we change** · **Spec an
 
 ## questions.json
 
-`{ "title", "readBack": { "who", "examples": [..], "notDoing": [..] }, "questions": [{ "key", "label", "question", "options": [{ "id", "title", "why", "default": true, "bars": ["warn", "", ""] }] }] }`: `readBack` (required) is what you understood, shown first: `who` (140), 3 to 6 `examples` "When X → Y" (160 each), up to 5 `notDoing` (140); the user marks it right or writes a fix. Up to 5 questions (may be none), 2 to 4 options, exactly one default. `bars` draws a tiny layout sketch.
+`{ "title", "readBack": { "who", "examples": [..], "notDoing": [..] }, "questions": [{ "key", "label", "question", "options": [{ "id", "title", "why", "bars": ["warn", "", ""] }] }] }`: `readBack` (required) is what you understood, shown first: `who` (140), 3 to 6 `examples` "When X → Y" (160 each), up to 5 `notDoing` (140); the user marks it right or writes a fix. 1 to 5 questions, 2 to 4 options, no default: the user picks every answer. `bars` draws a tiny layout sketch.

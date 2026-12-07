@@ -4,7 +4,7 @@ const { project, cli, state, setState, at, fs, signedReview } = require('./helpe
 
 test('start: picks the phases of the type', () => {
   const d = project(); const r = cli(d, 'start', 'bug', 'fix the flaky login test');
-  assert.equal(r.code, 0); assert.deepEqual(state(d).phases.slice(0, 2), ['reproduce', 'tests']); assert.equal(state(d).task, 'fix the flaky login test');
+  assert.equal(r.code, 0); assert.deepEqual(state(d).phases.slice(0, 3), ['questions', 'reproduce', 'tests']); assert.equal(state(d).task, 'fix the flaky login test');
 });
 test('start: unknown type is refused', () => { assert.notEqual(cli(project(), 'start', 'magic', 'x').code, 0); });
 test('start: refuses to overwrite an open flow', () => { const d = project(); cli(d, 'start', 'bug', 'a'); assert.notEqual(cli(d, 'start', 'bug', 'b').code, 0); });
@@ -81,7 +81,7 @@ test('review FAIL keeps the findings as REVIEW-1.md', () => {
 });
 test('questions: once asked, the phase waits for the answer', () => {
   const d = project(); cli(d, 'start', 'feature', 'x'); fs.writeFileSync(d + '/.flow/questions.html', '<html>');
-  assert.match(cli(d, 'next').err, /read-back stop is always shown/, 'never skipped, even with no question');
+  assert.match(cli(d, 'next').err, /interviewing the user/, 'never skipped');
   assert.equal(cli(d, 'asked').code, 0); assert.match(cli(d, 'next').err, /waits for the user/);
   const { say } = require('./helper'); const r = say(d, 'Warning place: A · No tested swap: A');
   assert.match(r.out, /answered the questions/); assert.doesNotMatch(r.out, /NEED YOU/);

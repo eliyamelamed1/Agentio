@@ -58,7 +58,7 @@ test('H2: a path that contains projects/<p> (projects/, the home, ..) runs the h
   assert.equal(R.scope(h, 'a', pre({ command: 'rm -rf src' }, h + '/projects/q')), 'no', 'clearly in another project');
 });
 
-test('M1: cd/pushd/popd/Set-Location/-C and glued flags are unsure; msys /c/ paths and case on win32 and darwin; real paths of links', () => {
+test('M1: cd/pushd/popd/Set-Location/-C and glued flags are unsure; msys /c/ paths and case on win32 and darwin; real paths of links', (tc) => { try {
   const h = '/h'; const q = h + '/projects/q';
   for (const c of ['cd ../a && rm -rf src', 'pushd ../a', 'popd', 'Set-Location ../a; rm x', 'git -C ../a clean -fdx', 'git -C../a clean', 'tar --directory=../a -xf x', 'make -C ../a', 'rm -rf src --one-file-system=../a'])
     assert.notEqual(R.scope(h, 'a', pre({ command: c }, q)), 'no', c);
@@ -71,6 +71,7 @@ test('M1: cd/pushd/popd/Set-Location/-C and glued flags are unsure; msys /c/ pat
   fs.symlinkSync(real, home + '/projects/a', 'dir'); const viaLink = tmp('agentiopks-link-') + '/h'; fs.symlinkSync(home, viaLink, 'dir');
   assert.equal(R.scope(home, 'a', pre({ file_path: real + '/x.js' }, home)), 'yes', 'the real folder behind projects/a');
   assert.equal(R.scope(viaLink, 'a', pre({ file_path: home + '/projects/a/x.js' }, viaLink)), 'yes', 'home reached through a link');
+} catch (e) { if (e && e.code === 'EPERM' && e.syscall === 'symlink') return tc.skip('this machine cannot make links (Windows without the right): the link case runs on Linux and macOS'); throw e; }
 });
 
 /** The runner as Claude Code calls it: stdin the payload, CLAUDE_PROJECT_DIR the home. */
@@ -108,7 +109,7 @@ test('L4: runner failures block a PreToolUse; merged PreToolUse handlers get onF
   assert.equal(r.status, 0, r.stderr); assert.equal(r.stdout + r.stderr, '');
 });
 
-test('L1: symlinks in a pack (files and folders) are skipped and reported; a link loop does not hang', () => {
+test('L1: symlinks in a pack (files and folders) are skipped and reported; a link loop does not hang', (tc) => { try {
   const w = world(); const outside = tmp('agentiopks-out-'); put(outside + '/secret.md', 'secret');
   fs.symlinkSync(outside + '/secret.md', w.dir + '/projects/a/.claude/skills/x/linked.md'); fs.symlinkSync(outside, w.dir + '/projects/a/.claude/skills/x/linkdir', 'dir');
   fs.symlinkSync(w.dir + '/projects/a/.claude/skills/x', w.dir + '/projects/a/.claude/skills/x/loop', 'dir');
@@ -117,6 +118,7 @@ test('L1: symlinks in a pack (files and folders) are skipped and reported; a lin
   assert.equal(fs.existsSync(w.dir + '/.claude/skills/a-x/linked.md'), false); assert.equal(fs.existsSync(w.dir + '/.claude/skills/a-x/linkdir'), false);
   assert.equal(fs.existsSync(w.dir + '/.claude/skills/a-y'), false); assert.equal(fs.existsSync(w.dir + '/.claude/agents/a-z.md'), false);
   for (const s of ['skills/x/linked.md', 'skills/x/linkdir', 'skills/x/loop', 'skills/y', 'agents/z.md']) assert.match(r.stdout, new RegExp('projects/a: symlink \\.claude/' + s.replace(/[.]/g, '\\.') + ' skipped'), s);
+} catch (e) { if (e && e.code === 'EPERM' && e.syscall === 'symlink') return tc.skip('this machine cannot make links (Windows without the right): the link case runs on Linux and macOS'); throw e; }
 });
 
 test('L2: only tags of a project the manifest knows are ours; other tagged entries of the user stay', () => {
@@ -139,13 +141,15 @@ test('L3: the addendum lookup reads the home\'s manifest only, never one inside 
 
 test('L5: kit + packs over the budget: install warns, --home --check exits 1 naming the packs', () => {
   const w = world(); assert.equal(w.run('--home', w.dir).status, 0);
-  const X = require(path.join(ROOT, 'guards', 'context.js')); const kit = X.measure(w.dir).totals.total;
+  // Measured as the installer measures it: with the world's home, not the real user's own skills and CLAUDE.md.
+  const X = require(path.join(ROOT, 'guards', 'context.js')); const was = [process.env.HOME, process.env.USERPROFILE];
+  process.env.HOME = w.env.HOME; process.env.USERPROFILE = w.env.USERPROFILE; let kit; try { kit = X.measure(w.dir).totals.total; } finally { process.env.HOME = was[0]; process.env.USERPROFILE = was[1]; }
   const cfg = json(w.dir + '/agentio.config.json'); cfg.contextBudget = Object.assign({}, cfg.contextBudget, { alwaysLoadedTotalChars: kit + 5 }); fs.writeFileSync(w.dir + '/agentio.config.json', JSON.stringify(cfg, null, 2));
   let r = w.run('--home', w.dir); assert.equal(r.status, 0); assert.match(r.stdout, /Warning: Project packs: \d+ always-loaded characters/);
   r = w.run('--home', '--check', w.dir); assert.equal(r.status, 1); assert.match(r.stderr, /budget  kit \+ project packs: \d+ > \d+/);
 });
 
-test('re-check 1: an installed pack copy (or a part of it) that is a symlink is never written or deleted through', () => {
+test('re-check 1: an installed pack copy (or a part of it) that is a symlink is never written or deleted through', (tc) => { try {
   const w = world(); assert.equal(w.run('--home', w.dir).status, 0);
   const victim = tmp('agentiopks-v1-'); put(victim + '/SKILL.md', 'victim skill'); put(victim + '/other.md', 'victim other');
   const vfile = victim + '/bashrc'; put(vfile, 'export PATH=mine');
@@ -163,6 +167,7 @@ test('re-check 1: an installed pack copy (or a part of it) that is a symlink is 
   r = w.run('--home', w.dir); assert.equal(snap(), before, 'install after the project dropped them');
   w.run('--home', '--check', w.dir); w.run('--remove', w.dir); assert.equal(snap(), before, 'check and remove');
   assert.ok(fs.lstatSync(w.dir + '/.claude/skills/a-x').isSymbolicLink(), 'the link itself stays, for the user to look at');
+} catch (e) { if (e && e.code === 'EPERM' && e.syscall === 'symlink') return tc.skip('this machine cannot make links (Windows without the right): the link case runs on Linux and macOS'); throw e; }
 });
 
 test('re-check 2: commands that run other text as code are unsure', () => {
@@ -196,20 +201,22 @@ test('re-check 4: an unsure run also forwards "ask" and "continue": false', () =
   assert.deepEqual(JSON.parse(r.stdout), { continue: false, stopReason: 'halt' });
 });
 
-test('low a: a linked .claude (dotfiles) is used as is; only links inside .claude/{skills,agents} stop a write', () => {
+test('low a: a linked .claude (dotfiles) is used as is; only links inside .claude/{skills,agents} stop a write', (tc) => { try {
   const w = world(); const dot = tmp('agentiopks-dot-'); fs.mkdirSync(dot + '/claude'); fs.symlinkSync(dot + '/claude', w.dir + '/.claude', 'dir');
   const r = w.run('--home', w.dir); assert.equal(r.status, 0, r.stderr);
   assert.ok(fs.existsSync(dot + '/claude/skills/a-x/SKILL.md'), 'copies written through the linked .claude'); assert.ok(fs.existsSync(dot + '/claude/agentio-packs.json'));
   assert.doesNotMatch(r.stdout, /is a symlink/); assert.equal(w.run('--home', '--check', w.dir).status, 0);
+} catch (e) { if (e && e.code === 'EPERM' && e.syscall === 'symlink') return tc.skip('this machine cannot make links (Windows without the right): the link case runs on Linux and macOS'); throw e; }
 });
 
-test('low b: --check fails on a link inside a copy and on a link kept after the project dropped an item', () => {
+test('low b: --check fails on a link inside a copy and on a link kept after the project dropped an item', (tc) => { try {
   const w = world(); assert.equal(w.run('--home', w.dir).status, 0); const out = tmp('agentiopks-lb-');
   fs.symlinkSync(out, w.dir + '/.claude/skills/a-x/evil', 'dir');
   let r = w.run('--home', '--check', w.dir); assert.equal(r.status, 1); assert.match(r.stderr, /\.claude\/skills\/a-x\/evil is a symlink/);
   fs.rmSync(w.dir + '/.claude/skills/a-x/evil');
   fs.rmSync(w.dir + '/.claude/agents/a-rev.md'); fs.symlinkSync(out, w.dir + '/.claude/agents/a-rev.md'); fs.rmSync(w.dir + '/projects/a/.claude/agents/rev.md');
   r = w.run('--home', '--check', w.dir); assert.equal(r.status, 1); assert.match(r.stderr, /\.claude\/agents\/a-rev\.md is a symlink/);
+} catch (e) { if (e && e.code === 'EPERM' && e.syscall === 'symlink') return tc.skip('this machine cannot make links (Windows without the right): the link case runs on Linux and macOS'); throw e; }
 });
 
 test('low c: combined interpreter flags and here-strings / heredocs are unsure', () => {

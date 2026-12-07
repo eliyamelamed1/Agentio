@@ -30,7 +30,7 @@ test('Installed kit: every file the installer places is there, the rules folder 
 function featureFlow(kit) {
   fresh(kit);
   ok(K.cli(kit, 'start', 'feature', 'add login'), 'start');
-  assert.match(K.say(kit, 'go').out, /1\. Questions \(Current\)/);
+  assert.match(K.say(kit, 'go').out, /1 Interview \(Current\)/);
   K.readBack(kit); ok(K.cli(kit, 'next'), 'questions → plan');
   planReady(kit);
   const approve = K.say(kit, 'ok');

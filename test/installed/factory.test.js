@@ -98,6 +98,7 @@ test('Installed kit: with Jira in the config the card\'s ticket is created and m
     enable(kit, { tracker: { type: 'jira', baseUrl: 'http://127.0.0.1:' + port, project: 'PROJ', userEnv: 'T_USER', tokenEnv: 'T_TOKEN', statusMap: { building: 'In Progress', 'gate-b': 'In Review', done: 'Done' } } });
     const n = ok(fc(kit, ['new', 'Add login'], env), 'new'); assert.match(n.out, /Ticket PROJ-1: http:\/\/127\.0\.0\.1:\d+\/browse\/PROJ-1/);
     const file = kit.proj + '/' + /created: (\S+)/.exec(n.out)[1]; fill(file); fc(kit, ['set', '1', 'tier', 'low']); ok(fc(kit, ['start', '1']), 'start');
+    page(kit, 'questions', Object.assign(fx('questions'), { understanding: { score: 95, bar: 90, unknown: [] } })); ok(K.cli(kit, 'asked'), 'asked'); K.say(kit, 'Limit: 5 tries');
     ok(K.cli(kit, 'next'), 'questions'); planReady(kit); K.say(kit, 'ok'); assert.equal(field(file, 'trackerPending'), 'building');
     assert.match(ok(fc(kit, ['sync'], env), 'sync').out, /^PROJ-1: To Do → In Progress$/m); assert.equal(field(file, 'trackerPending'), undefined);
     const st = K.state(kit); st.phase = 'explain'; kit.L.writeState(kit.proj, st); ok(K.cli(kit, 'decision', '--none', 'x'), 'none');
