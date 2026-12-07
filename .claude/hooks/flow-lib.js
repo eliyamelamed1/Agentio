@@ -160,15 +160,17 @@ function run(cmd, dir, timeoutSec) {
 const tail = (text, lines) => String(text).split(/\r?\n/).slice(-lines).join('\n');
 
 /** Runs test, typecheck, lint, then e2e (the real-app check, optional). A missing command is listed as "not run", never as passed. */
-function runChecks(dir) {
+function runChecks(dir, opts) {
   const cfg = readConfig(dir);
+  // While building, a stop runs only the tests the change touches (testChanged); verify runs the full set.
+  const changedOnly = !!(opts && opts.changed && cfg.testChanged); if (changedOnly) cfg.test = cfg.testChanged;
   const results = []; const notRun = [];
   for (const key of ['test', 'typecheck', 'lint', 'e2e']) {
     if (!cfg[key]) { notRun.push(key); continue; }
     results.push(Object.assign({ key }, run(cfg[key], dir, cfg.timeoutSec)));
   }
   const green = results.length > 0 && results.every((r) => r.ok);
-  return { green, results, notRun };
+  return { green, results, notRun, changedOnly };
 }
 function walkFiles(base, relDir, acc) {
   let entries = []; try { entries = fs.readdirSync(base + (relDir ? '/' + relDir : ''), { withFileTypes: true }); } catch (e) { return acc; }

@@ -160,15 +160,17 @@ function run(cmd, dir, timeoutSec) {
 const tail = (text, lines) => String(text).split(/\r?\n/).slice(-lines).join('\n');
 
 /** Runs test, typecheck, lint, then e2e (the real-app check, optional). A missing command is listed as "not run", never as passed. */
-function runChecks(dir) {
+function runChecks(dir, opts) {
   const cfg = readConfig(dir);
+  // While building, a stop runs only the tests the change touches (testChanged); verify runs the full set.
+  const changedOnly = !!(opts && opts.changed && cfg.testChanged); if (changedOnly) cfg.test = cfg.testChanged;
   const results = []; const notRun = [];
   for (const key of ['test', 'typecheck', 'lint', 'e2e']) {
     if (!cfg[key]) { notRun.push(key); continue; }
     results.push(Object.assign({ key }, run(cfg[key], dir, cfg.timeoutSec)));
   }
   const green = results.length > 0 && results.every((r) => r.ok);
-  return { green, results, notRun };
+  return { green, results, notRun, changedOnly };
 }
 function walkFiles(base, relDir, acc) {
   let entries = []; try { entries = fs.readdirSync(base + (relDir ? '/' + relDir : ''), { withFileTypes: true }); } catch (e) { return acc; }
@@ -262,9 +264,10 @@ function setting(dir, key) {
   const get = (c) => key.split('.').reduce((o, k) => (o && typeof o === 'object' && !Array.isArray(o) ? o[k] : undefined), c);
   const ok = (v) => (key === 'factory' ? !!v && typeof v === 'object' && !Array.isArray(v) : typeof v === 'string' && v.trim() !== '');
   const own = get(readJson(dir + '/agentio.config.json', null) || {}); if (ok(own)) return own;
+  if (key === 'factory') return undefined; // the home's factory switch and tracker never reach a project
   const home = get(homeConfigOf(dir) || {}); return ok(home) ? home : undefined;
 }
-/** The "factory" settings of a project: its own agentio.config.json, else the home's it sits in (projects/<name>). {} when none. */
+/** The "factory" settings of a project: its own agentio.config.json only, never the home's. {} when none. */
 function factoryConfig(dir) { return setting(dir, 'factory') || {}; }
 /** The factory's cards folder (relative), when the factory is on: the agent edits cards in every phase, like .flow/; null when off. */
 function cardsDir(dir) {

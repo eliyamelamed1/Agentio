@@ -57,7 +57,7 @@ function proof(root, dir, name) {
   const tree = L.treeHash(dir);
   if (state.verified && tree && tree === state.verifiedTree) return ok; // nothing changed since the last green run
 
-  const checks = L.runChecks(dir);
+  const checks = L.runChecks(dir, { changed: state.phase === 'build' });
   for (const r of checks.results) T.run(dir, 'proof ' + r.key, r.cmd, r.ms, r.ok);
   if (state.needYou && checks.results.length && !checks.green) {
     // The agent asked the user something itself. It may stop, but once, after saying that the checks are red.
@@ -72,7 +72,7 @@ function proof(root, dir, name) {
     return stop('[flow-proof] No test command found. End your reply with: 🔴 Need you: set the test command in .flow/config.json\n');
   }
   L.writeVerify(dir, checks);
-  if (checks.green) { state.verified = true; state.verifiedTree = tree; state.proofRounds = 0; L.writeState(dir, state); return ok; }
+  if (checks.green) { if (!checks.changedOnly) { state.verified = true; state.verifiedTree = tree; } state.proofRounds = 0; L.writeState(dir, state); return ok; }
   state.verified = false;
   if ((state.proofRounds || 0) >= L.MAX_ROUNDS) {
     state.proofRounds = 0; state.needBy = 'hook'; state.needYou = 'tests are still red after ' + L.MAX_ROUNDS + ' fix rounds. See .flow/VERIFY.md and decide.';

@@ -16,6 +16,8 @@ const T = require('./flow-timeline'); const ST = require('./flow-stats'); const 
 // The priority of each text (guards/launch.js caps a turn's text by it): 1 the answer to the user's own approval-type action (and
 // any refusal of it), 2 alarms (SEAL BROKEN, KIT CHANGED, a damaged state), 3 the flow's phase text. 1 and 2 are never dropped.
 const ANSWER = 1; const ALARM = 2; const PHASE = 3;
+// Every reply, flow or not (open, paused, off), is written for a reader with ADHD; never dropped by the budget.
+const ADHD = '[style] Every reply follows .claude/skills/flow/vendor/ayghri/i-have-adhd/SKILL.md: next action first, numbered steps, state restated, no preamble, no closers.';
 class Said { constructor(parts) { this.parts = parts; } }
 /** The texts this hook adds to one prompt: [{ text, priority }] (input: the hook JSON). The launcher (guards/launch.js) calls it. */
 function parts(input) { try { return turn(input || {}); } catch (e) { if (e instanceof Said) return e.parts; throw e; } }
@@ -244,7 +246,7 @@ function turn(input) {
       L.stepList(state),
       wait ? 'NEED YOU: ' + wait + '\nEnd your reply with: 🔴 Need you: <that, in under 12 words>. Do not continue past this point.' : 'Nothing waits for the user. Keep going alone; do not ask for permission.',
       'Commands: STATE = ' + STATE_CLI + ' · PAGE = ' + PAGE_CLI + ' (run from the repo root).',
-      'Rules: follow the flow skill. Change phase only with: STATE next (it checks the gate). Stay inside the task files. Record decisions in .flow/DECISIONS.md, out-of-scope ideas in .flow/LATER.md. Replies: i-have-adhd style.'
+      'Rules: follow the flow skill. Change phase only with: STATE next (it checks the gate). Stay inside the task files. Record decisions in .flow/DECISIONS.md, out-of-scope ideas in .flow/LATER.md.'
     );
   } else if (!state || (!state.active && !state.corrupt)) {
     if (forced) phase.push('[flow] The user typed /flow. You MUST start the flow for this task: load the flow skill, pick the type (feature, bug, refactor, research), then run: ' + STATE_CLI + ' start <type> "<task in one line>"');
@@ -252,5 +254,5 @@ function turn(input) {
   }
   if (homeRepo) phase.unshift('[flow] Project: ' + name + ' (' + dir + '). Its .flow/ is there; STATE and PAGE below already point at it. Other project: STATE use <name>.');
   // Answers that name no flow line of their own still say which flow they are about (the receipt line does).
-  return tagged(got.concat(out), ANSWER).concat(tagged(alarms, ALARM), tagged([phase.join('\n')], PHASE));
+  return tagged(got.concat(out), ANSWER).concat(tagged(alarms.concat(ADHD), ALARM), tagged([phase.join('\n')], PHASE));
 }

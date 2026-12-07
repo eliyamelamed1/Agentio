@@ -131,10 +131,19 @@ const anchors = [home + '/.claude/hooks/flow-guard.js', home + '/.claude/flow-st
 // A glob that can match a kit folder (.claude/hoo?s/x) writes into it; a project's or the home's own root is no kit folder.
 const kitFolders = [...new Set(anchors.map((a) => L.norm(path.dirname(a))))].filter((k) => !kitRoots.some((r) => H.same(r, k)) && k !== home);
 const KIT_GIT = (sub) => 'git ' + sub + ' runs on the home repo, and this would change the kit while a flow is open (' + openNames + ') — finish or `/flow off` first. git push, fetch, status, add and commit are fine.';
+// The home's own flow builds the kit itself: a kit source named in the current task of its approved plan may change in tests and
+// build (pass 2 then holds it to that task, its red test first). The live copy (.claude/), install.js and agentio.config.json stay
+// locked: sources reach the running hooks only through install.js, which cannot run while a flow is open.
+const homeFlow = realHome ? flows.find((f) => !f.corrupt && H.same(L.real(f.dir), realHome)) : null;
+function homePlanFile(it) {
+  if (!homeFlow || it.folder || it.glob || !['tests', 'build'].includes(homeFlow.state.phase) || !(homeFlow.state.approvals && homeFlow.state.approvals.plan)) return false;
+  const rs = L.rel(realHome, it.abs); const cur = L.currentTask(homeFlow.state);
+  return rs !== null && KIT_SOURCE.test(rs) && !!cur && L.matchAny([].concat(cur.files || [], cur.tests || []), rs);
+}
 for (const it of items) {
   // git in the home moves the home's tracked files, the kit among them. In a project the tamper check (flow-kit.js) is the net.
   if (it.kind === 'git' && realHome && H.same(it.abs, realHome) && anchors.some((a) => fs.existsSync(a))) block(KIT_GIT(it.sub));
-  if (it.kind === 'path' && (isKitFile(it.abs) || (it.folder && anchors.some((a) => W.reaches(it, a))) || (it.glob && kitFolders.some((k) => W.reaches(it, k)))))
+  if (it.kind === 'path' && !homePlanFile(it) && (isKitFile(it.abs) || (it.folder && anchors.some((a) => W.reaches(it, a))) || (it.glob && kitFolders.some((k) => W.reaches(it, k)))))
     block(it.gitSub && realHome && L.rel(realHome, it.abs) !== null ? KIT_GIT(it.gitSub) : 'the flow hooks, their state, Claude settings and the kit cannot be changed while a flow is open (' + openNames + ').' + shortWhy(it));
 }
 

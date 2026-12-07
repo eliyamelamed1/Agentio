@@ -39,7 +39,7 @@ function planReady(kit) {
 
 test('Installed kit: the factory\'s code, both skills, its templates and the weekly rule are in place', () => {
   for (const kit of [K.install('repo'), K.install('home')]) {
-    for (const f of ['factory/cli.js', 'factory/lib.js', 'factory/cards.js', 'factory/weekly.js', 'factory/trackers/jira.js', 'factory/trackers/none.js', 'factory/templates/card.md', 'factory/templates/risk-tiers.json',
+    for (const f of ['factory/cli.js', 'factory/lib.js', 'factory/cards.js', 'factory/weekly.js', 'factory/trackers/jira.js', 'factory/trackers/github.js', 'factory/trackers/none.js', 'factory/templates/card.md', 'factory/templates/risk-tiers.json',
       'skills/factory/SKILL.md', 'skills/factory/rubric.md', 'skills/factory/risk-tiers.md', 'skills/weekly-check/SKILL.md', 'skills/weekly-check/sources.json', 'skills/weekly-check/depends-on.md', 'guards/rules/weekly-check.js', 'hooks/flow-decisions.js'])
       assert.ok(fs.existsSync(kit.claude + '/' + f), kit.mode + ': ' + f);
     assert.equal(fs.existsSync(kit.claude + '/factory/README.md'), false, 'the README stays in the kit');

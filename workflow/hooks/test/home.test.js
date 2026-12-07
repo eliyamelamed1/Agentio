@@ -160,3 +160,20 @@ test('PAGE from the turn line builds into the active project\'s .flow/, not the 
   const b = require('child_process').spawnSync(m[1] + ' plan', { shell: true, cwd: w.home, encoding: 'utf8', env: Object.assign({}, process.env, { CLAUDE_PROJECT_DIR: w.home }) });
   assert.equal(b.status, 0, b.stderr); assert.ok(fs.existsSync(w.a + '/.flow/plan.html')); assert.equal(fs.existsSync(w.home + '/.flow/plan.html'), false);
 });
+
+test('the home turns the factory on: a project under projects/ with no factory settings of its own stays off', () => {
+  const w = homeRepo(); fs.writeFileSync(w.home + '/agentio.config.json', JSON.stringify({ home: true, commands: { test: null }, factory: { enabled: true, tracker: { type: 'github', repo: 'acme/widgets' } } }));
+  const F = L.factory();
+  assert.equal(F.enabled(w.a), false, 'the home\'s switch does not reach a'); assert.equal(F.tracked(w.a), false, 'nor its tracker');
+  assert.equal(F.enabled(w.home), true, 'the home itself has it on');
+  fs.writeFileSync(w.b + '/agentio.config.json', JSON.stringify({ factory: { enabled: true } }));
+  assert.equal(F.enabled(w.b), true, 'a project\'s own switch works'); assert.equal(F.tracked(w.b), false, 'and does not borrow the home\'s tracker');
+});
+test('flow-lib setting / factoryConfig / cardsDir: a project never takes the home\'s factory', () => {
+  const w = homeRepo(); fs.writeFileSync(w.home + '/agentio.config.json', JSON.stringify({ home: true, paths: { decisions: 'adr' }, factory: { enabled: true, cardsDir: 'cards', tracker: { type: 'github' } } }));
+  assert.equal(L.setting(w.a, 'factory'), undefined); assert.deepEqual(L.factoryConfig(w.a), {}); assert.equal(L.cardsDir(w.a), null);
+  assert.equal(L.setting(w.a, 'paths.decisions'), 'adr', 'a path setting still falls back on the home');
+  assert.equal(L.cardsDir(w.home), 'cards', 'the home keeps its own');
+  fs.writeFileSync(w.a + '/agentio.config.json', JSON.stringify({ factory: { enabled: true } }));
+  assert.deepEqual(L.factoryConfig(w.a), { enabled: true }); assert.equal(L.cardsDir(w.a), 'backlog');
+});

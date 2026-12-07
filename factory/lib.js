@@ -41,8 +41,15 @@ function tiers(dir) {
 function configProblems(dir) {
   const t = cfgOf(dir).tracker; const p = [];
   if (t && typeof t === 'object') {
-    for (const k of ['token', 'apiToken', 'password']) if (Object.prototype.hasOwnProperty.call(t, k)) p.push('factory.tracker has a "' + k + '" key: never put a token in agentio.config.json. Remove the key and set the environment variable ' + (t.tokenEnv || 'JIRA_API_TOKEN') + '.');
+    const gh = t.type === 'github'; const env = t.tokenEnv || (gh ? 'GITHUB_TOKEN' : 'JIRA_API_TOKEN');
+    for (const k of ['token', 'apiToken', 'password']) if (Object.prototype.hasOwnProperty.call(t, k)) p.push('factory.tracker has a "' + k + '" key: never put a token in agentio.config.json. Remove the key and set the environment variable ' + env + '.');
     if (typeof t.baseUrl === 'string' && !safeUrl(t.baseUrl)) p.push('factory.tracker.baseUrl must start with https:// (plain http only for localhost or 127.0.0.1), got "' + t.baseUrl + '".');
+    if (gh) {
+      const parts = String(t.repo || '').split('/');
+      if (!/^[\w.-]+\/[\w.-]+$/.test(String(t.repo || '')) || parts.some((x) => /^\.+$/.test(x))) p.push('factory.tracker.repo must be "owner/name" (e.g. "acme/widgets"), got "' + (t.repo === undefined ? '' : t.repo) + '".');
+      if (t.apiUrl !== undefined && !(typeof t.apiUrl === 'string' && safeUrl(t.apiUrl))) p.push('factory.tracker.apiUrl must start with https:// (plain http only for localhost or 127.0.0.1), got "' + t.apiUrl + '".');
+      if (t.board !== undefined && !(typeof t.board === 'string' && t.board.trim())) p.push('factory.tracker.board must be a name (text), got "' + t.board + '".');
+    }
   }
   return p;
 }
@@ -220,7 +227,7 @@ async function sync(dir, deps) {
     let c = c0;
     try {
       const a = T.adapter(cfgOf(dir).tracker, d);
-      if (!c.meta.tracker) { const key = await a.create(c); if (key) { c = C.update(c, { tracker: key }, today()); say('Ticket ' + key + (a.link(c) ? ': ' + a.link(c) : '') + ' for card ' + c.meta.id + '.'); } }
+      if (!c.meta.tracker) { const key = await a.create(c); if (key) { c = C.update(c, { tracker: key }, today()); say((a.name === 'github' ? 'Issue #' : 'Ticket ') + key + (a.link(c) ? ': ' + a.link(c) : '') + ' for card ' + c.meta.id + '.'); } }
       const line = await a.update(c, { status: c.meta.trackerPending }); if (line) say(line);
       const after = { trackerPending: null, trackerRetry: null };
       if (c.meta.stopped) { // a stopped card: the ticket goes back with it, or the card says why it did not
