@@ -57,6 +57,13 @@ function meaningful(out) {
   const hits = lines.filter((l) => /fail|error|expected|actual|assert|not ok|✖|✗|×|\btests?\b/i.test(l));
   return (hits.length ? hits : lines).slice(-OUT_LINES).join('\n');
 }
+/** Seconds one check may run. Inside the hook: what is left of the deadline, at most the config's timeoutSec (default 240).
+ *  By hand and in the git hook (no deadline): a day, so the whole suite runs to its end. */
+const DAY_SEC = 24 * 3600;
+function checkTimeout(cfg, left) {
+  if (!Number.isFinite(left)) return DAY_SEC;
+  return Math.max(1, Math.min(cfg.timeoutSec || 240, left));
+}
 /** Runs the gate for one project folder. name: how it is called in messages. opts.wait: wait for the lock (the git hook).
  *  opts.deadline: seconds the whole run may take (the PreToolUse hook); none for the git hook and --run.
  *  Returns { ok: true, note? } or { ok: false, why }. */
@@ -72,7 +79,7 @@ function gate(dir, name, opts) {
     const end = o.deadline ? Date.now() + o.deadline * 1000 : Infinity; const results = [];
     for (const k of set) {
       const left = Math.floor((end - Date.now()) / 1000);
-      const r = Object.assign({ key: k }, L.run(cfg[k], dir, Math.max(1, Math.min(cfg.timeoutSec || 240, left))));
+      const r = Object.assign({ key: k }, L.run(cfg[k], dir, checkTimeout(cfg, left)));
       if (r.timedOut && end !== Infinity && Date.now() >= end - 1000) {
         return { ok: false, why: 'the checks did not finish in time (' + o.deadline + ' s inside the hook): run `' + byHand(dir) + '` yourself (it runs ' + set.map((x) => cfg[x]).join(', ') + '), then push again (a green run is remembered).' };
       }
@@ -85,7 +92,7 @@ function gate(dir, name, opts) {
 }
 /** The command that runs the gate by hand for dir, from anywhere. */
 const byHand = (dir) => 'cd "' + L.norm(dir) + '" && node "' + L.norm(path.join(__dirname, 'prepush.js')) + '" --run';
-module.exports = { gate, takeLock, lockDir, meaningful, recordFile, deadlineSec, byHand };
+module.exports = { gate, checkTimeout, takeLock, lockDir, meaningful, recordFile, deadlineSec, byHand };
 
 if (require.main === module) {
   // A git pre-push hook: git runs it at the top of the work tree, with the ref lines on stdin (not needed: the whole tree is checked).
