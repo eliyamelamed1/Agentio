@@ -8,3 +8,5 @@
 ## Limits
 
 The guard is a tripwire, not a sandbox (decision 0018). A committed script still runs the worktree's test files, as `STATE verify` runs a project's tests. A worktree that opens its own flow is read like any other folder until that flow closes.
+
+Only the entry file is compared with the commit: a file it requires, an argument (`run-tests.js --only <file>`) or a copy over it earlier in the same command line is not, the same gaps the root checkout's trusted scripts already have. A commit is not proof anyone saw the change: a detached worktree can run a throwaway commit no branch keeps. What the rule does guarantee: the guard itself never runs the agent's code while checking (no lazy fetch, no replace refs, no fsmonitor), and an edit to the entry file that is not committed is read like any script.

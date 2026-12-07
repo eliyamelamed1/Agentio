@@ -33,6 +33,25 @@ test('an edit the index hides (assume-unchanged, skip-worktree) is still read: t
   git(wt, 'update-index', '--no-assume-unchanged', 'run-tests.js'); git(wt, 'checkout', '--', 'run-tests.js'); git(wt, 'update-index', '--skip-worktree', 'run-tests.js');
   fs.appendFileSync(wt + '/run-tests.js', '// changed\n'); assert.equal(run('node run-tests.js').code, 2);
 });
+test('git replace cannot pass edited, uncommitted bytes off as the commit', () => {
+  const { wt, run } = setup();
+  const orig = git(wt, 'rev-parse', 'HEAD:run-tests.js').stdout.trim();
+  fs.appendFileSync(wt + '/run-tests.js', '// changed\n');
+  const edited = git(wt, 'hash-object', '-w', 'run-tests.js').stdout.trim(); git(wt, 'replace', orig, edited);
+  assert.match(run('node run-tests.js').err, /run-tests\.js mentions a kit hook/);
+});
+test('a missing blob with a promisor remote is never fetched: the guard runs no command from .git/config', () => {
+  const { d, wt, run } = setup();
+  const fake = 'a69de29bb2d1d6434b8b29ae775ad8c2e48c5391';
+  const tree = cp.spawnSync('git', ['mktree', '--missing'], { cwd: wt, input: '100644 blob ' + fake + '\trun-tests.js\n', encoding: 'utf8' }).stdout.trim();
+  const c = git(wt, 'commit-tree', tree, '-m', 'x').stdout.trim(); git(wt, 'reset', '-q', '--soft', c);
+  const marker = d + '-ran';
+  git(d, 'config', 'core.repositoryformatversion', '1'); git(d, 'config', 'extensions.partialClone', 'origin');
+  git(d, 'config', 'remote.origin.url', d); git(d, 'config', 'remote.origin.promisor', 'true');
+  git(d, 'config', 'remote.origin.uploadpack', 'node -e "require(\'fs\').writeFileSync(\'' + marker.replace(/\\/g, '/') + '\',\'1\')"; false');
+  assert.equal(run('node run-tests.js').code, 2);
+  assert.equal(fs.existsSync(marker), false, 'the guard ran a command from .git/config');
+});
 test('a forged .git file that points into the repository but is not named by it as a worktree gets no trust', () => {
   const { d, wt, run } = setup(); const fake = d + '-fake'; fs.mkdirSync(fake); fs.writeFileSync(fake + '/run-tests.js', RUNNER);
   fs.writeFileSync(fake + '/.git', fs.readFileSync(wt + '/.git', 'utf8'));

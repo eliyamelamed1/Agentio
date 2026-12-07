@@ -276,10 +276,10 @@ function worktreeKitScript(root, abs, isKit) {
   const r = L.rel(L.real(wt), abs); if (!r || !isKit(r)) return false;
   if (L.isOn(L.readState(wt))) return false;
   // The file's text against the committed blob, line ends aside: the index can lie (assume-unchanged, skip-worktree, a put-back mtime),
-  // and reading a blob runs no filter or fsmonitor of the worktree's config.
-  // No lazy fetch (a promisor remote's upload-pack would run here) and no replace refs (they would show edited bytes as committed).
+  // and reading a blob runs no filter or fsmonitor of the worktree's config. No lazy fetch: a promisor remote's uploadpack would run a
+  // command the agent set in .git/config inside this hook. No replace refs: `git replace` would hand back edited, uncommitted bytes.
   const env = Object.assign({}, process.env, { GIT_NO_LAZY_FETCH: '1', GIT_NO_REPLACE_OBJECTS: '1' });
-  const g = require('child_process').spawnSync('git', ['--no-replace-objects', '-c', 'core.fsmonitor=false', '-C', wt, 'cat-file', 'blob', 'HEAD:' + r], { encoding: 'utf8', timeout: 10000, maxBuffer: 64 * 1024 * 1024, env });
+  const g = require('child_process').spawnSync('git', ['--no-replace-objects', '-c', 'core.fsmonitor=false', '-C', wt, 'cat-file', 'blob', 'HEAD:' + r], { encoding: 'utf8', env, timeout: 10000, maxBuffer: 64 * 1024 * 1024 });
   let now = null; try { now = fs.readFileSync(abs, 'utf8'); } catch (e) { return false; }
   const lf = (s) => s.replace(/\r\n/g, '\n');
   return g.status === 0 && lf(g.stdout) === lf(now);
