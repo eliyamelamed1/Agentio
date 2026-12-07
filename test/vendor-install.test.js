@@ -43,7 +43,9 @@ test('The skills the flow calls are exactly the vendored skills its text names, 
 });
 test('Default install: the always-loaded text does not grow, and a repo that opts in is told what they cost', () => {
   const w = world(); assert.equal(w.run(w.repo).status, 0);
-  const X = require(path.join(ROOT, 'guards', 'context.js')); const m = X.measure(w.repo);
+  // Measured with the test's own home: the user's own skills and CLAUDE.md are not the kit's default.
+  const X = require(path.join(ROOT, 'guards', 'context.js')); const was = [process.env.HOME, process.env.USERPROFILE];
+  process.env.HOME = w.home; process.env.USERPROFILE = w.home; let m; try { m = X.measure(w.repo); } finally { process.env.HOME = was[0]; process.env.USERPROFILE = was[1]; }
   assert.ok(m.totals.total <= JSON.parse(read(path.join(ROOT, 'agentio.config.example.json'))).contextBudget.alwaysLoadedTotalChars, 'default total ' + m.totals.total);
   assert.equal(m.vendored.names.length, 0); assert.equal(m.vendored.chars, 0);
   const a = skillsOf(w.repo); const guides = fs.readdirSync(path.join(ROOT, 'guides'), { withFileTypes: true }).filter((e) => e.isDirectory()).map((e) => e.name);
