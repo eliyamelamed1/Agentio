@@ -12,7 +12,7 @@ const fs = require('fs');
 const path = require('path');
 
 // tasks: the plan page lists tickets as plain rows now (it used to draw one block each on a one-screen map), so 10 to 12 stay readable.
-const LIM = { score: 100, unknown: 5, unknownLine: 90, decided: 30, decidedLine: 140, acceptance: 12, accItem: 300, accHow: 160, notVerified: 5, nvLine: 160, title: 100, map: 24, why: 260, how: 240, step: 90, steps: 3, end: 80, proofs: 4, proof: 130, check: 190, watches: 4, watch: 190, codeLines: 6, tail: 240, tasks: 12, changes: 7, questions: 5, card: 320, model: 40, does: 140, tests: 10, testLine: 180, short: 120, canBreak: 5, breakItem: 160, who: 140, examplesMin: 3, examples: 6, example: 160, notDoing: 5, notLine: 140, agreed: 8, pagePara: 420, pageSpec: 160, pageBox: 30, pagePart: 40, pageRows: 4, pageRow: 9, pagePics: 3, pageAreas: 6, pageItems: 8, pageWhat: 160 };
+const LIM = { score: 100, unknown: 5, unknownLine: 90, decided: 30, decidedLine: 140, acceptance: 12, accItem: 300, accHow: 160, notVerified: 5, nvLine: 160, title: 100, map: 24, why: 260, how: 240, step: 90, steps: 3, end: 80, proofs: 4, proof: 130, check: 190, watches: 4, watch: 190, codeLines: 6, tail: 240, tasks: 12, changes: 7, questions: 5, card: 320, model: 40, does: 140, tests: 10, testLine: 180, short: 120, canBreak: 5, breakItem: 160, who: 140, examplesMin: 3, examples: 6, example: 160, notDoing: 5, notLine: 140, agreed: 8, pagePara: 420, pageSpec: 160, pageBox: 30, pagePart: 40, pageRows: 4, pageRow: 9, pagePics: 3, pageAreas: 6, pageItems: 8, pageWhat: 160, question: 160, gives: 140, costs: 140, optWhy: 140, pickWhy: 120 };
 const str = (v) => typeof v === 'string' && v.trim().length > 0;
 
 function checkItem(it, name, problems, opts) {
@@ -195,10 +195,22 @@ function validate(kind, d, opts) {
       if (!q || typeof q !== 'object') return problems.push(n + ': is not an object');
       if (!ID.test(String(q.key || ''))) problems.push(n + ': key must be letters, digits, - or _');
       for (const f of ['key', 'label', 'question']) if (!str(q[f])) problems.push(n + ': ' + f + ' is missing');
+      const long = (v, max) => (v.length > max ? ' is too long (' + v.length + ' characters, limit ' + max + ')' : '');
+      if (str(q.question) && long(q.question, LIM.question)) problems.push(n + ': question' + long(q.question, LIM.question));
       const o = q.options;
       if (!Array.isArray(o) || o.length < 2 || o.length > 4) return problems.push(n + ': options must be 2 to 4');
-      if (o.some((x) => !x || !ID.test(String(x.id || '')) || !str(x.title) || !str(x.why))) problems.push(n + ': every option needs an id (letters, digits, - or _), a title and a why');
+      // Every option says what it gives and what it costs the user, in plain words; why is optional.
+      o.forEach((x, j) => {
+        if (!x || !ID.test(String(x.id || '')) || !str(x.title)) return problems.push(n + ', option ' + (j + 1) + ': needs an id (letters, digits, - or _) and a title');
+        const on = n + ', option "' + x.id + '": ';
+        for (const f of ['gives', 'costs']) if (!str(x[f])) problems.push(on + f + ' is missing: what this option ' + f + ' the user, in plain words'); else if (long(x[f], LIM[f])) problems.push(on + f + long(x[f], LIM[f]));
+        if (x.why !== undefined && (!str(x.why) || long(x.why, LIM.optWhy))) problems.push(on + 'why is empty or too long (limit ' + LIM.optWhy + ' characters)');
+      });
       if (o.some((x) => x && x.default !== undefined)) problems.push(n + ': no option is a default: the user picks every answer');
+      // Your pick: shown as a badge with its one-line reason, never pre-selected.
+      if (!str(q.pick)) problems.push(n + ': pick is missing: the id of the option you would choose');
+      else if (!o.some((x) => x && x.id === q.pick)) problems.push(n + ': pick "' + q.pick + '" is not one of its option ids');
+      if (!str(q.pickWhy)) problems.push(n + ': pickWhy is missing: one line on why you would pick it'); else if (long(q.pickWhy, LIM.pickWhy)) problems.push(n + ': pickWhy' + long(q.pickWhy, LIM.pickWhy));
     });
     checkRound(d, problems, opts && opts.card);
   } else if (kind === 'plan') {
@@ -310,7 +322,8 @@ function render(kind, d, opts) {
     const n = d.questions.length;
     v.ANS.q = [n ? 'You answer: is the read-back right, and ' + n + ' question' + (n > 1 ? 's' : '') + '.' : 'You answer: is the read-back right?', 'Pick, copy the line, paste it in the chat.'];
     v.RB = { who: d.readBack.who, ex: d.readBack.examples, not: d.readBack.notDoing || [] };
-    v.QS = d.questions.map((q) => ({ k: q.key, s: q.label, q: q.question, o: q.options.map((o) => [o.id, o.title, o.why, bars(o.bars)]) }));
+    v.NOTE = 'Pick one option per question, then press Copy my answer.'; // the page's first line: what to do (ADHD: action first)
+    v.QS = d.questions.map((q) => ({ k: q.key, s: q.label, q: q.question, p: q.pick, pw: q.pickWhy, o: q.options.map((o) => [o.id, o.title, o.gives, o.costs, o.why || '', bars(o.bars)]) }));
     const u = d.understanding; const dec = d.decided || [];
     v.QM = { und: u ? 'Understanding ' + u.score + '%' + (u.bar !== undefined ? ' · bar ' + u.bar + '%' : '') : '', unk: u && u.unknown && u.unknown.length ? 'Still unknown: ' + u.unknown.join(' · ') : '', dec: dec.length ? 'Already decided: ' + dec.length + ' — not asked again' : '', decList: dec };
   } else {

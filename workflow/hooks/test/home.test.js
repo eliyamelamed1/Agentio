@@ -157,6 +157,7 @@ test('PAGE from the turn line builds into the active project\'s .flow/, not the 
   const w = homeRepo(); at(w.a, 'plan');
   const r = hsay(w.home, w.a, 'go'); const m = /PAGE = (node "[^"]+" --dir "[^"]+")/.exec(r.out); assert.ok(m, r.out);
   fs.copyFileSync(path.join(__dirname, '..', '..', 'skills', 'flow', 'test', 'fixtures', 'plan.json'), w.a + '/.flow/plan.json');
+  fs.rmSync(w.a + '/.flow/tasks.json', { force: true }); // the helper's tasks are not the fixture's: PAGE plan refuses a plan and tasks that disagree
   const b = require('child_process').spawnSync(m[1] + ' plan', { shell: true, cwd: w.home, encoding: 'utf8', env: Object.assign({}, process.env, { CLAUDE_PROJECT_DIR: w.home }) });
   assert.equal(b.status, 0, b.stderr); assert.ok(fs.existsSync(w.a + '/.flow/plan.html')); assert.equal(fs.existsSync(w.home + '/.flow/plan.html'), false);
 });

@@ -109,6 +109,10 @@ li::before{display:inline-block;width:1.25em;text-indent:0;font-weight:600}
 .qo b{font-size:14px}
 .qo span{font-size:12.5px;color:var(--muted)}
 .qo em{order:3;margin-top:2px;font-style:normal;font:600 10.5px var(--mono);text-transform:uppercase;letter-spacing:.05em;color:var(--accent-ink)}
+.qo .pk{order:0;margin:0;align-self:flex-start;border:1px solid var(--accent);border-radius:999px;padding:0 7px}
+.qo span i{font-style:normal;font-weight:600;color:var(--ink)}
+.q .pw{margin:-3px 0 7px;font-size:13px;color:var(--muted)}
+.out #picks{background:none;color:var(--ink);border:1px solid var(--line)}
 .out{background:var(--card);border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:0 12px 12px 0;padding:10px 14px;display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center}
 .out code{flex:1 1 300px;font-size:13px;white-space:pre-wrap}
 /* A long unbroken word (a path, a URL) in any free text wraps instead of widening the page at 390 px. */
@@ -177,9 +181,9 @@ pre{margin:0;background:var(--bg);border:1px solid var(--line);border-radius:8px
   <section class="qs" id="qsec" aria-label="Questions for you">
     <div class="q rb" id="rb"></div>
     <div class="qmeta" id="qmeta"></div>
-    <p id="qhint">Nothing is picked for you: pick one answer per question, or write your own in its note.</p>
+    <p id="qhint">Nothing is picked for you. My pick is a suggestion; write your own answer in a note.</p>
     <div id="qs"></div>
-    <div class="out"><code id="ans"></code><button type="button" id="copy">Copy answers</button></div>
+    <div class="out"><code id="ans"></code><button type="button" id="picks">Take all picks</button><button type="button" id="copy">Copy my answer</button></div>
   </section>
 </div>
 <script>
@@ -236,11 +240,11 @@ function renderQ(){
  var M=typeof QM==='undefined'?{}:QM,mt=document.getElementById('qmeta');
  mt.innerHTML=(M.und?'<p class="und"><b>'+h(M.und)+'</b>'+(M.unk?'<span>'+h(M.unk)+'</span>':'')+'</p>':'')+(M.dec?'<details><summary>'+h(M.dec)+'</summary>'+ul('u-auto',M.decList)+'</details>':'');mt.style.display=mt.innerHTML?'':'none';
  var el=document.getElementById('qs');
- el.innerHTML=QS.map(function(q,i){var c=qcur(q);return '<div class="q" style="margin-bottom:10px"><h3><small>Q'+(i+1)+'</small>'+h(q.q)+'</h3><div class="qo" role="group" aria-label="'+h(q.q)+'">'+q.o.map(function(o){return '<button type="button" data-q="'+h(q.k)+'" data-a="'+h(o[0])+'" aria-pressed="'+(c===o[0])+'">'+'<b>'+h(o[1])+'</b><span>'+h(o[2])+'</span>'+(o[3]||'')+'</button>'}).join('')+'</div><input class="qn" data-qn="'+h(q.k)+'" aria-label="Note on '+h(q.s)+'" placeholder="Note (optional): what to change or add" value="'+h(NT[q.k]||'')+'"></div>'}).join('');
+ el.innerHTML=QS.map(function(q,i){var c=qcur(q),pk=q.o.filter(function(o){return o[0]===q.p})[0];return '<div class="q" style="margin-bottom:10px"><h3><small>Q'+(i+1)+'</small>'+h(q.q)+'</h3>'+(pk?'<p class="pw">My pick: '+h(pk[1])+'. '+h(q.pw)+'</p>':'')+'<div class="qo" role="group" aria-label="'+h(q.q)+'">'+q.o.map(function(o){return '<button type="button" data-q="'+h(q.k)+'" data-a="'+h(o[0])+'" aria-pressed="'+(c===o[0])+'">'+'<b>'+h(o[1])+'</b>'+(o[0]===q.p?'<em class="pk">My pick</em>':'')+'<span><i>Gives you:</i> '+h(o[2])+'</span><span><i>Costs you:</i> '+h(o[3])+'</span>'+(o[4]?'<span>'+h(o[4])+'</span>':'')+(o[5]||'')+'</button>'}).join('')+'</div><input class="qn" data-qn="'+h(q.k)+'" aria-label="Note on '+h(q.s)+'" placeholder="Note (optional): what to change or add" value="'+h(NT[q.k]||'')+'"></div>'}).join('');
  el.querySelectorAll('button').forEach(function(b){b.addEventListener('click',function(){A[b.dataset.q]=b.dataset.a;save();FOCUS='[data-q="'+b.dataset.q+'"][data-a="'+b.dataset.a+'"]';render()})});
  el.querySelectorAll('.qn').forEach(function(n){n.addEventListener('input',function(){NT[n.dataset.qn]=n.value;save();ansLine()})});
  ansLine();
- document.getElementById('copy').textContent='Copy answers';
+ document.getElementById('copy').textContent='Copy my answer';
 }
 function ansLine(){var rb=RB?(RBA.ok?'Read-back: right':'Read-back: fix: '+((RBA.note||'').trim()||'(say what)')):'';document.getElementById('ans').textContent=[rb].concat(QS.map(function(q){var c=qcur(q),n=(NT[q.k]||'').trim(),o=q.o.filter(function(x){return x[0]===c})[0];return q.s+': '+(o?o[1]+(n?' (note: '+n+')':''):(n||'NOT ANSWERED'))})).filter(Boolean).join(' · ')}
 function go(id){S.cur[S.st]=id;save();FOCUS='.blk[data-go="'+id+'"]';render()}
@@ -267,6 +271,8 @@ function render(){
  if(FOCUS){var fe=document.querySelector(FOCUS);if(fe)fe.focus({preventScroll:true});FOCUS=null}
 }
 document.addEventListener('keydown',function(e){if(S.st==='q'||e.altKey||e.ctrlKey||e.metaKey||(e.target.closest&&e.target.closest('input,textarea')))return;var I=items(),i=I.indexOf(cur());if(e.key==='ArrowRight'&&i<I.length-1){e.preventDefault();go(I[i+1].id)}if(e.key==='ArrowLeft'&&i>0){e.preventDefault();go(I[i-1].id)}});
+// Take all picks: my pick for every question still unanswered; an answer the user gave stays, and any can be changed after.
+document.getElementById('picks').addEventListener('click',function(){QS.forEach(function(q){if(!A[q.k])A[q.k]=q.p});save();FOCUS='#picks';render()});
 document.getElementById('copy').addEventListener('click',function(){var t=document.getElementById('ans').textContent,b=this;try{navigator.clipboard.writeText(t).then(function(){b.textContent='Copied'},function(){b.textContent='Select the line and copy'})}catch(e){b.textContent='Select the line and copy'}});
 render();
 </script>

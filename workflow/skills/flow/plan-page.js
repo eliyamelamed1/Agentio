@@ -83,7 +83,7 @@ function renderPlan(d, { esc, reply, change, overview }) {
       ' <span class="muted">Risk: ' + e(first((t.watch || [])[0]) || 'none listed') + '</span>' + filesLine(t) + '</p>').join('');
   const fold = '<details id="more"><summary>More: ' + [ag.length ? 'agreed behaviour' : '', brk.length ? 'what else could break' : '', 'each ticket'].filter(Boolean).join(', ') + '</summary>' + more + '</details>';
 
-  const plan = '<main id="pv"' + (overview ? ' role="tabpanel" aria-labelledby="tab-plan"' : '') + '><h1>Plan: ' + e(d.title) + '</h1>' + today + problem + fix + what + spec + end + fold + '</main>';
+  const plan = '<main id="pv"' + (overview ? ' role="tabpanel" aria-labelledby="tab-plan"' : '') + '><h1>Plan: ' + e(d.title) + '</h1><p class="hint" id="do">Read the plan, then press Copy my answer and paste it in the chat.</p>' + today + problem + fix + what + spec + end + fold + '</main>';
   const tabs = overview ? '<div class="tabs" role="tablist"><button type="button" role="tab" id="tab-plan" aria-selected="true" aria-controls="pv">Plan</button>' +
     '<button type="button" role="tab" id="tab-repo" aria-selected="false" aria-controls="rv">Repo overview</button></div>' : '';
   const repo = overview ? '<main id="rv" role="tabpanel" aria-labelledby="tab-repo" hidden><iframe src="overview.html" title="Repo overview"></iframe></main>' : '';
