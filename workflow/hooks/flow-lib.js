@@ -223,6 +223,7 @@ function stepList(state) {
 /** The user's own stop (plan or explain) when it waits, as a line, else null. Stops come before an agent's question. */
 function stopWaiting(state) {
   if (state.phase === 'plan' && !state.approvals.plan) return 'approve the plan page (.flow/plan.html). Reply /flow ok, or say what to change.';
+  if (state.replan && state.replan.ready && !state.approvals.plan) return 'approve the changed plan (.flow/plan.html). Reply /flow ok, or say what to change.'; // flow-replan.js
   if (state.phase === 'explain' && !state.approvals.explain) return 'check the explain page (.flow/explain.html). Reply /flow ok, or say what is wrong.';
   return null;
 }

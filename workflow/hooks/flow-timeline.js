@@ -4,7 +4,7 @@
 //   start {type, task} · phase {from, to} · review {round, lens, result, findings, ids, items [{ids, sev, files}], fixed refs} ·
 //   run {what, cmd, ms, ok} · reopen {} (the user answered the explain stop with words, not an approval) ·
 //   wait {from, ms, phase, stop} (a Stop of the main agent until the next prompt: the user's time, never work time) ·
-//   task {id} (the engine moved to this task: its time is until the next task event or the review) · agent {phase, id (short hash), type} (the first write of a sub-agent in a phase) · seal {} · retro {kept, rolledBack} · end {how}
+//   task {id} (the engine moved to this task: its time is until the next task event or the review) · agent {phase, id (short hash), type} (the first write of a sub-agent in a phase) · seal {} · retro {kept, rolledBack} · replan {added, changed, dropped} (flow-replan.js) · end {how}
 // Written by flow-state.js (phases, red, verify, reviews, seals, the retro gate), the launcher (waits, agents) and flow-turn (end).
 // <id>.timelines.json keeps the summaries of the last HISTORY flows of this project. Nothing here holds prompt text or file contents.
 // Every number is derived from these machine records and from the guard's authors log (who wrote which file, when); the agent whose

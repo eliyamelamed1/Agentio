@@ -55,6 +55,7 @@ function proof(root, dir, name) {
   if (state.sealNoted) { delete state.sealNoted; L.writeState(dir, state); }
   if (state.type === 'research' || !L.PROOF_PHASES.includes(state.phase)) return ok;
   if (state.needYou && state.needBy === 'hook') return ok; // a hook already asked the user: let it stop
+  if (require('./flow-replan').waiting(state)) return ok; // a replan is open (flow-replan.js): no project file may change until the user's ok
   const tree = L.treeHash(dir);
   if (state.verified && tree && tree === state.verifiedTree) return ok; // nothing changed since the last green run
 

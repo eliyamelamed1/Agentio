@@ -93,7 +93,7 @@ research review, `user-advocate` to use a page or flow as its users would, `rese
 
 ## Rules that hold in every phase
 
-- **Scope.** Do what the approved plan says, nothing more. The plan changes only through the user.
+- **Scope.** Do what the approved plan says, nothing more.
 - **Independent review.** Who wrote it does not review it: `team/INDEPENDENCE.md` (installed in `.claude/team/`), enforced by the hooks. Give each reviewer the STATE command for `STATE hash`.
 - **Proof, not claims.** For code tasks, "Done" means `.flow/VERIFY.md` says GREEN. Say what you did not verify.
 - **Blocked by a hook.** Read the reason and do what it says. Never work around a hook (no shell tricks, no editing hook files). If the block looks wrong, note it (the command and the reason) in `.flow/LATER.md` and go on with the task; list it on the result page for the final approval.
@@ -102,4 +102,4 @@ research review, `user-advocate` to use a page or flow as its users would, `rese
 - **User commands.** `/flow ok` approve · `/flow off` pause · `/flow on` resume · `/flow stop` close the flow · `/flow type <name>` change type · `/flow add <file>` add a file to the current task · `/flow unlock` unlock the current task's tests for one fix. Only the user types these.
 - **Plans are throwaway.** `.flow/` (plan, tasks, pages) ignores itself and is never committed; what lasts is the decision record.
 - **Factory.** A flow opened for a card (`.claude/factory/cli.js start <id>`) follows the `factory` skill as well.
-- **Plan is frozen after approval.** `.flow/plan.json` and `tasks.json` cannot change; every file and test in tasks.json must also be listed in that task's `files` in plan.json, so the user sees what the guard allows.
+- **The plan changes only through the user.** Every file and test in tasks.json is also in that task's `files` in plan.json, so the user sees what the guard allows. When the user asks for a change mid-flow (tests to simplify), replan in place, never a new flow or a new interview: 1. `STATE replan --start`, edit `.flow/plan.json` and `tasks.json` (add tasks; change or drop only unfinished ones), rebuild the page; 2. a fresh plan critic signs the new hash (`STATE plan-diff` gives it the change); 3. `STATE replan`, then ask for one `/flow ok` on the changed plan.

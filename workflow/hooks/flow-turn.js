@@ -12,7 +12,7 @@ const K = require('./flow-kit');
 const S = require('./flow-seal');
 const IND = L.guard('independence'); // who wrote it does not review it (team/INDEPENDENCE.md)
 const R = L.guard('receipts');
-const T = require('./flow-timeline'); const ST = require('./flow-stats'); const P = require('./flow-pace');
+const T = require('./flow-timeline'); const ST = require('./flow-stats'); const P = require('./flow-pace'); const RP = require('./flow-replan');
 // The priority of each text (guards/launch.js caps a turn's text by it): 1 the answer to the user's own approval-type action (and
 // any refusal of it), 2 alarms (SEAL BROKEN, KIT CHANGED, a damaged state), 3 the flow's phase text. 1 and 2 are never dropped.
 const ANSWER = 1; const ALARM = 2; const PHASE = 3;
@@ -72,7 +72,7 @@ function turn(input) {
   function waits(s) {
     if (!L.isOn(s)) return null;
     // The user's stops come first: a bare ok approves the plan or the result even while an agent's question is open.
-    if (s.phase === 'plan' && !s.approvals.plan) return { kind: 'approval', text: 'plan approval' };
+    if ((s.phase === 'plan' || RP.ready(s)) && !s.approvals.plan) return { kind: 'approval', text: 'plan approval' };
     if (s.phase === 'explain' && !s.approvals.explain) return { kind: 'approval', text: 'approval of the explain page' };
     if (s.needYou) return { kind: 'question', text: s.needYou };
     if (s.phase === 'questions' && s.asked && !s.answered) return { kind: 'question', text: 'the questions page' };
@@ -171,14 +171,16 @@ function turn(input) {
     }
     if (broken.has(dir) && waits(state)) { out.push('Nothing was approved: a sealed file changed, or a file outside the task (see the first lines). It must be restored, or the user types seal ok (scope ok for files outside the task).'); return; }
     if (state.kitChanged && waits(state)) { out.push('Nothing was approved: the kit changed during this flow (see the first line). Only the user can accept that, by typing kit ok.'); return; }
-    if (state.phase === 'plan' && !state.approvals.plan) {
+    if ((state.phase === 'plan' || RP.ready(state)) && !state.approvals.plan) { // the plan stop, or a changed plan mid-flow (flow-replan.js)
       if (!page('plan.html')) { out.push('The user said ok, but there is no plan page yet, so nothing was approved. Build .flow/plan.html and show it.'); return; }
       const built = (/<meta name="flow-plan" content="([0-9a-f]+)">/.exec(fs.readFileSync(L.flowDir(dir) + '/plan.html', 'utf8')) || [])[1];
       if (built !== L.planHash(dir)) { out.push('The user said ok, but plan.json or tasks.json changed after the page was built, so the user did not see this plan. Nothing was approved. Rebuild the page (PAGE plan) and ask again.'); return; }
       // The plan critic's record must come from an agent that did not write the plan, and must be of this plan (team/INDEPENDENCE.md).
       const ind = IND.check(dir, state, 'critic');
       if (!ind.ok) { out.push('Nothing was approved: ' + ind.why); return; }
-      state.approvals.plan = true; state.approvedPlan = L.planHash(dir); S.sealPlan(dir, state); receipt(dir, 'the plan'); kept(state, 'plan');
+      const re = state.replan ? RP.apply(dir, state) : null; if (re && re.error) { out.push('Nothing was approved: ' + re.error); return; }
+      state.approvals.plan = true; state.approvedPlan = L.planHash(dir); S.sealPlan(dir, state); receipt(dir, re ? 'the changed plan' : 'the plan'); kept(state, 'plan');
+      if (re) { out.push(re.text + ' Go on with the work.', IND.modeLine(ind.mode)); return; }
       if (state.card && L.factory()) L.factory().onPlanApproved(dir, state); // the card is built now; its tier and acceptance are kept
       out.push('The user approved the plan. .flow/plan.json and tasks.json are now frozen. Run: ' + STATE_CLI + ' next', IND.modeLine(ind.mode)); return;
     }
@@ -238,7 +240,7 @@ function turn(input) {
   const phase = []; // the flow's phase text (priority PHASE)
   if (L.isOn(state)) {
     const stop = L.stopWaiting(state); const wait = stop && state.needYou
-      ? '2 things wait:\n1. Question: "' + state.needYou + '" — answer it in words.\n2. Stop: ' + stop.replace(/\.? Reply \/flow ok, or say .*$/, '') + ' — `ok` approves the ' + (state.phase === 'plan' ? 'plan' : 'result') + ', it does not answer the question; to change the ' + (state.phase === 'plan' ? 'plan' : 'result') + ', say what.'
+      ? '2 things wait:\n1. Question: "' + state.needYou + '" — answer it in words.\n2. Stop: ' + stop.replace(/\.? Reply \/flow ok, or say .*$/, '') + ' — `ok` approves the ' + (state.phase === 'plan' || RP.ready(state) ? 'plan' : 'result') + ', it does not answer the question; to change the ' + (state.phase === 'plan' || RP.ready(state) ? 'plan' : 'result') + ', say what.'
       : L.waiting(state);
     phase.push(
       '[flow] Task: ' + state.task + ' (type: ' + state.type + ')',
@@ -248,6 +250,8 @@ function turn(input) {
       'Commands: STATE = ' + STATE_CLI + ' · PAGE = ' + PAGE_CLI + ' (run from the repo root).',
       'Rules: follow the flow skill. Change phase only with: STATE next (it checks the gate). Stay inside the task files. Record decisions in .flow/DECISIONS.md, out-of-scope ideas in .flow/LATER.md.'
     );
+    // Words mid-work (4 words or more; no approval, command or ok-word) may change the task: replan in place (flow-replan.js).
+    if (RP.PHASES.includes(state.phase) && !plainOk && !cmd && !named && !kitOk && !sealOk && !scopeOk && !depthOk && typed.split(/\s+/).length >= 4) phase.push('[flow] The user wrote during the work. If it changes the task: update the plan in place (STATE replan --start, edit plan.json and tasks.json, critic, STATE replan) and ask for one /flow ok. Never start a new flow for it.');
   } else if (!state || (!state.active && !state.corrupt)) {
     if (forced) phase.push('[flow] The user typed /flow. You MUST start the flow for this task: load the flow skill, pick the type (feature, bug, refactor, research), then run: ' + STATE_CLI + ' start <type> "<task in one line>"');
     else phase.push('[flow] No flow is open. If this message is a task that needs planning (a feature, a change across files, a risky fix, a design or research task), start the flow by yourself: load the flow skill, then run: ' + STATE_CLI + ' start <type> "<task in one line>" with type feature, bug, refactor or research. Say in your first line which type you picked. A quick question or a one-file tweak: just do it, no flow.');

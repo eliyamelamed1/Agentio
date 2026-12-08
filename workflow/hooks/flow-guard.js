@@ -150,8 +150,9 @@ function guardProject(f) {
   const isHomeFlow = homeRepo && H.same(rdir, realHome);
   const code = state.type !== 'research';
   const NO_EDIT = code ? ['questions', 'plan', 'reproduce', 'retro', 'explain'] : ['questions', 'plan']; // research has a plan stop too: nothing changes before it is approved
-  const noEdit = NO_EDIT.includes(state.phase);
-  const whyNoEdit = f.corrupt ? f.corrupt : state.phase === 'plan' || state.phase === 'questions' ? 'the plan is not approved yet (phase: ' + state.phase + '). Only files under .flow/ may change now.' : 'no project file may change in the ' + state.phase + ' phase. Only files under .flow/ may change now.';
+  const replanWait = require('./flow-replan').waiting(state); // a replan is open: the plan is not approved (flow-replan.js)
+  const noEdit = NO_EDIT.includes(state.phase) || replanWait;
+  const whyNoEdit = f.corrupt ? f.corrupt : replanWait ? 'a replan is open, so the plan is not approved until the user\'s ok (/flow ok). Only files under .flow/ may change now.' : state.phase === 'plan' || state.phase === 'questions' ? 'the plan is not approved yet (phase: ' + state.phase + '). Only files under .flow/ may change now.' : 'no project file may change in the ' + state.phase + ' phase. Only files under .flow/ may change now.';
   /** Path inside this project; '' when the write's folder holds the project; null when it is not this project's.
    *  The home's flow does not own the files of its projects. */
   const relOf = (it) => {
@@ -164,7 +165,8 @@ function guardProject(f) {
     if (/^\.flow\/(state\.json|VERIFY\.md|mutate-backup\.json)$/i.test(r) || /^\.flow\/state\.json\./i.test(r)) return r + ' is written by the hooks only.';
     if (/^\.flow\/[^/]+\.html$/i.test(r)) return r + ' is built by build-page.js only (run PAGE).';
     if (/^\.flow\/config\.json$/i.test(r)) return r + ' is set by the user only (it holds the test commands).';
-    if (state.approvals && state.approvals.plan && /^\.flow\/(plan|tasks)\.json$/i.test(r)) return r + ' is frozen: the user approved this plan. A change the plan needs goes to .flow/LATER.md.';
+    // A change the user asks for in tests to simplify is a replan (flow-replan.js): STATE replan --start un-freezes the plan files.
+    if (state.approvals && state.approvals.plan && /^\.flow\/(plan|tasks)\.json$/i.test(r)) return r + ' is frozen: the user approved this plan. A change the plan needs goes to .flow/LATER.md.' + (require('./flow-replan').PHASES.includes(state.phase) ? ' A change the user asked for: run ' + STATE_CLI + ' replan --start first.' : '');
     return null;
   }
   const PROTECTED = ['.flow/state.json', '.flow/VERIFY.md', '.flow/mutate-backup.json','.flow/config.json', '.flow/plan.html', '.flow/plan.json', '.flow/tasks.json'];

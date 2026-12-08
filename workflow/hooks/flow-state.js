@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 'use strict';
 // The one way to open a flow and to move between phases. Not a Claude Code event: the agent calls it.
-//   start <type> "<task>" | asked | next | task <id> | red | verify | status | hash | plan-diff | need "<text>"
+//   start <type> "<task>" | asked | next | task <id> | red | verify | status | hash | plan-diff | need "<text>" | replan [--start|--cancel] (flow-replan.js)
 // In a home (flow-home.js) also: use <name> | projects, and --project <name> anywhere to pick the project.
 // decision [--none "<reason>"]: the flow's one decision record (flow-decisions.js). start ... --card <id>: a factory card (factory/lib.js).
 // timeline [--json | --history]: the flow's times (flow-timeline.js). pace --none "<reason>": no pace record for a trivial flow.
@@ -70,27 +70,10 @@ const exists = (f) => fs.existsSync(F + '/' + f);
 const read = (f) => { try { return fs.readFileSync(F + '/' + f, 'utf8'); } catch (e) { return ''; } };
 const isCode = () => state.type !== 'research';
 
+const RP = require('./flow-replan'); // tasks.json read and checked; the replan inside the same flow
 function loadTasks() {
-  const tasks = L.readJson(F + '/tasks.json', null);
-  if (!Array.isArray(tasks) || tasks.length === 0) fail('.flow/tasks.json is missing or empty. It must be a list of tasks: [{ "id": "T1", "title": "...", "files": ["src/a.ts"], "tests": ["src/_tests/a.test.ts"] }]');
-  for (const t of tasks) {
-    if (!t.id || !t.title) fail('every task in .flow/tasks.json needs an id and a title.');
-    if (isCode() && (!Array.isArray(t.files) || !t.files.length || !Array.isArray(t.tests) || !t.tests.length)) fail('task ' + t.id + ' needs "files" and "tests" (lists of paths or globs). The guard hook allows edits only to these.');
-  }
-  const plan = L.readJson(F + '/plan.json', null);
-  if (plan && Array.isArray(plan.tasks)) {
-    // The guard enforces tasks.json; the user approved plan.json. They must say the same thing.
-    for (const t of tasks) {
-      const p = plan.tasks.find((x) => x.id === t.id);
-      if (!p) fail('task ' + t.id + ' is in tasks.json but not on the plan page.');
-      if (typeof p.estimate === 'number') t.estimate = p.estimate; // the planner's minutes, kept for the stats record (flow-stats.js)
-      const n = (f) => L.norm(f).replace(/^\.\//, '');
-      const shown = (p.files || []).map(n);
-      const hidden = (t.files || []).concat(t.tests || []).filter((f) => !shown.includes(n(f)));
-      if (hidden.length) fail('task ' + t.id + ': ' + hidden.join(', ') + ' is in tasks.json but not in the "files" the plan page shows. List every file and test the task touches in plan.json too.');
-    }
-  } else if (state.phases.includes('plan')) fail('.flow/plan.json is missing.');
-  state.tasks = tasks.map((t) => Object.assign({ redSeen: false, locked: false }, t));
+  const got = RP.read(dir, state); if (got.error) fail(got.error);
+  const plan = got.plan; state.tasks = got.tasks;
   state.current = state.tasks[0].id; state.estimateTotal = plan && typeof plan.estimate === 'number' ? plan.estimate : undefined; T.add(dir, { k: 'task', id: state.current });
 }
 function walk(base, relDir, acc) {
@@ -229,6 +212,9 @@ if (verb === 'hash') { process.stdout.write(where + 'plan ' + IND.hashOf(dir, 'p
 // The critic of a changed plan gets what changed since the version a critic last signed; it still signs the whole plan's hash.
 if (verb === 'plan-diff') { process.stdout.write(where + IND.planDiff(dir).text + '\n'); process.exit(0); }
 if (verb === 'need') { state.needYou = rest.join(' ').trim() || null; state.needBy = 'agent'; state.redNoted = false; done(); }
+// The user asked for a change mid-flow: the plan changes in place and waits for their ok (flow-replan.js); nothing moves on meanwhile.
+if (verb === 'replan') { const r = RP.open(dir, state, projName, rest[0]); if (r.error) fail(r.error); done(r.text); }
+if (RP.waiting(state) && ['next', 'red', 'task'].includes(verb)) fail('a replan is open: ' + (RP.ready(state) ? 'the changed plan waits for the user\'s ok (.flow/plan.html).' : 'finish it (STATE replan) or cancel it (STATE replan --cancel).') + ' Nothing moves on until then.');
 // The flow's one decision record, written by the engine into the project, or an explicit "none" with its reason.
 if (verb === 'decision') {
   if (!['retro', 'explain'].includes(state.phase)) fail('the decision is recorded in the retro or explain phase (now: ' + state.phase + ').');
@@ -294,4 +280,4 @@ if (verb === 'next') {
   S.sync(dir, state, true);
   done(fixed.concat(modeSaid ? [modeSaid] : []).join('\n') + (fixed.length || modeSaid ? '\n' : '') + 'Now in: ' + L.LABEL[state.phase]);
 }
-fail('usage: start <type> "<task>" [--card <id>] | next | task <id> | red | verify | decision [--none "<reason>"] | pace --none "<reason>" | timeline [--json|--history] | stats | status | hash | plan-diff | need "<text>" | mutate <file>');
+fail('usage: start <type> "<task>" [--card <id>] | next | task <id> | red | verify | decision [--none "<reason>"] | pace --none "<reason>" | timeline [--json|--history] | stats | status | hash | plan-diff | need "<text>" | replan [--start|--cancel] | mutate <file>');
