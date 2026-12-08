@@ -32,12 +32,13 @@ test('finding 1: running a kit hook by hand is blocked, flow open or not, in a p
   blocked(hbash(w.home, w.a, 'node ../../.claude/hooks/flow-turn.js'), HOOKRUN, 'home, from a project');
   for (const c of ['node .claude/hooks/flow-state.js status', 'node .claude/hooks/flow-state.js next', 'npm test', 'node -e "console.log(1)"']) allowed(bash(d, c), c);
 });
-test('finding 1: a renamed copy or a symlink of a hook is known by its bytes or its target', () => {
+test('finding 1: a renamed copy or a symlink of a hook is known by its bytes or its target', (tc) => { try {
   const d = kitRepo(); const t = TMP.make('hookcopy-').replace(/\\/g, '/');
   fs.copyFileSync(SRC + '/flow-turn.js', t + '/notes.js'); fs.symlinkSync(SRC + '/flow-proof.js', t + '/linked.js');
   for (const c of ['node ' + t + '/notes.js', 'node ' + t + '/notes', 'node ' + t + '/linked.js', 'bun ' + t + '/notes.js'])
     blocked(bash(d, c), HOOKRUN, c);
   fs.writeFileSync(t + '/mine.js', 'console.log(1)'); allowed(bash(d, 'node ' + t + '/mine.js'), 'own script');
+} catch (e) { if (e && e.code === 'EPERM' && e.syscall === 'symlink') return tc.skip('this machine cannot make links (Windows without the right): the link case runs on Linux and macOS'); throw e; }
 });
 test('finding 1: flow-turn ignores input that is not a Claude Code UserPromptSubmit call; flow-state has no approving verb', () => {
   const d = project(); at(d, 'plan');

@@ -98,11 +98,11 @@ test('The plan page shows the table\'s model for a ticket with none, and the car
   d.tasks = d.tasks.slice(0, 2); d.tasks[0].model = 'Opus · high'; delete d.tasks[1].model; d.tasks[1].size = 'S';
   const html = P.renderPlan(d, { esc: (s) => String(s), chips: () => '', reply: 'ok' });
   const row = (id) => (new RegExp('<li data-ticket="' + id + '">[\\s\\S]*?</li>').exec(html) || [''])[0];
-  assert.match(row(d.tasks[0].id), /chip mdl">Opus</); assert.match(row(d.tasks[1].id), /chip mdl">Sonnet</, 'size S falls back to the table');
+  assert.match(row(d.tasks[0].id), /<em>Opus · high</); assert.match(row(d.tasks[1].id), /<em>Sonnet/, 'size S falls back to the table');
   const bare = Object.assign({}, d.tasks[1]); delete bare.size; delete bare.kind; bare.id = 'TX'; d.tasks = [bare];
   const html2 = P.renderPlan(d, { esc: (s) => String(s), chips: () => '', reply: 'ok' });
   const tx = (new RegExp('<li data-ticket="TX">[\\s\\S]*?</li>').exec(html2) || [''])[0];
-  assert.match(tx, /chip mdl">Sonnet</, 'item 8: no kind, no size: the mid tier, not Opus');
+  assert.match(tx, /<em>Sonnet/, 'item 8: no kind, no size: the mid tier, not Opus');
 });
 test('Agent descriptions fit their budget: contextBudget.agentDescriptionChars, documented in _help', () => {
   const ex = JSON.parse(read(path.join(ROOT, 'agentio.config.example.json')));

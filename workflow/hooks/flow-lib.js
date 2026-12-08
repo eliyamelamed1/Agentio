@@ -5,13 +5,13 @@ const path = require('path');
 const os = require('os');
 const cp = require('child_process');
 
-const TYPES = {
+const TYPES = { // every type starts by interviewing the user (questions), no exception
   feature: ['questions', 'plan', 'tests', 'build', 'verify', 'simplify', 'review', 'retro', 'explain'],
-  bug: ['reproduce', 'tests', 'build', 'verify', 'review', 'retro', 'explain'],
-  refactor: ['plan', 'tests', 'build', 'verify', 'review', 'retro', 'explain'],
+  bug: ['questions', 'reproduce', 'tests', 'build', 'verify', 'review', 'retro', 'explain'],
+  refactor: ['questions', 'plan', 'tests', 'build', 'verify', 'review', 'retro', 'explain'],
   research: ['questions', 'plan', 'work', 'review', 'retro', 'explain'], // a plan stop like any task, and no red test or build
 };
-const LABEL = { questions: 'Questions', reproduce: 'Reproduce', plan: 'Plan', tests: 'Tests first', build: 'Build', work: 'Work', verify: 'Verify', simplify: 'Simplify', review: 'Review', retro: 'Retro', explain: 'Explain' };
+const LABEL = { questions: 'Interview', reproduce: 'Reproduce', plan: 'Plan', tests: 'Tests first', build: 'Build', work: 'Work', verify: 'Verify', simplify: 'Simplify', review: 'Review', retro: 'Retro', explain: 'Explain' };
 // Phases where the hook runs tests + typecheck + lint before the agent may stop.
 const PROOF_PHASES = ['build', 'verify', 'simplify', 'review'];
 const MAX_ROUNDS = 2;
@@ -212,7 +212,7 @@ function writeVerify(dir, checks) {
 }
 function stepList(state) {
   const i = state.phases.indexOf(state.phase);
-  return state.phases.map((p, k) => (k + 1) + '. ' + LABEL[p] + (k < i ? ' ✅' : k === i ? ' (Current)' : '')).join('\n');
+  return state.phases.map((p, k) => (k + 1) + ' ' + LABEL[p] + (k < i ? ' ✅' : k === i ? ' (Current)' : '')).join('\n');
 }
 /** What the flow is waiting for from the user right now, or null. */
 /** The user's own stop (plan or explain) when it waits, as a line, else null. Stops come before an agent's question. */

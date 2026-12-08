@@ -95,7 +95,7 @@ test('flow-state: --project, use, and projects', () => {
   const w = bugInA();
   let r = hcli(w.home, w.home, 'projects'); assert.equal(r.code, 0, r.err);
   assert.match(r.out, /^a\b.*open/m); assert.match(r.out, /^b\b/m); assert.doesNotMatch(r.out, /^b\b.*open/m);
-  r = hcli(w.home, w.home, '--project', 'a', 'status'); assert.equal(r.code, 0, r.err); assert.match(r.out, /Reproduce \(Current\)/);
+  r = hcli(w.home, w.home, '--project', 'a', 'status'); assert.equal(r.code, 0, r.err); assert.match(r.out, /Interview \(Current\)/);
   r = hcli(w.home, w.home, 'status', '--project', 'b'); assert.notEqual(r.code, 0); assert.match(r.err, /no flow is open/);
   for (const bad of ['../x', 'a/b', '..', 'nope']) assert.notEqual(hcli(w.home, w.home, 'use', bad).code, 0, bad);
   assert.equal(hcli(w.home, w.home, 'use', 'b').code, 0);
@@ -110,7 +110,7 @@ test('flow-state: --project, use, and projects', () => {
 
 test('flow-turn: active project from cwd, then the use pointer, then the only open flow; else one line asking for use', () => {
   const w = bugInA();
-  let r = hsay(w.home, w.a + '/src', 'go'); assert.match(r.out, /Project: a\b/); assert.match(r.out, /Reproduce \(Current\)/);
+  let r = hsay(w.home, w.a + '/src', 'go'); assert.match(r.out, /Project: a\b/); assert.match(r.out, /Interview \(Current\)/);
   r = hsay(w.home, w.home, 'go'); assert.match(r.out, /Project: a\b/, 'the only open flow');
   assert.equal(hcli(w.home, w.b, 'start', 'bug', 'fix b').code, 0);
   r = hsay(w.home, w.home, 'go');

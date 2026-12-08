@@ -5,79 +5,68 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>/*PLAN_TITLE*/</title>
 <style>
-/* Minimal document look (the owner's pick, 4 Dec): white page, one accent, a little colour only where it carries meaning. Static: no script is needed to read it. */
-:root{color-scheme:light dark;--bg:#fff;--ink:#1c1c1c;--muted:#666;--line:#ddd;--soft:#f5f5f3;--acc:#2f5a5c;--no:#a3262a;--ok:#1f7a4d;--gate:#a8400a;--noB:#fbe9e9;--okB:#e4f3ea;--gateB:#fdeee2;--accB:#e8efee;
+/* The short plan page the owner approved (7 Dec): white page, one accent, colour only where it carries meaning. */
+:root{color-scheme:light dark;--bg:#fff;--ink:#1c1c1c;--muted:#666;--line:#ddd;--soft:#f5f5f3;--acc:#2f5a5c;--no:#a3262a;--ok:#1f7a4d;--gate:#a8400a;--gateB:#fdeee2;--accB:#e8efee;
 --mono:ui-monospace,"Cascadia Mono",Consolas,Menlo,monospace}
-@media (prefers-color-scheme:dark){:root{--bg:#151515;--ink:#e8e8e8;--muted:#a0a0a0;--line:#383838;--soft:#1e1e1e;--acc:#9fcacb;--no:#f08a8d;--ok:#63c796;--gate:#f2a063;--noB:#3a1c1e;--okB:#17301f;--gateB:#3a2617;--accB:#1c2a2a}}
+@media (prefers-color-scheme:dark){:root{--bg:#151515;--ink:#e8e8e8;--muted:#a0a0a0;--line:#383838;--soft:#1e1e1e;--acc:#9fcacb;--no:#f08a8d;--ok:#63c796;--gate:#f2a063;--gateB:#3a2617;--accB:#1c2a2a}}
 *{box-sizing:border-box}
 html,body{margin:0}
-body{background:var(--bg);color:var(--ink);font:15px/1.55 -apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;overflow-wrap:anywhere}
-main{max-width:860px;margin:0 auto;padding:20px 16px 56px}
-h1{font-size:23px;line-height:1.3;margin:0 0 4px}
-h3{font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin:24px 0 7px}
-p{margin:0}
-ul,ol{margin:0;padding:0;list-style:none}
-b{font-weight:600}
-.need{color:var(--muted);margin-bottom:6px}.need b{color:var(--ink)}
-.muted{color:var(--muted);font-size:13px}
-.lb{font:600 11px var(--mono);text-transform:uppercase;letter-spacing:.04em;color:var(--muted)}
-/* Agreed behaviour: the confirmed "When X → Y" lines */
-.ag{display:flex;flex-direction:column;gap:3px;border-left:3px solid var(--ok);background:var(--okB);border-radius:0 8px 8px 0;padding:7px 12px}
-.ag li{padding-left:1em;text-indent:-1em}.ag li::before{content:"✓ ";color:var(--ok);font-weight:600}
-/* In short: three icon rows */
-.tl{display:flex;flex-direction:column;gap:6px}
-.tl li{display:grid;grid-template-columns:22px 104px minmax(0,1fr);gap:4px 10px;align-items:baseline;border-left:3px solid var(--c);background:var(--b);border-radius:0 8px 8px 0;padding:7px 12px}
-.tl svg{width:18px;height:18px;stroke:var(--c);fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;align-self:center}
-.tl .k{font-weight:600;color:var(--c)}
-.p{--c:var(--no);--b:var(--noB)}.f{--c:var(--acc);--b:var(--accB)}.r{--c:var(--ok);--b:var(--okB)}
-/* The spec, open */
-.st{display:flex;flex-direction:column;gap:6px}
-.st>div{display:grid;grid-template-columns:112px minmax(0,1fr);gap:10px;align-items:baseline}
-.st .s1 .lb{color:var(--gate)}.st .s2 .lb{color:var(--no)}.st .s3 .lb{color:var(--acc)}.st .s4 .lb,.st .s5 .lb{color:var(--ok)}
-.st ul{display:flex;flex-direction:column;gap:2px}.st li{padding-left:1em;text-indent:-1em}.st li::before{content:"· ";font-weight:600}
-.mock{display:flex;flex-wrap:wrap;gap:5px;margin-top:4px}.mock b{color:var(--muted);font-weight:400}
-.mb{font-size:12px;border:1px solid var(--line);background:var(--soft);border-radius:8px;padding:1px 8px}.mb.am{border-color:var(--gate);background:var(--gateB);color:var(--gate);font-weight:600}
-/* What else could break */
-.bk{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:10px;overflow:hidden}
-.bk li{display:grid;grid-template-columns:minmax(0,1fr) 20px minmax(0,1fr);gap:8px;padding:6px 12px;border-top:1px solid var(--line);align-items:baseline}
-.bk li:first-child{border-top:0}.bk .bw{font-weight:600}.bk .ba{color:var(--gate);text-align:center}.bk .one{grid-column:1/-1}
-.bk-more{margin-top:5px}
-/* Tickets */
-.tk{border:1px solid var(--line);border-radius:10px}
-.tk li{display:grid;grid-template-columns:34px minmax(0,1fr) auto auto;gap:8px;align-items:baseline;padding:7px 12px;border-top:1px solid var(--line)}
-.tk li:first-child{border-top:0}.tk .id{font:600 12px var(--mono);color:var(--acc)}.tk .nm{font-weight:600}
-.tk .est{font:600 12px var(--mono);color:var(--muted);white-space:nowrap}.est-total{margin:6px 2px 0;font-weight:600}
-.chip{font:600 11px var(--mono);border:1px solid var(--line);border-radius:5px;padding:0 6px;color:var(--muted);white-space:nowrap}.chip.mdl{color:var(--acc);border-color:var(--acc)}
-/* The stop line */
-.cut{display:flex;align-items:center;gap:10px;margin:26px 0 2px;color:var(--acc);font-weight:600;font-size:13.5px}
-.cut::before,.cut::after{content:"";flex:1;border-top:1.5px dashed var(--acc)}
-/* Depth: folded */
-details{border-top:1px solid var(--line);padding:8px 0}details:last-of-type{border-bottom:1px solid var(--line)}
-summary{cursor:pointer;font-weight:600}
-details>*:not(summary){margin-top:8px}
-.dt{display:flex;flex-direction:column;gap:5px;padding:6px 0;border-top:1px dashed var(--line)}.dt:first-of-type{border-top:0}
-.dt .st>div{grid-template-columns:92px minmax(0,1fr)}
-.dl{display:flex;flex-direction:column;gap:3px}.dl li{padding-left:1em;text-indent:-1em}.dl li::before{content:"· "}
-/* One note box */
-.note{display:block;margin-top:20px}.note textarea{display:block;width:100%;margin-top:4px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);font:inherit;padding:6px 9px}
-.reply{margin-top:12px;border-left:3px solid var(--acc);background:var(--soft);padding:8px 12px;border-radius:0 8px 8px 0;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
-.reply code{flex:1 1 240px;font:13px var(--mono);white-space:pre-wrap}
-.reply button{background:var(--ink);color:var(--bg);border:0;border-radius:7px;padding:6px 14px;font:inherit;font-weight:600;cursor:pointer}
+body{background:var(--bg);color:var(--ink);font:15px/1.45 "Segoe UI",system-ui,-apple-system,Roboto,sans-serif;overflow-wrap:anywhere}
+.tabs{display:flex;gap:4px;max-width:900px;margin:0 auto;padding:10px 20px 0;border-bottom:1px solid var(--line)}
+.tabs button{font:600 14px "Segoe UI",system-ui,sans-serif;padding:8px 14px;min-height:38px;border:0;border-bottom:3px solid transparent;background:none;color:var(--muted);cursor:pointer}
+.tabs button[aria-selected=true]{color:var(--ink);border-bottom-color:var(--ink)}
 :focus-visible{outline:2px solid var(--acc);outline-offset:2px}
-@media (max-width:760px){
- main{padding:14px 12px 44px}h1{font-size:20px}
- .tl li{grid-template-columns:22px minmax(0,1fr);grid-template-areas:"i k" "v v"}.tl svg{grid-area:i}.tl .k{grid-area:k}.tl .v{grid-area:v}
- .st{gap:11px}.st>div,.dt .st>div{grid-template-columns:minmax(0,1fr);gap:1px}
- .cut{display:block;text-align:center;border-top:1.5px dashed var(--acc);padding-top:8px}.cut::before,.cut::after{display:none}
- .bk li{grid-template-columns:minmax(0,1fr)}.bk .ba{display:none}.bk .bn::before{content:"→ ";color:var(--gate)}
- .reply button{width:100%;min-height:40px}
-}
+main{max-width:900px;margin:0 auto;padding:18px 20px 28px}
+[hidden]{display:none!important}
+h1{font-size:21px;line-height:1.25;margin:0 0 14px;text-wrap:balance}
+section{position:relative;padding:0 48px 0 0;margin:0 0 18px}
+h2{font:700 15px/1.3 "Segoe UI",system-ui,sans-serif;margin:0 0 4px;padding-left:8px;border-left:3px solid currentColor}
+.t h2,.w h2{color:var(--muted)}.p h2{color:var(--no)}.f h2,.s h2{color:var(--acc)}
+p{margin:0}
+.q{position:absolute;right:0;top:0;width:34px;height:34px;border:1.5px solid var(--line);border-radius:50%;background:var(--bg);color:var(--muted);font:700 15px/1 "Segoe UI",system-ui,sans-serif;cursor:pointer}
+.q[aria-pressed=true]{border-color:var(--gate);background:var(--gateB);color:var(--gate)}
+/* A picture of the parts: a dotted frame, parts and arrows; + added and ~ changed parts are filled dark */
+.arch{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:10px}
+.box{position:relative;border:1.5px dotted var(--muted);border-radius:10px;padding:14px 10px 10px;display:grid;gap:8px}
+.box em{position:absolute;top:-9px;left:10px;padding:0 5px;background:var(--bg);font:600 11px var(--mono);font-style:normal;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.row{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.n{border:1px solid var(--line);background:var(--soft);border-radius:8px;padding:3px 9px;font-size:13.5px;white-space:nowrap}
+.n.new,.n.ch{border-color:var(--ink);background:var(--ink);color:var(--bg);font-weight:700}
+.n.del{text-decoration:line-through;color:var(--muted)}
+.n.hot{border-color:var(--gate);background:var(--gateB);color:var(--gate);font-weight:600}
+.outs{display:grid;gap:8px}
+i{font-style:normal;color:var(--muted)}
+/* What we change: by area, one line per part */
+.wc{margin-top:6px}
+.wc b.lb{display:block;font:600 11px var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin:8px 0 4px}
+.wc ul{margin:0;padding:0 0 0 14px;list-style:none;border-left:1.5px solid var(--line)}
+.wc li{margin:3px 0}
+mark{font:700 12px/1.5 var(--mono);background:var(--ink);color:var(--bg);border-radius:6px;padding:1px 7px;margin-right:6px;white-space:nowrap}
+/* Tickets */
+.tk{margin:6px 0 0;padding:0;list-style:none}
+.tk li{display:flex;gap:8px;align-items:baseline;margin:0 0 4px}
+.tk b{font:600 12px var(--mono);color:var(--muted);flex:none}
+.tk .nm{flex:1;min-width:0}
+.tk em{font:12px var(--mono);font-style:normal;color:var(--muted);flex:none}
+.tot{margin-top:6px;font:12.5px var(--mono);color:var(--muted)}
+/* The answer */
+.end{border-top:1px solid var(--line);padding-top:12px;display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.end code{flex:1 1 260px;min-width:0;padding:9px 12px;border-radius:8px;background:var(--soft);font:12.5px/1.4 var(--mono);overflow-wrap:anywhere;white-space:pre-wrap}
+.end button{font:600 14px "Segoe UI",system-ui,sans-serif;padding:9px 16px;min-height:38px;border:0;border-radius:8px;background:var(--acc);color:var(--bg);cursor:pointer}
+.hint{margin:8px 0 0;font-size:12.5px;color:var(--muted)}
+/* More, folded */
+details{margin-top:18px;border-top:1px solid var(--line);padding-top:8px}
+summary{cursor:pointer;font-weight:600;color:var(--muted)}
+details h3{font:600 11px var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin:12px 0 4px}
+.dl{margin:0;padding:0 0 0 14px}.dl li{margin:2px 0}
+.dt{margin:3px 0}.muted{color:var(--muted);font-size:13px}
+.mx-wc{margin-top:6px}
+iframe{width:100%;height:80vh;border:1px solid var(--line);border-radius:8px;background:#fff}
+@media (max-width:560px){main{padding:14px 12px 24px}h1{font-size:19px}.tk li{flex-wrap:wrap}.tk em{flex-basis:100%;padding-left:28px}section{padding-right:44px}.end button{width:100%}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
 </head>
 <body>
-<main>
 /*PLAN_BODY*/
-</main>
 </body>
 </html>

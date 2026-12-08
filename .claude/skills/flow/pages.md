@@ -35,13 +35,26 @@ The spec has `delivers`: every thing the plan promises (each part, page, tool), 
 
 Added for the short plan page:
 
-- **`spec.agreed`** (required for feature and bug): the "When X → Y" lines the user confirmed on the questions page, word for word, 1 to 8 (160 characters each, with → or ->). When `.flow/questions.json` has `readBack.examples`, every one must be here, or the build fails. The page shows them first, as **Agreed behaviour**.
-- **`spec.canBreak`** (required except for research): 1 to 5 lines, each `what could break → how we will notice` (up to 160 characters), found by looking at what calls the code or reads the data the plan changes. The only other form is one line `nothing: <reason>`; the reason is required. The first 3 show above the stop line, all of them under Depth.
-- `spec.short` (optional): `{ "problem", "fix", "first" }`, up to 120 characters each, for the three In-short rows. Missing: the first sentence of `why` and `how`, and the first ticket's result.
-- **Estimates** (always fill them): each task `estimate`, whole minutes from 1 to 600 (your work, not the user's waiting), and the plan's own `estimate` for the whole job (else the tasks add up). All tasks or none; the page shows `~35m` per ticket and the whole job under the list, and says so when there is none. The engine stores them with the actual time per task and in total (`STATE stats` shows how accurate they are).
-- On each task, optional: `model` (who builds it, e.g. `Sonnet · high`, shown as a chip), `does` (one line, up to 140 characters), `tests` (up to 10 lines).
+- **`spec.page`** (always fill it): the page's own words, plain and short.
+  ```json
+  "page": {
+    "today": "What happens today, one short paragraph (up to 420 characters).",
+    "todayPic": { "box": "Factory", "rows": [["Card", "→", "Sync", "→", "Jira connection"]], "outs": [["→", "Jira ticket"]] },
+    "problem": "What is wrong, for whom (420).",
+    "fix": "What we do about it (420).",
+    "fixPics": [{ "box": "Factory", "rows": [[{ "t": "Start from issue", "k": "+" }, "→", "Card", "→", { "t": "Sync", "k": "~" }]] }],
+    "change": [{ "area": "Factory", "items": [{ "name": "GitHub connection", "kind": "+", "what": "opens, reads, labels and closes an issue" }] }],
+    "spec": "The whole change in one line (160)."
+  }
+  ```
+  A picture is an optional dotted frame (`box`, 30 characters), 1 to 4 `rows` of up to 9 entries inside it and `outs` outside it; an entry is a part or an arrow (`→ ← ⇄ ↔ ↳ ↓ ↑`), up to 40 characters, or `{ "t", "k" }` with `k` `+` added, `~` changed, `-` removed. `fixPics`: up to 3. `change`: 1 to 6 areas of 1 to 8 parts, each `kind` `+`, `~` or `-` and `what` in one line (160). A missing part falls back: Today from `today` and `todayEnd` (and the older `todayPic` chips), Problem from `short.problem` or `why`, Fix from `short.fix` or `how` (and `howPic`/`afterPic`), What we change from the modules picture, the spec line from `title`.
+- **`spec.agreed`** (required for feature and bug): the "When X → Y" lines the user confirmed on the questions page, word for word, 1 to 8 (160 characters each, with → or ->). When `.flow/questions.json` has `readBack.examples`, every one must be here, or the build fails. Shown folded under More.
+- **`spec.canBreak`** (required except for research): 1 to 5 lines, each `what could break → how we will notice` (up to 160 characters), found by looking at what calls the code or reads the data the plan changes. The only other form is one line `nothing: <reason>`; the reason is required. Shown folded under More; the plan critic reads it.
+- `spec.short` (optional): `{ "problem", "fix", "first" }`, up to 120 characters each; `problem` and `fix` stand in when `page` has none.
+- **Estimates** (always fill them): each task `estimate`, whole minutes from 1 to 600 (your work, not the user's waiting), and the plan's own `estimate` for the whole job (else the tasks add up). All tasks or none; the page shows `~35 min of agent work` per ticket and the whole job under the list, and says so when there is none. The engine stores them with the actual time per task and in total (`STATE stats` shows how accurate they are).
+- On each task, optional: `model` (who builds it, e.g. `Sonnet · high`), `does` (one line, up to 140 characters), `tests` (up to 10 lines, for the hooks; never shown on the page).
 
-The page, top to bottom: **Agreed behaviour** · **In short** (Problem, Fix, First result) · **the spec**, open · **What else could break** · **the tickets**, a plain list of id, title, model · a dashed **stop here** line, enough to approve · **Depth**, folded (per ticket what it does, done when, risk; tests; what could break; risks; how it is verified) · one note box. The reader can approve from what is above the line.
+The page, top to bottom: **Today** (paragraph and picture) · **Problem** · **Fix** (paragraph and pictures, + and ~ parts filled dark) · **What we change** (by area, one line per part) · **Spec and tickets** (one line, then each ticket: id, title, `Model · effort · ~N min of agent work`, and the whole job). Each part has a **?**: pressed, it puts "Not clear to me: <part>" into the answer. Then the answer (`/flow ok`) and **Copy my answer**, and **More**, folded: the agreed lines, what else could break, each ticket in one line with its risk. No tests and no "done when" on this page: the result page proves each agreed line. With a modules.json, a **Repo overview** tab shows `.flow/overview.html` beside the plan.
 
 `.flow/tasks.json` is the same task list for the hooks: `[{ "id", "title", "files": [globs], "tests": [globs] }]`. The guard hook allows edits only to these files (research: `id` and `title` are enough).
 
@@ -62,7 +75,7 @@ At the project root (or `paths.modules` in agentio.config.json): `{ "frame": "<r
 
 ## questions.json
 
-`{ "title", "readBack": { "who", "examples": [..], "notDoing": [..] }, "questions": [{ "key", "label", "question", "options": [{ "id", "title", "why", "default": true, "bars": ["warn", "", ""] }] }], "understanding": { "score", "bar", "unknown": [..] }, "decided": [..] }`
+`{ "title", "readBack": { "who", "examples": [..], "notDoing": [..] }, "questions": [{ "key", "label", "question", "options": [{ "id", "title", "why", "bars": ["warn", "", ""] }] }], "understanding": { "score", "bar", "unknown": [..] }, "decided": [..] }`
 
 - **readBack** (required): what you understood, shown first as "This is what I understood". `who` it is for (140 characters); `examples`, 3 to 6 lines "When X → Y" (160 each, with → or ->): what the user does or sees, and what happens; `notDoing`, 0 to 5 lines (140). The user marks it right or writes a fix; the copied line starts "Read-back: right" or "Read-back: fix: ...".
-- **questions**: up to 5, 2 to 4 options each, exactly one default (your recommendation); an empty list when the read-back is all there is. `bars` draws a tiny layout sketch. Each question also takes a free note (to expand or disagree). `understanding` (required for a factory card): the score 0–100 from `rubric.md`, its bar, up to 5 things still unknown. `decided`: up to 30 lines the decisions index already settles, shown folded as "Already decided: N — not asked again".
+- **questions**: 1 to 5 (every flow interviews the user), 2 to 4 options each, no default: nothing is picked for the user, and an unpicked question is copied as NOT ANSWERED. `bars` draws a tiny layout sketch. Each question also takes a free note (to expand or disagree). `understanding` (required for a factory card): the score 0–100 from `rubric.md`, its bar, up to 5 things still unknown. `decided`: up to 30 lines the decisions index already settles, shown folded as "Already decided: N — not asked again".

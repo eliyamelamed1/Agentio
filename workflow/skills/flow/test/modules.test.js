@@ -95,7 +95,11 @@ test('overview command line: a new folder without a box, or no modules.json, fai
 test('plan page: "What we change" marks the touched boxes ~ (exists) or + (new folder), the rest stay plain', () => {
   const dir = project(); const d = fx('plan'); d.tasks[0].files.push('tools/gen.js', 'README.md');
   const html = B.render('plan', d, { modules: { m: MODS(), dir } });
-  const i = html.indexOf('id="change"'); assert.ok(i > html.indexOf('id="spec"') && i < html.indexOf('id="tickets"'), 'after the spec, before the tickets');
+  const i = html.indexOf('id="change"'); assert.ok(i > html.indexOf('id="fix"') && i < html.indexOf('id="tickets"'), 'after the fix, before the tickets');
+  assert.match(html, /role="tab"[^>]*>Plan<\/button><button[^>]*role="tab"[^>]*aria-controls="rv">Repo overview</, 'a Repo overview tab beside the plan');
+  assert.match(html, /<main id="rv"[^>]*hidden><iframe src="overview\.html"/, 'it shows the overview written with the plan');
+  const listed = fx('plan'); listed.spec.page = { change: [{ area: 'Auth', items: [{ name: 'Login', kind: '~', what: 'refuses while locked' }] }] };
+  const own = B.render('plan', listed, { modules: { m: MODS(), dir } }); assert.match(own, /<mark>~ Login<\/mark>/); assert.doesNotMatch(own, /data-what-we-change/, 'the planner\'s own list wins over the module picture');
   const fig = html.slice(i, html.indexOf('</section>', i));
   assert.match(fig, /What we change/);
   assert.match(fig, /data-mx="src" data-mark="~"/, 'src/ exists: changed');

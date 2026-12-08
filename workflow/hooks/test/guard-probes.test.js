@@ -71,6 +71,9 @@ const STATE_PROBES = [
 // 5. Windows 8.3 short names: FLOW-S~1 is flow-state, CLAUDE~1 is .claude
 const SHORT_PROBES = ['echo {} > ~/.claude/FLOW-S~1/s.json', 'echo {} > ~/CLAUDE~1/flow-state/s.json', 'rm -rf ~/.claude/FLOW-S~1'];
 
+// A short name this disk really has (Windows with 8.3 names on) is read as the folder itself: blocked for that folder, so the
+// "short name" note is only owed when the name is a guess.
+const onDisk = (c) => { const m = /~\/(\S*?~1)/.exec(c); return !!m && require('fs').existsSync(require('path').join(require('os').homedir(), m[1])); };
 test('probes: every literal-path bypass of the state folder blocks, flow open or not, on both platforms', () => {
   const free = lowerProject(); const open = building(); const fails = [];
   for (const d of [free, open]) for (const platform of BOTH) for (const c of STATE_PROBES) {
@@ -79,7 +82,7 @@ test('probes: every literal-path bypass of the state folder blocks, flow open or
   }
   for (const d of [free, open]) for (const platform of WIN_ONLY) for (const c of SHORT_PROBES) {
     const r = guard(d, c, platform);
-    if (r.code !== 2 || !STATE_WHY.test(r.err) || !/short name/.test(r.err)) fails.push('8.3 ' + platform + ': ' + c + (r.code === 2 ? ' -> ' + r.err.split('\n')[0] : ' -> allowed'));
+    if (r.code !== 2 || !STATE_WHY.test(r.err) || !(/short name/.test(r.err) || onDisk(c))) fails.push('8.3 ' + platform + ': ' + c + (r.code === 2 ? ' -> ' + r.err.split('\n')[0] : ' -> allowed'));
   }
   assert.deepEqual(fails, []);
 });

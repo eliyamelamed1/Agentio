@@ -34,7 +34,11 @@ test('install, then a toy bug task passes every gate and produces the explain an
 
   assert.match(say('sum(2, 3) returns -1, fix it').out, /start the flow by yourself/);
   assert.equal(cli('start', 'bug', 'sum returns a - b').code, 0);
-  assert.match(say('go').out, /1\. Reproduce \(Current\)/);
+  assert.match(say('go').out, /1 Interview \(Current\)/);                 // every type starts with the interview
+  assert.match(cli('next').err, /interviewing the user/);
+  fs.writeFileSync(dir + '/.flow/questions.html', '<html></html>'); assert.equal(cli('asked').code, 0);
+  say('Read-back: right · Cause: the minus sign'); assert.equal(cli('next').code, 0); // → reproduce
+  assert.match(say('go').out, /2 Reproduce \(Current\)/);
   assert.equal(edit('src/sum.js').code, 2);                                   // no fix before the cause and a test
   fs.writeFileSync(dir + '/.flow/tasks.json', JSON.stringify([{ id: 'T1', title: 'sum adds', files: ['src/sum.js'], tests: ['src/_tests/sum.test.js'] }]));
   assert.equal(cli('next').code, 0);                                          // → tests

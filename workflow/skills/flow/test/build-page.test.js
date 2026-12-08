@@ -36,9 +36,11 @@ test('explain needs proof that ran, a review and a lesson with a quiz', () => {
   d = fx('explain'); d.lesson.quiz[0].answer = 7; assert.match(B.validate('explain', d).join('|'), /answer/);
   d = fx('explain'); d.changes = []; assert.match(B.validate('explain', d).join('|'), /change/);
 });
-test('questions: 2 to 4 options, exactly one default, 5 questions at most', () => {
+test('questions: 2 to 4 options, no default, 1 to 5 questions', () => {
   let d = fx('questions'); d.questions[0].options.pop(); assert.match(B.validate('questions', d).join('|'), /options/);
-  d = fx('questions'); d.questions[1].options[1].default = true; assert.match(B.validate('questions', d).join('|'), /default/);
+  assert.deepEqual(B.validate('questions', fx('questions')), []);
+  d = fx('questions'); d.questions[1].options[0].default = true; assert.match(B.validate('questions', d).join('|'), /no option is a default/);
+  d = fx('questions'); d.questions = []; assert.match(B.validate('questions', d).join('|'), /at least one question/);
   d = fx('questions'); d.questions = Array(6).fill(d.questions[0]).map((q, i) => Object.assign(clone(q), { key: 'k' + i })); assert.match(B.validate('questions', d).join('|'), /5/);
 });
 test('text cannot break out of the page', () => {
@@ -56,7 +58,7 @@ test('command line: writes .flow/plan.html, or exits 1 and lists every problem',
   const esc = (t) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   const d = fx('plan'); const main = page.slice(page.indexOf('<h1>'));
   for (const t of d.tasks) { assert.ok(main.includes('data-ticket="' + t.id + '"'), 'ticket id ' + t.id); assert.ok(main.includes(esc(t.title)), 'ticket title ' + t.id); }
-  assert.ok(main.includes('data-stop') && main.includes('Stop here: you can approve now'), 'the stop line');
+  assert.ok(main.includes('id="reply"') && main.includes('Copy my answer'), 'the answer line');
   assert.ok(main.includes(esc(d.spec.title)) && main.includes(esc(d.spec.why)), 'the spec');
   assert.ok(page.length - tpl.length > 3000, 'the body adds real content beyond the template: ' + (page.length - tpl.length));
   const bad = fx('plan'); bad.spec.how = ''; bad.tasks[0].title = ''; fs.writeFileSync(dir + '/.flow/plan.json', JSON.stringify(bad)); fs.rmSync(dir + '/.flow/plan.html');
@@ -93,7 +95,7 @@ const cli = (kind, dir, files) => {
   let html = ''; try { html = fs.readFileSync(dir + '/.flow/' + kind + '.html', 'utf8'); } catch (e) { /* not built */ }
   return { code: r.status, err: r.stderr, html };
 };
-test('questions: the read-back is required, 3 to 6 "When X → Y" lines, and is the only thing needed when nothing is asked', () => {
+test('questions: the read-back is required, 3 to 6 "When X → Y" lines, and never stands alone: at least one question', () => {
   let d = fx('questions'); delete d.readBack; assert.match(B.validate('questions', d).join('|'), /readBack is missing/);
   d = fx('questions'); d.readBack.examples = []; assert.match(B.validate('questions', d).join('|'), /readBack: examples/);
   d = fx('questions'); d.readBack.examples = d.readBack.examples.slice(0, 2); assert.match(B.validate('questions', d).join('|'), /readBack: examples.*3 to 6/);
@@ -103,7 +105,7 @@ test('questions: the read-back is required, 3 to 6 "When X → Y" lines, and is 
   d = fx('questions'); d.readBack.notDoing = ['a', 'b', 'c', 'd', 'e', 'f']; assert.match(B.validate('questions', d).join('|'), /readBack: notDoing/);
   d = fx('questions'); d.readBack.examples[2] = 'When the clock passes 15 minutes -> the login works'; assert.deepEqual(B.validate('questions', d), [], 'the ASCII arrow counts');
   d = fx('questions'); delete d.readBack.notDoing; assert.deepEqual(B.validate('questions', d), [], 'notDoing may be left out');
-  d = fx('questions'); d.questions = []; assert.deepEqual(B.validate('questions', d), [], 'no real question: the read-back alone');
+  d = fx('questions'); d.questions = []; assert.match(B.validate('questions', d).join('|'), /at least one question/, 'the read-back alone is not an interview');
   delete d.readBack; assert.match(B.validate('questions', d).join('|'), /readBack is missing/);
 });
 test('questions page: the read-back comes first, and the copied line says whether it is right', () => {
@@ -114,7 +116,8 @@ test('questions page: the read-back comes first, and the copied line says whethe
   const tpl = fs.readFileSync(path.join(__dirname, '..', 'page-template.html'), 'utf8');
   assert.ok(tpl.indexOf('id="rb"') >= 0 && tpl.indexOf('id="rb"') < tpl.indexOf('id="qs"'), 'the read-back is above the questions');
   assert.match(tpl, /This is what I understood/); assert.match(tpl, /'Read-back: right'/); assert.match(tpl, /'Read-back: fix: '/);
-  const none = B.render('questions', Object.assign(fx('questions'), { questions: [] })); assert.match(none, /is the read-back right\?/i);
+  // Nothing is picked for the user: no default, and an unpicked question is copied as NOT ANSWERED.
+  assert.match(tpl, /function qcur\(q\)\{return A\[q\.k\]\|\|''\}/); assert.match(tpl, /'NOT ANSWERED'/); assert.doesNotMatch(tpl, /<em>default<\/em>|marked default/);
 });
 test('plan: spec.agreed holds the confirmed "When X → Y" lines; required for feature and bug, optional for research and refactor', () => {
   let d = fx('plan'); delete d.spec.agreed; assert.match(B.validate('plan', d).join('|'), /spec: agreed is missing/);
@@ -131,10 +134,10 @@ test('plan command line: every read-back line of .flow/questions.json must be in
   const r = cli('plan', dir, { '.flow/plan.json': d, '.flow/questions.json': fx('questions') }); assert.equal(r.code, 1); assert.match(r.err, /agreed is missing the confirmed line "When a user types a wrong password 5 times/);
   const ok = cli('plan', dir, { '.flow/plan.json': fx('plan') }); assert.equal(ok.code, 0, ok.err);
 });
-test('plan page: the agreed behaviour is a short list near the top, before In short; no tests list there', () => {
+test('plan page: the agreed behaviour is a list in the folded More, after the answer; no tests list there', () => {
   const d = fx('plan'); const s = B.render('plan', d);
-  const i = s.indexOf('id="agreed"'); assert.ok(i > 0 && i < s.indexOf('id="short"'), 'Agreed behaviour sits above In short');
-  const block = s.slice(i, s.indexOf('id="short"')); assert.match(block, /Agreed behaviour/);
+  const i = s.indexOf('id="agreed"'); assert.ok(i > s.indexOf('id="more"') && s.indexOf('id="more"') > s.indexOf('id="reply"'), 'Agreed behaviour sits in More, after the answer');
+  const block = s.slice(s.indexOf('id="more"'), s.indexOf('id="breaks"')); assert.match(block, /Agreed behaviour/);
   assert.equal((block.match(/data-agreed="\d+"/g) || []).length, d.spec.agreed.length);
   for (const x of d.spec.agreed) assert.ok(block.includes(x.replace(/"/g, '&quot;')), x);
   assert.doesNotMatch(block, /test/i, 'no tests on the agreed list');

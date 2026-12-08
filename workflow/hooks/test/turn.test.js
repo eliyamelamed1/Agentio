@@ -9,7 +9,7 @@ test('no flow open: tells the agent to start one by itself for a planned task', 
 test('flow open: every turn gets the step list with the current phase', () => {
   const dir = project(); cli(dir, 'start', 'feature', 'add login');
   const r = say(dir, 'continue');
-  assert.match(r.out, /1\. Questions \(Current\)/); assert.match(r.out, /9\. Explain/);
+  assert.match(r.out, /1 Interview \(Current\)/); assert.match(r.out, /9 Explain/);
 });
 test('questions shown: the next turn before any answer shows NEED YOU', () => {
   const L = require('../flow-lib'); const s = { phase: 'questions', asked: true, answered: false, approvals: {} };
@@ -46,7 +46,7 @@ test('/flow off pauses and /flow on resumes', () => {
 });
 test('/flow type changes the type and its phases', () => {
   const dir = project(); cli(dir, 'start', 'feature', 'fix flaky login test'); say(dir, '/flow type bug');
-  assert.equal(state(dir).type, 'bug'); assert.equal(state(dir).phase, 'reproduce');
+  assert.equal(state(dir).type, 'bug'); assert.equal(state(dir).phase, 'questions'); assert.equal(state(dir).phases[1], 'reproduce');
 });
 test('/flow unlock unlocks the current task tests and keeps its red', () => {
   const dir = project(); at(dir, 'build'); const s = state(dir); s.tasks[0].redSeen = true; s.tasks[0].locked = true;

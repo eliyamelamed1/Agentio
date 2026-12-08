@@ -102,7 +102,7 @@ test('A hand edit of the card file that claims a later status is put back on the
   assert.match(r.out, /^\[factory\] Card 0001 said status done, which only the engine sets on the user's approvals: put back to ready\.$/m);
   assert.equal(meta(c.file).status, 'ready'); assert.doesNotMatch(fcli(d, ['list']).out, /put back/, 'said once');
   // In a flow, the engine's next also puts it back.
-  assert.equal(fcli(d, ['start', c.id]).code, 0); fs.writeFileSync(c.file, fs.readFileSync(c.file, 'utf8').replace(/^status: \S+$/m, 'status: gate-b'));
+  assert.equal(fcli(d, ['start', c.id]).code, 0); H.interview(d); fs.writeFileSync(c.file, fs.readFileSync(c.file, 'utf8').replace(/^status: \S+$/m, 'status: gate-b'));
   assert.match(H.cli(d, 'next').out + H.cli(d, 'status').out, /Card 0001 said status gate-b/);
 });
 

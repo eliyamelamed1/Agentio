@@ -144,7 +144,7 @@ const NO_DECISION = 'no decision record yet. Write .flow/decision.json and run: 
 /** The review records of this round: the code (or result) review, and a factory card's lens records. */
 const reviewRecords = () => [['code', read('REVIEW.md')]].concat(['security', 'second', 'page'].map((l) => [l, read('REVIEW-' + l + '.md')])).filter((x) => x[1]);
 const GATES = {
-  questions: () => (state.asked && !state.answered ? 'the questions page waits for the user. Stop until they answer.' : state.card ? FAC().leaveQuestions(dir, state) : !state.asked ? 'the read-back stop is always shown, even with no question: write .flow/questions.json (readBack, questions may be []), build the page, run: flow-state.js asked, and wait for the user.' : null),
+  questions: () => (!state.asked ? 'every flow starts by interviewing the user: write .flow/questions.json (readBack and at least one question, no default answers), build the page, run: flow-state.js asked, and wait for the user.' : !state.answered ? 'the questions page waits for the user. Stop until they answer every question.' : state.card ? FAC().leaveQuestions(dir, state) : null),
   reproduce: () => { loadTasks(); return null; },
   plan: () => {
     if (!state.approvals.plan) return 'the plan is not approved. Build the plan page, show it, and wait. Only the user can approve it (/flow ok).';

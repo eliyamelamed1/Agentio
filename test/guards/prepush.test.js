@@ -105,3 +105,9 @@ test('The PreToolUse hook timeout and the gate\'s deadline: 300 s, 30 s apart', 
   assert.equal(G.deadlineSec(), 270); if (env) process.env.AGENTIO_PREPUSH_DEADLINE_SEC = env;
 });
 void path; void cp;
+
+test('by hand and in the git hook the whole suite runs to its end; inside the hook a check stops at what is left of the deadline', () => {
+  const G = require('../../guards/prepush.js');
+  assert.equal(G.checkTimeout({ timeoutSec: 240 }, Infinity), 24 * 3600, 'no deadline: no 240 s cap');
+  assert.equal(G.checkTimeout({ timeoutSec: 240 }, 100), 100); assert.equal(G.checkTimeout({ timeoutSec: 240 }, 900), 240); assert.equal(G.checkTimeout({}, 0), 1);
+});

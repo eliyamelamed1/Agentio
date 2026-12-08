@@ -167,7 +167,7 @@ Other people's skills live in [`vendor/`](vendor/), one folder per author with t
 | code-review | MIT | vendor/mattpocock/code-review | with the flow |
 | codebase-design | MIT | vendor/mattpocock/codebase-design | opt-in |
 | diagnosing-bugs | MIT | vendor/mattpocock/diagnosing-bugs | with the flow |
-| domain-modeling | MIT | vendor/mattpocock/domain-modeling | opt-in |
+| domain-modeling | MIT | vendor/mattpocock/domain-modeling | with the flow |
 | grill-me | MIT | vendor/mattpocock/grill-me | opt-in |
 | grill-with-docs | MIT | vendor/mattpocock/grill-with-docs | opt-in |
 | grilling | MIT | vendor/mattpocock/grilling | with the flow |

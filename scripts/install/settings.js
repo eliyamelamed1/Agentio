@@ -33,7 +33,17 @@ function wire(repo, rs) {
   }
   const n = removeOldGlobal();
   if (n) lines.push('Removed ' + n + ' old flow hook(s) from ~/.claude/settings.json so nothing fires twice. Old files in ~/.claude were left in place.');
+  const sl = statusLine(repo); if (sl) lines.push(sl);
   return lines;
+}
+/** The flow's phase list in the status line ("1 Interview ✅ · [2 Plan] ..."). It belongs in the USER settings (a status line is
+ *  per user), which the installer never edits: one line says what to set, until a status line naming flow-statusline.js is there. */
+function statusLineCommand(repo) { return 'node "' + fwd(path.join(repo, '.claude', 'hooks', 'flow-statusline.js')) + '"'; }
+function statusLine(repo) {
+  const r = U.readSettings(path.join(os.homedir(), '.claude', 'settings.json'));
+  const have = !r.error && r.s.statusLine;
+  if (have && typeof have.command === 'string' && have.command.includes('flow-statusline.js')) return null;
+  return 'Status line (the flow phases, 1 Interview ✅ · [2 Plan] ...): in ~/.claude/settings.json set "statusLine": { "type": "command", "command": ' + JSON.stringify(statusLineCommand(repo) + (have ? ' --then "<your command>"' : '')) + ' }';
 }
 /* Project packs in a cloud home (decision 0017): which projects its setup script clones. */
 /** "projects" in the home's agentio.config.json, checked: [{ name, repo, branch }] or { error }. Only https URLs and plain names and
@@ -95,4 +105,4 @@ function gitHook(repo) {
   console.log('Installed the pre-push hook ' + fwd(file) + ': a push waits for the project\'s checks (' + gate + ').');
 }
 const printBlock = () => JSON.stringify({ hooks: Object.fromEntries(Object.entries(U.wanted(REPO_CLAUDE)).map(([k, v]) => [k, [v]])) }, null, 2);
-module.exports = { readRepoSettings, wire, cloudScript, cloudProjects, configProjects, cloneLines, removeRepo, gitHook, printBlock };
+module.exports = { readRepoSettings, wire, statusLine, statusLineCommand, cloudScript, cloudProjects, configProjects, cloneLines, removeRepo, gitHook, printBlock };
