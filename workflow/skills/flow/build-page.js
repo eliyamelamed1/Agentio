@@ -341,6 +341,25 @@ function planHash(flowDir) {
   for (const f of ['plan.json', 'tasks.json']) { try { h.update(f + '\n' + fs.readFileSync(flowDir + '/' + f, 'utf8')); } catch (e) { h.update(f + ' missing'); } }
   return h.digest('hex');
 }
+/** The guard enforces tasks.json, the user approves plan.json: they must say the same thing, and the page checks it before the
+ *  user approves (the engine, flow-replan.js, checks it again after). Every task id is on both sides; every `files` and `tests`
+ *  entry of a task is literally in that task's `files` in plan.json. Returns the problems (none when tasks is null: a chat has no tasks.json). */
+function tasksProblems(plan, tasks) {
+  if (tasks === null) return [];
+  if (!Array.isArray(tasks)) return ['.flow/tasks.json must be a list of tasks'];
+  const n = (f) => String(f).replace(/\\/g, '/').replace(/^\.\//, '');
+  const planTasks = plan && Array.isArray(plan.tasks) ? plan.tasks : []; const problems = [];
+  for (const t of tasks) {
+    if (!t || typeof t !== 'object') { problems.push('.flow/tasks.json has an entry that is not a task'); continue; }
+    const p = planTasks.find((x) => x && x.id === t.id);
+    if (!p) { problems.push('task ' + t.id + ' is in tasks.json but not on the plan page.'); continue; }
+    const shown = (Array.isArray(p.files) ? p.files : []).map(n);
+    const hidden = (Array.isArray(t.files) ? t.files : []).concat(Array.isArray(t.tests) ? t.tests : []).filter((f) => !shown.includes(n(f)));
+    if (hidden.length) problems.push('task ' + t.id + ': ' + hidden.join(', ') + ' is in tasks.json but not in the "files" the plan page shows. List every file and test the task touches in plan.json too.');
+  }
+  for (const p of planTasks) if (p && !tasks.some((t) => t && t.id === p.id)) problems.push('task ' + p.id + ' is on the plan page but not in tasks.json.');
+  return problems;
+}
 /** The project's modules for a plan or explain page: { m, dir } when modules.json is valid, { none: true } when there is none, and
  *  the problems that stop the page (a broken modules.json, a top folder with no box, a box with no folder). */
 function projectModules(dir) {
@@ -350,7 +369,7 @@ function projectModules(dir) {
   const problems = M.modulesProblems(dir);
   return { modules: problems.length ? null : { m: r.data, dir }, problems };
 }
-module.exports = { validate, render, LIM, planHash, screensOf, projectModules };
+module.exports = { validate, render, LIM, planHash, screensOf, projectModules, tasksProblems };
 
 if (require.main === module) {
   const args = process.argv.slice(2);
@@ -384,7 +403,10 @@ if (require.main === module) {
   const type = stateType || planType || (plan && str(plan.type) ? plan.type : undefined); const flow = flowContext(dir); flow.shots = screensOf(dir);
   let verifyText = ''; try { verifyText = fs.readFileSync(dir + '/.flow/VERIFY.md', 'utf8'); } catch (e) { /* not verified yet */ }
   const reviewOpen = flow.state && flow.state.reviewOpen ? { file: flow.state.reviewFindings } : null; // the review still fails: its findings lead the page
-  const problems = validate(kind, data, { type, card: flow.card, readBack, agreed, reviewOpen, e2eNotRun: /\be2e: not run\b/i.test(verifyText) }).concat(mods.problems);
+  // The plan page also refuses a tasks.json beside it that disagrees with plan.json (the engine would, after the user approved).
+  let tasksJson = null; if (kind === 'plan' && fs.existsSync(dir + '/.flow/tasks.json')) { try { tasksJson = JSON.parse(fs.readFileSync(dir + '/.flow/tasks.json', 'utf8')); } catch (e) { tasksJson = 'unreadable'; } }
+  const tasksP = tasksJson === 'unreadable' ? ['.flow/tasks.json is not valid JSON'] : tasksProblems(data, tasksJson);
+  const problems = validate(kind, data, { type, card: flow.card, readBack, agreed, reviewOpen, e2eNotRun: /\be2e: not run\b/i.test(verifyText) }).concat(tasksP, mods.problems);
   if (problems.length) { process.stderr.write('[build-page] ' + kind + ' page NOT built. Fix these, then run again:\n- ' + problems.join('\n- ') + '\n'); process.exit(1); }
   let html = render(kind, data, { reply, flow, type, modules: mods.modules });
   if (kind === 'plan') html = html.replace('<head>', () => '<head>\n<meta name="flow-plan" content="' + planHash(dir + '/.flow') + '">');

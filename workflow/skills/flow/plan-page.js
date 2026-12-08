@@ -22,6 +22,13 @@ const jobEstimate = (d) => (typeof d.estimate === 'number' ? d.estimate : (d.tas
 const ARROWS = ['→', '←', '⇄', '↔', '↳', '↓', '↑'];
 const MARK = { '+': ['new', '+ ', 'added'], '~': ['ch', '~ ', 'changed'], '-': ['del', '− ', 'removed'] };
 
+/** A task's `files` split in whole folders (a glob ending with /** or /*) and single files, each in the plan's order. */
+const FOLDER = /\/\*\*?$/;
+function filesOf(t) {
+  const all = Array.isArray(t.files) ? t.files.filter((f) => typeof f === 'string' && f.trim()) : [];
+  return { folders: all.filter((f) => FOLDER.test(f.trim())), files: all.filter((f) => !FOLDER.test(f.trim())) };
+}
+
 function renderPlan(d, { esc, reply, change, overview }) {
   const e = esc; const rp = reply || '/flow ok'; const rpJs = JSON.stringify(rp).replace(/</g, '\\u003c').replace(/[\u2028\u2029]/g, ' ');
   const s = d.spec; const T = d.tasks; const pg = s.page || {}; const sh = s.short || {};
@@ -56,7 +63,8 @@ function renderPlan(d, { esc, reply, change, overview }) {
   const total = jobEstimate(d);
   const tickets = '<ol class="tk">' + T.map((t) => {
     const meta = [modelOf(t), typeof t.estimate === 'number' ? '~' + Math.round(t.estimate) + ' min of agent work' : ''].filter(Boolean).join(' · ');
-    return '<li data-ticket="' + e(t.id) + '"><b>' + e(t.id) + '</b><span class="nm">' + e(t.title) + '</span>' + (meta ? '<em' + (typeof t.estimate === 'number' ? ' data-estimate="' + e(t.id) + '"' : '') + '>' + e(meta) + '</em>' : '') + '</li>';
+    const nf = filesOf(t).folders.length;
+    return '<li data-ticket="' + e(t.id) + '"><b>' + e(t.id) + '</b><span class="nm">' + e(t.title) + '</span>' + (meta ? '<em' + (typeof t.estimate === 'number' ? ' data-estimate="' + e(t.id) + '"' : '') + '>' + e(meta) + '</em>' : '') + (nf ? '<em class="fo" data-folders="' + nf + '">folders: ' + nf + '</em>' : '') + '</li>';
   }).join('') + '</ol><p class="tot" data-estimate-total>' + (total === null ? 'Whole job: no estimate yet. Ask the planner for one per ticket.' : 'Whole job: ~' + mins(total) + ' of agent work') + '</p>';
   const spec = part('s', 'tickets', 'Spec and tickets', '<p>' + e(pg.spec || s.title) + '</p>' + tickets);
 
@@ -66,11 +74,13 @@ function renderPlan(d, { esc, reply, change, overview }) {
   // Folded, after the answer: what the reviewer checks, for a reader who wants it. Never needed to approve.
   const ag = Array.isArray(s.agreed) ? s.agreed : [];
   const brk = Array.isArray(s.canBreak) && s.canBreak.length ? s.canBreak : [];
+  // The reach of a ticket: each whole folder as its own entry first, then the single files.
+  const filesLine = (t) => { const f = filesOf(t); const all = f.folders.map((x) => x.trim().replace(/\*+$/, '') + ' (whole folder)').concat(f.files); return all.length ? ' <span class="muted">Files: ' + e(all.join(' · ')) + '</span>' : ''; };
   const li = (attr, i, x) => '<li ' + attr + '="' + (i + 1) + '">' + e(x) + '</li>';
   const more = (ag.length ? '<h3>Agreed behaviour</h3><ul class="dl" id="agreed">' + ag.map((x, i) => li('data-agreed', i, x)).join('') + '</ul>' : '') +
     (brk.length ? '<h3>What else could break</h3><ul class="dl" id="breaks">' + brk.map((x, i) => li('data-break', i, splitBreak(x).join(' → '))).join('') + '</ul>' : '') +
     '<h3>Each ticket</h3>' + T.map((t) => '<p class="dt" data-depth-ticket="' + e(t.id) + '"><b>' + e(t.id) + '</b> ' + e(t.does || first(t.how)) +
-      ' <span class="muted">Risk: ' + e(first((t.watch || [])[0]) || 'none listed') + '</span></p>').join('');
+      ' <span class="muted">Risk: ' + e(first((t.watch || [])[0]) || 'none listed') + '</span>' + filesLine(t) + '</p>').join('');
   const fold = '<details id="more"><summary>More: ' + [ag.length ? 'agreed behaviour' : '', brk.length ? 'what else could break' : '', 'each ticket'].filter(Boolean).join(', ') + '</summary>' + more + '</details>';
 
   const plan = '<main id="pv"' + (overview ? ' role="tabpanel" aria-labelledby="tab-plan"' : '') + '><h1>Plan: ' + e(d.title) + '</h1>' + today + problem + fix + what + spec + end + fold + '</main>';
