@@ -184,6 +184,7 @@ function turn(input) {
     }
     if (state.phase === 'explain' && !state.approvals.explain) {
       if (!page('explain.html')) { out.push('The user said ok, but there is no explain page yet, so nothing was approved. Build .flow/explain.html and show it.'); return; }
+      if (state.reviewOpen && !fs.readFileSync(L.flowDir(dir) + '/explain.html', 'utf8').includes('Review: still failing after')) { out.push('Nothing was approved: the explain page must lead with "Review: still failing after ' + state.reviewRounds + ' rounds" and the open findings. Rebuild it (PAGE explain), then ask again.'); return; }
       // Decisions are kept, plans are not: a flow closes only with its decision record or an explicit "none" (flow-state.js decision).
       if (!state.decision) { out.push('Nothing was approved: this flow has no decision record yet. Run: ' + STATE_CLI + ' decision (from .flow/decision.json), or ' + STATE_CLI + ' decision --none "<reason>"; rebuild the explain page, then ask again.'); return; }
       state.approvals.explain = true; state.active = false; state.done = new Date().toISOString(); receipt(dir, 'the result (explain page)'); kept(state, 'explain');
@@ -229,7 +230,6 @@ function turn(input) {
     else if (asText && !approveNamed && !kitOk && !sealOk && !scopeOk && !depthOk && prompt && !state.paused && state.phase === 'questions' && state.asked && !state.answered) { state.answered = true; receipt(dir, 'the answers to the questions page'); out.push('The user answered the questions. Write each answer, and the confirmed read-back lines word for word, to .flow/DECISIONS.md, then run: ' + STATE_CLI + ' next'); }
     else if (asked && asText && !okUsed && !approveNamed && !sealOk && !scopeOk && !depthOk && prompt && !state.paused) {
       receipt(dir, 'an answer to "' + String(asked).slice(0, 40) + '"'); out.push('You had asked the user: "' + asked + '". This message is their answer.');
-      if (state.needKind === 'review') { state.reviewRounds = L.MAX_ROUNDS - 1; out.push('One more review round is allowed.'); }
       state.needYou = null; state.needBy = null; state.needKind = null; state.redNoted = false;
     }
     L.writeState(dir, state);

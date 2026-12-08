@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 'use strict';
 // Stop hook. From the build phase on, the agent cannot end its turn while tests, typecheck or lint are red.
-// Exit 2 blocks the stop; stderr goes back to the agent. After MAX_ROUNDS red rounds it lets go and asks the user.
+// Exit 2 blocks the stop; stderr goes back to the agent. From round 3 on a fresh agent must write the cause to .flow/DIAGNOSIS.md
+// first; after L.FIX_ROUNDS red rounds it lets go and asks the user, naming the failing check. A run that only timed out is no round.
 // In a home (flow-home.js) every project with an open flow is checked, each in its own folder with its own commands.
 const L = require('./flow-lib');
 const H = require('./flow-home');
@@ -27,7 +28,7 @@ function homeProof(root) {
   }
   return { code, err };
 }
-module.exports = { run };
+module.exports = { run, resetRounds };
 if (require.main === module) { const r = run(L.readStdin()); process.stderr.write(r.err); if (!r.code && r.note) process.stdout.write(JSON.stringify({ systemMessage: r.note })); process.exit(r.code); }
 
 /** One project's proof. Returns { code: 0 | 2, err } instead of exiting, so a home can check several. */
@@ -72,15 +73,32 @@ function proof(root, dir, name) {
     return stop('[flow-proof] No test command found. End your reply with: 🔴 Need you: set the test command in .flow/config.json\n');
   }
   L.writeVerify(dir, checks);
-  if (checks.green) { if (!checks.changedOnly) { state.verified = true; state.verifiedTree = tree; state.verifiedOutside = H.outsideHash(dir); } state.proofRounds = 0; L.writeState(dir, state); return ok; }
+  if (checks.green) { if (!checks.changedOnly) { state.verified = true; state.verifiedTree = tree; state.verifiedOutside = H.outsideHash(dir); } resetRounds(state); L.writeState(dir, state); return ok; }
   state.verified = false;
-  if ((state.proofRounds || 0) >= L.MAX_ROUNDS) {
-    state.proofRounds = 0; state.needBy = 'hook'; state.needYou = 'tests are still red after ' + L.MAX_ROUNDS + ' fix rounds. See .flow/VERIFY.md and decide.';
+  const report = checks.results.map((r) => r.key + ': ' + (r.ok ? 'pass' : r.timedOut ? 'TIMED OUT' : 'FAIL') + (r.ok ? '' : '\n' + L.tail(r.out, 25))).join('\n');
+  // A run that only timed out is not a red round; the second one in a row is, so a slow check cannot loop forever.
+  const slow = checks.results.every((r) => r.ok || r.timedOut);
+  if (slow && !state.proofTimeouts) { state.proofTimeouts = 1; L.writeState(dir, state); return stop('[flow-proof] Not done: a check timed out. Not counted as a red round: run it again or narrow the test (two timeouts in a row count as one round).\n' + report + '\n'); }
+  state.proofTimeouts = 0;
+  const failing = checks.results.filter((r) => !r.ok).map((r) => r.key + ' (`' + r.cmd + '`)').join(', ');
+  if ((state.proofRounds || 0) >= L.FIX_ROUNDS) {
+    resetRounds(state); state.needBy = 'hook'; state.needYou = 'tests are still red after ' + L.FIX_ROUNDS + ' fix rounds: ' + failing + ' fails. The cause found is in .flow/DIAGNOSIS.md, the output in .flow/VERIFY.md. Needed: your call on that cause.';
     L.writeState(dir, state);
-    return stop('[flow-proof] Still red after ' + L.MAX_ROUNDS + ' rounds. Stop now and end your reply with: 🔴 Need you: tests still red, see .flow/VERIFY.md\n'); // one more turn to tell the user; the next stop goes through because needYou is set
+    return stop('[flow-proof] Still red after ' + L.FIX_ROUNDS + ' rounds. Stop now and end your reply with: 🔴 Need you: ' + failing + ' still red, cause in .flow/DIAGNOSIS.md\n'); // one more turn to tell the user; the next stop goes through because needYou is set
+  }
+  // From round 3 on, the cause comes first: no round counts until a fresh agent wrote .flow/DIAGNOSIS.md after this demand began.
+  if ((state.proofRounds || 0) >= 2 && !diagnosed(dir, state)) {
+    state.diagnoseSince = state.diagnoseSince || new Date().toISOString(); L.writeState(dir, state);
+    return stop('[flow-proof] Not done: still red after ' + state.proofRounds + ' rounds (no round counted). Find the cause first: spawn a fresh agent to find the cause and write it to .flow/DIAGNOSIS.md, then fix. Change the approach, not the tests.\n' + report + '\n');
   }
   state.proofRounds = (state.proofRounds || 0) + 1; L.writeState(dir, state);
-  const report = checks.results.map((r) => r.key + ': ' + (r.ok ? 'pass' : r.timedOut ? 'TIMED OUT' : 'FAIL') + (r.ok ? '' : '\n' + L.tail(r.out, 25))).join('\n');
-  return stop('[flow-proof] Not done: checks are red (round ' + state.proofRounds + ' of ' + L.MAX_ROUNDS + '). Fix the code, not the tests.\n' + report + '\n');
+  return stop('[flow-proof] Not done: checks are red (round ' + state.proofRounds + ' of ' + L.FIX_ROUNDS + '). Fix the code, not the tests.' + (state.proofRounds > 2 ? ' The cause is in .flow/DIAGNOSIS.md; if it proved wrong, a fresh agent rewrites it.' : '') + '\n' + report + '\n');
+}
+/** The red-round count and the diagnosis demand start again (green checks, a new phase). */
+function resetRounds(state) { state.proofRounds = 0; delete state.proofTimeouts; delete state.diagnoseSince; }
+/** .flow/DIAGNOSIS.md written since the demand for it began (whole seconds: some file systems keep no finer time). */
+function diagnosed(dir, state) {
+  if (!state.diagnoseSince) return false;
+  try { return require('fs').statSync(L.flowDir(dir) + '/DIAGNOSIS.md').mtimeMs >= Math.floor(Date.parse(state.diagnoseSince) / 1000) * 1000; } catch (e) { return false; }
 }
 

@@ -41,7 +41,7 @@ function featureFlow(kit) {
   assert.match(ok(K.cli(kit, 'red'), 'red').out, /Red recorded for T1\. Its tests are now locked\./);
   blocked(K.write(kit, 'src/_tests/login.test.js', '// weaker\n'), /^\[flow-guard\] Blocked: .*locked/m, 'the locked test');
   ok(K.cli(kit, 'next'), 'tests → build');
-  blocked(K.stop(kit), /^\[flow-proof\] Not done: checks are red \(round 1 of 2\)\. Fix the code, not the tests\./, 'no stop while red');
+  blocked(K.stop(kit), /^\[flow-proof\] Not done: checks are red \(round 1 of 6\)\. Fix the code, not the tests\./, 'no stop while red');
   ok(K.write(kit, 'src/login.js', 'module.exports = 1;\n'), 'build');
   ok(K.stop(kit), 'green stop');
   for (const ph of ['build', 'verify', 'simplify']) ok(K.cli(kit, 'next'), ph);

@@ -47,11 +47,11 @@ test('no result line: REVIEW.md has no PASS or FAIL line → refuse to move to t
   const d = project(); at(d, 'review'); fs.writeFileSync(d + '/green', ''); cli(d, 'verify'); fs.writeFileSync(d + '/.flow/REVIEW.md', '# review\nlooks fine');
   const r = cli(d, 'next'); assert.notEqual(r.code, 0); assert.match(r.err, /RESULT: PASS/);
 });
-test('review FAIL sends the task back to build, twice at most', () => {
+test('review FAIL sends the task back to build, 3 times at most; the 4th FAIL goes on with the findings open', () => {
   const d = project(); at(d, 'review'); fs.writeFileSync(d + '/green', ''); cli(d, 'verify'); signedReview(d, 'RESULT: FAIL\n');
   assert.equal(cli(d, 'next').code, 0); assert.equal(state(d).phase, 'build'); assert.equal(state(d).reviewRounds, 1);
-  setState(d, { phase: 'review', reviewRounds: 2 }); signedReview(d, 'RESULT: FAIL\n'); cli(d, 'verify'); cli(d, 'next');
-  assert.equal(state(d).phase, 'review'); assert.match(state(d).needYou, /review/i);
+  setState(d, { phase: 'review', reviewRounds: 3 }); signedReview(d, 'RESULT: FAIL\n'); cli(d, 'verify'); cli(d, 'next');
+  assert.equal(state(d).phase, 'retro'); assert.equal(state(d).reviewOpen, true); assert.ok(!state(d).needYou);
 });
 test('review PASS moves on only with skip reasons for skipped findings', () => {
   const d = project(); at(d, 'review'); fs.writeFileSync(d + '/green', ''); cli(d, 'verify');

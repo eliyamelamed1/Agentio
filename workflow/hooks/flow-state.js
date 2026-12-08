@@ -259,7 +259,7 @@ if (verb === 'red') {
   const cmd = cfg.testFile ? cfg.testFile.replace('{files}', () => files.map((f) => '"' + f + '"').join(' ')) : cfg.test;
   if (!cmd) fail('no test command. Set "test" in .flow/config.json');
   const r = L.run(cmd, dir, cfg.timeoutSec); T.run(dir, 'red', cmd, r.ms, r.ok);
-  if (r.ok) fail('the tests pass. A new test must fail before the code is written. Output:\n' + L.tail(r.out, 15));
+  if (r.timedOut) fail('the test run timed out, not recorded: run it again or narrow the test.'); if (r.ok) fail('the tests pass. A new test must fail before the code is written. Output:\n' + L.tail(r.out, 15));
   task.redSeen = true; task.redAt = new Date().toISOString(); task.locked = true; S.sealTests(dir, task);
   done('Red recorded for ' + task.id + '. Its tests are now locked. Last lines:\n' + L.tail(r.out, 8));
 }
@@ -276,17 +276,16 @@ if (verb === 'next') {
   if (state.kitChanged) fail(K.loudLine(state.kitChanged) + ' The flow cannot move on. Tell the user this line as it is.');
   S.sync(dir, state); sealGate('The flow cannot move on.'); // no create: a tree seal that is gone is a broken seal, not a new one
   const fixed = state.card ? FAC().reconcile(dir) : []; // a card file that claims what the engine never set is put back first
-  const why = GATES[state.phase]();
+  let why = GATES[state.phase](); let open = false; // open: the last review round failed too; the flow goes on, no call to the user
   if (state.phase === 'review' && why === 'FAIL') {
-    if (state.reviewRounds >= L.MAX_ROUNDS) { state.needBy = 'hook'; state.needKind = 'review'; state.needYou = 'the review still fails after ' + L.MAX_ROUNDS + ' fix rounds. See .flow/REVIEW.md and decide.'; save(); fail(state.needYou + ' Stop and ask the user.'); }
-    T.reviewRound(dir, state.reviewRounds + 1, reviewRecords()); T.add(dir, { k: 'phase', from: 'review', to: isCode() ? 'build' : 'work' });
-    state.reviewRounds += 1; state.phase = isCode() ? 'build' : 'work'; state.verified = false; fs.renameSync(F + '/REVIEW.md', F + '/REVIEW-' + state.reviewRounds + '.md'); if (state.card) FAC().archiveLenses(dir, state.reviewRounds); IND.mark(dir);
-    S.sync(dir, state, true);
-    done(modeSaid + '\nReview failed. Back to ' + state.phase + ', round ' + state.reviewRounds + ' of ' + L.MAX_ROUNDS + '. Fix the findings under "## Fix" in .flow/REVIEW-' + state.reviewRounds + '.md' + (state.card ? ' and the lens records REVIEW-<lens>-' + state.reviewRounds + '.md' : '') + '. New tests go in new test files. Then verify, go forward, and spawn new reviewers.');
+    const n = state.reviewRounds += 1; open = n >= L.REVIEW_ROUNDS; T.reviewRound(dir, n, reviewRecords()); if (!open) T.add(dir, { k: 'phase', from: 'review', to: isCode() ? 'build' : 'work' });
+    fs.renameSync(F + '/REVIEW.md', F + '/REVIEW-' + n + '.md'); if (state.card) FAC().archiveLenses(dir, n); IND.mark(dir);
+    if (open) { why = null; state.reviewOpen = true; state.reviewFindings = '.flow/REVIEW-' + n + '.md'; modeSaid = (modeSaid ? modeSaid + '\n' : '') + 'Review still fails after ' + n + ' rounds. The flow goes on: the explain page leads with the open findings of ' + state.reviewFindings + ' (review.left).'; }
+    else { state.phase = isCode() ? 'build' : 'work'; state.verified = false; S.sync(dir, state, true); done(modeSaid + '\nReview failed. Back to ' + state.phase + ', round ' + n + ' of ' + L.REVIEW_ROUNDS + '. Fix the findings under "## Fix" in .flow/REVIEW-' + n + '.md' + (state.card ? ' and the lens records REVIEW-<lens>-' + n + '.md' : '') + '. New tests go in new test files. Then verify, go forward, and spawn new reviewers.'); }
   }
   if (why) fail((fixed.length ? fixed.join('\n') + '\n' : '') + 'Cannot leave "' + state.phase + '": ' + why);
-  if (state.phase === 'review') T.reviewRound(dir, state.reviewRounds + 1, reviewRecords());
-  const left = state.phase; state.phase = state.phases[state.phases.indexOf(state.phase) + 1]; state.needYou = null; state.proofRounds = 0;
+  if (state.phase === 'review' && !open) T.reviewRound(dir, state.reviewRounds + 1, reviewRecords());
+  const left = state.phase; state.phase = state.phases[state.phases.indexOf(state.phase) + 1]; state.needYou = null; require('./flow-proof').resetRounds(state);
   T.add(dir, { k: 'phase', from: left, to: state.phase });
   // The flow's stats record, beside its decision record (flow-stats.js); rewritten with the final times when the user closes the flow.
   if (state.phase === 'explain') { try { const sf = ST.write(dir, root, state); S.accept(dir, [sf]); } catch (e) { process.stderr.write('[flow-state] the stats record could not be written: ' + String(e.message || e).split('\n')[0] + '\n'); } }

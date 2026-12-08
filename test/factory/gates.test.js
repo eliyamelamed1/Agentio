@@ -130,7 +130,7 @@ test('A lens record has one reviewer, names its lens under the header, holds a f
 test('A security lens that says FAIL sends the flow back to build and keeps its record as REVIEW-security-1.md', () => {
   const d = atReview('medium'); sign(d, 'code', 'codebase-owner-1');
   sign(d, 'security', 'codebase-owner-2', { body: 'RESULT: FAIL\n## Fix\n- src/login.js:1 — no input check — validate it\n## Skipped\n' });
-  const r = cli(d, 'next'); assert.equal(r.code, 0, r.err); assert.match(r.out, /Review failed\. Back to build, round 1 of 2\. .*lens records REVIEW-<lens>-1\.md/);
+  const r = cli(d, 'next'); assert.equal(r.code, 0, r.err); assert.match(r.out, /Review failed\. Back to build, round 1 of 4\. .*lens records REVIEW-<lens>-1\.md/);
   assert.ok(fs.existsSync(d + '/.flow/REVIEW-security-1.md')); assert.ok(fs.existsSync(d + '/.flow/REVIEW-1.md')); assert.equal(fs.existsSync(d + '/.flow/REVIEW-security.md'), false);
 });
 

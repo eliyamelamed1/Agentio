@@ -14,7 +14,8 @@ const TYPES = { // every type starts by interviewing the user (questions), no ex
 const LABEL = { questions: 'Interview', reproduce: 'Reproduce', plan: 'Plan', tests: 'Tests first', build: 'Build', work: 'Work', verify: 'Verify', simplify: 'Simplify', review: 'Review', retro: 'Retro', explain: 'Explain' };
 // Phases where the hook runs tests + typecheck + lint before the agent may stop.
 const PROOF_PHASES = ['build', 'verify', 'simplify', 'review'];
-const MAX_ROUNDS = 2;
+// Red checks: fix rounds before the user is called (from round 3 on, a fresh agent finds the cause first). Review: rounds before the flow goes on.
+const FIX_ROUNDS = 6; const REVIEW_ROUNDS = 4;
 
 const norm = (p) => String(p || '').replace(/\\/g, '/');
 // Windows and macOS (APFS and HFS+ by default) ignore case in file names: path comparisons fold it there.
@@ -288,4 +289,4 @@ const PAGE_FILES = ['build-page.js', 'plan-page.js', 'modules-svg.js', 'page-tem
 function modulesRel(dir) { const p = ((readJson(dir + '/agentio.config.json', {}) || {}).paths || {}).modules; return lower(norm(typeof p === 'string' && p.trim() ? p.trim() : 'modules.json').replace(/^\.\//, '')); }
 function readStdin() { try { return JSON.parse(fs.readFileSync(0, 'utf8') || '{}'); } catch (e) { return {}; } }
 
-module.exports = { PAGE_FILES, modulesRel, CLOSE_RULE, closeProblem, setting, factoryConfig, cardsDir, factory, APPROVAL_WORDS, APPROVAL_NAMED, wordsRe, guard, damaged, damagedLine, real, stateHome, mirrorPath, planHash, isType, walkFiles, TYPES, LABEL, PROOF_PHASES, MAX_ROUNDS, norm, lower, clean, projectDir, flowDir, statePath, readJson, readState, writeState, isOn, rel, globToRe, matchAny, isTestFile, taskOf, currentTask, readConfig, detectConfig, run, tail, runChecks, treeHash, writeVerify, stepList, waiting, stopWaiting, readStdin, nocase, keyLower, home: () => norm(os.homedir()) };
+module.exports = { PAGE_FILES, modulesRel, CLOSE_RULE, closeProblem, setting, factoryConfig, cardsDir, factory, APPROVAL_WORDS, APPROVAL_NAMED, wordsRe, guard, damaged, damagedLine, real, stateHome, mirrorPath, planHash, isType, walkFiles, TYPES, LABEL, PROOF_PHASES, FIX_ROUNDS, REVIEW_ROUNDS, norm, lower, clean, projectDir, flowDir, statePath, readJson, readState, writeState, isOn, rel, globToRe, matchAny, isTestFile, taskOf, currentTask, readConfig, detectConfig, run, tail, runChecks, treeHash, writeVerify, stepList, waiting, stopWaiting, readStdin, nocase, keyLower, home: () => norm(os.homedir()) };

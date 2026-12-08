@@ -58,7 +58,7 @@ function at(dir, phase, patch) {
   // A flow at explain has passed retro, which records the flow's decision (or an explicit none): set it the way that step does.
   if (phase === 'explain' && !(patch && 'decision' in patch)) patch = Object.assign({ decision: { none: 'set by the test helper' } }, patch || {});
   const approved = phase !== 'questions' && phase !== 'plan';
-  setState(dir, Object.assign({ phase, tasks: TASKS.map((t) => Object.assign({ redSeen: false }, t)), current: 'T1', approvals: { plan: approved, explain: false }, approvedPlan: approved ? require('../flow-lib').planHash(dir) : null }, patch || {}));
+  setState(dir, Object.assign({ phase, tasks: TASKS.map((t) => Object.assign({ redSeen: false, locked: false }, t)), current: 'T1', approvals: { plan: approved, explain: false }, approvedPlan: approved ? require('../flow-lib').planHash(dir) : null }, patch || {}));
   if (approved) require('../flow-seal').sealPlan(dir, state(dir)); // the turn hook records this when the user approves
 }
 // ---- home repo: Claude Code opens at <home>; projects live in <home>/projects/<name>/ ----
