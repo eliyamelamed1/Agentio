@@ -17,7 +17,7 @@ const T = require('./flow-timeline'); const ST = require('./flow-stats'); const 
 // any refusal of it), 2 alarms (SEAL BROKEN, KIT CHANGED, a damaged state), 3 the flow's phase text. 1 and 2 are never dropped.
 const ANSWER = 1; const ALARM = 2; const PHASE = 3;
 // Every reply, flow or not (open, paused, off), is written for a reader with ADHD; never dropped by the budget.
-const ADHD = '[style] Every reply follows .claude/skills/flow/vendor/ayghri/i-have-adhd/SKILL.md: next action first, numbered steps, state restated, no preamble, no closers.';
+const ADHD = '[style] Reply per .claude/skills/flow/vendor/ayghri/i-have-adhd/SKILL.md: next action first.';
 class Said { constructor(parts) { this.parts = parts; } }
 /** The texts this hook adds to one prompt: [{ text, priority }] (input: the hook JSON). The launcher (guards/launch.js) calls it. */
 function parts(input) { try { return turn(input || {}); } catch (e) { if (e instanceof Said) return e.parts; throw e; } }

@@ -1,7 +1,8 @@
 'use strict';
 // Home repo: Claude Code opens at the home (Agentio itself, its agentio.config.json has "home": true) and the projects live in
 // <home>/projects/<name>/. Each project, and the home itself, keeps its own flow state, keyed by its own path like any repo.
-// This file only answers "which project is this?"; the hooks then apply that project's rules exactly as in a plain repo.
+// This file answers "which project is this?" (and, for the guard, which kit source the home's own task may change); the hooks then
+// apply that project's rules exactly as in a plain repo.
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
@@ -69,4 +70,16 @@ function activeProject(home, cwd) {
   return open.length ? null : home;
 }
 
-module.exports = { isOpen, isHome, validName, names, reserved, reservedNote, inReserved, projectOf, projects, nameOf, byName, openProjects, readPointer, writePointer, activeProject, same };
+// The home's own flow builds the kit itself: a kit source named in the current task of its approved plan may change in tests and
+// build (the guard's pass 2 then holds it to that task, its red test first). The live copy (.claude/), install.js and
+// agentio.config.json stay locked: sources reach the running hooks only through install.js, which cannot run while a flow is open.
+/** True when the write `it` is such a task file. homeFlowState: the home's own open flow state, null when it has none. */
+function homePlanFile(realHome, homeFlowState, it) {
+  const st = homeFlowState;
+  if (!st || it.folder || it.glob || !['tests', 'build'].includes(st.phase) || !(st.approvals && st.approvals.plan)) return false;
+  const rs = L.rel(realHome, it.abs); const cur = L.currentTask(st);
+  // KIT_SOURCE lives in flow-guard.js (read lazily: the guard requires this file first).
+  return rs !== null && require('./flow-guard').KIT_SOURCE.test(rs) && !!cur && L.matchAny([].concat(cur.files || [], cur.tests || []), rs);
+}
+
+module.exports = { isOpen, isHome, validName, names, reserved, reservedNote, inReserved, projectOf, projects, nameOf, byName, openProjects, readPointer, writePointer, activeProject, same, homePlanFile };

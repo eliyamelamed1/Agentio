@@ -91,13 +91,13 @@ test('Plans are throwaway: .flow/ is never committed (the kit ignores it, and ev
   assert.doesNotMatch(st, /\.flow/, st);
 });
 
-test('In a home, a project without its own paths.<name> uses the home\'s (the same fallback rule as the factory settings)', () => {
+test('In a home, a project without its own paths.<name> uses the home\'s; it never takes the home\'s factory settings', () => {
   const home = H.tmp('dechome-'); fs.writeFileSync(home + '/agentio.config.json', JSON.stringify({ home: true, paths: { decisions: 'adr' }, factory: { enabled: true } }));
   const app = home + '/projects/app'; fs.mkdirSync(app, { recursive: true });
   assert.equal(D.relDir(app), 'adr', 'the home\'s paths.decisions'); assert.equal(H.L.setting(app, 'paths.decisions'), 'adr');
-  assert.deepEqual(H.L.factoryConfig(app), { enabled: true });
+  assert.deepEqual(H.L.factoryConfig(app), {}, 'the home\'s factory does not reach a project');
   fs.writeFileSync(app + '/agentio.config.json', JSON.stringify({ paths: { decisions: 'docs/adr' } }));
-  assert.equal(D.relDir(app), 'docs/adr', 'its own wins'); assert.deepEqual(H.L.factoryConfig(app), { enabled: true }, 'each setting falls back on its own');
+  assert.equal(D.relDir(app), 'docs/adr', 'its own wins'); assert.deepEqual(H.L.factoryConfig(app), {}, 'nor with paths of its own');
   fs.writeFileSync(app + '/agentio.config.json', JSON.stringify({ paths: { decisions: '../outside' } })); assert.equal(D.relDir(app), 'docs/decisions', 'never outside the project');
   const lone = H.tmp('declone-'); assert.equal(D.relDir(lone), 'docs/decisions');
 });

@@ -18,6 +18,9 @@ class Blocked { constructor(text) { this.text = text; } }
 const block = (why) => { throw new Blocked('[flow-guard] Blocked: ' + why + '\nIf this block is wrong, tell the user. They can type /flow add <file> or /flow off.\n'); };
 /** Who wrote what, for "who wrote it does not review it" (guards/independence.js). */
 const record = (written, input) => { if (written && written.length) L.guard('independence').record(written, input); };
+// The evals' scripts and baseline are locked like them: the retro gate and the scores must not be edited to pass; the cases stay editable.
+// The kit's sources in a home: install.js copies them over the live hooks, so they are as live as the hooks (the independence guard and the model table too; the role .md files stay editable). guides/lib.js is loaded by install.js; the facts scan and its allowlist decide what may ship, so they are locked too; the guides' own .md text stays editable.
+const KIT_SOURCE = /^(workflow\/.+|vendor\/.+|factory\/(.+\.js|templates\/.+)|evals\/([^/]+\.js|baseline\.json)|install\.js|scripts\/install\/.+\.js|run-tests\.js|scripts\/guide(-html)?\.js|guides\/lib\.js|scripts\/facts-(scan\.js|allow\.json)|guards\/.+\.js|team\/(lib\.js|models\.json|roles\.json))$/;
 /** One PreToolUse call: { block: text } or { written } (the writes the independence guard records). Run alone, the file records them at
  *  once; the launcher (guards/launch.js) passes record: false and records them only after every rule let the call through.
  *  Fail closed: a guard that crashes blocks (Claude Code lets a call through on any exit but 2). */
@@ -27,7 +30,7 @@ function run(input, opts) {
     try { block('the guard could not read this command (' + String((e && e.message) || e).slice(0, 120) + '), so it does not run while a flow is open.'); } catch (b) { return { block: b.text }; }
   }
 }
-module.exports = { run, record };
+module.exports = { run, record, KIT_SOURCE };
 if (require.main === module) { const r = run(L.readStdin()); if (r.block) { process.stderr.write(r.block); process.exit(2); } }
 
 function main(input) {
@@ -39,9 +42,7 @@ const home = L.real(L.home());
 const startDir = L.real(L.clean(path.resolve(root, L.norm(input.cwd || root))));
 // The kit inside a project (.claude/ and agentio.config.json). The agent never edits it while that project's flow is open.
 const KIT_IN_PROJECT = /^(\.claude\/hooks\/(flow-[^/]*\.js|agentio-(user-hooks|packs(-run|-lib)?)\.js|independence\.js)|\.claude\/guards\/.+\.js|\.claude\/factory\/.+|\.claude\/team\/(lib\.js|models\.json|roles\.json)|\.claude\/settings(\.local)?\.json|\.claude\/skills\/flow\/(build-page\.js|plan-page\.js|modules-svg\.js|page-template\.html|plan-template\.html|overview-template\.html)|agentio\.config\.json|\.claude\/agentio-cloud-setup\.sh)$/;
-// The evals' scripts and baseline are locked like them: the retro gate and the scores must not be edited to pass; the cases stay editable.
-// The kit's sources in a home: install.js copies them over the live hooks, so they are as live as the hooks (the independence guard and the model table too; the role .md files stay editable). guides/lib.js is loaded by install.js; the facts scan and its allowlist decide what may ship, so they are locked too; the guides' own .md text stays editable.
-const KIT_SOURCE = /^(workflow\/.+|vendor\/.+|factory\/(.+\.js|templates\/.+)|evals\/([^/]+\.js|baseline\.json)|install\.js|scripts\/install\/.+\.js|run-tests\.js|scripts\/guide(-html)?\.js|guides\/lib\.js|scripts\/facts-(scan\.js|allow\.json)|guards\/.+\.js|team\/(lib\.js|models\.json|roles\.json))$/;
+// KIT_SOURCE (the kit's sources in a home) is at the top of this file: flow-home.js reads it too.
 // The skill's own text (SKILL.md, LESSONS.md ...) stays editable in every phase: the retro improves it. Its source too.
 const SKILL_TEXT = /^(\.claude|workflow)\/skills\/flow\/[^/]+\.md$/i;
 // The real state is outside the repo; the message names it, and the one command only the user can type (flow-turn handles it).
@@ -131,19 +132,12 @@ const anchors = [home + '/.claude/hooks/flow-guard.js', home + '/.claude/flow-st
 // A glob that can match a kit folder (.claude/hoo?s/x) writes into it; a project's or the home's own root is no kit folder.
 const kitFolders = [...new Set(anchors.map((a) => L.norm(path.dirname(a))))].filter((k) => !kitRoots.some((r) => H.same(r, k)) && k !== home);
 const KIT_GIT = (sub) => 'git ' + sub + ' runs on the home repo, and this would change the kit while a flow is open (' + openNames + ') — finish or `/flow off` first. git push, fetch, status, add and commit are fine.';
-// The home's own flow builds the kit itself: a kit source named in the current task of its approved plan may change in tests and
-// build (pass 2 then holds it to that task, its red test first). The live copy (.claude/), install.js and agentio.config.json stay
-// locked: sources reach the running hooks only through install.js, which cannot run while a flow is open.
+// The home's own flow may change a kit source named in its current task (H.homePlanFile, in flow-home.js).
 const homeFlow = realHome ? flows.find((f) => !f.corrupt && H.same(L.real(f.dir), realHome)) : null;
-function homePlanFile(it) {
-  if (!homeFlow || it.folder || it.glob || !['tests', 'build'].includes(homeFlow.state.phase) || !(homeFlow.state.approvals && homeFlow.state.approvals.plan)) return false;
-  const rs = L.rel(realHome, it.abs); const cur = L.currentTask(homeFlow.state);
-  return rs !== null && KIT_SOURCE.test(rs) && !!cur && L.matchAny([].concat(cur.files || [], cur.tests || []), rs);
-}
 for (const it of items) {
   // git in the home moves the home's tracked files, the kit among them. In a project the tamper check (flow-kit.js) is the net.
   if (it.kind === 'git' && realHome && H.same(it.abs, realHome) && anchors.some((a) => fs.existsSync(a))) block(KIT_GIT(it.sub));
-  if (it.kind === 'path' && !homePlanFile(it) && (isKitFile(it.abs) || (it.folder && anchors.some((a) => W.reaches(it, a))) || (it.glob && kitFolders.some((k) => W.reaches(it, k)))))
+  if (it.kind === 'path' && !H.homePlanFile(realHome, homeFlow && homeFlow.state, it) && (isKitFile(it.abs) || (it.folder && anchors.some((a) => W.reaches(it, a))) || (it.glob && kitFolders.some((k) => W.reaches(it, k)))))
     block(it.gitSub && realHome && L.rel(realHome, it.abs) !== null ? KIT_GIT(it.gitSub) : 'the flow hooks, their state, Claude settings and the kit cannot be changed while a flow is open (' + openNames + ').' + shortWhy(it));
 }
 
