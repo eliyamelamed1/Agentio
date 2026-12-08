@@ -24,11 +24,13 @@ test('home flow in build: the current task\'s kit sources may change; other sour
   assert.equal(hbash(h, h, 'node install.js --home').code, 2, 'the installer stays locked');
   assert.equal(hbash(h, h, 'rm -rf factory').code, 2, 'a folder write is never a task file');
 });
-test('home flow outside tests and build, or with no approved plan: the kit sources stay locked', () => {
+test('home flow in review, or with no approved plan: the kit sources stay locked (verify keeps the plan\'s files open)', () => {
   const w = kitHome(); const h = w.home;
   at(h, 'build', { tasks: [T1], current: 'T1' });
   setState(h, { phase: 'verify' });
-  assert.equal(hedit(h, h, h + '/factory/trackers/github.js', 'Write').code, 2, 'verify: locked');
+  assert.equal(hedit(h, h, h + '/factory/trackers/github.js', 'Write').code, 0, 'verify: a plan file may change');
+  setState(h, { phase: 'review' });
+  assert.equal(hedit(h, h, h + '/factory/trackers/github.js', 'Write').code, 2, 'review: locked');
   setState(h, { phase: 'build', approvals: { plan: false, explain: false } });
   assert.equal(hedit(h, h, h + '/factory/trackers/github.js', 'Write').code, 2, 'no approved plan: locked');
 });
