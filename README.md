@@ -1,7 +1,7 @@
 # Agentio
 
 A kit for working with coding agents on tasks that need planning. Claude Code only; the hooks are guard rails, not a sandbox.
-You stop three times; the agent does the rest, and hooks make sure no step is skipped.
+The flow calls you 3 times (questions, plan, result); the agent does the rest, and hooks make sure no step is skipped.
 
 [![ci](https://github.com/eliyamelamed1/piano-falling-tiles/actions/workflows/ci.yml/badge.svg)](https://github.com/eliyamelamed1/piano-falling-tiles/actions/workflows/ci.yml)
 
@@ -55,15 +55,17 @@ Why the kit is built the way it is: the decision records in [docs/decisions/](do
 ## /flow in one minute
 
 - **Starts by itself** when you describe a task that needs planning. `/flow <task>` forces it.
-- **Questions page**: a few questions with clickable options. Copy your answers back.
+- **Questions page**: a few questions with clickable options. Each option says what it gives and what it costs; the agent marks its pick with a reason. Nothing is pre-selected; "your picks" is a valid answer. Copy your answers back.
 - **Plan page**: In short (problem, fix, first result), the spec open, what else the change can break, the tickets as a list, then a "stop here" line: you can approve from there. Depth is folded below. You reply `/flow ok`.
+- **Change of mind**: ask mid-flow and the agent updates the plan in the same flow (`STATE replan`, a fresh critic, one `/flow ok`). Finished tasks keep their record.
 - **Tests first**: the agent cannot edit code until the task's test ran red. Approved tests are locked.
-- **Proof**: the agent cannot end its turn while tests, typecheck or lint are red.
-- **Review**: fresh agents (code + security; claims and numbers for research) sort findings into fix and skip-with-reason. A review or plan critique signed by the agent that wrote the work is refused ([team/INDEPENDENCE.md](team/INDEPENDENCE.md)). You see only what got fixed.
+- **Proof**: the agent cannot end its turn while tests, typecheck or lint are red. It gets 6 fix rounds (from round 3 it writes the cause to `.flow/DIAGNOSIS.md` first; a timed-out run is no round). Only red after that calls you.
+- **Review**: fresh agents (code + security; claims and numbers for research) sort findings into fix and skip-with-reason. A review or plan critique signed by the agent that wrote the work is refused ([team/INDEPENDENCE.md](team/INDEPENDENCE.md)). You see only what got fixed. A failed review gets up to 4 rounds; then the flow goes on and the explain page leads with the open findings.
 - **Retro**: the agent writes its own lessons and turns a repeated one into a rule; a fresh agent reads the flow's timeline and writes how the next flow can be faster (`.flow/PACE.md`). Each flow leaves a stats record in `docs/flow-stats/` (`flow-state.js stats`): tamper-evident against edits that leave the out-of-repo ledger alone; an agent with shell access between flows can rewrite both.
 - **Explain page**: summary with real numbers, the changes in the order the code runs, the review, a lesson card with a quiz, and one check for you to do by hand.
 
-Task types: `feature`, `bug`, `refactor`, `research`. Every reply starts with the step list and ends with a `🔴 Need you` line only when it needs you.
+Task types: `feature`, `bug`, `refactor`, `research`. Every reply starts with the step list and ends with a `🔴 Need you` line only when it needs you. The Stop hook sends a reply back (twice at most, flow open or not) when it has over 12 lines of prose, a filler opener or closer, or steps without numbers.
+A blocked tool call names the way out (the Edit or Write tool, a `STATE` command). A block that looks wrong goes to `.flow/LATER.md`; no block sends the agent to you.
 
 ## Install
 
@@ -115,7 +117,7 @@ git clone <project-url> projects/<name>       # once per project
 
 `projects/` is not synced by Agentio: push each project to its own remote. Each project gets its own flow, its own `.flow/` and its own `agentio.config.json`. The agent picks the project from the folder it works in, or by `flow-state.js use <name>`. `home` is reserved for the home itself, so a folder `projects/home` is not a project. When more than one thing waits for you (a plan to approve, a question), a bare `ok` approves nothing: reply `ok <name>`.
 
-To set up another folder as a home: `node install.js --home <dir>` (it also adds `projects/*` and `!projects/.gitkeep` to that folder's `.gitignore`). After changing `workflow/`, run `node install.js --home` again, when no flow is open. `node install.js --home --check` fails when `.claude/` no longer matches `workflow/`, when a hook is missing or weaker in the settings (narrower matcher, shorter timeout, `disableAllHooks`), or when `"home": true` is gone.
+To set up another folder as a home: `node install.js --home <dir>` (it also adds `projects/*` and `!projects/.gitkeep` to that folder's `.gitignore`). After changing `workflow/`, run `node install.js --home` again, when no flow is open; after the home's own flow, the agent runs it once the flow closes. `node install.js --home --check` fails when `.claude/` no longer matches `workflow/` (files the open flow's plan names are listed as waiting, not failed), when a hook is missing or weaker in the settings (narrower matcher, shorter timeout, `disableAllHooks`), or when `"home": true` is gone.
 
 Each project's own skills, agents and settings hooks do not load from a session opened at the home, so `--home` installs them as a *project pack*: prefixed copies (`<name>-<skill>`) in the home's `.claude/` and the hooks in `.claude/settings.local.json`, never committed. Run it again after a project changes them; `--home --check` reports the drift per project. Details: [workflow/INSTALL.md](workflow/INSTALL.md#project-packs), decision 0017.
 
@@ -132,7 +134,7 @@ So in the build phase everyday git (`pull`, `checkout main`, `revert`, `stash`, 
 - Claude settings: `.claude/settings.json`, `.claude/settings.local.json`, `~/.claude/settings.json`.
 - Flow state: `~/.claude/flow-state/`; in each project `.flow/state.json`, `VERIFY.md`, `config.json`, the pages, and `plan.json`/`tasks.json` once approved.
 - `agentio.config.json` and `.claude/agentio-cloud-setup.sh`.
-- In a home: the sources `workflow/`, `vendor/`, `install.js`, `scripts/install/`, `run-tests.js`, `guards/*.js` (the README stays editable), `factory/*.js` and `factory/templates/`, `evals/*.js` and `evals/baseline.json` (the cases stay editable), `team/lib.js`, `team/models.json`; running the installer (only `--home --check`, `--doctor`, `--print`, `--help` and `--chat <dir>` pass); and git in the home that moves tracked files (pull, merge, checkout of a branch, reset, restore, stash, clean).
+- In a home: the sources `workflow/`, `vendor/`, `install.js`, `scripts/install/`, `run-tests.js`, `guards/*.js` (the README stays editable), `factory/*.js` and `factory/templates/`, `evals/*.js` and `evals/baseline.json` (the cases stay editable), `team/lib.js`, `team/models.json` (the home's own flow may edit the kit sources its plan names: the current task's in tests and build, any task's in verify and simplify); running the installer (only `--home --check`, `--doctor`, `--print`, `--help` and `--chat <dir>` pass); and git in the home that moves tracked files (pull, merge, checkout of a branch, reset, restore, stash, clean).
 - Not protected: the skill's `.md` text (the retro edits it), the role files (`team/roles/`, `.claude/agents/`), and a project's cards (`backlog/`, the factory's working records: the tier and acceptance that count are kept out of the repo). Build output, `node_modules`, `.env` and what `.gitignore` ignores are free.
 
 A fingerprint of the hooks and settings is taken when a flow opens. If it changes during the flow, every prompt shows `KIT CHANGED DURING A FLOW` and nothing can be approved or proven until you type `kit ok`.
@@ -140,7 +142,7 @@ A fingerprint of the hooks and settings is taken when a flow opens. If it change
 ### Working on the kit itself
 
 Clone Agentio into `projects/agentio` and work there, like any project.
-The home's own copy (`workflow/`, `.claude/`, `install.js`) is locked while any flow is open.
+The home's own copy (`workflow/`, `.claude/`, `install.js`) is locked while any flow is open, except the kit sources the home's own flow plan names.
 When done, pull the change into the home and run `node install.js --home` with no flow open.
 
 ## Honest limits

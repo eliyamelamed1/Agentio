@@ -2,7 +2,7 @@
 
 Question it answers: which phases does one task pass, in what order?
 
-One engine, the `/flow` command. You stop three times (questions, plan, explain); hooks make sure no phase is skipped.
+One engine, the `/flow` command. The flow calls you 3 times (questions, plan, explain); hooks make sure no phase is skipped. Red checks and failed reviews the agent fixes itself (6 and 4 rounds); a change you ask for mid-flow updates the plan in place (`replan`).
 
 | Task type | Phases |
 |---|---|
@@ -11,7 +11,7 @@ One engine, the `/flow` command. You stop three times (questions, plan, explain)
 | `refactor` | questions → plan → tests → build → verify → review → retro → explain |
 | `research` | questions → plan → work → review → retro → explain (no red test, no build) |
 
-Every type starts by interviewing the user (questions, shown as `1 Interview`): at least one question, no default answers.
+Every type starts by interviewing the user (questions, shown as `1 Interview`): at least one question; each option says what it gives and costs, the agent marks its pick, nothing is pre-selected.
 
 **Status line.** `hooks/flow-statusline.js` keeps the phase list on screen (`1 Interview ✅ · [2 Plan] · 3 Tests first ...`). Turn it on in `~/.claude/settings.json`: `"statusLine": { "type": "command", "command": "node \"<repo>/.claude/hooks/flow-statusline.js\"" }`; `--then "<command>"` passes the same input to a status line you already have.
 
