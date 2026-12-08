@@ -40,7 +40,7 @@ site, rulebook or lessons: the **intake rubric** and its understanding score (`r
 check (`templates/card.md`, `cards.js`); the **risk tiers** and the review depth each needs (`risk-tiers.md`,
 `templates/risk-tiers.json`); the **gates**, mapped onto the flow's existing stops instead of new pages (`lib.js`); the
 **ticket mover**, as an optional tracker adapter with an injectable fetch (`trackers/`); **decision records** kept per flow;
-and the **round page's** agree / disagree / expand, as the questions page's default, other options and a note. New here: the
+and the **round page's** agree / disagree / expand, as the questions page's marked pick, other options and a note. New here: the
 weekly check and its memory.
 
 ## Contents
