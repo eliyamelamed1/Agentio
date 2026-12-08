@@ -16,6 +16,7 @@ You run the whole task alone. The user stops three times only: answers questions
 3. Only if the user must act: end with `🔴 Need you: <under 12 words>`. Then stop.
 
 Short, answer first, plain words. Follow `vendor/ayghri/i-have-adhd/SKILL.md` for every message to the user. Never ask "should I continue?". If nothing waits for the user, keep going.
+The Stop hook checks every reply, flow or not: over 12 prose lines, a filler opener or closer, unnumbered steps or a line over 220 characters sends it back to you (twice at most; code and tables do not count, "in full" skips it).
 
 ## Start
 

@@ -4,6 +4,7 @@
 // Exit 2 blocks the stop; stderr goes back to the agent. From round 3 on a fresh agent must write the cause to .flow/DIAGNOSIS.md
 // first; after L.FIX_ROUNDS red rounds it lets go and asks the user, naming the failing check. A run that only timed out is no round.
 // In a home (flow-home.js) every project with an open flow is checked, each in its own folder with its own commands.
+// Then, flow or not, the reply itself is checked against the ADHD rules (flow-style.js).
 const L = require('./flow-lib');
 const H = require('./flow-home');
 const K = require('./flow-kit');
@@ -15,7 +16,10 @@ const T = require('./flow-timeline');
 function run(input) {
   if (process.env.FLOW_HOOK) return { code: 0, err: '' }; // we are inside a check this hook started
   const root = L.projectDir(input || {}); const home = H.isHome(root);
-  const r = home ? homeProof(root) : proof(root, root, require('path').basename(root));
+  let r = home ? homeProof(root) : proof(root, root, require('path').basename(root));
+  // The reply's ADHD check (flow-style.js), flow open or not: only once the checks let the stop through, so a red message always
+  // wins and a send-back never counts as a red round.
+  if (!r.code) r = require('./flow-style').onStop(input || {});
   const bad = (home ? H.projects(root) : [root]).filter((d) => { const s = L.readState(d); return s && s.corrupt; });
   return Object.assign(r, { note: bad.map((d) => L.damagedLine(d, home ? H.nameOf(root, d) : require('path').basename(d), home)).join('\n') });
 }
