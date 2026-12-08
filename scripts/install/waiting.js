@@ -1,0 +1,74 @@
+'use strict';
+// install.js --home --check while the home's own flow is open with an approved plan: a difference in a file the plan's tasks name, whose
+// live copy in .claude/ has no uncommitted change against git HEAD, waits for the flow to close (the closing message then says to run
+// node install.js --home). Any doubt (no state, unreadable, another folder's flow, plan not approved or changed, git fails) gives null,
+// and every difference fails as before.
+const fs = require('fs'); const os = require('os'); const path = require('path'); const cp = require('child_process');
+const { ROOT, KIT, fwd } = require('./util');
+const L = require(path.join(KIT, 'hooks', 'flow-lib.js'));
+
+/** The folder the flow state lives under: the user's real home (os.userInfo: tests run the installer with a temp HOME). A test points
+ *  it elsewhere with AGENTIO_FLOW_STATE_HOME, honoured only with AGENTIO_TEST=1. */
+function stateHome() {
+  if (process.env.AGENTIO_TEST === '1' && process.env.AGENTIO_FLOW_STATE_HOME) return process.env.AGENTIO_FLOW_STATE_HOME;
+  try { return os.userInfo().homedir || null; } catch (e) { return null; }
+}
+const realOf = (p) => { try { return L.keyLower(L.norm(fs.realpathSync(p))); } catch (e) { return null; } };
+
+/** The file globs of the tasks of dir's own open flow whose approved plan is the one in .flow/ now, else null. */
+function planGlobs(dir) {
+  const home = stateHome(); if (!home) return null;
+  const s = L.readState(dir, home);
+  if (!L.isOn(s) || !s.approvals || s.approvals.plan !== true || typeof s.approvedPlan !== 'string' || s.approvedPlan !== L.planHash(dir)) return null;
+  const key = (p) => L.keyLower(L.norm(path.resolve(p)));
+  if (typeof s.project !== 'string' || key(s.project) !== key(dir) || !Array.isArray(s.tasks)) return null;
+  const globs = s.tasks.flatMap((t) => (t && Array.isArray(t.files) ? t.files.filter((g) => typeof g === 'string' && g.trim()) : []));
+  return globs.length ? globs : null;
+}
+
+/** (live) => true when <dir>/<live> ('.claude/...') has no uncommitted change against HEAD: tracked as-is (no assume-unchanged or
+ *  skip-worktree flag) and not in git status, or absent from both HEAD and the tree. Null when git cannot tell, or dir is not the repo's root. */
+function liveUnchanged(dir) {
+  const env = Object.assign({}, process.env, { GIT_OPTIONAL_LOCKS: '0' }); // read only: git status may not refresh the index
+  for (const k of ['GIT_DIR', 'GIT_WORK_TREE', 'GIT_INDEX_FILE', 'GIT_OBJECT_DIRECTORY', 'GIT_CEILING_DIRECTORIES']) delete env[k];
+  const git = (args) => cp.spawnSync('git', args, { cwd: dir, encoding: 'utf8', env, maxBuffer: 64 * 1024 * 1024 });
+  const top = git(['rev-parse', '--show-toplevel']);
+  if (top.status !== 0 || !realOf(dir) || realOf(top.stdout.trim()) !== realOf(dir)) return null;
+  const st = git(['status', '--porcelain=v1', '-z', '--no-renames', '--untracked-files=no', '--', '.claude']);
+  const ls = git(['ls-files', '-z', '-v', '--', '.claude']);
+  const head = git(['ls-tree', '-r', '-z', '--name-only', 'HEAD', '--', '.claude']);
+  if (st.status !== 0 || ls.status !== 0 || head.status !== 0) return null;
+  const list = (out) => out.split('\0').filter(Boolean);
+  const changed = new Set(list(st.stdout).map((e) => e.slice(3)));
+  const tag = new Map(list(ls.stdout).map((e) => [e.slice(2), e[0]]));
+  const inHead = new Set(list(head.stdout));
+  return (live) => {
+    if (changed.has(live)) return false;
+    if (!fs.existsSync(path.join(dir, live))) return !inHead.has(live) && !tag.has(live);
+    return inHead.has(live) && tag.get(live) === 'H';
+  };
+}
+
+/** Null when nothing may wait in dir; else { wait(srcs, live), unchanged(live) }: wait is true when one of the source files (absolute
+ *  paths in the kit) matches a task's files and the live copy is unchanged. The sources must be dir's own: the kit checks itself. */
+function waiter(dir) {
+  if (realOf(ROOT) !== realOf(dir)) return null;
+  const globs = planGlobs(dir); if (!globs) return null;
+  const unchanged = liveUnchanged(dir); if (!unchanged) return null;
+  const named = (src) => { const r = fwd(path.relative(ROOT, src)); return !!r && !/^\.\.(\/|$)/.test(r) && !path.isAbsolute(r) && L.matchAny(globs, r); };
+  return { unchanged, wait: (srcs, live) => [].concat(srcs).some(named) && unchanged(live) };
+}
+
+/** The source files a managed output (a guide, a role, a vendored skill: set and rel as copy.js managedOutputs names them) comes from. */
+function managedSources(set, rel) {
+  if (set === 'guides') return [path.join(require(path.join(ROOT, 'guides', 'lib.js')).GUIDES_DIR, rel)];
+  if (set === 'agents') return [path.join(ROOT, 'team', 'roles', rel)];
+  const [n, ...rest] = rel.split('/');
+  const s = require(path.join(ROOT, 'scripts', 'vendor.js')).loadSources(ROOT).skills.find((x) => x.name === n);
+  if (!s) return [];
+  // A LICENSE, NOTICE or SOURCE.md the skill lacks comes from its owner's folder (scripts/vendor.js optInOutputs).
+  return [path.join(ROOT, 'vendor', s.owner, n, ...rest)].concat(rest.length === 1 ? [path.join(ROOT, 'vendor', s.owner, rest[0])] : []);
+}
+
+const line = (live) => 'waiting  ' + live + ' (refreshed when the flow closes)';
+module.exports = { waiter, managedSources, line, stateHome };

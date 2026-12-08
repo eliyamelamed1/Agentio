@@ -54,13 +54,14 @@ function projectDir(input) {
 function flowDir(dir) { return dir + '/.flow'; }
 // The real state lives outside the repo, in ~/.claude/flow-state/, so nothing written inside the repo can change an approval.
 // .flow/state.json is a copy for reading.
-function stateHome() { return norm(os.homedir()) + '/.claude/flow-state'; }
-function statePath(dir) { return stateHome() + '/' + require('crypto').createHash('sha1').update(keyLower(norm(path.resolve(dir)))).digest('hex').slice(0, 16) + '.json'; }
+// home: a home folder other than os.homedir() (install.js --check reads the user's real one; its tests give it a temp HOME).
+function stateHome(home) { return norm(home || os.homedir()) + '/.claude/flow-state'; }
+function statePath(dir, home) { return stateHome(home) + '/' + require('crypto').createHash('sha1').update(keyLower(norm(path.resolve(dir)))).digest('hex').slice(0, 16) + '.json'; }
 function mirrorPath(dir) { return flowDir(dir) + '/state.json'; }
 function readJson(file, fallback) { try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch (e) { return fallback; } }
 /** null when there is no state file; { corrupt: true } when it exists but does not parse (the hooks then block, not allow). */
-function readState(dir) {
-  let raw; try { raw = fs.readFileSync(statePath(dir), 'utf8'); } catch (e) { return null; }
+function readState(dir, home) {
+  let raw; try { raw = fs.readFileSync(statePath(dir, home), 'utf8'); } catch (e) { return null; }
   try { const s = JSON.parse(raw.replace(/^\uFEFF/, '')); return s && typeof s === 'object' && Array.isArray(s.phases) ? s : { corrupt: true }; } catch (e) { return { corrupt: true }; }
 }
 /** The engine's invariant (docs/decisions/0011): a flow is closed as done only with the user's approval of the explain page and its
@@ -181,11 +182,12 @@ function walkFiles(base, relDir, acc) {
   }
   return acc;
 }
-/** A fingerprint of the project files, .flow/ excluded. Git diffs plus size and time of untracked files; without git, every file. */
-function treeHash(dir) {
-  const h = require('crypto').createHash('sha1');
+/** A fingerprint of the project files, .flow/ excluded (and the folders in skip, relative to dir). Git diffs plus size and time of untracked
+ *  files; without git, every file. */
+function treeHash(dir, skip) {
+  const h = require('crypto').createHash('sha1'); skip = skip || [];
   // No shell: one process per git call instead of two (this runs on every hook call that checks the tree).
-  const git = (args) => cp.spawnSync('git', args.concat(['--', '.', ':(exclude).flow']), { cwd: dir, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
+  const git = (args) => cp.spawnSync('git', args.concat(['--', '.', ':(exclude).flow'], skip.map((s) => ':(exclude)' + s)), { cwd: dir, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
   const diff = git(['diff', 'HEAD']);
   const diff2 = diff.status === 0 ? diff : git(['diff']); // a repo with no commit yet
   const others = git(['ls-files', '-o', '--exclude-standard']);
@@ -201,7 +203,7 @@ function treeHash(dir) {
     }
     return h.digest('hex');
   }
-  for (const f of walkFiles(dir, '', []).sort()) { try { const st = fs.statSync(dir + '/' + f); h.update(f + ':' + st.size + ':' + st.mtimeMs + '\n'); } catch (e) { /* gone */ } }
+  for (const f of walkFiles(dir, '', []).filter((f) => !skip.some((s) => f === s || f.startsWith(s + '/'))).sort()) { try { const st = fs.statSync(dir + '/' + f); h.update(f + ':' + st.size + ':' + st.mtimeMs + '\n'); } catch (e) { /* gone */ } }
   return h.digest('hex');
 }
 function writeVerify(dir, checks) {

@@ -82,4 +82,16 @@ function homePlanFile(realHome, homeFlowState, it) {
   return rs !== null && require('./flow-guard').KIT_SOURCE.test(rs) && !!cur && L.matchAny([].concat(cur.files || [], cur.tests || []), rs);
 }
 
-module.exports = { isOpen, isHome, validName, names, reserved, reservedNote, inReserved, projectOf, projects, nameOf, byName, openProjects, readPointer, writePointer, activeProject, same, homePlanFile };
+/** The tree outside .claude/ as a hash, without the records the flow itself writes after its last verify (decisions, stats). Kept at
+ *  each green verify (state.verifiedOutside), compared when the home's own flow closes (installLine). */
+const outsideHash = (dir) => L.treeHash(dir, ['.claude', require('./flow-decisions').relDir(dir), require('./flow-stats').relDir(dir)]);
+/** The home's own flow just closed: its plan's files waited in .claude/ (install.js --check), so one line says to install them now,
+ *  only when nothing outside .claude/ changed since the last green verify. Null when the tree changed. */
+function installLine(home, state) {
+  if (!fs.existsSync(home + '/install.js')) return null;
+  const was = state.verifiedOutside;
+  if (was && outsideHash(home) !== was) return null;
+  return '[flow] Now run `node install.js --home`' + (was ? '' : ', if the tree is as verified') + ': .claude/ gets the files this flow changed.';
+}
+
+module.exports = { isOpen, isHome, validName, names, reserved, reservedNote, inReserved, projectOf, projects, nameOf, byName, openProjects, readPointer, writePointer, activeProject, same, homePlanFile, installLine, outsideHash };

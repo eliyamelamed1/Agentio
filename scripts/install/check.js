@@ -1,20 +1,24 @@
 'use strict';
 // node install.js --check / --home --check: is <target>/.claude/ what the sources would install, are the hooks wired as strong as
 // the kit's, and how much text loads on every turn (a warning for a user repo; the kit's own tests fail on it).
-const fs = require('fs'); const path = require('path');
-const { ROOT, U, fwd, REPO_CLAUDE } = require('./util');
+const fs = require('fs'); const path = require('path'); const crypto = require('crypto');
+const { ROOT, U, fwd, REPO_CLAUDE } = require('./util'); const Wt = require('./waiting');
 const C = require('./copy'); const P = require(path.join(ROOT, 'workflow', 'hooks', 'agentio-packs.js'));
 
 /** Lists every file of <dir>/.claude/ that is missing, different or extra against the kit sources. LESSONS.md is edited in place, so only its presence counts. */
 function checkHome(dir, notes, home) {
   if (home === undefined) home = true;
   const c = path.join(dir, '.claude'); const problems = [];
+  // The home's own open flow with an approved plan (waiting.js): a file of the plan whose live copy is as committed waits for the flow
+  // to close instead of failing. Null (no such flow, or any doubt): every difference fails.
+  const W = home ? Wt.waiter(dir) : null; const waits = []; const waitMf = {}; // waitMf: manifest key -> live bytes or null, as installed
+  const add = (kind, live, srcs, key) => { if (W && W.wait(srcs, live)) { waits.push(live); if (key) waitMf[key] = fs.existsSync(path.join(dir, live)) ? fs.readFileSync(path.join(dir, live)) : null; } else problems.push(kind + live); };
   // The complete set the installer places (C.kitFiles(), the list the copy itself walks): each file exists and matches.
   const files = C.kitFiles();
   for (const k of files) {
     const dst = path.join(c, k.dst);
-    if (!fs.existsSync(dst)) problems.push('missing  .claude/' + k.dst);
-    else if (!C.isLessons(k) && !fs.readFileSync(dst).equals(fs.readFileSync(k.src))) problems.push('differs  .claude/' + k.dst);
+    if (!fs.existsSync(dst)) add('missing  ', '.claude/' + k.dst, k.src);
+    else if (!C.isLessons(k) && !fs.readFileSync(dst).equals(fs.readFileSync(k.src))) add('differs  ', '.claude/' + k.dst, k.src);
   }
   for (const p of C.KIT_PARTS) {
     const to = path.join(c, p.to); const shown = (f) => '.claude/' + fwd(p.to) + '/' + f;
@@ -23,7 +27,9 @@ function checkHome(dir, notes, home) {
     if (C.KIT_PARTS.find((q) => q.to === p.to) !== p) continue;
     const all = files.filter((k) => k.part.to === p.to).map((k) => k.rel);
     const ours = p.to === 'hooks' ? (f) => /^(flow-[^/]*|agentio-[^/]*|independence\.js)$/.test(f) : (f) => !(p.to === path.join('skills', 'flow') && /^vendor(\/|$)/.test(f));
-    for (const f of C.listRel(to, null, '', [])) if (ours(f) && !all.includes(f)) problems.push('extra    ' + shown(f));
+    // An extra file's source is where a part that fills this folder would have taken it from (its source was deleted).
+    const from = (f) => C.KIT_PARTS.filter((q) => q.to === p.to && !(q.skip && f.split('/').some((x, i, a) => q.skip(a.slice(0, i + 1).join('/'))))).map((q) => path.join(q.from, f));
+    for (const f of C.listRel(to, null, '', [])) if (ours(f) && !all.includes(f)) add('extra    ', shown(f), from(f));
   }
   // The guides and the roles: each file as a home install writes it. Extra files inside a guide's own folder count; the user's own
   // skills and agents beside them do not.
@@ -32,17 +38,29 @@ function checkHome(dir, notes, home) {
     const { ours, kept } = C.classify(dir, set, want); const S = C.SETS[set]; owned[set] = ours;
     for (const [rel, data] of Object.entries(want)) {
       if (!ours.includes(S.name(rel))) continue;
-      const dst = path.join(c, S.base, rel);
-      if (!fs.existsSync(dst)) problems.push('missing  .claude/' + S.base + '/' + rel);
-      else if (!fs.readFileSync(dst).equals(data)) problems.push('differs  .claude/' + S.base + '/' + rel);
+      const dst = path.join(c, S.base, rel); const live = '.claude/' + S.base + '/' + rel;
+      if (!fs.existsSync(dst)) add('missing  ', live, Wt.managedSources(set, rel), S.base + '/' + rel);
+      else if (!fs.readFileSync(dst).equals(data)) add('differs  ', live, Wt.managedSources(set, rel), S.base + '/' + rel);
     }
-    if (set === 'guides' || set === 'vendor') for (const n of ours) for (const f of C.listRel(path.join(c, 'skills', n), null, '', [])) if (!(n + '/' + f in want)) problems.push('extra    .claude/skills/' + n + '/' + f);
+    if (set === 'guides' || set === 'vendor') for (const n of ours) for (const f of C.listRel(path.join(c, 'skills', n), null, '', [])) if (!(n + '/' + f in want)) add('extra    ', '.claude/skills/' + n + '/' + f, Wt.managedSources(set, n + '/' + f), 'skills/' + n + '/' + f);
     notes.push(...kept.map(S.kept));
     // Ours by the manifest, gone from the kit, still on disk: the next install removes it.
     for (const n of C.obsolete(dir, set, want)) if (fs.existsSync(path.join(c, S.base, S.spot(n)))) problems.push('extra    .claude/' + S.base + '/' + S.spot(n) + (set === 'vendor' ? ' (a vendored skill that agentio.config.json no longer lists under "vendor")' : ' (a ' + S.what.replace(/s$/, '') + ' the kit no longer has)'));
   }
-  const mf = path.join(c, C.MANIFEST);
-  if (!fs.existsSync(mf)) problems.push('missing  .claude/' + C.MANIFEST); else if (fs.readFileSync(mf, 'utf8') !== C.manifestText(owned, C.hashesOf(C.managedOutputs(dir, home), owned))) problems.push('differs  .claude/' + C.MANIFEST);
+  const mf = path.join(c, C.MANIFEST); const mfLive = '.claude/' + C.MANIFEST;
+  if (!fs.existsSync(mf)) problems.push('missing  ' + mfLive);
+  else if (fs.readFileSync(mf, 'utf8') !== C.manifestText(owned, C.hashesOf(C.managedOutputs(dir, home), owned))) {
+    // The manifest waits only with files that wait, and only when it is exactly what the install wrote if those files were as installed
+    // (their live bytes; a missing one and an item with no folder yet were not installed).
+    const asInstalled = () => {
+      const was = {}; for (const set of Object.keys(owned)) was[set] = owned[set].filter((n) => fs.existsSync(path.join(c, C.SETS[set].base, C.SETS[set].spot(n))));
+      const h = C.hashesOf(C.managedOutputs(dir, home), was);
+      for (const [key, bytes] of Object.entries(waitMf)) { if (bytes) h[key] = crypto.createHash('sha256').update(bytes).digest('hex'); else delete h[key]; }
+      return C.manifestText(was, h);
+    };
+    if (W && waits.length && W.unchanged(mfLive) && fs.readFileSync(mf, 'utf8') === asInstalled()) waits.push(mfLive); else problems.push('differs  ' + mfLive);
+  }
+  notes.push(...waits.map(Wt.line));
   const ret = C.retiredNames(dir);
   if (ret.length) notes.push('Kept in .claude/' + C.RETIRED + '/ (old files of ours that you had edited; Claude Code does not load them): ' + ret.join(', ') + '. Take what you need, then delete them.');
   // The copy alone does nothing: the hooks must be wired (or the cloud setup script present) and the config must say "home".

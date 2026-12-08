@@ -188,8 +188,8 @@ function turn(input) {
       if (!state.decision) { out.push('Nothing was approved: this flow has no decision record yet. Run: ' + STATE_CLI + ' decision (from .flow/decision.json), or ' + STATE_CLI + ' decision --none "<reason>"; rebuild the explain page, then ask again.'); return; }
       state.approvals.explain = true; state.active = false; state.done = new Date().toISOString(); receipt(dir, 'the result (explain page)'); kept(state, 'explain');
       T.add(dir, { k: 'end', how: 'done' }); try { ST.write(dir, root, state); } catch (e) { /* the record written at explain stays */ }
-      const tail = state.card && L.factory() ? L.factory().onDone(dir, state) : null;
-      out.push('The user approved the result. The flow is closed. Say so in one line.' + (tail ? '\n' + tail : '')); return;
+      const tail = state.card && L.factory() ? L.factory().onDone(dir, state) : null; const inst = homeRepo && H.same(dir, homeRepo) ? H.installLine(dir, state) : null;
+      out.push('The user approved the result. The flow is closed. Say so in one line.' + (tail ? '\n' + tail : '') + (inst ? '\n' + inst : '')); return;
     }
     out.push('Nothing is waiting for approval right now (phase: ' + state.phase + ').');
   }

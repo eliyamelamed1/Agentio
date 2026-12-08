@@ -72,7 +72,7 @@ function proof(root, dir, name) {
     return stop('[flow-proof] No test command found. End your reply with: 🔴 Need you: set the test command in .flow/config.json\n');
   }
   L.writeVerify(dir, checks);
-  if (checks.green) { if (!checks.changedOnly) { state.verified = true; state.verifiedTree = tree; } state.proofRounds = 0; L.writeState(dir, state); return ok; }
+  if (checks.green) { if (!checks.changedOnly) { state.verified = true; state.verifiedTree = tree; state.verifiedOutside = H.outsideHash(dir); } state.proofRounds = 0; L.writeState(dir, state); return ok; }
   state.verified = false;
   if ((state.proofRounds || 0) >= L.MAX_ROUNDS) {
     state.proofRounds = 0; state.needBy = 'hook'; state.needYou = 'tests are still red after ' + L.MAX_ROUNDS + ' fix rounds. See .flow/VERIFY.md and decide.';

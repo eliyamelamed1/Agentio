@@ -111,7 +111,7 @@ function verify() {
   const checks = L.runChecks(dir);
   for (const r of checks.results) T.run(dir, 'verify ' + r.key, r.cmd, r.ms, r.ok);
   L.writeVerify(dir, checks);
-  state.verified = checks.green; state.verifiedTree = checks.green ? L.treeHash(dir) : null;
+  state.verified = checks.green; state.verifiedTree = checks.green ? L.treeHash(dir) : null; state.verifiedOutside = checks.green ? H.outsideHash(dir) : null; // flow-home installLine
   return checks;
 }
 function isVerified() {
