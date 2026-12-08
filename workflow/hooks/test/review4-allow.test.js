@@ -52,7 +52,7 @@ test('B: from the home, git acts on the home repo: kit-changing git is blocked w
   const w = world(); const h = w.home;
   for (const c of ['git push', 'git fetch', 'git status', 'git checkout -b x', 'git clone https://x/c.git projects/c', 'git add -A && git commit -m x']) allowed(hbash(h, h, c), 'home: ' + c);
   for (const c of ['git pull', 'git merge x', 'git checkout main', 'git reset --hard', 'git restore .', 'git stash', 'git clean -fdx'])
-    blocked(hbash(h, h, c), /would change the kit while a flow is open.*finish or `\/flow off` first/, 'home: ' + c);
+    blocked(hbash(h, h, c), /would change the kit while a flow is open.*change files one by one instead\. No kit file is open now/, 'home: ' + c);
   blocked(hbash(h, h, 'git clone https://x/a.git projects/a'), /holds|folder|not in task/, 'clone over the open project a');
 });
 
