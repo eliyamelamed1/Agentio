@@ -183,8 +183,9 @@ function walkFiles(base, relDir, acc) {
   }
   return acc;
 }
-/** A fingerprint of the project files, .flow/ excluded (and the folders in skip, relative to dir). Git diffs plus size and time of untracked
- *  files; without git, every file. */
+/** A fingerprint of the project files, .flow/ excluded (and the folders in skip, relative to dir). The content of the last commit (dir's
+ *  entries in HEAD's tree: content ids, never the commit id, so an empty commit or an amend of the message keeps it), git diffs plus size
+ *  and time of untracked files; without git, every file. With skip (flow-home outsideHash's fallback) the commit is left out, as before. */
 function treeHash(dir, skip) {
   const h = require('crypto').createHash('sha1'); skip = skip || [];
   // No shell: one process per git call instead of two (this runs on every hook call that checks the tree).
@@ -195,6 +196,9 @@ function treeHash(dir, skip) {
   // A plain folder that an outer repo ignores (a project in a home's gitignored projects/) shows nothing to git: walk it instead.
   const ignored = cp.spawnSync('git', ['check-ignore', '-q', '.'], { cwd: dir }).status === 0;
   if (diff2.status === 0 && others.status === 0 && !ignored) {
+    // A commit after a green run is a change: HEAD's tree (one level, .flow left out); no commit yet: nothing, as before.
+    const head = skip.length ? null : cp.spawnSync('git', ['ls-tree', '-z', 'HEAD'], { cwd: dir, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
+    if (head && head.status === 0) h.update('HEAD\0' + head.stdout.split('\0').filter((l) => l && l.split('\t')[1] !== '.flow').join('\0') + '\0');
     h.update(diff2.stdout);
     // A nested repo shows as "x/" and a submodule as one gitlink entry: git sees neither's files, so they are walked.
     const subs = String(cp.spawnSync('git', ['ls-files', '-s', '--', '.'], { cwd: dir, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 }).stdout || '').split(/\r?\n/).filter((l) => /^160000 /.test(l)).map((l) => l.split('\t')[1] + '/');
