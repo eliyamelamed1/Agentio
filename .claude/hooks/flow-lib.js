@@ -14,7 +14,8 @@ const TYPES = { // every type starts by interviewing the user (questions), no ex
 const LABEL = { questions: 'Interview', reproduce: 'Reproduce', plan: 'Plan', tests: 'Tests first', build: 'Build', work: 'Work', verify: 'Verify', simplify: 'Simplify', review: 'Review', retro: 'Retro', explain: 'Explain' };
 // Phases where the hook runs tests + typecheck + lint before the agent may stop.
 const PROOF_PHASES = ['build', 'verify', 'simplify', 'review'];
-const MAX_ROUNDS = 2;
+// Red checks: fix rounds before the user is called (from round 3 on, a fresh agent finds the cause first). Review: rounds before the flow goes on.
+const FIX_ROUNDS = 6; const REVIEW_ROUNDS = 4;
 
 const norm = (p) => String(p || '').replace(/\\/g, '/');
 // Windows and macOS (APFS and HFS+ by default) ignore case in file names: path comparisons fold it there.
@@ -54,13 +55,14 @@ function projectDir(input) {
 function flowDir(dir) { return dir + '/.flow'; }
 // The real state lives outside the repo, in ~/.claude/flow-state/, so nothing written inside the repo can change an approval.
 // .flow/state.json is a copy for reading.
-function stateHome() { return norm(os.homedir()) + '/.claude/flow-state'; }
-function statePath(dir) { return stateHome() + '/' + require('crypto').createHash('sha1').update(keyLower(norm(path.resolve(dir)))).digest('hex').slice(0, 16) + '.json'; }
+// home: a home folder other than os.homedir() (install.js --check reads the user's real one; its tests give it a temp HOME).
+function stateHome(home) { return norm(home || os.homedir()) + '/.claude/flow-state'; }
+function statePath(dir, home) { return stateHome(home) + '/' + require('crypto').createHash('sha1').update(keyLower(norm(path.resolve(dir)))).digest('hex').slice(0, 16) + '.json'; }
 function mirrorPath(dir) { return flowDir(dir) + '/state.json'; }
 function readJson(file, fallback) { try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch (e) { return fallback; } }
 /** null when there is no state file; { corrupt: true } when it exists but does not parse (the hooks then block, not allow). */
-function readState(dir) {
-  let raw; try { raw = fs.readFileSync(statePath(dir), 'utf8'); } catch (e) { return null; }
+function readState(dir, home) {
+  let raw; try { raw = fs.readFileSync(statePath(dir, home), 'utf8'); } catch (e) { return null; }
   try { const s = JSON.parse(raw.replace(/^\uFEFF/, '')); return s && typeof s === 'object' && Array.isArray(s.phases) ? s : { corrupt: true }; } catch (e) { return { corrupt: true }; }
 }
 /** The engine's invariant (docs/decisions/0011): a flow is closed as done only with the user's approval of the explain page and its
@@ -181,11 +183,12 @@ function walkFiles(base, relDir, acc) {
   }
   return acc;
 }
-/** A fingerprint of the project files, .flow/ excluded. Git diffs plus size and time of untracked files; without git, every file. */
-function treeHash(dir) {
-  const h = require('crypto').createHash('sha1');
+/** A fingerprint of the project files, .flow/ excluded (and the folders in skip, relative to dir). Git diffs plus size and time of untracked
+ *  files; without git, every file. */
+function treeHash(dir, skip) {
+  const h = require('crypto').createHash('sha1'); skip = skip || [];
   // No shell: one process per git call instead of two (this runs on every hook call that checks the tree).
-  const git = (args) => cp.spawnSync('git', args.concat(['--', '.', ':(exclude).flow']), { cwd: dir, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
+  const git = (args) => cp.spawnSync('git', args.concat(['--', '.', ':(exclude).flow'], skip.map((s) => ':(exclude)' + s)), { cwd: dir, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
   const diff = git(['diff', 'HEAD']);
   const diff2 = diff.status === 0 ? diff : git(['diff']); // a repo with no commit yet
   const others = git(['ls-files', '-o', '--exclude-standard']);
@@ -201,7 +204,7 @@ function treeHash(dir) {
     }
     return h.digest('hex');
   }
-  for (const f of walkFiles(dir, '', []).sort()) { try { const st = fs.statSync(dir + '/' + f); h.update(f + ':' + st.size + ':' + st.mtimeMs + '\n'); } catch (e) { /* gone */ } }
+  for (const f of walkFiles(dir, '', []).filter((f) => !skip.some((s) => f === s || f.startsWith(s + '/'))).sort()) { try { const st = fs.statSync(dir + '/' + f); h.update(f + ':' + st.size + ':' + st.mtimeMs + '\n'); } catch (e) { /* gone */ } }
   return h.digest('hex');
 }
 function writeVerify(dir, checks) {
@@ -220,6 +223,7 @@ function stepList(state) {
 /** The user's own stop (plan or explain) when it waits, as a line, else null. Stops come before an agent's question. */
 function stopWaiting(state) {
   if (state.phase === 'plan' && !state.approvals.plan) return 'approve the plan page (.flow/plan.html). Reply /flow ok, or say what to change.';
+  if (state.replan && state.replan.ready && !state.approvals.plan) return 'approve the changed plan (.flow/plan.html). Reply /flow ok, or say what to change.'; // flow-replan.js
   if (state.phase === 'explain' && !state.approvals.explain) return 'check the explain page (.flow/explain.html). Reply /flow ok, or say what is wrong.';
   return null;
 }
@@ -258,15 +262,16 @@ function homeConfigOf(dir) {
   const home = readJson(norm(path.resolve(dir, '..', '..')) + '/agentio.config.json', null);
   return home && home.home === true ? home : null;
 }
-/** One fallback rule for settings: a project's own value, else its home's (docs/decisions/0009). key: 'factory' (the whole object)
- *  or 'paths.<name>' (one path, e.g. paths.decisions). undefined when neither has it. */
+/** One fallback rule for settings: a project's own value, else its home's (docs/decisions/0009). key: 'factory' (the whole object),
+ *  'paths.<name>' (one path, e.g. paths.decisions) or 'style.<name>' (a list of strings). undefined when neither has it. */
 function setting(dir, key) {
   const get = (c) => key.split('.').reduce((o, k) => (o && typeof o === 'object' && !Array.isArray(o) ? o[k] : undefined), c);
-  const ok = (v) => (key === 'factory' ? !!v && typeof v === 'object' && !Array.isArray(v) : typeof v === 'string' && v.trim() !== '');
+  const ok = (v) => (key === 'factory' ? !!v && typeof v === 'object' && !Array.isArray(v) : /^style\./.test(key) ? Array.isArray(v) && v.length > 0 && v.every((x) => typeof x === 'string') : typeof v === 'string' && v.trim() !== '');
   const own = get(readJson(dir + '/agentio.config.json', null) || {}); if (ok(own)) return own;
+  if (key === 'factory') return undefined; // the home's factory switch and tracker never reach a project
   const home = get(homeConfigOf(dir) || {}); return ok(home) ? home : undefined;
 }
-/** The "factory" settings of a project: its own agentio.config.json, else the home's it sits in (projects/<name>). {} when none. */
+/** The "factory" settings of a project: its own agentio.config.json only, never the home's. {} when none. */
 function factoryConfig(dir) { return setting(dir, 'factory') || {}; }
 /** The factory's cards folder (relative), when the factory is on: the agent edits cards in every phase, like .flow/; null when off. */
 function cardsDir(dir) {
@@ -285,4 +290,4 @@ const PAGE_FILES = ['build-page.js', 'plan-page.js', 'modules-svg.js', 'page-tem
 function modulesRel(dir) { const p = ((readJson(dir + '/agentio.config.json', {}) || {}).paths || {}).modules; return lower(norm(typeof p === 'string' && p.trim() ? p.trim() : 'modules.json').replace(/^\.\//, '')); }
 function readStdin() { try { return JSON.parse(fs.readFileSync(0, 'utf8') || '{}'); } catch (e) { return {}; } }
 
-module.exports = { PAGE_FILES, modulesRel, CLOSE_RULE, closeProblem, setting, factoryConfig, cardsDir, factory, APPROVAL_WORDS, APPROVAL_NAMED, wordsRe, guard, damaged, damagedLine, real, stateHome, mirrorPath, planHash, isType, walkFiles, TYPES, LABEL, PROOF_PHASES, MAX_ROUNDS, norm, lower, clean, projectDir, flowDir, statePath, readJson, readState, writeState, isOn, rel, globToRe, matchAny, isTestFile, taskOf, currentTask, readConfig, detectConfig, run, tail, runChecks, treeHash, writeVerify, stepList, waiting, stopWaiting, readStdin, nocase, keyLower, home: () => norm(os.homedir()) };
+module.exports = { PAGE_FILES, modulesRel, CLOSE_RULE, closeProblem, setting, factoryConfig, cardsDir, factory, APPROVAL_WORDS, APPROVAL_NAMED, wordsRe, guard, damaged, damagedLine, real, stateHome, mirrorPath, planHash, isType, walkFiles, TYPES, LABEL, PROOF_PHASES, FIX_ROUNDS, REVIEW_ROUNDS, norm, lower, clean, projectDir, flowDir, statePath, readJson, readState, writeState, isOn, rel, globToRe, matchAny, isTestFile, taskOf, currentTask, readConfig, detectConfig, run, tail, runChecks, treeHash, writeVerify, stepList, waiting, stopWaiting, readStdin, nocase, keyLower, home: () => norm(os.homedir()) };

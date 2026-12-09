@@ -19,6 +19,7 @@ A plan changed after its critic (the user asked for an edit): give the new criti
 
 > Read-only except `.flow/PLAN-CRITIC.md`, which you write with the Write tool: the header (role `definition-checker`, class `plan`), then your findings. Read `.flow/plan.json`, `.flow/tasks.json`, `.flow/DECISIONS.md` and the code the plan touches. You are the reader who must approve this plan in 2 minutes.
 > - **First, coverage, from the user's own words, not from the plan:** list everything the user asked for (read DECISIONS.md and the task line), then list everything the spec's summary, picture and `delivers` promise. For each one, name the task that builds it. Report every one with no task, and every promise missing from `delivers`. Do this before anything else; a renamed or merged task hides a missing part. [plan-coverage]
+> - For every task: find in the code the files its change will touch (callers, tests that quote a text it changes, generated files) and report each one the task's `files` does not cover: a missing file blocks the builder mid-flow. [plan-files]
 > - Then report at most 8 more problems, worst first:
 >   - a wrong fact about the code [plan-fact]
 >   - a missing task or file [plan-missing-task]
@@ -115,4 +116,4 @@ Before you spawn reviewers, check your own diff for each line here (the pace ret
 
 ## After the review
 
-You do not edit REVIEW.md (or a lens record). Run `STATE next`; in a card's flow it names each lens record that is missing or refused, and why. On FAIL the flow sends you back to build (research: work) and keeps the findings as `REVIEW-<round>.md`; fix them, verify, go forward, and spawn new reviewers who also read the earlier REVIEW files and list what was fixed under `## Fixed`. Two rounds at most; then the flow asks the user. The user sees only the fixed list and what was left out on purpose.
+You do not edit REVIEW.md (or a lens record). Run `STATE next`; in a card's flow it names each lens record that is missing or refused, and why. On FAIL the flow sends you back to build (research: work) and keeps the findings as `REVIEW-<round>.md`; fix them, verify, go forward, and spawn new reviewers who also read the earlier REVIEW files and list what was fixed under `## Fixed`. Four rounds at most; still FAIL after the 4th, the flow goes on without asking the user, and the explain page leads with the open findings (`review.left`). The user sees only the fixed list and what was left out on purpose.

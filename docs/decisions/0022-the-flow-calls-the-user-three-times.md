@@ -1,4 +1,4 @@
-# The flow calls the user three times; a mid-flow change is a replan; the agent marks its pick
+# 0022 The flow calls the user three times; a mid-flow change is a replan; the agent marks its pick
 
 - **Decision:** A failed review gets 4 rounds and then leads the result page; red checks get 6 fix rounds with the cause written down from round 3; only checks still red after that call the user.; A change the user asks for mid-flow updates the plan in the same flow (STATE replan, one ok); in a home the installed-copy check waits for the open flow's own plan files.; Every interview option says what it gives and costs and the agent marks its pick; nothing is pre-selected. The Stop hook checks every reply against the ADHD rules.
 - **Why:** The owner was called in the middle of flows for things the agent could do itself, could not tell what an interview option meant for them, and got lost in long replies. This reverses 'after 2 rounds ask the user' and 'no recommendation on the questions page'.

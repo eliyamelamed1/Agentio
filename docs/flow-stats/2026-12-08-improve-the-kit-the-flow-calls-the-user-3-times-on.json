@@ -3,11 +3,11 @@
  "date": "2026-12-08",
  "type": "feature",
  "card": null,
- "closed": "open",
- "workMs": 22860375,
- "waitMs": 56645782,
- "totalMs": 79506157,
- "stops": 6,
+ "closed": "done",
+ "workMs": 23124580,
+ "waitMs": 77576563,
+ "totalMs": 100701143,
+ "stops": 8,
  "phases": {
   "questions": {
    "workMs": 66389,
@@ -58,10 +58,10 @@
    "agents": 2
   },
   "explain": {
-   "workMs": 0,
-   "waitMs": 0,
+   "workMs": 264205,
+   "waitMs": 20930781,
    "visits": 1,
-   "agents": 0
+   "agents": 1
   }
  },
  "reviews": {
@@ -134,8 +134,8 @@
  },
  "escapes": {
   "lensFailAfterPass": 0,
-  "reopened": 0,
-  "total": 0
+  "reopened": 2,
+  "total": 2
  },
  "files": [
   "factory/**",
@@ -169,7 +169,7 @@
  ],
  "estimate": {
   "totalMin": 390,
-  "actualMin": 381,
+  "actualMin": 385,
   "tasks": [
    {
     "id": "T1",
@@ -222,7 +222,7 @@
    {
     "id": "T9",
     "estimateMin": 50,
-    "actualMin": 117,
+    "actualMin": 121,
     "redFirst": false
    },
    {
@@ -363,13 +363,13 @@
  ],
  "testMs": 5195013,
  "agents": {
-  "count": 25,
+  "count": 26,
   "models": {
    "definition-checker · opus": 2,
    "builder · passed at spawn": 14,
    "user-advocate · sonnet": 2,
    "codebase-owner · opus": 6,
-   "general-purpose · unknown": 1
+   "general-purpose · unknown": 2
   }
  },
  "pace": {
@@ -382,7 +382,7 @@
  },
  "sealBreaks": 0,
  "blocks": {
-  "flow-guard": 28,
+  "flow-guard": 29,
   "flow-proof": 6,
   "prepush": 1,
   "agent-model": 1,
@@ -393,7 +393,7 @@
   "perTurn": 776
  },
  "kit": {
-  "sha": "098f2dfae215",
+  "sha": "ef7fde0d2134",
   "files": "d715550f6fef"
  }
 }

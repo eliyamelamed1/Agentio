@@ -1,10 +1,12 @@
 'use strict';
 // Home repo: Claude Code opens at the home (Agentio itself, its agentio.config.json has "home": true) and the projects live in
 // <home>/projects/<name>/. Each project, and the home itself, keeps its own flow state, keyed by its own path like any repo.
-// This file only answers "which project is this?"; the hooks then apply that project's rules exactly as in a plain repo.
+// This file answers "which project is this?" (and, for the guard, which kit source the home's own task may change); the hooks then
+// apply that project's rules exactly as in a plain repo.
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
+const cp = require('child_process');
 const L = require('./flow-lib');
 
 const same = (a, b) => L.lower(L.norm(a)) === L.lower(L.norm(b));
@@ -69,4 +71,50 @@ function activeProject(home, cwd) {
   return open.length ? null : home;
 }
 
-module.exports = { isOpen, isHome, validName, names, reserved, reservedNote, inReserved, projectOf, projects, nameOf, byName, openProjects, readPointer, writePointer, activeProject, same };
+// The home's own flow builds the kit itself: a kit source its approved plan names may change. In tests and build only the current
+// task's (the guard's pass 2 then holds it to that task, its red test first); in verify and simplify those of any task (a test for a
+// surviving planted bug, dead code removed; pass 2 still wants a task whose test ran red, and no locked test). Review, retro and
+// explain lock them again. The live copy (.claude/), install.js and agentio.config.json stay locked in every phase, named or not:
+// sources reach the running hooks only through install.js, which cannot run while a flow is open.
+/** The kit source `it` writes, relative to the home, when the home's flow `st` has an approved plan; else null. */
+function planSource(realHome, st, it) {
+  if (!st || it.folder || it.glob || !(st.approvals && st.approvals.plan)) return null;
+  const rs = L.rel(realHome, it.abs);
+  // KIT_SOURCE lives in flow-guard.js (read lazily: the guard requires this file first).
+  return rs !== null && !/^install\.js$/i.test(rs) && require('./flow-guard').KIT_SOURCE.test(rs) ? rs : null;
+}
+/** Tests and build: true when the write `it` is a file of the current task. homeFlowState: the home's own open flow state, or null. */
+function homePlanFile(realHome, homeFlowState, it) {
+  const st = homeFlowState; const rs = planSource(realHome, st, it);
+  const cur = rs && ['tests', 'build'].includes(st.phase) ? L.currentTask(st) : null;
+  return !!cur && L.matchAny([].concat(cur.files || [], cur.tests || []), rs);
+}
+/** Verify and simplify: true when the write `it` is a file of any task of the plan. */
+function homePlanFileLate(realHome, homeFlowState, it) {
+  const st = homeFlowState; const rs = planSource(realHome, st, it);
+  return !!rs && ['verify', 'simplify'].includes(st.phase) && !!L.taskOf(st, rs);
+}
+
+/** The CONTENT of the files outside .claude/ (and .flow/, the decisions and stats records the flow writes after its last verify) as a
+ *  hash: each file's path and git blob id (git hash-object, nothing written), so a plain commit changes nothing. Kept at each green
+ *  verify (state.verifiedOutside), compared when the home's own flow closes (installLine). No git, or a folder git ignores: L.treeHash. */
+function outsideHash(dir) {
+  const skip = ['.claude', '.flow', require('./flow-decisions').relDir(dir), require('./flow-stats').relDir(dir)];
+  const git = (args, input) => cp.spawnSync('git', args, { cwd: dir, encoding: 'utf8', input, maxBuffer: 64 * 1024 * 1024 });
+  const ls = git(['ls-files', '-z', '-c', '-o', '--exclude-standard', '--', '.'].concat(skip.map((s) => ':(exclude)' + s)));
+  if (ls.status !== 0 || git(['check-ignore', '-q', '.']).status === 0) return L.treeHash(dir, skip);
+  const files = Array.from(new Set(ls.stdout.split('\0').filter((f) => f && !/\n/.test(f)))).filter((f) => { try { return fs.statSync(dir + '/' + f).isFile(); } catch (e) { return false; } }).sort();
+  const ids = files.length ? git(['hash-object', '--stdin-paths'], files.join('\n') + '\n') : { status: 0, stdout: '' };
+  if (ids.status !== 0) return L.treeHash(dir, skip);
+  const blobs = ids.stdout.split('\n'); return crypto.createHash('sha1').update(files.map((f, i) => f + '\0' + blobs[i]).join('\n')).digest('hex');
+}
+/** The home's own flow just closed: its plan's files waited in .claude/ (install.js --check), so one line says to install them now
+ *  when nothing outside .claude/ changed since the last green verify, and one line says to run the checks first when something did. */
+function installLine(home, state) {
+  if (!fs.existsSync(home + '/install.js')) return null;
+  const was = state.verifiedOutside;
+  if (was && outsideHash(home) !== was) return '[flow] Files changed since the last green check: run the checks, then node install.js --home';
+  return '[flow] Now run `node install.js --home`' + (was ? '' : ', if the tree is as verified') + ': .claude/ gets the files this flow changed.';
+}
+
+module.exports = { isOpen, isHome, validName, names, reserved, reservedNote, inReserved, projectOf, projects, nameOf, byName, openProjects, readPointer, writePointer, activeProject, same, homePlanFile, homePlanFileLate, installLine, outsideHash };

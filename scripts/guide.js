@@ -25,7 +25,7 @@ const FACET = { workflow: '', team: 'model · effort', guides: '', guards: 'even
 const CLAIMS = {
   workflow: [{ p: 'workflow', tree: true }], team: [{ p: 'team', tree: true }], guides: [{ p: 'guides', tree: true }], guards: [{ p: 'guards', tree: true }],
   factory: [{ p: 'factory', tree: true }], evals: [{ p: 'evals', tree: true }], vendor: [{ p: 'vendor', tree: true }], decisions: [{ p: 'docs/decisions', tree: true }],
-  repo: [{ p: 'scripts', tree: true }, { p: 'test', tree: true }, { p: 'chat-pack', tree: true }, { p: 'projects', tree: true }, { p: '.claude', tree: true }, { p: '.github', tree: true }, { p: 'docs' }],
+  repo: [{ p: 'scripts', tree: true }, { p: 'test', tree: true }, { p: 'chat-pack', tree: true }, { p: 'projects', tree: true }, { p: '.claude', tree: true }, { p: '.github', tree: true }, { p: 'docs' }, { p: 'docs/flow-stats', tree: true }],
 };
 /** The folders that are not a part: one line each (a small mapping, as the ticket allows). A folder missing here fails the build. */
 const OTHER = {
