@@ -20,6 +20,7 @@ Skill `.md` files are editable in every phase of a flow: the retro gate (`evals/
 - `plan-checkable` — a task that cannot be checked alone.
 - `plan-clarity` — a plan line a reader would not understand: judgement, hard to plant one clear defect.
 - `plan-fact` — a plan that states a wrong fact about the code: needs the code beside the plan.
+- `plan-files` — a task whose `files` miss a file its change touches: needs the code beside the plan, like `plan-fact`.
 - `plan-missing-task` — a file the change needs that no task lists.
 - `plan-risk` — a risk the plan does not list.
 - `plan-test-proves` — a task whose test does not prove it.
