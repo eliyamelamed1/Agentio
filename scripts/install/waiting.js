@@ -24,7 +24,8 @@ function planGlobs(dir) {
   const key = (p) => L.keyLower(L.norm(path.resolve(p)));
   if (typeof s.project !== 'string' || key(s.project) !== key(dir) || !Array.isArray(s.tasks)) return null;
   const globs = s.tasks.flatMap((t) => (t && Array.isArray(t.files) ? t.files.filter((g) => typeof g === 'string' && g.trim()) : []));
-  return globs.length ? { globs, base: typeof s.openedAt === 'string' && s.openedAt ? s.openedAt : null } : null;
+  // openedAt goes to git: only a commit hash as flow-state.js stores it, checked again here; anything else counts as absent (HEAD).
+  return globs.length ? { globs, base: typeof s.openedAt === 'string' && /^[0-9a-f]{40,64}$/.test(s.openedAt) ? s.openedAt : null } : null;
 }
 
 /** (live) => true when <dir>/<live> ('.claude/...') is as it was at `base`, the commit the flow opened on (state.openedAt; HEAD for
@@ -76,4 +77,4 @@ function managedSources(set, rel) {
 }
 
 const line = (live) => 'waiting  ' + live + ' (refreshed when the flow closes)';
-module.exports = { waiter, managedSources, line, stateHome };
+module.exports = { waiter, managedSources, line, stateHome, planGlobs };

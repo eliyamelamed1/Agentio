@@ -171,7 +171,7 @@ function guardProject(f) {
   }
   const PROTECTED = ['.flow/state.json', '.flow/VERIFY.md', '.flow/mutate-backup.json','.flow/config.json', '.flow/plan.html', '.flow/plan.json', '.flow/tasks.json'];
   function taskRules(r, it) {
-    const owner = (state.tasks || []).find((t) => L.matchAny(t.tests, r));
+    const owners = (state.tasks || []).filter((t) => L.matchAny(t.tests, r)); const owner = owners.find((t) => t.locked) || owners[0]; // any lock holds
     if (owner || L.isTestFile(r)) {
       if (owner && owner.locked) block(r + ' is locked: it already ran red for ' + owner.id + '. A test is not changed to make it pass. New tests go in a new test file. The test is locked since its red run: fix the code, not the test; if the test itself is wrong, note it in .flow/LATER.md.');
       return;

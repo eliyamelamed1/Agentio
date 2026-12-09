@@ -186,6 +186,9 @@ function validate(kind, d, opts) {
   if (!str(d.title)) problems.push('title is missing');
   if (kind === 'questions') {
     checkReadBack(d.readBack, problems);
+    // "your picks" is the user's way to take the agent's picks (flow-turn.js): the agent's own words on the page never hold it.
+    const picks = (v) => (typeof v === 'string' && /\byour\s+picks\b/i.test(v) ? ' holds "your picks", the words the user types to take your picks: say it another way' : '');
+    if (picks(d.title)) problems.push('title' + picks(d.title));
     const qs = d.questions;
     if (!Array.isArray(qs) || !qs.length) return problems.concat('questions is missing: every flow starts by interviewing the user, at least one question');
     const keys = qs.map((q) => q && q.key); if (new Set(keys).size !== keys.length) problems.push('questions: every key must be different');
@@ -198,6 +201,7 @@ function validate(kind, d, opts) {
       const long = (v, max) => (v.length > max ? ' is too long (' + v.length + ' characters, limit ' + max + ')' : '');
       if (str(q.question) && long(q.question, LIM.question)) problems.push(n + ': question' + long(q.question, LIM.question));
       if (str(q.label) && long(q.label, LIM.qLabel)) problems.push(n + ': label' + long(q.label, LIM.qLabel) + ': it starts the question\'s part of the copied line');
+      if (picks(q.label)) problems.push(n + ': label' + picks(q.label));
       const o = q.options;
       if (!Array.isArray(o) || o.length < 2 || o.length > 4) return problems.push(n + ': options must be 2 to 4');
       // Every option says what it gives and what it costs the user, in plain words; why is optional. Each id once: a button per id.
@@ -207,6 +211,7 @@ function validate(kind, d, opts) {
         const on = n + ', option "' + x.id + '": ';
         if (ids.has(x.id)) problems.push(on + 'the id is used twice in this question: give each option its own id'); ids.add(x.id);
         if (long(x.title, LIM.optTitle)) problems.push(on + 'title' + long(x.title, LIM.optTitle) + ': it is the answer in the copied line');
+        if (picks(x.title)) problems.push(on + 'title' + picks(x.title));
         for (const f of ['gives', 'costs']) if (!str(x[f])) problems.push(on + f + ' is missing: what this option ' + f + ' the user, in plain words'); else if (long(x[f], LIM[f])) problems.push(on + f + long(x[f], LIM[f]));
         if (x.why !== undefined && (!str(x.why) || long(x.why, LIM.optWhy))) problems.push(on + 'why is empty or too long (limit ' + LIM.optWhy + ' characters)');
       });
@@ -337,7 +342,7 @@ function render(kind, d, opts) {
     v.ANS.x = ['You answer: approve the result?', 'Do the hand check on the Summary, then ' + reply + '.'];
     // A review still failing after its last round (flow state reviewOpen) leads the page: first line, and the review item first.
     const st = opts && opts.flow && opts.flow.state; const open = !!(st && st.reviewOpen);
-    if (open) v.NOTE = 'Review: still failing after ' + (st.reviewRounds || 4) + ' rounds. Its open findings come first.';
+    if (open) v.NOTE = 'Review: still failing after ' + (st.reviewRounds || 4) + ' rounds. Its open findings come first' + (typeof st.reviewFindings === 'string' ? ' (all of them: ' + st.reviewFindings + ').' : '.');
     const rev = { id: 'rev', map: 'Review', tag: 'REVIEW', special: 'rev', title: (open ? 'Review still failing: ' : 'Review: ') + d.review.fixed.length + ' fixed' + (d.review.left.length ? ', ' + d.review.left.length + (open ? ' open' : ' left out') : ''), fixed: d.review.fixed.map((r) => [r.finding, r.fix]), left: d.review.left.map((r) => [r.finding, r.why]) };
     v.X = (open ? [rev] : []).concat([pageItem(Object.assign({}, d.summary, { id: 'sum', map: 'Summary' }), { tag: 'START', kind: 'Summary', meta: d.summary.meta || '' })])
       .concat(d.changes.map((c, i) => pageItem(c, { tag: c.id, kind: 'Change ' + (i + 1) + ' of ' + n + (c.from ? ' · ' + c.from : ''), meta: c.where || '' })))

@@ -59,14 +59,14 @@ function proof(root, dir, name) {
   if (state.sealNoted) { delete state.sealNoted; L.writeState(dir, state); }
   if (state.type === 'research' || !L.PROOF_PHASES.includes(state.phase)) return ok;
   if (state.needYou && state.needBy === 'hook') return ok; // a hook already asked the user: let it stop
-  if (require('./flow-replan').waiting(state)) return ok; // a replan is open (flow-replan.js): no project file may change until the user's ok
   const tree = L.treeHash(dir);
   if (state.verified && tree && tree === state.verifiedTree) return ok; // nothing changed since the last green run
 
   const checks = L.runChecks(dir, { changed: state.phase === 'build' });
   for (const r of checks.results) T.run(dir, 'proof ' + r.key, r.cmd, r.ms, r.ok);
-  if (state.needYou && checks.results.length && !checks.green) {
-    // The agent asked the user something itself. It may stop, but once, after saying that the checks are red.
+  if ((state.needYou || require('./flow-replan').ready(state)) && checks.results.length && !checks.green) {
+    // The agent asked the user something itself (STATE need, or a changed plan that waits for the user's ok: flow-replan.js; a replan
+    // only started waits for nobody, so the proof runs as usual). It may stop, but once, after saying that the checks are red.
     L.writeVerify(dir, checks); state.verified = false;
     if (state.redNoted) { L.writeState(dir, state); return ok; }
     state.redNoted = true; L.writeState(dir, state);

@@ -94,7 +94,7 @@ test('replan: the plan files open only with --start; then project files and the 
   assert.equal(edit(d, '.flow/tasks.json').code, 0, 'the agent edits the plan files (step 1)');
   assert.equal(edit(d, 'src/logout.js').code, 2, 'no project write without an approved plan');
   assert.notEqual(cli(d, 'next').code, 0); assert.notEqual(cli(d, 'red').code, 0);
-  assert.equal(hook('flow-proof.js', d, { hook_event_name: 'Stop' }).code, 0, 'red checks do not hold the agent while the plan is open');
+  assert.equal(hook('flow-proof.js', d, { hook_event_name: 'Stop' }).code, 2, 'red checks still hold the agent while the replan is only started');
   changePlan(d, TASKS.concat(T3)); assert.equal(cli(d, 'replan').code, 0);
   assert.equal(edit(d, 'src/logout.js').code, 2); assert.doesNotMatch(say(d, 'go on').out, /Nothing waits for the user/);
   const d2 = project(); at(d2, 'review'); const r2 = edit(d2, '.flow/tasks.json'); assert.equal(r2.code, 2); assert.doesNotMatch(r2.err, /replan/, 'after simplify the plan stays frozen');

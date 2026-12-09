@@ -4,6 +4,7 @@
 //      file). The agent edits them (adds tasks, changes or drops tasks not yet finished), rebuilds the plan page, has a fresh plan
 //      critic sign the new plan's hash, then runs STATE replan: checked, it asks the user (L.stopWaiting). Phase and tasks stay.
 //      STATE replan --cancel gives the approval back only while the plan files are byte for byte the ones the user approved.
+//      Both go to the timeline. Red checks still hold the Stop until the changed plan is ready (flow-proof.js, as for STATE need).
 //   2. The user's ok (flow-turn approve) runs apply: the tasks are reloaded from tasks.json, keeping the record (red, lock, times)
 //      of every task whose id, files and tests are unchanged.
 // A finished task (its red recorded, or locked, or before the current one) is never changed or dropped: any doubt refuses.
@@ -11,6 +12,7 @@
 const fs = require('fs');
 const L = require('./flow-lib');
 const S = require('./flow-seal');
+const T = require('./flow-timeline');
 
 const PHASES = ['tests', 'build', 'verify', 'simplify'];
 const ENGINE = ['redSeen', 'redAt', 'locked']; // set by the engine only: never taken from tasks.json
@@ -75,13 +77,13 @@ function open(dir, state, name, arg) {
   if (arg === '--start') {
     if (state.replan) return { error: 'a replan is already open. Finish it (STATE replan) or cancel it (STATE replan --cancel).' };
     if (!(state.approvals && state.approvals.plan && state.approvedPlan)) return { error: 'this flow has no approved plan to change (a plan stop is needed: feature or refactor).' };
-    state.approvals.plan = false; state.replan = { from: state.approvedPlan, at: new Date().toISOString(), ready: false };
+    state.approvals.plan = false; state.replan = { from: state.approvedPlan, at: new Date().toISOString(), ready: false }; T.add(dir, { k: 'replan-start' }); // start and cancel leave a trace
     return { text: 'Replan started. .flow/plan.json and tasks.json may change now, no project file. Add tasks, change or drop only unfinished ones; rebuild the page (PAGE plan); a fresh plan critic signs the new hash (STATE plan-diff gives it the change); then run STATE replan.' };
   }
   if (!state.replan) return { error: 'no replan is open. Run STATE replan --start first (the approved plan files are frozen until then).' };
   if (arg === '--cancel') {
     if (now !== state.replan.from) return { error: 'the plan files differ from the ones the user approved. Put them back as they were, or finish the replan (STATE replan) and ask the user.' };
-    state.approvals.plan = true; delete state.replan; // the very plan the user approved: their approval stands again
+    state.approvals.plan = true; delete state.replan; T.add(dir, { k: 'replan-cancel' }); // the very plan the user approved: their approval stands again
     return { text: 'Replan cancelled: the plan is the one the user approved.' };
   }
   if (arg) return { error: 'usage: replan --start | replan | replan --cancel' };
@@ -89,7 +91,7 @@ function open(dir, state, name, arg) {
   const c = compare(dir, state); if (c.error) return c;
   if (pageHash(dir) !== now) return { error: '.flow/plan.html does not show this plan. Rebuild it (PAGE plan), then run replan again.' };
   const ind = L.guard('independence').check(dir, state, 'critic'); if (!ind.ok) return { error: ind.why };
-  state.replan.ready = true; state.replan.at = new Date().toISOString();
+  state.replan.ready = true; state.replan.at = new Date().toISOString(); state.redNoted = false; // red checks: said once (flow-proof.js)
   return { text: 'Changed plan ready (' + listed(c) + '). It waits for the user: show .flow/plan.html with what changed and ask for one /flow ok. Nothing else moves until then.' };
 }
 
@@ -101,7 +103,7 @@ function apply(dir, state) {
   const open1 = state.tasks.find((t) => !t.redSeen); const was = state.current;
   if (!state.tasks.some((t) => t.id === state.current)) state.current = (open1 || state.tasks[state.tasks.length - 1]).id;
   if (c.plan && typeof c.plan.estimate === 'number') state.estimateTotal = c.plan.estimate;
-  const T = require('./flow-timeline'); let back = '';
+  let back = '';
   // A new task after build: it is built test-first like the others, so the flow goes back to build at that task.
   if (open1 && ['verify', 'simplify'].includes(state.phase) && state.phases.includes('build')) {
     T.add(dir, { k: 'phase', from: state.phase, to: 'build' }); state.phase = 'build'; state.verified = false; state.current = open1.id; back = ' Back to build at ' + open1.id + '.';
