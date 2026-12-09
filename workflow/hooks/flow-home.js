@@ -6,6 +6,7 @@
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
+const cp = require('child_process');
 const L = require('./flow-lib');
 
 const same = (a, b) => L.lower(L.norm(a)) === L.lower(L.norm(b));
@@ -94,15 +95,25 @@ function homePlanFileLate(realHome, homeFlowState, it) {
   return !!rs && ['verify', 'simplify'].includes(st.phase) && !!L.taskOf(st, rs);
 }
 
-/** The tree outside .claude/ as a hash, without the records the flow itself writes after its last verify (decisions, stats). Kept at
- *  each green verify (state.verifiedOutside), compared when the home's own flow closes (installLine). */
-const outsideHash = (dir) => L.treeHash(dir, ['.claude', require('./flow-decisions').relDir(dir), require('./flow-stats').relDir(dir)]);
-/** The home's own flow just closed: its plan's files waited in .claude/ (install.js --check), so one line says to install them now,
- *  only when nothing outside .claude/ changed since the last green verify. Null when the tree changed. */
+/** The CONTENT of the files outside .claude/ (and .flow/, the decisions and stats records the flow writes after its last verify) as a
+ *  hash: each file's path and git blob id (git hash-object, nothing written), so a plain commit changes nothing. Kept at each green
+ *  verify (state.verifiedOutside), compared when the home's own flow closes (installLine). No git, or a folder git ignores: L.treeHash. */
+function outsideHash(dir) {
+  const skip = ['.claude', '.flow', require('./flow-decisions').relDir(dir), require('./flow-stats').relDir(dir)];
+  const git = (args, input) => cp.spawnSync('git', args, { cwd: dir, encoding: 'utf8', input, maxBuffer: 64 * 1024 * 1024 });
+  const ls = git(['ls-files', '-z', '-c', '-o', '--exclude-standard', '--', '.'].concat(skip.map((s) => ':(exclude)' + s)));
+  if (ls.status !== 0 || git(['check-ignore', '-q', '.']).status === 0) return L.treeHash(dir, skip);
+  const files = Array.from(new Set(ls.stdout.split('\0').filter((f) => f && !/\n/.test(f)))).filter((f) => { try { return fs.statSync(dir + '/' + f).isFile(); } catch (e) { return false; } }).sort();
+  const ids = files.length ? git(['hash-object', '--stdin-paths'], files.join('\n') + '\n') : { status: 0, stdout: '' };
+  if (ids.status !== 0) return L.treeHash(dir, skip);
+  const blobs = ids.stdout.split('\n'); return crypto.createHash('sha1').update(files.map((f, i) => f + '\0' + blobs[i]).join('\n')).digest('hex');
+}
+/** The home's own flow just closed: its plan's files waited in .claude/ (install.js --check), so one line says to install them now
+ *  when nothing outside .claude/ changed since the last green verify, and one line says to run the checks first when something did. */
 function installLine(home, state) {
   if (!fs.existsSync(home + '/install.js')) return null;
   const was = state.verifiedOutside;
-  if (was && outsideHash(home) !== was) return null;
+  if (was && outsideHash(home) !== was) return '[flow] Files changed since the last green check: run the checks, then node install.js --home';
   return '[flow] Now run `node install.js --home`' + (was ? '' : ', if the tree is as verified') + ': .claude/ gets the files this flow changed.';
 }
 

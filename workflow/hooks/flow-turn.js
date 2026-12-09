@@ -234,7 +234,8 @@ function turn(input) {
     else if (prompt && !plainOk && !state.paused && state.phase === 'explain' && !state.approvals.explain && !kitOk && !sealOk && !scopeOk && !depthOk) T.add(dir, { k: 'reopen' }); // words, not an ok, at the explain stop: the user found something (an escape)
     const answers = asText && !approveNamed && !kitOk && !sealOk && !scopeOk && !depthOk && prompt && !state.paused && state.phase === 'questions' && state.asked && !state.answered;
     const picks = answers && /\byour picks\b/i.test(prompt); // "your picks" (also "... your picks for the rest"): the agent's pick answers each open question
-    if (answers && !picks && /NOT ANSWERED/.test(prompt)) out.push('Some questions are NOT ANSWERED. Nothing is picked for the user: ask those again (a new page, STATE asked) and wait.');
+    // The read-back has no pick: "your picks" never answers it.
+    if (answers && (!picks || /Read-back:\s*NOT ANSWERED/.test(prompt)) && /NOT ANSWERED/.test(prompt)) out.push('Some questions are NOT ANSWERED. Nothing is picked for the user: ask those again (a new page, STATE asked) and wait.');
     else if (answers) { state.answered = true; receipt(dir, 'the answers to the questions page'); out.push((picks ? 'The user took your picks: write the pick of every question they did not answer (pick and pickWhy of .flow/questions.json), each other answer' : 'The user answered the questions. Write each answer') + ', and the confirmed read-back lines word for word, to .flow/DECISIONS.md, then run: ' + STATE_CLI + ' next'); }
     else if (asked && asText && !okUsed && !approveNamed && !sealOk && !scopeOk && !depthOk && prompt && !state.paused) {
       receipt(dir, 'an answer to "' + String(asked).slice(0, 40) + '"'); out.push('You had asked the user: "' + asked + '". This message is their answer.');
@@ -257,7 +258,7 @@ function turn(input) {
       'Rules: follow the flow skill. Change phase only with: STATE next (it checks the gate). Stay inside the task files. Record decisions in .flow/DECISIONS.md, out-of-scope ideas in .flow/LATER.md.'
     );
     // Words mid-work (4 words or more; no approval, command or ok-word) may change the task: replan in place (flow-replan.js).
-    if (RP.PHASES.includes(state.phase) && !plainOk && !cmd && !named && !kitOk && !sealOk && !scopeOk && !depthOk && typed.split(/\s+/).length >= 4) phase.push('[flow] The user wrote during the work. If it changes the task: update the plan in place (STATE replan --start, edit plan.json and tasks.json, critic, STATE replan) and ask for one /flow ok. Never start a new flow for it.');
+    if (RP.PHASES.includes(state.phase) && state.approvedPlan && !plainOk && !cmd && !named && !kitOk && !sealOk && !scopeOk && !depthOk && typed.split(/\s+/).length >= 4) phase.push('[flow] The user wrote during the work. If it changes the task: update the plan in place (STATE replan --start, edit plan.json and tasks.json, critic, STATE replan) and ask for one /flow ok. Never start a new flow for it.');
   } else if (!state || (!state.active && !state.corrupt)) {
     if (forced) phase.push('[flow] The user typed /flow. You MUST start the flow for this task: load the flow skill, pick the type (feature, bug, refactor, research), then run: ' + STATE_CLI + ' start <type> "<task in one line>"');
     else phase.push('[flow] No flow is open. If this message is a task that needs planning (a feature, a change across files, a risky fix, a design or research task), start the flow by yourself: load the flow skill, then run: ' + STATE_CLI + ' start <type> "<task in one line>" with type feature, bug, refactor or research. Say in your first line which type you picked. A quick question or a one-file tweak: just do it, no flow.');

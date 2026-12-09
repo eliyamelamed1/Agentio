@@ -12,7 +12,7 @@ const fs = require('fs');
 const path = require('path');
 
 // tasks: the plan page lists tickets as plain rows now (it used to draw one block each on a one-screen map), so 10 to 12 stay readable.
-const LIM = { score: 100, unknown: 5, unknownLine: 90, decided: 30, decidedLine: 140, acceptance: 12, accItem: 300, accHow: 160, notVerified: 5, nvLine: 160, title: 100, map: 24, why: 260, how: 240, step: 90, steps: 3, end: 80, proofs: 4, proof: 130, check: 190, watches: 4, watch: 190, codeLines: 6, tail: 240, tasks: 12, changes: 7, questions: 5, card: 320, model: 40, does: 140, tests: 10, testLine: 180, short: 120, canBreak: 5, breakItem: 160, who: 140, examplesMin: 3, examples: 6, example: 160, notDoing: 5, notLine: 140, agreed: 8, pagePara: 420, pageSpec: 160, pageBox: 30, pagePart: 40, pageRows: 4, pageRow: 9, pagePics: 3, pageAreas: 6, pageItems: 8, pageWhat: 160, question: 160, gives: 140, costs: 140, optWhy: 140, pickWhy: 120 };
+const LIM = { score: 100, unknown: 5, unknownLine: 90, decided: 30, decidedLine: 140, acceptance: 12, accItem: 300, accHow: 160, notVerified: 5, nvLine: 160, title: 100, map: 24, why: 260, how: 240, step: 90, steps: 3, end: 80, proofs: 4, proof: 130, check: 190, watches: 4, watch: 190, codeLines: 6, tail: 240, tasks: 12, changes: 7, questions: 5, card: 320, model: 40, does: 140, tests: 10, testLine: 180, short: 120, canBreak: 5, breakItem: 160, who: 140, examplesMin: 3, examples: 6, example: 160, notDoing: 5, notLine: 140, agreed: 8, pagePara: 420, pageSpec: 160, pageBox: 30, pagePart: 40, pageRows: 4, pageRow: 9, pagePics: 3, pageAreas: 6, pageItems: 8, pageWhat: 160, question: 160, gives: 140, costs: 140, optWhy: 140, pickWhy: 120, qLabel: 40, optTitle: 60 };
 const str = (v) => typeof v === 'string' && v.trim().length > 0;
 
 function checkItem(it, name, problems, opts) {
@@ -197,12 +197,16 @@ function validate(kind, d, opts) {
       for (const f of ['key', 'label', 'question']) if (!str(q[f])) problems.push(n + ': ' + f + ' is missing');
       const long = (v, max) => (v.length > max ? ' is too long (' + v.length + ' characters, limit ' + max + ')' : '');
       if (str(q.question) && long(q.question, LIM.question)) problems.push(n + ': question' + long(q.question, LIM.question));
+      if (str(q.label) && long(q.label, LIM.qLabel)) problems.push(n + ': label' + long(q.label, LIM.qLabel) + ': it starts the question\'s part of the copied line');
       const o = q.options;
       if (!Array.isArray(o) || o.length < 2 || o.length > 4) return problems.push(n + ': options must be 2 to 4');
-      // Every option says what it gives and what it costs the user, in plain words; why is optional.
+      // Every option says what it gives and what it costs the user, in plain words; why is optional. Each id once: a button per id.
+      const ids = new Set();
       o.forEach((x, j) => {
         if (!x || !ID.test(String(x.id || '')) || !str(x.title)) return problems.push(n + ', option ' + (j + 1) + ': needs an id (letters, digits, - or _) and a title');
         const on = n + ', option "' + x.id + '": ';
+        if (ids.has(x.id)) problems.push(on + 'the id is used twice in this question: give each option its own id'); ids.add(x.id);
+        if (long(x.title, LIM.optTitle)) problems.push(on + 'title' + long(x.title, LIM.optTitle) + ': it is the answer in the copied line');
         for (const f of ['gives', 'costs']) if (!str(x[f])) problems.push(on + f + ' is missing: what this option ' + f + ' the user, in plain words'); else if (long(x[f], LIM[f])) problems.push(on + f + long(x[f], LIM[f]));
         if (x.why !== undefined && (!str(x.why) || long(x.why, LIM.optWhy))) problems.push(on + 'why is empty or too long (limit ' + LIM.optWhy + ' characters)');
       });
@@ -316,13 +320,14 @@ function render(kind, d, opts) {
   const reply = (opts && opts.reply) || REPLY;
   if (kind === 'overview') return renderOverview(d);
   if (kind === 'plan') return require('./plan-page.js').renderPlan(d, { esc, reply, change: changePicture(kind, d, opts), overview: !!(opts && opts.modules && opts.modules.m) }); // its own template; the Repo overview tab shows .flow/overview.html, written with it
-  const v = { NOTE: '', FLOW: [], ANS: {}, H1: {}, QS: [], RB: null, X: [], KEY: 'flow-' + kind + '-' + hash(d.title) };
+  const v = { NOTE: '', STEPS: [], FLOW: [], ANS: {}, H1: {}, QS: [], RB: null, X: [], KEY: 'flow-' + kind + '-' + hash(d.title) };
   if (kind === 'questions') {
     v.FLOW = [['q', '1', 'Interview']]; v.H1.q = 'Interview: ' + d.title;
     const n = d.questions.length;
     v.ANS.q = [n ? 'You answer: is the read-back right, and ' + n + ' question' + (n > 1 ? 's' : '') + '.' : 'You answer: is the read-back right?', 'Pick, copy the line, paste it in the chat.'];
     v.RB = { who: d.readBack.who, ex: d.readBack.examples, not: d.readBack.notDoing || [] };
-    v.NOTE = 'Pick one option per question, then press Copy my answer.'; // the page's first line: what to do (ADHD: action first)
+    v.NOTE = 'Pick one option per question, then press Copy my answer.'; // what to do (ADHD: action first)
+    v.STEPS = ['Check what I understood.', 'Pick one option per question.', 'Press Copy my answer.']; // shown as the page's first line, numbered, instead of NOTE
     v.QS = d.questions.map((q) => ({ k: q.key, s: q.label, q: q.question, p: q.pick, pw: q.pickWhy, o: q.options.map((o) => [o.id, o.title, o.gives, o.costs, o.why || '', bars(o.bars)]) }));
     const u = d.understanding; const dec = d.decided || [];
     v.QM = { und: u ? 'Understanding ' + u.score + '%' + (u.bar !== undefined ? ' · bar ' + u.bar + '%' : '') : '', unk: u && u.unknown && u.unknown.length ? 'Still unknown: ' + u.unknown.join(' · ') : '', dec: dec.length ? 'Already decided: ' + dec.length + ' — not asked again' : '', decList: dec };

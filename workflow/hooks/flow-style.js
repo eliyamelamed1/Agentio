@@ -15,10 +15,10 @@ const STEP = /^(first(ly)?|second(ly)?|third(ly)?|then|next|after that|afterward
 const NUMBERED = /^\d+[.)]\s/;
 const STEP_LIST = new RegExp('^\\d+\\.?\\s+(' + Object.values(L.LABEL).join('|') + ')( ✅| \\(Current\\))?$'); // the flow's own step list
 const TABLE_RULE = /^\|?\s*:?-{3,}:?\s*(\|\s*:?-{3,}:?\s*)+\|?$/;
-// The user asked for length. Hebrew words as base64: no Hebrew letter sits in a shipped file (scripts/facts-scan.js).
+// The user asked for length: these English phrases, and the project's own words in agentio.config.json "style": { "longWords": [..] }
+// (any language; a project in a home without its own list uses the home's).
 const LONG = /\b(in full|full details?|in detail|long version|full version|show everything|walk me through)\b/i;
-const LONG_HE = ['15HXpNeZ16jXldeY', '15HXntec15XXkNeV', '15HXlNeo15fXkdeU'].map((b) => Buffer.from(b, 'base64').toString('utf8'));
-const asksLength = (prompt) => LONG.test(prompt) || LONG_HE.some((w) => prompt.includes(w));
+const asksLength = (prompt, dir) => LONG.test(prompt) || [].concat(L.setting(dir, 'style.longWords') || []).some((w) => w.trim() && prompt.toLowerCase().includes(w.trim().toLowerCase()));
 
 /** The reply's prose lines (trimmed, non-empty): fenced code blocks, markdown tables and the flow's step list removed. */
 function prose(text) {
@@ -100,7 +100,7 @@ function onPrompt(input) {
   if (!input || input.hook_event_name !== 'UserPromptSubmit') return null;
   const file = fileOf(input); const rec = L.readJson(file, null) || {}; const was = JSON.stringify(rec);
   const note = rec.note; const next = {};
-  if (asksLength(String(input.prompt || ''))) next.long = true;
+  if (asksLength(String(input.prompt || ''), L.projectDir(input))) next.long = true;
   save(file, next, was);
   return note ? '[style] The last reply broke the ADHD rules: ' + note : null;
 }

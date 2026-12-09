@@ -65,7 +65,7 @@ Why the kit is built the way it is: the decision records in [docs/decisions/](do
 - **Explain page**: summary with real numbers, the changes in the order the code runs, the review, a lesson card with a quiz, and one check for you to do by hand.
 
 Task types: `feature`, `bug`, `refactor`, `research`. Every reply starts with the step list and ends with a `🔴 Need you` line only when it needs you. The Stop hook sends a reply back (twice at most, flow open or not) when it has over 12 lines of prose, a filler opener or closer, or steps without numbers.
-A blocked tool call names the way out (the Edit or Write tool, a `STATE` command). A block that looks wrong goes to `.flow/LATER.md`; no block sends the agent to you.
+A tool call the flow blocks names the way out (the Edit or Write tool, a `STATE` command). A block that looks wrong goes to `.flow/LATER.md`; no flow-guard block sends the agent to you. Two launcher rules still do: `force-push` and `rm-root` say to ask you.
 
 ## Install
 

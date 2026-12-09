@@ -13,6 +13,8 @@ One engine, the `/flow` command. The flow calls you 3 times (questions, plan, ex
 
 Every type starts by interviewing the user (questions, shown as `1 Interview`): at least one question; each option says what it gives and costs, the agent marks its pick, nothing is pre-selected.
 
+**Reply check.** The Stop hook sends back a reply that breaks the ADHD rules (`hooks/flow-style.js`); a prompt asking for length ("in full", "walk me through", or a phrase listed in `agentio.config.json` under `style.longWords`, any language) skips it.
+
 **Status line.** `hooks/flow-statusline.js` keeps the phase list on screen (`1 Interview ✅ · [2 Plan] · 3 Tests first ...`). Turn it on in `~/.claude/settings.json`: `"statusLine": { "type": "command", "command": "node \"<repo>/.claude/hooks/flow-statusline.js\"" }`; `--then "<command>"` passes the same input to a status line you already have.
 
 Every flow ends with one decision record in the project (`flow-state.js decision`, from `.flow/decision.json`) or an explicit `decision --none "<reason>"`; the plan in `.flow/` is throwaway (the folder ignores itself). A flow may carry a factory card (`../factory/`).

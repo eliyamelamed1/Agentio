@@ -262,11 +262,11 @@ function homeConfigOf(dir) {
   const home = readJson(norm(path.resolve(dir, '..', '..')) + '/agentio.config.json', null);
   return home && home.home === true ? home : null;
 }
-/** One fallback rule for settings: a project's own value, else its home's (docs/decisions/0009). key: 'factory' (the whole object)
- *  or 'paths.<name>' (one path, e.g. paths.decisions). undefined when neither has it. */
+/** One fallback rule for settings: a project's own value, else its home's (docs/decisions/0009). key: 'factory' (the whole object),
+ *  'paths.<name>' (one path, e.g. paths.decisions) or 'style.<name>' (a list of strings). undefined when neither has it. */
 function setting(dir, key) {
   const get = (c) => key.split('.').reduce((o, k) => (o && typeof o === 'object' && !Array.isArray(o) ? o[k] : undefined), c);
-  const ok = (v) => (key === 'factory' ? !!v && typeof v === 'object' && !Array.isArray(v) : typeof v === 'string' && v.trim() !== '');
+  const ok = (v) => (key === 'factory' ? !!v && typeof v === 'object' && !Array.isArray(v) : /^style\./.test(key) ? Array.isArray(v) && v.length > 0 && v.every((x) => typeof x === 'string') : typeof v === 'string' && v.trim() !== '');
   const own = get(readJson(dir + '/agentio.config.json', null) || {}); if (ok(own)) return own;
   if (key === 'factory') return undefined; // the home's factory switch and tracker never reach a project
   const home = get(homeConfigOf(dir) || {}); return ok(home) ? home : undefined;

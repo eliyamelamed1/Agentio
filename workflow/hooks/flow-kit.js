@@ -67,18 +67,21 @@ function diff(a, b) { return Array.from(new Set(Object.keys(a).concat(Object.key
 // itself keeps every file, so the one taken when the flow opened (before any plan) and the one "kit ok" takes stay whole. A plan file
 // changed before the approval is still caught: every prompt audits before it takes an approval (flow-turn), with nothing left out while
 // the plan is not approved, an approval waits while the kit changed, and kitChanged is sticky. The live copy is never left out.
-// Any doubt (the sources' own workflow/, not a home, state unreadable, flow closed or paused, plan not approved): nothing is left out.
+// A replan (flow-replan.js) takes the approval back while the plan changes, but state.tasks still holds the approved plan's tasks
+// until the user's ok applies the new ones: their sources stay left out, and a task the replan adds counts only once approved.
+// Any doubt (the sources' own workflow/, not a home, state unreadable, flow closed or paused, plan never approved): nothing is left out.
 function planSources(root) {
   const none = () => false;
   try {
     if (path.basename(KIT) === 'workflow' || !H.isHome(root) || !H.same(L.real(path.dirname(KIT)), L.real(root))) return none;
     const st = L.readState(root);
-    if (!L.isOn(st) || !(st.approvals && st.approvals.plan === true) || !Array.isArray(st.tasks)) return none;
+    const approved = (st && st.approvals && st.approvals.plan === true) || !!(st && st.replan && typeof st.approvedPlan === 'string' && st.approvedPlan);
+    if (!L.isOn(st) || !approved || !Array.isArray(st.tasks)) return none;
     const globs = st.tasks.flatMap((t) => [].concat(t.files || [], t.tests || []));
     return (k) => /^\.\.\/(guards|team)\//.test(k) && L.matchAny(globs, k.slice(3));
   } catch (e) { return none; }
 }
-const loudLine = (what) =>'KIT CHANGED DURING A FLOW: ' + what + '. Approval and proof are void until the user says `kit ok`.';
+const loudLine = (what) => 'KIT CHANGED DURING A FLOW: ' + what + '. Approval and proof are void until the user says `kit ok`.';
 /** Compares the flow's fingerprint with the kit now. Sets state.kitChanged (sticky: only the user's "kit ok" clears it) and
  *  returns true when the state needs writing. A flow opened before this check existed gets its fingerprint now. */
 function audit(state, root) {

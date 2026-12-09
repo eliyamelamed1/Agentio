@@ -1,6 +1,6 @@
 'use strict';
 // install.js --home --check while the home's own flow is open with an approved plan: a difference in a file the plan's tasks name, whose
-// live copy in .claude/ has no uncommitted change against git HEAD, waits for the flow to close (the closing message then says to run
+// live copy in .claude/ is as it was at the commit the flow opened on (state.openedAt; HEAD for an older flow), waits for the flow to close (the closing message then says to run
 // node install.js --home). Any doubt (no state, unreadable, another folder's flow, plan not approved or changed, git fails) gives null,
 // and every difference fails as before.
 const fs = require('fs'); const os = require('os'); const path = require('path'); const cp = require('child_process');
@@ -15,7 +15,8 @@ function stateHome() {
 }
 const realOf = (p) => { try { return L.keyLower(L.norm(fs.realpathSync(p))); } catch (e) { return null; } };
 
-/** The file globs of the tasks of dir's own open flow whose approved plan is the one in .flow/ now, else null. */
+/** The file globs of the tasks of dir's own open flow whose approved plan is the one in .flow/ now, and the commit the flow opened on
+ *  ({ globs, base }; base null for a flow opened before it was recorded), else null. */
 function planGlobs(dir) {
   const home = stateHome(); if (!home) return null;
   const s = L.readState(dir, home);
@@ -23,23 +24,27 @@ function planGlobs(dir) {
   const key = (p) => L.keyLower(L.norm(path.resolve(p)));
   if (typeof s.project !== 'string' || key(s.project) !== key(dir) || !Array.isArray(s.tasks)) return null;
   const globs = s.tasks.flatMap((t) => (t && Array.isArray(t.files) ? t.files.filter((g) => typeof g === 'string' && g.trim()) : []));
-  return globs.length ? globs : null;
+  return globs.length ? { globs, base: typeof s.openedAt === 'string' && s.openedAt ? s.openedAt : null } : null;
 }
 
-/** (live) => true when <dir>/<live> ('.claude/...') has no uncommitted change against HEAD: tracked as-is (no assume-unchanged or
- *  skip-worktree flag) and not in git status, or absent from both HEAD and the tree. Null when git cannot tell, or dir is not the repo's root. */
-function liveUnchanged(dir) {
-  const env = Object.assign({}, process.env, { GIT_OPTIONAL_LOCKS: '0' }); // read only: git status may not refresh the index
+/** (live) => true when <dir>/<live> ('.claude/...') is as it was at `base`, the commit the flow opened on (state.openedAt; HEAD for
+ *  a flow opened before it was recorded): tracked as-is (no assume-unchanged or skip-worktree flag) and no difference between base
+ *  and the tree, or absent from both. So a hand edit committed during the flow still counts as a change. Null when git cannot tell,
+ *  base is no commit, or dir is not the repo's root. */
+function liveUnchanged(dir, base) {
+  const env = Object.assign({}, process.env, { GIT_OPTIONAL_LOCKS: '0' }); // read only: git may not refresh the index
   for (const k of ['GIT_DIR', 'GIT_WORK_TREE', 'GIT_INDEX_FILE', 'GIT_OBJECT_DIRECTORY', 'GIT_CEILING_DIRECTORIES']) delete env[k];
   const git = (args) => cp.spawnSync('git', args, { cwd: dir, encoding: 'utf8', env, maxBuffer: 64 * 1024 * 1024 });
   const top = git(['rev-parse', '--show-toplevel']);
   if (top.status !== 0 || !realOf(dir) || realOf(top.stdout.trim()) !== realOf(dir)) return null;
-  const st = git(['status', '--porcelain=v1', '-z', '--no-renames', '--untracked-files=no', '--', '.claude']);
+  const at = git(['rev-parse', '--verify', '-q', (base || 'HEAD') + '^{commit}']); const commit = at.stdout.trim();
+  if (at.status !== 0 || !commit) return null;
+  const st = git(['diff', '--name-only', '-z', '--no-renames', commit, '--', '.claude']);
   const ls = git(['ls-files', '-z', '-v', '--', '.claude']);
-  const head = git(['ls-tree', '-r', '-z', '--name-only', 'HEAD', '--', '.claude']);
+  const head = git(['ls-tree', '-r', '-z', '--name-only', commit, '--', '.claude']);
   if (st.status !== 0 || ls.status !== 0 || head.status !== 0) return null;
   const list = (out) => out.split('\0').filter(Boolean);
-  const changed = new Set(list(st.stdout).map((e) => e.slice(3)));
+  const changed = new Set(list(st.stdout));
   const tag = new Map(list(ls.stdout).map((e) => [e.slice(2), e[0]]));
   const inHead = new Set(list(head.stdout));
   return (live) => {
@@ -53,8 +58,8 @@ function liveUnchanged(dir) {
  *  paths in the kit) matches a task's files and the live copy is unchanged. The sources must be dir's own: the kit checks itself. */
 function waiter(dir) {
   if (realOf(ROOT) !== realOf(dir)) return null;
-  const globs = planGlobs(dir); if (!globs) return null;
-  const unchanged = liveUnchanged(dir); if (!unchanged) return null;
+  const plan = planGlobs(dir); if (!plan) return null; const globs = plan.globs;
+  const unchanged = liveUnchanged(dir, plan.base); if (!unchanged) return null;
   const named = (src) => { const r = fwd(path.relative(ROOT, src)); return !!r && !/^\.\.(\/|$)/.test(r) && !path.isAbsolute(r) && L.matchAny(globs, r); };
   return { unchanged, wait: (srcs, live) => [].concat(srcs).some(named) && unchanged(live) };
 }
