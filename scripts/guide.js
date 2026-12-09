@@ -410,19 +410,32 @@ function build(root, opts) {
   return data;
 }
 
-const OUT = (root) => ({ html: path.join(root, 'docs', 'guide.html'), oldJson: path.join(root, 'docs', 'guide.json') });
+const OUT = (root) => ({ html: path.join(root, 'docs', 'guide.html'), oldJson: path.join(root, 'docs', 'guide.json'), overview: path.join(root, 'docs', 'overview.html') });
 const jsonText = (d) => JSON.stringify(d) + '\n';
 function outputs(root, opts) { const d = build(root, opts); return { data: d, json: jsonText(d), html: require('./guide-html.js').render(d) }; }
+/** docs/overview.html is written by hand, but its numbers are the repo's: the decision count and the guide's scoreboard. write() sets
+ *  them, so a flow that adds a decision record (the engine runs this script then, flow-decisions.js rebuildGuide) leaves the page true.
+ *  The page's text with the numbers of totals T, or null when the repo has no overview page. */
+function overviewText(root, T) {
+  const was = rd(path.join(root, 'docs', 'overview.html')); if (was === null) return null;
+  const n = { rated: T.enforced + T.notEnforced, enforced: T.enforced, coverage: T.coverage, form: T.form, instruction: T.instruction };
+  return nl(was).replace(/(data-n="(\w+)">)\d+</g, (m, a, k) => (k in n ? a + n[k] + '<' : m)).replace(/(data-count="decisions">)\d+</, (m, a) => a + T.decisions + '<');
+}
 function check(root, opts) {
   root = path.resolve(root || KIT); const out = outputs(root, opts); const f = OUT(root); const bad = [];
   if (rd(f.html) === null || nl(rd(f.html)) !== out.html) bad.push('docs/guide.html is ' + (rd(f.html) === null ? 'missing' : 'out of date') + ': run node scripts/guide.js');
+  const ov = overviewText(root, out.data.kit.totals); if (ov !== null && ov !== nl(rd(f.overview))) bad.push('docs/overview.html: its counts are out of date: run node scripts/guide.js');
   if (exists(f.oldJson)) bad.push('docs/guide.json is no longer written (node scripts/guide.js --json prints it): delete it');
   let current = true; try { current = require(path.join(root, 'guards', 'context.js')).readmeCurrent(); } catch (e) { current = false; }
   if (!current) bad.push('guards/README.md: the generated rules or layers block is out of date: run node guards/context.js --rules --write');
   return bad;
 }
-function write(root, opts) { root = path.resolve(root || KIT); const out = outputs(root, opts); const f = OUT(root); fs.mkdirSync(path.dirname(f.html), { recursive: true }); fs.writeFileSync(f.html, out.html); return out.data; }
-module.exports = { KIT, TAB_IDS, CLAIMS, OTHER, MAX_DESC, front, describe, headerSentence, walkDirs, findClaims, folderProblems, build, outputs, check, write };
+function write(root, opts) {
+  root = path.resolve(root || KIT); const out = outputs(root, opts); const f = OUT(root); fs.mkdirSync(path.dirname(f.html), { recursive: true }); fs.writeFileSync(f.html, out.html);
+  const ov = overviewText(root, out.data.kit.totals); if (ov !== null && ov !== nl(rd(f.overview))) fs.writeFileSync(f.overview, ov);
+  return out.data;
+}
+module.exports = { KIT, TAB_IDS, CLAIMS, OTHER, MAX_DESC, front, describe, headerSentence, walkDirs, findClaims, folderProblems, build, outputs, check, write, overviewText };
 
 if (require.main === module) {
   const a = process.argv.slice(2);

@@ -12,10 +12,12 @@ const OLD_ROLES = ['backend-engineer', 'ceo', 'codebase-owner', 'cto', 'definiti
   'miss-investigator', 'orchestrator', 'product', 'project-manager', 'qa-explorer', 'quality-lead', 'research-auditor', 'researcher',
   'staging-patrol', 'tester', 'token-keeper', 'ui-ux-designer', 'user-advocate', 'ux-researcher'];
 
-test('The nineteen kit decisions are recorded, one short file each: Decision, Why, Rejected, Date', () => {
+test('The kit decisions are recorded, one short numbered file each: Decision, Why, Rejected, Date', () => {
   const recs = D.list(DIR);
-  assert.equal(recs.length, 21, recs.map((r) => r.file).join());
-  assert.deepEqual(recs.map((r) => r.id), ['0001', '0002', '0003', '0004', '0005', '0006', '0007', '0008', '0009', '0010', '0011', '0012', '0013', '0014', '0015', '0016', '0017', '0018', '0019', '0020', '0021']);
+  // At least the 22 of today; each flow that closes here adds the next number (flow-decisions.js writeRecord), so no fixed total.
+  assert.ok(recs.length >= 22, recs.map((r) => r.file).join());
+  assert.deepEqual(recs.map((r) => r.id), recs.map((r, i) => String(i + 1).padStart(4, '0')), 'numbered 0001 on, no gap, no dated name');
+  assert.equal(recs[21].id, '0022'); assert.match(recs[21].title, /calls the user three times/);
   for (const r of recs) {
     const head = read(path.join(DIR, r.file)).split(/^## /m)[0].trim().split('\n');
     assert.ok(head.length >= 5 && head.length <= 10, r.file + ': ' + head.length + ' lines before the first ## section');

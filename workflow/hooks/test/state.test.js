@@ -61,10 +61,11 @@ test('review PASS moves on only with skip reasons for skipped findings', () => {
   assert.equal(cli(d, 'next').code, 0); assert.equal(state(d).phase, 'retro');
 });
 test('retro needs RETRO.md and the decision record (or "none"); explain needs the explain page', () => {
-  const d = project(); at(d, 'retro'); assert.notEqual(cli(d, 'next').code, 0);
+  const d = project(); fs.writeFileSync(d + '/green', ''); at(d, 'retro'); assert.notEqual(cli(d, 'next').code, 0);
   fs.writeFileSync(d + '/.flow/RETRO.md', '- lesson'); assert.match(cli(d, 'next').err, /no decision record yet/);
   assert.equal(cli(d, 'decision', '--none', 'nothing decided').code, 0); assert.match(cli(d, 'next').err, /\.flow\/PACE\.md is missing/);
-  assert.equal(cli(d, 'pace', '--none', 'nothing to learn').code, 0); assert.equal(cli(d, 'next').code, 0); assert.equal(state(d).phase, 'explain');
+  assert.equal(cli(d, 'pace', '--none', 'nothing to learn').code, 0); assert.match(cli(d, 'next').err, /no green full run after the flow's records/);
+  assert.equal(cli(d, 'verify').code, 0); assert.equal(cli(d, 'next').code, 0); assert.equal(state(d).phase, 'explain');
   assert.match(cli(d, 'next').err, /explain\.html/);
 });
 test('task: switches the current task, unknown id refused', () => {

@@ -155,7 +155,9 @@ const GATES = {
     if (bare.length) return 'every skipped finding needs a reason ("- finding — reason: ..."). Missing on ' + bare.length + ' line(s).';
     return null;
   },
-  retro: () => (!exists('RETRO.md') ? '.flow/RETRO.md is missing. Write up to 3 lessons.' : !state.decision ? NO_DECISION : P.retroWhy(dir, root, state, IND, STATE_CMD) || evalsGate()),
+  // The flow's records (decision, stats, the kit's guide page) land in the repo in retro: a full run must pass after the last of them.
+  retro: () => (!exists('RETRO.md') ? '.flow/RETRO.md is missing. Write up to 3 lessons.' : !state.decision ? NO_DECISION : P.retroWhy(dir, root, state, IND, STATE_CMD) || evalsGate()
+    || (isCode() && !isVerified() ? 'no green full run after the flow\'s records (or a later change). Run: ' + STATE_CMD + ' verify' : null)),
   explain: () => {
     if (!exists('explain.html')) return '.flow/explain.html is missing. Build it with build-page.js explain.';
     return 'the explain page is built. The flow now waits for the user (/flow ok). Do not continue.'; // always: no setting skips this stop
@@ -186,7 +188,7 @@ if (verb === 'start') {
 }
 // The project's flow stats and the last flows' timelines: read-only, with or without a flow open.
 if (verb === 'stats' && rest[0] === '--rewrite') {
-  if (!state || !state.statsFile || !['explain'].includes(state.phase)) fail('stats --rewrite is for the explain phase of a flow that has its record.');
+  if (!state || !state.statsFile || !['retro', 'explain'].includes(state.phase)) fail('stats --rewrite is for the retro and explain phases of a flow that has its record.');
   const sf = ST.write(dir, root, state); S.accept(dir, [sf]); L.writeState(dir, state); process.stdout.write(where + 'Rewrote ' + sf + ' from the timeline.\n'); process.exit(0);
 }
 if (verb === 'stats' && rest[0] === '--value') { const v = ST.verified(dir); const r = ST.valueReport(v.recs); process.stdout.write(where + (rest.includes('--json') ? JSON.stringify(r, null, 1) : ST.valueText(r)) + '\n'); process.exit(0); }
@@ -220,15 +222,20 @@ if (RP.waiting(state) && ['next', 'red', 'task'].includes(verb)) fail('a replan 
 if (verb === 'decision') {
   if (!['retro', 'explain'].includes(state.phase)) fail('the decision is recorded in the retro or explain phase (now: ' + state.phase + ').');
   if (state.decision) fail('a decision is already recorded for this flow: ' + (state.decision.file || 'none (' + state.decision.none + ')') + '.');
+  let said;
   if (rest[0] === '--none') {
     const why = rest.slice(1).join(' ').trim(); if (!why) fail('give the reason: decision --none "<reason>"');
-    state.decision = { none: why.slice(0, DEC.LIM.reason) }; done('No decision recorded: ' + state.decision.none + '. The explain page says so.');
+    state.decision = { none: why.slice(0, DEC.LIM.reason) }; said = 'No decision recorded: ' + state.decision.none + '. The explain page says so.';
+  } else {
+    const draft = L.readJson(F + '/decision.json', null); const p = draft ? DEC.draftProblems(draft) : ['.flow/decision.json is missing: { "title", "decisions": [..], "why", "rejected": [..] }'];
+    if (p.length) fail('the decision was not written. Fix .flow/decision.json:\n- ' + p.join('\n- '));
+    const w = DEC.writeRecord(dir, draft, new Date().toISOString().slice(0, 10), state.card && state.card.id);
+    S.accept(dir, [w.file, w.index]); // the engine's own write is not a change outside the task
+    state.decision = { file: w.file }; said = 'Decision kept: ' + w.file + ' (index: ' + w.index + ').';
   }
-  const draft = L.readJson(F + '/decision.json', null); const p = draft ? DEC.draftProblems(draft) : ['.flow/decision.json is missing: { "title", "decisions": [..], "why", "rejected": [..] }'];
-  if (p.length) fail('the decision was not written. Fix .flow/decision.json:\n- ' + p.join('\n- '));
-  const w = DEC.writeRecord(dir, draft, new Date().toISOString().slice(0, 10), state.card && state.card.id);
-  S.accept(dir, [w.file, w.index]); // the engine's own write is not a change outside the task
-  state.decision = { file: w.file }; done('Decision kept: ' + w.file + ' (index: ' + w.index + ').');
+  // Every record the flow lands in the repo is written now, in retro, so the green full run that leaving retro needs comes after them.
+  const sf = ST.writeKept(dir, root, state, S.accept); const g = DEC.rebuildGuide(dir); if (g && g.file) S.accept(dir, [g.file].concat(g.also));
+  done(said + (sf ? '\nStats: ' + sf + '.' : '') + (g ? (g.file ? ' Guide page rebuilt: ' + g.file + '.' : ' ' + g.error) : '') + (isCode() ? '\nNow run: ' + STATE_CMD + ' verify (a full run after the flow\'s last record), then next.' : ''));
 }
 if (verb === 'task') {
   if (!state.tasks.some((t) => t.id === rest[0])) fail('no task "' + rest[0] + '". Tasks: ' + state.tasks.map((t) => t.id).join(', '));
@@ -274,8 +281,6 @@ if (verb === 'next') {
   if (state.phase === 'review' && !open) T.reviewRound(dir, state.reviewRounds + 1, reviewRecords());
   const left = state.phase; state.phase = state.phases[state.phases.indexOf(state.phase) + 1]; state.needYou = null; require('./flow-proof').resetRounds(state);
   T.add(dir, { k: 'phase', from: left, to: state.phase });
-  // The flow's stats record, beside its decision record (flow-stats.js); rewritten with the final times when the user closes the flow.
-  if (state.phase === 'explain') { try { const sf = ST.write(dir, root, state); S.accept(dir, [sf]); } catch (e) { process.stderr.write('[flow-state] the stats record could not be written: ' + String(e.message || e).split('\n')[0] + '\n'); } }
   if (state.phase === 'explain' && state.card) FAC().onExplain(dir, state);
   if (state.phase === 'retro' && fs.existsSync(GATE)) gate(['--snapshot', retroBase()]); // the skill text before the retro edits it
   S.sync(dir, state, true);

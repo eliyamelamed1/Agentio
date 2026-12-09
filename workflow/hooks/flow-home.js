@@ -95,11 +95,13 @@ function homePlanFileLate(realHome, homeFlowState, it) {
   return !!rs && ['verify', 'simplify'].includes(st.phase) && !!L.taskOf(st, rs);
 }
 
-/** The CONTENT of the files outside .claude/ (and .flow/, the decisions and stats records the flow writes after its last verify) as a
- *  hash: each file's path and git blob id (git hash-object, nothing written), so a plain commit changes nothing. Kept at each green
- *  verify (state.verifiedOutside), compared when the home's own flow closes (installLine). No git, or a folder git ignores: L.treeHash. */
+/** The CONTENT of the files outside .claude/ (and .flow/, the decisions and stats records the flow writes, and the guide page the
+ *  engine rebuilds with them) as a hash: each file's path and git blob id (git hash-object, nothing written), so a plain commit changes
+ *  nothing. Kept at each green verify (state.verifiedOutside), compared when the home's own flow closes (installLine). The records are
+ *  written in retro and verified before it is left (flow-state.js); the close only rewrites the stats record's numbers. No git, or a
+ *  folder git ignores: L.treeHash. */
 function outsideHash(dir) {
-  const skip = ['.claude', '.flow', require('./flow-decisions').relDir(dir), require('./flow-stats').relDir(dir)];
+  const skip = ['.claude', '.flow', require('./flow-decisions').relDir(dir), require('./flow-stats').relDir(dir), 'docs/guide.html'];
   const git = (args, input) => cp.spawnSync('git', args, { cwd: dir, encoding: 'utf8', input, maxBuffer: 64 * 1024 * 1024 });
   const ls = git(['ls-files', '-z', '-c', '-o', '--exclude-standard', '--', '.'].concat(skip.map((s) => ':(exclude)' + s)));
   if (ls.status !== 0 || git(['check-ignore', '-q', '.']).status === 0) return L.treeHash(dir, skip);

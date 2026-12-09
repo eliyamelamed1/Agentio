@@ -73,7 +73,7 @@ function cardToDone(kit) {
   fs.writeFileSync(kit.proj + '/.flow/decision.json', JSON.stringify({ title: 'Lock after five failed logins', decisions: ['Lock for 15 minutes after 5 failures'], why: 'Stops guessing.', rejected: ['No limit'] }));
   assert.match(ok(K.cli(kit, 'decision'), 'decision').out, /^Decision kept: docs\/decisions\/\d{4}-\d{2}-\d{2}-lock-after-five-failed-logins\.md/m);
   ok(K.cli(kit, 'pace', '--none', 'the pace retro is not under test here'), 'pace');
-  ok(K.cli(kit, 'next'), 'retro → explain'); assert.equal(status(file), 'gate-b');
+  ok(K.cli(kit, 'verify'), 'a full run after the flow\'s records'); ok(K.cli(kit, 'next'), 'retro → explain'); assert.equal(status(file), 'gate-b');
   // Stop 3, Gate B: the explain page with the acceptance proof and the receipts.
   const acc = BODY.Acceptance.split('\n').map((l, i) => ({ item: l.replace(/^- /, ''), proven: true, how: i ? 'login.test.js passes' : 'manual: 6th try refused' }));
   const x = page(kit, 'explain', Object.assign(fx('explain'), { acceptance: acc, notVerified: ['The real database', 'e2e: not run (no command)'] }));
