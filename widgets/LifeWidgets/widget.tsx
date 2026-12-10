@@ -60,7 +60,7 @@ function Tabs({ tab }: { tab: string }) {
   </HStack>
 }
 async function taskRows() {
-  const { tasks, stale } = await loadTasks()
+  const { tasks, stale, err } = await loadTasks()
   // merge optimistic ticks
   const ov = getOv(), now = Date.now(); let changed = false
   const rows: Row[] = tasks.map(t => ({ ...t, done: false }))
@@ -71,7 +71,7 @@ async function taskRows() {
   }
   if (changed) setOv(ov)
   rows.sort((a, b) => (a.due ?? T).localeCompare(b.due ?? T) || (a.tm ?? "99").localeCompare(b.tm ?? "99"))
-  return { rows, stale }
+  return { rows, stale, err }
 }
 async function TasksWidget() {
   const { rows, stale } = await taskRows()
@@ -98,6 +98,7 @@ async function TasksWidget() {
     }
     body.push(<TaskRow t={t} />)
   }
+  if (stale) body.unshift(<ErrLine err={err} />)
   if (!sl.length) body.push(<Text font={12} foregroundStyle={C.dim} padding={{ top: 8 }}>{stale ? "Can't reach Notion right now" : "Nothing here ✓"}</Text>)
   return <VStack alignment="leading" spacing={2} padding={11}>
     <Header title="☐ Tasks" right={<HStack spacing={6}><Text font={11} fontWeight="semibold" foregroundStyle={stale ? C.over : C.left}>{stale ? "offline" : `${left} left`}</Text><Tabs tab={tab} /></HStack>} />
@@ -106,6 +107,8 @@ async function TasksWidget() {
     <AddBar page={page} pages={pages} pkey={key} />
   </VStack>
 }
+
+const ErrLine = ({ err }: { err?: string }) => err ? <Text font={10} lineLimit={2} foregroundStyle={C.over}>⚠ Tasks: {err.includes("No Notion token") ? "no Notion token. Open LifeWidgets → Save and test" : err}</Text> : null
 
 // ---------------- CALENDAR (month/week + selected day's items) ----------------
 function EvRow({ e, meta }: { e: Ev; meta?: string }) {
@@ -167,19 +170,20 @@ async function CalendarWidget() {
   }
   if (!large) { // medium: this week + selected day
     const sun = addDays(T, -new Date().getDay()), week = Array.from({ length: 7 }, (_, i) => addDays(sun, i))
-    const evs = await loadEvents(sun, 60), { rows } = await taskRows(), sel = ui.wkSel && week.includes(ui.wkSel) ? ui.wkSel : T
+    const evs = await loadEvents(sun, 60), { rows, err } = await taskRows(), sel = ui.wkSel && week.includes(ui.wkSel) ? ui.wkSel : T
     const list = dayList(evs, rows, sel, 2, false)
     return <VStack alignment="leading" spacing={4} padding={11}>
       <Header title="📅 This week" />
       <HStack spacing={3}>{week.map(k => <Cell k={k} evs={evs} rows={rows} sel={sel} which="week" h={34} w={Math.floor((W - 18) / 7)} />)}</HStack>
       {list.length ? list : <Text font={11} foregroundStyle={C.dim} padding={{ leading: 6 }}>Nothing this day ✓</Text>}
+      <ErrLine err={err} />
       <Spacer />
     </VStack>
   }
   // large: month
   const base = new Date(); base.setDate(1); base.setMonth(base.getMonth() + ui.calMonth)
   const first = ymd(base), dim = new Date(base.getFullYear(), base.getMonth() + 1, 0).getDate()
-  const evs = await loadEvents(first, Math.max(dim, 45)), { rows } = await taskRows()
+  const evs = await loadEvents(first, Math.max(dim, 45)), { rows, err } = await taskRows()
   const sel = ui.calSel ?? (ui.calMonth === 0 ? T : first)
   const cells: (string | null)[] = [...Array(base.getDay()).fill(null), ...Array.from({ length: dim }, (_, i) => addDays(first, i))]
   while (cells.length % 7) cells.push(null)
@@ -201,6 +205,7 @@ async function CalendarWidget() {
     <RoundedRectangle fill="#2c2c2c" frame={{ height: 1 }} padding={{ vertical: 3 }} />
     <Text font={10.5} fontWeight="semibold" foregroundStyle="#b5b5b5">{sel === T ? "Today, " + shortDate(T) : (sel === addDays(T, 1) ? "Tomorrow, " : ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][new Date(sel + "T12:00:00").getDay()] + ", ") + shortDate(sel)}</Text>
     {list.length ? list : <Text font={11} foregroundStyle={C.dim} padding={{ leading: 6 }}>Nothing this day ✓</Text>}
+    <ErrLine err={err} />
     <Spacer />
   </VStack>
 }

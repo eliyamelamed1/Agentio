@@ -44,20 +44,21 @@ function toTask(p: any): Task {
   const due = prop(p, "Due")?.date?.start ?? null
   return { id: p.id, n: (prop(p, "Task name")?.title ?? []).map((x: any) => x.plain_text).join("") || "Untitled", due: due ? due.slice(0, 10) : null, tm: due && due.length > 10 ? due.slice(11, 16) : null, tp: prop(p, "Topic")?.select?.name ?? "Other", myDay: !!prop(p, "My Day")?.checkbox }
 }
-export async function loadTasks(): Promise<{ tasks: Task[]; stale: boolean }> {
+export async function loadTasks(): Promise<{ tasks: Task[]; stale: boolean; err?: string }> {
   try {
     const horizon = addDays(todayKey(), 30), out: Task[] = []; let cursor: string | undefined
     do {
       const res: any = await notion(`data_sources/${TASKS_DS}/query`, "POST", {
         page_size: 100, start_cursor: cursor,
-        filter: { and: [{ property: "Done", checkbox: { equals: false } }, { property: "Type", select: { does_not_equal: "Event" } },
+        filter: { and: [{ property: "Done", checkbox: { equals: false } }, { or: [{ property: "Type", select: { is_empty: true } }, { property: "Type", select: { does_not_equal: "Event" } }] },
+          
           { or: [{ property: "Due", date: { on_or_before: horizon } }, { property: "My Day", checkbox: { equals: true } }] }] },
         sorts: [{ property: "Due", direction: "ascending" }]
       })
       out.push(...res.results.map(toTask)); cursor = res.has_more ? res.next_cursor : undefined
     } while (cursor && out.length < 300)
-    Storage.set("tasks", out); return { tasks: out, stale: false }
-  } catch (e) { return { tasks: Storage.get<Task[]>("tasks") ?? [], stale: true } }
+    Storage.set("tasks", out); Storage.remove("taskErr"); return { tasks: out, stale: false }
+  } catch (e: any) { const err = String(e?.message ?? e); Storage.set("taskErr", err); return { tasks: Storage.get<Task[]>("tasks") ?? [], stale: true, err } }
 }
 export async function setDone(id: string, done: boolean) {
   await notion(`pages/${id}`, "PATCH", { properties: { "Done": { checkbox: done }, "Status": { status: { name: done ? "Done" : "Not started" } } } })
