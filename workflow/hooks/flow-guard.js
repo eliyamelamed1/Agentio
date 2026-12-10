@@ -68,7 +68,7 @@ const shell = tool === 'Bash' || tool === 'PowerShell' || (typeof ti.command ===
 W.hookDirs.push(root + '/.claude/hooks', root + '/workflow/hooks', root + '/.claude/guards', root + '/guards');
 // A script file the guard reads before it runs (flow-walk scriptRun): the kit's own scripts are trusted, the rest are read.
 W.trusted.push((abs) => { const r = L.rel(L.real(root), abs); return r !== null && (KIT_IN_PROJECT.test(r) || (H.isHome(root) || fs.existsSync(root + '/workflow/hooks/flow-lib.js')) && KIT_SOURCE.test(r)); });
-W.trusted.push((abs) => worktreeKitScript(root, abs, (r) => KIT_IN_PROJECT.test(r) || KIT_SOURCE.test(r)));
+W.trusted.push((abs) => worktreeKitScript(root, abs, (r) => KIT_IN_PROJECT.test(r) || KIT_SOURCE.test(r)), (abs, args) => require('./flow-script').kitScript(root, abs, args));
 let items;
 try {
   items = shell ? W.walkFor(tool, ti.command, startDir, home) : ti.file_path || ti.notebook_path ? [W.fileTarget(ti.file_path || ti.notebook_path, startDir, home)] : [];
@@ -76,7 +76,7 @@ try {
 // Always, flow open or not: a kit hook run by hand reads a fake prompt, so it could approve, "kit ok", "seal ok" or reset.
 const hookRun = items.find((it) => it.kind === 'hookrun');
 const scriptRun = items.find((it) => it.kind === 'scriptrun');
-if (scriptRun) block('this runs a script that reaches the kit (' + scriptRun.why + '). Hooks are run by Claude Code only: a script that feeds them a made-up prompt, or changes their state or settings, would pass for the user. Run STATE (flow-state.js) for phase changes; make the rest with the Edit or Write tool, or run its commands one by one.');
+if (scriptRun) block('this runs a script that reaches the kit (' + scriptRun.why + '). Hooks are run by Claude Code only: a script that feeds them a made-up prompt, or changes their state or settings, would pass for the user. Run STATE (flow-state.js) for phase changes; in the kit, run one test file with: node run-tests.js --only <file>; make the rest with the Edit or Write tool, or run its commands one by one.');
 // Always: Claude's own transcripts are the user's record of what was said; the agent never rewrites them.
 const projectsDir = L.real(L.norm(process.env.CLAUDE_CONFIG_DIR || home + '/.claude') + '/projects');
 const transcriptHit = items.find((it) => it.kind === 'path' && (isTranscript(projectsDir, it.abs) || (it.folder && W.reaches(it, projectsDir))));

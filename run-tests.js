@@ -16,8 +16,9 @@
 // Temp dirs: every test file runs with its own TMPDIR/TEMP/TMP (a fresh dir under the real temp dir), so every mkdtemp in the test, in its
 // helpers and in the scripts it spawns lands there; the dir is removed when the file ends. A failed file keeps it only with
 // AGENTIO_KEEP_TMP=1, and the kept path is printed. (`node --test <file>` alone does not go through here and still leaves its dirs.)
-//   node run-tests.js --only <file>  one test file, no extras (used by test/run-tests.test.js)
-// Each run writes its times to os.tmpdir()/agentio-test-times.json (node scripts/test-times.js --last prints the slowest).
+//   node run-tests.js --only <file>  one test file, no extras, with its own temp dir like every file: the way to run one test file while
+//                                building (the guard blocks `node --test <file>` on a file that names a hook). Writes no times and marks nothing green.
+// Each other run writes its times to os.tmpdir()/agentio-test-times.json (node scripts/test-times.js --last prints the slowest).
 const fs = require('fs'); const os = require('os'); const path = require('path'); const cp = require('child_process');
 const ROOT = __dirname;
 const SKIP = new Set(['node_modules', '.git', 'fixtures', 'vendor']);
@@ -59,7 +60,9 @@ const argv = process.argv.slice(2);
 const opt = (k) => { const i = argv.indexOf(k); return i >= 0 ? argv[i + 1] : null; };
 const set = opt('--set');
 if (set && set !== 'windows') { console.error('run-tests: unknown --set ' + set + ' (known: windows)'); process.exit(2); }
-const mode = argv.includes('--quick') ? 'quick' : argv.includes('--changed') ? 'changed' : 'full';
+// --only: one file and nothing else. It never marks anything green: no times file (not the flow's verified state, not the push gate's
+// record either: neither is written by this runner, only by flow-state.js verify and guards/prepush.js), and its summary says "only".
+const mode = opt('--only') ? 'only' : argv.includes('--quick') ? 'quick' : argv.includes('--changed') ? 'changed' : 'full';
 const cpus = (os.availableParallelism ? os.availableParallelism() : os.cpus().length) || 1;
 const workers = Math.max(1, Number(opt('--workers') || process.env.AGENTIO_TEST_WORKERS) || Math.min(4, cpus));
 let files = allFiles(); let extra = [EVALS, GUIDE];
@@ -119,7 +122,7 @@ function failures(r) {
   for (const r of bad) console.log('\n===== FAILED: ' + r.job.name + ' (exit ' + r.code + ') =====\n' + (r.job.args[0] === '--test' ? failures(r) : r.out.trim()));
   const sum = (k) => done.reduce((n, r) => n + r[k], 0);
   const wall = Date.now() - t0;
-  try { fs.writeFileSync(TIMES, JSON.stringify({ mode, workers, wallMs: wall, files: Object.fromEntries(Object.entries(last).concat(done.map((r) => [r.job.name, r.ms]))) })); } catch (e) { /* only a convenience */ }
+  if (mode !== 'only') try { fs.writeFileSync(TIMES, JSON.stringify({ mode, workers, wallMs: wall, files: Object.fromEntries(Object.entries(last).concat(done.map((r) => [r.job.name, r.ms]))) })); } catch (e) { /* only a convenience */ }
   console.log('\n# tests ' + sum('tests') + ' / pass ' + sum('pass') + ' / fail ' + sum('fail') + ' / skipped ' + sum('skipped') + ' · ' + (jobs.length - bad.length) + ' of ' + jobs.length + ' jobs ok · ' + mode + ' · ' + fmt(wall));
   process.exit(bad.length ? 1 : 0);
 })();

@@ -262,8 +262,9 @@ function turn(input) {
       'Commands: STATE = ' + STATE_CLI + ' · PAGE = ' + PAGE_CLI + ' (run from the repo root).',
       'Rules: follow the flow skill. Change phase only with: STATE next (it checks the gate). Stay inside the task files. Record decisions in .flow/DECISIONS.md, out-of-scope ideas in .flow/LATER.md.'
     );
-    // Words mid-work (4 words or more; no approval, command or ok-word) may change the task: replan in place (flow-replan.js).
-    if (RP.PHASES.includes(state.phase) && state.approvedPlan && !plainOk && !cmd && !named && !kitOk && !sealOk && !scopeOk && !depthOk && typed.split(/\s+/).length >= 4) phase.push('[flow] The user wrote during the work. If it changes the task: update the plan in place (STATE replan --start, edit plan.json and tasks.json, critic, STATE replan) and ask for one /flow ok. Never start a new flow for it.');
+    // Words mid-work (4 words or more; no approval, command or ok-word) may change the task: replan in place (flow-replan.js). A harness
+    // notice (a background task done, a helper's hand-back) is not the user's words (RP.fromUser).
+    if (RP.PHASES.includes(state.phase) && state.approvedPlan && RP.fromUser(typed) && !plainOk && !cmd && !named && !kitOk && !sealOk && !scopeOk && !depthOk && typed.split(/\s+/).length >= 4) phase.push('[flow] The user wrote during the work. If it changes the task: update the plan in place (STATE replan --start, edit plan.json and tasks.json, critic, STATE replan) and ask for one /flow ok. Never start a new flow for it.');
   } else if (!state || (!state.active && !state.corrupt)) {
     if (forced) phase.push('[flow] The user typed /flow. You MUST start the flow for this task: load the flow skill, pick the type (feature, bug, refactor, research), then run: ' + STATE_CLI + ' start <type> "<task in one line>"');
     else phase.push('[flow] No flow is open. If this message is a task that needs planning (a feature, a change across files, a risky fix, a design or research task), start the flow by yourself: load the flow skill, then run: ' + STATE_CLI + ' start <type> "<task in one line>" with type feature, bug, refactor or research. Say in your first line which type you picked. A quick question or a one-file tweak: just do it, no flow.');

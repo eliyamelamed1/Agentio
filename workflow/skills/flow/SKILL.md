@@ -57,7 +57,7 @@ Move to the next phase only with `STATE next`. It refuses when the phase did not
 
 For the next task: `STATE task <id>`, write its test, `STATE red`, then its code. An idea outside the plan goes to `.flow/LATER.md`, not into the code. A choice you made alone goes to `.flow/DECISIONS.md` with one line of why. When every task is built: `STATE next`.
 
-While building, run only the tests the change touches: the project's `testChanged` command if its config has one, else the task's test files. **verify** runs the full set.
+While building, run only the tests the change touches: the project's `testChanged` command if its config has one, else the task's test files (in the kit, one test file: `node run-tests.js --only <file>`). **verify** runs the full set.
 
 **verify.** `STATE verify` runs tests, typecheck, lint and then `e2e` (the real-app check, when the config has one) and writes `.flow/VERIFY.md`; without an e2e command it says "e2e: not run (no command)", and the explain page must say so under `notVerified`. Red: fix the code, never the test. Then plant a bug: `STATE mutate <a changed source file>` flips one operator, runs the tests, puts the file back; "survived" means no test catches it: add a test the task's files allow and verify again, else say so under `notVerified`. Also do the hand check you promised in the plan if you can run the app. A task that changed a UI file (component, style, page) leaves verify only with a desktop and a phone screenshot taken after the last UI edit, named in `.flow/screens.json`: `{ "desktop": "<png>", "phone": "<png>" }`. `STATE next`.
 

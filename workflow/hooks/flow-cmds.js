@@ -126,6 +126,8 @@ const GIT_READ = [
   'status', 'diff', 'log', 'show', 'blame', 'grep', 'branch', 'remote', 'fetch', 'push', 'rev-parse', 'ls-files', 'ls-remote', 'ls-tree', 'config', 'tag',
   'describe', 'shortlog', 'add', 'commit', 'reflog', 'cat-file', 'whatchanged', 'rev-list', 'show-ref', 'for-each-ref', 'help', 'version', 'notes',
   'count-objects', 'fsck', 'gc', 'init', 'archive', 'bundle', 'format-patch', 'merge-base', 'name-rev', 'var',
+  // Read-only plumbing: no flag of theirs writes the tree, but the diff options' --output <file> (refused below for every verb).
+  'check-ignore', 'check-attr', 'diff-tree', 'diff-index', 'diff-files', 'show-branch', 'cherry', 'range-diff',
 ];
 const GIT_VALUED = /^(-c|-b|-B|--branch|--depth|-o|--origin|--reference|--config|--template|-j|-m|-F|--file|-C|-s|--source)$/;
 // Whole-tree moves. In a project they pass from the build phase on: what they change in a sealed file (a locked test, the plan)
@@ -136,6 +138,9 @@ function gitWrites(args, exists) {
   const ps = positional(args, GIT_VALUED);
   const sub = (ps[0] || '').toLowerCase(); const rest = ps.slice(1); const has = (re) => args.some((a) => re.test(a));
   const tag = (list) => list.map((p) => (typeof p === 'string' ? { path: p, gitSub: sub } : p));
+  // The diff options' --output=<file> (diff, log, show, diff-tree ...) writes that file.
+  const o = args.findIndex((a) => /^--output(=|$)/.test(a));
+  if (o >= 0) return tag([args[o].includes('=') ? args[o].slice(9) : args[o + 1] || '.']);
   if (GIT_READ.includes(sub) || sub === '') return [];
   if (sub === 'clone') return tag([rest[1] || (rest[0] || '').replace(/[\\/]+$/, '').replace(/^.*[\\/:]/, '').replace(/\.git$/i, '') || '.']);
   if (sub === 'worktree') {

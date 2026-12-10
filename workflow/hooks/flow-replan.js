@@ -119,4 +119,11 @@ function apply(dir, state) {
 const waiting = (state) => !!(state && state.replan && !(state.approvals && state.approvals.plan));
 /** The changed plan is checked and waits for the user's ok. */
 const ready = (state) => waiting(state) && !!state.replan.ready;
-module.exports = { PHASES, read, finished, open, apply, waiting, ready };
+/** The prompt is the user's own words: not a harness notice (a background task's "[SYSTEM NOTIFICATION", a <task-notification>, a
+ *  sub-agent's hand-back "Another Claude session sent a message") and not only <system-reminder> blocks. Only those words may replan. */
+function fromUser(prompt) {
+  const s = String(prompt || '').trim();
+  if (/^\[SYSTEM NOTIFICATION/i.test(s) || /<task-notification>/i.test(s) || /^Another Claude session sent a message/i.test(s)) return false;
+  return s.replace(/<system-reminder\b[^>]*>[\s\S]*?<\/system-reminder>/gi, '').trim() !== '';
+}
+module.exports = { PHASES, read, finished, open, apply, waiting, ready, fromUser };
