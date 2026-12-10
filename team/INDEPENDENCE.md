@@ -52,7 +52,7 @@ is the main agent is refused: "the main agent runs the flow, so it cannot be the
 A flow with no sub-agent at all (weak mode) is not affected.
 **Weak mode proves freshness and intent, not identity:** the main agent could sign a header itself.
 **An unlock of a wrong locked test** (`.flow/UNLOCK-<task>.md`, then `STATE unlock <test file>`, `workflow/hooks/flow-unlock.js`) is
-signed by a `codebase-owner` that wrote no code or test in this flow and is not the main agent, with one `Write` of the whole record;
+off unless the owner sets `flow.agentUnlock` in agentio.config.json (without it only the user's /flow unlock opens a locked test); on, it is signed by a `codebase-owner` that wrote no code or test in this flow and is not the main agent, with one `Write` of the whole record;
 strong mode only (weak mode refuses), once per test, bound to the sha256 of the exact new text.
 
 ## What the platform gives us (checked 2026-12-05)

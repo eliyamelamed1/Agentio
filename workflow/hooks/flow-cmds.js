@@ -125,7 +125,7 @@ function psWrites(kind, args) {
 const GIT_READ = [
   'status', 'diff', 'log', 'show', 'blame', 'grep', 'branch', 'remote', 'fetch', 'push', 'rev-parse', 'ls-files', 'ls-remote', 'ls-tree', 'config', 'tag',
   'describe', 'shortlog', 'add', 'commit', 'reflog', 'cat-file', 'whatchanged', 'rev-list', 'show-ref', 'for-each-ref', 'help', 'version', 'notes',
-  'count-objects', 'fsck', 'gc', 'init', 'archive', 'bundle', 'format-patch', 'merge-base', 'name-rev', 'var',
+  'count-objects', 'fsck', 'gc', 'init', 'archive', 'bundle', 'merge-base', 'name-rev', 'var', // config and format-patch: gitWrites
   // Read-only plumbing: no flag of theirs writes the tree, but the diff options' --output <file> (refused below for every verb).
   'check-ignore', 'check-attr', 'diff-tree', 'diff-index', 'diff-files', 'show-branch', 'cherry', 'range-diff',
 ];
@@ -141,6 +141,13 @@ function gitWrites(args, exists) {
   // The diff options' --output=<file> (diff, log, show, diff-tree ...) writes that file.
   const o = args.findIndex((a) => /^--output(=|$)/.test(a));
   if (o >= 0) return tag([args[o].includes('=') ? args[o].slice(9) : args[o + 1] || '.']);
+  // What changes what git shows the hooks (the tree hash, flow-tree.js): a config value, an index flag, a replace ref. And format-patch
+  // writes one file per commit into its folder unless --stdout.
+  if (sub === 'config') return configWrites(args.slice(args.findIndex((a) => a.toLowerCase() === 'config') + 1), sub);
+  const INDEX_FLAGS = /^--(no-)?(assume-unchanged|skip-worktree|fsmonitor-valid)$|^--(cacheinfo|index-info|chmod=?.*|really-refresh)$/;
+  if (sub === 'update-index' && has(INDEX_FLAGS)) return [{ path: '.', gitSub: sub }];
+  if (sub === 'replace') return [{ path: '.', gitSub: sub }];
+  if (sub === 'format-patch') return has(/^--stdout$/) ? [] : tag([valuesOf(args, /^(-o|--output-directory)$/)[0] || '.']);
   if (GIT_READ.includes(sub) || sub === '') return [];
   if (sub === 'clone') return tag([rest[1] || (rest[0] || '').replace(/[\\/]+$/, '').replace(/^.*[\\/:]/, '').replace(/\.git$/i, '') || '.']);
   if (sub === 'worktree') {
@@ -169,6 +176,16 @@ function gitWrites(args, exists) {
   if (sub === 'clean') return has(/^-[a-zA-Z]*n|^--dry-run$/) ? [] : [{ git: 'clean', discard: true }];
   if (GIT_TREE.includes(sub)) return [{ git: sub }];
   return [{ path: '.', gitSub: sub }];
+}
+/** git config: reading stays free; a value, --add, --unset(-all), --replace-all, --edit, --rename-section, --remove-section (and the
+ *  newer set, unset, edit, rename-section, remove-section) write the config file: --file's, ~/.gitconfig with --global, else .git/config. */
+function configWrites(a, sub) {
+  const valued = /^(-f|--file|--blob|--type|--default|--comment|--value)$/; const ps = positional(a, valued); const has = (re) => a.some((x) => re.test(x));
+  const reads = has(/^(--get|--get-all|--get-regexp|--get-urlmatch|--get-color|--get-colorbool|--list|-l)$/) || /^(get|list)$/.test(ps[0] || '');
+  const write = has(/^(--add|--unset|--unset-all|--replace-all|--edit|-e|--rename-section|--remove-section)$/)
+    || /^(set|unset|edit|rename-section|remove-section)$/.test(ps[0] || '') || (!reads && ps.length >= 2);
+  if (!write) return [];
+  const file = valuesOf(a, /^(-f|--file)$/)[0]; return [{ path: file || (has(/^--global$/) ? '~/.gitconfig' : '.git/config'), gitSub: sub }];
 }
 const PKG_SUB = /^(i|install|ci|add|remove|rm|uninstall|un|update|up|upgrade|dedupe|prune|link|pkg|set-script|init|version)$/;
 

@@ -95,7 +95,7 @@ function testFiles(task) {
   return plain.concat(globs.length ? walk(dir, '', []).filter((r) => L.matchAny(globs, r)) : []);
 }
 function verify() {
-  const checks = L.runChecks(dir);
+  if (state.phase === 'retro' && state.decision) ST.syncPace(dir, root, state, S.accept); const checks = L.runChecks(dir); // the stats record's pace made true before the run
   for (const r of checks.results) T.run(dir, 'verify ' + r.key, r.cmd, r.ms, r.ok);
   L.writeVerify(dir, checks);
   state.verified = checks.green; state.verifiedTree = checks.green ? L.treeHash(dir) : null; state.verifiedOutside = checks.green ? H.outsideHash(dir) : null; // flow-home installLine
@@ -160,10 +160,10 @@ const GATES = {
     return null;
   },
   // The flow's records (decision, stats, the kit's guide page) land in the repo in retro: a full run must pass after the last of them.
-  retro: () => (!exists('RETRO.md') ? '.flow/RETRO.md is missing. Write up to 3 lessons.' : !state.decision ? NO_DECISION : P.retroWhy(dir, root, state, IND, STATE_CMD) || evalsGate()
+  retro: () => (!exists('RETRO.md') ? '.flow/RETRO.md is missing. Write up to 3 lessons.' : !state.decision ? NO_DECISION : P.retroWhy(dir, root, state, IND, STATE_CMD) || (ST.syncPace(dir, root, state, S.accept) && save(), null) || evalsGate()
     || (isCode() && !isVerified() ? 'no green full run after the flow\'s records (or a later change). Run: ' + STATE_CMD + ' verify' : null)),
   explain: () => {
-    if (!exists('explain.html')) return '.flow/explain.html is missing. Build it with build-page.js explain.';
+    if (!exists('explain.html')) return '.flow/explain.html is missing. Build it with build-page.js explain.'; const old = require('./flow-stamp').stale(dir, state); if (old) return old + '.';
     return 'the explain page is built. The flow now waits for the user (/flow ok). Do not continue.'; // always: no setting skips this stop
   },
 };
@@ -205,7 +205,7 @@ if (verb === 'pace') {
   if (rest[0] !== '--none') fail('usage: pace --none "<reason>" (a trivial flow with nothing to learn about its pace). Otherwise a fresh agent writes .flow/PACE.md.');
   if (!['retro', 'explain'].includes(state.phase)) fail('pace --none is for the retro phase (now: ' + state.phase + ').');
   const why = rest.slice(1).join(' ').trim(); if (!why) fail('give the reason: pace --none "<reason>"');
-  state.pace = { none: why.slice(0, 200) }; done('No pace record: ' + state.pace.none + '.');
+  state.pace = { none: why.slice(0, 200) }; const sf = ST.syncPace(dir, root, state, S.accept); done('No pace record: ' + state.pace.none + '.' + (sf ? '\nStats: ' + sf + ' rewritten with it; run ' + STATE_CMD + ' verify before next.' : ''));
 }
 // The flow's approvals with their receipts (guards/receipts.js): what was accepted, when, by which message. A forged one shows here.
 if (verb === 'status') { let got = []; try { const R = L.guard('receipts'); got = R.show(R.list(dir, state.started)); } catch (e) { /* no guards installed */ } done('Approvals in this flow (receipts):\n' + (got.join('\n') || '- none yet') + '\n' + require('./flow-park').lines(state) + '\n' + require('./flow-extra').lines(state) + '\n' + require('./flow-unlock').lines(state)); }

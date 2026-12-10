@@ -4,7 +4,8 @@
 // Exit 2 blocks the stop; stderr goes back to the agent. From round 3 on a fresh agent must write the cause to .flow/DIAGNOSIS.md
 // first; after L.FIX_ROUNDS red rounds it lets go and asks the user, naming the failing check. A run that only timed out is no round.
 // In a home (flow-home.js) every project with an open flow is checked, each in its own folder with its own commands.
-// While a helper agent of this session still works (flow-helpers.js), a stop that would run the checks runs none and counts no round.
+// While a helper agent of this session still works (flow-helpers.js), a stop that would run the checks runs none and counts no round,
+// only when the owner set flow.helperPause in agentio.config.json; off by default, every red stop counts.
 // Then, flow or not, the reply itself is checked against the ADHD rules (flow-style.js).
 const L = require('./flow-lib');
 const H = require('./flow-home');
@@ -64,7 +65,7 @@ function proof(root, dir, name, pause) {
   if (state.needYou && state.needBy === 'hook') return ok; // a hook already asked the user: let it stop
   const tree = L.treeHash(dir);
   if (state.verified && tree && tree === state.verifiedTree) return ok; // nothing changed since the last green run
-  if (pause && pause()) return ok; // a helper agent still works: no check, no round (flow-helpers.js; its limits bound this)
+  if (pause && HP.enabled(dir) && pause()) return ok; // a helper agent still works: no check, no round (flow-helpers.js: off unless the owner's flow.helperPause; its limits bound this)
 
   const checks = L.runChecks(dir, { changed: state.phase === 'build' });
   for (const r of checks.results) T.run(dir, 'proof ' + r.key, r.cmd, r.ms, r.ok);
@@ -100,7 +101,7 @@ function proof(root, dir, name, pause) {
     state.diagnoseSince = state.diagnoseSince || new Date().toISOString(); L.writeState(dir, state);
     return stop('[flow-proof] Not done: still red after ' + state.proofRounds + ' rounds (no round counted). Find the cause first: spawn a fresh agent to find the cause and write it to .flow/DIAGNOSIS.md, then fix. Change the approach, not the tests.\n' + report + '\n');
   }
-  state.proofRounds = (state.proofRounds || 0) + 1; L.writeState(dir, state);
+  state.proofRounds = (state.proofRounds || 0) + 1; L.writeState(dir, state); if (pause && pause.counted) pause.counted(); // the session's paused stops start again
   return stop('[flow-proof] Not done: checks are red (round ' + state.proofRounds + ' of ' + L.FIX_ROUNDS + '). Fix the code, not the tests.' + (state.proofRounds > 2 ? ' The cause is in .flow/DIAGNOSIS.md; if it proved wrong, a fresh agent rewrites it.' : '') + '\n' + report + '\n');
 }
 /** The red-round count and the diagnosis demand start again (green checks, a new phase). */

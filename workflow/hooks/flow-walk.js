@@ -120,7 +120,7 @@ function runnerOf(ws) {
 }
 // A kit hook run by hand gets whatever stdin the agent writes, so a fake "ok", "kit ok", "seal ok" or "/flow reset" would count as
 // the user's. Only Claude Code runs them. flow-state.js is the agent's own command and stays runnable.
-const HOOK_FILE = /^(flow-turn|flow-proof|flow-guard|agentio-user-hooks)(\.[cm]?js)?$/i;
+const HOOK_FILE = /^(flow-turn|flow-proof|flow-guard|flow-helpers|agentio-user-hooks)(\.[cm]?js)?$/i;
 // Inline code that loads or runs one of them: require("./.claude/hooks/flow-" + "turn"), spawn("node", [".../flow-turn.js"]).
 const HOOK_LOAD = new RegExp('\\b(require|import|fork|spawn\\w*|exec\\w*)\\s*\\([^)]*(' + HOOK_TEXT.source + ')', 'i');
 const JS_RUN = /^(node|nodejs|bun|deno|tsx|ts-node)(\.exe)?$/i;
@@ -129,7 +129,7 @@ const CODE_FLAG = /^(-[a-zA-Z]*[epr]|--(eval|print|require|import|loader|experim
 const hookDirs = [__dirname]; let sigs = null;
 function hookSigs() {
   if (sigs) return sigs; sigs = new Map();
-  for (const d of hookDirs) for (const f of ['flow-turn.js', 'flow-proof.js', 'flow-guard.js', 'agentio-user-hooks.js', 'launch.js']) {
+  for (const d of hookDirs) for (const f of ['flow-turn.js', 'flow-proof.js', 'flow-guard.js', 'flow-helpers.js', 'agentio-user-hooks.js', 'launch.js']) {
     try { const b = fs.readFileSync(d + '/' + f); if (b.length) sigs.set(b.length + ':' + require('crypto').createHash('sha1').update(b).digest('hex'), f); } catch (e) { /* not there */ }
   }
   return sigs;

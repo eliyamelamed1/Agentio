@@ -103,9 +103,9 @@ test('A trivial flow: pace --none with its reason; the next flow keeps the last 
   fs.mkdirSync(kit.proj + '/.flow', { recursive: true }); fs.writeFileSync(kit.proj + '/.flow/tasks.json', JSON.stringify(K.TASKS));
   const s = K.state(kit); s.phase = 'retro'; s.tasks = K.TASKS.map((t) => Object.assign({ redSeen: true }, t)); s.current = 'T1';
   kit.L.writeState(kit.proj, s); fs.writeFileSync(kit.proj + '/.flow/RETRO.md', '- one lesson\n');
+  ok(K.cli(kit, 'decision', '--none', 'nothing decided'), 'decision');
   assert.match(K.cli(kit, 'pace', '--none').err, /give the reason: pace --none "<reason>"/);
   assert.match(ok(K.cli(kit, 'pace', '--none', 'a one-line typo fix'), 'pace none').out, /^No pace record: a one-line typo fix\.$/m);
-  ok(K.cli(kit, 'decision', '--none', 'nothing decided'), 'decision: the stats record is written now, with the pace already known');
   ok(K.cli(kit, 'verify'), 'a full run after the records'); ok(K.cli(kit, 'next'), 'retro → explain without PACE.md');
   const pr = JSON.parse(fs.readFileSync(kit.proj + '/docs/flow-stats/' + fs.readdirSync(kit.proj + '/docs/flow-stats')[0], 'utf8')); assert.deepEqual(pr.pace, { none: true, by: null }, 'pace --none is counted');
   K.say(kit, '/flow stop');

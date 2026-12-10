@@ -17,6 +17,11 @@ function build(o) {
   const dir = TMP.make('planmissedmore-'); fs.mkdirSync(dir + '/.flow');
   if (o.config) fs.writeFileSync(dir + '/agentio.config.json', JSON.stringify(o.config));
   for (const [f, text] of Object.entries(o.files || {})) { fs.mkdirSync(path.dirname(path.join(dir, f)), { recursive: true }); fs.writeFileSync(path.join(dir, f), text); }
+  // A test map runs only as the kit's own, committed file (build-page.js missedFiles): the project looks like the kit and commits it.
+  if (o.files && o.files['scripts/test-map.js'] !== undefined) {
+    fs.mkdirSync(dir + '/workflow/hooks', { recursive: true }); fs.writeFileSync(dir + '/workflow/hooks/flow-lib.js', '');
+    for (const a of [['init', '-q'], ['add', '-A'], ['commit', '-qm', 'kit']]) assert.equal(cp.spawnSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', '-c', 'commit.gpgsign=false', ...a], { cwd: dir }).status, 0, a.join(' '));
+  }
   fs.writeFileSync(dir + '/.flow/plan.json', JSON.stringify(plan((x) => { (o.tasks || []).forEach((files, i) => { if (files) x.tasks[i].files = files; }); })));
   const env = Object.assign({}, process.env); delete env.FLOW_HOOK; delete env.CLAUDE_PROJECT_DIR;
   const r = cp.spawnSync(process.execPath, [BUILD, 'plan', '--dir', dir], { cwd: dir, encoding: 'utf8', env });

@@ -1,6 +1,7 @@
 'use strict';
 // T5, the rest of helper-running.test.js: the limits of the pause (3 stops, 30 minutes, per helper), two helpers, doubt counts the
 // round, the launcher and the installer wire SubagentStart and SubagentStop, and `--home --check` while the kit's own flow adds them.
+// The pause is off by default (flow.helperPause); these cases switch it on, the off case is in early-review-fixes.test.js.
 const test = require('node:test'); const assert = require('node:assert');
 const path = require('path'); const cp = require('child_process');
 const TMP = require('../../../test/tmp.js');
@@ -10,7 +11,10 @@ const ROOT = path.resolve(__dirname, '..', '..', '..');
 const LAUNCH = process.env.AGENTIO_TEST_HOOKS ? path.join(HOOKS, '..', 'guards', 'launch.js') : path.join(ROOT, 'guards', 'launch.js');
 const LINE = /a helper agent is still working: no round counted/i;
 const stop = (d, s) => hook('flow-proof.js', d, { hook_event_name: 'Stop', session_id: s });
-const helper = (d, s, event, id) => hook('flow-helpers.js', d, { hook_event_name: event, session_id: s, agent_id: id === undefined ? 'helper-1' : id, agent_type: 'builder' });
+// The helper events go through the launcher, as Claude Code sends them: flow-helpers.js has no hand-run entry (early-review-fixes.test.js).
+const helper = (d, s, event, id) => launch(d, event, { session_id: s, agent_id: id === undefined ? 'helper-1' : id, agent_type: 'builder' });
+/** A project in build whose owner switched the helper pause on (flow.helperPause: off by default). */
+const building = () => { const d = project(); fs.writeFileSync(d + '/agentio.config.json', JSON.stringify({ flow: { helperPause: true } })); at(d, 'build'); return d; };
 const ledger = (s) => require(path.join(HOOKS, 'flow-helpers.js')).file(s);
 const rounds = (d) => state(d).proofRounds || 0;
 const launch = (d, event, input) => {
@@ -20,21 +24,21 @@ const launch = (d, event, input) => {
 };
 
 test('a helper pauses at most 3 stops; the 4th counts a round and the helper is dropped', () => {
-  const d = project(); at(d, 'build'); helper(d, 's-three', 'SubagentStart');
+  const d = building(); helper(d, 's-three', 'SubagentStart');
   for (let i = 1; i <= 3; i++) { const r = stop(d, 's-three'); assert.equal(r.code, 0, 'stop ' + i); assert.match(r.out, LINE); assert.equal(rounds(d), 0); }
   const r = stop(d, 's-three'); assert.equal(r.code, 2); assert.match(r.err, /round 1 of 6/); assert.doesNotMatch(r.out + r.err, LINE);
   assert.equal(stop(d, 's-three').code, 2); assert.equal(rounds(d), 2, 'it never pauses again');
 });
 
 test('a helper that started more than 30 minutes ago pauses nothing', () => {
-  const d = project(); at(d, 'build'); helper(d, 's-old', 'SubagentStart');
+  const d = building(); helper(d, 's-old', 'SubagentStart');
   const f = ledger('s-old'); const led = JSON.parse(fs.readFileSync(f, 'utf8'));
   led.helpers['helper-1'].startedAt = new Date(Date.now() - 31 * 60 * 1000).toISOString(); fs.writeFileSync(f, JSON.stringify(led));
   const r = stop(d, 's-old'); assert.equal(r.code, 2); assert.match(r.err, /round 1 of 6/);
 });
 
 test('two helpers: one ends, the other still pauses; with both ended the round counts', () => {
-  const d = project(); at(d, 'build');
+  const d = building();
   helper(d, 's-two', 'SubagentStart', 'a1'); helper(d, 's-two', 'SubagentStart', 'a2'); helper(d, 's-two', 'SubagentStop', 'a1');
   let r = stop(d, 's-two'); assert.equal(r.code, 0); assert.match(r.out, LINE); assert.equal(rounds(d), 0);
   helper(d, 's-two', 'SubagentStop', 'a2');
@@ -42,14 +46,14 @@ test('two helpers: one ends, the other still pauses; with both ended the round c
 });
 
 test('a SubagentStop for an unknown agent is harmless; a helper of another session pauses nothing', () => {
-  const d = project(); at(d, 'build');
+  const d = building();
   const x = helper(d, 's-unknown', 'SubagentStop', 'never-started'); assert.equal(x.code, 0); assert.equal(x.out + x.err, '');
   helper(d, 's-other', 'SubagentStart');
   const r = stop(d, 's-unknown'); assert.equal(r.code, 2); assert.equal(rounds(d), 1);
 });
 
 test('doubt counts the round: no session id, an unreadable ledger', () => {
-  const d = project(); at(d, 'build');
+  const d = building();
   helper(d, 's-doubt', 'SubagentStart');
   let r = hook('flow-proof.js', d, { hook_event_name: 'Stop' }); assert.equal(r.code, 2, 'a stop with no session id'); assert.equal(rounds(d), 1);
   fs.writeFileSync(ledger('s-doubt'), '{ not json');
@@ -68,7 +72,7 @@ test('no flow open: the helper events record nothing and never block, through th
 });
 
 test('through the launcher: SubagentStart records the helper, the Stop says the one line, SubagentStop ends it', () => {
-  const d = project(); at(d, 'build');
+  const d = building();
   const a = launch(d, 'SubagentStart', { session_id: 's-launch', agent_id: 'h-9', agent_type: 'builder' }); assert.equal(a.code, 0, a.err); assert.equal(a.out, '');
   let r = launch(d, 'Stop', { session_id: 's-launch' }); assert.equal(r.code, 0, r.err); assert.match(JSON.parse(r.out).systemMessage, LINE); assert.equal(rounds(d), 0);
   assert.equal(launch(d, 'SubagentStop', { session_id: 's-launch', agent_id: 'h-9', agent_type: 'builder' }).code, 0);
@@ -76,7 +80,7 @@ test('through the launcher: SubagentStart records the helper, the Stop says the 
 });
 
 test('green and proven with a helper running: the stop is as before, and the helper\'s pause is not used', () => {
-  const d = project(); at(d, 'build'); fs.writeFileSync(d + '/green', '');
+  const d = building(); fs.writeFileSync(d + '/green', '');
   assert.equal(stop(d, 's-green').code, 0); assert.equal(state(d).verified, true);
   helper(d, 's-green', 'SubagentStart');
   const r = stop(d, 's-green'); assert.equal(r.code, 0); assert.doesNotMatch(r.out, LINE); assert.equal(state(d).verified, true);

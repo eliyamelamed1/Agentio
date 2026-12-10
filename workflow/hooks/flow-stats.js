@@ -111,6 +111,13 @@ function write(dir, root, state, now) {
 function writeKept(dir, root, state, accept) {
   try { const sf = write(dir, root, state); accept(dir, [sf]); return sf; } catch (e) { process.stderr.write('[flow-state] the stats record could not be written: ' + String(e.message || e).split('\n')[0] + '\n'); return null; }
 }
+/** The record written at STATE decision names the pace as it was then; once the pace is set (pace --none, or PACE.md accepted at the
+ *  retro gate) it is rewritten when its pace field differs, so the record is true. The file when rewritten, else null. */
+function syncPace(dir, root, state, accept) {
+  if (!state.statsFile) return null; const rec = L.readJson(path.join(dir, state.statsFile), null);
+  const want = { none: !!(state.pace && state.pace.none), by: require('./flow-pace').writer(dir) };
+  return rec && JSON.stringify(rec.pace) === JSON.stringify(want) ? null : writeKept(dir, root, state, accept);
+}
 const hashOf = (text) => crypto.createHash('sha1').update(String(text).replace(/\r\n/g, '\n')).digest('hex');
 /** Why the record on disk is not the one the engine wrote (hand-edited, deleted), or null. */
 function tampered(dir, state) {
@@ -229,4 +236,4 @@ function text(a) {
     'Test time share of work time: ' + pct(a.testShare),
     'Trend (last ' + Math.min(TREND, a.flows) + '): ' + (a.trend ? 'median work ' + T.dur(a.trend.earlierMedianWorkMs) + ' → ' + T.dur(a.trend.laterMedianWorkMs) : 'needs 4 flows')].join('\n');
 }
-module.exports = { valueReport, valueText, MIN_FLOWS, lensRows, lensTable, estimates, verified, ledgerPath, hashOf, tampered, relDir, build, write, writeKept, list, aggregate, text, blocks, median, VERSION };
+module.exports = { valueReport, valueText, MIN_FLOWS, lensRows, lensTable, estimates, verified, ledgerPath, hashOf, tampered, relDir, build, write, writeKept, syncPace, list, aggregate, text, blocks, median, VERSION };

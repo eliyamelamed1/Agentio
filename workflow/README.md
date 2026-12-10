@@ -4,7 +4,7 @@ Question it answers: which phases does one task pass, in what order?
 
 One engine, the `/flow` command. The flow calls you 3 times (questions, plan, explain); hooks make sure no phase is skipped. Red checks and failed reviews the agent fixes itself (6 and 4 rounds); a change you ask for mid-flow updates the plan in place (`replan`).
 
-In between, the agent does not call you. A file the plan missed: it adds it with `STATE extra <file> "<why>"` (never a file that checks its own work). A wrong locked test: a fresh agent signs the fix, then `STATE unlock <file>`. What only you can settle: `STATE park`, at most 3; the agent finishes the rest. The result page starts with the parked points and the extra files.
+In between, the agent does not call you. A file the plan missed: it adds it with `STATE extra <file> "<why>"` (never a file that checks its own work). A wrong locked test: only your /flow unlock opens it, unless you set `flow.agentUnlock` in agentio.config.json (off by default); with it on, a fresh agent signs the fix, then `STATE unlock <file>`. What only you can settle: `STATE park`, at most 3; the agent finishes the rest. The result page starts with the parked points and the extra files.
 
 | Task type | Phases |
 |---|---|

@@ -4,7 +4,9 @@
 // scripts/install/waiting.js read; state.extras keeps { file, why, task, at } for the reviewers (STATE status) and the result page
 // (build-page.js explain lists them first). The plan files do not change.
 // Never an extra file: the hard locks and the files that check the agent's own work. Else an agent could record the test runner as an
-// extra file and switch the checks off. The rule is by path pattern, so it holds in any project (where the kit paths do not exist).
+// extra file and switch the checks off. The rule is by path pattern, so it holds in any project (where the kit paths do not exist):
+// every kit source path (flow-guard KIT_SOURCE), eval cases, the test, lint, type-check, build and CI configs by name, git's own
+// .gitignore/.gitattributes/.gitmodules, and every file a configured check command names.
 const fs = require('fs');
 const path = require('path');
 const L = require('./flow-lib');
@@ -35,7 +37,28 @@ const REFUSED = [
   // The test helpers the runner loads: every test file requires them (the kit's own, and the usual names in any project).
   [/(^|\/)(tests?|__tests__)\/(.+\/)?[^/]*helpers?\.[cm]?[jt]s$|^test\/(tmp|zip-reader|factory\/fake-jira|workflow\/plan-fixture)\.js$|(^|\/)(test-?utils|setup-?tests)\.[cm]?[jt]sx?$/i, 'it is a test helper the test runner loads: ' + CHECKS],
   [/(^|\/)(jest|vitest|playwright)\.config\.[cm]?[jt]s$/i, 'it is the test runner\'s config: ' + CHECKS],
+  [/^evals\/cases(\/|$)/i, 'it is an eval case, which scores the kit: ' + CHECKS],
+  // By name, anywhere: the configs of test runners, type checks, linters, build tools and package managers, git's own, and CI.
+  [/(^|\/)((jest|vitest|playwright|babel)\.config\.[^/]+|\.mocharc[^/]*|\.babelrc[^/]*|\.npmrc|\.yarnrc[^/]*|pytest\.ini|pyproject\.toml|setup\.cfg|tox\.ini|conftest\.py|makefile|gnumakefile)$/i, 'it is a test, build or package config: ' + CHECKS],
+  [/(^|\/)(tsconfig[^/]*\.json|\.eslintrc[^/]*|eslint\.config\.[^/]+|biome\.jsonc?)$/i, 'the type check or the lint reads it: ' + CHECKS],
+  [/(^|\/)(\.gitignore|\.gitattributes|\.gitmodules)$/i, 'it tells git what to show and how, which the hooks read: ' + CHECKS],
+  [/(^|\/)(\.github|\.husky|\.circleci)\/|(^|\/)\.gitlab-ci\.yml$/i, 'it is CI or a git hook, which checks the work: ' + CHECKS],
 ];
+/** The project files its configured checks name: each word of commands.test|testChanged|typecheck|lint|e2e|smoke (agentio.config.json,
+ *  .flow/config.json, the detected ones) and of package.json's test, pretest, posttest, typecheck, lint and e2e scripts that is an
+ *  existing file inside the project. Lower-cased project paths. */
+function commandFiles(dir) {
+  const raw = ((L.readJson(dir + '/agentio.config.json', {}) || {}).commands) || {}; const cfg = L.readConfig(dir); const pkg = ((L.readJson(dir + '/package.json', {}) || {}).scripts) || {};
+  const keys = ['test', 'testChanged', 'testFile', 'typecheck', 'lint', 'e2e', 'smoke'];
+  const cmds = keys.map((k) => raw[k]).concat(keys.map((k) => cfg[k]), ['test', 'pretest', 'posttest', 'typecheck', 'lint', 'e2e'].map((k) => pkg[k])).filter((c) => typeof c === 'string');
+  const out = new Set();
+  for (const w of cmds.join(' ').split(/[\s;&|()<>]+/)) {
+    const v = w.replace(/^["']+|["']+$/g, '').replace(/^--?[\w-]+=/, '').replace(/^["']+|["']+$/g, ''); if (!v || /^-/.test(v)) continue;
+    const r = L.rel(dir, v); if (!r) continue;
+    try { if (fs.statSync(path.resolve(dir, v)).isFile()) out.add(L.lower(r)); } catch (e) { /* not a file */ }
+  }
+  return out;
+}
 
 /** The project path of `raw`, or { error }: one file inside the project, no glob, no folder, no "..". */
 function target(dir, raw) {
@@ -52,8 +75,11 @@ function target(dir, raw) {
 }
 /** Why `r` is never an extra file, or null. */
 function refusedWhy(dir, state, r, real) {
+  const KIT_SOURCE = require('./flow-guard').KIT_SOURCE; const cmdFiles = commandFiles(dir);
   for (const x of [r, real]) {
     const hit = REFUSED.find(([re]) => re.test(x)); if (hit) return hit[1];
+    if (KIT_SOURCE.test(x)) return 'it is a source of the kit (install.js copies it over the live hooks, guards and pages): ' + CHECKS;
+    if (cmdFiles.has(L.lower(x))) return 'a configured check command runs or reads it (commands in agentio.config.json, .flow/config.json or package.json): ' + CHECKS;
     const locked = (state.tasks || []).find((t) => t.locked && L.matchAny(t.tests, x));
     if (locked) return 'it is a locked test (it ran red for ' + locked.id + '): fix the code, not the test; if the test itself is wrong, note it in .flow/LATER.md.';
     const own = L.setting(dir, 'flow.checkFiles');

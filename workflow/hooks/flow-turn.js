@@ -190,11 +190,12 @@ function turn(input) {
     }
     if (state.phase === 'explain' && !state.approvals.explain) {
       if (!page('explain.html')) { out.push('The user said ok, but there is no explain page yet, so nothing was approved. Build .flow/explain.html and show it.'); return; }
+      const old = require('./flow-stamp').stale(dir, state); if (old) { out.push('Nothing was approved: ' + old + ', then ask again.'); return; } // extras, unlocks, parked points ... recorded after the page was built
       if (state.reviewOpen && !fs.readFileSync(L.flowDir(dir) + '/explain.html', 'utf8').includes('Review: still failing after')) { out.push('Nothing was approved: the explain page must lead with "Review: still failing after ' + state.reviewRounds + ' rounds" and the open findings' + (state.reviewFindings ? ' of ' + state.reviewFindings : '') + '. Rebuild it (PAGE explain), then ask again.'); return; }
       // Decisions are kept, plans are not: a flow closes only with its decision record or an explicit "none" (flow-state.js decision).
       if (!state.decision) { out.push('Nothing was approved: this flow has no decision record yet. Run: ' + STATE_CLI + ' decision (from .flow/decision.json), or ' + STATE_CLI + ' decision --none "<reason>"; rebuild the explain page, then ask again.'); return; }
       state.approvals.explain = true; state.active = false; state.done = new Date().toISOString(); receipt(dir, 'the result (explain page)'); kept(state, 'explain');
-      T.add(dir, { k: 'end', how: 'done' }); try { ST.write(dir, root, state); } catch (e) { /* the record written at explain stays */ }
+      T.add(dir, { k: 'end', how: 'done' }); try { ST.write(dir, root, state); } catch (e) { /* the record written in retro (STATE decision) stays */ }
       const tail = state.card && L.factory() ? L.factory().onDone(dir, state) : null; const inst = homeRepo && H.same(dir, homeRepo) ? H.installLine(dir, state) : null;
       out.push('The user approved the result. The flow is closed. Say so in one line.' + (tail ? '\n' + tail : '') + (inst ? '\n' + inst : '')); return;
     }
@@ -232,15 +233,19 @@ function turn(input) {
     } else if (plainOk && !answerOnly && L.waiting(state) && !asked) approve();
     else if (plainOk && !L.waiting(state) && !state.paused) out.push('Nothing was approved: nothing waits for approval right now (phase: ' + state.phase + '). Take the message as it is.');
     else if (prompt && !plainOk && !state.paused && state.phase === 'explain' && !state.approvals.explain && !kitOk && !sealOk && !scopeOk && !depthOk) T.add(dir, { k: 'reopen' }); // words, not an ok, at the explain stop: the user found something (an escape)
-    // The page's last part " · Unclear: <text>" (its "What was unclear" box; no question may be labelled Unclear) is never an answer.
-    const unclear = /(?:^|\s+·\s+)Unclear:\s*(\S[\s\S]*)$/.exec(prompt); const said = unclear ? prompt.slice(0, unclear.index).trim() : prompt;
+    // The page's last part " · Unclear: <text>" (its "What was unclear" box; build-page.js refuses "·" and "unclear:" in labels and
+    // titles) is never an answer: cut at its LAST occurrence.
+    let cut = null; for (const m of prompt.matchAll(/(?:^|\s+·\s+)Unclear:\s*/g)) if (/\S/.test(prompt.slice(m.index + m[0].length))) cut = m;
+    const unclear = cut ? [cut[0], prompt.slice(cut.index + cut[0].length)] : null; const said = cut ? prompt.slice(0, cut.index).trim() : prompt;
     const answers = asText && !approveNamed && !kitOk && !sealOk && !scopeOk && !depthOk && said && !state.paused && state.phase === 'questions' && state.asked && !state.answered;
     if (unclear && asText && !state.paused && state.phase === 'questions' && state.asked) out.push('[flow] The user said what was unclear on the interview page: ' + unclear[1].replace(/\s+/g, ' ').trim().slice(0, 400).replace(/[\s.]+$/, '') + '. Write it to .flow/DECISIONS.md under "Interview feedback", and fix the page before asking again.');
     // "your picks" (also "... · your picks for the rest"): the agent's pick answers each open question. Only in a part of the copied line
     // without a colon: the "label: value" parts hold the agent's own labels and option titles (build-page.js refuses the phrase there too).
     const picks = answers && said.split(/\s+·\s+/).some((p) => !p.includes(':') && /\byour\s+picks\b/i.test(p));
     // The read-back has no pick: "your picks" never answers it.
-    if (answers && (!picks || /Read-back:\s*NOT ANSWERED/.test(said)) && /NOT ANSWERED/.test(said)) out.push('Some questions are NOT ANSWERED. Nothing is picked for the user: ask those again (a new page, STATE asked) and wait.');
+    // A "<label>: NOT ANSWERED" part inside the Unclear text (a label that held " · Unclear:") still leaves that question open.
+    const open = (re) => re.test(said) || (!!unclear && /:\s*NOT ANSWERED/.test(unclear[1]) && re.test(unclear[1]));
+    if (answers && (!picks || open(/Read-back:\s*NOT ANSWERED/)) && open(/NOT ANSWERED/)) out.push('Some questions are NOT ANSWERED. Nothing is picked for the user: ask those again (a new page, STATE asked) and wait.');
     else if (answers) { state.answered = true; receipt(dir, 'the answers to the questions page'); out.push((picks ? 'The user took your picks: write the pick of every question they did not answer (pick and pickWhy of .flow/questions.json), each other answer' : 'The user answered the questions. Write each answer') + ', and the confirmed read-back lines word for word, to .flow/DECISIONS.md, then run: ' + STATE_CLI + ' next'); }
     else if (asked && asText && !okUsed && !approveNamed && !sealOk && !scopeOk && !depthOk && prompt && !state.paused) {
       receipt(dir, 'an answer to "' + String(asked).slice(0, 40) + '"'); out.push('You had asked the user: "' + asked + '". This message is their answer.');

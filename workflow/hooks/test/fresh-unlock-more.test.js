@@ -23,9 +23,10 @@ function editTool(d, who, rel, from, to) {
   if (r.code === 0) fs.writeFileSync(d + '/' + rel, fs.readFileSync(d + '/' + rel, 'utf8').replace(from, to));
   return r;
 }
-/** A plain repo in build, T1 red and locked; builder-1 wrote src/login.js (none in weak mode: no write carried an agent id). */
+/** A plain repo in build, T1 red and locked; builder-1 wrote src/login.js (none in weak mode: no write carried an agent id). The owner
+ *  switched the agent's own unlock on (flow.agentUnlock: off by default; early-review-fixes.test.js has the off cases). */
 function repo(opts) {
-  const d = project(); fs.mkdirSync(d + '/src/_tests', { recursive: true }); fs.writeFileSync(d + '/' + TEST, OLD); fs.writeFileSync(d + '/src/login.js', '');
+  const d = project(); fs.writeFileSync(d + '/agentio.config.json', JSON.stringify({ flow: { agentUnlock: true } })); fs.mkdirSync(d + '/src/_tests', { recursive: true }); fs.writeFileSync(d + '/' + TEST, OLD); fs.writeFileSync(d + '/src/login.js', '');
   at(d, 'build'); setState(d, { tasks: TASKS.map((t, i) => Object.assign({}, t, { redSeen: i === 0, locked: i === 0 })) });
   assert.equal(write(d, opts && opts.weak ? null : 'builder-1', 'src/login.js', 'code').code, 0);
   return d;

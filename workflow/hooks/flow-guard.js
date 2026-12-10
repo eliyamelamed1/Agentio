@@ -174,7 +174,7 @@ function guardProject(f) {
     const owners = (state.tasks || []).filter((t) => L.matchAny(t.tests, r)); const owner = owners.find((t) => t.locked) || owners[0]; // any lock holds
     if (owner || L.isTestFile(r)) {
       const open = owner && owner.locked && U.allows(dir, state, r, tool, ti, it.abs);
-      if (owner && owner.locked && open !== true) block(open || r + ' is locked: it already ran red for ' + owner.id + '. A test is not changed to make it pass. New tests go in a new test file. The test is locked since its red run: fix the code, not the test; if the test itself is wrong, note it in .flow/LATER.md, or let a fresh agent that wrote none of the code sign the fix in ' + U.recordOf(owner.id) + ' (review.md "Unlock a test"), then run: ' + STATE_CLI + ' unlock ' + r);
+      if (owner && owner.locked && open !== true) block(open || r + ' is locked: it already ran red for ' + owner.id + '. A test is not changed to make it pass. New tests go in a new test file. The test is locked since its red run: fix the code, not the test; if the test itself is wrong, note it in .flow/LATER.md' + U.hint(dir, owner.id, STATE_CLI, r));
       return;
     }
     if (state.phase === 'tests') block('tests first. In the tests phase only test files may change. ' + r + ' is not a test file: write the test now; the code follows in build (' + STATE_CLI + ' next).');

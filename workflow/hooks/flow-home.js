@@ -6,7 +6,6 @@
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
-const cp = require('child_process');
 const L = require('./flow-lib');
 
 const same = (a, b) => L.lower(L.norm(a)) === L.lower(L.norm(b));
@@ -102,11 +101,11 @@ function homePlanFileLate(realHome, homeFlowState, it) {
  *  folder git ignores: L.treeHash. */
 function outsideHash(dir) {
   const skip = ['.claude', '.flow', require('./flow-decisions').relDir(dir), require('./flow-stats').relDir(dir), 'docs/guide.html'];
-  const git = (args, input) => cp.spawnSync('git', args, { cwd: dir, encoding: 'utf8', input, maxBuffer: 64 * 1024 * 1024 });
+  const git = (args, input) => require('./flow-tree').git(dir, args, input); // no GIT_* of the caller's, no replace refs or fsmonitor (flow-tree.js)
   const ls = git(['ls-files', '-z', '-c', '-o', '--exclude-standard', '--', '.'].concat(skip.map((s) => ':(exclude)' + s)));
   if (ls.status !== 0 || git(['check-ignore', '-q', '.']).status === 0) return L.treeHash(dir, skip);
   const files = Array.from(new Set(ls.stdout.split('\0').filter((f) => f && !/\n/.test(f)))).filter((f) => { try { return fs.statSync(dir + '/' + f).isFile(); } catch (e) { return false; } }).sort();
-  const ids = files.length ? git(['hash-object', '--stdin-paths'], files.join('\n') + '\n') : { status: 0, stdout: '' };
+  const ids = files.length ? git(['hash-object', '--no-filters', '--stdin-paths'], files.join('\n') + '\n') : { status: 0, stdout: '' };
   if (ids.status !== 0) return L.treeHash(dir, skip);
   const blobs = ids.stdout.split('\n'); return crypto.createHash('sha1').update(files.map((f, i) => f + '\0' + blobs[i]).join('\n')).digest('hex');
 }

@@ -8,7 +8,7 @@ const fs = require('fs');
 const L = require('./flow-lib');
 // The launcher (guards/launch.js) runs them all: known by its folder, since "launch.js" alone is a common name.
 const LAUNCHER = /(^|[\\/])guards[\\/]+launch(\.[cm]?js)?$/i;
-const HOOK_TEXT = /flow-(turn|proof|guard|lib|kit|seal|home)\b|agentio-(user-hooks|packs(-run|-lib)?)|\.claude[\\/]+(hooks|guards)|flow[\\/]+hooks|guards[\\/]+launch\b/i;
+const HOOK_TEXT = /flow-(turn|proof|guard|lib|kit|seal|home|helpers)\b|agentio-(user-hooks|packs(-run|-lib)?)|\.claude[\\/]+(hooks|guards)|flow[\\/]+hooks|guards[\\/]+launch\b/i;
 const MAX_SCRIPT = 64 * 1024; // a bigger file is not read
 const REACH = [
   [/guards[\\/]+launch\b|\.claude[\\/]+guards/i, 'the launcher'],
@@ -59,7 +59,7 @@ function kitScript(root, abs, args) {
 }
 /** The file's text equals its blob at HEAD, line ends aside (no lazy fetch, no replace refs, no fsmonitor: as flow-guard's worktree check). */
 function committed(root, r, now) {
-  const env = Object.assign({}, process.env, { GIT_NO_LAZY_FETCH: '1', GIT_NO_REPLACE_OBJECTS: '1' });
+  const env = require('./flow-tree').env(); // no GIT_* of the caller's (a GIT_DIR would read another repo's blob), no lazy fetch, no replace refs
   const g = require('child_process').spawnSync('git', ['--no-replace-objects', '-c', 'core.fsmonitor=false', '-C', root, 'cat-file', 'blob', 'HEAD:./' + r], { encoding: 'utf8', env, timeout: 10000, maxBuffer: 4 * MAX_SCRIPT });
   const lf = (s) => String(s).replace(/\r\n/g, '\n'); return g.status === 0 && lf(g.stdout) === lf(now);
 }
@@ -81,4 +81,4 @@ function scriptRun(ws, here, R, kitInstaller) {
   return null;
 }
 const base = (w) => String(w || '').replace(/^.*[\\/]/, '');
-module.exports = { LAUNCHER, HOOK_TEXT, SHELLS, trusted, scriptRun, scriptReach, KIT_SCRIPTS, kitScript };
+module.exports = { LAUNCHER, HOOK_TEXT, SHELLS, trusted, scriptRun, scriptReach, KIT_SCRIPTS, kitScript, committed }; // committed: also build-page.js (the plan page's test map)

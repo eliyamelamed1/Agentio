@@ -6,7 +6,8 @@ Question it answers: what is blocked when a step is skipped?
 
 `.claude/settings.json` holds one command per event: `node .claude/guards/launch.js <Event>` for `UserPromptSubmit`,
 `PreToolUse` (Edit, Write, MultiEdit, NotebookEdit, Bash, PowerShell, Agent, Task), `Stop`, and `SubagentStart`/`SubagentStop`
-(15 s each: the ledger of helper agents still at work, so a stop while one fixes counts no red round). In one node process it runs
+(15 s each: the ledger of helper agents still at work, so a stop while one fixes counts no red round, only when the owner sets
+`flow.helperPause` in agentio.config.json; off by default, every red stop counts). In one node process it runs
 the rules of `guards/rules/` in a fixed order: the workflow engine (flow-turn, flow-guard, flow-proof), the independence guard,
 then the generic rules (by name; flow-first after them, the pre-push gate last).
 
@@ -132,5 +133,6 @@ most 300 characters). Capped at 512 KB: past it the newest half is kept.
 
 `independence.js`: who wrote it does not review it. The rule and its two modes: [../team/INDEPENDENCE.md](../team/INDEPENDENCE.md).
 Installed as `.claude/hooks/independence.js`; the launcher records who writes what once every rule let the call through.
-The same records allow one fix to a wrong locked test: a fresh agent that wrote nothing in the flow signs the exact new text
+The same records allow one fix to a wrong locked test, only when the owner sets `flow.agentUnlock` in agentio.config.json (off by
+default: then only the user's /flow unlock opens a locked test): a fresh agent that wrote nothing in the flow signs the exact new text
 (`.flow/UNLOCK-<task>.md`), then `STATE unlock <file>` opens the test for that text only. Strong mode only, once per test.

@@ -13,6 +13,10 @@
 //  - flow-seal takes the signed text into the test's seal once the file holds it: no SEAL BROKEN, no "seal ok". Any other text is a
 //    broken seal as before (an Edit the tool applied differently included). The task stays locked.
 // The user's /flow unlock (flow-turn.js) keeps working beside this.
+// OFF unless the owner sets "flow": { "agentUnlock": true } in agentio.config.json (the guard locks that file to the agent). Off is the
+// behaviour before T4: STATE unlock refuses, the guard's block names only the user's /flow unlock, a recorded unlock opens nothing.
+// On, a fix may not have fewer test(/it( calls or fewer assert/expect calls than the locked text, and the result page shows each
+// unlock's changed lines (the locked text is kept in the state home at STATE unlock: unlock-<its sha256>.txt).
 const fs = require('fs');
 const L = require('./flow-lib'); const S = require('./flow-seal'); const T = require('./flow-timeline'); const RP = require('./flow-replan');
 
@@ -30,8 +34,19 @@ function line(text, name) {
   return all.length === 1 ? all[0].slice(name.length + 1).trim() : null;
 }
 
+/** The owner switched the agent's own unlock on (flow.agentUnlock: true, the project's or its home's config). */
+const on = (dir) => L.setting(dir, 'flow.agentUnlock') === true;
+const OFF = 'the agent\'s own unlock is switched off: only the user\'s /flow unlock opens a locked test';
+/** What the guard's block on a locked test adds: the signed unlock only when it is on. */
+function hint(dir, id, cli, rel) {
+  return on(dir) ? ', or let a fresh agent that wrote none of the code sign the fix in ' + recordOf(id) + ' (review.md "Unlock a test"), then run: ' + cli + ' unlock ' + rel : '. Only the user\'s /flow unlock opens it (' + OFF.split(': ')[0] + ').';
+}
+/** test(/it( calls and assert/expect calls in a test's text, counted by pattern. */
+const counts = (t) => [(String(t).match(/\b(?:test|it)(?:\.\w+)?\s*\(/g) || []).length, (String(t).match(/\b(?:assert|expect)\b/g) || []).length];
+const oldFile = (h) => L.stateHome() + '/unlock-' + h + '.txt';
 /** STATE unlock: { text } after recording the unlock, or { error }. Changes `state` in place; the caller saves. */
 function unlock(dir, state, args, name) {
+  if (!on(dir)) return { error: OFF + ' (the owner switches it on with "flow": { "agentUnlock": true } in agentio.config.json).' };
   if (!PHASES.includes(state.phase)) return { error: 'unlock is for the tests, build, verify and simplify phases, with an approved plan (now: ' + state.phase + ').' };
   if (RP.waiting(state)) return { error: 'a replan is open, so the plan is not approved: no unlock until the changed plan is approved or the replan cancelled.' };
   if (!(state.approvals && state.approvals.plan)) return { error: 'unlock needs a plan the user approved; this flow has none (' + state.type + ').' };
@@ -58,14 +73,16 @@ function unlock(dir, state, args, name) {
   if (sha === sealed[key].h) return { error: rec + ': the signed new text is the same as the locked text: an unlock that changes nothing.' };
   if (why.length < MIN_WHY || why.length > MAX_WHY) return { error: rec + ': its one "Why:" line needs ' + MIN_WHY + ' to ' + MAX_WHY + ' characters: what is wrong with the test, and that the fix does not weaken what it proves.' };
   const by = IND.signer(dir, rec); if (!by.ok) return { error: by.why };
-  state.unlocks = (state.unlocks || []).concat({ test: key, task: task.id, by: by.who, at: new Date().toISOString(), sha, why });
+  // The locked text, kept out of the repo for the result page's changed lines (by its own sha256: a changed copy is never shown).
+  try { const old = fs.readFileSync(dir + '/' + key); if (S.sha(old) === sealed[key].h) { fs.mkdirSync(L.stateHome(), { recursive: true }); fs.writeFileSync(oldFile(sealed[key].h), old); } } catch (e) { /* the page then reads git */ }
+  state.unlocks = (state.unlocks || []).concat({ test: key, task: task.id, by: by.who, at: new Date().toISOString(), sha, why, from: sealed[key].h });
   T.add(dir, { k: 'unlock', test: key, task: task.id });
   return { text: key + ' is open for one fix, signed by agent ' + by.who + ': write exactly the signed text (sha256 ' + sha.slice(0, 12) + ') with the Write or Edit tool. Any other text is blocked; once the file holds it, the test is sealed again and stays locked. The result page lists this unlock (explain.json "unlocks").' };
 }
 /** flow-guard: may this Write, Edit or MultiEdit of a locked test go through? true; or why not (a block text), or '' with no unlock. */
 function allows(dir, state, rel, tool, ti, abs) {
   const u = (state.unlocks || []).find((x) => same(x.test, rel));
-  if (!u || !PHASES.includes(state.phase) || RP.waiting(state)) return '';
+  if (!u || !on(dir) || !PHASES.includes(state.phase) || RP.waiting(state)) return '';
   if (!['Write', 'Edit', 'MultiEdit'].includes(tool)) return rel + ' is unlocked for one fix, written with the Write or Edit tool only (a shell write\'s text cannot be checked beforehand).';
   const sealed = sealOf(dir, u.task)[u.test];
   if (!sealed || sealed.h === u.sha || fileSha(abs) === u.sha) return rel + ' already holds the fix signed in ' + recordOf(u.task) + ': it is locked again, and a test opens one time only.';
@@ -75,7 +92,11 @@ function allows(dir, state, rel, tool, ti, abs) {
     try { text = fs.readFileSync(abs, 'utf8'); } catch (e) { text = null; }
     for (const e of tool === 'Edit' ? [ti] : Array.isArray((ti || {}).edits) ? ti.edits : [null]) { text = IND.applyEdit(text, e); if (text === null) break; }
   }
-  if (text !== null && S.sha(Buffer.from(text, 'utf8')) === u.sha) return true;
+  if (text !== null && S.sha(Buffer.from(text, 'utf8')) === u.sha) {
+    let was = ''; try { was = fs.readFileSync(abs, 'utf8'); } catch (e) { /* none */ }
+    const [a, b] = [counts(was), counts(text)];
+    return b[0] < a[0] || b[1] < a[1] ? rel + ': the fix removes a test or a check: only the user can allow that (' + a[0] + ' tests and ' + a[1] + ' checks locked, ' + b[0] + ' and ' + b[1] + ' after the fix).' : true;
+  }
   return rel + ' is unlocked for one fix: only the exact text signed in ' + recordOf(u.task) + ' (sha256 ' + u.sha.slice(0, 12) + ') may be written, and this write leaves another text. Write the full signed text with the Write tool.';
 }
 /** The unlocks for STATE status: one line each. */
@@ -83,4 +104,22 @@ function lines(state) {
   const x = state.unlocks || [];
   return 'Tests fixed after they were locked (signed unlocks):\n' + (x.length ? x.map((u) => '- ' + u.test + ' (' + u.task + ', signed by agent ' + u.by + '): ' + u.why).join('\n') : '- none');
 }
-module.exports = { unlock, allows, lines, recordOf, PHASES };
+/** The changed lines of an unlock, for the result page: { removed, added, lines: ['- old', '+ new', ...at most MAX_LINES] }, or
+ *  { note } when a text cannot be read. The locked text: the copy kept at STATE unlock (checked by its sha256), else HEAD's blob. */
+const MAX_LINES = 20;
+function change(dir, u) {
+  let old = null; try { const b = fs.readFileSync(oldFile(u.from)); if (u.from && S.sha(b) === u.from) old = b.toString('utf8'); } catch (e) { /* none kept */ }
+  if (old === null) { const g = require('./flow-tree').git(dir, ['cat-file', 'blob', 'HEAD:./' + u.test]); if (g.status === 0) old = g.stdout; }
+  let now = null; try { now = fs.readFileSync(dir + '/' + u.test, 'utf8'); } catch (e) { now = null; }
+  if (old === null || now === null) return { note: 'the changed lines could not be read (' + (old === null ? 'no locked text kept' : 'the test is gone') + ')' };
+  const a = old.split(/\r?\n/); const b = now.split(/\r?\n/); const n = a.length; const m = b.length;
+  if (n * m > 4e6) return { note: 'the test is too long to compare here: see git diff' };
+  const t = Array.from({ length: n + 1 }, () => new Uint32Array(m + 1)); // longest common lines, from the end
+  for (let i = n - 1; i >= 0; i--) for (let j = m - 1; j >= 0; j--) t[i][j] = a[i] === b[j] ? t[i + 1][j + 1] + 1 : Math.max(t[i + 1][j], t[i][j + 1]);
+  const out = []; let removed = 0; let added = 0;
+  for (let i = 0, j = 0; i < n || j < m;) {
+    if (i < n && j < m && a[i] === b[j]) { i++; j++; } else if (j < m && (i === n || t[i][j + 1] >= t[i + 1][j])) { added++; out.push('+ ' + b[j++]); } else { removed++; out.push('- ' + a[i++]); }
+  }
+  return { removed, added, lines: out.slice(0, MAX_LINES), more: Math.max(0, out.length - MAX_LINES) };
+}
+module.exports = { unlock, allows, lines, recordOf, hint, on, change, counts, PHASES };

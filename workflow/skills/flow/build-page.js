@@ -236,6 +236,18 @@ function validate(kind, d, opts) {
     // "your picks" is the user's way to take the agent's picks (flow-turn.js): the agent's own words on the page never hold it.
     const picks = (v) => (typeof v === 'string' && /\byour\s+picks\b/i.test(v) ? ' holds "your picks", the words the user types to take your picks: say it another way' : '');
     if (picks(d.title)) problems.push('title' + picks(d.title));
+    // " · " splits the copied line and "Unclear:" starts its feedback part (flow-turn.js cuts there): never in the agent's own words on it.
+    const splits = (v) => typeof v === 'string' && (v.includes('·') || /unclear\s*:/i.test(v));
+    const SPLIT = ' holds "·" or "Unclear:", which split the copied line: say it another way';
+    if (splits(d.title)) problems.push('title' + SPLIT);
+    const rb = d.readBack && typeof d.readBack === 'object' ? d.readBack : {};
+    if (splits(rb.who)) problems.push('readBack: who' + SPLIT);
+    (Array.isArray(rb.examples) ? rb.examples : []).forEach((x, i) => { if (splits(x)) problems.push('readBack: example ' + (i + 1) + SPLIT); });
+    if (Array.isArray(rb.notDoing) && rb.notDoing.some(splits)) problems.push('readBack: notDoing' + SPLIT);
+    // Plain words in everything else the user reads on the page (the question fields are checked below).
+    const plainAll = (where, v) => { for (const t of [].concat(v === undefined ? [] : v)) { const w = kitWord(t, opts && opts.plainWords); if (w) return problems.push(where + ' uses "' + w + '": say it in plain words'); } };
+    plainAll('title', d.title); plainAll('readBack: who', rb.who); plainAll('readBack: examples', rb.examples); plainAll('readBack: notDoing', rb.notDoing);
+    plainAll('decided', Array.isArray(d.decided) ? d.decided : undefined); plainAll('understanding.unknown', d.understanding && Array.isArray(d.understanding.unknown) ? d.understanding.unknown : undefined);
     const qs = d.questions;
     if (!Array.isArray(qs) || !qs.length) return problems.concat('questions is missing: every flow starts by interviewing the user, at least one question');
     const keys = qs.map((q) => q && q.key); if (new Set(keys).size !== keys.length) problems.push('questions: every key must be different');
@@ -251,6 +263,7 @@ function validate(kind, d, opts) {
       if (picks(q.label)) problems.push(n + ': label' + picks(q.label));
       // "Unclear" starts the feedback box's part of the copied line (flow-turn.js): no question may use it.
       if (typeof q.label === 'string' && /^\s*unclear\s*$/i.test(q.label)) problems.push(n + ': label "' + q.label.trim() + '" is kept for the "What was unclear" box: name the question another way');
+      else if (splits(q.label)) problems.push(n + ': label' + SPLIT);
       if (q.example !== undefined && (!str(q.example) || long(q.example, LIM.qExample))) problems.push(n + ': example is empty or too long' + (str(q.example) ? ' (' + q.example.length + ' characters, limit ' + LIM.qExample + ')' : ''));
       // Plain words: no kit word in what the user reads (KIT_WORDS, plus flow.plainWords).
       const plain = (where, field, v) => { for (const t of [].concat(v)) { const w = kitWord(t, opts && opts.plainWords); if (w) return problems.push(where + field + ' uses "' + w + '": say it in plain words'); } };
@@ -265,6 +278,7 @@ function validate(kind, d, opts) {
         if (ids.has(x.id)) problems.push(on + 'the id is used twice in this question: give each option its own id'); ids.add(x.id);
         if (long(x.title, LIM.optTitle)) problems.push(on + 'title' + long(x.title, LIM.optTitle) + ': it is the answer in the copied line');
         if (picks(x.title)) problems.push(on + 'title' + picks(x.title));
+        if (splits(x.title)) problems.push(on + 'title' + SPLIT);
         // Two shapes: pros and cons (two short lists, preferred), or the older gives and costs (one line each). Never both.
         const pc = x.pros !== undefined || x.cons !== undefined; const gc = x.gives !== undefined || x.costs !== undefined;
         if (pc && gc) problems.push(on + 'use either pros and cons or gives and costs, not both');
@@ -276,7 +290,7 @@ function validate(kind, d, opts) {
         }
         else if (!gc) problems.push(on + 'pros and cons are missing: list 1 to ' + LIM.pros + ' advantages (pros) and 1 to ' + LIM.pros + ' disadvantages (cons), short lines in plain words');
         else for (const f of ['gives', 'costs']) if (!str(x[f])) problems.push(on + f + ' is missing: what this option ' + f + ' the user, in plain words'); else if (long(x[f], LIM[f])) problems.push(on + f + long(x[f], LIM[f]));
-        for (const f of ['title', 'pros', 'cons', 'gives', 'costs']) plain(on, f, x[f]);
+        for (const f of ['title', 'pros', 'cons', 'gives', 'costs', 'why']) plain(on, f, x[f]);
         if (x.why !== undefined && (!str(x.why) || long(x.why, LIM.optWhy))) problems.push(on + 'why is empty or too long (limit ' + LIM.optWhy + ' characters)');
       });
       if (o.some((x) => x && x.default !== undefined)) problems.push(n + ': no option is a default: the user picks every answer');
@@ -421,7 +435,9 @@ function render(kind, d, opts) {
     const ext = Array.isArray(d.extras) && d.extras.length ? { id: 'ext', map: 'Extra files', tag: 'EXTRA', special: 'ext', title: EXTRAS_HEADING, files: d.extras.map((x) => [x.file, x.why]) } : null;
     if (ext) v.NOTE = (v.NOTE ? v.NOTE + ' ' : '') + ext.files.length + ' extra file' + (ext.files.length > 1 ? 's' : '') + ' not in the plan you approved: shown ' + (park ? 'next' : 'first') + '.';
     // The locked tests a fresh agent's signed unlock opened (STATE unlock) come right after the extra files, under a plain heading.
-    const unl = Array.isArray(d.unlocks) && d.unlocks.length ? { id: 'unl', map: 'Unlocked tests', tag: 'UNLOCK', special: 'unl', title: UNLOCKS_HEADING, files: d.unlocks.map((x) => [x.test, x.why]) } : null;
+    // Each with what changed (flow-unlock.js change): the count of lines removed and added, and the changed lines, old → new.
+    const chg = (x) => { const c = ((opts && opts.unlockChanges) || {})[x.test]; return !c ? ['', []] : c.note ? [c.note, []] : [c.removed + ' line' + (c.removed === 1 ? '' : 's') + ' removed, ' + c.added + ' added' + (c.more ? ' (the first ' + c.lines.length + ' changed lines shown)' : ''), c.lines]; };
+    const unl = Array.isArray(d.unlocks) && d.unlocks.length ? { id: 'unl', map: 'Unlocked tests', tag: 'UNLOCK', special: 'unl', title: UNLOCKS_HEADING, files: d.unlocks.map((x) => [x.test, x.why].concat(chg(x))) } : null;
     if (unl) v.NOTE = (v.NOTE ? v.NOTE + ' ' : '') + unl.files.length + ' locked test' + (unl.files.length > 1 ? 's' : '') + ' fixed after a second agent approved the fix: shown ' + (ext || park ? 'next' : 'first') + '.';
     v.X = (park ? [park] : []).concat(ext ? [ext] : []).concat(unl ? [unl] : []).concat(open ? [rev] : []).concat([pageItem(Object.assign({}, d.summary, { id: 'sum', map: 'Summary' }), { tag: 'START', kind: 'Summary', meta: d.summary.meta || '' })])
       .concat(d.changes.map((c, i) => pageItem(c, { tag: c.id, kind: 'Change ' + (i + 1) + ' of ' + n + (c.from ? ' · ' + c.from : ''), meta: c.where || '' })))
@@ -497,7 +513,10 @@ function missedFiles(dir, plan) {
   const literal = (f) => !/[*?[{]/.test(f) && !/\/$/.test(f) && !isDir(f);
   const failed = (e) => 'test map could not run (' + String((e && e.message) || e).split('\n')[0].slice(0, 80) + '): covering tests not checked';
   let pick = null; const tm = path.join(dir, 'scripts', 'test-map.js');
-  if (!fs.existsSync(tm)) notes.push(NO_TEST_MAP);
+  // Loading the map runs its code inside this page build: only the kit's own map, as committed (a project whose root holds the hooks'
+  // workflow/hooks/flow-lib.js, and the file equal to its blob at HEAD: flow-script.js committed, the check the guard trusts a kit script by).
+  const kitMap = () => { const FS = hooksModule('flow-script.js'); try { return !!FS && typeof FS.committed === 'function' && fs.existsSync(path.join(dir, 'workflow', 'hooks', 'flow-lib.js')) && !fs.lstatSync(tm).isSymbolicLink() && FS.committed(dir, 'scripts/test-map.js', fs.readFileSync(tm, 'utf8')); } catch (e) { return false; } };
+  if (!fs.existsSync(tm) || !kitMap()) notes.push(NO_TEST_MAP);
   else { try { const M = require(tm); if (!M || typeof M.pick !== 'function') throw new Error('it has no pick()'); pick = M.pick; } catch (e) { notes.push(failed(e)); } }
   const gen = generatedMap(dir);
   const add = (task, file, kind, source) => { if (file === source || seen.has(file) || covered(file)) return; seen.add(file); missed.push({ task, file, kind, source }); };
@@ -561,8 +580,14 @@ if (require.main === module) {
   // The tests and generated files the tasks may miss: on the page and in .flow/plan-missed.json for the plan critic; never a refusal.
   const missed = kind === 'plan' ? missedFiles(dir, data) : null;
   if (missed) fs.writeFileSync(dir + '/.flow/plan-missed.json', JSON.stringify(missed, null, 2) + '\n');
-  let html = render(kind, data, { reply, flow, type, modules: mods.modules, missed });
+  // The unlocks' changed lines, read by the hooks' own code (the locked text kept at STATE unlock, else git), never the agent's words.
+  const UN = kind === 'explain' && unlocks && unlocks.length ? hooksModule('flow-unlock.js') : null;
+  const unlockChanges = UN ? Object.fromEntries(unlocks.map((u) => { try { return [u.test, UN.change(dir, u)]; } catch (e) { return [u.test, { note: 'the changed lines could not be read' }]; } })) : null;
+  let html = render(kind, data, { reply, flow, type, modules: mods.modules, missed, unlockChanges });
   if (kind === 'plan') html = html.replace('<head>', () => '<head>\n<meta name="flow-plan" content="' + planHash(dir + '/.flow') + '">');
+  // The result page's stamp (flow-stamp.js): what the flow recorded when it was built; the approval refuses a page whose stamp is old.
+  const STAMP = kind === 'explain' && flow.state ? hooksModule('flow-stamp.js') : null;
+  if (STAMP) html = html.replace('<head>', () => '<head>\n<meta name="' + STAMP.META + '" content="' + STAMP.of(flow.state) + '">');
   fs.writeFileSync(dir + '/.flow/' + kind + '.html', html);
   process.stdout.write('Built ' + dir + '/.flow/' + kind + '.html\n');
   writeOverview();

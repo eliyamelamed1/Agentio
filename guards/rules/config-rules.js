@@ -31,6 +31,10 @@ module.exports = {
       const file = String(ti.file_path || ti.notebook_path || ''); if (path.basename(file) !== NAME) return null;
       const after = fileAfter(tool, ti); if (after === null) return null; // the edit itself fails: nothing changes
       const before = parse(readOr(file, '{}')); const now = parse(after); const ids = lost(before, now, rules);
+      // The owner's switches for the agent's own unlock and the helper pause (flow-unlock.js, flow-helpers.js): never turned on by an agent.
+      const flowOf = (c) => (c.flow && typeof c.flow === 'object' && !Array.isArray(c.flow) ? c.flow : {});
+      const on = ['agentUnlock', 'helperPause'].filter((k) => flowOf(now)[k] === true && flowOf(before)[k] !== true);
+      if (on.length) return { block: 'this switches on flow.' + on.join(' and flow.') + ' in ' + NAME + ': only the owner switches that on (it gives up a check the user has today). Ask the user if it is needed.' };
       return ids.length ? { block: 'this switches off ' + ids.join(', ') + ' in ' + NAME + ': ' + WHY + '. Ask the user to do it if it is needed.' } : null;
     }
     if (tool !== 'Bash' && tool !== 'PowerShell') return null;

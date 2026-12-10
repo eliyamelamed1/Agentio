@@ -183,34 +183,9 @@ function walkFiles(base, relDir, acc) {
   }
   return acc;
 }
-/** A fingerprint of the project files, .flow/ excluded (and the folders in skip, relative to dir). The content of the last commit (dir's
- *  entries in HEAD's tree: content ids, never the commit id, so an empty commit or an amend of the message keeps it), git diffs plus size
- *  and time of untracked files; without git, every file. With skip (flow-home outsideHash's fallback) the commit is left out, as before. */
-function treeHash(dir, skip) {
-  const h = require('crypto').createHash('sha1'); skip = skip || [];
-  // No shell: one process per git call instead of two (this runs on every hook call that checks the tree).
-  const git = (args) => cp.spawnSync('git', args.concat(['--', '.', ':(exclude).flow'], skip.map((s) => ':(exclude)' + s)), { cwd: dir, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
-  const diff = git(['diff', 'HEAD']);
-  const diff2 = diff.status === 0 ? diff : git(['diff']); // a repo with no commit yet
-  const others = git(['ls-files', '-o', '--exclude-standard']);
-  // A plain folder that an outer repo ignores (a project in a home's gitignored projects/) shows nothing to git: walk it instead.
-  const ignored = cp.spawnSync('git', ['check-ignore', '-q', '.'], { cwd: dir }).status === 0;
-  if (diff2.status === 0 && others.status === 0 && !ignored) {
-    // A commit after a green run is a change: HEAD's tree (one level, .flow left out); no commit yet: nothing, as before.
-    const head = skip.length ? null : cp.spawnSync('git', ['ls-tree', '-z', 'HEAD'], { cwd: dir, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
-    if (head && head.status === 0) h.update('HEAD\0' + head.stdout.split('\0').filter((l) => l && l.split('\t')[1] !== '.flow').join('\0') + '\0');
-    h.update(diff2.stdout);
-    // A nested repo shows as "x/" and a submodule as one gitlink entry: git sees neither's files, so they are walked.
-    const subs = String(cp.spawnSync('git', ['ls-files', '-s', '--', '.'], { cwd: dir, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 }).stdout || '').split(/\r?\n/).filter((l) => /^160000 /.test(l)).map((l) => l.split('\t')[1] + '/');
-    for (const f of others.stdout.split(/\r?\n/).filter(Boolean).concat(subs)) {
-      const files = f.endsWith('/') ? walkFiles(dir + '/' + f.slice(0, -1), '', []).map((x) => f + x) : [f];
-      for (const g of files) { try { const st = fs.statSync(dir + '/' + g); h.update(g + ':' + st.size + ':' + st.mtimeMs + '\n'); } catch (e) { /* gone */ } }
-    }
-    return h.digest('hex');
-  }
-  for (const f of walkFiles(dir, '', []).filter((f) => !skip.some((s) => f === s || f.startsWith(s + '/'))).sort()) { try { const st = fs.statSync(dir + '/' + f); h.update(f + ':' + st.size + ':' + st.mtimeMs + '\n'); } catch (e) { /* gone */ } }
-  return h.digest('hex');
-}
+/** A fingerprint of the project files, .flow/ excluded (and the folders in skip, relative to dir): flow-tree.js, which runs git so that no
+ *  git setting of the agent's (external diff, textconv, assume-unchanged, skip-worktree, replace refs, fsmonitor) can hide a change. */
+function treeHash(dir, skip) { return require('./flow-tree').treeHash(dir, skip); }
 function writeVerify(dir, checks) {
   const lines = ['# VERIFY', '', 'RESULT: ' + (checks.green ? 'GREEN' : 'RED'), 'When: ' + new Date().toISOString(), ''];
   for (const r of checks.results) lines.push('## ' + r.key + ': ' + (r.ok ? 'pass' : r.timedOut ? 'TIMED OUT' : 'FAIL (exit ' + r.code + ')'), '`' + r.cmd + '`', '```', tail(r.out, 30), '```', '');
@@ -267,10 +242,10 @@ function homeConfigOf(dir) {
   return home && home.home === true ? home : null;
 }
 /** One fallback rule for settings: a project's own value, else its home's (docs/decisions/0009). key: 'factory' (the whole object),
- *  'paths.<name>' (one path, e.g. paths.decisions), 'style.<name>' or 'flow.<name>' (a list of strings, e.g. flow.checkFiles; flow.generated: a list of objects). undefined when neither has it. */
+ *  'paths.<name>' (one path, e.g. paths.decisions), 'style.<name>' or 'flow.<name>' (a list of strings, e.g. flow.checkFiles; flow.generated: a list of objects; flow.agentUnlock and flow.helperPause: true only, the owner's switches, anything else is off). undefined when neither has it. */
 function setting(dir, key) {
   const get = (c) => key.split('.').reduce((o, k) => (o && typeof o === 'object' && !Array.isArray(o) ? o[k] : undefined), c);
-  const ok = (v) => (key === 'factory' ? !!v && typeof v === 'object' && !Array.isArray(v) : /^(style|flow)\./.test(key) ? Array.isArray(v) && v.length > 0 && v.every((x) => typeof x === 'string' || (key === 'flow.generated' && !!x && typeof x === 'object')) : typeof v === 'string' && v.trim() !== ''); // flow.generated: [{ when, then }] (build-page.js)
+  const ok = (v) => (/^flow\.(agentUnlock|helperPause)$/.test(key) ? v === true : key === 'factory' ?!!v && typeof v === 'object' && !Array.isArray(v) : /^(style|flow)\./.test(key) ? Array.isArray(v) && v.length > 0 && v.every((x) => typeof x === 'string' || (key === 'flow.generated' && !!x && typeof x === 'object')) : typeof v === 'string' && v.trim() !== ''); // flow.generated: [{ when, then }] (build-page.js)
   const own = get(readJson(dir + '/agentio.config.json', null) || {}); if (ok(own)) return own;
   if (key === 'factory') return undefined; // the home's factory switch and tracker never reach a project
   const home = get(homeConfigOf(dir) || {}); return ok(home) ? home : undefined;

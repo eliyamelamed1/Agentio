@@ -110,8 +110,9 @@ Research cards: the same lenses, role `research-auditor`, class `result` (page s
 
 ## Unlock a test (build, one fresh agent)
 
-A locked test that is itself wrong (a setup mistake, a wrong expected value) opens for one fix only when an agent that wrote none
-of the flow's code or tests signs the fix. Spawn a fresh `codebase-owner` with the test file, the task, and the code it tests:
+OFF unless the owner sets `flow.agentUnlock` in agentio.config.json; without it only the user's /flow unlock opens a locked test.
+Switched on, a locked test that is itself wrong (a setup mistake, a wrong expected value) opens for one fix only when an agent that
+wrote none of the flow's code or tests signs the fix, and the fix keeps every test and check (fewer is refused). Spawn a fresh `codebase-owner` with the test file, the task, and the code it tests:
 
 > Read the locked test and the code it tests. Confirm the mistake is in the test, not in the code: if the code is wrong, write no
 > record and say so. Write the fixed test's full text; check that it still proves everything the old one proved (no assertion

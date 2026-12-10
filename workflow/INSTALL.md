@@ -71,7 +71,7 @@ Nothing to set up when `package.json` has a `test` script (and `typecheck`, `lin
 | `/flow ok` | Approve what waits: the plan, or the final explain page. A plain "ok", "yes", "אוקיי" or "כן" also works while something waits. The command must be the whole message. In a home with several projects waiting: `ok <name>`. |
 | `/flow off` · `/flow on` | Pause (all hooks go quiet) · resume. |
 | `/flow type <name>` | Change the type: feature, bug, refactor, research. |
-| `/flow unlock` | Unlock the current task's tests for one fix, when the test itself is wrong. Usually not needed: a fresh agent signs the fix and the agent runs `STATE unlock <file>`. |
+| `/flow unlock` | Unlock the current task's tests for one fix, when the test itself is wrong. The only way to open a locked test, unless you set `flow.agentUnlock` in agentio.config.json (off by default); with it on, a fresh agent signs the fix and the agent runs `STATE unlock <file>`. |
 | `/flow add <file>` | Let the current task touch one more file (a glob works). Usually not needed: the agent adds it with `STATE extra <file> "<why>"`. |
 | `/flow stop` | Close the flow for good, so a new one can start. |
 | `depth ok` | Accept that review checklist items were removed during this flow (the flow cannot close otherwise). This flow only. |
