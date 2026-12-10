@@ -36,6 +36,7 @@ A plan changed after its critic (the user asked for an edit): give the new criti
 
 > Read-only except `.flow/REVIEW.md`. Read `.flow/plan.json` if it exists, else `.flow/tasks.json` and `.flow/DECISIONS.md`, then the diff (`git diff` against the commit the task started from, or the files in `.flow/tasks.json`). Check:
 > - does the code do what the plan says and only that [code-plan-match]
+> - read state.extras (`STATE status` prints them) and check each extra file's change and reason [code-extra-files]
 > - correctness and edge cases [code-edge]
 > - error handling on every path that can fail [code-errors]
 > - tests that would not catch a real bug: one that asserts nothing, or was weakened to pass [code-weak-test]

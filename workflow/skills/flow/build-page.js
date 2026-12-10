@@ -177,6 +177,16 @@ function flowContext(dir) {
   let pace = null; try { if (L && st && st.started) { const T = require(path.join(path.dirname(lib), 'flow-timeline.js')); const P = require(path.join(path.dirname(lib), 'flow-pace.js')); const p = P.parse(P.read(dir)); const sm = T.summarize(T.read(dir), Date.now(), T.authors(dir)); pace = { line: T.line(sm, p.sink), quality: T.qualityLine(sm) + ' · ' + P.writerLine(P.writer(dir), st.pace && st.pace.none), changes: p.changes, none: st.pace && st.pace.none ? st.pace.none : null }; } } catch (e) { /* no timeline */ }
   return { state: st, card: st && st.card ? st.card : null, receipts, decision: st && st.decision ? st.decision : null, pace };
 }
+/** explain.json "extras" ([{ file, why }]): every extra file the flow state recorded (STATE extra, flow-extra.js), word for word, and
+ *  no other. rec: the state's extras, or null without a flow state (a chat), where only the shape is checked. */
+function checkExtras(list, rec, problems) {
+  if (list !== undefined && (!Array.isArray(list) || list.some((x) => !x || !str(x.file) || !str(x.why)))) { problems.push('extras must be a list of { "file", "why" }'); return; }
+  if (!rec) return;
+  const have = list || []; const same = (a, b) => a.file === b.file && a.why === b.why;
+  for (const e of rec) if (!have.some((x) => same(x, e))) problems.push('extras: ' + e.file + ' is missing, or its why differs from the record: list every extra file word for word, {"file": ' + JSON.stringify(e.file) + ', "why": ' + JSON.stringify(e.why) + '} (STATE status prints them); the page shows them first');
+  for (const x of have) if (!rec.some((e) => same(x, e))) problems.push('extras: ' + x.file + ' was never recorded with STATE extra with this why: list only the recorded extra files, word for word');
+}
+const EXTRAS_HEADING = 'Extra files I changed (not in the plan you approved)';
 /** opts.type decides what a plan needs: research is not code, so it needs no files per step and no can-break note. Else the plan's own "type", else feature (the strict one). */
 function validate(kind, d, opts) {
   if (kind === 'overview') { const M = modulesLib(); return M ? M.shapeProblems(d) : ['modules-svg.js is missing beside build-page.js']; }
@@ -258,6 +268,7 @@ function validate(kind, d, opts) {
     if (!r || !Array.isArray(r.fixed) || !Array.isArray(r.left)) problems.push('review is missing: {"fixed": [{finding, fix}], "left": [{finding, why}]}');
     else if (r.fixed.some((x) => !str(x.finding) || !str(x.fix)) || r.left.some((x) => !str(x.finding) || !str(x.why))) problems.push('review: every line needs both of its texts');
     else if (opts && opts.reviewOpen && !r.left.length) problems.push('review.left is empty, but the review still fails after its last round: list the open findings of ' + (opts.reviewOpen.file || '.flow/REVIEW-<round>.md') + ' under review.left ({finding, why}); the page leads with them');
+    checkExtras(d.extras, opts && opts.extras, problems);
     const l = d.lesson;
     if (!l || !str(l.title) || !str(l.card) || l.card.length > LIM.card) problems.push('lesson is missing a title or a card (limit ' + LIM.card + ' characters)');
     if (!l || !Array.isArray(l.quiz) || l.quiz.length < 2 || l.quiz.length > 4) problems.push('lesson: quiz must have 2 to 4 questions');
@@ -344,7 +355,10 @@ function render(kind, d, opts) {
     const st = opts && opts.flow && opts.flow.state; const open = !!(st && st.reviewOpen);
     if (open) v.NOTE = 'Review: still failing after ' + (st.reviewRounds || 4) + ' rounds. Its open findings come first' + (typeof st.reviewFindings === 'string' ? ' (all of them: ' + st.reviewFindings + ').' : '.');
     const rev = { id: 'rev', map: 'Review', tag: 'REVIEW', special: 'rev', title: (open ? 'Review still failing: ' : 'Review: ') + d.review.fixed.length + ' fixed' + (d.review.left.length ? ', ' + d.review.left.length + (open ? ' open' : ' left out') : ''), fixed: d.review.fixed.map((r) => [r.finding, r.fix]), left: d.review.left.map((r) => [r.finding, r.why]) };
-    v.X = (open ? [rev] : []).concat([pageItem(Object.assign({}, d.summary, { id: 'sum', map: 'Summary' }), { tag: 'START', kind: 'Summary', meta: d.summary.meta || '' })])
+    // The extra files (STATE extra: not in the plan the user approved) come before everything else, under a plain heading.
+    const ext = Array.isArray(d.extras) && d.extras.length ? { id: 'ext', map: 'Extra files', tag: 'EXTRA', special: 'ext', title: EXTRAS_HEADING, files: d.extras.map((x) => [x.file, x.why]) } : null;
+    if (ext) v.NOTE = (v.NOTE ? v.NOTE + ' ' : '') + ext.files.length + ' extra file' + (ext.files.length > 1 ? 's' : '') + ' not in the plan you approved: shown first.';
+    v.X = (ext ? [ext] : []).concat(open ? [rev] : []).concat([pageItem(Object.assign({}, d.summary, { id: 'sum', map: 'Summary' }), { tag: 'START', kind: 'Summary', meta: d.summary.meta || '' })])
       .concat(d.changes.map((c, i) => pageItem(c, { tag: c.id, kind: 'Change ' + (i + 1) + ' of ' + n + (c.from ? ' · ' + c.from : ''), meta: c.where || '' })))
       .concat((open ? [] : [rev]).concat([
         recordItem(d, (opts && opts.flow) || {}),
@@ -429,7 +443,8 @@ if (require.main === module) {
   // The plan page also refuses a tasks.json beside it that disagrees with plan.json (the engine would, after the user approved).
   let tasksJson = null; if (kind === 'plan' && fs.existsSync(dir + '/.flow/tasks.json')) { try { tasksJson = JSON.parse(fs.readFileSync(dir + '/.flow/tasks.json', 'utf8')); } catch (e) { tasksJson = 'unreadable'; } }
   const tasksP = tasksJson === 'unreadable' ? ['.flow/tasks.json is not valid JSON'] : tasksProblems(data, tasksJson);
-  const problems = validate(kind, data, { type, card: flow.card, readBack, agreed, reviewOpen, e2eNotRun: /\be2e: not run\b/i.test(verifyText) }).concat(tasksP, mods.problems);
+  const extras = flow.state ? (Array.isArray(flow.state.extras) ? flow.state.extras : []) : null; // STATE extra: every one is on the page, first
+  const problems = validate(kind, data, { type, card: flow.card, readBack, agreed, reviewOpen, extras, e2eNotRun: /\be2e: not run\b/i.test(verifyText) }).concat(tasksP, mods.problems);
   if (problems.length) { process.stderr.write('[build-page] ' + kind + ' page NOT built. Fix these, then run again:\n- ' + problems.join('\n- ') + '\n'); process.exit(1); }
   let html = render(kind, data, { reply, flow, type, modules: mods.modules });
   if (kind === 'plan') html = html.replace('<head>', () => '<head>\n<meta name="flow-plan" content="' + planHash(dir + '/.flow') + '">');

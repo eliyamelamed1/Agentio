@@ -2,6 +2,7 @@
 'use strict';
 // The one way to open a flow and to move between phases. Not a Claude Code event: the agent calls it.
 //   start <type> "<task>" | asked | next | task <id> | red | verify | status | hash | plan-diff | need "<text>" | replan [--start|--cancel] (flow-replan.js)
+//   extra <file> "<why>": a file the plan missed, opened for the current task with its reason (flow-extra.js)
 // In a home (flow-home.js) also: use <name> | projects, and --project <name> anywhere to pick the project.
 // decision [--none "<reason>"]: the flow's one decision record (flow-decisions.js). start ... --card <id>: a factory card (factory/lib.js).
 // timeline [--json | --history]: the flow's times (flow-timeline.js). pace --none "<reason>": no pace record for a trivial flow.
@@ -204,7 +205,7 @@ if (verb === 'pace') {
   state.pace = { none: why.slice(0, 200) }; done('No pace record: ' + state.pace.none + '.');
 }
 // The flow's approvals with their receipts (guards/receipts.js): what was accepted, when, by which message. A forged one shows here.
-if (verb === 'status') { let got = []; try { const R = L.guard('receipts'); got = R.show(R.list(dir, state.started)); } catch (e) { /* no guards installed */ } done('Approvals in this flow (receipts):\n' + (got.join('\n') || '- none yet')); }
+if (verb === 'status') { let got = []; try { const R = L.guard('receipts'); got = R.show(R.list(dir, state.started)); } catch (e) { /* no guards installed */ } done('Approvals in this flow (receipts):\n' + (got.join('\n') || '- none yet') + '\n' + require('./flow-extra').lines(state)); }
 if (verb === 'asked') {
   if (state.phase !== 'questions') fail('asked is for the questions phase only.');
   if (!exists('questions.html')) fail('.flow/questions.html is missing. Build it first.');
@@ -214,6 +215,8 @@ if (verb === 'asked') {
 if (verb === 'hash') { process.stdout.write(where + 'plan ' + IND.hashOf(dir, 'plan') + '\n' + (isCode() ? 'code ' : 'result ') + IND.hashOf(dir, 'code') + '\n' + (state.card ? 'page ' + IND.hashOf(dir, 'page') + '\n' : '')); process.exit(0); }
 // The critic of a changed plan gets what changed since the version a critic last signed; it still signs the whole plan's hash.
 if (verb === 'plan-diff') { process.stdout.write(where + IND.planDiff(dir).text + '\n'); process.exit(0); }
+// A file the approved plan missed: recorded with its reason, opened for the current task, shown first at the end (flow-extra.js).
+if (verb === 'extra') { const r = require('./flow-extra').record(dir, state, rest); if (r.error) fail(r.error); if (r.changed) done(r.text); process.stdout.write(where + r.text + '\n'); process.exit(0); }
 if (verb === 'need') { state.needYou = rest.join(' ').trim() || null; state.needBy = 'agent'; state.redNoted = false; done(); }
 // The user asked for a change mid-flow: the plan changes in place and waits for their ok (flow-replan.js); nothing moves on meanwhile.
 if (verb === 'replan') { const r = RP.open(dir, state, projName, rest[0]); if (r.error) fail(r.error); done(r.text); }
@@ -286,4 +289,4 @@ if (verb === 'next') {
   S.sync(dir, state, true);
   done(fixed.concat(modeSaid ? [modeSaid] : []).join('\n') + (fixed.length || modeSaid ? '\n' : '') + 'Now in: ' + L.LABEL[state.phase]);
 }
-fail('usage: start <type> "<task>" [--card <id>] | next | task <id> | red | verify | decision [--none "<reason>"] | pace --none "<reason>" | timeline [--json|--history] | stats | status | hash | plan-diff | need "<text>" | replan [--start|--cancel] | mutate <file>');
+fail('usage: start <type> "<task>" [--card <id>] | next | task <id> | red | verify | decision [--none "<reason>"] | pace --none "<reason>" | timeline [--json|--history] | stats | status | hash | plan-diff | need "<text>" | extra <file> "<why>" | replan [--start|--cancel] | mutate <file>');

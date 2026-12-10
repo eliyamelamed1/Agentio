@@ -60,8 +60,9 @@ The page, top to bottom: **Today** (paragraph and picture) · **Problem** · **F
 
 ## explain.json
 
-`{ "title", "summary": item, "changes": [item, ...], "review": { "fixed": [{finding, fix}], "left": [{finding, why}] }, "lesson": { "title", "card", "quiz": [{ "q", "options", "answer", "why" }] }, "acceptance": [{ "item", "proven", "how" }], "notVerified": [..] }`
+`{ "title", "summary": item, "changes": [item, ...], "review": { "fixed": [{finding, fix}], "left": [{finding, why}] }, "lesson": { "title", "card", "quiz": [{ "q", "options", "answer", "why" }] }, "acceptance": [{ "item", "proven", "how" }], "notVerified": [..], "extras": [{ "file", "why" }] }`
 
+- **extras**: every extra file of the flow (`STATE extra`; `STATE status` prints them), `file` and `why` word for word as recorded, and no other; the page is not built without them, and shows them first. Leave it out when there are none.
 - **summary**: `proof` = what actually ran, copied from `.flow/VERIFY.md` (numbers, not "tests pass"). `check` = the one hand check. `watch` = what was not run, what is weaker than planned, what needs the user.
 - **changes**: one per real change, in the order a request runs through the code, not the order you wrote them. Each has `files`, `where` ("file · function"), and `from` ("from task T2" or "added in review"). `code` = the few real lines that carry the change. `watch` = hidden behaviour and the alternative you rejected.
 - **review**: `fixed` = findings that were fixed. `left` = findings left out on purpose that the user should know. Noise stays in REVIEW.md.

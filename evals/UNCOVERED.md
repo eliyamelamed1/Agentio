@@ -15,6 +15,7 @@ Skill `.md` files are editable in every phase of a flow: the retro gate (`evals/
 - `arch-canbreak` — a guide line feeding the plan's canBreak; the plan class covers it through `plan-blast`.
 - `arch-contract` — an API change without its contract note: needs a small two-module project.
 - `code-conventions` — depends on a project's own CLAUDE.md or AGENTS.md; a kit case would invent one.
+- `code-extra-files` — an extra file (STATE extra) whose change or reason is wrong: needs a flow state with extras beside the diff.
 - `def-scope` — a task with no out-of-scope line; close to `plan-scope`.
 - `def-test-cases` — a task with acceptance lines but no test cases.
 - `plan-checkable` — a task that cannot be checked alone.

@@ -184,13 +184,13 @@ function guardProject(f) {
         const other = (state.tasks || []).find((t) => L.matchAny(t.files, r));
         const how = other ? ' It belongs to ' + other.id + ': run ' + STATE_CLI + ' task ' + other.id
           : (it && it.pkg ? ' Adding a package changes ' + r + ', and that file is not in the current task\'s files: work without it (the new package) and note it in .flow/LATER.md.'
-            : ' It is not in the current task\'s files: work without it and note it in .flow/LATER.md.');
+            : ' It is not in the current task\'s files: work without it and note it in .flow/LATER.md, or record it with ' + STATE_CLI + ' extra ' + r + ' "<why>" and go on.');
         block(r + ' is not in task ' + cur.id + ' (its files: ' + cur.files.join(', ') + ').' + how);
       }
       if (!cur.redSeen) block('the test of ' + cur.id + ' has not run red yet. Write the test, then run: ' + STATE_CLI + ' red');
     } else {
       const owner2 = (state.tasks || []).find((t) => L.matchAny(t.files, r));
-      if (!owner2) block(r + ' is not in any task of the approved plan: leave it and note it in .flow/LATER.md.');
+      if (!owner2) block(r + ' is not in any task of the approved plan: leave it and note it in .flow/LATER.md, or record it with ' + STATE_CLI + ' extra ' + r + ' "<why>" and go on.');
       if (!owner2.redSeen) block('the test of ' + owner2.id + ' never ran red.');
     }
   }
