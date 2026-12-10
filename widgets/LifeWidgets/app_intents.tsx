@@ -21,7 +21,9 @@ export const Page = AppIntentManager.register({
 })
 export const CalDay = AppIntentManager.register({
   name: "CalDay", protocol: AppIntentProtocol.AppIntent,
-  perform: async ({ which, day }: { which: "month" | "week"; day: string }) => { setUI(which === "month" ? { calSel: day } : { wkSel: day }); Widget.reloadAll() }
+  perform: async ({ which, day }: { which: "month" | "week"; day: string }) => { // tap the picked day again = back to today
+    const ui = getUI(), cur = which === "month" ? ui.calSel : ui.wkSel, v = cur === day ? null : day
+    setUI(which === "month" ? { calSel: v } : { wkSel: v }); Widget.reloadAll() }
 })
 export const CalMonth = AppIntentManager.register({
   name: "CalMonth", protocol: AppIntentProtocol.AppIntent,

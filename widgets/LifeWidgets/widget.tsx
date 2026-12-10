@@ -212,6 +212,6 @@ async function CalendarWidget() {
 
 async function main() {
   const view = isCal ? await CalendarWidget() : await TasksWidget()
-  Widget.present(<VStack widgetBackground={{ light: C.bg, dark: C.bg }}>{view}</VStack>, { reloadPolicy: { policy: "after", date: new Date(Date.now() + 15 * 60e3) } })
+  Widget.present(<VStack widgetBackground={{ light: C.bg, dark: C.bg }}>{view}</VStack>, { reloadPolicy: { policy: "after", date: new Date(Math.min(Date.now() + 15 * 60e3, new Date(addDays(T, 1) + "T00:00:30").getTime())) } })
 }
 main()

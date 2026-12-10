@@ -23,9 +23,13 @@ export const shortDate = (k: string) => { const d = new Date(k + "T12:00:00"); r
 export const headDate = () => { const d = new Date(); return `${DN[d.getDay()]}, ${MN[d.getMonth()]} ${d.getDate()}` }
 
 // ---------- state kept between taps ----------
-export type UI = { tab: "today" | "next" | "all"; page: Record<string, number>; calSel: string | null; calMonth: number; wkSel: string | null }
-export const getUI = (): UI => Storage.get<UI>("ui") ?? { tab: "today", page: {}, calSel: null, calMonth: 0, wkSel: null }
-export const setUI = (p: Partial<UI>) => Storage.set("ui", { ...getUI(), ...p })
+export type UI = { tab: "today" | "next" | "all"; page: Record<string, number>; calSel: string | null; calMonth: number; wkSel: string | null; day?: string }
+// A picked day / month / page lasts until midnight; a new day starts back on today.
+export const getUI = (): UI => {
+  const u = Storage.get<UI>("ui"), d = { tab: "today", page: {}, calSel: null, calMonth: 0, wkSel: null } as UI
+  return !u ? d : u.day === todayKey() ? u : { ...d, tab: u.tab }
+}
+export const setUI = (p: Partial<UI>) => Storage.set("ui", { ...getUI(), ...p, day: todayKey() })
 // Optimistic ticks: shown at once, kept until Notion agrees (max 15 min)
 type Ov = Record<string, { done: boolean; at: number }>
 export const getOv = (): Ov => Storage.get<Ov>("ov") ?? {}
@@ -41,8 +45,9 @@ async function notion(path: string, method: string, body?: any) {
 }
 const prop = (p: any, k: string) => p?.properties?.[k]
 function toTask(p: any): Task {
-  const due = prop(p, "Due")?.date?.start ?? null
-  return { id: p.id, n: (prop(p, "Task name")?.title ?? []).map((x: any) => x.plain_text).join("") || "Untitled", due: due ? due.slice(0, 10) : null, tm: due && due.length > 10 ? due.slice(11, 16) : null, tp: prop(p, "Topic")?.select?.name ?? "Other", myDay: !!prop(p, "My Day")?.checkbox }
+  const due: string | null = prop(p, "Due")?.date?.start ?? null
+  const at = due && due.length > 10 ? new Date(due) : null // timed: show in phone's local time
+  return { id: p.id, n: (prop(p, "Task name")?.title ?? []).map((x: any) => x.plain_text).join("") || "Untitled", due: at ? ymd(at) : due, tm: at ? `${pad(at.getHours())}:${pad(at.getMinutes())}` : null, tp: prop(p, "Topic")?.select?.name ?? "Other", myDay: !!prop(p, "My Day")?.checkbox }
 }
 // Taps re-draw from cache (instant); Notion is re-read at most every 5 min.
 const FRESH = 5 * 60e3
