@@ -83,14 +83,17 @@ export async function testToken(t: string) {
 
 // ---------- typed text: "call landlord מחר #home" ----------
 const WD: Record<string, number> = { sunday: 0, ראשון: 0, monday: 1, שני: 1, tuesday: 2, שלישי: 2, wednesday: 3, רביעי: 3, thursday: 4, חמישי: 4, friday: 5, שישי: 5, saturday: 6, שבת: 6 }
-export function parseTask(text: string) {
-  let t = " " + text.trim() + " ", due = todayKey(), topic = "Other"
+// base = the day picked in the calendar widget; date words (מחר, Sunday…) still count from today
+export function parseTask(text: string, base?: string) {
+  let t = " " + text.trim() + " ", due = todayKey(), topic = "Other"; const t0 = t
   const tag = t.match(/#(\S+)/); if (tag) { const f = TAGS.find(([re]) => re.test(tag[1])); if (f) topic = f[1]; t = t.replace(tag[0], " ") }
   if (/\s(מחרתיים|day after tomorrow)\s/i.test(t)) { due = addDays(due, 2); t = t.replace(/\s(מחרתיים|day after tomorrow)\s/i, " ") }
   else if (/\s(מחר|tomorrow)\s/i.test(t)) { due = addDays(due, 1); t = t.replace(/\s(מחר|tomorrow)\s/i, " ") }
   else if (/\s(היום|today)\s/i.test(t)) t = t.replace(/\s(היום|today)\s/i, " ")
   else if (/\s(שבוע הבא|next week)\s/i.test(t)) { due = addDays(due, 7); t = t.replace(/\s(שבוע הבא|next week)\s/i, " ") }
   else for (const k in WD) { const re = new RegExp(`\\s(on |next |ב?יום |ב)?${k}\\s`, "i"); if (re.test(t)) { const now = new Date().getDay(); due = addDays(due, ((WD[k] - now + 7) % 7) || 7); t = t.replace(re, " "); break } }
+  const said = t.replace(/\s+/g, " ") !== t0.replace(/#\S+/, " ").replace(/\s+/g, " ")
+  if (!said && base) due = base
   return { name: t.replace(/\s+/g, " ").trim(), due, topic }
 }
 

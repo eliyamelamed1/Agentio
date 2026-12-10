@@ -41,7 +41,7 @@ function GroupHead({ label, n, color, ic }: { label: string; n: number; color: s
     <Spacer />
   </HStack>
 }
-const addURL = () => Script.createRunURLScheme(Script.name, { add: "1" })
+const addURL = (day?: string) => Script.createRunURLScheme(Script.name, day && day !== T ? { add: "1", day } : { add: "1" })
 function AddBar({ page, pages, pkey }: { page: number; pages: number; pkey: string }) {
   return <HStack spacing={5} frame={{ height: 28 }}>
     <Link url={addURL()}>
@@ -118,6 +118,15 @@ function EvRow({ e, meta }: { e: Ev; meta?: string }) {
     <Spacer /><Text font={10} foregroundStyle={C.dim}>{meta ?? e.tm}</Text>
   </HStack>
 }
+// Calendar add bar: adds to the picked day (today if none)
+function CalAdd({ sel }: { sel: string }) {
+  const lbl = sel === T ? "＋ Add a task…" : `＋ Add to ${["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][new Date(sel + "T12:00:00").getDay()]}, ${shortDate(sel)}…`
+  return <Link url={addURL(sel)}>
+    <HStack padding={{ horizontal: 9 }} frame={{ height: 28, maxWidth: "infinity" }} background="#1a1a1a" clipShape={{ type: "rect", cornerRadius: 8 }}>
+      <Text font={12} foregroundStyle={C.dim}>{lbl}</Text><Spacer /><Text font={10} foregroundStyle="#5d5d5d">{sel === T ? "Today" : shortDate(sel)}</Text>
+    </HStack>
+  </Link>
+}
 // Only the selected day: holidays, events, overdue (today only), tasks
 function dayList(evs: Ev[], rows: Row[], sel: string, n: number, heads: boolean) {
   const hol = evs.filter(e => e.day === sel && e.hol), ev = evs.filter(e => e.day === sel && !e.hol)
@@ -192,13 +201,14 @@ async function CalendarWidget() {
   if (!large) { // medium: this week + selected day
     const sun = addDays(T, -new Date().getDay()), week = Array.from({ length: 7 }, (_, i) => addDays(sun, i))
     const evs = await loadEvents(sun, 60), { rows, err } = await taskRows(), sel = ui.wkSel && week.includes(ui.wkSel) ? ui.wkSel : T
-    const list = dayList(evs, rows, sel, 2, false)
+    const list = dayList(evs, rows, sel, 1, false)
     return <VStack alignment="leading" spacing={4} padding={11}>
       <Header title="📅 This week" />
       <HStack spacing={3}>{week.map(k => <Cell k={k} evs={evs} rows={rows} sel={sel} which="week" h={34} w={Math.floor((W - 18) / 7)} />)}</HStack>
       {list.length ? list : <Text font={11} foregroundStyle={C.dim} padding={{ leading: 6 }}>Nothing this day ✓</Text>}
       <ErrLine err={err} />
       <Spacer />
+      <CalAdd sel={sel} />
     </VStack>
   }
   // large: month
@@ -211,7 +221,7 @@ async function CalendarWidget() {
   const grid: (string | null)[][] = []; for (let i = 0; i < cells.length; i += 7) grid.push(cells.slice(i, i + 7))
   const title = base.toLocaleDateString("en-US", { month: "long", year: "numeric" })
   const ch = Math.max(26, Math.min(54, Math.floor((H * 0.56 - 35) / grid.length)))
-  const list = dayList(evs, rows, sel, Math.max(3, Math.floor((H - 22 - 15 - grid.length * (ch + 2) - 26) / 21)), true)
+  const list = dayList(evs, rows, sel, Math.max(3, Math.floor((H - 22 - 15 - grid.length * (ch + 2) - 26 - 32) / 21)), true)
   const navBtn = (d: number, s: string) => <Button buttonStyle="plain" intent={CalMonth(d)}><Text font={13} foregroundStyle="#cfcfcf" frame={{ width: 24, height: 20 }} {...pill("#2c2c2c")}>{s}</Text></Button>
   return <VStack alignment="leading" spacing={2} padding={11}>
     <HStack spacing={5} frame={{ height: 20 }}>
@@ -225,6 +235,7 @@ async function CalendarWidget() {
     {list.length ? list : <Text font={11} foregroundStyle={C.dim} padding={{ leading: 6 }}>Nothing this day ✓</Text>}
     <ErrLine err={err} />
     <Spacer />
+    <CalAdd sel={sel} />
   </VStack>
 }
 

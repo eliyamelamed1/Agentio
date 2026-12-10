@@ -5,7 +5,7 @@ import { parseTask, createTask, dayLabel, TOPICS, Task, token, testToken, loadTa
 function AddTask() {
   const dismiss = Navigation.useDismiss()
   const [text, setText] = useState(""), [busy, setBusy] = useState(false), [err, setErr] = useState("")
-  const p = parseTask(text)
+  const p = parseTask(text, Script.queryParameters?.day || undefined)
   const save = async () => {
     if (!p.name || busy) return
     setBusy(true); setErr("")
