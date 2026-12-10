@@ -6,7 +6,9 @@ const fs = require('fs'); const os = require('os'); const path = require('path')
 const { ROOT, U, fwd, REPO_CLAUDE } = require('./util');
 const MIN_NODE = 18;
 const OK = '✓'; const BAD = '✗'; const UNK = '?';
-const EV_SHORT = { UserPromptSubmit: 'prompt', PreToolUse: 'tool', Stop: 'stop' };
+const EV_SHORT = { UserPromptSubmit: 'prompt', PreToolUse: 'tool', Stop: 'stop', SubagentStart: 'helper start', SubagentStop: 'helper stop' };
+// "hooks seen" asks for these three: the helper events fire only when a sub-agent runs ("sub-agent ids" says whether one was seen).
+const SEEN = ['UserPromptSubmit', 'PreToolUse', 'Stop'];
 const ago = (iso) => { const m = Math.round((Date.now() - Date.parse(iso)) / 60000); return m < 60 ? m + 'm ago' : m < 2880 ? Math.round(m / 60) + 'h ago' : Math.round(m / 1440) + 'd ago'; };
 
 function modeOf(dir) {
@@ -43,10 +45,10 @@ function run(dir) {
   // Real firings (guards/firings.js seen): per event the last time and how many.
   const F = require(path.join(ROOT, 'guards', 'firings.js'));
   let seen = {}; try { seen = JSON.parse(fs.readFileSync(F.seenPath(dir), 'utf8')) || {}; } catch (e) { seen = {}; }
-  const ev = seen.events || {}; const missing = U.EVENTS.filter((e) => !ev[e]);
-  if (U.EVENTS.every((e) => !ev[e])) say(UNK, 'hooks seen', 'never seen in a real Claude Code session yet: open Claude Code here and type any message, then run --doctor again');
-  else say(missing.length ? UNK : OK, 'hooks seen', U.EVENTS.filter((e) => ev[e]).map((e) => EV_SHORT[e] + ' ' + ev[e].count + 'x, last ' + ago(ev[e].last)).join(' · ') + (missing.length ? ' — not yet: ' + missing.map((e) => EV_SHORT[e]).join(', ') + (missing.includes('Stop') ? ' (let one reply finish)' : missing.includes('PreToolUse') ? ' (ask for a file edit)' : '') : ''));
-  if (U.EVENTS.some((e) => ev[e])) lines.push('  (recorded by the hooks; an agent with shell access could fake this file: the blocked edit in docs/VERIFY.md is the real proof)');
+  const ev = seen.events || {}; const missing = SEEN.filter((e) => !ev[e]);
+  if (SEEN.every((e) => !ev[e])) say(UNK, 'hooks seen', 'never seen in a real Claude Code session yet: open Claude Code here and type any message, then run --doctor again');
+  else say(missing.length ? UNK : OK, 'hooks seen', SEEN.filter((e) => ev[e]).map((e) => EV_SHORT[e] + ' ' + ev[e].count + 'x, last ' + ago(ev[e].last)).join(' · ') + (missing.length ? ' — not yet: ' + missing.map((e) => EV_SHORT[e]).join(', ') + (missing.includes('Stop') ? ' (let one reply finish)' : missing.includes('PreToolUse') ? ' (ask for a file edit)' : '') : ''));
+  if (SEEN.some((e) => ev[e])) lines.push('  (recorded by the hooks; an agent with shell access could fake this file: the blocked edit in docs/VERIFY.md is the real proof)');
   say(seen.agents ? OK : UNK, 'sub-agent ids', seen.agents ? 'seen (' + seen.agents.count + ', last ' + ago(seen.agents.last) + '): strong independence mode is available' : 'not seen yet: the first flow review with a sub-agent shows it');
   try {
     const b = require('./check').budgetLine(dir); const over = /^Warning/.test(b); const m = /(\d+) of (\d+)/.exec(b) || /text: (\d+)/.exec(b);

@@ -4,30 +4,33 @@
 // Exit 2 blocks the stop; stderr goes back to the agent. From round 3 on a fresh agent must write the cause to .flow/DIAGNOSIS.md
 // first; after L.FIX_ROUNDS red rounds it lets go and asks the user, naming the failing check. A run that only timed out is no round.
 // In a home (flow-home.js) every project with an open flow is checked, each in its own folder with its own commands.
+// While a helper agent of this session still works (flow-helpers.js), a stop that would run the checks runs none and counts no round.
 // Then, flow or not, the reply itself is checked against the ADHD rules (flow-style.js).
 const L = require('./flow-lib');
 const H = require('./flow-home');
 const K = require('./flow-kit');
 const S = require('./flow-seal');
 const T = require('./flow-timeline');
+const HP = require('./flow-helpers');
 
 /** One Stop call: { code: 0 | 2, err, note }. note: the damaged-state lines (L.damagedLine), for the user; the stop is not blocked
  *  for them. The launcher (guards/launch.js) calls it; run alone, the file exits with it. */
 function run(input) {
   if (process.env.FLOW_HOOK) return { code: 0, err: '' }; // we are inside a check this hook started
-  const root = L.projectDir(input || {}); const home = H.isHome(root);
-  let r = home ? homeProof(root) : proof(root, root, require('path').basename(root));
+  const root = L.projectDir(input || {}); const home = H.isHome(root); const pause = HP.pauser(input || {});
+  let r = home ? homeProof(root, pause) : proof(root, root, require('path').basename(root), pause);
   // The reply's ADHD check (flow-style.js), flow open or not: only once the checks let the stop through, so a red message always
   // wins and a send-back never counts as a red round.
   if (!r.code) r = require('./flow-style').onStop(input || {});
   const bad = (home ? H.projects(root) : [root]).filter((d) => { const s = L.readState(d); return s && s.corrupt; });
-  return Object.assign(r, { note: bad.map((d) => L.damagedLine(d, home ? H.nameOf(root, d) : require('path').basename(d), home)).join('\n') });
+  const notes = bad.map((d) => L.damagedLine(d, home ? H.nameOf(root, d) : require('path').basename(d), home));
+  return Object.assign(r, { note: (pause.used() ? [HP.LINE] : []).concat(notes).join('\n') });
 }
-function homeProof(root) {
+function homeProof(root, pause) {
   // A home: each red project is named, so the agent knows where .flow/VERIFY.md is.
   let code = 0; let err = '';
   for (const dir of H.projects(root)) {
-    const r = proof(root, dir, H.nameOf(root, dir));
+    const r = proof(root, dir, H.nameOf(root, dir), pause);
     if (r.code) { code = 2; err += '[project ' + (H.same(dir, root) ? 'home' : 'projects/' + H.nameOf(root, dir)) + ': ' + dir + ']\n' + r.err; }
   }
   return { code, err };
@@ -36,7 +39,7 @@ module.exports = { run, resetRounds };
 if (require.main === module) { const r = run(L.readStdin()); process.stderr.write(r.err); if (!r.code && r.note) process.stdout.write(JSON.stringify({ systemMessage: r.note })); process.exit(r.code); }
 
 /** One project's proof. Returns { code: 0 | 2, err } instead of exiting, so a home can check several. */
-function proof(root, dir, name) {
+function proof(root, dir, name, pause) {
   const ok = { code: 0, err: '' }; const stop = (err) => ({ code: 2, err });
   const state = L.readState(dir);
   if (!L.isOn(state)) return ok;
@@ -61,6 +64,7 @@ function proof(root, dir, name) {
   if (state.needYou && state.needBy === 'hook') return ok; // a hook already asked the user: let it stop
   const tree = L.treeHash(dir);
   if (state.verified && tree && tree === state.verifiedTree) return ok; // nothing changed since the last green run
+  if (pause && pause()) return ok; // a helper agent still works: no check, no round (flow-helpers.js; its limits bound this)
 
   const checks = L.runChecks(dir, { changed: state.phase === 'build' });
   for (const r of checks.results) T.run(dir, 'proof ' + r.key, r.cmd, r.ms, r.ok);

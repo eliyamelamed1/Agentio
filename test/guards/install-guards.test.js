@@ -11,7 +11,8 @@ const LAUNCH = (ev) => 'node "${CLAUDE_PROJECT_DIR}/.claude/guards/launch.js" ' 
 test('The installed settings hold one command per event: the launcher', () => {
   const d = tmp('instrepo-'); const r = installInto(d); assert.equal(r.status, 0, r.stderr + r.stdout);
   const s = json(d + '/.claude/settings.json');
-  assert.deepEqual(cmds(s), { UserPromptSubmit: [LAUNCH('UserPromptSubmit')], PreToolUse: [LAUNCH('PreToolUse')], Stop: [LAUNCH('Stop')] });
+  assert.deepEqual(cmds(s), { UserPromptSubmit: [LAUNCH('UserPromptSubmit')], PreToolUse: [LAUNCH('PreToolUse')], Stop: [LAUNCH('Stop')], SubagentStart: [LAUNCH('SubagentStart')], SubagentStop: [LAUNCH('SubagentStop')] });
+  assert.equal(s.hooks.SubagentStart[0].hooks[0].timeout, 15); assert.equal(s.hooks.SubagentStop[0].hooks[0].timeout, 15);
   assert.equal(s.hooks.PreToolUse[0].matcher, 'Edit|Write|MultiEdit|NotebookEdit|Bash|PowerShell|Agent|Task');
   assert.equal(s.hooks.PreToolUse[0].hooks[0].timeout, 300, 'the pre-push gate stops 30 s before this');
   assert.equal(s.hooks.PreToolUse[0].hooks[0].onFailure, 'block', 'a guard that times out or crashes blocks the call');
@@ -32,7 +33,8 @@ test('A repo that still has the previous Agentio layout upgrades cleanly: the ol
   const s = json(d + '/.claude/settings.json'); const c = cmds(s);
   assert.deepEqual(c.UserPromptSubmit, [LAUNCH('UserPromptSubmit'), 'echo mine']); assert.deepEqual(c.PreToolUse, [LAUNCH('PreToolUse')]); assert.deepEqual(c.Stop, [LAUNCH('Stop')]);
   assert.equal(s.model, 'm'); assert.ok(!JSON.stringify(s).includes('flow-turn.js'));
-  const r = installInto(d, '--remove'); assert.equal(r.status, 0); assert.match(r.stdout, /Removed 3 Agentio hook/);
+  assert.deepEqual(c.SubagentStart, [LAUNCH('SubagentStart')]); assert.deepEqual(c.SubagentStop, [LAUNCH('SubagentStop')]);
+  const r = installInto(d, '--remove'); assert.equal(r.status, 0); assert.match(r.stdout, /Removed 5 Agentio hook/);
   assert.deepEqual(cmds(json(d + '/.claude/settings.json')), { UserPromptSubmit: ['echo mine'] });
 });
 test('--check names a missing launcher event, and a changed live guard', () => {
@@ -68,7 +70,7 @@ test('--cloud: the setup script adds the launcher to the user settings, once', (
   const sh = cp.spawnSync(process.execPath, [d + '/.claude/hooks/agentio-user-hooks.js'], { encoding: 'utf8', env: Object.assign({}, process.env, { HOME, USERPROFILE: HOME }) });
   assert.equal(sh.status, 0, sh.stderr); cp.spawnSync(process.execPath, [d + '/.claude/hooks/agentio-user-hooks.js'], { env: Object.assign({}, process.env, { HOME }) });
   const c = cmds(json(HOME + '/.claude/settings.json'));
-  for (const ev of ['UserPromptSubmit', 'PreToolUse', 'Stop']) assert.deepEqual(c[ev], ['node "' + d + '/.claude/guards/launch.js" ' + ev], ev);
-  assert.equal(c.SessionStart, undefined, 'three events only');
+  for (const ev of ['UserPromptSubmit', 'PreToolUse', 'Stop', 'SubagentStart', 'SubagentStop']) assert.deepEqual(c[ev], ['node "' + d + '/.claude/guards/launch.js" ' + ev], ev);
+  assert.equal(c.SessionStart, undefined, 'the five events only');
 });
 void path;

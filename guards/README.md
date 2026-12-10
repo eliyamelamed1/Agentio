@@ -5,7 +5,8 @@ Question it answers: what is blocked when a step is skipped?
 ## One launcher per event
 
 `.claude/settings.json` holds one command per event: `node .claude/guards/launch.js <Event>` for `UserPromptSubmit`,
-`PreToolUse` (Edit, Write, MultiEdit, NotebookEdit, Bash, PowerShell, Agent, Task) and `Stop`. In one node process it runs
+`PreToolUse` (Edit, Write, MultiEdit, NotebookEdit, Bash, PowerShell, Agent, Task), `Stop`, and `SubagentStart`/`SubagentStop`
+(15 s each: the ledger of helper agents still at work, so a stop while one fixes counts no red round). In one node process it runs
 the rules of `guards/rules/` in a fixed order: the workflow engine (flow-turn, flow-guard, flow-proof), the independence guard,
 then the generic rules (by name; flow-first after them, the pre-push gate last).
 
@@ -62,7 +63,7 @@ Generated from `guards/rules/` (`node guards/context.js --rules --write`):
 |---|---|---|---|---|---|
 | flow-turn | UserPromptSubmit | any task | on | cannot be switched off | The flow's step list and the user's approvals: an approval is the whole message, and each one leaves a receipt |
 | flow-guard | PreToolUse | any task | on | cannot be switched off | Plan lock, test lock, task files, the kit and Claude's transcripts; hooks or kit scripts run by hand |
-| flow-proof | Stop | any task | on | cannot be switched off | No end of turn while the checks are red, a seal is broken or files changed outside the task |
+| flow-proof | Stop, SubagentStart, SubagentStop | any task | on | cannot be switched off | No end of turn while the checks are red, a seal is broken or files changed outside the task |
 | independence | PreToolUse | any task | on | cannot be switched off | Records who wrote what, so a review by its own author is refused |
 | agent-model | PreToolUse, UserPromptSubmit | any task | on | "agent-model": false | A spawn on another model than its role or task row in team/models.json ("model ok" allows one) |
 | config-rules | PreToolUse | any task | on | cannot be switched off | An agent write that switches a rule off in agentio.config.json (only the user may) |

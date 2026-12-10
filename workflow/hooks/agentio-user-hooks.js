@@ -10,15 +10,16 @@ const fwd = (p) => String(p).replace(/\\/g, '/');
 // Only our own handlers are ours: the launcher, and the three hooks of the layout before it (replaced on install, so an upgrade
 // leaves nothing twice). Other handlers, even in the same group, are never touched.
 const OURS = /[\\/]\.claude[\\/](hooks[\\/]flow-(turn|guard|proof)\.js|guards[\\/]launch\.js)/;
-const EVENTS = ['UserPromptSubmit', 'PreToolUse', 'Stop'];
+// SubagentStart / SubagentStop: the ledger of helper agents still at work (flow-helpers.js), so a stop while one fixes counts no red round.
+const EVENTS = ['UserPromptSubmit', 'PreToolUse', 'Stop', 'SubagentStart', 'SubagentStop'];
 // Events an older layout wired that are no longer ours: our handler there is taken out on install (SessionStart fed the prompt
 // check's busy/free record, which is gone).
 const OLD_EVENTS = ['SessionStart'];
-// Seconds Claude Code waits for each hook (https://code.claude.com/docs/en/hooks). UserPromptSubmit reads state only. Stop runs the
+// Seconds Claude Code waits for each hook (https://code.claude.com/docs/en/hooks). UserPromptSubmit reads state only (SubagentStart/Stop: one small record). Stop runs the
 // flow's proof (test, typecheck, lint: up to timeoutSec 240 each) and a timed-out Stop hook does not block, so it gets room for all
 // three. PreToolUse runs the pre-push gate, which accepts a recent green record at once and otherwise runs the checks with its own
 // deadline of this minus 30 s (guards/prepush.js): 300 s covers one ordinary suite; a slower one is run by hand and remembered.
-const HOOK_TIMEOUT = { UserPromptSubmit: 15, PreToolUse: 300, Stop: 900 };
+const HOOK_TIMEOUT = { UserPromptSubmit: 15, PreToolUse: 300, Stop: 900, SubagentStart: 15, SubagentStop: 15 };
 /** The hooks block. dir is the .claude folder the commands point at: "${CLAUDE_PROJECT_DIR}/.claude" or an absolute path (a path
  *  to its hooks/ folder is read as that .claude folder). PreToolUse has "onFailure": "block" (Claude Code v2.1.295+): a guard that
  *  times out or crashes blocks the tool call instead of letting it through. */
@@ -29,6 +30,8 @@ function wanted(dir) {
     UserPromptSubmit: { hooks: [hook('UserPromptSubmit')] },
     PreToolUse: { matcher: 'Edit|Write|MultiEdit|NotebookEdit|Bash|PowerShell|Agent|Task', hooks: [Object.assign(hook('PreToolUse'), { onFailure: 'block' })] },
     Stop: { hooks: [hook('Stop')] },
+    SubagentStart: { hooks: [hook('SubagentStart')] },
+    SubagentStop: { hooks: [hook('SubagentStop')] },
   };
 }
 /** { s, raw } (raw is null when the file does not exist) or { error }. Nothing is changed here. */

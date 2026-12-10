@@ -9,6 +9,8 @@ What the kit's code reads from Claude Code. A change to any line is the first th
 - `PreToolUse`: the guard and the rules; exit code 2 blocks; `hookSpecificOutput.additionalContext` adds text.
 - `Stop`: the proof (checks green before a turn ends), then the reply-style check, which reads the last reply from the
   `transcript_path` JSONL; `systemMessage` reaches the user.
+- `SubagentStart`, `SubagentStop` (`session_id`, `agent_id`): the ledger of helper agents still at work; while one runs, a
+  `Stop` counts no red round (3 stops or 30 minutes per helper at most). Never blocks.
 
 ## Hook input fields
 

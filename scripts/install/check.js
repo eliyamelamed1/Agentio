@@ -70,9 +70,14 @@ function checkHome(dir, notes, home) {
   if (home) { const gi = path.join(dir, '.gitignore'); const have = fs.existsSync(gi) ? fs.readFileSync(gi, 'utf8').split(/\r?\n/) : []; for (const l of C.HOME_IGNORE) if (!have.includes(l)) problems.push('gitignore .gitignore has no line "' + l + '" (node install.js --home adds it)'); }
   // Weaker settings count as drift too: a narrower matcher, a shorter timeout, disableAllHooks (also in settings.local.json).
   const want = U.wanted(REPO_CLAUDE); const cloud = fs.existsSync(path.join(c, 'agentio-cloud-setup.sh'));
+  // The home's own flow adds a hook event (the sources wire it, the installed copy does not know it): with .claude/settings.json as at
+  // the flow's start and agentio-user-hooks.js a plan file, only that event's missing entry waits. Any other settings drift fails.
+  const fresh = W ? Wt.newEvents(dir) : []; const src = path.join(ROOT, 'workflow', 'hooks', 'agentio-user-hooks.js');
+  const waitsFor = (f, p) => { const m = /^hook +\.claude\/settings\.json has no (\w+) hook /.exec(p); return f === 'settings.json' && m && fresh.includes(m[1]) && W.wait(src, '.claude/settings.json') ? m[1] : null; };
   for (const [f, hooks] of [['settings.json', !cloud], ['settings.local.json', false]]) {
     const rs = U.readSettings(path.join(c, f));
-    if (rs.error) problems.push('settings ' + rs.error); else problems.push(...U.problems(rs.s, '.claude/' + f, want, hooks));
+    if (rs.error) { problems.push('settings ' + rs.error); continue; }
+    for (const p of U.problems(rs.s, '.claude/' + f, want, hooks)) { const ev = waitsFor(f, p); if (ev) notes.push(Wt.line('.claude/settings.json hooks.' + ev)); else problems.push(p); }
   }
   // Each project's pack (decision 0017): its copies, the pack manifest, and its hooks in settings.local.json (a cloud home: in the user settings at setup time, not checked here).
   if (home) problems.push(...P.check(dir, cloud ? null : path.join(c, 'settings.local.json')));

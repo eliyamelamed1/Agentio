@@ -76,5 +76,13 @@ function managedSources(set, rel) {
   return [path.join(ROOT, 'vendor', s.owner, n, ...rest)].concat(rest.length === 1 ? [path.join(ROOT, 'vendor', s.owner, rest[0])] : []);
 }
 
+/** The hook events the sources wire that the installed copy does not know yet (its .claude/hooks/agentio-user-hooks.js EVENTS): the
+ *  flow added them, so the installed settings cannot have them before the flow closes. [] on any doubt (no file, no plain list). */
+function newEvents(dir) {
+  let text = ''; try { text = fs.readFileSync(path.join(dir, '.claude', 'hooks', 'agentio-user-hooks.js'), 'utf8'); } catch (e) { return []; }
+  const m = /^const EVENTS = \[((?:\s*'[A-Za-z]+',?)+)\s*\];/m.exec(text); if (!m) return [];
+  const live = Array.from(m[1].matchAll(/'([A-Za-z]+)'/g), (x) => x[1]);
+  return require('./util').U.EVENTS.filter((e) => !live.includes(e));
+}
 const line = (live) => 'waiting  ' + live + ' (refreshed when the flow closes)';
-module.exports = { waiter, managedSources, line, stateHome, planGlobs };
+module.exports = { waiter, managedSources, line, stateHome, planGlobs, newEvents };
