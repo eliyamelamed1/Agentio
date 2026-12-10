@@ -44,7 +44,12 @@ function toTask(p: any): Task {
   const due = prop(p, "Due")?.date?.start ?? null
   return { id: p.id, n: (prop(p, "Task name")?.title ?? []).map((x: any) => x.plain_text).join("") || "Untitled", due: due ? due.slice(0, 10) : null, tm: due && due.length > 10 ? due.slice(11, 16) : null, tp: prop(p, "Topic")?.select?.name ?? "Other", myDay: !!prop(p, "My Day")?.checkbox }
 }
-export async function loadTasks(): Promise<{ tasks: Task[]; stale: boolean; err?: string }> {
+// Taps re-draw from cache (instant); Notion is re-read at most every 5 min.
+const FRESH = 5 * 60e3
+export const clearCache = () => { Storage.remove("tasksAt"); Storage.remove("evc") }
+export async function loadTasks(force = false): Promise<{ tasks: Task[]; stale: boolean; err?: string }> {
+  const at = Storage.get<number>("tasksAt"), cached = Storage.get<Task[]>("tasks")
+  if (!force && cached && at && Date.now() - at < FRESH) return { tasks: cached, stale: false }
   try {
     const horizon = addDays(todayKey(), 30), out: Task[] = []; let cursor: string | undefined
     do {
@@ -57,7 +62,7 @@ export async function loadTasks(): Promise<{ tasks: Task[]; stale: boolean; err?
       })
       out.push(...res.results.map(toTask)); cursor = res.has_more ? res.next_cursor : undefined
     } while (cursor && out.length < 300)
-    Storage.set("tasks", out); Storage.remove("taskErr"); return { tasks: out, stale: false }
+    Storage.set("tasks", out); Storage.set("tasksAt", Date.now()); Storage.remove("taskErr"); return { tasks: out, stale: false }
   } catch (e: any) { const err = String(e?.message ?? e); Storage.set("taskErr", err); return { tasks: Storage.get<Task[]>("tasks") ?? [], stale: true, err } }
 }
 export async function setDone(id: string, done: boolean) {
@@ -86,6 +91,8 @@ export function parseTask(text: string) {
 
 // ---------- iPhone Calendar: events + holidays only ----------
 export async function loadEvents(from: string, days: number): Promise<Ev[]> {
+  const key = from + "|" + days, evc = Storage.get<Record<string, { at: number; list: Ev[] }>>("evc") ?? {}
+  if (evc[key] && Date.now() - evc[key].at < FRESH) return evc[key].list
   try {
     const s = new Date(from + "T00:00:00"), e = new Date(addDays(from, days) + "T00:00:00")
     const list = await CalendarEvent.getAll(s, e)
@@ -98,6 +105,8 @@ export async function loadEvents(from: string, days: number): Promise<Ev[]> {
     const seen = new Set<string>(); const uniq = out.filter(e => { const k = e.day + "|" + e.title.trim().toLowerCase(); if (seen.has(k)) return false; seen.add(k); return true })
     out.length = 0; out.push(...uniq)
     out.sort((a, b) => (a.day + a.tm).localeCompare(b.day + b.tm))
-    Storage.set("events", out); return out
+    Storage.set("events", out)
+    for (const k in evc) if (Date.now() - evc[k].at >= FRESH) delete evc[k]
+    evc[key] = { at: Date.now(), list: out }; Storage.set("evc", evc); return out
   } catch (e) { return Storage.get<Ev[]>("events") ?? [] }
 }

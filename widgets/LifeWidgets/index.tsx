@@ -1,6 +1,6 @@
 // Opens from the widget's "＋ Add a task…" (keyboard up), or by itself for setup.
 import { Navigation, NavigationStack, Script, Widget, VStack, HStack, Text, TextField, SecureField, Button, Spacer, List, Section, useState } from "scripting"
-import { parseTask, createTask, dayLabel, TOPICS, Task, token, testToken, loadTasks } from "./lib"
+import { parseTask, createTask, dayLabel, TOPICS, Task, token, testToken, loadTasks, clearCache } from "./lib"
 
 function AddTask() {
   const dismiss = Navigation.useDismiss()
@@ -32,7 +32,7 @@ function Setup() {
   const [tok, setTok] = useState(token() ?? ""), [msg, setMsg] = useState(token() ? "Token saved ✓" : "")
   const saveTok = async () => {
     setMsg("Checking…"); const r = await testToken(tok.trim())
-    if (r === "ok") { Keychain.set("notion_token", tok.trim()); Widget.reloadAll(); setMsg("Connected to Notion ✓") } else setMsg(r)
+    if (r === "ok") { Keychain.set("notion_token", tok.trim()); clearCache(); Widget.reloadAll(); setMsg("Connected to Notion ✓") } else setMsg(r)
   }
   const prev = (family: any, param: string) => Widget.preview({ family, parameters: { options: { Tasks: "tasks", Calendar: "calendar" }, default: param } })
   return <NavigationStack>
@@ -40,7 +40,7 @@ function Setup() {
       <Section header={<Text>1 · Notion</Text>} footer={<Text>Paste an internal integration token. In Notion, share the Tasks database with that integration.</Text>}>
         <SecureField title="Token" value={tok} onChanged={setTok} prompt="ntn_…" />
         <Button title="Save and test" action={saveTok} />
-        <Button title="Check tasks load" action={async () => { setMsg("Loading…"); const r = await loadTasks(); setMsg(r.err ? "✗ " + r.err : `✓ ${r.tasks.length} tasks loaded` + (r.tasks[0] ? ` (first: ${r.tasks[0].n}, ${r.tasks[0].due ?? "no date"})` : "")); Widget.reloadAll() }} />
+        <Button title="Check tasks load" action={async () => { setMsg("Loading…"); const r = await loadTasks(true); setMsg(r.err ? "✗ " + r.err : `✓ ${r.tasks.length} tasks loaded` + (r.tasks[0] ? ` (first: ${r.tasks[0].n}, ${r.tasks[0].due ?? "no date"})` : "")); Widget.reloadAll() }} />
         {msg ? <Text font="caption">{msg}</Text> : null}
       </Section>
       <Section header={<Text>2 · Calendar</Text>} footer={<Text>Events come from your iPhone Calendar (your Google calendar synced there). Holidays come from a holiday calendar, e.g. "Jewish Holidays" or "Israel Holidays".</Text>}>
