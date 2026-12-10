@@ -5,9 +5,9 @@ const fs = require('fs'); const path = require('path');
 const read = (f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
 const missing = (text, phrases) => phrases.filter((p) => !text.includes(p));
 
-test('guards/README.md names the two helper events and the unlock by a fresh agent', () => {
+test('guards/README.md names the two helper events and the unlock by the supervisor (T11)', () => {
   const text = read('guards/README.md');
-  assert.deepEqual(missing(text, ['SubagentStart', 'SubagentStop', 'STATE unlock', 'fresh agent']), []);
+  assert.deepEqual(missing(text, ['SubagentStart', 'SubagentStop', 'STATE unlock', 'supervisor', 'flow.supervisor']), []);
 });
 
 test('the chat skill shows advantages and disadvantages, and its checklist no longer asks for gives and costs', () => {

@@ -108,32 +108,22 @@ Research cards: the same lenses, role `research-auditor`, class `result` (page s
 >
 > Same output file and shape (role `research-auditor`, class `result`; never the agent that wrote the result).
 
-## Unlock a test (build, one fresh agent)
+## Supervisor (tests to simplify, one fresh `codebase-owner` per point)
 
-OFF unless the owner sets `flow.agentUnlock` in agentio.config.json; without it only the user's /flow unlock opens a locked test.
-Switched on, a locked test that is itself wrong (a setup mistake, a wrong expected value) opens for one fix only when an agent that
-wrote none of the flow's code or tests signs the fix, and the fix keeps every test and check (fewer is refused). Spawn a fresh `codebase-owner` with the test file, the task, and the code it tests:
+What would need the user mid-flow goes to the supervisor: a locked test that is itself wrong (a setup mistake, a typo), an open
+decision within the approved plan (`STATE need`, a parked product choice), a plan change the user's own message asked for. Its
+fixed instructions and record formats are in its role file (`team/roles/codebase-owner.md`, "Supervisor"); the hooks accept it only
+with that file unchanged and its agent type exactly `codebase-owner`. Spawn it fresh, with `subagent_type: codebase-owner`, and give
+it the facts, never a verdict:
 
-> Read the locked test and the code it tests. Confirm the mistake is in the test, not in the code: if the code is wrong, write no
-> record and say so. Write the fixed test's full text; check that it still proves everything the old one proved (no assertion
-> dropped or loosened, no case skipped). Get its sha256 (`sha256sum` of the fixed text, LF line ends). Then write
-> `.flow/UNLOCK-<task id>.md` with the Write tool:
->
-> ```
-> Reviewer: codebase-owner
-> Model: <your model>
-> I did not write this.
-> Reviewed: tests <sha256 of the locked test as it is now>
-> Test: <path of the test file>
-> New text sha256: <sha256 of the fixed text>
-> Why: <one line: what is wrong with the test, and why the fix does not weaken what it proves>
-> ```
->
-> Give the fixed text back with your answer.
+> You are the supervisor (your role file, "Supervisor"). The point: <the locked test and the proposed fixed text | the open point
+> word for word | the user's message word for word and `STATE plan-diff`>. Check it yourself and write your verdict record.
 
-Then the main agent runs `STATE unlock <test file>` and writes exactly that text (Write or Edit tool). Refused in weak mode, when the
-signer wrote code or tests in this flow, and for a test unlocked once already. Any other text is blocked; once the file holds the
-signed text the test is sealed again and stays locked.
+Then the main agent runs `STATE unlock <test file>` and writes exactly the signed text (Write or Edit tool), or `STATE settle`, or
+`STATE replan --supervisor` (after `STATE replan` passed). Refused in weak mode, for another agent type or a changed role file, when
+the signer wrote code or tests in this flow, for a second verdict on the same point, and after a refusal: then the point waits for
+the user. A fix with fewer tests or checks, or other lines than its record lists, is blocked; once the file holds the signed text the
+test is sealed again and stays locked. Honest limit: you start the supervisor and write its request, so give it the facts only.
 
 ## Self-check before review
 

@@ -6,8 +6,8 @@ Question it answers: what is blocked when a step is skipped?
 
 `.claude/settings.json` holds one command per event: `node .claude/guards/launch.js <Event>` for `UserPromptSubmit`,
 `PreToolUse` (Edit, Write, MultiEdit, NotebookEdit, Bash, PowerShell, Agent, Task), `Stop`, and `SubagentStart`/`SubagentStop`
-(15 s each: the ledger of helper agents still at work, so a stop while one fixes counts no red round, only when the owner sets
-`flow.helperPause` in agentio.config.json; off by default, every red stop counts). In one node process it runs
+(15 s each: the ledger of helper agents still at work, so a stop while one fixes counts no red round; on unless the owner sets
+`flow.helperPause` to false in agentio.config.json; and the log of each supervisor run, for the result page). In one node process it runs
 the rules of `guards/rules/` in a fixed order: the workflow engine (flow-turn, flow-guard, flow-proof), the independence guard,
 then the generic rules (by name; flow-first after them, the pre-push gate last).
 
@@ -133,6 +133,13 @@ most 300 characters). Capped at 512 KB: past it the newest half is kept.
 
 `independence.js`: who wrote it does not review it. The rule and its two modes: [../team/INDEPENDENCE.md](../team/INDEPENDENCE.md).
 Installed as `.claude/hooks/independence.js`; the launcher records who writes what once every rule let the call through.
-The same records allow one fix to a wrong locked test, only when the owner sets `flow.agentUnlock` in agentio.config.json (off by
-default: then only the user's /flow unlock opens a locked test): a fresh agent that wrote nothing in the flow signs the exact new text
-(`.flow/UNLOCK-<task>.md`), then `STATE unlock <file>` opens the test for that text only. Strong mode only, once per test.
+The same records let the supervisor settle what would need the user mid-flow (`workflow/hooks/flow-supervisor.js`): one fix to a
+wrong locked test (`.flow/UNLOCK-<task>.md`, then `STATE unlock <file>` opens the test for that text only), an open decision within
+the approved plan (`.flow/SETTLE.md`, then `STATE settle`), a plan change the user's own kept message asked for (`.flow/REPLAN-OK.md`,
+then `STATE replan --supervisor`). The signer is the supervisor: its agent type is exactly
+`codebase-owner`, it wrote nothing in the flow, and every codebase-owner definition Claude Code may load (the project's, the home's,
+the user's `.claude/agents/`) is the one the kit installed, by the install manifest's hash; those files are locked during a flow.
+Strong mode only, one verdict per point, a refusal final. On by default; `flow.supervisor: false` in agentio.config.json switches it
+off, `flow.agentUnlock: false` only the unlock; `config-rules` blocks an agent write that changes either key, or `flow.helperPause`.
+Honest limits: the main agent starts the supervisor and writes its request; an agent defined for one session only (`claude
+--agents`) is invisible to a hook.

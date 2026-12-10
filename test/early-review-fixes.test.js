@@ -58,11 +58,14 @@ test('9b. the doctor counts agent ids only from tool calls, never from SubagentS
   } finally { process.env.HOME = was.HOME || os.homedir(); if (was.T !== undefined) process.env.AGENTIO_TEST = was.T; if (was.C !== undefined) process.env.CLAUDE_CONFIG_DIR = was.C; }
 });
 
-test('10. the docs and the example config say the agent\'s own unlock and the helper pause are off unless the owner switches them on', () => {
+test('10. the docs and the example config say the supervisor, its unlock and the helper pause are on unless the owner sets them to false (T11)', () => {
   const ex = JSON.parse(fs.readFileSync(path.join(ROOT, 'agentio.config.example.json'), 'utf8'))._help;
-  assert.match(ex, /flow\.agentUnlock[^.]*false by default/); assert.match(ex, /flow\.helperPause[^.]*false by default/);
-  for (const f of ['README.md', 'workflow/README.md', 'workflow/skills/flow/SKILL.md', 'workflow/skills/flow/review.md', 'team/INDEPENDENCE.md']) {
+  for (const k of ['supervisor', 'agentUnlock', 'helperPause']) assert.match(ex, new RegExp('flow\\.' + k + '[^.]*on by default'), k);
+  assert.doesNotMatch(ex, /fresh agent/i, 'the supervisor is never called a fresh agent');
+  for (const f of ['README.md', 'workflow/README.md', 'workflow/INSTALL.md', 'guards/README.md', 'workflow/skills/flow/SKILL.md', 'workflow/skills/flow/review.md', 'team/INDEPENDENCE.md']) {
     const t = fs.readFileSync(path.join(ROOT, f), 'utf8');
-    if (/fresh agent|second agent/i.test(t) && /unlock/i.test(t)) assert.match(t, /flow\.agentUnlock/, f);
+    assert.match(t, /supervisor/, f); assert.match(t, /flow\.supervisor|supervisor\.js|role file/, f);
+    assert.doesNotMatch(t, /fresh agent[^.\n]*(signs the (fix|exact)|unlock)/i, f + ': the unlock is the supervisor\'s, never "a fresh agent"');
   }
+  for (const f of ['README.md', 'workflow/README.md', 'guards/README.md']) assert.match(fs.readFileSync(path.join(ROOT, f), 'utf8'), /starts the supervisor and writes its request/, f + ': the honest limit');
 });
