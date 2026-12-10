@@ -158,7 +158,7 @@ function check(dir, state) {
 /** A signed unlock (flow-unlock.js) whose test now holds exactly the signed text: from now on that text is the test's seal, so the
  *  fix needs no "seal ok". Only the signed sha256 is taken; any other text stays a broken seal. */
 function fixed(dir, state, id, sealed) {
-  let dirty = false; if (L.setting(dir, 'flow.agentUnlock') !== true) return dirty; // off (the owner's switch): a recorded unlock seals nothing
+  let dirty = false; if (!require('./flow-unlock').on(dir)) return dirty; // off (the owner's switch): a recorded unlock seals nothing
   for (const u of (state.unlocks || []).filter((x) => x.task === id && sealed[x.test] && sealed[x.test].h !== x.sha)) {
     const now = look(dir + '/' + u.test, null); if (now && now.h === u.sha) { sealed[u.test] = now; dirty = true; }
   }

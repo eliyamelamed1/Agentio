@@ -6,7 +6,8 @@
 //      STATE replan --cancel gives the approval back only while the plan files are byte for byte the ones the user approved.
 //      Both go to the timeline. Red checks still hold the Stop until the changed plan is ready (flow-proof.js, as for STATE need).
 //   2. The user's ok (flow-turn approve) runs apply: the tasks are reloaded from tasks.json, keeping the record (red, lock, times)
-//      of every task whose id, files and tests are unchanged.
+//      of every task whose id, files and tests are unchanged. Or the supervisor's ok, for a change the user's own kept message asked
+//      for (STATE replan --supervisor, flow-supervisor.js): the same steps, its own receipt.
 // A finished task (its red recorded, or locked, or before the current one) is never changed or dropped: any doubt refuses.
 // Also the one reader of tasks.json (flow-state.js loadTasks uses it).
 const fs = require('fs');
@@ -86,7 +87,8 @@ function open(dir, state, name, arg) {
     state.approvals.plan = true; delete state.replan; T.add(dir, { k: 'replan-cancel' }); // the very plan the user approved: their approval stands again
     return { text: 'Replan cancelled: the plan is the one the user approved.' };
   }
-  if (arg) return { error: 'usage: replan --start | replan | replan --cancel' };
+  if (arg === '--supervisor') return require('./flow-supervisor').replan(dir, state); // the supervisor's ok for the user's own message
+  if (arg) return { error: 'usage: replan --start | replan | replan --cancel | replan --supervisor' };
   if (now === state.replan.from) return { error: 'the plan did not change since the user approved it. Edit .flow/plan.json and tasks.json first, or run STATE replan --cancel.' };
   const c = compare(dir, state); if (c.error) return c;
   if (pageHash(dir) !== now) return { error: '.flow/plan.html does not show this plan. Rebuild it (PAGE plan), then run replan again.' };
@@ -126,4 +128,4 @@ function fromUser(prompt) {
   if (/^\[SYSTEM NOTIFICATION/i.test(s) || /<task-notification>/i.test(s) || /^Another Claude session sent a message/i.test(s)) return false;
   return s.replace(/<system-reminder\b[^>]*>[\s\S]*?<\/system-reminder>/gi, '').trim() !== '';
 }
-module.exports = { PHASES, read, finished, open, apply, waiting, ready, fromUser };
+module.exports = { PHASES, read, finished, open, apply, waiting, ready, fromUser, pageHash, compare };

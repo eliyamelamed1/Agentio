@@ -242,10 +242,10 @@ function homeConfigOf(dir) {
   return home && home.home === true ? home : null;
 }
 /** One fallback rule for settings: a project's own value, else its home's (docs/decisions/0009). key: 'factory' (the whole object),
- *  'paths.<name>' (one path, e.g. paths.decisions), 'style.<name>' or 'flow.<name>' (a list of strings, e.g. flow.checkFiles; flow.generated: a list of objects; flow.agentUnlock and flow.helperPause: true only, the owner's switches, anything else is off). undefined when neither has it. */
+ *  'paths.<name>' (one path, e.g. paths.decisions), 'style.<name>' or 'flow.<name>' (a list of strings, e.g. flow.checkFiles; flow.generated: a list of objects; flow.agentUnlock, flow.helperPause and flow.supervisor: true or false, the owner's switches, on unless false). undefined when neither has it. */
 function setting(dir, key) {
   const get = (c) => key.split('.').reduce((o, k) => (o && typeof o === 'object' && !Array.isArray(o) ? o[k] : undefined), c);
-  const ok = (v) => (/^flow\.(agentUnlock|helperPause)$/.test(key) ? v === true : key === 'factory' ?!!v && typeof v === 'object' && !Array.isArray(v) : /^(style|flow)\./.test(key) ? Array.isArray(v) && v.length > 0 && v.every((x) => typeof x === 'string' || (key === 'flow.generated' && !!x && typeof x === 'object')) : typeof v === 'string' && v.trim() !== ''); // flow.generated: [{ when, then }] (build-page.js)
+  const ok = (v) => (/^flow\.(agentUnlock|helperPause|supervisor)$/.test(key) ? typeof v === 'boolean' : key === 'factory' ?!!v && typeof v === 'object' && !Array.isArray(v) : /^(style|flow)\./.test(key) ? Array.isArray(v) && v.length > 0 && v.every((x) => typeof x === 'string' || (key === 'flow.generated' && !!x && typeof x === 'object')) : typeof v === 'string' && v.trim() !== ''); // flow.generated: [{ when, then }] (build-page.js)
   const own = get(readJson(dir + '/agentio.config.json', null) || {}); if (ok(own)) return own;
   if (key === 'factory') return undefined; // the home's factory switch and tracker never reach a project
   const home = get(homeConfigOf(dir) || {}); return ok(home) ? home : undefined;

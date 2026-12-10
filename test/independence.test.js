@@ -112,7 +112,7 @@ test('Guard: guards/independence.js, team/lib.js and team/models.json are protec
   for (const f of ['guards/independence.js', 'team/lib.js', 'team/models.json']) assert.ok(src.test(f), f);
   for (const f of ['team/roles/builder.md', 'team/README.md', 'team/INDEPENDENCE.md', 'guards/README.md']) assert.equal(src.test(f), false, f);
   for (const f of ['.claude/hooks/independence.js', '.claude/team/lib.js', '.claude/team/models.json']) assert.ok(inProject.test(f), f);
-  assert.equal(inProject.test('.claude/agents/builder.md'), false);
+  for (const f of ['.claude/agents/builder.md', '.claude/agents/codebase-owner.md', '.claude/agentio-installed.json']) assert.ok(inProject.test(f), f + ': the installed roles and their manifest are locked (T11: the supervisor\'s role)');
   const h = H.homeRepo(); fs.mkdirSync(h.home + '/team/roles', { recursive: true }); fs.mkdirSync(h.home + '/guards', { recursive: true });
   for (const f of ['team/lib.js', 'team/models.json', 'guards/independence.js']) fs.writeFileSync(h.home + '/' + f, 'x');
   H.hcli(h.home, h.a, 'start', 'feature', 'x');

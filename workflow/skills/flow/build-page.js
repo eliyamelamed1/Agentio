@@ -224,6 +224,7 @@ function checkParked(list, rec, problems) {
   for (const x of have) if (!rec.some((p) => same(x, p))) problems.push('parked: "' + x.what + '" was never parked with STATE park with this why: list only the parked points, word for word');
 }
 const PARKED_HEADING = 'Needs you (I finished everything else first)';
+const SUPERVISOR_HEADING = 'What the supervisor decided in your place (and what it refused)';
 /** opts.type decides what a plan needs: research is not code, so it needs no files per step and no can-break note. Else the plan's own "type", else feature (the strict one). */
 function validate(kind, d, opts) {
   if (kind === 'overview') { const M = modulesLib(); return M ? M.shapeProblems(d) : ['modules-svg.js is missing beside build-page.js']; }
@@ -339,6 +340,7 @@ function validate(kind, d, opts) {
     checkExtras(d.extras, opts && opts.extras, problems);
     checkUnlocks(d.unlocks, opts && opts.unlocks, problems);
     checkParked(d.parked, opts && opts.parked, problems);
+    if (opts && opts.supervisorProblems) problems.push(...opts.supervisorProblems(d.supervisor)); // the supervisor's verdicts (flow-supervisor.js)
     const l = d.lesson;
     if (!l || !str(l.title) || !str(l.card) || l.card.length > LIM.card) problems.push('lesson is missing a title or a card (limit ' + LIM.card + ' characters)');
     if (!l || !Array.isArray(l.quiz) || l.quiz.length < 2 || l.quiz.length > 4) problems.push('lesson: quiz must have 2 to 4 questions');
@@ -439,7 +441,16 @@ function render(kind, d, opts) {
     const chg = (x) => { const c = ((opts && opts.unlockChanges) || {})[x.test]; return !c ? ['', []] : c.note ? [c.note, []] : [c.removed + ' line' + (c.removed === 1 ? '' : 's') + ' removed, ' + c.added + ' added' + (c.more ? ' (the first ' + c.lines.length + ' changed lines shown)' : ''), c.lines]; };
     const unl = Array.isArray(d.unlocks) && d.unlocks.length ? { id: 'unl', map: 'Unlocked tests', tag: 'UNLOCK', special: 'unl', title: UNLOCKS_HEADING, files: d.unlocks.map((x) => [x.test, x.why].concat(chg(x))) } : null;
     if (unl) v.NOTE = (v.NOTE ? v.NOTE + ' ' : '') + unl.files.length + ' locked test' + (unl.files.length > 1 ? 's' : '') + ' fixed after a second agent approved the fix: shown ' + (ext || park ? 'next' : 'first') + '.';
-    v.X = (park ? [park] : []).concat(ext ? [ext] : []).concat(unl ? [unl] : []).concat(open ? [rev] : []).concat([pageItem(Object.assign({}, d.summary, { id: 'sum', map: 'Summary' }), { tag: 'START', kind: 'Summary', meta: d.summary.meta || '' })])
+    // What the supervisor settled in the user's place (flow-supervisor.js) leads the page: plan changes first, each with the user's
+    // message, its tasks and the files added to the plan the user approved; then decisions, unlocks with their lines, silent runs.
+    const sv = Array.isArray(d.supervisor) && d.supervisor.length ? d.supervisor : null; const ws = (a) => (a && a.length ? a.join(', ') : 'none');
+    const svExtra = (x) => { const r = ((st && st.superReplans) || []).find((p) => p.message === x.what && p.verdict === x.verdict); const s = ((st && st.settled) || []).find((p) => p.point === x.what && p.verdict === x.verdict);
+      return r ? 'Tasks added: ' + ws(r.added) + ' · changed: ' + ws(r.changed) + ' · dropped: ' + ws(r.dropped) + ' · files added to the plan you approved: ' + ws(r.files) : s && s.answer ? 'Decided: ' + s.answer : ''; };
+    const svLines = (x) => { const u = ((st && st.unlocks) || []).find((p) => p.test === x.what && p.lines); return u ? u.lines.minus.map((l) => '- ' + l).concat(u.lines.plus.map((l) => '+ ' + l)) : []; };
+    const SVK = { replan: 'Plan change, your words: ', decision: 'Decision: ', unlock: 'Locked test: ', run: '' };
+    const sup = sv ? { id: 'sup', map: 'Supervisor', tag: 'SUPERVISOR', special: 'sup', title: SUPERVISOR_HEADING, files: sv.map((x) => [(SVK[(((opts && opts.supervisor) || []).find((p) => p.what === x.what && p.verdict === x.verdict) || {}).kind] || '') + x.what, x.verdict + ': ' + x.why, svExtra(x), svLines(x)]) } : null;
+    if (sup) v.NOTE = sup.files.length + ' thing' + (sup.files.length > 1 ? 's' : '') + ' the supervisor settled or refused in your place: shown first.' + (v.NOTE ? ' ' + v.NOTE : '');
+    v.X = (sup ? [sup] : []).concat(park ? [park] : []).concat(ext ? [ext] : []).concat(unl ? [unl] : []).concat(open ? [rev] : []).concat([pageItem(Object.assign({}, d.summary, { id: 'sum', map: 'Summary' }), { tag: 'START', kind: 'Summary', meta: d.summary.meta || '' })])
       .concat(d.changes.map((c, i) => pageItem(c, { tag: c.id, kind: 'Change ' + (i + 1) + ' of ' + n + (c.from ? ' · ' + c.from : ''), meta: c.where || '' })))
       .concat((open ? [] : [rev]).concat([
         recordItem(d, (opts && opts.flow) || {}),
@@ -575,7 +586,10 @@ if (require.main === module) {
   const extras = flow.state ? (Array.isArray(flow.state.extras) ? flow.state.extras : []) : null; // STATE extra: every one is on the page, first
   const unlocks = flow.state ? (Array.isArray(flow.state.unlocks) ? flow.state.unlocks : []) : null; // STATE unlock: every one is on the page
   const parked = flow.state ? (Array.isArray(flow.state.parked) ? flow.state.parked : []) : null; // STATE park: every point leads the page
-  const problems = validate(kind, data, { type, card: flow.card, plainWords: kind === 'questions' ? plainWordsOf(dir) : [], readBack, agreed, reviewOpen, extras, unlocks, parked, e2eNotRun: /\be2e: not run\b/i.test(verifyText) }).concat(tasksP, mods.problems);
+  // What the supervisor decided in the user's place (flow-supervisor.js): every verdict, refusal and silent run, word for word, first.
+  const SUPM = kind === 'explain' && flow.state ? hooksModule('flow-supervisor.js') : null; const supervisor = SUPM ? SUPM.list(dir) : null;
+  const supervisorProblems = SUPM ? (have) => SUPM.pageProblems(have, supervisor) : null;
+  const problems = validate(kind, data, { type, card: flow.card, plainWords: kind === 'questions' ? plainWordsOf(dir) : [], readBack, agreed, reviewOpen, extras, unlocks, parked, supervisorProblems, e2eNotRun: /\be2e: not run\b/i.test(verifyText) }).concat(tasksP, mods.problems);
   if (problems.length) { process.stderr.write('[build-page] ' + kind + ' page NOT built. Fix these, then run again:\n- ' + problems.join('\n- ') + '\n'); process.exit(1); }
   // The tests and generated files the tasks may miss: on the page and in .flow/plan-missed.json for the plan critic; never a refusal.
   const missed = kind === 'plan' ? missedFiles(dir, data) : null;
@@ -583,11 +597,11 @@ if (require.main === module) {
   // The unlocks' changed lines, read by the hooks' own code (the locked text kept at STATE unlock, else git), never the agent's words.
   const UN = kind === 'explain' && unlocks && unlocks.length ? hooksModule('flow-unlock.js') : null;
   const unlockChanges = UN ? Object.fromEntries(unlocks.map((u) => { try { return [u.test, UN.change(dir, u)]; } catch (e) { return [u.test, { note: 'the changed lines could not be read' }]; } })) : null;
-  let html = render(kind, data, { reply, flow, type, modules: mods.modules, missed, unlockChanges });
+  let html = render(kind, data, { reply, flow, type, modules: mods.modules, missed, unlockChanges, supervisor });
   if (kind === 'plan') html = html.replace('<head>', () => '<head>\n<meta name="flow-plan" content="' + planHash(dir + '/.flow') + '">');
   // The result page's stamp (flow-stamp.js): what the flow recorded when it was built; the approval refuses a page whose stamp is old.
   const STAMP = kind === 'explain' && flow.state ? hooksModule('flow-stamp.js') : null;
-  if (STAMP) html = html.replace('<head>', () => '<head>\n<meta name="' + STAMP.META + '" content="' + STAMP.of(flow.state) + '">');
+  if (STAMP) html = html.replace('<head>', () => '<head>\n<meta name="' + STAMP.META + '" content="' + STAMP.of(flow.state, dir) + '">');
   fs.writeFileSync(dir + '/.flow/' + kind + '.html', html);
   process.stdout.write('Built ' + dir + '/.flow/' + kind + '.html\n');
   writeOverview();

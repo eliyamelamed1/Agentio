@@ -1,7 +1,7 @@
 'use strict';
 // T5, the rest of helper-running.test.js: the limits of the pause (3 stops, 30 minutes, per helper), two helpers, doubt counts the
 // round, the launcher and the installer wire SubagentStart and SubagentStop, and `--home --check` while the kit's own flow adds them.
-// The pause is off by default (flow.helperPause); these cases switch it on, the off case is in early-review-fixes.test.js.
+// The pause is on by default since T11 (flow.helperPause); these cases also write true, the owner's false is in early-review-fixes.test.js.
 const test = require('node:test'); const assert = require('node:assert');
 const path = require('path'); const cp = require('child_process');
 const TMP = require('../../../test/tmp.js');
@@ -13,7 +13,7 @@ const LINE = /a helper agent is still working: no round counted/i;
 const stop = (d, s) => hook('flow-proof.js', d, { hook_event_name: 'Stop', session_id: s });
 // The helper events go through the launcher, as Claude Code sends them: flow-helpers.js has no hand-run entry (early-review-fixes.test.js).
 const helper = (d, s, event, id) => launch(d, event, { session_id: s, agent_id: id === undefined ? 'helper-1' : id, agent_type: 'builder' });
-/** A project in build whose owner switched the helper pause on (flow.helperPause: off by default). */
+/** A project in build whose owner wrote flow.helperPause: true (on by default since T11). */
 const building = () => { const d = project(); fs.writeFileSync(d + '/agentio.config.json', JSON.stringify({ flow: { helperPause: true } })); at(d, 'build'); return d; };
 const ledger = (s) => require(path.join(HOOKS, 'flow-helpers.js')).file(s);
 const rounds = (d) => state(d).proofRounds || 0;

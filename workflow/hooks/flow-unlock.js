@@ -1,24 +1,27 @@
 'use strict';
-// STATE unlock <test file>: a locked test that is itself wrong opens for ONE fix, with no call to the user, when a fresh agent signed
-// the exact new text in .flow/UNLOCK-<task id>.md, written with the Write tool (review.md, "Unlock a test"):
+// STATE unlock <test file>: a locked test that is itself wrong opens for ONE fix, with no call to the user, when the supervisor (the
+// kit's codebase-owner role, flow-supervisor.js) signed the exact new text in .flow/UNLOCK-<task id>.md, written with the Write tool
+// (its role file, "Supervisor"):
 //   Reviewer: codebase-owner / Model: <model> / I did not write this. / Reviewed: tests <sha256 of the locked test as it is now>
-//   Test: <path> / New text sha256: <sha256 of the test's full text after the fix> / Why: <what is wrong; the fix does not weaken it>
-// Checked: strong mode, and the signer is neither the main agent nor an agent that wrote code or tests in this flow
-// (guards/independence.js signer); a role whose reviews: covers tests; the test is locked, of a task of the plan, sealed at its red
-// run and never unlocked before; the phase is tests, build, verify or simplify with an approved plan and no open replan; every seal
-// holds. Any doubt refuses. Then state.unlocks holds { test, task, by, at, sha, why } and the timeline an `unlock` event, and:
+//   Test: <path> / Verdict: open | refuse / New text sha256: <sha256 of the test's full text after the fix> / Why: <what is wrong;
+//   the fix does not weaken it> / Lines: then every removed line as "- <line>" and every added line as "+ <line>"
+// Checked: strong mode, and the signer's agent type is codebase-owner, the role as the kit installed it, neither the main agent nor an
+// agent that wrote code or tests in this flow (guards/independence.js signer); one verdict per test, a refusal final; the test is
+// locked, of a task of the plan, sealed at its red run and never unlocked before; the phase is tests, build, verify or simplify with an
+// approved plan and no open replan; every seal holds. Any doubt refuses. Then state.unlocks holds { test, task, by, at, sha, why, lines }
+// and the timeline an `unlock` event, and:
 //  - flow-guard lets a Write, Edit or MultiEdit of that test through only when the text the call leaves (computed from the tool input
-//    before the call) has exactly the signed sha256, and only while neither the file nor its seal holds that text yet. A shell write
-//    stays blocked: its text cannot be known beforehand.
+//    before the call) has exactly the signed sha256 and the record's -/+ lines are its real changed lines, and only while neither the
+//    file nor its seal holds that text yet. A shell write stays blocked: its text cannot be known beforehand.
 //  - flow-seal takes the signed text into the test's seal once the file holds it: no SEAL BROKEN, no "seal ok". Any other text is a
 //    broken seal as before (an Edit the tool applied differently included). The task stays locked.
 // The user's /flow unlock (flow-turn.js) keeps working beside this.
-// OFF unless the owner sets "flow": { "agentUnlock": true } in agentio.config.json (the guard locks that file to the agent). Off is the
-// behaviour before T4: STATE unlock refuses, the guard's block names only the user's /flow unlock, a recorded unlock opens nothing.
-// On, a fix may not have fewer test(/it( calls or fewer assert/expect calls than the locked text, and the result page shows each
+// ON unless the owner sets "flow": { "agentUnlock": false } or "flow": { "supervisor": false } in agentio.config.json (the guard locks
+// that file to the agent). Off is the behaviour before T4: STATE unlock refuses, the guard's block names only the user's /flow unlock,
+// a recorded unlock opens nothing. On, a fix may not have fewer test(/it( calls or fewer assert/expect calls than the locked text, and the result page shows each
 // unlock's changed lines (the locked text is kept in the state home at STATE unlock: unlock-<its sha256>.txt).
 const fs = require('fs');
-const L = require('./flow-lib'); const S = require('./flow-seal'); const T = require('./flow-timeline'); const RP = require('./flow-replan');
+const L = require('./flow-lib'); const S = require('./flow-seal'); const T = require('./flow-timeline'); const RP = require('./flow-replan'); const SUP = require('./flow-supervisor');
 
 const PHASES = ['tests', 'build', 'verify', 'simplify'];
 const CLASS = 'tests'; // the class the signer's role reviews (team/roles: codebase-owner)
@@ -34,12 +37,12 @@ function line(text, name) {
   return all.length === 1 ? all[0].slice(name.length + 1).trim() : null;
 }
 
-/** The owner switched the agent's own unlock on (flow.agentUnlock: true, the project's or its home's config). */
-const on = (dir) => L.setting(dir, 'flow.agentUnlock') === true;
-const OFF = 'the agent\'s own unlock is switched off: only the user\'s /flow unlock opens a locked test';
+/** The supervisor's unlock is on unless the owner set flow.agentUnlock or flow.supervisor to false (the project's or its home's config). */
+const on = (dir) => L.setting(dir, 'flow.agentUnlock') !== false && SUP.on(dir);
+const OFF = 'the supervisor\'s unlock is switched off: only the user\'s /flow unlock opens a locked test';
 /** What the guard's block on a locked test adds: the signed unlock only when it is on. */
 function hint(dir, id, cli, rel) {
-  return on(dir) ? ', or let a fresh agent that wrote none of the code sign the fix in ' + recordOf(id) + ' (review.md "Unlock a test"), then run: ' + cli + ' unlock ' + rel : '. Only the user\'s /flow unlock opens it (' + OFF.split(': ')[0] + ').';
+  return on(dir) ? ', or let the supervisor (the codebase-owner role, spawned fresh, that wrote none of the code) sign the fix in ' + recordOf(id) + ' (its role file, "Supervisor"), then run: ' + cli + ' unlock ' + rel : '. Only the user\'s /flow unlock opens it (' + OFF.split(': ')[0] + ').';
 }
 /** test(/it( calls and assert/expect calls in a test's text, counted by pattern. */
 const counts = (t) => [(String(t).match(/\b(?:test|it)(?:\.\w+)?\s*\(/g) || []).length, (String(t).match(/\b(?:assert|expect)\b/g) || []).length];
@@ -60,22 +63,26 @@ function unlock(dir, state, args, name) {
   if ((state.unlocks || []).some((u) => same(u.test, key))) return { error: key + ' was already unlocked once in this flow: a test opens one time only. Fix the code, or note it in .flow/LATER.md.' };
   const broken = S.check(dir, state); if (broken.length) return { error: S.loudLine(name, broken) + ' No unlock until every seal holds.' };
   const rec = recordOf(task.id); let text;
-  try { text = fs.readFileSync(dir + '/' + rec, 'utf8'); } catch (e) { return { error: rec + ' is missing: a fresh agent that wrote none of the code reads the test and the code, and writes it with the Write tool (review.md, "Unlock a test").' }; }
+  try { text = fs.readFileSync(dir + '/' + rec, 'utf8'); } catch (e) { return { error: rec + ' is missing: the supervisor (the codebase-owner role, spawned fresh, that wrote none of the code) reads the test and the code, and writes it with the Write tool (its role file, "Supervisor").' }; }
   const IND = L.guard('independence'); const sigs = IND.headers(text);
   if (sigs.length !== 1) return { error: rec + ' needs exactly one signed header at its top ("Reviewer: codebase-owner", "Model: <model>", "I did not write this.", "Reviewed: tests <sha256 of the test now>"); it has ' + sigs.length + '.' };
   const [, role, , cls, h] = sigs[0]; const rv = IND.roleReviews(dir, role);
   if (cls !== CLASS) return { error: rec + ': the header signs for "' + cls + '"; an unlock signs for "' + CLASS + '" (Reviewed: tests <sha256 of the test now>).' };
-  if (!rv || !rv.includes(CLASS)) return { error: rec + ': role ' + role + ' does not review tests' + (rv ? ' (its reviews: list is [' + rv.join(', ') + '])' : ' (no such team role)') + '. A fresh codebase-owner signs an unlock.' };
+  if (!rv || !rv.includes(CLASS)) return { error: rec + ': role ' + role + ' does not review tests' + (rv ? ' (its reviews: list is [' + rv.join(', ') + '])' : ' (no such team role)') + '. The supervisor (codebase-owner) signs an unlock.' };
   if (h !== sealed[key].h) return { error: rec + ': the signature is stale: it signed another text of ' + key + ' than the text locked now (' + sealed[key].h.slice(0, 12) + '). The signer reads the test as it is and signs its sha256.' };
-  const test = line(text, 'Test'); const sha = line(text, 'New text sha256'); const why = (line(text, 'Why') || '').replace(/\s+/g, ' ');
+  const test = line(text, 'Test'); const sha = line(text, 'New text sha256'); const why = (line(text, 'Why') || '').replace(/\s+/g, ' '); const verdict = (line(text, 'Verdict') || '').toLowerCase();
   if (!test || !same(L.norm(test).replace(/^(\.\/)+/, ''), key)) return { error: rec + ': its one "Test:" line must name ' + key + (test ? ', not ' + test : '') + '.' };
+  if (!['open', 'refuse'].includes(verdict)) return { error: rec + ': its one "Verdict:" line is "open" (the fix is right) or "refuse" (it is not).' };
+  if (verdict === 'refuse') { const by = IND.signer(dir, rec); return { error: by.ok ? 'the supervisor refused to open ' + key + ': ' + why + ' A refusal is final: fix the code, or the user\'s /flow unlock.' : by.why }; }
+  const want = SUP.linesOf(text); if (!want) return { error: rec + ': a "Lines:" block must list the fix\'s exact changed lines, each removed line as "- <line>" and each added one as "+ <line>".' };
   if (!sha || !/^[0-9a-f]{64}$/.test(sha)) return { error: rec + ': its one "New text sha256:" line must hold the 64-character sha256 of the test\'s full text after the fix.' };
   if (sha === sealed[key].h) return { error: rec + ': the signed new text is the same as the locked text: an unlock that changes nothing.' };
   if (why.length < MIN_WHY || why.length > MAX_WHY) return { error: rec + ': its one "Why:" line needs ' + MIN_WHY + ' to ' + MAX_WHY + ' characters: what is wrong with the test, and that the fix does not weaken what it proves.' };
   const by = IND.signer(dir, rec); if (!by.ok) return { error: by.why };
+  const one = SUP.once(dir, 'unlock', L.lower(key), key); if (one) return { error: one };
   // The locked text, kept out of the repo for the result page's changed lines (by its own sha256: a changed copy is never shown).
   try { const old = fs.readFileSync(dir + '/' + key); if (S.sha(old) === sealed[key].h) { fs.mkdirSync(L.stateHome(), { recursive: true }); fs.writeFileSync(oldFile(sealed[key].h), old); } } catch (e) { /* the page then reads git */ }
-  state.unlocks = (state.unlocks || []).concat({ test: key, task: task.id, by: by.who, at: new Date().toISOString(), sha, why, from: sealed[key].h });
+  state.unlocks = (state.unlocks || []).concat({ test: key, task: task.id, by: by.who, at: new Date().toISOString(), sha, why, from: sealed[key].h, lines: want });
   T.add(dir, { k: 'unlock', test: key, task: task.id });
   return { text: key + ' is open for one fix, signed by agent ' + by.who + ': write exactly the signed text (sha256 ' + sha.slice(0, 12) + ') with the Write or Edit tool. Any other text is blocked; once the file holds it, the test is sealed again and stays locked. The result page lists this unlock (explain.json "unlocks").' };
 }
@@ -95,7 +102,8 @@ function allows(dir, state, rel, tool, ti, abs) {
   if (text !== null && S.sha(Buffer.from(text, 'utf8')) === u.sha) {
     let was = ''; try { was = fs.readFileSync(abs, 'utf8'); } catch (e) { /* none */ }
     const [a, b] = [counts(was), counts(text)];
-    return b[0] < a[0] || b[1] < a[1] ? rel + ': the fix removes a test or a check: only the user can allow that (' + a[0] + ' tests and ' + a[1] + ' checks locked, ' + b[0] + ' and ' + b[1] + ' after the fix).' : true;
+    if (b[0] < a[0] || b[1] < a[1]) return rel + ': the fix removes a test or a check: only the user can allow that (' + a[0] + ' tests and ' + a[1] + ' checks locked, ' + b[0] + ' and ' + b[1] + ' after the fix).';
+    return SUP.sameLines(u.lines, SUP.diffLines(was, text)) || rel + ': the "Lines:" of ' + recordOf(u.task) + ' are not the lines this fix really changes, so the supervisor did not approve this change: only the user\'s /flow unlock opens it now.';
   }
   return rel + ' is unlocked for one fix: only the exact text signed in ' + recordOf(u.task) + ' (sha256 ' + u.sha.slice(0, 12) + ') may be written, and this write leaves another text. Write the full signed text with the Write tool.';
 }

@@ -11,11 +11,12 @@ const L = require('./flow-lib');
 const META = 'flow-result';
 const STALE = 'the result page is older than what the flow recorded since: rebuild it (PAGE explain)';
 const list = (v) => (Array.isArray(v) ? v : []);
-/** The stamp of a flow state, as the page builder and the approval both compute it. */
-function of(state) {
-  const s = state || {};
+/** The stamp of a flow state, as the page builder and the approval both compute it. dir: the supervisor's verdicts and runs count too
+ *  (flow-supervisor.js list, from the hooks' authors log). */
+function of(state, dir) {
+  const s = state || {}; const sup = dir ? require('./flow-supervisor').list(dir).map((x) => [x.kind, x.what, x.verdict, x.why]) : [];
   const parts = [list(s.extras).map((x) => [x.file, x.why, x.task]), list(s.unlocks).map((x) => [x.test, x.why, x.task, x.sha]), list(s.parked).map((x) => [x.what, x.why, x.task || null]),
-    s.decision ? s.decision.file || ['none', s.decision.none] : null, !!s.reviewOpen, s.verifiedTree || null];
+    s.decision ? s.decision.file || ['none', s.decision.none] : null, !!s.reviewOpen, s.verifiedTree || null].concat(sup.length ? [sup, list(s.settled).length, list(s.superReplans).length] : []);
   return crypto.createHash('sha256').update(JSON.stringify(parts)).digest('hex');
 }
 /** The stamp the page in .flow/explain.html carries, or null when it has none. */
@@ -23,5 +24,5 @@ function onPage(dir) {
   try { return (new RegExp('<meta name="' + META + '" content="([0-9a-f]{64})">').exec(fs.readFileSync(L.flowDir(dir) + '/explain.html', 'utf8')) || [])[1] || null; } catch (e) { return null; }
 }
 /** Why the page cannot be approved (its stamp differs from the state's now), or null. */
-function stale(dir, state) { const p = onPage(dir); return p && p !== of(state) ? STALE : null; }
+function stale(dir, state) { const p = onPage(dir); return p && p !== of(state, dir) ? STALE : null; }
 module.exports = { of, onPage, stale, META, STALE };

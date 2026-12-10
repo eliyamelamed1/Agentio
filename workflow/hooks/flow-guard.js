@@ -41,7 +41,7 @@ const ti = input.tool_input || {};
 const home = L.real(L.home());
 const startDir = L.real(L.clean(path.resolve(root, L.norm(input.cwd || root))));
 // The kit inside a project (.claude/ and agentio.config.json). The agent never edits it while that project's flow is open.
-const KIT_IN_PROJECT = /^(\.claude\/hooks\/(flow-[^/]*\.js|agentio-(user-hooks|packs(-run|-lib)?)\.js|independence\.js)|\.claude\/guards\/.+\.js|\.claude\/factory\/.+|\.claude\/team\/(lib\.js|models\.json|roles\.json)|\.claude\/settings(\.local)?\.json|\.claude\/skills\/flow\/(build-page\.js|plan-page\.js|modules-svg\.js|page-template\.html|plan-template\.html|overview-template\.html)|agentio\.config\.json|\.claude\/agentio-cloud-setup\.sh)$/;
+const KIT_IN_PROJECT = /^(\.claude\/hooks\/(flow-[^/]*\.js|agentio-(user-hooks|packs(-run|-lib)?)\.js|independence\.js)|\.claude\/guards\/.+\.js|\.claude\/factory\/.+|\.claude\/team\/(lib\.js|models\.json|roles\.json)|\.claude\/settings(\.local)?\.json|\.claude\/skills\/flow\/(build-page\.js|plan-page\.js|modules-svg\.js|page-template\.html|plan-template\.html|overview-template\.html)|agentio\.config\.json|\.claude\/agentio-cloud-setup\.sh|\.claude\/agents\/[^/]+\.md|\.claude\/agentio-installed\.json)$/; // agents: the supervisor's role (flow-supervisor.js)
 // KIT_SOURCE (the kit's sources in a home) is at the top of this file: flow-home.js reads it too.
 // The skill's own text (SKILL.md, LESSONS.md ...) stays editable in every phase: the retro improves it. Its source too.
 const SKILL_TEXT = /^(\.claude|workflow)\/skills\/flow\/[^/]+\.md$/i;
@@ -117,16 +117,16 @@ const kitRoots = flows.map((f) => L.real(f.dir)).concat(realHome ? [realHome] : 
 const packs = realHome ? PK.locked(realHome) : null; // decision 0017
 function isKitFile(abs) {
   const a = L.lower(abs), h = L.lower(home) + '/.claude';
-  if (a.startsWith(h + '/hooks/flow-') || a.startsWith(h + '/flow-state/') || a === h + '/flow-state' || a === h + '/settings.json' || a === h + '/settings.local.json' || L.PAGE_FILES.some((f) => a === h + '/skills/flow/' + f)) return true;
+  if (a.startsWith(h + '/hooks/flow-') || a.startsWith(h + '/flow-state/') || a === h + '/flow-state' || a === h + '/settings.json' || a === h + '/settings.local.json' || L.PAGE_FILES.some((f) => a === h + '/skills/flow/' + f) || /^\/agents\/[^/]+\.md$|^\/agentio-installed\.json$/.test(a.slice(h.length)) && a.startsWith(h + '/')) return true;
   if (kitRoots.some((k) => { const r = L.rel(k, abs); return r !== null && KIT_IN_PROJECT.test(L.lower(r)); })) return true;
   const rs = realHome ? L.rel(realHome, abs) : null;
   if (rs !== null && packs && (packs.files.some((x) => L.lower(x) === L.lower(rs)) || packs.dirs.some((d) => L.lower(rs) === L.lower(d) || L.lower(rs).startsWith(L.lower(d) + '/')))) return true;
   return rs !== null && KIT_SOURCE.test(rs) && !SKILL_TEXT.test(rs);
 }
 // One file in each kit folder: a write whose folder holds one of these (rm -rf .claude, git restore ., cp -r x ~/.claude) reaches the kit.
-const anchors = [home + '/.claude/hooks/flow-guard.js', home + '/.claude/flow-state', home + '/.claude/settings.json', home + '/.claude/skills/flow/build-page.js']
+const anchors = [home + '/.claude/hooks/flow-guard.js', home + '/.claude/flow-state', home + '/.claude/settings.json', home + '/.claude/skills/flow/build-page.js', home + '/.claude/agents/codebase-owner.md']
   // A project's own kit counts where it has one: a project without .claude/ is not "the kit" (that wording would mislead).
-  .concat(...kitRoots.map((k) => (fs.existsSync(k + '/.claude') ? [k + '/.claude/hooks/flow-guard.js', k + '/.claude/guards/launch.js', k + '/.claude/settings.json', k + '/.claude/skills/flow/build-page.js', k + '/.claude/factory/lib.js'] : []).concat(fs.existsSync(k + '/agentio.config.json') ? [k + '/agentio.config.json'] : [])))
+  .concat(...kitRoots.map((k) => (fs.existsSync(k + '/.claude') ? [k + '/.claude/hooks/flow-guard.js', k + '/.claude/guards/launch.js', k + '/.claude/settings.json', k + '/.claude/skills/flow/build-page.js', k + '/.claude/factory/lib.js', k + '/.claude/agents/codebase-owner.md'] : []).concat(fs.existsSync(k + '/agentio.config.json') ? [k + '/agentio.config.json'] : [])))
   .concat(realHome ? ['workflow/hooks/flow-guard.js', 'workflow/skills/flow/build-page.js', 'vendor', 'install.js', 'scripts/install/copy.js', 'run-tests.js', 'guides/lib.js', 'scripts/facts-scan.js', 'guards/independence.js', 'guards/launch.js', 'team/lib.js', 'factory/lib.js'].map((f) => realHome + '/' + f) : [])
   .concat(packs ? packs.files.concat(packs.dirs.map((d) => d + '/x')).map((x) => realHome + '/' + x) : []);
 // A glob that can match a kit folder (.claude/hoo?s/x) writes into it; a project's or the home's own root is no kit folder.

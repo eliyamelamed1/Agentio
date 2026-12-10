@@ -12,8 +12,8 @@ const HEADING = 'Tests I fixed after they were locked (a second agent approved e
 const sha = (t) => crypto.createHash('sha256').update(t).digest('hex');
 const t1 = (d) => state(d).tasks.find((t) => t.id === 'T1');
 /** A write through the guard as an agent (who null: the main agent); the file lands only when the guard lets it through. */
-function write(d, who, rel, text) {
-  const r = hook('flow-guard.js', d, Object.assign({ hook_event_name: 'PreToolUse', tool_name: 'Write', tool_input: { file_path: d + '/' + rel, content: text } }, who ? { agent_id: who } : {}));
+function write(d, who, rel, text, type) {
+  const r = hook('flow-guard.js', d, Object.assign({ hook_event_name: 'PreToolUse', tool_name: 'Write', tool_input: { file_path: d + '/' + rel, content: text } }, who ? { agent_id: who } : {}, type ? { agent_type: type } : {}));
   if (r.code === 0) fs.writeFileSync(d + '/' + rel, text);
   return r;
 }
@@ -24,15 +24,16 @@ function editTool(d, who, rel, from, to) {
   return r;
 }
 /** A plain repo in build, T1 red and locked; builder-1 wrote src/login.js (none in weak mode: no write carried an agent id). The owner
- *  switched the agent's own unlock on (flow.agentUnlock: off by default; early-review-fixes.test.js has the off cases). */
+ *  wrote flow.agentUnlock: true (on by default since T11; early-review-fixes.test.js has the off cases). The signer is the supervisor:
+ *  agent type codebase-owner (supervisor-unlock-more.test.js has the role checks). */
 function repo(opts) {
   const d = project(); fs.writeFileSync(d + '/agentio.config.json', JSON.stringify({ flow: { agentUnlock: true } })); fs.mkdirSync(d + '/src/_tests', { recursive: true }); fs.writeFileSync(d + '/' + TEST, OLD); fs.writeFileSync(d + '/src/login.js', '');
   at(d, 'build'); setState(d, { tasks: TASKS.map((t, i) => Object.assign({}, t, { redSeen: i === 0, locked: i === 0 })) });
   assert.equal(write(d, opts && opts.weak ? null : 'builder-1', 'src/login.js', 'code').code, 0);
   return d;
 }
-const record = (o) => 'Reviewer: ' + (o.role || 'codebase-owner') + '\nModel: test\nI did not write this.\nReviewed: tests ' + (o.old || sha(OLD)) + '\nTest: ' + (o.test || TEST) + '\nNew text sha256: ' + (o.sha || sha(NEW)) + '\nWhy: ' + (o.why || WHY) + '\n';
-function sign(d, who, o) { const r = write(d, who, '.flow/UNLOCK-T1.md', record(o || {})); assert.equal(r.code, 0, r.err); }
+const record = (o) => 'Reviewer: ' + (o.role || 'codebase-owner') + '\nModel: test\nI did not write this.\nReviewed: tests ' + (o.old || sha(OLD)) + '\nTest: ' + (o.test || TEST) + '\nVerdict: open\nNew text sha256: ' + (o.sha || sha(NEW)) + '\nWhy: ' + (o.why || WHY) + '\nLines:\n- old test text\n+ new test text\n';
+function sign(d, who, o) { const r = write(d, who, '.flow/UNLOCK-T1.md', record(o || {}), who ? 'codebase-owner' : null); assert.equal(r.code, 0, r.err); }
 /** STATE unlock refused: exit not 0, the reason, and no unlock recorded (beyond `keep` earlier ones). */
 function refused(d, words, file, keep) {
   const r = cli(d, 'unlock', file || TEST);
@@ -43,7 +44,7 @@ function refused(d, words, file, keep) {
 const unlocked = (d) => { sign(d, 'fresh-2'); const r = cli(d, 'unlock', TEST); assert.equal(r.code, 0, r.err); return r; };
 
 test('refused: the writer of the code signs, the main agent signs, a role that does not review tests signs', () => {
-  let d = repo(); sign(d, 'builder-1'); refused(d, /builder-1.*fresh agent/s);
+  let d = repo(); sign(d, 'builder-1'); refused(d, /builder-1.*supervisor/s);
   d = repo(); sign(d, null); refused(d, /main agent/);
   d = repo(); sign(d, 'fresh-2', { role: 'builder' }); refused(d, /builder.*tests/s);
 });
@@ -98,8 +99,11 @@ test('STATE status lists the unlock with its why and its signer', () => {
   assert.ok(r.out.includes(TEST) && r.out.includes(WHY) && r.out.includes('fresh-2'), r.out);
 });
 const FX = path.join(__dirname, '..', '..', 'skills', 'flow', 'test', 'fixtures', 'explain.json');
+/** The result page with these unlocks; the supervisor's verdicts (T11) listed as STATE status prints them. */
 function buildExplain(d, unlocks) {
-  const x = JSON.parse(fs.readFileSync(FX, 'utf8')); if (unlocks) x.unlocks = unlocks; fs.writeFileSync(d + '/.flow/explain.json', JSON.stringify(x));
+  const x = JSON.parse(fs.readFileSync(FX, 'utf8')); if (unlocks) x.unlocks = unlocks; const st = state(d);
+  if ((st.unlocks || []).length) x.supervisor = [{ what: TEST, verdict: 'open', why: WHY }];
+  fs.writeFileSync(d + '/.flow/explain.json', JSON.stringify(x));
   fs.rmSync(d + '/.flow/explain.html', { force: true });
   const r = cp.spawnSync(process.execPath, [path.join(__dirname, '..', '..', 'skills', 'flow', 'build-page.js'), 'explain', '--dir', d], { encoding: 'utf8', env: process.env });
   let html = ''; try { html = fs.readFileSync(d + '/.flow/explain.html', 'utf8'); } catch (e) { /* not built */ }
@@ -113,7 +117,7 @@ test('PAGE explain: refused without the unlocks as recorded; built with them und
   r = buildExplain(d, [{ test: TEST, why: WHY }, { test: 'src/_tests/never.test.js', why: WHY }]); assert.equal(r.code, 1, 'no unlock the state lacks');
   r = buildExplain(d, [{ test: TEST, why: WHY }]); assert.equal(r.code, 0, r.err);
   assert.ok(r.html.includes(HEADING) && r.html.includes(TEST) && r.html.includes(WHY));
-  assert.match(r.html, /var X=\[\{"id":"unl"/, 'first, with no extra file before it');
+  assert.match(r.html, /var X=\[\{"id":"sup".*?\},\{"id":"unl"/s, 'right after the supervisor\'s verdicts (T11), with no extra file before it');
 });
 test('the user\'s /flow unlock still opens the current task\'s tests', () => {
   const d = repo(); say(d, '/flow unlock'); assert.equal(t1(d).locked, false);

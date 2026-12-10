@@ -1,7 +1,8 @@
 'use strict';
-// STATE park "<what I need from the user>" --why "<why only the user can settle it>" [--task <id>]: something only the user has (a
-// secret, an access, a product choice) is parked to the end, and the agent finishes every task that does not depend on it. Never a
-// call to the user now: needYou stays as it is, and the final approval asks. state.parked keeps { what, why, task, at } (at most 3
+// STATE park "<what I need from the user>" --why "<why only the user can settle it>" [--task <id>]: an open point is parked to the end,
+// and the agent finishes every task that does not depend on it. Never a call to the user now: needYou stays as it is, and the final
+// approval asks. A product choice within the approved plan may then be settled by the supervisor (STATE settle, flow-supervisor.js),
+// which takes it off this list; a secret, an access, a push or publish, spending or deleting the user's data stays for the user. state.parked keeps { what, why, task, at } (at most 3
 // per flow); the task it names (default: the current one) is marked parked, so the result page shows it as not finished; the
 // timeline gets a `park` event. build-page.js explain refuses a page whose "parked" list differs from the state, and shows it first.
 // Parking never ends a red turn: flow-proof.js does not read it. STATE need stays for the one case where no task can move.
@@ -14,7 +15,7 @@ const MAX = 3; const MIN = 15; const MAX_LEN = 300;
 // What the flow itself owns is never parked. This word list is a tripwire, not a proof: it catches the plain ways to say it, and the
 // reviewers and the user read every parked point on the result page. The first match counts; what and why are both read.
 const OWNED = [
-  [/\b(un)?lock(ed|s)?\b/i, 'a locked test is the flow\'s own: fix the code; if the test itself is wrong, a fresh agent signs the fix and you run STATE unlock <test file>.'],
+  [/\b(un)?lock(ed|s)?\b/i, 'a locked test is the flow\'s own: fix the code; if the test itself is wrong, the supervisor (codebase-owner) signs the fix and you run STATE unlock <test file>.'],
   [/not in the plan|plan (missed|lacks)|outside the (plan|task)|extra file/i, 'a file the plan missed is the flow\'s own: STATE extra <file> "<why>" and go on.'],
   [/\bred\b|\bfailing\b|\btests? fail/i, 'red or failing tests and checks are yours to fix, not the user\'s: fix the code.'],
   [/\bseal|\bkit (changed|alarm)|\bscope alarm/i, 'a seal, kit or scope alarm is said to the user as it is, never parked.'],
@@ -45,7 +46,7 @@ function park(dir, state, argv) {
   task.parked = true;
   state.parked = (state.parked || []).concat({ what, why, task: task.id, at: new Date().toISOString() });
   T.add(dir, { k: 'park', task: task.id });
-  return { text: 'Parked for the final approval: ' + what + ' (task ' + task.id + ', not finished: waits for the user). Go on with every task that does not depend on it; the result page lists it first (explain.json "parked").' };
+  return { text: 'Parked for the final approval: ' + what + ' (task ' + task.id + ', not finished: waits for the user). Go on with every task that does not depend on it; the result page lists it first (explain.json "parked"). A product choice within the plan: the supervisor may settle it (.flow/SETTLE.md, then STATE settle).' };
 }
 /** The parked points for STATE status: one line each. */
 function lines(state) {

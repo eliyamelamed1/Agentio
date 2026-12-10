@@ -109,4 +109,4 @@ function lines(state) {
   const x = state.extras || [];
   return 'Extra files (not in the approved plan):\n' + (x.length ? x.map((e) => '- ' + e.file + ' (' + e.task + '): ' + e.why).join('\n') : '- none');
 }
-module.exports = { record, lines, REFUSED, PHASES, MIN_WHY };
+module.exports = { record, lines, refusedWhy, REFUSED, PHASES, MIN_WHY };

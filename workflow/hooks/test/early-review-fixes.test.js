@@ -1,6 +1,6 @@
 'use strict';
-// The fix round after the two early reviews (.flow/DECISIONS.md): only stricter rules and true records. The agent's own unlock (T4)
-// and the helper pause (T5) are off unless the owner sets flow.agentUnlock / flow.helperPause in agentio.config.json; the tree hash
+// The fix round after the two early reviews (.flow/DECISIONS.md): only stricter rules and true records. The supervisor's unlock (T4,
+// T11) and the helper pause (T5) are on unless the owner sets flow.agentUnlock / flow.helperPause to false in agentio.config.json; the tree hash
 // sees past git's diff tricks; git config, update-index, format-patch and replace count as writes; the result page carries a stamp of
 // what the flow recorded; "Unclear" is cut at its last part; the turn text with a long "Unclear" part fits the per-turn budget.
 const test = require('node:test'); const assert = require('node:assert');
@@ -19,20 +19,22 @@ const launch = (d, event, input) => {
   return { code: r.status, out: r.stdout, err: r.stderr };
 };
 const config = (d, flow) => fs.writeFileSync(d + '/agentio.config.json', JSON.stringify({ flow }));
-/** A repo in build, T1 red and locked with `old` as its test; builder-1 wrote the code. on: the owner switched the agent's unlock on. */
-function locked(old, on) {
-  const d = project(); if (on) config(d, { agentUnlock: true });
+/** A repo in build, T1 red and locked with `old` as its test; builder-1 wrote the code. off: the owner wrote flow.agentUnlock: false
+ *  (on by default since T11, when the supervisor signs). */
+function locked(old, off) {
+  const d = project(); if (off) config(d, { agentUnlock: false });
   fs.mkdirSync(d + '/src/_tests', { recursive: true }); fs.writeFileSync(d + '/' + TEST, old); fs.writeFileSync(d + '/src/login.js', '');
   at(d, 'build'); setState(d, { tasks: TASKS.map((t, i) => Object.assign({}, t, { redSeen: i === 0, locked: i === 0 })) });
   assert.equal(write(d, 'builder-1', 'src/login.js', 'code').code, 0);
   return d;
 }
-function write(d, who, rel, text) {
-  const r = hook('flow-guard.js', d, { hook_event_name: 'PreToolUse', agent_id: who, tool_name: 'Write', tool_input: { file_path: d + '/' + rel, content: text } });
+function write(d, who, rel, text, type) {
+  const r = hook('flow-guard.js', d, { hook_event_name: 'PreToolUse', agent_id: who, agent_type: type || 'builder', tool_name: 'Write', tool_input: { file_path: d + '/' + rel, content: text } });
   if (r.code === 0) fs.writeFileSync(d + '/' + rel, text);
   return r;
 }
-const sign = (d, old, now) => assert.equal(write(d, 'fresh-2', '.flow/UNLOCK-T1.md', 'Reviewer: codebase-owner\nModel: test\nI did not write this.\nReviewed: tests ' + sha(old) + '\nTest: ' + TEST + '\nNew text sha256: ' + sha(now) + '\nWhy: the test expects the wrong text; the fix keeps every check it makes\n').code, 0);
+/** The supervisor's unlock record for a one-line test: the old line removed, the new one added. */
+const sign = (d, old, now) => assert.equal(write(d, 'fresh-2', '.flow/UNLOCK-T1.md', 'Reviewer: codebase-owner\nModel: test\nI did not write this.\nReviewed: tests ' + sha(old) + '\nTest: ' + TEST + '\nVerdict: open\nNew text sha256: ' + sha(now) + '\nWhy: the test expects the wrong text; the fix keeps every check it makes\nLines:\n- ' + old.trim() + '\n+ ' + now.trim() + '\n', 'codebase-owner').code, 0);
 function page(d, kind, patch) {
   const x = JSON.parse(fs.readFileSync(path.join(FX, kind + '.json'), 'utf8')); if (patch) patch(x); fs.writeFileSync(d + '/.flow/' + kind + '.json', JSON.stringify(x));
   const r = cp.spawnSync(process.execPath, [BUILD, kind, '--dir', d], { encoding: 'utf8', env: Object.assign({}, process.env, { CLAUDE_PROJECT_DIR: d }) });
@@ -40,36 +42,36 @@ function page(d, kind, patch) {
   return { code: r.status, err: r.stderr, html };
 }
 
-test('1. the agent\'s own unlock is off by default: STATE unlock refuses, the block names only the user\'s unlock, a signed record opens nothing', () => {
-  const OLD = 'old test text\n'; const NEW = 'new test text\n'; const d = locked(OLD); sign(d, OLD, NEW);
-  const r = cli(d, 'unlock', TEST); assert.notEqual(r.code, 0); assert.match(r.err, /the agent's own unlock is switched off: only the user's \/flow unlock opens a locked test/);
+test('1. the owner\'s flow.agentUnlock: false keeps the supervisor\'s unlock off: STATE unlock refuses, the block names only the user\'s unlock, a signed record opens nothing', () => {
+  const OLD = 'old test text\n'; const NEW = 'new test text\n'; const d = locked(OLD, true); sign(d, OLD, NEW);
+  const r = cli(d, 'unlock', TEST); assert.notEqual(r.code, 0); assert.match(r.err, /the supervisor's unlock is switched off: only the user's \/flow unlock opens a locked test/);
   assert.equal((state(d).unlocks || []).length, 0);
   const b = write(d, 'builder-1', TEST, NEW); assert.equal(b.code, 2); assert.doesNotMatch(b.err, /UNLOCK-T1|unlock src\//); assert.match(b.err, /\/flow unlock/);
   setState(d, { unlocks: [{ test: TEST, task: 'T1', by: 'fresh-2', at: new Date().toISOString(), sha: sha(NEW), why: 'a record made by hand' }] });
   assert.equal(write(d, 'builder-1', TEST, NEW).code, 2, 'a recorded unlock changes nothing while the switch is off');
   assert.equal(edit(d, 'agentio.config.json', 'Write').code, 2, 'the switch is the owner\'s: blocked while a flow is open');
   assert.match(cli(d, 'extra', 'agentio.config.json', 'the agent wants to switch its own unlock on').err, /refused/);
-  const free = project(); // no flow open: an agent write that turns a switch on is still blocked
-  for (const k of ['agentUnlock', 'helperPause']) {
-    const w = launch(free, 'PreToolUse', { tool_name: 'Write', tool_input: { file_path: free + '/agentio.config.json', content: JSON.stringify({ flow: { [k]: true } }) } });
+  const free = project(); // no flow open: an agent write that switches one on or off is still blocked
+  for (const k of ['agentUnlock', 'helperPause', 'supervisor']) for (const v of [true, false]) {
+    const w = launch(free, 'PreToolUse', { tool_name: 'Write', tool_input: { file_path: free + '/agentio.config.json', content: JSON.stringify({ flow: { [k]: v } }) } });
     assert.equal(w.code, 2, k); assert.match(w.err, new RegExp('flow\\.' + k + '.*only the owner'));
   }
 });
 
-test('1. switched on: a fix with fewer tests or checks is blocked; the result page shows the changed lines', () => {
+test('1. on by default: a fix with fewer tests or checks is blocked; the result page shows the changed lines', () => {
   const OLD = "test('a', () => { assert.ok(1); assert.ok(2); });\n"; const WEAK = "test('a', () => { assert.ok(1); });\n";
-  let d = locked(OLD, true); sign(d, OLD, WEAK); assert.equal(cli(d, 'unlock', TEST).code, 0);
+  let d = locked(OLD); sign(d, OLD, WEAK); assert.equal(cli(d, 'unlock', TEST).code, 0);
   const r = write(d, 'builder-1', TEST, WEAK); assert.equal(r.code, 2); assert.match(r.err, /the fix removes a test or a check: only the user can allow that/);
   const NEW = "test('a', () => { assert.ok(1); assert.equal(2, 2); });\n";
-  d = locked(OLD, true); sign(d, OLD, NEW); assert.equal(cli(d, 'unlock', TEST).code, 0); assert.equal(write(d, 'builder-1', TEST, NEW).code, 0);
+  d = locked(OLD); sign(d, OLD, NEW); assert.equal(cli(d, 'unlock', TEST).code, 0); assert.equal(write(d, 'builder-1', TEST, NEW).code, 0);
   setState(d, { phase: 'explain' }); const u = state(d).unlocks[0];
-  const p = page(d, 'explain', (x) => { x.unlocks = [{ test: u.test, why: u.why }]; }); assert.equal(p.code, 0, p.err);
+  const p = page(d, 'explain', (x) => { x.unlocks = [{ test: u.test, why: u.why }]; x.supervisor = [{ what: u.test, verdict: 'open', why: u.why }]; }); assert.equal(p.code, 0, p.err);
   assert.ok(p.html.includes('1 line removed, 1 added'), 'the count');
   assert.ok(p.html.includes('- ' + OLD.trim()), 'the old line'); assert.ok(p.html.includes('+ ' + NEW.trim()), 'the new line');
 });
 
-test('2. the helper pause is off by default; a hand run of flow-helpers.js records nothing, and the guard blocks it', () => {
-  const d = project(); at(d, 'build');
+test('2. the owner\'s flow.helperPause: false keeps the helper pause off; a hand run of flow-helpers.js records nothing, and the guard blocks it', () => {
+  const d = project(); config(d, { helperPause: false }); at(d, 'build');
   assert.equal(launch(d, 'SubagentStart', { session_id: 's-off', agent_id: 'h1', agent_type: 'builder' }).code, 0);
   const r = launch(d, 'Stop', { session_id: 's-off' }); assert.equal(r.code, 2, 'the red stop counts'); assert.equal(state(d).proofRounds, 1);
   const ledger = require(path.join(HOOKS, 'flow-helpers.js')).file;
@@ -78,8 +80,8 @@ test('2. the helper pause is off by default; a hand run of flow-helpers.js recor
   const b = bash(d, 'node "' + HOOKS + '/flow-helpers.js" < event.json'); assert.equal(b.code, 2); assert.match(b.err, /kit hook by hand/);
 });
 
-test('2. switched on: at most 6 paused stops per session, whatever the number of helpers; the note says checks were not run', () => {
-  const d = project(); config(d, { helperPause: true }); at(d, 'build'); const s = 's-cap';
+test('2. on by default: at most 6 paused stops per session, whatever the number of helpers; the note says checks were not run', () => {
+  const d = project(); at(d, 'build'); const s = 's-cap';
   for (const h of ['h1', 'h2']) {
     launch(d, 'SubagentStart', { session_id: s, agent_id: h, agent_type: 'builder' });
     for (let i = 0; i < 3; i++) { const r = launch(d, 'Stop', { session_id: s }); assert.equal(r.code, 0, h + ' stop ' + i); assert.match(JSON.parse(r.out).systemMessage, /checks not run/); }

@@ -7,8 +7,9 @@
 // the number of helpers, so helpers started one after another cannot pause without end. Any doubt (no session or agent id, an
 // unreadable ledger, a bad or future start time) pauses nothing. The ledger lives in the flow state home (out of the repo, guarded like
 // the state): helpers-<session hash>.json.
-// OFF unless the owner sets "flow": { "helperPause": true } in agentio.config.json (enabled()): off, every red stop counts as before
-// T5; the ledger is still kept, it just pauses nothing. Only the launcher (guards/launch.js) calls this file, in-process: run by hand
+// ON unless the owner sets "flow": { "helperPause": false } in agentio.config.json (enabled()): off, every red stop counts as before
+// T5; the ledger is still kept, it just pauses nothing. A codebase-owner run (the supervisor) is also logged for the result page
+// (flow-supervisor.js onRun). Only the launcher (guards/launch.js) calls this file, in-process: run by hand
 // it does nothing (it has no stdin reader), and flow-guard blocks a hand run of it like the other hooks (flow-walk.js HOOK_FILE).
 const fs = require('fs'); const crypto = require('crypto');
 const L = require('./flow-lib'); const H = require('./flow-home');
@@ -17,7 +18,7 @@ const LINE = '[flow-proof] A helper agent is still working: no round counted (ch
 const ID = /^[\w.:@-]{1,160}$/;
 const idOf = (x) => (typeof x === 'string' && ID.test(x) ? x : null);
 /** The owner switched the helper pause on for this project (flow.helperPause: true, its own config or its home's). */
-const enabled = (dir) => L.setting(dir, 'flow.helperPause') === true;
+const enabled = (dir) => L.setting(dir, 'flow.helperPause') !== false;
 /** The ledger file of one session. */
 const file = (session) => L.stateHome() + '/helpers-' + crypto.createHash('sha1').update(String(session)).digest('hex').slice(0, 16) + '.json';
 /** { session, helpers: { <agent id>: { startedAt, stops } }, paused }; an empty one when there is no file; null when it cannot be read. */
@@ -42,7 +43,7 @@ function flowOpen(input) {
 /** SubagentStart / SubagentStop. Never blocks, never throws. A helper already recorded keeps its start and its count. */
 function onEvent(event, input) {
   try {
-    input = input && typeof input === 'object' ? input : {};
+    input = input && typeof input === 'object' ? input : {}; require('./flow-supervisor').onRun(event, input);
     const session = idOf(input.session_id); const id = idOf(input.agent_id); if (!session || !id) return;
     if (event === 'SubagentStop') { const led = read(session); if (led && led.helpers[id]) { delete led.helpers[id]; write(session, led); } return; }
     if (event !== 'SubagentStart' || !flowOpen(input)) return;
