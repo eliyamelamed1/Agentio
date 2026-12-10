@@ -1,0 +1,55 @@
+'use strict';
+// STATE park "<what I need from the user>" --why "<why only the user can settle it>" [--task <id>]: something only the user has (a
+// secret, an access, a product choice) is parked to the end, and the agent finishes every task that does not depend on it. Never a
+// call to the user now: needYou stays as it is, and the final approval asks. state.parked keeps { what, why, task, at } (at most 3
+// per flow); the task it names (default: the current one) is marked parked, so the result page shows it as not finished; the
+// timeline gets a `park` event. build-page.js explain refuses a page whose "parked" list differs from the state, and shows it first.
+// Parking never ends a red turn: flow-proof.js does not read it. STATE need stays for the one case where no task can move.
+const L = require('./flow-lib');
+const T = require('./flow-timeline');
+const RP = require('./flow-replan');
+
+const PHASES = ['tests', 'build', 'verify', 'simplify'];
+const MAX = 3; const MIN = 15; const MAX_LEN = 300;
+// What the flow itself owns is never parked. This word list is a tripwire, not a proof: it catches the plain ways to say it, and the
+// reviewers and the user read every parked point on the result page. The first match counts; what and why are both read.
+const OWNED = [
+  [/\b(un)?lock(ed|s)?\b/i, 'a locked test is the flow\'s own: fix the code; if the test itself is wrong, a fresh agent signs the fix and you run STATE unlock <test file>.'],
+  [/not in the plan|plan (missed|lacks)|outside the (plan|task)|extra file/i, 'a file the plan missed is the flow\'s own: STATE extra <file> "<why>" and go on.'],
+  [/\bred\b|\bfailing\b|\btests? fail/i, 'red or failing tests and checks are yours to fix, not the user\'s: fix the code.'],
+  [/\bseal|\bkit (changed|alarm)|\bscope alarm/i, 'a seal, kit or scope alarm is said to the user as it is, never parked.'],
+  [/\bguard|\bblocked\b/i, 'what the guard blocks is the flow\'s own rule: stay in the task\'s files, or STATE extra for a file the plan missed.'],
+  [/\breview/i, 'a review finding is yours to fix, or to leave with its reason in REVIEW.md: never parked.'],
+];
+/** The words after `flag` up to the next flag, or null when the flag is missing; `rest` loses them. */
+function take(args, flag) {
+  const i = args.indexOf(flag); if (i < 0) return null;
+  let j = i + 1; while (j < args.length && !/^--(why|task)$/.test(args[j])) j++;
+  const v = args.slice(i + 1, j).join(' '); args.splice(i, j - i); return v;
+}
+const clean = (s) => String(s || '').trim().replace(/\s+/g, ' ');
+
+/** STATE park: { text } after recording the point, or { error }. Changes `state` in place; the caller saves. */
+function park(dir, state, argv) {
+  if (!PHASES.includes(state.phase)) return { error: 'park is for the tests, build, verify and simplify phases (now: ' + state.phase + ').' };
+  if (RP.waiting(state)) return { error: 'a replan is open: finish or cancel it first; nothing is parked meanwhile.' };
+  const args = argv.slice(); const whyRaw = take(args, '--why'); const taskId = take(args, '--task');
+  if (whyRaw === null) return { error: 'usage: park "<what you need from the user>" --why "<why only the user can settle it>" [--task <id>].' };
+  if ((state.parked || []).length >= MAX) return { error: 'three points are parked already: finish, and bring them at the final approval.' };
+  const what = clean(args.join(' ')); const why = clean(whyRaw);
+  for (const [name, v] of [['what', what], ['why', why]]) if (v.length < MIN || v.length > MAX_LEN) return { error: 'park refused: the ' + name + ' needs at least ' + MIN + ' characters (at most ' + MAX_LEN + '), said plainly.' };
+  const hit = OWNED.find(([re]) => re.test(what) || re.test(why));
+  if (hit) return { error: 'park refused: ' + hit[1] };
+  const task = taskId ? (state.tasks || []).find((t) => t.id === taskId) : L.currentTask(state);
+  if (!task) return { error: taskId ? 'no task "' + taskId + '". Tasks: ' + (state.tasks || []).map((t) => t.id).join(', ') + '.' : 'no current task. Run: STATE task <id>, or add --task <id>.' };
+  task.parked = true;
+  state.parked = (state.parked || []).concat({ what, why, task: task.id, at: new Date().toISOString() });
+  T.add(dir, { k: 'park', task: task.id });
+  return { text: 'Parked for the final approval: ' + what + ' (task ' + task.id + ', not finished: waits for the user). Go on with every task that does not depend on it; the result page lists it first (explain.json "parked").' };
+}
+/** The parked points for STATE status: one line each. */
+function lines(state) {
+  const p = state.parked || [];
+  return 'Parked for the final approval (needs the user):\n' + (p.length ? p.map((x) => '- ' + x.what + ' (' + x.task + '): ' + x.why).join('\n') : '- none');
+}
+module.exports = { park, lines, OWNED, MAX, MIN, PHASES };

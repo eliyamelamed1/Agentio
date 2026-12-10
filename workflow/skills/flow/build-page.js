@@ -197,6 +197,16 @@ function checkUnlocks(list, rec, problems) {
   for (const x of have) if (!rec.some((u) => same(x, u))) problems.push('unlocks: ' + x.test + ' was never unlocked with STATE unlock with this why: list only the recorded unlocks, word for word');
 }
 const UNLOCKS_HEADING = 'Tests I fixed after they were locked (a second agent approved each)';
+/** explain.json "parked" ([{ what, why }]): every point parked for the final approval (STATE park, flow-park.js), word for word, and
+ *  no other. rec: the state's parked points, or null without a flow state (a chat), where only the shape is checked. */
+function checkParked(list, rec, problems) {
+  if (list !== undefined && (!Array.isArray(list) || list.some((x) => !x || !str(x.what) || !str(x.why)))) { problems.push('parked must be a list of { "what", "why" }'); return; }
+  if (!rec) return;
+  const have = list || []; const same = (a, b) => a.what === b.what && a.why === b.why;
+  for (const p of rec) if (!have.some((x) => same(x, p))) problems.push('parked: "' + p.what + '" is missing, or its why differs from the record: list every parked point word for word, {"what": ' + JSON.stringify(p.what) + ', "why": ' + JSON.stringify(p.why) + '} (STATE status prints them); the page shows them first');
+  for (const x of have) if (!rec.some((p) => same(x, p))) problems.push('parked: "' + x.what + '" was never parked with STATE park with this why: list only the parked points, word for word');
+}
+const PARKED_HEADING = 'Needs you (I finished everything else first)';
 /** opts.type decides what a plan needs: research is not code, so it needs no files per step and no can-break note. Else the plan's own "type", else feature (the strict one). */
 function validate(kind, d, opts) {
   if (kind === 'overview') { const M = modulesLib(); return M ? M.shapeProblems(d) : ['modules-svg.js is missing beside build-page.js']; }
@@ -280,6 +290,7 @@ function validate(kind, d, opts) {
     else if (opts && opts.reviewOpen && !r.left.length) problems.push('review.left is empty, but the review still fails after its last round: list the open findings of ' + (opts.reviewOpen.file || '.flow/REVIEW-<round>.md') + ' under review.left ({finding, why}); the page leads with them');
     checkExtras(d.extras, opts && opts.extras, problems);
     checkUnlocks(d.unlocks, opts && opts.unlocks, problems);
+    checkParked(d.parked, opts && opts.parked, problems);
     const l = d.lesson;
     if (!l || !str(l.title) || !str(l.card) || l.card.length > LIM.card) problems.push('lesson is missing a title or a card (limit ' + LIM.card + ' characters)');
     if (!l || !Array.isArray(l.quiz) || l.quiz.length < 2 || l.quiz.length > 4) problems.push('lesson: quiz must have 2 to 4 questions');
@@ -366,13 +377,18 @@ function render(kind, d, opts) {
     const st = opts && opts.flow && opts.flow.state; const open = !!(st && st.reviewOpen);
     if (open) v.NOTE = 'Review: still failing after ' + (st.reviewRounds || 4) + ' rounds. Its open findings come first' + (typeof st.reviewFindings === 'string' ? ' (all of them: ' + st.reviewFindings + ').' : '.');
     const rev = { id: 'rev', map: 'Review', tag: 'REVIEW', special: 'rev', title: (open ? 'Review still failing: ' : 'Review: ') + d.review.fixed.length + ' fixed' + (d.review.left.length ? ', ' + d.review.left.length + (open ? ' open' : ' left out') : ''), fixed: d.review.fixed.map((r) => [r.finding, r.fix]), left: d.review.left.map((r) => [r.finding, r.why]) };
-    // The extra files (STATE extra: not in the plan the user approved) come before everything else, under a plain heading.
+    // What only the user can settle (STATE park) comes before everything else; its task is not finished. The record has the task.
+    const pk = Array.isArray(d.parked) && d.parked.length ? d.parked : null; const rec = st && Array.isArray(st.parked) ? st.parked : [];
+    const taskOf = (x) => (rec.find((p) => p.what === x.what && p.why === x.why) || {}).task;
+    const park = pk ? { id: 'park', map: 'Needs you', tag: 'NEEDS YOU', special: 'park', title: PARKED_HEADING, files: pk.map((x) => [x.what, x.why, taskOf(x) ? 'Task ' + taskOf(x) + ': not finished: waits for you' : '']) } : null;
+    if (park) v.NOTE = (v.NOTE ? v.NOTE + ' ' : '') + park.files.length + ' point' + (park.files.length > 1 ? 's' : '') + ' only you can settle: shown first.';
+    // The extra files (STATE extra: not in the plan the user approved) come next, under a plain heading.
     const ext = Array.isArray(d.extras) && d.extras.length ? { id: 'ext', map: 'Extra files', tag: 'EXTRA', special: 'ext', title: EXTRAS_HEADING, files: d.extras.map((x) => [x.file, x.why]) } : null;
-    if (ext) v.NOTE = (v.NOTE ? v.NOTE + ' ' : '') + ext.files.length + ' extra file' + (ext.files.length > 1 ? 's' : '') + ' not in the plan you approved: shown first.';
+    if (ext) v.NOTE = (v.NOTE ? v.NOTE + ' ' : '') + ext.files.length + ' extra file' + (ext.files.length > 1 ? 's' : '') + ' not in the plan you approved: shown ' + (park ? 'next' : 'first') + '.';
     // The locked tests a fresh agent's signed unlock opened (STATE unlock) come right after the extra files, under a plain heading.
     const unl = Array.isArray(d.unlocks) && d.unlocks.length ? { id: 'unl', map: 'Unlocked tests', tag: 'UNLOCK', special: 'unl', title: UNLOCKS_HEADING, files: d.unlocks.map((x) => [x.test, x.why]) } : null;
-    if (unl) v.NOTE = (v.NOTE ? v.NOTE + ' ' : '') + unl.files.length + ' locked test' + (unl.files.length > 1 ? 's' : '') + ' fixed after a second agent approved the fix: shown ' + (ext ? 'next' : 'first') + '.';
-    v.X = (ext ? [ext] : []).concat(unl ? [unl] : []).concat(open ? [rev] : []).concat([pageItem(Object.assign({}, d.summary, { id: 'sum', map: 'Summary' }), { tag: 'START', kind: 'Summary', meta: d.summary.meta || '' })])
+    if (unl) v.NOTE = (v.NOTE ? v.NOTE + ' ' : '') + unl.files.length + ' locked test' + (unl.files.length > 1 ? 's' : '') + ' fixed after a second agent approved the fix: shown ' + (ext || park ? 'next' : 'first') + '.';
+    v.X = (park ? [park] : []).concat(ext ? [ext] : []).concat(unl ? [unl] : []).concat(open ? [rev] : []).concat([pageItem(Object.assign({}, d.summary, { id: 'sum', map: 'Summary' }), { tag: 'START', kind: 'Summary', meta: d.summary.meta || '' })])
       .concat(d.changes.map((c, i) => pageItem(c, { tag: c.id, kind: 'Change ' + (i + 1) + ' of ' + n + (c.from ? ' · ' + c.from : ''), meta: c.where || '' })))
       .concat((open ? [] : [rev]).concat([
         recordItem(d, (opts && opts.flow) || {}),
@@ -459,7 +475,8 @@ if (require.main === module) {
   const tasksP = tasksJson === 'unreadable' ? ['.flow/tasks.json is not valid JSON'] : tasksProblems(data, tasksJson);
   const extras = flow.state ? (Array.isArray(flow.state.extras) ? flow.state.extras : []) : null; // STATE extra: every one is on the page, first
   const unlocks = flow.state ? (Array.isArray(flow.state.unlocks) ? flow.state.unlocks : []) : null; // STATE unlock: every one is on the page
-  const problems = validate(kind, data, { type, card: flow.card, readBack, agreed, reviewOpen, extras, unlocks, e2eNotRun: /\be2e: not run\b/i.test(verifyText) }).concat(tasksP, mods.problems);
+  const parked = flow.state ? (Array.isArray(flow.state.parked) ? flow.state.parked : []) : null; // STATE park: every point leads the page
+  const problems = validate(kind, data, { type, card: flow.card, readBack, agreed, reviewOpen, extras, unlocks, parked, e2eNotRun: /\be2e: not run\b/i.test(verifyText) }).concat(tasksP, mods.problems);
   if (problems.length) { process.stderr.write('[build-page] ' + kind + ' page NOT built. Fix these, then run again:\n- ' + problems.join('\n- ') + '\n'); process.exit(1); }
   let html = render(kind, data, { reply, flow, type, modules: mods.modules });
   if (kind === 'plan') html = html.replace('<head>', () => '<head>\n<meta name="flow-plan" content="' + planHash(dir + '/.flow') + '">');

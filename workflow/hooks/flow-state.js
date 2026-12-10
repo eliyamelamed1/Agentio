@@ -4,6 +4,8 @@
 //   start <type> "<task>" | asked | next | task <id> | red | verify | status | hash | plan-diff | need "<text>" | replan [--start|--cancel] (flow-replan.js)
 //   extra <file> "<why>": a file the plan missed, opened for the current task with its reason (flow-extra.js)
 //   unlock <test file>: a wrong locked test opens for the one fix a fresh agent signed in .flow/UNLOCK-<task>.md (flow-unlock.js)
+//   park "<what>" --why "<why>" [--task <id>]: what only the user can settle waits for the final approval; go on (flow-park.js).
+//   Park first and go on with every task that does not depend on it; need "<text>" only when no task can move.
 // In a home (flow-home.js) also: use <name> | projects, and --project <name> anywhere to pick the project.
 // decision [--none "<reason>"]: the flow's one decision record (flow-decisions.js). start ... --card <id>: a factory card (factory/lib.js).
 // timeline [--json | --history]: the flow's times (flow-timeline.js). pace --none "<reason>": no pace record for a trivial flow.
@@ -206,7 +208,7 @@ if (verb === 'pace') {
   state.pace = { none: why.slice(0, 200) }; done('No pace record: ' + state.pace.none + '.');
 }
 // The flow's approvals with their receipts (guards/receipts.js): what was accepted, when, by which message. A forged one shows here.
-if (verb === 'status') { let got = []; try { const R = L.guard('receipts'); got = R.show(R.list(dir, state.started)); } catch (e) { /* no guards installed */ } done('Approvals in this flow (receipts):\n' + (got.join('\n') || '- none yet') + '\n' + require('./flow-extra').lines(state) + '\n' + require('./flow-unlock').lines(state)); }
+if (verb === 'status') { let got = []; try { const R = L.guard('receipts'); got = R.show(R.list(dir, state.started)); } catch (e) { /* no guards installed */ } done('Approvals in this flow (receipts):\n' + (got.join('\n') || '- none yet') + '\n' + require('./flow-park').lines(state) + '\n' + require('./flow-extra').lines(state) + '\n' + require('./flow-unlock').lines(state)); }
 if (verb === 'asked') {
   if (state.phase !== 'questions') fail('asked is for the questions phase only.');
   if (!exists('questions.html')) fail('.flow/questions.html is missing. Build it first.');
@@ -220,6 +222,7 @@ if (verb === 'plan-diff') { process.stdout.write(where + IND.planDiff(dir).text 
 if (verb === 'extra') { const r = require('./flow-extra').record(dir, state, rest); if (r.error) fail(r.error); if (r.changed) done(r.text); process.stdout.write(where + r.text + '\n'); process.exit(0); }
 // A locked test that is itself wrong: opened for one fix whose exact text a fresh agent signed in .flow/UNLOCK-<task>.md (flow-unlock.js).
 if (verb === 'unlock') { const r = require('./flow-unlock').unlock(dir, state, rest, projName); if (r.error) fail(r.error); done(r.text); }
+if (verb === 'park') { const r = require('./flow-park').park(dir, state, rest); if (r.error) fail(r.error); done(r.text); }
 if (verb === 'need') { state.needYou = rest.join(' ').trim() || null; state.needBy = 'agent'; state.redNoted = false; done(); }
 // The user asked for a change mid-flow: the plan changes in place and waits for their ok (flow-replan.js); nothing moves on meanwhile.
 if (verb === 'replan') { const r = RP.open(dir, state, projName, rest[0]); if (r.error) fail(r.error); done(r.text); }
@@ -292,4 +295,4 @@ if (verb === 'next') {
   S.sync(dir, state, true);
   done(fixed.concat(modeSaid ? [modeSaid] : []).join('\n') + (fixed.length || modeSaid ? '\n' : '') + 'Now in: ' + L.LABEL[state.phase]);
 }
-fail('usage: start <type> "<task>" [--card <id>] | next | task <id> | red | verify | decision [--none "<reason>"] | pace --none "<reason>" | timeline [--json|--history] | stats | status | hash | plan-diff | need "<text>" | extra <file> "<why>" | unlock <test file> | replan [--start|--cancel] | mutate <file>');
+fail('usage: start <type> "<task>" [--card <id>] | next | task <id> | red | verify | decision [--none "<reason>"] | pace --none "<reason>" | timeline [--json|--history] | stats | status | hash | plan-diff | park "<what>" --why "<why>" [--task <id>] | need "<text>" (park first; need only when no task can move) | extra <file> "<why>" | unlock <test file> | replan [--start|--cancel] | mutate <file>');

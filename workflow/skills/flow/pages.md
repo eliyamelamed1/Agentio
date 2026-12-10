@@ -60,9 +60,10 @@ The page, top to bottom: **Today** (paragraph and picture) · **Problem** · **F
 
 ## explain.json
 
-`{ "title", "summary": item, "changes": [item, ...], "review": { "fixed": [{finding, fix}], "left": [{finding, why}] }, "lesson": { "title", "card", "quiz": [{ "q", "options", "answer", "why" }] }, "acceptance": [{ "item", "proven", "how" }], "notVerified": [..], "extras": [{ "file", "why" }], "unlocks": [{ "test", "why" }] }`
+`{ "title", "summary": item, "changes": [item, ...], "review": { "fixed": [{finding, fix}], "left": [{finding, why}] }, "lesson": { "title", "card", "quiz": [{ "q", "options", "answer", "why" }] }, "acceptance": [{ "item", "proven", "how" }], "notVerified": [..], "extras": [{ "file", "why" }], "unlocks": [{ "test", "why" }], "parked": [{ "what", "why" }] }`
 
-- **extras**: every extra file of the flow (`STATE extra`; `STATE status` prints them), `file` and `why` word for word as recorded, and no other; the page is not built without them, and shows them first. Leave it out when there are none.
+- **parked**: every point parked for the final approval (`STATE park`; `STATE status` prints them), `what` and `why` word for word as recorded, and no other; the page is not built without them, and shows them first, under "Needs you (I finished everything else first)", each parked task as not finished. Leave it out when there are none.
+- **extras**: every extra file of the flow (`STATE extra`; `STATE status` prints them), `file` and `why` word for word as recorded, and no other; the page is not built without them, and shows them first (after the parked points). Leave it out when there are none.
 - **unlocks**: every locked test a fresh agent's signed unlock opened (`STATE unlock`; `STATE status` prints them), `test` and `why` word for word as recorded, and no other; the page is not built without them, and shows them right after the extra files. Leave it out when there are none.
 - **summary**: `proof` = what actually ran, copied from `.flow/VERIFY.md` (numbers, not "tests pass"). `check` = the one hand check. `watch` = what was not run, what is weaker than planned, what needs the user.
 - **changes**: one per real change, in the order a request runs through the code, not the order you wrote them. Each has `files`, `where` ("file · function"), and `from` ("from task T2" or "added in review"). `code` = the few real lines that carry the change. `watch` = hidden behaviour and the alternative you rejected.
