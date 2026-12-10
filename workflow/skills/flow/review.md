@@ -19,7 +19,7 @@ A plan changed after its critic (the user asked for an edit): give the new criti
 
 > Read-only except `.flow/PLAN-CRITIC.md`, which you write with the Write tool: the header (role `definition-checker`, class `plan`), then your findings. Read `.flow/plan.json`, `.flow/tasks.json`, `.flow/DECISIONS.md` and the code the plan touches. You are the reader who must approve this plan in 2 minutes.
 > - **First, coverage, from the user's own words, not from the plan:** list everything the user asked for (read DECISIONS.md and the task line), then list everything the spec's summary, picture and `delivers` promise. For each one, name the task that builds it. Report every one with no task, and every promise missing from `delivers`. Do this before anything else; a renamed or merged task hides a missing part. [plan-coverage]
-> - For every task: find in the code the files its change will touch (callers, tests that quote a text it changes, generated files) and report each one the task's `files` does not cover: a missing file blocks the builder mid-flow. [plan-files]
+> - For every task: find in the code the files its change will touch (callers, tests that quote a text it changes, generated files) and report each one the task's `files` does not cover: a missing file blocks the builder mid-flow. Read `.flow/plan-missed.json` (the covering tests and generated files `PAGE plan` found no task lists): for each entry, either the plan now covers it or your record says why not. [plan-files]
 > - Then report at most 8 more problems, worst first:
 >   - a wrong fact about the code [plan-fact]
 >   - a missing task or file [plan-missing-task]

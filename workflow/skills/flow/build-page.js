@@ -357,7 +357,7 @@ const REPLY = '/flow ok';
 function render(kind, d, opts) {
   const reply = (opts && opts.reply) || REPLY;
   if (kind === 'overview') return renderOverview(d);
-  if (kind === 'plan') return require('./plan-page.js').renderPlan(d, { esc, reply, change: changePicture(kind, d, opts), overview: !!(opts && opts.modules && opts.modules.m) }); // its own template; the Repo overview tab shows .flow/overview.html, written with it
+  if (kind === 'plan') return require('./plan-page.js').renderPlan(d, { esc, reply, change: changePicture(kind, d, opts), overview: !!(opts && opts.modules && opts.modules.m), missed: opts && opts.missed }); // its own template; the Repo overview tab shows .flow/overview.html, written with it
   const v = { NOTE: '', STEPS: [], FLOW: [], ANS: {}, H1: {}, QS: [], RB: null, X: [], KEY: 'flow-' + kind + '-' + hash(d.title) };
   if (kind === 'questions') {
     v.FLOW = [['q', '1', 'Interview']]; v.H1.q = 'Interview: ' + d.title;
@@ -427,6 +427,51 @@ function tasksProblems(plan, tasks) {
   for (const p of planTasks) if (p && !tasks.some((t) => t && t.id === p.id)) problems.push('task ' + p.id + ' is on the plan page but not in tasks.json.');
   return problems;
 }
+const NO_TEST_MAP = 'no test map: covering tests not checked';
+/** A module of the hooks beside this skill (flow-lib.js, flow-match.js), or null (a chat pack has none). */
+function hooksModule(name) { const p = path.join(__dirname, '..', '..', 'hooks', name); try { return fs.existsSync(p) ? require(p) : null; } catch (e) { return null; } }
+/** A task glob against a path, as the guard reads it (flow-match.js); a plain path also covers everything under it. */
+function globMatcher() {
+  const M = hooksModule('flow-match.js'); if (M && typeof M.globMatch === 'function') return M.globMatch;
+  return (glob, f) => { // the same rules, for a chat pack: * one segment, ** any depth
+    const g = String(glob).replace(/\\/g, '/').replace(/^\.\//, '');
+    if (!/[*?[]/.test(g)) { const b = g.replace(/\/+$/, ''); return f === b || f.startsWith(b + '/'); }
+    const body = g.split('/').map((s) => (s === '**' ? '\u0000' : s.replace(/[.+^${}()|\\]/g, '\\$&').replace(/\*/g, '[^/]*').replace(/\?/g, '[^/]'))).join('/');
+    return new RegExp('^' + body.replace(/\u0000\//g, '(?:[^/]+/)*').replace(/\/\u0000$/, '(?:/.*)?').replace(/\u0000/g, '.*') + '$').test(f);
+  };
+}
+/** The generated-files map: flow.generated of agentio.config.json (the project's, else its home's) and the kit's own
+ *  scripts/plan-generated.json ({ "generated": [...] }), each entry { when: "<glob>", then: ["<file>", ...] }. Bad entries are left out. */
+function generatedMap(dir) {
+  const L = hooksModule('flow-lib.js'); let own;
+  try { own = L ? L.setting(dir, 'flow.generated') : ((JSON.parse(fs.readFileSync(path.join(dir, 'agentio.config.json'), 'utf8')) || {}).flow || {}).generated; } catch (e) { own = null; }
+  let kit; try { kit = JSON.parse(fs.readFileSync(path.join(dir, 'scripts', 'plan-generated.json'), 'utf8')); kit = Array.isArray(kit) ? kit : kit && kit.generated; } catch (e) { kit = null; }
+  return [].concat(Array.isArray(own) ? own : [], Array.isArray(kit) ? kit : []).filter((g) => g && str(g.when) && Array.isArray(g.then)).map((g) => ({ when: g.when, then: g.then.filter(str) }));
+}
+/** What a plan's tasks may miss: for each file a task names literally (a folder or a glob is never expanded), the tests that cover it
+ *  (the project's scripts/test-map.js, the pick() of `node run-tests.js --changed`) and the files generated from it (generatedMap),
+ *  that no task's files or tests cover. A missed file may be fine: the plan critic decides (review.md, [plan-files]). Never throws:
+ *  what could not be checked is a note. { missed: [{ task, file, kind: "test" | "generated", source }], notes: [lines] }. */
+function missedFiles(dir, plan) {
+  const notes = []; const missed = []; const seen = new Set(); const match = globMatcher();
+  const n = (f) => String(f).trim().replace(/\\/g, '/').replace(/^\.\//, '');
+  const tasks = (plan && Array.isArray(plan.tasks) ? plan.tasks : []).filter((t) => t && typeof t === 'object');
+  const named = (t) => Array.from(new Set([].concat(Array.isArray(t.files) ? t.files : [], Array.isArray(t.tests) ? t.tests : []).filter(str).map(n)));
+  const globs = tasks.flatMap(named); const covered = (f) => globs.some((g) => { try { return match(g, f); } catch (e) { return false; } });
+  const isDir = (f) => { try { return fs.statSync(path.join(dir, f)).isDirectory(); } catch (e) { return false; } };
+  const literal = (f) => !/[*?[{]/.test(f) && !/\/$/.test(f) && !isDir(f);
+  const failed = (e) => 'test map could not run (' + String((e && e.message) || e).split('\n')[0].slice(0, 80) + '): covering tests not checked';
+  let pick = null; const tm = path.join(dir, 'scripts', 'test-map.js');
+  if (!fs.existsSync(tm)) notes.push(NO_TEST_MAP);
+  else { try { const M = require(tm); if (!M || typeof M.pick !== 'function') throw new Error('it has no pick()'); pick = M.pick; } catch (e) { notes.push(failed(e)); } }
+  const gen = generatedMap(dir);
+  const add = (task, file, kind, source) => { if (file === source || seen.has(file) || covered(file)) return; seen.add(file); missed.push({ task, file, kind, source }); };
+  for (const t of tasks) for (const f of named(t).filter(literal)) {
+    if (pick) { try { const r = pick(dir, { files: [f] }); if (r && !r.full && Array.isArray(r.tests)) r.tests.filter(str).forEach((x) => add(t.id, n(x), 'test', f)); } catch (e) { notes.push(failed(e)); pick = null; } }
+    for (const g of gen) { let hit = false; try { hit = match(g.when, f); } catch (e) { /* a bad glob matches nothing */ } if (hit) g.then.forEach((x) => add(t.id, n(x), 'generated', f)); }
+  }
+  return { missed, notes };
+}
 /** The project's modules for a plan or explain page: { m, dir } when modules.json is valid, { none: true } when there is none, and
  *  the problems that stop the page (a broken modules.json, a top folder with no box, a box with no folder). */
 function projectModules(dir) {
@@ -436,7 +481,7 @@ function projectModules(dir) {
   const problems = M.modulesProblems(dir);
   return { modules: problems.length ? null : { m: r.data, dir }, problems };
 }
-module.exports = { validate, render, LIM, planHash, screensOf, projectModules, tasksProblems };
+module.exports = { validate, render, LIM, planHash, screensOf, projectModules, tasksProblems, missedFiles, NO_TEST_MAP };
 
 if (require.main === module) {
   const args = process.argv.slice(2);
@@ -478,7 +523,10 @@ if (require.main === module) {
   const parked = flow.state ? (Array.isArray(flow.state.parked) ? flow.state.parked : []) : null; // STATE park: every point leads the page
   const problems = validate(kind, data, { type, card: flow.card, readBack, agreed, reviewOpen, extras, unlocks, parked, e2eNotRun: /\be2e: not run\b/i.test(verifyText) }).concat(tasksP, mods.problems);
   if (problems.length) { process.stderr.write('[build-page] ' + kind + ' page NOT built. Fix these, then run again:\n- ' + problems.join('\n- ') + '\n'); process.exit(1); }
-  let html = render(kind, data, { reply, flow, type, modules: mods.modules });
+  // The tests and generated files the tasks may miss: on the page and in .flow/plan-missed.json for the plan critic; never a refusal.
+  const missed = kind === 'plan' ? missedFiles(dir, data) : null;
+  if (missed) fs.writeFileSync(dir + '/.flow/plan-missed.json', JSON.stringify(missed, null, 2) + '\n');
+  let html = render(kind, data, { reply, flow, type, modules: mods.modules, missed });
   if (kind === 'plan') html = html.replace('<head>', () => '<head>\n<meta name="flow-plan" content="' + planHash(dir + '/.flow') + '">');
   fs.writeFileSync(dir + '/.flow/' + kind + '.html', html);
   process.stdout.write('Built ' + dir + '/.flow/' + kind + '.html\n');

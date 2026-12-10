@@ -3,7 +3,7 @@
 // picture of the parts, + added and ~ changed), What we change (by area, one line per part), Spec and tickets (one line, then one
 // row per ticket: model, effort, minutes of agent work). A "?" beside each part puts "Not clear to me: <part>" into the answer;
 // "Copy my answer" copies it. No tests and no "done when" on this page: the result page proves each agreed line. The agreed lines,
-// what else could break and each ticket's detail stay in one folded "More" at the end. A Repo overview tab shows overview.html
+// what else could break and each ticket's detail (with the tests and generated files no task lists) stay in one folded "More" at the end. A Repo overview tab shows overview.html
 // when the project has a modules.json. Plain HTML: it reads without the script; the script only drives the tabs, the "?" and the copy.
 const fs = require('fs'); const path = require('path');
 
@@ -29,7 +29,7 @@ function filesOf(t) {
   return { folders: all.filter((f) => FOLDER.test(f.trim())), files: all.filter((f) => !FOLDER.test(f.trim())) };
 }
 
-function renderPlan(d, { esc, reply, change, overview }) {
+function renderPlan(d, { esc, reply, change, overview, missed }) {
   const e = esc; const rp = reply || '/flow ok'; const rpJs = JSON.stringify(rp).replace(/</g, '\\u003c').replace(/[\u2028\u2029]/g, ' ');
   const s = d.spec; const T = d.tasks; const pg = s.page || {}; const sh = s.short || {};
 
@@ -77,13 +77,21 @@ function renderPlan(d, { esc, reply, change, overview }) {
   // The reach of a ticket: each whole folder as its own entry first, then the single files.
   const filesLine = (t) => { const f = filesOf(t); const all = f.folders.map((x) => x.trim().replace(/\*+$/, '') + ' (whole folder)').concat(f.files); return all.length ? ' <span class="muted">Files: ' + e(all.join(' · ')) + '</span>' : ''; };
   const li = (attr, i, x) => '<li ' + attr + '="' + (i + 1) + '">' + e(x) + '</li>';
+  // The tests and generated files no task lists (build-page.js missedFiles), under the ticket whose file they follow from; a note when not checked.
+  const ms = missed && Array.isArray(missed.missed) ? missed.missed : []; const notes = missed && Array.isArray(missed.notes) ? missed.notes : [];
+  // More than MANY from one source (a file many tests reach) is one line with the count: the full list is in .flow/plan-missed.json.
+  const MANY = 3; const one = (m) => '<span class="miss" data-missed="' + e(m.file) + '">Not in the plan: ' + e(m.file) + ' (' + (m.kind === 'test' ? 'covers ' : 'generated from ') + e(m.source) + ')</span>';
+  const many = (g) => '<span class="miss" data-missed-many="' + g.length + '">Not in the plan: ' + g.length + (g[0].kind === 'test' ? ' tests that cover ' : ' files generated from ') + e(g[0].source) + ' (the list: .flow/plan-missed.json)</span>';
+  const missLine = (t) => { const gs = new Map(); for (const m of ms.filter((x) => x.task === t.id)) { const k = m.kind + '\n' + m.source; gs.set(k, (gs.get(k) || []).concat([m])); }
+    return Array.from(gs.values()).map((g) => (g.length > MANY ? many(g) : g.map(one).join(''))).join(''); };
   const more = (ag.length ? '<h3>Agreed behaviour</h3><ul class="dl" id="agreed">' + ag.map((x, i) => li('data-agreed', i, x)).join('') + '</ul>' : '') +
     (brk.length ? '<h3>What else could break</h3><ul class="dl" id="breaks">' + brk.map((x, i) => li('data-break', i, splitBreak(x).join(' → '))).join('') + '</ul>' : '') +
-    '<h3>Each ticket</h3>' + T.map((t) => '<p class="dt" data-depth-ticket="' + e(t.id) + '"><b>' + e(t.id) + '</b> ' + e(t.does || first(t.how)) +
-      ' <span class="muted">Risk: ' + e(first((t.watch || [])[0]) || 'none listed') + '</span>' + filesLine(t) + '</p>').join('');
+    '<h3>Each ticket</h3>' + notes.map((x) => '<p class="muted" data-missed-note>' + e(x) + '</p>').join('') + T.map((t) => '<p class="dt" data-depth-ticket="' + e(t.id) + '"><b>' + e(t.id) + '</b> ' + e(t.does || first(t.how)) +
+      ' <span class="muted">Risk: ' + e(first((t.watch || [])[0]) || 'none listed') + '</span>' + filesLine(t) + missLine(t) + '</p>').join('');
   const fold = '<details id="more"><summary>More: ' + [ag.length ? 'agreed behaviour' : '', brk.length ? 'what else could break' : '', 'each ticket'].filter(Boolean).join(', ') + '</summary>' + more + '</details>';
 
-  const plan = '<main id="pv"' + (overview ? ' role="tabpanel" aria-labelledby="tab-plan"' : '') + '><h1>Plan: ' + e(d.title) + '</h1><p class="hint" id="do">Read the plan, then press Copy my answer and paste it in the chat.</p>' + today + problem + fix + what + spec + end + fold + '</main>';
+  const nm = ms.length; const count = nm ? '<p class="hint miss" id="missed" data-missed-count="' + nm + '">' + nm + ' file' + (nm > 1 ? 's' : '') + ' the plan may miss — see the tickets in More</p>' : '';
+  const plan = '<main id="pv"' + (overview ? ' role="tabpanel" aria-labelledby="tab-plan"' : '') + '><h1>Plan: ' + e(d.title) + '</h1><p class="hint" id="do">Read the plan, then press Copy my answer and paste it in the chat.</p>' + count + today + problem + fix + what + spec + end + fold + '</main>';
   const tabs = overview ? '<div class="tabs" role="tablist"><button type="button" role="tab" id="tab-plan" aria-selected="true" aria-controls="pv">Plan</button>' +
     '<button type="button" role="tab" id="tab-repo" aria-selected="false" aria-controls="rv">Repo overview</button></div>' : '';
   const repo = overview ? '<main id="rv" role="tabpanel" aria-labelledby="tab-repo" hidden><iframe src="overview.html" title="Repo overview"></iframe></main>' : '';
