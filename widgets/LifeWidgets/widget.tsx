@@ -3,10 +3,10 @@ import { Widget, Script, VStack, HStack, Text, Spacer, Button, Link, Image, Circ
 import { C, TOPICS, Task, Ev, loadTasks, loadEvents, getUI, getOv, setOv, todayKey, addDays, dayLabel, shortDate, headDate, ymd } from "./lib"
 import { ToggleTask, SetTab, Page, CalDay, CalMonth } from "./app_intents"
 
-const fam = Widget.family, small = fam === "systemSmall", large = fam === "systemLarge"
+const fam = Widget.family, small = fam === "systemSmall", large = !small && fam !== "systemMedium" // large, extra-large, any tall size
 const isCal = (Widget.parameter ?? "").toLowerCase().includes("cal")
 const T = todayKey()
-const W = (Widget.displaySize?.width ?? 338) - 22
+const W = (Widget.displaySize?.width ?? 338) - 22, H = (Widget.displaySize?.height ?? 354) - 22
 const pill = (bg: string) => ({ background: bg, clipShape: { type: "rect", cornerRadius: 6 } as any })
 
 function Header({ title, right }: { title: string; right?: any }) {
@@ -83,7 +83,7 @@ async function TasksWidget() {
       <Link url={addURL()}><Text font={11} foregroundStyle={C.dim} padding={{ horizontal: 8 }} frame={{ height: 22, maxWidth: "infinity", alignment: "leading" }} background="#1a1a1a" clipShape={{ type: "rect", cornerRadius: 7 }}>＋ Add</Text></Link>
     </VStack>
   }
-  const per = large ? 8 : 3, key = fam + tab, pages = Math.max(1, Math.ceil(L.length / per)), page = Math.min(ui.page[key] ?? 0, pages - 1)
+  const per = large ? Math.max(6, Math.floor((H - 20 - 30 - 3 * 16) / 23)) : 3, key = fam + tab, pages = Math.max(1, Math.ceil(L.length / per)), page = Math.min(ui.page[key] ?? 0, pages - 1)
   const sl = L.slice(page * per, page * per + per)
   const body: any[] = []; let last = ""
   for (const t of sl) {
@@ -165,7 +165,8 @@ async function CalendarWidget() {
   while (cells.length % 7) cells.push(null)
   const rows: (string | null)[][] = []; for (let i = 0; i < cells.length; i += 7) rows.push(cells.slice(i, i + 7))
   const title = base.toLocaleDateString("en-US", { month: "long", year: "numeric" })
-  const list = dayList(evs, sel, rows.length > 5 ? 3 : 4)
+  const ch = Math.max(26, Math.min(48, Math.floor((H * 0.52 - 35) / rows.length)))
+  const list = dayList(evs, sel, Math.max(3, Math.floor((H - 22 - 15 - rows.length * (ch + 2) - 26) / 23)))
   const navBtn = (d: number, s: string) => <Button buttonStyle="plain" intent={CalMonth(d)}><Text font={13} foregroundStyle="#cfcfcf" frame={{ width: 24, height: 20 }} {...pill("#2c2c2c")}>{s}</Text></Button>
   return <VStack alignment="leading" spacing={2} padding={11}>
     <HStack spacing={5} frame={{ height: 20 }}>
@@ -175,7 +176,7 @@ async function CalendarWidget() {
       {navBtn(-1, "‹")}{navBtn(1, "›")}
     </HStack>
     <HStack spacing={0}>{["S", "M", "T", "W", "T", "F", "S"].map(x => <Text font={9} foregroundStyle="#7f7f7f" frame={{ width: Math.floor(W / 7) }}>{x}</Text>)}</HStack>
-    {rows.map(r => <HStack spacing={0}>{r.map(k => k ? <Cell k={k} evs={evs} sel={sel} which="month" h={rows.length > 5 ? 26 : 29} w={Math.floor(W / 7)} /> : <Spacer frame={{ width: Math.floor(W / 7), height: 1 }} />)}</HStack>)}
+    {rows.map(r => <HStack spacing={0}>{r.map(k => k ? <Cell k={k} evs={evs} sel={sel} which="month" h={ch} w={Math.floor(W / 7)} /> : <Spacer frame={{ width: Math.floor(W / 7), height: 1 }} />)}</HStack>)}
     <RoundedRectangle fill="#2c2c2c" frame={{ height: 1 }} padding={{ vertical: 3 }} />
     <Text font={10.5} fontWeight="semibold" foregroundStyle="#b5b5b5">{sel === T ? "Today · coming up" : (sel === addDays(T, 1) ? "Tomorrow, " : ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][new Date(sel + "T12:00:00").getDay()] + ", ") + shortDate(sel)}</Text>
     {list.length ? list : <Text font={11} foregroundStyle={C.dim} padding={{ leading: 6 }}>No events or holidays</Text>}
