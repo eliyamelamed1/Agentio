@@ -4,6 +4,8 @@ Question it answers: which phases does one task pass, in what order?
 
 One engine, the `/flow` command. The flow calls you 3 times (questions, plan, explain); hooks make sure no phase is skipped. Red checks and failed reviews the agent fixes itself (6 and 4 rounds); a change you ask for mid-flow updates the plan in place (`replan`).
 
+In between, the agent does not call you. A file the plan missed: it adds it with `STATE extra <file> "<why>"` (never a file that checks its own work). A wrong locked test: a fresh agent signs the fix, then `STATE unlock <file>`. What only you can settle: `STATE park`, at most 3; the agent finishes the rest. The result page starts with the parked points and the extra files.
+
 | Task type | Phases |
 |---|---|
 | `feature` | questions → plan → tests → build → verify → simplify → review → retro → explain |
@@ -11,7 +13,7 @@ One engine, the `/flow` command. The flow calls you 3 times (questions, plan, ex
 | `refactor` | questions → plan → tests → build → verify → review → retro → explain |
 | `research` | questions → plan → work → review → retro → explain (no red test, no build) |
 
-Every type starts by interviewing the user (questions, shown as `1 Interview`): at least one question; each option says what it gives and costs, the agent marks its pick, nothing is pre-selected.
+Every type starts by interviewing the user (questions, shown as `1 Interview`): at least one question, in plain words; each option lists its advantages and disadvantages, the agent marks its pick, nothing is pre-selected.
 
 **Reply check.** The Stop hook sends back a reply that breaks the ADHD rules (`hooks/flow-style.js`); a prompt asking for length ("in full", "walk me through", or a phrase listed in `agentio.config.json` under `style.longWords`, any language) skips it.
 

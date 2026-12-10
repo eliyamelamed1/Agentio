@@ -132,3 +132,5 @@ most 300 characters). Capped at 512 KB: past it the newest half is kept.
 
 `independence.js`: who wrote it does not review it. The rule and its two modes: [../team/INDEPENDENCE.md](../team/INDEPENDENCE.md).
 Installed as `.claude/hooks/independence.js`; the launcher records who writes what once every rule let the call through.
+The same records allow one fix to a wrong locked test: a fresh agent that wrote nothing in the flow signs the exact new text
+(`.flow/UNLOCK-<task>.md`), then `STATE unlock <file>` opens the test for that text only. Strong mode only, once per test.
