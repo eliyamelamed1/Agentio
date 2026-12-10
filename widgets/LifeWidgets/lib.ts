@@ -95,6 +95,8 @@ export async function loadEvents(from: string, days: number): Promise<Ev[]> {
       const d = new Date(x.startDate), k = ymd(d)
       out.push({ day: k, title: x.title, tm: x.isAllDay ? "" : `${pad(d.getHours())}:${pad(d.getMinutes())}`, hol, ic: hol ? "✦" : (ICON.find(([re]) => re.test(x.title))?.[1] ?? "★") })
     }
+    const seen = new Set<string>(); const uniq = out.filter(e => { const k = e.day + "|" + e.title.trim().toLowerCase(); if (seen.has(k)) return false; seen.add(k); return true })
+    out.length = 0; out.push(...uniq)
     out.sort((a, b) => (a.day + a.tm).localeCompare(b.day + b.tm))
     Storage.set("events", out); return out
   } catch (e) { return Storage.get<Ev[]>("events") ?? [] }

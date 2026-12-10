@@ -6,6 +6,7 @@ import { ToggleTask, SetTab, Page, CalDay, CalMonth } from "./app_intents"
 const fam = Widget.family, small = fam === "systemSmall", large = fam === "systemLarge"
 const isCal = (Widget.parameter ?? "").toLowerCase().includes("cal")
 const T = todayKey()
+const W = (Widget.displaySize?.width ?? 338) - 22
 const pill = (bg: string) => ({ background: bg, clipShape: { type: "rect", cornerRadius: 6 } as any })
 
 function Header({ title, right }: { title: string; right?: any }) {
@@ -118,11 +119,11 @@ function dayList(evs: Ev[], sel: string, n: number) {
   }
   return evs.filter(e => e.day === sel).slice(0, n).map(e => <EvRow e={e} />)
 }
-function Cell({ k, evs, sel, which, h }: { k: string; evs: Ev[]; sel: string; which: "month" | "week"; h: number }) {
+function Cell({ k, evs, sel, which, h, w }: { k: string; evs: Ev[]; sel: string; which: "month" | "week"; h: number; w: number }) {
   const d = new Date(k + "T12:00:00"), hasEv = evs.some(e => e.day === k && !e.hol), hol = evs.some(e => e.day === k && e.hol)
   const isT = k === T, isS = k === sel && !isT
-  return <Button buttonStyle="plain" intent={CalDay({ which, day: k })}>
-    <VStack spacing={2} frame={{ maxWidth: "infinity", height: h }} background={isS ? "#2a2a2a" : C.bg} clipShape={{ type: "rect", cornerRadius: 6 }}
+  return <Button buttonStyle="plain" intent={CalDay({ which, day: k })} frame={{ width: w, height: h }}>
+    <VStack spacing={2} frame={{ width: w, height: h }} background={isS ? "#2a2a2a" : C.bg} clipShape={{ type: "rect", cornerRadius: 6 }}
       overlay={isT ? <RoundedRectangle cornerRadius={6} stroke={{ shapeStyle: "#2d5d96", strokeStyle: { lineWidth: 1 } }} /> : undefined}>
       {which === "week" ? <Text font={8.5} foregroundStyle={C.dim}>{["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"][d.getDay()]}</Text> : null}
       <Text font={10.5} fontWeight={isT ? "bold" : "regular"} foregroundStyle={hol ? C.hol : isT ? "#ffffff" : k < T ? "#6f6f6f" : "#d4d4d4"}>{String(d.getDate())}</Text>
@@ -150,7 +151,7 @@ async function CalendarWidget() {
     const list = dayList(evs, sel, 2)
     return <VStack alignment="leading" spacing={4} padding={11}>
       <Header title="📅 This week" />
-      <HStack spacing={3}>{week.map(k => <Cell k={k} evs={evs} sel={sel} which="week" h={34} />)}</HStack>
+      <HStack spacing={3}>{week.map(k => <Cell k={k} evs={evs} sel={sel} which="week" h={34} w={Math.floor((W - 18) / 7)} />)}</HStack>
       {list.length ? list : <Text font={11} foregroundStyle={C.dim} padding={{ leading: 6 }}>No events or holidays</Text>}
       <Spacer />
     </VStack>
@@ -173,8 +174,8 @@ async function CalendarWidget() {
       <Text font={10} foregroundStyle={C.holDot}>✦</Text><Text font={10} foregroundStyle={C.dim}>Holiday</Text>
       {navBtn(-1, "‹")}{navBtn(1, "›")}
     </HStack>
-    <HStack>{["S", "M", "T", "W", "T", "F", "S"].map(x => <Text font={9} foregroundStyle="#7f7f7f" frame={{ maxWidth: "infinity" }}>{x}</Text>)}</HStack>
-    {rows.map(r => <HStack spacing={0}>{r.map(k => k ? <Cell k={k} evs={evs} sel={sel} which="month" h={rows.length > 5 ? 26 : 29} /> : <Spacer frame={{ maxWidth: "infinity", height: 1 }} />)}</HStack>)}
+    <HStack spacing={0}>{["S", "M", "T", "W", "T", "F", "S"].map(x => <Text font={9} foregroundStyle="#7f7f7f" frame={{ width: Math.floor(W / 7) }}>{x}</Text>)}</HStack>
+    {rows.map(r => <HStack spacing={0}>{r.map(k => k ? <Cell k={k} evs={evs} sel={sel} which="month" h={rows.length > 5 ? 26 : 29} w={Math.floor(W / 7)} /> : <Spacer frame={{ width: Math.floor(W / 7), height: 1 }} />)}</HStack>)}
     <RoundedRectangle fill="#2c2c2c" frame={{ height: 1 }} padding={{ vertical: 3 }} />
     <Text font={10.5} fontWeight="semibold" foregroundStyle="#b5b5b5">{sel === T ? "Today · coming up" : dayLabel(sel) + ", " + shortDate(sel)}</Text>
     {list.length ? list : <Text font={11} foregroundStyle={C.dim} padding={{ leading: 6 }}>No events or holidays</Text>}
