@@ -232,12 +232,15 @@ function turn(input) {
     } else if (plainOk && !answerOnly && L.waiting(state) && !asked) approve();
     else if (plainOk && !L.waiting(state) && !state.paused) out.push('Nothing was approved: nothing waits for approval right now (phase: ' + state.phase + '). Take the message as it is.');
     else if (prompt && !plainOk && !state.paused && state.phase === 'explain' && !state.approvals.explain && !kitOk && !sealOk && !scopeOk && !depthOk) T.add(dir, { k: 'reopen' }); // words, not an ok, at the explain stop: the user found something (an escape)
-    const answers = asText && !approveNamed && !kitOk && !sealOk && !scopeOk && !depthOk && prompt && !state.paused && state.phase === 'questions' && state.asked && !state.answered;
+    // The page's last part " · Unclear: <text>" (its "What was unclear" box; no question may be labelled Unclear) is never an answer.
+    const unclear = /(?:^|\s+·\s+)Unclear:\s*(\S[\s\S]*)$/.exec(prompt); const said = unclear ? prompt.slice(0, unclear.index).trim() : prompt;
+    const answers = asText && !approveNamed && !kitOk && !sealOk && !scopeOk && !depthOk && said && !state.paused && state.phase === 'questions' && state.asked && !state.answered;
+    if (unclear && asText && !state.paused && state.phase === 'questions' && state.asked) out.push('[flow] The user said what was unclear on the interview page: ' + unclear[1].replace(/\s+/g, ' ').trim().slice(0, 400).replace(/[\s.]+$/, '') + '. Write it to .flow/DECISIONS.md under "Interview feedback", and fix the page before asking again.');
     // "your picks" (also "... · your picks for the rest"): the agent's pick answers each open question. Only in a part of the copied line
     // without a colon: the "label: value" parts hold the agent's own labels and option titles (build-page.js refuses the phrase there too).
-    const picks = answers && prompt.split(/\s+·\s+/).some((p) => !p.includes(':') && /\byour\s+picks\b/i.test(p));
+    const picks = answers && said.split(/\s+·\s+/).some((p) => !p.includes(':') && /\byour\s+picks\b/i.test(p));
     // The read-back has no pick: "your picks" never answers it.
-    if (answers && (!picks || /Read-back:\s*NOT ANSWERED/.test(prompt)) && /NOT ANSWERED/.test(prompt)) out.push('Some questions are NOT ANSWERED. Nothing is picked for the user: ask those again (a new page, STATE asked) and wait.');
+    if (answers && (!picks || /Read-back:\s*NOT ANSWERED/.test(said)) && /NOT ANSWERED/.test(said)) out.push('Some questions are NOT ANSWERED. Nothing is picked for the user: ask those again (a new page, STATE asked) and wait.');
     else if (answers) { state.answered = true; receipt(dir, 'the answers to the questions page'); out.push((picks ? 'The user took your picks: write the pick of every question they did not answer (pick and pickWhy of .flow/questions.json), each other answer' : 'The user answered the questions. Write each answer') + ', and the confirmed read-back lines word for word, to .flow/DECISIONS.md, then run: ' + STATE_CLI + ' next'); }
     else if (asked && asText && !okUsed && !approveNamed && !sealOk && !scopeOk && !depthOk && prompt && !state.paused) {
       receipt(dir, 'an answer to "' + String(asked).slice(0, 40) + '"'); out.push('You had asked the user: "' + asked + '". This message is their answer.');

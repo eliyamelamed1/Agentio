@@ -113,6 +113,17 @@ li::before{display:inline-block;width:1.25em;text-indent:0;font-weight:600}
 .qo .pk{order:0;margin:0;align-self:flex-start;border:1px solid var(--accent);border-radius:999px;padding:0 7px}
 .qo span i{font-style:normal;font-weight:600;color:var(--ink)}
 .q .pw{margin:-3px 0 7px;font-size:13px;color:var(--muted)}
+/* An option's two short lists: Advantages (green, "+") and Disadvantages (red, "−"), one line per bullet; the marker says it without colour too. */
+.qo .pl{display:flex;flex-direction:column;gap:1px;margin-top:3px}
+.qo .pl>i{font:600 10.5px var(--mono);text-transform:uppercase;letter-spacing:.05em}
+.qo .pl.ok>i{color:var(--ok)}.qo .pl.no>i{color:var(--no)}
+.qo .pl>span{font-size:13.5px;color:var(--ink);padding-left:1.1em;text-indent:-1.1em}
+.qo .pl>span::before{display:inline-block;width:1.1em;text-indent:0;font-weight:700}
+.qo .pl.ok>span::before{content:"+";color:var(--ok)}.qo .pl.no>span::before{content:"−";color:var(--no)}
+/* A question told as a short real example: "What happened" above the question. */
+.q .ex{margin:0 0 7px;border-left:3px solid var(--line);padding:1px 0 1px 10px;font-size:14px}
+.ub label{display:block;font-weight:600;font-size:14.5px}
+.ub textarea{display:block;resize:vertical;min-height:2.6em}
 .out #picks{background:none;color:var(--ink);border:1px solid var(--line)}
 .out{position:sticky;bottom:0;z-index:2;background:var(--card);border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:0 12px 12px 0;padding:10px 14px;display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center}
 .out code{flex:1 1 300px;font-size:13px;white-space:pre-wrap}
@@ -188,6 +199,7 @@ pre{margin:0;background:var(--bg);border:1px solid var(--line);border-radius:8px
     <div class="qmeta" id="qmeta"></div>
     <p id="qhint">Nothing is picked for you. My pick is a suggestion; write your own answer in a note.</p>
     <div id="qs"></div>
+    <div class="q ub"><label for="unclear">What was unclear on this page? (optional)</label><textarea class="qn" id="unclear" rows="2" placeholder="A word, a question, the order: whatever made you stop"></textarea></div>
     <div class="out"><code id="ans"></code><button type="button" id="picks">Take all picks</button><button type="button" id="copy">Copy my answer</button></div>
   </section>
 </div>
@@ -198,12 +210,12 @@ var SEM_D={'--gate':'#f2a063','--gate-bg':'#3a2617','--ok':'#63c796','--ok-bg':'
 var THEMES=[
  {k:'paper',n:'Paper',l:['#ffffff','#f5f5f3','#1c1c1c','#666666','#dddddd','#2f5a5c','#2f5a5c'],d:['#151515','#1e1e1e','#e8e8e8','#a0a0a0','#383838','#9fcacb','#9fcacb']}]; // the plan page's look, so the pages share one (DESIGN.md: no other palette; the theme picker is gone)
 
-var A={},QZ={},NT={},RBA={ok:null,note:''},NDO=false; // RBA.ok: null until the user presses Right (true) or Fix it (false); NDO: "Not doing" opened on a phone
+var A={},QZ={},NT={},RBA={ok:null,note:''},NDO=false,UN=''; // RBA.ok: null until the user presses Right (true) or Fix it (false); NDO: "Not doing" opened on a phone; UN: the "What was unclear" box
 var KEYS=['--bg','--card','--ink','--muted','--line','--accent','--accent-ink'];
 var STAGES=FLOW.filter(function(f){return f[0]}).map(function(f){return f[0]});
 var S={t:'paper',st:STAGES[0],cur:{x:X.length?X[0].id:''}};
-try{var sv=JSON.parse(localStorage.getItem(KEY)||'{}');if(sv.st&&STAGES.indexOf(sv.st)>=0)S.st=sv.st;if(sv.cur)S.cur=sv.cur;if(sv.A)A=sv.A;if(sv.NT)NT=sv.NT;if(sv.RBA)RBA=sv.RBA}catch(e){}
-function save(){try{localStorage.setItem(KEY,JSON.stringify({st:S.st,cur:S.cur,A:A,NT:NT,RBA:RBA}))}catch(e){}}
+try{var sv=JSON.parse(localStorage.getItem(KEY)||'{}');if(sv.st&&STAGES.indexOf(sv.st)>=0)S.st=sv.st;if(sv.cur)S.cur=sv.cur;if(sv.A)A=sv.A;if(sv.NT)NT=sv.NT;if(sv.RBA)RBA=sv.RBA;if(typeof sv.UN==='string')UN=sv.UN}catch(e){}
+function save(){try{localStorage.setItem(KEY,JSON.stringify({st:S.st,cur:S.cur,A:A,NT:NT,RBA:RBA,UN:UN}))}catch(e){}}
 function isDark(){var a=document.documentElement.getAttribute('data-theme');if(a==='dark')return true;if(a==='light')return false;return window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches}
 function applyTheme(){var t=THEMES.filter(function(x){return x.k===S.t})[0]||THEMES[0],d=isDark(),v=d?t.d:t.l,st=document.documentElement.style;KEYS.forEach(function(k,i){st.setProperty(k,v[i])});var sem=d?SEM_D:SEM_L;Object.keys(sem).forEach(function(k){st.setProperty(k,sem[k])});st.setProperty('color-scheme',d?'dark':'light')}
 if(window.matchMedia)matchMedia('(prefers-color-scheme: dark)').addEventListener('change',applyTheme);
@@ -239,25 +251,29 @@ function renderRB(){
  var el=document.getElementById('rb');el.style.display=RB?'':'none';if(!RB)return;
  // On a phone "Not doing" folds (the examples stay open), so the first question is closer to the top.
  var phone=window.innerWidth<=820,nd=RB.not.length?(phone?'<details class="nd"'+(NDO?' open':'')+'><summary>Not doing ('+RB.not.length+')</summary>'+ul('u-veto',RB.not)+'</details>':'<div><span class="lbl">Not doing</span>'+ul('u-veto',RB.not)+'</div>'):'';
- el.innerHTML='<h2>This is what I understood</h2><p style="margin:0"><span class="lbl">For</span>'+h(RB.who)+'</p><div><span class="lbl">What it will do</span>'+ul('u-auto',RB.ex)+'</div>'+nd+
+ el.innerHTML='<h2>What I understood</h2><p style="margin:0"><span class="lbl">For</span>'+h(RB.who)+'</p><div><span class="lbl">What it will do</span>'+ul('u-auto',RB.ex)+'</div>'+nd+
   '<div class="qo" role="group" aria-label="Is this right?"><button type="button" data-rb="ok" aria-pressed="'+(RBA.ok===true)+'"><b>Right</b><span>Build it like this.</span></button><button type="button" data-rb="fix" aria-pressed="'+(RBA.ok===false)+'"><b>Fix it</b><span>Say below what is wrong.</span></button></div>'+
-  '<input class="qn" id="rbn" aria-label="What to fix in the read-back" placeholder="What to fix (with Fix it)" value="'+h(RBA.note||'')+'">';
+  '<input class="qn" id="rbn" aria-label="What to fix in what I understood" placeholder="What to fix (with Fix it)" value="'+h(RBA.note||'')+'">';
  var de=el.querySelector('details.nd');if(de)de.addEventListener('toggle',function(){NDO=de.open});
  el.querySelectorAll('[data-rb]').forEach(function(b){b.addEventListener('click',function(){RBA.ok=b.dataset.rb==='ok';save();FOCUS=RBA.ok?'[data-rb="ok"]':'[data-rb="fix"]';render()})});
  document.getElementById('rbn').addEventListener('input',function(){RBA.note=this.value;if(RBA.note.trim()&&RBA.ok!==false){RBA.ok=false;el.querySelectorAll('[data-rb]').forEach(function(b){b.setAttribute('aria-pressed',String(b.dataset.rb==='fix'))})}save();ansLine()});
 }
+function pl(c,label,a){return '<span class="pl '+c+'"><i>'+label+'</i>'+a.map(function(x){return '<span>'+h(x)+'</span>'}).join('')+'</span>'}
 function renderQ(){
  renderRB();document.getElementById('qhint').style.display=QS.length?'':'none';
  var M=typeof QM==='undefined'?{}:QM,mt=document.getElementById('qmeta');
  mt.innerHTML=(M.und?'<p class="und"><b>'+h(M.und)+'</b>'+(M.unk?'<span>'+h(M.unk)+'</span>':'')+'</p>':'')+(M.dec?'<details><summary>'+h(M.dec)+'</summary>'+ul('u-auto',M.decList)+'</details>':'');mt.style.display=mt.innerHTML?'':'none';
  var el=document.getElementById('qs');
- el.innerHTML=QS.map(function(q,i){var c=qcur(q),pk=q.o.filter(function(o){return o[0]===q.p})[0];return '<div class="q" style="margin-bottom:10px"><h3><small>Q'+(i+1)+'</small>'+h(q.q)+'</h3>'+(pk?'<p class="pw">My pick: '+h(pk[1])+'. '+h(q.pw)+'</p>':'')+'<div class="qo" role="group" aria-label="'+h(q.q)+'">'+q.o.map(function(o){return '<button type="button" data-q="'+h(q.k)+'" data-a="'+h(o[0])+'" aria-pressed="'+(c===o[0])+'">'+'<b>'+h(o[1])+'</b>'+(o[0]===q.p?'<em class="pk">My pick</em>':'')+'<span><i>Gives you:</i> '+h(o[2])+'</span><span><i>Costs you:</i> '+h(o[3])+'</span>'+(o[4]?'<span>'+h(o[4])+'</span>':'')+(o[5]||'')+'</button>'}).join('')+'</div><input class="qn" data-qn="'+h(q.k)+'" aria-label="Note on '+h(q.s)+'" placeholder="Note (optional): what to change or add" value="'+h(NT[q.k]||'')+'"></div>'}).join('');
+ el.innerHTML=QS.map(function(q,i){var c=qcur(q),pk=q.o.filter(function(o){return o[0]===q.p})[0];return '<div class="q" style="margin-bottom:10px">'+(q.e?'<p class="ex"><span class="lbl">What happened</span>'+h(q.e)+'</p>':'')+'<h3><small>Q'+(i+1)+'</small>'+h(q.q)+'</h3>'+(pk?'<p class="pw">My pick: '+h(pk[1])+'. '+h(q.pw)+'</p>':'')+'<div class="qo" role="group" aria-label="'+h(q.q)+'">'+q.o.map(function(o){return '<button type="button" data-q="'+h(q.k)+'" data-a="'+h(o[0])+'" aria-pressed="'+(c===o[0])+'">'+'<b>'+h(o[1])+'</b>'+(o[0]===q.p?'<em class="pk">My pick</em>':'')+(o[6]?pl('ok','Advantages',o[6])+pl('no','Disadvantages',o[7]||[]):'<span><i>Gives you:</i> '+h(o[2])+'</span><span><i>Costs you:</i> '+h(o[3])+'</span>')+(o[4]?'<span>'+h(o[4])+'</span>':'')+(o[5]||'')+'</button>'}).join('')+'</div><input class="qn" data-qn="'+h(q.k)+'" aria-label="Note on '+h(q.s)+'" placeholder="Note (optional): what to change or add" value="'+h(NT[q.k]||'')+'"></div>'}).join('');
  el.querySelectorAll('button').forEach(function(b){b.addEventListener('click',function(){A[b.dataset.q]=b.dataset.a;save();FOCUS='[data-q="'+b.dataset.q+'"][data-a="'+b.dataset.a+'"]';render()})});
  el.querySelectorAll('.qn').forEach(function(n){n.addEventListener('input',function(){NT[n.dataset.qn]=n.value;save();ansLine()})});
  ansLine();
  document.getElementById('copy').textContent='Copy my answer';
 }
-function ansLine(){var rb=RB?(RBA.ok===true?'Read-back: right':RBA.ok===false?'Read-back: fix: '+((RBA.note||'').trim()||'(say what)'):'Read-back: NOT ANSWERED'):'';document.getElementById('ans').textContent=[rb].concat(QS.map(function(q){var c=qcur(q),n=(NT[q.k]||'').trim(),o=q.o.filter(function(x){return x[0]===c})[0];return q.s+': '+(o?o[1]+(n?' (note: '+n+')':''):(n?'NOT ANSWERED (note: '+n+')':'NOT ANSWERED'))})).filter(Boolean).join(' · ')}
+function ansLine(){var rb=RB?(RBA.ok===true?'Read-back: right':RBA.ok===false?'Read-back: fix: '+((RBA.note||'').trim()||'(say what)'):'Read-back: NOT ANSWERED'):'';document.getElementById('ans').textContent=[rb].concat(QS.map(function(q){var c=qcur(q),n=(NT[q.k]||'').trim(),o=q.o.filter(function(x){return x[0]===c})[0];return q.s+': '+(o?o[1]+(n?' (note: '+n+')':''):(n?'NOT ANSWERED (note: '+n+')':'NOT ANSWERED'))})).concat(unclear()).filter(Boolean).join(' · ')}
+// The "What was unclear" box is the copied line's last part, kept to one line: no newline, no " · " of its own, no double quote.
+function unclear(){var t=UN.replace(/\s*·\s*/g,', ').replace(/"/g,"'").replace(/\s+/g,' ').trim();return t?'Unclear: '+t:''}
+var UB=document.getElementById('unclear');UB.value=UN;UB.addEventListener('input',function(){UN=this.value;save();ansLine()});
 function go(id){S.cur[S.st]=id;save();FOCUS='.blk[data-go="'+id+'"]';render()}
 var FOCUS=null;
 function render(){

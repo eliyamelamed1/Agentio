@@ -12,8 +12,25 @@ const fs = require('fs');
 const path = require('path');
 
 // tasks: the plan page lists tickets as plain rows now (it used to draw one block each on a one-screen map), so 10 to 12 stay readable.
-const LIM = { score: 100, unknown: 5, unknownLine: 90, decided: 30, decidedLine: 140, acceptance: 12, accItem: 300, accHow: 160, notVerified: 5, nvLine: 160, title: 100, map: 24, why: 260, how: 240, step: 90, steps: 3, end: 80, proofs: 4, proof: 130, check: 190, watches: 4, watch: 190, codeLines: 6, tail: 240, tasks: 12, changes: 7, questions: 5, card: 320, model: 40, does: 140, tests: 10, testLine: 180, short: 120, canBreak: 5, breakItem: 160, who: 140, examplesMin: 3, examples: 6, example: 160, notDoing: 5, notLine: 140, agreed: 8, pagePara: 420, pageSpec: 160, pageBox: 30, pagePart: 40, pageRows: 4, pageRow: 9, pagePics: 3, pageAreas: 6, pageItems: 8, pageWhat: 160, question: 160, gives: 140, costs: 140, optWhy: 140, pickWhy: 120, qLabel: 40, optTitle: 60 };
+const LIM = { score: 100, unknown: 5, unknownLine: 90, decided: 30, decidedLine: 140, acceptance: 12, accItem: 300, accHow: 160, notVerified: 5, nvLine: 160, title: 100, map: 24, why: 260, how: 240, step: 90, steps: 3, end: 80, proofs: 4, proof: 130, check: 190, watches: 4, watch: 190, codeLines: 6, tail: 240, tasks: 12, changes: 7, questions: 5, card: 320, model: 40, does: 140, tests: 10, testLine: 180, short: 120, canBreak: 5, breakItem: 160, who: 140, examplesMin: 3, examples: 6, example: 160, notDoing: 5, notLine: 140, agreed: 8, pagePara: 420, pageSpec: 160, pageBox: 30, pagePart: 40, pageRows: 4, pageRow: 9, pagePics: 3, pageAreas: 6, pageItems: 8, pageWhat: 160, question: 160, gives: 140, costs: 140, optWhy: 140, pickWhy: 120, qLabel: 40, optTitle: 60, qExample: 200, pros: 3, proLine: 90 };
 const str = (v) => typeof v === 'string' && v.trim().length > 0;
+/** Kit words the questions page never says to the user (they did not understand them): the one list, plus the project's own words
+ *  (agentio.config.json "flow": { "plainWords": [..] }). Whole words, any case, a plural too; a word in capitals ("STATE", the
+ *  command) counts only in capitals, so "the state of an order" stays plain. */
+const KIT_WORDS = ['read-back', 'readback', 'guard', 'seal', 'replan', 'STATE', 'hook', 'kit', 'plan file', 'tasks.json', 'plan.json', 'locked test', 'red test', 'stop hook'];
+function kitWord(text, extra) {
+  if (typeof text !== 'string') return null;
+  for (const w of KIT_WORDS.concat(extra || []).map((x) => String(x).trim()).filter(Boolean).sort((a, b) => b.length - a.length)) { // "stop hook" before "hook"
+    const caps = w.length > 1 && w === w.toUpperCase() && /[A-Z]/.test(w);
+    if (new RegExp('(?<![\\w-])' + w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/ +/g, '\\s+') + '(?:s|es)?(?![\\w-])', caps ? '' : 'i').test(text)) return w;
+  }
+  return null;
+}
+/** The project's own plain-word list (flow.plainWords), read like the other flow.* lists. */
+function plainWordsOf(dir) {
+  const L = hooksModule('flow-lib.js');
+  try { const v = L ? L.setting(dir, 'flow.plainWords') : ((JSON.parse(fs.readFileSync(path.join(dir, 'agentio.config.json'), 'utf8')) || {}).flow || {}).plainWords; return Array.isArray(v) ? v.filter(str) : []; } catch (e) { return []; }
+}
 
 function checkItem(it, name, problems, opts) {
   const bad = (field, why) => problems.push(name + ': ' + field + ' ' + why);
@@ -232,6 +249,12 @@ function validate(kind, d, opts) {
       if (str(q.question) && long(q.question, LIM.question)) problems.push(n + ': question' + long(q.question, LIM.question));
       if (str(q.label) && long(q.label, LIM.qLabel)) problems.push(n + ': label' + long(q.label, LIM.qLabel) + ': it starts the question\'s part of the copied line');
       if (picks(q.label)) problems.push(n + ': label' + picks(q.label));
+      // "Unclear" starts the feedback box's part of the copied line (flow-turn.js): no question may use it.
+      if (typeof q.label === 'string' && /^\s*unclear\s*$/i.test(q.label)) problems.push(n + ': label "' + q.label.trim() + '" is kept for the "What was unclear" box: name the question another way');
+      if (q.example !== undefined && (!str(q.example) || long(q.example, LIM.qExample))) problems.push(n + ': example is empty or too long' + (str(q.example) ? ' (' + q.example.length + ' characters, limit ' + LIM.qExample + ')' : ''));
+      // Plain words: no kit word in what the user reads (KIT_WORDS, plus flow.plainWords).
+      const plain = (where, field, v) => { for (const t of [].concat(v)) { const w = kitWord(t, opts && opts.plainWords); if (w) return problems.push(where + field + ' uses "' + w + '": say it in plain words'); } };
+      for (const f of ['question', 'example', 'label', 'pickWhy']) plain(n + ': ', f, q[f]);
       const o = q.options;
       if (!Array.isArray(o) || o.length < 2 || o.length > 4) return problems.push(n + ': options must be 2 to 4');
       // Every option says what it gives and what it costs the user, in plain words; why is optional. Each id once: a button per id.
@@ -242,7 +265,18 @@ function validate(kind, d, opts) {
         if (ids.has(x.id)) problems.push(on + 'the id is used twice in this question: give each option its own id'); ids.add(x.id);
         if (long(x.title, LIM.optTitle)) problems.push(on + 'title' + long(x.title, LIM.optTitle) + ': it is the answer in the copied line');
         if (picks(x.title)) problems.push(on + 'title' + picks(x.title));
-        for (const f of ['gives', 'costs']) if (!str(x[f])) problems.push(on + f + ' is missing: what this option ' + f + ' the user, in plain words'); else if (long(x[f], LIM[f])) problems.push(on + f + long(x[f], LIM[f]));
+        // Two shapes: pros and cons (two short lists, preferred), or the older gives and costs (one line each). Never both.
+        const pc = x.pros !== undefined || x.cons !== undefined; const gc = x.gives !== undefined || x.costs !== undefined;
+        if (pc && gc) problems.push(on + 'use either pros and cons or gives and costs, not both');
+        else if (pc) for (const f of ['pros', 'cons']) {
+          const v = x[f]; const what = f === 'pros' ? 'advantages' : 'disadvantages';
+          if (!Array.isArray(v) || !v.length) problems.push(on + f + ' is missing: list 1 to ' + LIM.pros + ' ' + what + ' of this option, short lines in plain words');
+          else if (v.length > LIM.pros) problems.push(on + f + ' has ' + v.length + ' lines, limit ' + LIM.pros);
+          else if (v.some((s) => !str(s) || s.length > LIM.proLine)) problems.push(on + f + ' has an empty line or one over ' + LIM.proLine + ' characters');
+        }
+        else if (!gc) problems.push(on + 'pros and cons are missing: list 1 to ' + LIM.pros + ' advantages (pros) and 1 to ' + LIM.pros + ' disadvantages (cons), short lines in plain words');
+        else for (const f of ['gives', 'costs']) if (!str(x[f])) problems.push(on + f + ' is missing: what this option ' + f + ' the user, in plain words'); else if (long(x[f], LIM[f])) problems.push(on + f + long(x[f], LIM[f]));
+        for (const f of ['title', 'pros', 'cons', 'gives', 'costs']) plain(on, f, x[f]);
         if (x.why !== undefined && (!str(x.why) || long(x.why, LIM.optWhy))) problems.push(on + 'why is empty or too long (limit ' + LIM.optWhy + ' characters)');
       });
       if (o.some((x) => x && x.default !== undefined)) problems.push(n + ': no option is a default: the user picks every answer');
@@ -362,11 +396,12 @@ function render(kind, d, opts) {
   if (kind === 'questions') {
     v.FLOW = [['q', '1', 'Interview']]; v.H1.q = 'Interview: ' + d.title;
     const n = d.questions.length;
-    v.ANS.q = [n ? 'You answer: is the read-back right, and ' + n + ' question' + (n > 1 ? 's' : '') + '.' : 'You answer: is the read-back right?', 'Pick, copy the line, paste it in the chat.'];
+    v.ANS.q = [n ? 'You answer: is what I understood right, and ' + n + ' question' + (n > 1 ? 's' : '') + '.' : 'You answer: is what I understood right?', 'Pick, copy the line, paste it in the chat.'];
     v.RB = { who: d.readBack.who, ex: d.readBack.examples, not: d.readBack.notDoing || [] };
     v.NOTE = 'Pick one option per question, then press Copy my answer.'; // what to do (ADHD: action first)
     v.STEPS = ['Check what I understood.', 'Pick one option per question.', 'Press Copy my answer.']; // shown as the page's first line, numbered, instead of NOTE
-    v.QS = d.questions.map((q) => ({ k: q.key, s: q.label, q: q.question, p: q.pick, pw: q.pickWhy, o: q.options.map((o) => [o.id, o.title, o.gives, o.costs, o.why || '', bars(o.bars)]) }));
+    // An option: [id, title, gives, costs, why, bars, pros, cons]; with pros and cons the card shows two lists instead of gives/costs.
+    v.QS = d.questions.map((q) => ({ k: q.key, s: q.label, q: q.question, e: q.example || '', p: q.pick, pw: q.pickWhy, o: q.options.map((o) => [o.id, o.title, o.gives || '', o.costs || '', o.why || '', bars(o.bars), o.pros || null, o.cons || null]) }));
     const u = d.understanding; const dec = d.decided || [];
     v.QM = { und: u ? 'Understanding ' + u.score + '%' + (u.bar !== undefined ? ' · bar ' + u.bar + '%' : '') : '', unk: u && u.unknown && u.unknown.length ? 'Still unknown: ' + u.unknown.join(' · ') : '', dec: dec.length ? 'Already decided: ' + dec.length + ' — not asked again' : '', decList: dec };
   } else {
@@ -521,7 +556,7 @@ if (require.main === module) {
   const extras = flow.state ? (Array.isArray(flow.state.extras) ? flow.state.extras : []) : null; // STATE extra: every one is on the page, first
   const unlocks = flow.state ? (Array.isArray(flow.state.unlocks) ? flow.state.unlocks : []) : null; // STATE unlock: every one is on the page
   const parked = flow.state ? (Array.isArray(flow.state.parked) ? flow.state.parked : []) : null; // STATE park: every point leads the page
-  const problems = validate(kind, data, { type, card: flow.card, readBack, agreed, reviewOpen, extras, unlocks, parked, e2eNotRun: /\be2e: not run\b/i.test(verifyText) }).concat(tasksP, mods.problems);
+  const problems = validate(kind, data, { type, card: flow.card, plainWords: kind === 'questions' ? plainWordsOf(dir) : [], readBack, agreed, reviewOpen, extras, unlocks, parked, e2eNotRun: /\be2e: not run\b/i.test(verifyText) }).concat(tasksP, mods.problems);
   if (problems.length) { process.stderr.write('[build-page] ' + kind + ' page NOT built. Fix these, then run again:\n- ' + problems.join('\n- ') + '\n'); process.exit(1); }
   // The tests and generated files the tasks may miss: on the page and in .flow/plan-missed.json for the plan critic; never a refusal.
   const missed = kind === 'plan' ? missedFiles(dir, data) : null;
