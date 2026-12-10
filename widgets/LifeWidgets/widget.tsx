@@ -137,6 +137,27 @@ function dayList(evs: Ev[], rows: Row[], sel: string, n: number, heads: boolean)
   }
   return out
 }
+// Month cell (look A): date left + task count right, up to 2 event names; holiday = gold date only
+function MonthCell({ k, evs, rows, sel, h, w }: { k: string; evs: Ev[]; rows: Row[]; sel: string; h: number; w: number }) {
+  const d = new Date(k + "T12:00:00"), ev = evs.filter(e => e.day === k && !e.hol), hol = evs.some(e => e.day === k && e.hol)
+  const n = rows.filter(t => !t.done && t.due === k).length, late = k < T, isT = k === T, isS = k === sel && !isT
+  const fit = Math.max(0, Math.min(2, Math.floor((h - 15) / 12))), shown = ev.slice(0, fit), more = ev.length - shown.length
+  return <Button buttonStyle="plain" intent={CalDay({ which: "month", day: k })} frame={{ width: w, height: h }}>
+    <VStack alignment="leading" spacing={1} padding={{ leading: 2, trailing: 2, top: 2 }} frame={{ width: w, height: h, alignment: "top" }} background={isS ? "#2a2a2a" : C.bg} clipShape={{ type: "rect", cornerRadius: 6 }}
+      overlay={isT ? <RoundedRectangle cornerRadius={6} stroke={{ shapeStyle: "#2d5d96", strokeStyle: { lineWidth: 1 } }} /> : undefined}>
+      <HStack spacing={0} frame={{ height: 13 }}>
+        <Text font={10.5} fontWeight={isT ? "bold" : "regular"} foregroundStyle={hol ? C.hol : isT ? "#ffffff" : late ? "#6f6f6f" : "#d4d4d4"}>{String(d.getDate())}</Text>
+        <Spacer />
+        {n ? <Text font={8} fontWeight="bold" foregroundStyle={late ? C.over : C.task} padding={{ horizontal: 3 }} background={late ? "#4a2e2c" : "#2b3646"} clipShape={{ type: "rect", cornerRadius: 5 }}>{String(n)}</Text> : null}
+      </HStack>
+      {shown.map(e => <HStack spacing={2} padding={{ trailing: 2 }} frame={{ height: 11, maxWidth: "infinity", alignment: "leading" }} background="#2f2b4a" clipShape={{ type: "rect", cornerRadius: 3 }}>
+        <RoundedRectangle cornerRadius={1} fill={C.ev} frame={{ width: 2, height: 7 }} />
+        <Text font={7.5} lineLimit={1} foregroundStyle={C.evT}>{e.title}</Text>
+      </HStack>)}
+      {more > 0 ? (fit ? <Text font={7} foregroundStyle={C.dim}>+{more}</Text> : <Circle fill={C.ev} frame={{ width: 4, height: 4 }} />) : null}
+    </VStack>
+  </Button>
+}
 function Cell({ k, evs, rows, sel, which, h, w }: { k: string; evs: Ev[]; rows: Row[]; sel: string; which: "month" | "week"; h: number; w: number }) {
   const d = new Date(k + "T12:00:00"), hasEv = evs.some(e => e.day === k && !e.hol), hol = evs.some(e => e.day === k && e.hol)
   const tks = rows.filter(t => !t.done && t.due === k), tkCol = k < T ? C.over : C.task
@@ -189,19 +210,16 @@ async function CalendarWidget() {
   while (cells.length % 7) cells.push(null)
   const grid: (string | null)[][] = []; for (let i = 0; i < cells.length; i += 7) grid.push(cells.slice(i, i + 7))
   const title = base.toLocaleDateString("en-US", { month: "long", year: "numeric" })
-  const ch = Math.max(26, Math.min(48, Math.floor((H * 0.52 - 35) / grid.length)))
+  const ch = Math.max(26, Math.min(54, Math.floor((H * 0.56 - 35) / grid.length)))
   const list = dayList(evs, rows, sel, Math.max(3, Math.floor((H - 22 - 15 - grid.length * (ch + 2) - 26) / 21)), true)
   const navBtn = (d: number, s: string) => <Button buttonStyle="plain" intent={CalMonth(d)}><Text font={13} foregroundStyle="#cfcfcf" frame={{ width: 24, height: 20 }} {...pill("#2c2c2c")}>{s}</Text></Button>
   return <VStack alignment="leading" spacing={2} padding={11}>
     <HStack spacing={5} frame={{ height: 20 }}>
       <Text font={14.5} fontWeight="bold" foregroundStyle={C.text}>{title}</Text><Spacer />
-      <Text font={10} foregroundStyle={C.ev}>●</Text><Text font={10} foregroundStyle={C.dim}>Event</Text>
-      <Text font={10} foregroundStyle={C.task}>●</Text><Text font={10} foregroundStyle={C.dim}>Task</Text>
-      <Text font={10} foregroundStyle={C.holDot}>✦</Text><Text font={10} foregroundStyle={C.dim}>Holiday</Text>
       {navBtn(-1, "‹")}{navBtn(1, "›")}
     </HStack>
     <HStack spacing={0}>{["S", "M", "T", "W", "T", "F", "S"].map(x => <Text font={9} foregroundStyle="#7f7f7f" frame={{ width: Math.floor(W / 7) }}>{x}</Text>)}</HStack>
-    {grid.map(r => <HStack spacing={0}>{r.map(k => k ? <Cell k={k} evs={evs} rows={rows} sel={sel} which="month" h={ch} w={Math.floor(W / 7)} /> : <Spacer frame={{ width: Math.floor(W / 7), height: 1 }} />)}</HStack>)}
+    {grid.map(r => <HStack spacing={0}>{r.map(k => k ? <MonthCell k={k} evs={evs} rows={rows} sel={sel} h={ch} w={Math.floor(W / 7)} /> : <Spacer frame={{ width: Math.floor(W / 7), height: 1 }} />)}</HStack>)}
     <RoundedRectangle fill="#2c2c2c" frame={{ height: 1 }} padding={{ vertical: 3 }} />
     <Text font={10.5} fontWeight="semibold" foregroundStyle="#b5b5b5">{sel === T ? "Today, " + shortDate(T) : (sel === addDays(T, 1) ? "Tomorrow, " : ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][new Date(sel + "T12:00:00").getDay()] + ", ") + shortDate(sel)}</Text>
     {list.length ? list : <Text font={11} foregroundStyle={C.dim} padding={{ leading: 6 }}>Nothing this day ✓</Text>}
