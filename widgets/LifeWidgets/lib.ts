@@ -91,9 +91,8 @@ export async function loadEvents(from: string, days: number): Promise<Ev[]> {
     const out: Ev[] = []
     for (const x of list) {
       const hol = HOLCAL.test(x.calendar?.title ?? ""), big = BIG.test(x.title ?? "")
-      if (!hol && !big) continue
       const d = new Date(x.startDate), k = ymd(d)
-      out.push({ day: k, title: x.title, tm: x.isAllDay ? "" : `${pad(d.getHours())}:${pad(d.getMinutes())}`, hol, ic: hol ? "✦" : (ICON.find(([re]) => re.test(x.title))?.[1] ?? "★") })
+      out.push({ day: k, title: x.title, tm: x.isAllDay ? "" : `${pad(d.getHours())}:${pad(d.getMinutes())}`, hol, ic: hol ? "✦" : (ICON.find(([re]) => re.test(x.title))?.[1] ?? (big ? "★" : "●")) })
     }
     const seen = new Set<string>(); const uniq = out.filter(e => { const k = e.day + "|" + e.title.trim().toLowerCase(); if (seen.has(k)) return false; seen.add(k); return true })
     out.length = 0; out.push(...uniq)

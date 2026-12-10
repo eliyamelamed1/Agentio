@@ -177,7 +177,7 @@ async function CalendarWidget() {
     <HStack spacing={0}>{["S", "M", "T", "W", "T", "F", "S"].map(x => <Text font={9} foregroundStyle="#7f7f7f" frame={{ width: Math.floor(W / 7) }}>{x}</Text>)}</HStack>
     {rows.map(r => <HStack spacing={0}>{r.map(k => k ? <Cell k={k} evs={evs} sel={sel} which="month" h={rows.length > 5 ? 26 : 29} w={Math.floor(W / 7)} /> : <Spacer frame={{ width: Math.floor(W / 7), height: 1 }} />)}</HStack>)}
     <RoundedRectangle fill="#2c2c2c" frame={{ height: 1 }} padding={{ vertical: 3 }} />
-    <Text font={10.5} fontWeight="semibold" foregroundStyle="#b5b5b5">{sel === T ? "Today · coming up" : dayLabel(sel) + ", " + shortDate(sel)}</Text>
+    <Text font={10.5} fontWeight="semibold" foregroundStyle="#b5b5b5">{sel === T ? "Today · coming up" : (sel === addDays(T, 1) ? "Tomorrow, " : ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][new Date(sel + "T12:00:00").getDay()] + ", ") + shortDate(sel)}</Text>
     {list.length ? list : <Text font={11} foregroundStyle={C.dim} padding={{ leading: 6 }}>No events or holidays</Text>}
     <Spacer />
   </VStack>

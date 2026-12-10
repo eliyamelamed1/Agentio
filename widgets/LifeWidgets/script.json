@@ -2,7 +2,7 @@
   "name" : "LifeWidgets",
   "icon" : "checklist",
   "color" : "rgba(57, 135, 229, 1)",
-  "version" : "1.0.1",
+  "version" : "1.0.2",
   "runInApp" : true,
   "entry" : "index.tsx",
   "description" : "Life Dashboard widgets: interactive Tasks (Notion) and Calendar (events + holidays).",
