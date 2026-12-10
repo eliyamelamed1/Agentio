@@ -46,6 +46,7 @@ function classify(rel) {
   const r = L.norm(rel);
   if (/^\.flow\/(plan|tasks)\.json$/i.test(r)) return 'plan';
   const rec = Object.keys(RECORDS).find((k) => r.toLowerCase() === ('.flow/' + RECORDS[k]).toLowerCase()); if (rec) return rec;
+  if (/^\.flow\/UNLOCK-[^/]+\.md$/i.test(r)) return 'unlock'; // a signed unlock of a locked test (flow-unlock.js)
   if (/^\.flow(\/|$)/i.test(r)) return 'flow';
   return 'work'; // code in a code task, the result in a research task
 }
@@ -66,7 +67,7 @@ function record(entries, input) {
         o.hash = textHash(text); fs.mkdirSync(L.stateHome(), { recursive: true }); fs.writeFileSync(intentPath(e.dir, cls), text);
         if (cls === 'critic') snapshot(e.dir, text);
       }
-    }
+    } else if (cls === 'unlock' && whole && typeof (input.tool_input || {}).content === 'string') o.hash = textHash(input.tool_input.content); // only a Write signs
     byDir.set(e.dir, (byDir.get(e.dir) || '') + JSON.stringify(o) + '\n');
   }
   for (const [dir, text] of byDir) append(dir, text);
@@ -210,9 +211,23 @@ function check(dir, state, which) {
   if (writers.includes('main')) return { ok: false, why: RULE + ': ' + file + ' was last written by the main agent, but ' + MAIN_REVIEWER };
   return { ok: true, mode: 'strong' };
 }
+/** The signer of an unlock record (`.flow/UNLOCK-<task>.md`, flow-unlock.js): { ok: true, who } or { ok: false, why }. Strong mode
+ *  only; the last recorded write of the file is a Write of exactly the text on disk, by an agent that is not the main agent and wrote
+ *  no work file (code or test) in this flow. Any doubt refuses. */
+function signer(dir, rel) {
+  const log = readLog(dir);
+  if (!log.some((r) => r.ids)) return { ok: false, why: 'the hooks named no agent in this flow (weak mode), so they cannot tell who signed ' + rel + ': a signed unlock needs strong mode. ' + RULE + '.' };
+  const last = log.filter((r) => r.file && r.cls === 'unlock' && L.lower(L.norm(r.file)) === L.lower(rel)).pop();
+  let now = null; try { now = textHash(fs.readFileSync(path.join(dir, rel), 'utf8')); } catch (e) { /* missing */ }
+  if (!last || !last.whole || !last.hash || last.hash !== now) return { ok: false, why: rel + ' is not exactly what a recorded Write left there (changed since, edited, or written another way): the signing agent writes it again with the Write tool. ' + RULE + '.' };
+  if (last.who === 'main' || !last.ids) return { ok: false, why: RULE + ': ' + rel + ' was written by the main agent, which runs the flow: spawn a fresh agent that wrote none of the code to sign it.' };
+  const authors = uniq(log.filter((r) => r.file && r.cls === 'work').map((r) => r.who));
+  if (authors.includes(last.who)) return { ok: false, why: RULE + ': ' + who(last.who) + ' wrote code or tests in this flow and signed ' + rel + '. Spawn a fresh agent that wrote none of them to sign it.' };
+  return { ok: true, who: last.who };
+}
 /** Said once, when a review is recorded (STATE next in review, the user's ok on the plan). */
 const modeLine = (mode) => (mode === 'strong'
   ? 'Independence: strong mode (the hooks name each agent; the reviewer did not write what it reviewed).'
   : 'Independence: weak mode (the hooks named no agent, so the signed header was checked: it proves freshness and intent, not identity).');
 
-module.exports = { RECORDS, LENSES, isReview, classOf, writersOf, strong, who, RULE, SIG, headers, classify, record, mark, drop, readLog, logPath, recordHash, planDiff, lineDiff, hashOf, roleReviews, reviewersOf, check, modeLine };
+module.exports = { RECORDS, LENSES, isReview, classOf, writersOf, strong, who, RULE, SIG, headers, classify, record, mark, drop, readLog, logPath, recordHash, planDiff, lineDiff, hashOf, roleReviews, reviewersOf, check, modeLine, signer, applyEdit, textHash };

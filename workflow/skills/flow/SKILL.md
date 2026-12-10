@@ -53,6 +53,7 @@ Move to the next phase only with `STATE next`. It refuses when the phase did not
 - Leave what you touched better: delete code your change made dead, fix unclear names in the files you touch. Other problems you notice go to `.flow/LATER.md`.
 - Keep the docs true: a changed behaviour, command or decision is updated where it is written.
 - A file the plan missed that the task needs: `STATE extra <file> "<why>"` and go on, never a call to the user (tests to simplify). The result page lists it first (`extras` in explain.json). Refused: `.claude/`, the installer, `agentio.config.json`, `.flow/`, a locked test, and the files that check your work (hooks, guards, the test runner and its helpers, eval scripts, `package.json`, `flow.checkFiles`).
+- A locked test that is itself wrong: spawn a fresh agent that wrote none of the code (prompt "Unlock a test" in `review.md`); it signs the exact new text in `.flow/UNLOCK-<task>.md`. Then `STATE unlock <test file>` and write exactly that text. Never a call to the user; once per test, strong mode only. The result page lists it (`unlocks` in explain.json).
 
 For the next task: `STATE task <id>`, write its test, `STATE red`, then its code. An idea outside the plan goes to `.flow/LATER.md`, not into the code. A choice you made alone goes to `.flow/DECISIONS.md` with one line of why. When every task is built: `STATE next`.
 

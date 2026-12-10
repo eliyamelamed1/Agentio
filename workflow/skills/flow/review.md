@@ -36,7 +36,7 @@ A plan changed after its critic (the user asked for an edit): give the new criti
 
 > Read-only except `.flow/REVIEW.md`. Read `.flow/plan.json` if it exists, else `.flow/tasks.json` and `.flow/DECISIONS.md`, then the diff (`git diff` against the commit the task started from, or the files in `.flow/tasks.json`). Check:
 > - does the code do what the plan says and only that [code-plan-match]
-> - read state.extras (`STATE status` prints them) and check each extra file's change and reason [code-extra-files]
+> - read state.extras and state.unlocks (`STATE status` prints them) and check each extra file's change and reason, and that each unlocked test still proves what it did [code-extra-files]
 > - correctness and edge cases [code-edge]
 > - error handling on every path that can fail [code-errors]
 > - tests that would not catch a real bug: one that asserts nothing, or was weakened to pass [code-weak-test]
@@ -107,6 +107,32 @@ Research cards: the same lenses, role `research-auditor`, class `result` (page s
 > - list what the result says that no source supports [res-unsupported]
 >
 > Same output file and shape (role `research-auditor`, class `result`; never the agent that wrote the result).
+
+## Unlock a test (build, one fresh agent)
+
+A locked test that is itself wrong (a setup mistake, a wrong expected value) opens for one fix only when an agent that wrote none
+of the flow's code or tests signs the fix. Spawn a fresh `codebase-owner` with the test file, the task, and the code it tests:
+
+> Read the locked test and the code it tests. Confirm the mistake is in the test, not in the code: if the code is wrong, write no
+> record and say so. Write the fixed test's full text; check that it still proves everything the old one proved (no assertion
+> dropped or loosened, no case skipped). Get its sha256 (`sha256sum` of the fixed text, LF line ends). Then write
+> `.flow/UNLOCK-<task id>.md` with the Write tool:
+>
+> ```
+> Reviewer: codebase-owner
+> Model: <your model>
+> I did not write this.
+> Reviewed: tests <sha256 of the locked test as it is now>
+> Test: <path of the test file>
+> New text sha256: <sha256 of the fixed text>
+> Why: <one line: what is wrong with the test, and why the fix does not weaken what it proves>
+> ```
+>
+> Give the fixed text back with your answer.
+
+Then the main agent runs `STATE unlock <test file>` and writes exactly that text (Write or Edit tool). Refused in weak mode, when the
+signer wrote code or tests in this flow, and for a test unlocked once already. Any other text is blocked; once the file holds the
+signed text the test is sealed again and stays locked.
 
 ## Self-check before review
 

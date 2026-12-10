@@ -187,6 +187,16 @@ function checkExtras(list, rec, problems) {
   for (const x of have) if (!rec.some((e) => same(x, e))) problems.push('extras: ' + x.file + ' was never recorded with STATE extra with this why: list only the recorded extra files, word for word');
 }
 const EXTRAS_HEADING = 'Extra files I changed (not in the plan you approved)';
+/** explain.json "unlocks" ([{ test, why }]): every locked test a fresh agent's signed unlock opened (STATE unlock, flow-unlock.js),
+ *  word for word, and no other. rec: the state's unlocks, or null without a flow state (a chat), where only the shape is checked. */
+function checkUnlocks(list, rec, problems) {
+  if (list !== undefined && (!Array.isArray(list) || list.some((x) => !x || !str(x.test) || !str(x.why)))) { problems.push('unlocks must be a list of { "test", "why" }'); return; }
+  if (!rec) return;
+  const have = list || []; const same = (a, b) => a.test === b.test && a.why === b.why;
+  for (const u of rec) if (!have.some((x) => same(x, u))) problems.push('unlocks: ' + u.test + ' is missing, or its why differs from the record: list every unlocked test word for word, {"test": ' + JSON.stringify(u.test) + ', "why": ' + JSON.stringify(u.why) + '} (STATE status prints them); the page shows them right after the extra files');
+  for (const x of have) if (!rec.some((u) => same(x, u))) problems.push('unlocks: ' + x.test + ' was never unlocked with STATE unlock with this why: list only the recorded unlocks, word for word');
+}
+const UNLOCKS_HEADING = 'Tests I fixed after they were locked (a second agent approved each)';
 /** opts.type decides what a plan needs: research is not code, so it needs no files per step and no can-break note. Else the plan's own "type", else feature (the strict one). */
 function validate(kind, d, opts) {
   if (kind === 'overview') { const M = modulesLib(); return M ? M.shapeProblems(d) : ['modules-svg.js is missing beside build-page.js']; }
@@ -269,6 +279,7 @@ function validate(kind, d, opts) {
     else if (r.fixed.some((x) => !str(x.finding) || !str(x.fix)) || r.left.some((x) => !str(x.finding) || !str(x.why))) problems.push('review: every line needs both of its texts');
     else if (opts && opts.reviewOpen && !r.left.length) problems.push('review.left is empty, but the review still fails after its last round: list the open findings of ' + (opts.reviewOpen.file || '.flow/REVIEW-<round>.md') + ' under review.left ({finding, why}); the page leads with them');
     checkExtras(d.extras, opts && opts.extras, problems);
+    checkUnlocks(d.unlocks, opts && opts.unlocks, problems);
     const l = d.lesson;
     if (!l || !str(l.title) || !str(l.card) || l.card.length > LIM.card) problems.push('lesson is missing a title or a card (limit ' + LIM.card + ' characters)');
     if (!l || !Array.isArray(l.quiz) || l.quiz.length < 2 || l.quiz.length > 4) problems.push('lesson: quiz must have 2 to 4 questions');
@@ -358,7 +369,10 @@ function render(kind, d, opts) {
     // The extra files (STATE extra: not in the plan the user approved) come before everything else, under a plain heading.
     const ext = Array.isArray(d.extras) && d.extras.length ? { id: 'ext', map: 'Extra files', tag: 'EXTRA', special: 'ext', title: EXTRAS_HEADING, files: d.extras.map((x) => [x.file, x.why]) } : null;
     if (ext) v.NOTE = (v.NOTE ? v.NOTE + ' ' : '') + ext.files.length + ' extra file' + (ext.files.length > 1 ? 's' : '') + ' not in the plan you approved: shown first.';
-    v.X = (ext ? [ext] : []).concat(open ? [rev] : []).concat([pageItem(Object.assign({}, d.summary, { id: 'sum', map: 'Summary' }), { tag: 'START', kind: 'Summary', meta: d.summary.meta || '' })])
+    // The locked tests a fresh agent's signed unlock opened (STATE unlock) come right after the extra files, under a plain heading.
+    const unl = Array.isArray(d.unlocks) && d.unlocks.length ? { id: 'unl', map: 'Unlocked tests', tag: 'UNLOCK', special: 'unl', title: UNLOCKS_HEADING, files: d.unlocks.map((x) => [x.test, x.why]) } : null;
+    if (unl) v.NOTE = (v.NOTE ? v.NOTE + ' ' : '') + unl.files.length + ' locked test' + (unl.files.length > 1 ? 's' : '') + ' fixed after a second agent approved the fix: shown ' + (ext ? 'next' : 'first') + '.';
+    v.X = (ext ? [ext] : []).concat(unl ? [unl] : []).concat(open ? [rev] : []).concat([pageItem(Object.assign({}, d.summary, { id: 'sum', map: 'Summary' }), { tag: 'START', kind: 'Summary', meta: d.summary.meta || '' })])
       .concat(d.changes.map((c, i) => pageItem(c, { tag: c.id, kind: 'Change ' + (i + 1) + ' of ' + n + (c.from ? ' · ' + c.from : ''), meta: c.where || '' })))
       .concat((open ? [] : [rev]).concat([
         recordItem(d, (opts && opts.flow) || {}),
@@ -444,7 +458,8 @@ if (require.main === module) {
   let tasksJson = null; if (kind === 'plan' && fs.existsSync(dir + '/.flow/tasks.json')) { try { tasksJson = JSON.parse(fs.readFileSync(dir + '/.flow/tasks.json', 'utf8')); } catch (e) { tasksJson = 'unreadable'; } }
   const tasksP = tasksJson === 'unreadable' ? ['.flow/tasks.json is not valid JSON'] : tasksProblems(data, tasksJson);
   const extras = flow.state ? (Array.isArray(flow.state.extras) ? flow.state.extras : []) : null; // STATE extra: every one is on the page, first
-  const problems = validate(kind, data, { type, card: flow.card, readBack, agreed, reviewOpen, extras, e2eNotRun: /\be2e: not run\b/i.test(verifyText) }).concat(tasksP, mods.problems);
+  const unlocks = flow.state ? (Array.isArray(flow.state.unlocks) ? flow.state.unlocks : []) : null; // STATE unlock: every one is on the page
+  const problems = validate(kind, data, { type, card: flow.card, readBack, agreed, reviewOpen, extras, unlocks, e2eNotRun: /\be2e: not run\b/i.test(verifyText) }).concat(tasksP, mods.problems);
   if (problems.length) { process.stderr.write('[build-page] ' + kind + ' page NOT built. Fix these, then run again:\n- ' + problems.join('\n- ') + '\n'); process.exit(1); }
   let html = render(kind, data, { reply, flow, type, modules: mods.modules });
   if (kind === 'plan') html = html.replace('<head>', () => '<head>\n<meta name="flow-plan" content="' + planHash(dir + '/.flow') + '">');

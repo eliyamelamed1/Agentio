@@ -12,7 +12,8 @@
 // Nested repos and submodules inside a project are walked like its own folders, each with its own .gitignore.
 // Checked by flow-turn (every prompt), flow-proof (every stop) and the flow-state commands that move on or record red/verify.
 // Dependency lockfiles are left out of the tree seal: a plain install writes them. A seal record that is missing counts as broken.
-// A broken seal heals by itself when the file is back to its sealed bytes; else only the user's own "seal ok" re-seals.
+// A broken seal heals by itself when the file is back to its sealed bytes; else only the user's own "seal ok" re-seals. A locked test
+// that holds exactly the text a fresh agent signed (STATE unlock, flow-unlock.js) is sealed again with it.
 // Known limit: a file is hashed again only when its size or mtime changed, so an edit that keeps both (touch -r, same length)
 // is not seen. Commands that do this on purpose are rare; the guard still blocks the obvious ones before they run.
 const fs = require('fs'); const cp = require('child_process'); const crypto = require('crypto');
@@ -145,7 +146,7 @@ function check(dir, state) {
     if (!s.tree || !s.tree.files) add('seal record for the tree', 'missing');
     else { compare(s.tree.files); for (const f of treeFiles(dir)) if (!s.tree.files[f] && !SCRATCH.test(f)) add(f, 'new'); }
   }
-  for (const t of state.tasks || []) if (t.locked) { if (s.tests && s.tests[t.id]) compare(s.tests[t.id]); else add('seal record for the tests of ' + t.id, 'missing'); }
+  for (const t of state.tasks || []) if (t.locked) { if (s.tests && s.tests[t.id]) { dirty = fixed(dir, state, t.id, s.tests[t.id]) || dirty; compare(s.tests[t.id]); } else add('seal record for the tests of ' + t.id, 'missing'); }
   if (planApproved(state)) {
     if (!s.plan) add('seal record for the plan', 'missing');
     else if (L.planHash(dir) !== state.approvedPlan) add('.flow/plan.json or tasks.json', 'changed');
@@ -153,6 +154,15 @@ function check(dir, state) {
   if (scopePhase(dir, state)) { const o = outside(dir, state, s); for (const f of o.list) add(f, 'outside'); dirty = dirty || o.dirty; }
   if (dirty) { try { write(dir, s); } catch (e) { /* the cache only saves time */ } }
   return bad;
+}
+/** A signed unlock (flow-unlock.js) whose test now holds exactly the signed text: from now on that text is the test's seal, so the
+ *  fix needs no "seal ok". Only the signed sha256 is taken; any other text stays a broken seal. */
+function fixed(dir, state, id, sealed) {
+  let dirty = false;
+  for (const u of (state.unlocks || []).filter((x) => x.task === id && sealed[x.test] && sealed[x.test].h !== x.sha)) {
+    const now = look(dir + '/' + u.test, null); if (now && now.h === u.sha) { sealed[u.test] = now; dirty = true; }
+  }
+  return dirty;
 }
 /** Files the tree seal reports as new (not there when it was taken). Only these may be deleted in a tree-sealed phase. */
 function newFiles(dir, state) {

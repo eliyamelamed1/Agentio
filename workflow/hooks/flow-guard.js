@@ -12,7 +12,7 @@ const L = require('./flow-lib');
 const H = require('./flow-home');
 const W = require('./flow-walk');
 const M = require('./flow-match');
-const S = require('./flow-seal');
+const S = require('./flow-seal'); const U = require('./flow-unlock'); // a locked test opens for one signed fix (STATE unlock)
 const PK = require('./agentio-packs-lib'); // a home's project packs: their manifest, copies, hooks and hook scripts are locked like the kit
 class Blocked { constructor(text) { this.text = text; } }
 const block = (why) => { throw new Blocked('[flow-guard] Blocked: ' + why + '\nWay on: the Edit or Write tool on a file of the current task, or a STATE command. If this block looks wrong, note it in .flow/LATER.md and go on; the final approval shows it.\n'); };
@@ -173,7 +173,8 @@ function guardProject(f) {
   function taskRules(r, it) {
     const owners = (state.tasks || []).filter((t) => L.matchAny(t.tests, r)); const owner = owners.find((t) => t.locked) || owners[0]; // any lock holds
     if (owner || L.isTestFile(r)) {
-      if (owner && owner.locked) block(r + ' is locked: it already ran red for ' + owner.id + '. A test is not changed to make it pass. New tests go in a new test file. The test is locked since its red run: fix the code, not the test; if the test itself is wrong, note it in .flow/LATER.md.');
+      const open = owner && owner.locked && U.allows(dir, state, r, tool, ti, it.abs);
+      if (owner && owner.locked && open !== true) block(open || r + ' is locked: it already ran red for ' + owner.id + '. A test is not changed to make it pass. New tests go in a new test file. The test is locked since its red run: fix the code, not the test; if the test itself is wrong, note it in .flow/LATER.md, or let a fresh agent that wrote none of the code sign the fix in ' + U.recordOf(owner.id) + ' (review.md "Unlock a test"), then run: ' + STATE_CLI + ' unlock ' + r);
       return;
     }
     if (state.phase === 'tests') block('tests first. In the tests phase only test files may change. ' + r + ' is not a test file: write the test now; the code follows in build (' + STATE_CLI + ' next).');
@@ -229,7 +230,7 @@ function guardProject(f) {
     // content to read beforehand, and a notebook edit is no way to write a markdown record.
     if (!f.corrupt && !it.rm && (shell || tool === 'NotebookEdit')) {
       const IND = L.guard('independence');
-      const rec = IND.RECORDS[IND.classify(r)] ? r : null;
+      const rec = IND.RECORDS[IND.classify(r)] || IND.classify(r) === 'unlock' ? r : null;
       const folderHit = !rec && it.folder && Object.values(IND.RECORDS).map((x) => '.flow/' + x).find((x) => W.reaches(it, rdir + '/' + x));
       if (rec || folderHit) block((tool === 'NotebookEdit' ? 'a review record is not a notebook: ' : '') + 'write the review record with the Write tool, so the hooks can record exactly what the reviewer wrote (' + (rec || folderHit) + '; ' + IND.RULE + ').');
     }
