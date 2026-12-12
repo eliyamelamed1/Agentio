@@ -57,7 +57,7 @@ function turn(input) {
       // In a home a yes may name its project: "ok a", "OK A", "ok, a", "ok a.", "lgtm a", "approve a", "/flow ok a". Case and punctuation do not count.
       named: homeRepo && !plainOk ? new RegExp('^\\/?(?:flow\\s+)?(?:' + L.wordsRe(L.APPROVAL_NAMED) + ')[\\s,:;-]+([^\\s,.!?]+)[\\s.!]*$', 'i').exec(t) : null,
       // A command is the whole message: "/flow ok", "flow off", "/flow type bug", "/flow add src/x.ts". "/flow ok?" or "flow off the rails" is not one.
-      cmd: /^\/?flow\s+(ok|off|on|unlock|stop)[\s.!]*$/i.exec(t) || /^\/?flow\s+(type|add)\s+(\S+)\s*$/i.exec(t),
+      cmd: /^\/?flow\s+(ok|off|on|unlock|stop|strict|trust)[\s.!]*$/i.exec(t) || /^\/?flow\s+(type|add)\s+(\S+)\s*$/i.exec(t),
       reset: /^\/?flow\s+reset(?:\s+([^\s.!]+))?[\s.!]*$/i.exec(t),
       kitOk: /^\/?(?:flow\s+)?kit\s+ok[\s.!]*$/i.test(t),
       sealOk: /^\/?(?:flow\s+)?seal\s+ok(?:\s+([^\s.!]+))?[\s.!]*$/i.exec(t),
@@ -87,6 +87,7 @@ function turn(input) {
   // where it came from (the docs give no field for that); every accepted action leaves a receipt instead.
   const prompt = typed;
   const { plainOk, okWords, named, cmd, reset, kitOk, sealOk, scopeOk, depthOk } = words(typed);
+  { const w = require('./flow-loose').typed(input, typed, (what) => got.push(R.record(root, input, what))); if (w) got.push(w); } // "flow trust" / "flow strict": the way (flow-loose.js)
   // ---- depth ok: the user accepts a lower review depth for the open flows that dropped checklist items (flow-pace.js) ----
   if (depthOk) { const hit = openDirs.filter((d) => { const s = L.readState(d); return !s.depthOk && P.dropped(root, s.depth).length; }); for (const d of hit) { const s = L.readState(d); s.depthOk = true; L.writeState(d, s); receipt(d, 'a lower review depth'); } got.push(hit.length ? '[flow] The user accepted the lower review depth (depth ok: ' + hit.map(nameOf).join(', ') + '). It counts for this flow only.' : '[flow] depth ok: no checklist item was removed. Nothing changed.'); }
   const describe = (list) => list.map((x) => nameOf(x.dir) + ' waits for ' + (x.w.kind === 'approval' ? x.w.text : 'an answer to "' + x.w.text + '"')).join('; ');
@@ -213,6 +214,7 @@ function turn(input) {
     if (verb === 'off') { state.paused = true; receipt(dir, 'pausing the flow'); out.push('Flow paused by the user. Hooks are quiet until /flow on. Answer normally.'); }
     else if (verb === 'on') { state.paused = false; receipt(dir, 'resuming the flow'); out.push('Flow resumed.'); }
     else if (verb === 'stop') { state.active = false; state.stopped = new Date().toISOString(); T.add(dir, { k: 'end', how: 'stopped' }); receipt(dir, 'stopping the flow'); const back = state.card && L.factory() ? L.factory().onStopped(dir, state) : null; out.push('The user stopped the flow. It is closed; hooks are quiet. Say so in one line.' + (back ? '\n' + back : '')); }
+    else if (verb === 'strict' || verb === 'trust') { /* the way, taken above for every flow (flow-loose.js): never an answer */ }
     else if (state.paused) { /* paused: no other command applies */ }
     else if (verb === 'ok') approve();
     else if (verb === 'type') {

@@ -452,7 +452,11 @@ function render(kind, d, opts) {
     const SVK = { replan: 'Plan change, your words: ', decision: 'Decision: ', unlock: 'Locked test: ', run: '' };
     const sup = sv ? { id: 'sup', map: 'Supervisor', tag: 'SUPERVISOR', special: 'sup', title: SUPERVISOR_HEADING, files: sv.map((x) => [(SVK[(((opts && opts.supervisor) || []).find((p) => p.what === x.what && p.verdict === x.verdict) || {}).kind] || '') + x.what, x.verdict + ': ' + x.why, svExtra(x), svLines(x)]) } : null;
     if (sup) v.NOTE = sup.files.length + ' thing' + (sup.files.length > 1 ? 's' : '') + ' the supervisor settled or refused in your place: shown first.' + (v.NOTE ? ' ' + v.NOTE : '');
-    v.X = (sup ? [sup] : []).concat(park ? [park] : []).concat(ext ? [ext] : []).concat(unl ? [unl] : []).concat(open ? [rev] : []).concat([pageItem(Object.assign({}, d.summary, { id: 'sum', map: 'Summary' }), { tag: 'START', kind: 'Summary', meta: d.summary.meta || '' })])
+    // What was done past a rule (flow-loose.js), straight from the system's record, grouped, riskiest first: the very first item.
+    const pg = opts && Array.isArray(opts.past) && opts.past.length ? opts.past : null; const pn = pg ? pg.reduce((n, g) => n + g.count, 0) : 0;
+    const past = pg ? { id: 'past', map: 'Past a rule', tag: 'PAST A RULE', special: 'past', title: opts.pastHeading || 'What I did past a rule', meta: pn + ' in all, riskiest first', groups: pg.map((g) => [g.label, g.count, g.items]) } : null;
+    if (past) v.NOTE = (pg[0].kind === 'no-tests' ? pg[0].label + '. ' : '') + pn + ' thing' + (pn > 1 ? 's' : '') + ' I did past a rule, written by the system: shown first.' + (v.NOTE ? ' ' + v.NOTE : '');
+    v.X = (past ? [past] : []).concat(sup ? [sup] : []).concat(park ? [park] : []).concat(ext ? [ext] : []).concat(unl ? [unl] : []).concat(open ? [rev] : []).concat([pageItem(Object.assign({}, d.summary, { id: 'sum', map: 'Summary' }), { tag: 'START', kind: 'Summary', meta: d.summary.meta || '' })])
       .concat(d.changes.map((c, i) => pageItem(c, { tag: c.id, kind: 'Change ' + (i + 1) + ' of ' + n + (c.from ? ' · ' + c.from : ''), meta: c.where || '' })))
       .concat((open ? [] : [rev]).concat([
         recordItem(d, (opts && opts.flow) || {}),
@@ -599,7 +603,10 @@ if (require.main === module) {
   // The unlocks' changed lines, read by the hooks' own code (the locked text kept at STATE unlock, else git), never the agent's words.
   const UN = kind === 'explain' && unlocks && unlocks.length ? hooksModule('flow-unlock.js') : null;
   const unlockChanges = UN ? Object.fromEntries(unlocks.map((u) => { try { return [u.test, UN.change(dir, u)]; } catch (e) { return [u.test, { note: 'the changed lines could not be read' }]; } })) : null;
-  let html = render(kind, data, { reply, flow, type, modules: mods.modules, missed, unlockChanges, supervisor });
+  // What was done past a rule (flow-loose.js): rendered from the system's record, never from explain.json; a page that leaves one out is refused.
+  const LO = kind === 'explain' && flow.state ? hooksModule('flow-loose.js') : null; const loosened = LO && Array.isArray(flow.state.loosened) ? flow.state.loosened : [];
+  let html = render(kind, data, { reply, flow, type, modules: mods.modules, missed, unlockChanges, supervisor, past: LO ? LO.groups(loosened) : null, pastHeading: LO ? LO.HEADING : null });
+  const pastP = LO ? LO.pageProblems(html, loosened) : []; if (pastP.length) { process.stderr.write('[build-page] ' + kind + ' page NOT built. Fix these, then run again:\n- ' + pastP.join('\n- ') + '\n'); process.exit(1); }
   if (kind === 'plan') html = html.replace('<head>', () => '<head>\n<meta name="flow-plan" content="' + planHash(dir + '/.flow') + '">');
   // The result page's stamp (flow-stamp.js): what the flow recorded when it was built; the approval refuses a page whose stamp is old.
   const STAMP = kind === 'explain' && flow.state ? hooksModule('flow-stamp.js') : null;

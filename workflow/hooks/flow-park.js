@@ -48,9 +48,24 @@ function park(dir, state, argv) {
   T.add(dir, { k: 'park', task: task.id });
   return { text: 'Parked for the final approval: ' + what + ' (task ' + task.id + ', not finished: waits for the user). Go on with every task that does not depend on it; the result page lists it first (explain.json "parked"). A product choice within the plan: the supervisor may settle it (.flow/SETTLE.md, then STATE settle).' };
 }
+/** STATE need in the loose way (flow-loose.js), between the plan approval and the result page: never a wait mid-way. The point is parked
+ *  for the end like STATE park, past park's limits where it must be (the phases, 3 points, the length, what the flow owns), and the system
+ *  records that. A secret, an access, a push, spending or deleting data (flow-supervisor.js USER_ONLY) is parked too: it waits for the
+ *  user at the end. null in the strict way, before the plan approval and at the result page: the need waits for the user as before. */
+const BEFORE = ['questions', 'plan', 'reproduce', 'explain'];
+function need(dir, state, text) {
+  const LO = require('./flow-loose'); const what = clean(text).slice(0, MAX_LEN);
+  if (!what || !LO.loose() || !(state.approvals && state.approvals.plan) || BEFORE.includes(state.phase)) return null;
+  const only = require('./flow-supervisor').userOnly(what); const why = only ? 'only you can give it (' + only + ')' : 'I asked for it mid-way; it waits for you at the end';
+  const lifted = [!PHASES.includes(state.phase) && 'the ' + state.phase + ' phase', (state.parked || []).length >= MAX && 'more than ' + MAX + ' points', what.length < MIN && 'under ' + MIN + ' characters', OWNED.some(([re]) => re.test(what)) && 'a point the flow owns', RP.waiting(state) && 'a replan open'].filter(Boolean);
+  const task = L.currentTask(state);
+  if (!(state.parked || []).some((p) => p.what === what)) { if (task) task.parked = true; state.parked = (state.parked || []).concat({ what, why, task: task ? task.id : null, at: new Date().toISOString(), from: 'need' }); T.add(dir, { k: 'park', task: task ? task.id : null }); }
+  LO.loosened(dir, state, { kind: 'need', what, detail: 'kept for the end instead of waiting for you' + (lifted.length ? '; past the limits of a parked point: ' + lifted.join(', ') : '') });
+  return 'Kept for the end (the loose way): ' + what + '. Nothing waits for the user now: go on with every task; the result page lists it under "Needs you" (explain.json "parked": STATE status prints it with its why).';
+}
 /** The parked points for STATE status: one line each. */
 function lines(state) {
   const p = state.parked || [];
   return 'Parked for the final approval (needs the user):\n' + (p.length ? p.map((x) => '- ' + x.what + ' (' + x.task + '): ' + x.why).join('\n') : '- none');
 }
-module.exports = { park, lines, OWNED, MAX, MIN, PHASES };
+module.exports = { park, need, lines, OWNED, MAX, MIN, PHASES };

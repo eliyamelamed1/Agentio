@@ -223,7 +223,7 @@ if (verb === 'extra') { const r = require('./flow-extra').record(dir, state, res
 // A locked test that is itself wrong: opened for one fix whose exact text the supervisor signed in .flow/UNLOCK-<task>.md (flow-unlock.js).
 if (verb === 'unlock') { const r = require('./flow-unlock').unlock(dir, state, rest, projName); if (r.error) fail(r.error); done(r.text); }
 if (verb === 'park' || verb === 'settle') { const r = require(verb === 'park' ? './flow-park' : './flow-supervisor')[verb](dir, state, rest); if (r.error) fail(r.error); done(r.text); }
-if (verb === 'need') { state.needYou = rest.join(' ').trim() || null; state.needBy = 'agent'; state.redNoted = false; done(); }
+if (verb === 'need') { const kept = require('./flow-park').need(dir, state, rest.join(' ')); if (kept) done(kept); /* the loose way: kept for the end */ state.needYou = rest.join(' ').trim() || null; state.needBy = 'agent'; state.redNoted = false; done(); }
 // The user asked for a change mid-flow: the plan changes in place and waits for their ok (flow-replan.js); nothing moves on meanwhile.
 if (verb === 'replan') { const r = RP.open(dir, state, projName, rest[0]); if (r.error) fail(r.error); done(r.text); }
 if (RP.waiting(state) && ['next', 'red', 'task'].includes(verb)) fail('a replan is open: ' + (RP.ready(state) ? 'the changed plan waits for the user\'s ok (.flow/plan.html).' : 'finish it (STATE replan) or cancel it (STATE replan --cancel).') + ' Nothing moves on until then.');

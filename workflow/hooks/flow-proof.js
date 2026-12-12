@@ -78,6 +78,7 @@ function proof(root, dir, name, pause) {
     return stop('[flow-proof] Checks are red. Your reply to the user must also say so in one line: tests red, see .flow/VERIFY.md\n');
   }
   if (checks.results.length === 0) {
+    if (require('./flow-loose').pass(dir, state, { kind: 'no-tests', what: 'no test command was found in this repo', detail: 'the checks at each stop ran nothing; set "test" in agentio.config.json (commands.test)' })) { L.writeState(dir, state); return ok; } // the loose way: the result page leads with it
     state.needBy = 'hook'; state.needYou = 'no test command was found in this repo. Set "test" (and typecheck, lint) in .flow/config.json.';
     L.writeState(dir, state);
     return stop('[flow-proof] No test command found. End your reply with: 🔴 Need you: set the test command in .flow/config.json\n');
