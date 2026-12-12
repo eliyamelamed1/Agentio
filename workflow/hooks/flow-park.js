@@ -58,14 +58,21 @@ function need(dir, state, text) {
   if (!what || !LO.loose() || !(state.approvals && state.approvals.plan) || BEFORE.includes(state.phase)) return null;
   const only = require('./flow-supervisor').userOnly(what); const why = only ? 'only you can give it (' + only + ')' : 'I asked for it mid-way; it waits for you at the end';
   const lifted = [!PHASES.includes(state.phase) && 'the ' + state.phase + ' phase', (state.parked || []).length >= MAX && 'more than ' + MAX + ' points', what.length < MIN && 'under ' + MIN + ' characters', OWNED.some(([re]) => re.test(what)) && 'a point the flow owns', RP.waiting(state) && 'a replan open'].filter(Boolean);
-  const task = L.currentTask(state);
-  if (!(state.parked || []).some((p) => p.what === what)) { if (task) task.parked = true; state.parked = (state.parked || []).concat({ what, why, task: task ? task.id : null, at: new Date().toISOString(), from: 'need' }); T.add(dir, { k: 'park', task: task ? task.id : null }); }
+  keep(dir, state, what, why, null, 'need');
   LO.loosened(dir, state, { kind: 'need', what, detail: 'kept for the end instead of waiting for you' + (lifted.length ? '; past the limits of a parked point: ' + lifted.join(', ') : '') });
   return 'Kept for the end (the loose way): ' + what + '. Nothing waits for the user now: go on with every task; the result page lists it under "Needs you" (explain.json "parked": STATE status prints it with its why).';
+}
+/** A point the loose way keeps for the user at the end, past park's limits, once per `what` (STATE need above; a fix of a locked test
+ *  with fewer tests or checks, flow-loose-guard.js). Its task (default: the current one) is marked parked. True when it is new. */
+function keep(dir, state, what, why, taskId, from) {
+  if ((state.parked || []).some((p) => p.what === what)) return false;
+  const task = taskId ? (state.tasks || []).find((t) => t.id === taskId) : L.currentTask(state); if (task) task.parked = true;
+  state.parked = (state.parked || []).concat({ what, why, task: task ? task.id : null, at: new Date().toISOString(), from: from || 'loose' });
+  T.add(dir, { k: 'park', task: task ? task.id : null }); return true;
 }
 /** The parked points for STATE status: one line each. */
 function lines(state) {
   const p = state.parked || [];
   return 'Parked for the final approval (needs the user):\n' + (p.length ? p.map((x) => '- ' + x.what + ' (' + x.task + '): ' + x.why).join('\n') : '- none');
 }
-module.exports = { park, need, lines, OWNED, MAX, MIN, PHASES };
+module.exports = { park, need, keep, lines, OWNED, MAX, MIN, PHASES };

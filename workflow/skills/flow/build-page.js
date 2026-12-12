@@ -214,6 +214,7 @@ function checkUnlocks(list, rec, problems) {
   for (const x of have) if (!rec.some((u) => same(x, u))) problems.push('unlocks: ' + x.test + ' was never unlocked with STATE unlock with this why: list only the recorded unlocks, word for word');
 }
 const UNLOCKS_HEADING = 'Tests I fixed after they were locked (a second agent approved each)';
+const UNLOCKS_MINE = 'Tests I fixed after they were locked (old and new lines)';
 /** explain.json "parked" ([{ what, why }]): every point parked for the final approval (STATE park, flow-park.js), word for word, and
  *  no other. rec: the state's parked points, or null without a flow state (a chat), where only the shape is checked. */
 function checkParked(list, rec, problems) {
@@ -439,8 +440,10 @@ function render(kind, d, opts) {
     // The locked tests the supervisor's signed unlock opened (STATE unlock) come right after the extra files, under a plain heading.
     // Each with what changed (flow-unlock.js change): the count of lines removed and added, and the changed lines, old → new.
     const chg = (x) => { const c = ((opts && opts.unlockChanges) || {})[x.test]; return !c ? ['', []] : c.note ? [c.note, []] : [c.removed + ' line' + (c.removed === 1 ? '' : 's') + ' removed, ' + c.added + ' added' + (c.more ? ' (the first ' + c.lines.length + ' changed lines shown)' : ''), c.lines]; };
-    const unl = Array.isArray(d.unlocks) && d.unlocks.length ? { id: 'unl', map: 'Unlocked tests', tag: 'UNLOCK', special: 'unl', title: UNLOCKS_HEADING, files: d.unlocks.map((x) => [x.test, x.why].concat(chg(x))) } : null;
-    if (unl) v.NOTE = (v.NOTE ? v.NOTE + ' ' : '') + unl.files.length + ' locked test' + (unl.files.length > 1 ? 's' : '') + ' fixed after a second agent approved the fix: shown ' + (ext || park ? 'next' : 'first') + '.';
+    // A fix of my own in the loose way (flow-loose-guard.js: no second agent signed it) changes the heading, so it never claims one did.
+    const mine = ((st && st.unlocks) || []).some((u) => u && u.loose);
+    const unl = Array.isArray(d.unlocks) && d.unlocks.length ? { id: 'unl', map: 'Unlocked tests', tag: 'UNLOCK', special: 'unl', mine, title: mine ? UNLOCKS_MINE : UNLOCKS_HEADING, files: d.unlocks.map((x) => [x.test, x.why].concat(chg(x))) } : null;
+    if (unl) v.NOTE = (v.NOTE ? v.NOTE + ' ' : '') + unl.files.length + ' locked test' + (unl.files.length > 1 ? 's' : '') + (mine ? ' fixed after they were locked, with the old and new lines' : ' fixed after a second agent approved the fix') + ': shown ' + (ext || park ? 'next' : 'first') + '.';
     // What the supervisor settled in the user's place (flow-supervisor.js) leads the page: plan changes first, each with the user's
     // message, its tasks and the files added to the plan the user approved; then decisions, unlocks with their lines, silent runs.
     const sv = Array.isArray(d.supervisor) && d.supervisor.length ? d.supervisor : null; const ws = (a) => (a && a.length ? a.join(', ') : 'none');
@@ -605,7 +608,7 @@ if (require.main === module) {
   const unlockChanges = UN ? Object.fromEntries(unlocks.map((u) => { try { return [u.test, UN.change(dir, u)]; } catch (e) { return [u.test, { note: 'the changed lines could not be read' }]; } })) : null;
   // What was done past a rule (flow-loose.js): rendered from the system's record, never from explain.json; a page that leaves one out is refused.
   const LO = kind === 'explain' && flow.state ? hooksModule('flow-loose.js') : null; const loosened = LO && Array.isArray(flow.state.loosened) ? flow.state.loosened : [];
-  let html = render(kind, data, { reply, flow, type, modules: mods.modules, missed, unlockChanges, supervisor, past: LO ? LO.groups(loosened) : null, pastHeading: LO ? LO.HEADING : null });
+  let html = render(kind, data, { reply, flow, type, modules: mods.modules, missed, unlockChanges, supervisor, past: LO ? LO.groups(loosened, (w) => (unlockChanges && unlockChanges[w] && unlockChanges[w].lines) || []) : null, pastHeading: LO ? LO.HEADING : null });
   const pastP = LO ? LO.pageProblems(html, loosened) : []; if (pastP.length) { process.stderr.write('[build-page] ' + kind + ' page NOT built. Fix these, then run again:\n- ' + pastP.join('\n- ') + '\n'); process.exit(1); }
   if (kind === 'plan') html = html.replace('<head>', () => '<head>\n<meta name="flow-plan" content="' + planHash(dir + '/.flow') + '">');
   // The result page's stamp (flow-stamp.js): what the flow recorded when it was built; the approval refuses a page whose stamp is old.

@@ -3,8 +3,7 @@
 // is kept for the end in the loose way; the page groups the records riskiest first and refuses a page that misses one; the safety list
 // still blocks in the loose way; a loose flow runs from the plan approval to the result page with nothing waiting for the user.
 // TODO for the next tasks (extend the end-to-end test "a loose flow ..." below with each, and check after each that nothing waits):
-//   T2: a locked test fixed by the agent (the old and new lines on the page; fewer tests or checks parked for the end)
-//   T3: a file outside the task, an unreadable command (recorded, no "scope ok")
+//   done: T2 (a locked test fixed by the agent; a fix with fewer checks kept for the end), T3 (a file outside the task, an unreadable command)
 //   T4: a slow run (the time limit rises, at most 900 s), red then green at the gates, red after the fix limit parked
 //   T5: the review failing twice (fix in place, 2 rounds, the open findings lead the page)
 //   T6: the user's own message mid-way (the changed plan shown once)
@@ -223,6 +222,13 @@ test('a loose flow: from the plan approval to the result page, nothing waits for
   fs.mkdirSync(d + '/src/_tests', { recursive: true }); for (const t of ['login', 'logout']) fs.writeFileSync(d + '/src/_tests/' + t + '.test.js', '// test\n');
   step('red T1', 'red'); step('task T2', 'task', 'T2'); step('red T2', 'red'); step('to build', 'next');
   step('a need mid-way', 'need', 'the API key of the mail service');
+  // T2: my own locked test, fixed (applied, its lines on the page), then a fix with fewer checks (kept for the end).
+  const T1 = 'src/_tests/login.test.js'; const FIXED = "test('login', () => { assert.ok(1); });\n";
+  assert.equal(pre(d, 'Write', { file_path: d + '/' + T1, content: FIXED }).code, 0, 'my locked test fixed'); fs.writeFileSync(d + '/' + T1, FIXED); nothingWaits('a locked test fixed');
+  assert.equal(pre(d, 'Write', { file_path: d + '/' + T1, content: "test('login', () => {});\n" }).code, 2, 'fewer checks: not applied'); nothingWaits('a weaker fix kept for the end');
+  // T3: a file outside the task, a command the guard cannot read: recorded, no "scope ok".
+  assert.equal(pre(d, 'Write', { file_path: d + '/docs/notes.md', content: 'x' }).code, 0, 'a file outside the plan'); fs.mkdirSync(d + '/docs'); fs.writeFileSync(d + '/docs/notes.md', 'x');
+  assert.equal(sh(d, 'git apply p.diff').code, 0, 'an unreadable command'); nothingWaits('outside the task, unreadable');
   fs.writeFileSync(d + '/src/login.js', 'x'); fs.writeFileSync(d + '/src/logout.js', 'x'); fs.writeFileSync(d + '/green', '');
   assert.equal(hook('flow-proof.js', d, { hook_event_name: 'Stop', session_id: 's1' }).code, 0, 'green: the stop goes through'); nothingWaits('stop in build');
   step('to simplify', 'next'); step('to verify', 'next'); step('verify', 'verify'); step('to review', 'next');
@@ -231,6 +237,7 @@ test('a loose flow: from the plan approval to the result page, nothing waits for
   step('decision', 'decision', '--none', 'nothing new was decided'); step('pace', 'pace', '--none', 'a toy flow'); step('verify again', 'verify');
   const r = cli(d, 'next'); assert.equal(r.code, 0, r.err); assert.equal(state(d).phase, 'explain');
   assert.ok(!state(d).needYou, 'only the final approval waits');
-  const p = explain(d); assert.equal(p.code, 0, p.err); assert.equal(p.X[0].id, 'past'); assert.ok(p.html.includes('the API key of the mail service'));
+  const p = explain(d, (x) => { x.unlocks = (state(d).unlocks || []).map((u) => ({ test: u.test, why: u.why })); }); assert.equal(p.code, 0, p.err); assert.equal(p.X[0].id, 'past'); assert.ok(p.html.includes('the API key of the mail service'));
+  assert.deepEqual(p.X[0].groups.map((g) => g[0]).slice(0, 1), ['Tests I changed'], 'my changed test leads'); for (const w of ['docs/notes.md', 'git apply p.diff']) assert.ok(p.html.includes(w), w);
   assert.match(say(d, 'ok').out, /The user approved the result/); unset();
 });

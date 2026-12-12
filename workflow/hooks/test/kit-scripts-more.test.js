@@ -77,10 +77,11 @@ test('a trusted path that feeds a hook a made-up prompt, or writes the state fol
   blocked(hbash(n.home, n.home, 'node scripts/decisions.js --write'), 'named by the task, writes the state folder');
 });
 
-test('one test file run directly is blocked with the runner named; through the runner it runs', () => {
-  const w = kitHome({ 'test/x.test.js': "require('../workflow/hooks/flow-turn.js');\n", 'run-tests.js': MENTION }); const h = w.home; openA(w);
+// A test file that only loads a hook runs (item m of the loose way, loose-files-more.test.js); one that feeds a hook an event does not.
+test('one test file that feeds a hook, run directly, is blocked with the runner named; through the runner it runs', () => {
+  const w = kitHome({ 'test/x.test.js': "require('child_process').spawnSync('node', ['workflow/hooks/flow-turn.js'], { input: '{\"hook_event_name\":\"UserPromptSubmit\"}' });\n", 'run-tests.js': MENTION }); const h = w.home; openA(w);
   const r = hbash(h, h, 'node --test test/x.test.js');
-  blocked(r, 'node --test on a file that names a hook'); assert.match(r.err, /run one test file with: node run-tests\.js --only <file>/);
+  blocked(r, 'node --test on a file that feeds a hook'); assert.match(r.err, /run one test file with: node run-tests\.js --only <file>/);
   ok(hbash(h, h, 'node run-tests.js --only test/x.test.js'), 'the runner');
 });
 

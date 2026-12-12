@@ -18,7 +18,7 @@ const RECORDS_PATH = 'guards[\\\\/]+(independence|receipts)\\b|guard\\(\\s*[\'"`
 const RECORDS_BARE = '\\.{1,2}[\\\\/](independence|receipts)(\\.[cm]?js)?[\'"`]|\\b(independence|receipts)\\.[cm]?js\\b|[\'"`]independence[\'"`]';
 const RECORDS_TEXT = RECORDS_PATH + '|' + RECORDS_BARE; // FEEDS: the kit's own scripts
 const MOD_PATH = 'hooks[\\\\/]+flow-' + MOD + '\\b|hooks[\\\\/]*[\'"`]\\s*,\\s*[\'"`]flow-' + MOD + '\\b';
-const HOOK_TEXT = new RegExp('flow-(turn|proof|guard|lib|kit|seal|home|helpers)\\b|agentio-(user-hooks|packs(-run|-lib)?)|\\.claude[\\\\/]+(hooks|guards)|flow[\\\\/]+hooks|guards[\\\\/]+launch\\b|'
+const HOOK_TEXT = new RegExp('(?<![\\w-])flow-(turn|proof|guard|lib|kit|seal|home|helpers)\\b|agentio-(user-hooks|packs(-run|-lib)?)|\\.claude[\\\\/]+(hooks|guards)|flow[\\\\/]+hooks|guards[\\\\/]+launch\\b|'
   + RECORDS_PATH + '|' + MOD_PATH, 'i');
 const IN_KIT = new RegExp(RECORDS_BARE + '|(?<![\\w-])flow-' + MOD + '\\b', 'i'); // read only in a script that sits in a kit folder
 /** A kit folder: .claude/hooks or .claude/guards, or workflow/hooks or guards/ of a kit repo (it holds workflow/hooks/flow-lib.js). */
@@ -68,8 +68,9 @@ function scriptFile(word, here, R, args) {
 /** Why running this file reaches the kit ("evil.sh mentions the launcher"), or null. */
 function scriptReach(word, here, R, args) {
   const p = scriptFile(word, here, R, args); if (!p) return null;
-  const text = fs.readFileSync(p, 'utf8'); const what = reachOf(text) || (kitDir(require('path').dirname(p)) && IN_KIT.test(text) ? 'a kit hook' : null);
-  return what ? base(word) + ' mentions ' + what + (CHANGED.has(p) ? '; ' + ONCE_COMMITTED : '') : null;
+  const text = fs.readFileSync(p, 'utf8'); let what = reachOf(text) || (kitDir(require('path').dirname(p)) && IN_KIT.test(text) ? 'a kit hook' : null);
+  if ((what === 'a kit hook' || what === 'the launcher') && L.isTestFile(L.norm(p)) && !testFeeds(text)) what = null; // a test that only loads a hook runs
+  return what ?base(word) + ' mentions ' + what + (CHANGED.has(p) ? '; ' + ONCE_COMMITTED : '') : null;
 }
 // The kit's own read-and-generate scripts. Their text names the hooks (they read the kit), so the rule above would block them. Trusted
 // here by exact path in the kit's root (it holds workflow/hooks/flow-lib.js), separate from KIT_SOURCE (which also locks what it names),
@@ -85,7 +86,11 @@ const KIT_SCRIPTS = {
 };
 // Read on the text without its comments: a hook fed a prompt, the state folder, the settings, the records' guards (independence,
 // receipts) or Claude Code itself. Any of them, committed or not: never trusted.
-const FEEDS = (raw) => { const t = codeOnly(raw, true); return (/flow-(turn|proof|guard|state)\b|agentio-user-hooks|\blaunch(\.[cm]?js)?\b/i.test(t) && /prompt|hook_event_name/i.test(t)) || /flow-state[\\/]|\.claude[\\/]+(settings|hooks|guards)|authors\.jsonl/i.test(t) || new RegExp(RECORDS_TEXT, 'i').test(t) || CLAUDE_TEXT.test(t); };
+const FEEDS = (raw) => { const t = codeOnly(raw, true); return (/(?<![\w-])flow-(turn|proof|guard|state)\b|agentio-user-hooks|\blaunch(\.[cm]?js)?\b/i.test(t) && /prompt|hook_event_name/i.test(t)) || /(?<![\w-])flow-state[\\/]|\.claude[\\/]+(settings|hooks|guards)|authors\.jsonl/i.test(t) || new RegExp(RECORDS_TEXT, 'i').test(t) || CLAUDE_TEXT.test(t); };
+// A test file (L.isTestFile) that names a kit hook runs, both ways, unless it feeds one: a prompt or an event name, stdin, a pipe into a
+// runtime (feeding through a file), or what FEEDS reads (the live kit, the state folder, the records, Claude Code). Any other script that
+// names a hook stays blocked as before.
+const testFeeds = (raw) => FEEDS(raw) || /prompt|hook_event_name|\bstdin\b|\binput\s*:|\|\s*(node|nodejs|bun|deno)\b|(?<![\w-])(flow-[\w-]+|launch)(\.[cm]?js)?['"`]?\s*<(?!<)/i.test(codeOnly(raw, true));
 // A script trusted only because the current task names it (changed since HEAD) loads nothing of the kit: no hook module, no guard.
 const LOADS_KIT = /workflow[\\/'"`, ]+hooks|['"`]hooks['"`]|guards|(?<![\w-])flow-[a-z]|independence|receipts/i;
 // Such a script, refused for that alone, runs as committed (committed() below): the block names the way on.

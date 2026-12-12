@@ -140,8 +140,8 @@ const GATES = {
     if (!exists('plan.html')) return '.flow/plan.html is missing. Build it with build-page.js plan.';
     return null;
   },
-  tests: () => (L.currentTask(state) && L.currentTask(state).redSeen ? null : 'the test of ' + state.current + ' has not run red. Write it, then run: flow-state.js red'),
-  build: () => { const t = state.tasks.find((x) => !x.redSeen); return t ? 'task ' + t.id + ' never went red, so it was not built test-first. Run: flow-state.js task ' + t.id : null; },
+  tests: () => (L.currentTask(state) && L.currentTask(state).redSeen ? null : require('./flow-loose').pass(dir, state, { kind: 'tests-first', what: 'task ' + state.current, detail: 'the tests phase was left before its test ran red' }) ? null : 'the test of ' + state.current + ' has not run red. Write it, then run: flow-state.js red'),
+  build: () => { const t = state.tasks.find((x) => !x.redSeen && !require('./flow-loose').pass(dir, state, { kind: 'tests-first', what: 'task ' + x.id, detail: 'built without its test running red first' })); return t ? 'task ' + t.id + ' never went red, so it was not built test-first. Run: flow-state.js task ' + t.id : null; },
   work: () => null,
   verify: () => (isVerified() ? SCR.why(L, dir, state) : 'not verified. Run: flow-state.js verify (tests, typecheck and lint must be green on the current files).'),
   simplify: () => (L.quick(state) ? require('./flow-proof').quickGate(dir, state) : !isVerified() ? 'the simplify pass changed files. Run: flow-state.js verify' : null) || SCR.why(L, dir, state), // before verify: changed-files checks (L.quick)

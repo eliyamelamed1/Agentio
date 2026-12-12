@@ -73,10 +73,12 @@ function loosened(dir, state, rec) {
 function pass(dir, state, rec) { if (!loose()) return false; loosened(dir, state, rec); return true; }
 
 const HEADING = 'What I did past a rule (written by the system)';
-/** The records as the result page shows them: [{ kind, label, count, items: [[what, detail, where, when]] }], riskiest group first. */
-function groups(list) {
+/** The records as the result page shows them: [{ kind, label, count, items: [[what, detail, where, when, lines]] }], riskiest group
+ *  first. linesOf(test): a changed test's old and new lines ('- old', '+ new'), shown once, on its latest "test-changed" record. */
+function groups(list, linesOf) {
   const recs = Array.isArray(list) ? list.filter((x) => x && LABEL[x.kind]) : [];
-  return KINDS.map(([kind, label]) => { const items = recs.filter((x) => x.kind === kind); return { kind, label, count: items.length, items: items.map((x) => [x.what, x.detail, [x.task ? 'Task ' + x.task : '', x.phase ? 'phase ' + x.phase : ''].filter(Boolean).join(' · '), String(x.at || '').replace('T', ' ').slice(0, 16)]) }; }).filter((g) => g.count);
+  const last = (x, items) => x.kind === 'test-changed' && linesOf && items.filter((y) => y.what === x.what).pop() === x;
+  return KINDS.map(([kind, label]) => { const items = recs.filter((x) => x.kind === kind); return { kind, label, count: items.length, items: items.map((x) => [x.what, x.detail, [x.task ? 'Task ' + x.task : '', x.phase ? 'phase ' + x.phase : ''].filter(Boolean).join(' · '), String(x.at || '').replace('T', ' ').slice(0, 16)].concat(last(x, items) ? [linesOf(x.what) || []] : [])) }; }).filter((g) => g.count);
 }
 /** The text as the page's data holds it (build-page.js render: JSON, "<" escaped). */
 const shown = (s) => JSON.stringify(String(s)).slice(1, -1).replace(/</g, '\\u003c').replace(/[\u2028\u2029]/g, ' ');
@@ -88,4 +90,4 @@ function pageProblems(html, list) {
   for (const x of recs) if (!LABEL[x && x.kind] || !h.includes(shown(x.what)) || !h.includes(shown(x.detail))) out.push('past a rule: "' + (x && x.what) + '" (' + (x && x.kind) + ') is on the system\'s record but not on the page: every record is shown');
   return out;
 }
-module.exports = { way, loose, typed, TYPED, KINDS, loosened, pass, HEADING, groups, pageProblems, file };
+module.exports = { way, loose, typed, TYPED, KINDS, loosened, pass, cut, HEADING, groups, pageProblems, file };

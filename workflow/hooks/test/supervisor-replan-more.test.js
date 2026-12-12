@@ -78,7 +78,8 @@ test('e: never the first plan approval, a changed kit, a check file, a kit file 
   let d = project(); at(d, 'plan'); assert.notEqual(cli(d, 'replan', '--supervisor').code, 0);
   d = repo(); changePlan(d); sign(d); setState(d, { kitChanged: 'hooks/flow-guard.js' }); refused(d, /kit changed/);
   for (const f of ['package.json', '.claude/agents/mine.md', 'src/**']) {
-    d = repo(); changePlan(d, Object.assign({}, T3, { files: [f] })); sign(d); refused(d, new RegExp('the changed plan adds ' + f.replace(/[.*]/g, '\\$&') + '.*waits for the user'));
+    d = repo(); changePlan(d, Object.assign({}, T3, { files: [f] })); sign(d); const r = refused(d, new RegExp('the changed plan adds ' + f.replace(/[.*]/g, '\\$&') + '.*waits for the user'));
+    if (f.startsWith('.claude')) assert.match(r.err, /adds \.claude\/agents\/mine\.md: \.claude\/ is the running copy of the kit/, 'the refusal quoted whole, not cut at its first "."');
   }
 });
 const FX = path.join(__dirname, '..', '..', 'skills', 'flow', 'test', 'fixtures', 'explain.json');

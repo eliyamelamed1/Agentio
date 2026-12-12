@@ -15,6 +15,7 @@ const M = require('./flow-match');
 const S = require('./flow-seal'); const U = require('./flow-unlock'); // a locked test opens for one signed fix (STATE unlock)
 const PK = require('./agentio-packs-lib'); // a home's project packs: their manifest, copies, hooks and hook scripts are locked like the kit
 const RL = require('./flow-roles'); const WIT = require('./flow-witness'); // where agents load from; prompt-scheduling tools
+const LG = require('./flow-loose-guard'); // the loose way: past a rule that only slows the work, the call goes through and is recorded
 class Blocked { constructor(text) { this.text = text; } }
 const block = (why) => { throw new Blocked('[flow-guard] Blocked: ' + why + '\nWay on: the Edit or Write tool on a file of the current task, or a STATE command. If this block looks wrong, note it in .flow/LATER.md and go on; the final approval shows it.\n'); };
 /** Who wrote what, for "who wrote it does not review it" (guards/independence.js). */
@@ -26,8 +27,9 @@ const KIT_SOURCE = /^(workflow\/.+|vendor\/.+|factory\/(.+\.js|templates\/.+)|ev
  *  once; the launcher (guards/launch.js) passes record: false and records them only after every rule let the call through.
  *  Fail closed: a guard that crashes blocks (Claude Code lets a call through on any exit but 2). */
 function run(input, opts) {
-  try { const written = main(input || {}); if (!opts || opts.record !== false) record(written, input); return { written }; } catch (e) {
-    if (e instanceof Blocked) return { block: e.text };
+  LG.take(); // the loose way's records (flow-loose-guard.js): saved only when nothing blocks the call, by the launcher's commit or here
+  try { const written = main(input || {}); const loose = LG.take(); if (!opts || opts.record !== false) { record(written, input); LG.commit(loose); } return { written, loose }; } catch (e) {
+    LG.take(); if (e instanceof Blocked) return { block: e.text };
     try { block('the guard could not read this command (' + String((e && e.message) || e).slice(0, 120) + '), so it does not run while a flow is open.'); } catch (b) { return { block: b.text }; }
   }
 }
@@ -112,8 +114,10 @@ const startProject = homeRepo ? H.projectOf(homeRepo, startDir) : root;
 items = items.filter((it) => !(it.viaTool && startProject && L.rel(L.real(startProject), it.abs) !== null));
 
 // ---- pass 1: once for all flows ----
+// The loose way runs it and names what it changed after (T3), but in a kit home for a project's flow (the kit's sources are live there).
+const blindOk = (it) => LG.blind(homeRepo && fs.existsSync(homeRepo + '/workflow/hooks/flow-lib.js') && flows.some((f) => !H.same(L.real(f.dir), L.real(homeRepo))) ? [] : flows, it, ti.command) === true;
 for (const it of items) {
-  if (it.kind === 'unsure') block('the guard cannot tell which files this command changes (' + it.why + '), and files cannot be changed blind while a flow is open (' + openNames + '). Write each path out (no variables, globs or inline scripts), or use the Edit tool.');
+  if (it.kind === 'unsure' && !blindOk(it)) block('the guard cannot tell which files this command changes (' + it.why + '), and files cannot be changed blind while a flow is open (' + openNames + '). Write each path out (no variables, globs or inline scripts), or use the Edit tool.');
   if (it.kind === 'claude') block('this starts a nested Claude Code session (claude ' + it.why + '), and its agents (--agents) are its own: a supervisor defined there is no hook-checked role, a resumed one (-c, --resume) writes under this flow\'s session id, and its work is not this flow\'s (' + openNames + '). Spawn agents with the Agent tool in this session; a nested claude waits until the flow closes.');
   if (it.kind === 'reach') block('this runs a script that reaches Claude Code or the hooks\' records (' + it.why + '): while a flow is open (' + openNames + ') a script could start a nested Claude Code session or write the hooks\' records, which would pass for the supervisor or the user. Spawn agents with the Agent tool; run it after the flow closes.');
   if (it.kind === 'install') block('install.js rewrites the live flow hooks and Claude settings, so it cannot run while a flow is open (' + openNames + '): run it yourself after the flow closes. install.js --check runs now.');
@@ -180,25 +184,27 @@ function guardProject(f) {
     const owners = (state.tasks || []).filter((t) => L.matchAny(t.tests, r)); const owner = owners.find((t) => t.locked) || owners[0]; // any lock holds
     if (owner || L.isTestFile(r)) {
       const open = owner && owner.locked && U.allows(dir, state, r, tool, ti, it.abs);
-      if (owner && owner.locked && open !== true) block(open || r + ' is locked: it already ran red for ' + owner.id + '. A test is not changed to make it pass. New tests go in a new test file. The test is locked since its red run: fix the code, not the test; if the test itself is wrong, note it in .flow/LATER.md' + U.hint(dir, owner.id, STATE_CLI, r));
+      const own = owner && owner.locked && open !== true ? LG.ownTest(dir, state, r, owner, tool, ti, it.abs, input.agent_id) : true; // the loose way: my own fix (T2)
+      if (owner && owner.locked && open !== true && own !== true) block(own || open || r + ' is locked: it already ran red for ' + owner.id + '. A test is not changed to make it pass. New tests go in a new test file. The test is locked since its red run: fix the code, not the test; if the test itself is wrong, note it in .flow/LATER.md' + U.hint(dir, owner.id, STATE_CLI, r));
       return;
     }
-    if (state.phase === 'tests') block('tests first. In the tests phase only test files may change. ' + r + ' is not a test file: write the test now; the code follows in build (' + STATE_CLI + ' next).');
+    const held = (kind, detail) => LG.file(dir, state, r, kind, detail) !== true; // the loose way: recorded and let through (T3)
+    if (state.phase === 'tests' && held('tests-first', 'written in the tests phase, before the tests ran red')) block('tests first. In the tests phase only test files may change. ' + r + ' is not a test file: write the test now; the code follows in build (' + STATE_CLI + ' next).');
     if (state.phase === 'build') {
       const cur = L.currentTask(state);
       if (!cur) block('no current task. Run: ' + STATE_CLI + ' task <id>');
-      if (!L.matchAny(cur.files, r)) {
+      if (!L.matchAny(cur.files, r) && held('outside-task', 'not in task ' + cur.id + (it && it.pkg ? ' (a package added)' : ''))) {
         const other = (state.tasks || []).find((t) => L.matchAny(t.files, r));
         const how = other ? ' It belongs to ' + other.id + ': run ' + STATE_CLI + ' task ' + other.id
           : (it && it.pkg ? ' Adding a package changes ' + r + ', and that file is not in the current task\'s files: work without it (the new package) and note it in .flow/LATER.md.'
             : ' It is not in the current task\'s files: work without it and note it in .flow/LATER.md, or record it with ' + STATE_CLI + ' extra ' + r + ' "<why>" and go on.');
         block(r + ' is not in task ' + cur.id + ' (its files: ' + cur.files.join(', ') + ').' + how);
       }
-      if (!cur.redSeen) block('the test of ' + cur.id + ' has not run red yet. Write the test, then run: ' + STATE_CLI + ' red');
+      if (!cur.redSeen && held('tests-first', cur.id + ': written before its test ran red')) block('the test of ' + cur.id + ' has not run red yet. Write the test, then run: ' + STATE_CLI + ' red');
     } else {
       const owner2 = (state.tasks || []).find((t) => L.matchAny(t.files, r));
-      if (!owner2) block(r + ' is not in any task of the approved plan: leave it and note it in .flow/LATER.md, or record it with ' + STATE_CLI + ' extra ' + r + ' "<why>" and go on.');
-      if (!owner2.redSeen) block('the test of ' + owner2.id + ' never ran red.');
+      if (!owner2 && held('outside-task', 'in no task of the plan')) block(r + ' is not in any task of the approved plan: leave it and note it in .flow/LATER.md, or record it with ' + STATE_CLI + ' extra ' + r + ' "<why>" and go on.');
+      if (owner2 && !owner2.redSeen && held('tests-first', owner2.id + ': its test never ran red')) block('the test of ' + owner2.id + ' never ran red.');
     }
   }
   /** The extra reading of a backslash: a locked test, named or inside a folder it reaches, and a folder in a code flow. */
@@ -224,6 +230,7 @@ function guardProject(f) {
       if (locked) block('git ' + it.sub + ' can change tracked files, and ' + (f.corrupt ? f.corrupt : ['plan', 'questions'].includes(state.phase) ? 'the plan is not approved yet' : 'project files are locked in the ' + state.phase + ' phase') + '. git push and git fetch are fine.');
       continue;
     }
+    if (it.kind === 'unsure') continue; // let through in pass 1 (the loose way, T3): it names no path
     const r = relOf(it);
     if (r === null) continue;
     const p = protectedWhy(r); if (p) block(p + (shell ? ' To change phase run: ' + STATE_CLI + ' next' : ''));
@@ -254,7 +261,7 @@ function guardProject(f) {
     // the plan files, a locked phase), a locked test or a folder the guard cannot name; the task's scope is the shell's own reading.
     if (it.alt) { altRules(r, it); continue; }
     if (!code) continue;
-    if (it.folder) block('this command changes files the guard cannot name (' + (it.raw || r) + ' is a folder). Name the files directly.');
+    if (it.folder) { if (LG.folder(dir, rdir, state, it, r, W) !== true) block('this command changes files the guard cannot name (' + (it.raw || r) + ' is a folder). Name the files directly.'); continue; } // the loose way: run, named after (T3)
     taskRules(r, it);
   }
 }

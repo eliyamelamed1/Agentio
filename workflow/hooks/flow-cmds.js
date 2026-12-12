@@ -128,6 +128,8 @@ const GIT_READ = [
   'count-objects', 'fsck', 'gc', 'init', 'archive', 'bundle', 'merge-base', 'name-rev', 'var', // config and format-patch: gitWrites
   // Read-only plumbing: no flag of theirs writes the tree, but the diff options' --output <file> (refused below for every verb).
   'check-ignore', 'check-attr', 'diff-tree', 'diff-index', 'diff-files', 'show-branch', 'cherry', 'range-diff',
+  'annotate', 'merge-tree', 'show-index', 'verify-commit', 'verify-tag', 'verify-pack', 'check-ref-format', 'check-mailmap',
+  'get-tar-commit-id', 'patch-id', 'column', 'stripspace', 'request-pull',
 ];
 const GIT_VALUED = /^(-c|-b|-B|--branch|--depth|-o|--origin|--reference|--config|--template|-j|-m|-F|--file|-C|-s|--source)$/;
 // Whole-tree moves. In a project they pass from the build phase on: what they change in a sealed file (a locked test, the plan)
