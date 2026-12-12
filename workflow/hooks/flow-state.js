@@ -185,6 +185,7 @@ if (verb === 'start') {
   let guides = ''; try { const g = L.guard('context').guidesForFlow(root, type); if (g.skip.length) guides = '\nGuides for a ' + type + ' task: ' + (g.use.join(', ') || 'none') + '. The ' + g.skip.length + ' code-only guides do not apply.'; } catch (e) { /* no guards installed */ }
   const decided = DEC.startLine(dir); // what is decided is not asked again (docs/decisions/0006)
   const depthNote = P.depthNote(L, root); if (depthNote) warn = warn.concat(depthNote);
+  const noFlow = require('./flow-loose').fromNoFlow(dir, state); if (noFlow) warn = warn.concat(noFlow + ' file' + (noFlow > 1 ? 's' : '') + ' edited with no flow open since the last flow: taken into this flow\'s record; its result page lists them.');
   done('Flow opened. Type: ' + type + '.' + (card ? ' Card ' + card.id + ', tier ' + card.tier + '.' : '') + guides + (decided ? '\n' + decided : '') + (warn.length ? '\n' + warn.join('\n') : ''));
 }
 // The project's flow stats and the last flows' timelines: read-only, with or without a flow open.

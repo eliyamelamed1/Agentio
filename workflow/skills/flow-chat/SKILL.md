@@ -7,6 +7,8 @@ description: Runs a task that needs planning inside a Claude app conversation, f
 
 The same flow as `/flow` in Claude Code, for conversations. There are no hooks here, so nothing blocks a skipped step: this checklist is the gate. Before each stop, go through `checklists.md` line by line and do not show the user anything that fails a line.
 
+The two ways of Claude Code (`flow trust`, the loose way; `flow strict`, the strict way) need the hooks that record what the loose way lets through. A chat has none, so it keeps the rounds below and never goes past a rule; the safety list (secrets, pushing, skipped tests, a reviewer reviewing its own work) holds here too.
+
 ## Every reply while a flow is open
 
 1. The step list of this task's phases: done ✅, the current one marked `(Current)`.

@@ -4,3 +4,7 @@
 - **Why:** The user waited hours in the middle of flows for small things and chose fewer calls, even with more freedom for the agent, under a second agent. It is a judgement, not a proof: the agent starts the supervisor, and an unsandboxed shell cannot be fully stopped. The owner can switch it off.
 - **Rejected:** The agent unlocks its own test with any fresh helper: as strong as one spawn the agent controls.; Plans that list whole folders only: the user chose 'any file', shown at the end.; Calling the user for red tests: the user said to fix them without a call.
 - **Date:** 2026-12-11
+
+## Amended later
+
+Replaced in the loose way by 0024: no supervisor; the agent fixes its own wrong test (never fewer checks), an open point waits for the end, a changed plan is shown at once, and each act is recorded and listed. This record stays the strict way's path.

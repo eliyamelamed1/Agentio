@@ -74,9 +74,13 @@ function retroWhy(dir, root, state, IND, cmd) {
   if (state.pace && state.pace.none) return null;
   const text = read(dir);
   if (text === null) return '.flow/PACE.md is missing. Spawn one fresh agent with the flow skill\'s pace.md as its brief and give it only ' + cmd + ' timeline --json, ' + cmd + ' stats --json, the finding titles of .flow/REVIEW*.md and .flow/RETRO.md; it writes .flow/PACE.md. A trivial flow: ' + cmd + ' pace --none "<reason>".';
-  const p = problems(text); if (p.length) return '.flow/PACE.md is refused:\n- ' + p.join('\n- ');
+  // The loose way (flow-loose.js): its form problems, a change that drops a safety step and its writer are recorded ("pace") and the
+  // result page lists them; the gate goes on. A missing record still refuses. The strict way refuses as before.
+  const LO = require('./flow-loose'); const rec = (detail) => LO.pass(dir, state, { kind: 'pace', what: '.flow/PACE.md', detail });
+  const p = problems(text); if (p.length && !rec('kept with these problems: ' + p.join('; '))) return '.flow/PACE.md is refused:\n- ' + p.join('\n- ');
   const w = IND.readLog(dir).filter((e) => String(e.file || '').toLowerCase() === '.flow/pace.md');
-  if (IND.strong(dir) && (!w.length || w[w.length - 1].who === 'main')) return '.flow/PACE.md must be written by a fresh agent, not by the agent that ran the flow (it judges the flow cold). Spawn one with pace.md as its brief.';
+  if (IND.strong(dir) && (!w.length || w[w.length - 1].who === 'main') && !rec(w.length ? 'last written by the main agent, which ran the flow: it judged its own pace' : 'no recorded writer: written outside the file tools'))
+    return '.flow/PACE.md must be written by a fresh agent, not by the agent that ran the flow (it judges the flow cold). Spawn one with pace.md as its brief.';
   return null;
 }
 /** Who last wrote .flow/PACE.md, from the guard's authors log: 'sub-agent', 'main' (weak mode, or the agent that ran the flow), or null. */

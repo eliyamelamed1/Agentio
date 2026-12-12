@@ -3,6 +3,8 @@
 //   1. STATE replan --start: the plan is un-approved (the guard then lets .flow/plan.json and tasks.json change, and no project
 //      file). The agent edits them (adds tasks, changes or drops tasks not yet finished), rebuilds the plan page, has a fresh plan
 //      critic sign the new plan's hash, then runs STATE replan: checked, it asks the user (L.stopWaiting). Phase and tasks stay.
+//      The loose way (flow-loose.js): no critic is needed before the ask; the changed plan is marked unsigned and recorded
+//      ("plan-change"), and the user's one ok approves it as it is shown. The first plan approval still needs the critic.
 //      STATE replan --cancel gives the approval back only while the plan files are byte for byte the ones the user approved.
 //      Both go to the timeline. Red checks still hold the Stop until the changed plan is ready (flow-proof.js, as for STATE need).
 //   2. The user's ok (flow-turn approve) runs apply: the tasks are reloaded from tasks.json, keeping the record (red, lock, times)
@@ -92,10 +94,17 @@ function open(dir, state, name, arg) {
   if (now === state.replan.from) return { error: 'the plan did not change since the user approved it. Edit .flow/plan.json and tasks.json first, or run STATE replan --cancel.' };
   const c = compare(dir, state); if (c.error) return c;
   if (pageHash(dir) !== now) return { error: '.flow/plan.html does not show this plan. Rebuild it (PAGE plan), then run replan again.' };
-  const ind = L.guard('independence').check(dir, state, 'critic'); if (!ind.ok) return { error: ind.why };
+  // The loose way: the changed plan is shown at once, with no checker rounds before it (the user's one ok stays); recorded.
+  const ind = L.guard('independence').check(dir, state, 'critic'); const LO = require('./flow-loose');
+  if (!ind.ok && !LO.loose()) return { error: ind.why };
   state.replan.ready = true; state.replan.at = new Date().toISOString(); state.redNoted = false; // red checks: said once (flow-proof.js)
-  return { text: 'Changed plan ready (' + listed(c) + '). It waits for the user: show .flow/plan.html with what changed and ask for one /flow ok. Nothing else moves until then.' };
+  if (ind.ok) { delete state.replan.unsigned; return { text: 'Changed plan ready (' + listed(c) + '). It waits for the user: show .flow/plan.html with what changed and ask for one /flow ok. Nothing else moves until then.' }; }
+  state.replan.unsigned = true; const ask = (state.userAsks || []).slice(-1)[0];
+  LO.loosened(dir, state, { kind: 'plan-change', what: 'the changed plan (' + listed(c) + ')', detail: 'shown to you with no checker rounds before it' + (ask && ask.text ? '; your words: "' + ask.text + '"' : '') });
+  return { text: 'Changed plan ready (' + listed(c) + '), with no checker rounds before it (the loose way; recorded). It waits for the user: show .flow/plan.html with what changed and ask for one /flow ok. Meanwhile a fresh plan critic may read it (STATE plan-diff gives it the change): its notes go to the builders\' briefs and the result page, never into the plan the user approves. Nothing else moves until the ok.' };
 }
+/** A changed plan made ready in the loose way with no critic's signature: the user's ok approves it without one (flow-turn.js). */
+const unsigned = (state) => ready(state) && !!state.replan.unsigned && require('./flow-loose').loose();
 
 /** Step 2, the user's ok (flow-turn, after its page and critic checks): the tasks reloaded, finished ones kept. { error } or { text }. */
 function apply(dir, state) {
@@ -128,4 +137,4 @@ function fromUser(prompt) {
   if (/^\[SYSTEM NOTIFICATION/i.test(s) || /<task-notification>/i.test(s) || /^Another Claude session sent a message/i.test(s)) return false;
   return s.replace(/<system-reminder\b[^>]*>[\s\S]*?<\/system-reminder>/gi, '').trim() !== '';
 }
-module.exports = { PHASES, read, finished, open, apply, waiting, ready, fromUser, pageHash, compare };
+module.exports = { PHASES, read, finished, open, apply, waiting, ready, unsigned, fromUser, pageHash, compare };

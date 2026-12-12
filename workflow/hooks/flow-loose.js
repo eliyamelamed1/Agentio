@@ -72,6 +72,13 @@ function loosened(dir, state, rec) {
 }
 /** The loose way: record and return true (the caller allows). The strict way: false (the caller blocks, as today). */
 function pass(dir, state, rec) { if (!loose()) return false; loosened(dir, state, rec); return true; }
+/** A flow opens (flow-state.js start): the edits made with no flow open, kept in the state home by guards/rules/flow-first.js, move
+ *  into its record ("no-flow"), so its result page lists them. Returns how many. */
+function fromNoFlow(dir, state) {
+  let log = []; try { log = L.guard('rules/flow-first').take(L, dir); } catch (e) { return 0; } // no guards beside the hooks: nothing kept
+  for (const x of log) loosened(dir, state, { kind: 'no-flow', what: x.file, detail: 'edited with no flow open (' + (x.why || 'a change across files') + ') on ' + String(x.at || '').replace('T', ' ').slice(0, 16) });
+  return log.length;
+}
 
 const HEADING = 'What I did past a rule (written by the system)';
 /** The records as the result page shows them: [{ kind, label, count, items: [[what, detail, where, when, lines]] }], riskiest group
@@ -91,4 +98,4 @@ function pageProblems(html, list) {
   for (const x of recs) if (!LABEL[x && x.kind] || !h.includes(shown(x.what)) || !h.includes(shown(x.detail))) out.push('past a rule: "' + (x && x.what) + '" (' + (x && x.kind) + ') is on the system\'s record but not on the page: every record is shown');
   return out;
 }
-module.exports = { way, loose, typed, TYPED, KINDS, loosened, pass, cut, HEADING, groups, pageProblems, file };
+module.exports = { way, loose, typed, TYPED, KINDS, loosened, pass, fromNoFlow, cut, HEADING, groups, pageProblems, file };

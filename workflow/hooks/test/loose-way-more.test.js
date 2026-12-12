@@ -5,11 +5,11 @@
 // TODO for the next tasks (extend the end-to-end test "a loose flow ..." below with each, and check after each that nothing waits):
 //   done: T2 (a locked test fixed by the agent; a fix with fewer checks kept for the end), T3 (a file outside the task, an unreadable command),
 //     T4 (a slow run: the time limit rises; red then green at the gates; red after the fix limit: loose-checks.test.js), T5 (the review
-//     failing twice: fixed in place, 2 rounds, the open findings lead the page)
-//   T6: the user's own message mid-way (the changed plan shown once)
+//     failing twice: fixed in place, 2 rounds, the open findings lead the page), T6 (the user's own message mid-way: the changed plan
+//     shown at once with no critic, one ok)
 const test = require('node:test'); const assert = require('node:assert');
 const path = require('path'); const cp = require('child_process');
-const { fs, L, HOME, TRANSCRIPT, project, hook, cli, state, setState, say, edit, bash, at, signedReview, TASKS } = require('./helper');
+const { fs, L, HOME, TRANSCRIPT, project, hook, cli, state, setState, say, edit, bash, at, signedReview, page, TASKS } = require('./helper');
 const LO = require('../flow-loose'); const T = require('../flow-timeline');
 const HOOKS = process.env.AGENTIO_TEST_HOOKS ? path.resolve(process.env.AGENTIO_TEST_HOOKS) : path.resolve(__dirname, '..');
 const ROOT = path.resolve(__dirname, '..', '..', '..');
@@ -222,6 +222,12 @@ test('a loose flow: from the plan approval to the result page, nothing waits for
   fs.mkdirSync(d + '/src/_tests', { recursive: true }); for (const t of ['login', 'logout']) fs.writeFileSync(d + '/src/_tests/' + t + '.test.js', '// test\n');
   step('red T1', 'red'); step('task T2', 'task', 'T2'); step('red T2', 'red'); step('to build', 'next');
   step('a need mid-way', 'need', 'the API key of the mail service');
+  // T6: the user's own message mid-way: the changed plan is shown at once (no critic), the one stop the user picked, then work goes on.
+  say(d, 'please call the logout task sign out instead'); step('replan start', 'replan', '--start');
+  const tk = TASKS.map((t) => (t.id === 'T2' ? Object.assign({}, t, { title: 'sign out' }) : t)); fs.writeFileSync(d + '/.flow/tasks.json', JSON.stringify(tk));
+  fs.writeFileSync(d + '/.flow/plan.json', JSON.stringify({ title: 'x, sign out', tasks: tk.map((t) => ({ id: t.id, files: t.files.concat(t.tests) })) })); page(d); fs.rmSync(d + '/.flow/PLAN-CRITIC.md', { force: true });
+  assert.equal(cli(d, 'replan').code, 0, 'shown with no critic'); assert.match(L.waiting(state(d)), /approve the changed plan/, 'the one stop the user picked');
+  assert.match(say(d, 'ok').out, /approved the changed plan/); nothingWaits('the changed plan approved');
   // T2: my own locked test, fixed (applied, its lines on the page), then a fix with fewer checks (kept for the end).
   const T1 = 'src/_tests/login.test.js'; const FIXED = "test('login', () => { assert.ok(1); });\n";
   assert.equal(pre(d, 'Write', { file_path: d + '/' + T1, content: FIXED }).code, 0, 'my locked test fixed'); fs.writeFileSync(d + '/' + T1, FIXED); nothingWaits('a locked test fixed');
@@ -248,6 +254,6 @@ test('a loose flow: from the plan approval to the result page, nothing waits for
   assert.ok(!state(d).needYou, 'only the final approval waits');
   const p = explain(d, (x) => { x.unlocks = (state(d).unlocks || []).map((u) => ({ test: u.test, why: u.why })); }); assert.equal(p.code, 0, p.err); assert.equal(p.X[0].id, 'past'); assert.ok(p.html.includes('the API key of the mail service'));
   assert.deepEqual(p.X[0].groups.map((g) => g[0]).slice(0, 1), ['Tests I changed'], 'my changed test leads'); assert.match(p.NOTE, /^Review: still failing after 2 rounds/, 'the open findings lead');
-  for (const k of ['time-limit', 'review-open']) assert.ok(state(d).loosened.some((x) => x.kind === k), k); for (const w of ['docs/notes.md', 'git apply p.diff']) assert.ok(p.html.includes(w), w);
+  for (const k of ['time-limit', 'review-open', 'plan-change']) assert.ok(state(d).loosened.some((x) => x.kind === k), k); for (const w of ['docs/notes.md', 'git apply p.diff', 'please call the logout task sign out instead']) assert.ok(p.html.includes(w), w);
   assert.match(say(d, 'ok').out, /The user approved the result/); unset();
 });

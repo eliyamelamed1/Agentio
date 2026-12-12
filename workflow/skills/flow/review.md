@@ -110,6 +110,9 @@ Research cards: the same lenses, role `research-auditor`, class `result` (page s
 
 ## Supervisor (tests, build, simplify, verify; one fresh `codebase-owner` per point)
 
+The strict way only. In the loose way there is no supervisor: you fix a wrong test of your own (never fewer tests or checks), an
+open point is kept for the end (`STATE need` or `STATE park`), and a changed plan is shown to the user at once (`STATE replan`).
+
 What would need the user mid-flow goes to the supervisor: a locked test that is itself wrong (a setup mistake, a typo), an open
 decision within the approved plan (`STATE need`, a parked product choice), a plan change the user's own message asked for. Its
 fixed instructions and record formats are in its role file (`team/roles/codebase-owner.md`, "Supervisor"); the hooks accept it only

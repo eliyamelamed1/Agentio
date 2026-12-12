@@ -5,3 +5,7 @@
 - **Rejected:** A `pace-reviewer` agent (about 150 always-loaded characters for a role used once per flow); a `pace` skill (same cost); letting the main agent write PACE.md (it would judge its own flow); a suggestion that drops a review, a test or a user stop (the retro gate refuses it; a pace change makes a step cheaper or moves its findings earlier, as a self-check line in review.md).
 - **Gaming:** every number is derived by the engine (hook events, state moves, review records, the guard's authors log, measured runs), never typed by the measured agent; a finding is real only with evidence (a later write to a file it names, a test in its fix round, or the next reviewer's ## Fixed); severity is the reviewer's tag; the stats record is guard-protected, hash-checked at close, and counted by `stats` only when it matches the out-of-repo ledger; impossible timeline events are rejected and waits clamped; escapes are shown next to findings per review hour; a checklist id dropped at any phase (against the start and the install) blocks the close until the user types `depth ok`; a reduction is only a proposal for the user. Tamper-evident against edits that leave the out-of-repo ledger and baseline alone; an agent with shell access between flows (a disguised `node -e`) can rewrite both.
 - **Date:** 2026-12-05
+
+## Amended later
+
+Amended by 0024 (the loose way): a PACE.md last written by the main agent, or with form problems, is recorded and listed on the result page instead of refused; a missing one still refuses. The strict way keeps this record as written.

@@ -2,6 +2,18 @@
 
 Question it answers: what is blocked when a step is skipped?
 
+## Two ways
+
+The user types the whole message `flow trust` (the loose way, the normal one) or `flow strict` (the strict way); the way is kept in
+`~/.claude/flow-state/way.json`, for every flow and project, with a receipt (`workflow/hooks/flow-loose.js`). No STATE verb sets it,
+and an agent write to the state home is blocked. In the loose way a block that only slows the work becomes a record: the hook lets
+the call through and writes it into the flow's record (`state.loosened`), and the result page lists every record first, grouped,
+riskiest first, or is refused. The safety list blocks in both ways: secrets and env files, a push to main, a force push, `rm -r` on
+a root, skipped tests and bypassed git hooks, the live kit and the hooks' records, the approval records and receipts, a hook run by
+hand, a nested or scheduled Claude, a reviewer reviewing its own work, project changes before the plan approval. With no flow open,
+`flow-first` in the loose way frees the files of the flow that just closed, and records any other second or new file in the state
+home (the next flow takes it into its record); its PreToolUse line asks the agent to name those files in the same reply.
+
 ## One launcher per event
 
 `.claude/settings.json` holds one command per event: `node .claude/guards/launch.js <Event>` for `UserPromptSubmit`,
@@ -34,9 +46,9 @@ Generated from `guards/layers.json` (`node guards/context.js --rules --write`), 
 <!-- layers -->
 | | What |
 |---|---|
-| **Blocked before** (a rule reads the tool call) | The flow's locks (plan, tests, task files, the kit); Claude's transcripts and the hooks' own records (`~/.claude/flow-state/`), flow or not; a hook, the launcher or a script file that mentions them run by hand (not the kit's own read-and-generate scripts, by exact path and as committed; one test file runs through `node run-tests.js --only <file>`); a rule switched off in `agentio.config.json` by the agent; secrets written or typed; force-push; skipped checks; a push to the main branch the user did not ask for; `rm -r` on a root; printing or sending `.env`; a skip added to a committed or locked test; a push while a check is red; a spawn on another model than `team/models.json` gives its role or task (`model ok` allows one); with no flow open in a code repo, a second or a new file (`flow off` allows the session); UI work leaving verify, simplify or review without a desktop and a phone screenshot taken after the last UI edit (`.flow/screens.json`, the flow engine). |
+| **Blocked before** (a rule reads the tool call) | The flow's locks (plan, tests, task files, the kit; in the loose way, after the plan approval, a locked test of the agent's own, a file outside the task and an unreadable command go through and are recorded, and so does a second file with no flow open); Claude's transcripts and the hooks' own records (`~/.claude/flow-state/`), flow or not; a hook, the launcher or a script file that mentions them run by hand (not the kit's own read-and-generate scripts, by exact path and as committed; one test file runs through `node run-tests.js --only <file>`); a rule switched off in `agentio.config.json` by the agent; secrets written or typed; force-push; skipped checks; a push to the main branch the user did not ask for; `rm -r` on a root; printing or sending `.env`; a skip added to a committed or locked test; a push while a check is red; a spawn on another model than `team/models.json` gives its role or task (`model ok` allows one); with no flow open in a code repo, a second or a new file (`flow off` allows the session); UI work leaving verify, simplify or review without a desktop and a phone screenshot taken after the last UI edit (`.flow/screens.json`, the flow engine). |
 | **Caught after** (fingerprints kept out of the repo) | The seals (locked tests, the tree before approval, the plan); the kit and its guards changed during a flow; in build and later, files changed outside the task (`scope ok` accepts them); a review record changed outside a recorded write. |
-| **Visible afterwards** (receipts) | Every accepted approval (`ok`, `kit ok`, `seal ok`, `scope ok`, `push ok`, `rules ok`, `model ok`, `flow off`, `/flow reset`, other `/flow` commands, answers): one line in the same turn, and a record with time, prompt and session that `flow-state.js status` lists. A forged approval shows there. |
+| **Visible afterwards** (receipts) | Every accepted approval (`ok`, `kit ok`, `seal ok`, `scope ok`, `push ok`, `rules ok`, `model ok`, `flow off`, `flow trust`, `flow strict`, `/flow reset`, other `/flow` commands, answers): one line in the same turn, and a record with time, prompt and session that `flow-state.js status` lists. A forged approval shows there. |
 | **Not caught** | See the limits in [`workflow/INSTALL.md`](../workflow/INSTALL.md#limits-honestly): a program that hides what it does; a process the agent started that pipes a prompt into a hook (not refused: its receipt shows it); the Read tool on `.env`. |
 <!-- /layers -->
 
@@ -77,7 +89,7 @@ Generated from `guards/rules/` (`node guards/context.js --rules --write`):
 | rm-root | PreToolUse | any task | on | "rm-root": false | rm -r on /, ~, the project root, a folder above it, or a bare variable |
 | secrets | PreToolUse | any task | on | "secrets": false | A key, token or password written into a file (not .env) or put into a command; documented examples are fine |
 | weekly-check | UserPromptSubmit | any task | on | "weekly-check": false | Once a week, with no flow open: one line to run the weekly-check skill ("weekly skip" postpones it); otherwise no text |
-| flow-first | PreToolUse, UserPromptSubmit | code only | on | "flow-first": false | With no flow open in a code repo, a second file or a new file edited in one session ("flow off" allows the session) |
+| flow-first | PreToolUse, UserPromptSubmit | code only | on | "flow-first": false | With no flow open in a code repo, a second file or a new file edited in one session ("flow off" allows the session; the loose way records it instead and frees the files of the flow that just closed) |
 | prepush | PreToolUse | any task | on | "prepush": false | A git push while a check (commands.test, typecheck, lint) of the pushed project is red |
 <!-- /rules -->
 

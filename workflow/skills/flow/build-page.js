@@ -7,7 +7,8 @@
 // --reply: what the page tells the user to answer (default "/flow ok"; the chat skill passes "ok").
 // Reads .flow/<kind>.json, writes .flow/<kind>.html (one offline file). Exits 1 and lists every problem when
 // a required part is missing or an item is too long to fit one screen. Length is checked by character and
-// line limits, which stand in for "one desktop screen".
+// line limits, which stand in for "one desktop screen". On the plan and explain pages a text over its character
+// cap is cut at the cap with "…" and recorded instead (fits, recordCuts); the questions page still refuses it.
 const fs = require('fs');
 const path = require('path');
 
@@ -32,34 +33,47 @@ function plainWordsOf(dir) {
   try { const v = L ? L.setting(dir, 'flow.plainWords') : ((JSON.parse(fs.readFileSync(path.join(dir, 'agentio.config.json'), 'utf8')) || {}).flow || {}).plainWords; return Array.isArray(v) ? v.filter(str) : []; } catch (e) { return []; }
 }
 
+/** A text over its length cap: with `cut` (a list; the command line passes one for the plan and explain pages) it is cut at the cap
+ *  with "…" in the data the page shows, and listed in `cut`; the .json file keeps the full text. Without it (validate alone) it is
+ *  refused as before. obj[key] is a string (missing or empty is the caller's check). Returns true when the text fits now. */
+function fits(obj, key, max, where, cut) {
+  const v = obj[key]; if (typeof v !== 'string' || v.length <= max) return true; if (!cut) return false;
+  obj[key] = v.slice(0, max - 1).trimEnd() + '…'; cut.push({ where, max, was: v.length }); return true;
+}
 function checkItem(it, name, problems, opts) {
-  const bad = (field, why) => problems.push(name + ': ' + field + ' ' + why);
-  const text = (field, max) => { if (!str(it[field])) bad(field, 'is missing'); else if (it[field].length > max) bad(field, 'is too long (' + it[field].length + ' characters, limit ' + max + ')'); };
-  const list = (field, maxItems, maxLen, required) => {
+  const bad = (field, why) => problems.push(name + ': ' + field + ' ' + why); const cut = opts.cut;
+  const text = (field, max) => { if (!str(it[field])) bad(field, 'is missing'); else if (!fits(it, field, max, name + ' ' + field, cut)) bad(field, 'is too long (' + it[field].length + ' characters, limit ' + max + ')'); };
+  const list = (field, maxItems, maxLen, required, keep) => {
     const v = it[field];
     if (!Array.isArray(v) || (required && v.length === 0)) return bad(field, 'is missing');
     if (v.length > maxItems) bad(field, 'has ' + v.length + ' lines, limit ' + maxItems);
-    else if (v.some((s) => !str(s) || s.length > maxLen)) bad(field, 'has an empty line or one over ' + maxLen + ' characters');
+    else if (v.some((s, i) => !str(s) || !fits(v, i, maxLen, name + ' ' + field + ' line ' + (i + 1), keep ? null : cut))) bad(field, 'has an empty line or one over ' + maxLen + ' characters');
   };
   text('title', LIM.title); text('map', LIM.map); text('why', LIM.why); text('how', LIM.how); text('todayEnd', LIM.end); text('afterEnd', LIM.end);
   list('today', LIM.steps, LIM.step, true); list('after', LIM.steps, LIM.step, true); list('watch', LIM.watches, LIM.watch, false);
   if (it.proof !== undefined) list('proof', LIM.proofs, LIM.proof, false);
   const hasTest = Array.isArray(it.test) && it.test.length === 3 && it.test.every(str);
   if (it.test !== undefined && !hasTest) bad('test', 'must be [name, when, should]');
-  if (it.check !== undefined && typeof it.check !== 'string') bad('check', 'must be text'); else if ((it.check || '').length > LIM.check) bad('check', 'is too long (limit ' + LIM.check + ')');
+  if (it.check !== undefined && typeof it.check !== 'string') bad('check', 'must be text'); else if (!fits(it, 'check', LIM.check, name + ' check', cut)) bad('check', 'is too long (limit ' + LIM.check + ')');
   if (!hasTest && !(it.proof || []).length && !str(it.check)) bad('proof', 'is missing: give a test, a proof line or a hand check');
   if (it.code !== undefined && (!str(it.code) || it.code.split('\n').length > LIM.codeLines)) bad('code', 'is empty or over ' + LIM.codeLines + ' lines');
-  if (it.tail !== undefined && String(it.tail).length > LIM.tail) bad('tail', 'is too long (limit ' + LIM.tail + ')');
+  if (it.tail !== undefined && (typeof it.tail === 'string' ? !fits(it, 'tail', LIM.tail, name + ' tail', cut) : String(it.tail).length > LIM.tail)) bad('tail', 'is too long (limit ' + LIM.tail + ')');
   for (const p of ['todayPic', 'afterPic', 'howPic']) if (it[p] !== undefined && (!Array.isArray(it[p]) || it[p].length > 9 || it[p].some((c) => c !== '→' && !(c && str(c.t) && c.t.length <= 60)))) bad(p, 'must be up to 9 entries: {"t": "text", "warn": true} or "→"');
   if (opts.files && !(Array.isArray(it.files) && it.files.length && it.files.every(str))) bad('files', 'is missing: list the files this item touches');
   else if (it.files !== undefined && !(Array.isArray(it.files) && it.files.every(str))) bad('files', 'must be a list of paths'); // research steps may have none
   // Shown on the plan page only; optional so an older plan still builds.
-  if (it.model !== undefined && (!str(it.model) || it.model.length > LIM.model)) bad('model', 'is too long or empty (limit ' + LIM.model + ' characters), e.g. "Sonnet · high"');
+  if (it.model !== undefined && (!str(it.model) || !fits(it, 'model', LIM.model, name + ' model', cut))) bad('model', 'is too long or empty (limit ' + LIM.model + ' characters), e.g. "Sonnet · high"');
   if (it.estimate !== undefined && !(typeof it.estimate === 'number' && Number.isFinite(it.estimate) && it.estimate >= 1 && it.estimate <= 600)) bad('estimate', 'must be a number of minutes from 1 to 600'); // the planner's guess; the stats record keeps it against the actual time
-  if (it.does !== undefined && (!str(it.does) || it.does.length > LIM.does)) bad('does', 'is too long or empty (limit ' + LIM.does + ' characters)');
-  if (it.tests !== undefined) list('tests', LIM.tests, LIM.testLine, false);
+  if (it.does !== undefined && (!str(it.does) || !fits(it, 'does', LIM.does, name + ' does', cut))) bad('does', 'is too long or empty (limit ' + LIM.does + ' characters)');
+  if (it.tests !== undefined) list('tests', LIM.tests, LIM.testLine, false, true); // paths: never cut
   if (opts.mustCheck && !str(it.check)) bad('check', 'is missing: the summary needs one "check by hand" step for the user');
   if (opts.mustProof && !(it.proof || []).length) bad('proof', 'is missing: list what actually ran, with real numbers');
+}
+
+/** checkItem on `item` with defaults under it (the spec, the summary); a text cut to fit goes back into `item`, which the page shows. */
+function checkWith(defaults, item, name, problems, opts) {
+  const it = Object.assign({}, defaults, item); checkItem(it, name, problems, opts);
+  for (const k of Object.keys(item)) item[k] = it[k];
 }
 
 const ID = /^[A-Za-z0-9_-]{1,20}$/;
@@ -77,7 +91,7 @@ function ids(list, what, problems) {
 /** What else the change can break (spec.canBreak): 1 to 5 lines "what could break → how we will notice", or the single line "nothing: <reason>". */
 // "Nothing in X changes → test Y" is a normal item: only the colon form is the escape.
 const NOTHING = /^nothing:/i; const ARROW = /^\s*(\S[\s\S]*?)\s*(?:→|->)\s*(\S[\s\S]*)$/;
-function checkCanBreak(c, type, problems) {
+function checkCanBreak(c, type, problems, cut) {
   if (c === undefined && type === 'research') return; // a research task changes no code: optional
   const how = 'spec: canBreak ';
   if (Array.isArray(c) && !c.length && type === 'research') return; // research: an empty list is the same as leaving it out
@@ -86,17 +100,18 @@ function checkCanBreak(c, type, problems) {
   if (c.length > LIM.canBreak) problems.push(how + 'has ' + c.length + ' items, limit ' + LIM.canBreak + '. Keep the worst ones');
   c.forEach((x, i) => {
     if (!str(x)) return problems.push(how + 'item ' + (i + 1) + ' is empty or not text');
-    if (x.length > LIM.breakItem) return problems.push(how + 'item ' + (i + 1) + ' is too long (' + x.length + ' characters, limit ' + LIM.breakItem + ')');
+    if (!fits(c, i, LIM.breakItem, 'spec canBreak item ' + (i + 1), cut)) return problems.push(how + 'item ' + (i + 1) + ' is too long (' + x.length + ' characters, limit ' + LIM.breakItem + ')');
+    x = c[i];
     if (NOTHING.test(x.trim())) {
       if (!/^nothing:\s*\S/i.test(x.trim())) problems.push(how + 'item ' + (i + 1) + ': "nothing: <reason>" needs the reason after the colon');
       else if (c.length > 1) problems.push(how + 'item ' + (i + 1) + ': "nothing: <reason>" must stand alone, not next to real items');
     } else if (!ARROW.test(x)) problems.push(how + 'item ' + (i + 1) + (/^nothing\b/i.test(x.trim()) ? ': "nothing: <reason>" needs the colon and the reason' : ' must read "what could break → how we will notice" (needs the → and text on both sides)'));
   });
 }
-function checkShort(sh, problems) {
+function checkShort(sh, problems, cut) {
   if (sh === undefined) return;
   if (!sh || typeof sh !== 'object') return problems.push('spec: short must be {"problem", "fix", "first"}');
-  for (const k of ['problem', 'fix', 'first']) { if (!str(sh[k])) problems.push('spec: short.' + k + ' is missing'); else if (sh[k].length > LIM.short) problems.push('spec: short.' + k + ' is too long (' + sh[k].length + ' characters, limit ' + LIM.short + ')'); }
+  for (const k of ['problem', 'fix', 'first']) { if (!str(sh[k])) problems.push('spec: short.' + k + ' is missing'); else if (!fits(sh, k, LIM.short, 'spec short.' + k, cut)) problems.push('spec: short.' + k + ' is too long (' + sh[k].length + ' characters, limit ' + LIM.short + ')'); }
 }
 /** spec.page (optional): the short plan page's own words and pictures. Missing parts fall back to the spec (plan-page.js). */
 const MARKS = ['+', '~', '-'];
@@ -109,11 +124,11 @@ function checkPic(p, where, problems) {
   if (!rowsOk(p.rows, 1)) bad('rows: 1 to ' + LIM.pageRows + ' rows of up to ' + LIM.pageRow + ' entries; an entry is a part or an arrow (up to ' + LIM.pagePart + ' characters) or { "t", "k": "+" | "~" | "-" }');
   if (p.outs !== undefined && !rowsOk(p.outs, 0)) bad('outs: rows like rows, outside the box');
 }
-function checkPage(pg, problems) {
+function checkPage(pg, problems, cut) {
   if (pg === undefined) return;
   if (!pg || typeof pg !== 'object' || Array.isArray(pg)) return problems.push('spec: page must be { "today", "todayPic", "problem", "fix", "fixPics", "change", "spec" }');
-  for (const k of ['today', 'problem', 'fix']) if (pg[k] !== undefined && (!str(pg[k]) || pg[k].length > LIM.pagePara)) problems.push('spec: page.' + k + ' must be a paragraph of up to ' + LIM.pagePara + ' characters' + (str(pg[k]) ? ' (' + pg[k].length + ')' : ''));
-  if (pg.spec !== undefined && (!str(pg.spec) || pg.spec.length > LIM.pageSpec)) problems.push('spec: page.spec must be one line of up to ' + LIM.pageSpec + ' characters');
+  for (const k of ['today', 'problem', 'fix']) if (pg[k] !== undefined && (!str(pg[k]) || !fits(pg, k, LIM.pagePara, 'spec page.' + k, cut))) problems.push('spec: page.' + k + ' must be a paragraph of up to ' + LIM.pagePara + ' characters' + (str(pg[k]) ? ' (' + pg[k].length + ')' : ''));
+  if (pg.spec !== undefined && (!str(pg.spec) || !fits(pg, 'spec', LIM.pageSpec, 'spec page.spec', cut))) problems.push('spec: page.spec must be one line of up to ' + LIM.pageSpec + ' characters');
   if (pg.todayPic !== undefined) checkPic(pg.todayPic, 'todayPic', problems);
   if (pg.fixPics !== undefined) { if (!Array.isArray(pg.fixPics) || pg.fixPics.length > LIM.pagePics) problems.push('spec: page.fixPics must be a list of up to ' + LIM.pagePics + ' pictures'); else pg.fixPics.forEach((p, i) => checkPic(p, 'fixPics ' + (i + 1), problems)); }
   const c = pg.change; if (c === undefined) return;
@@ -229,7 +244,7 @@ const SUPERVISOR_HEADING = 'What the supervisor decided in your place (and what 
 /** opts.type decides what a plan needs: research is not code, so it needs no files per step and no can-break note. Else the plan's own "type", else feature (the strict one). */
 function validate(kind, d, opts) {
   if (kind === 'overview') { const M = modulesLib(); return M ? M.shapeProblems(d) : ['modules-svg.js is missing beside build-page.js']; }
-  const problems = [];
+  const problems = []; const cut = (opts && opts.cut) || null; // item p: texts over a length cap are cut, not refused (fits)
   const type = (opts && opts.type) || (d && d.type) || 'feature';
   if (!d || typeof d !== 'object' || Array.isArray(d)) return [kind + '.json is not a JSON object'];
   if (!str(d.title)) problems.push('title is missing');
@@ -303,7 +318,7 @@ function validate(kind, d, opts) {
     });
     checkRound(d, problems, opts && opts.card);
   } else if (kind === 'plan') {
-    if (!d.spec) problems.push('spec is missing'); else { checkItem(Object.assign({ id: 'spec', map: 'Full spec' }, d.spec), 'spec', problems, {}); checkCanBreak(d.spec.canBreak, type, problems); checkShort(d.spec.short, problems); checkPage(d.spec.page, problems); checkAgreed(d.spec.agreed, type, opts && opts.readBack, problems); }
+    if (!d.spec) problems.push('spec is missing'); else { checkWith({ id: 'spec', map: 'Full spec' }, d.spec, 'spec', problems, { cut }); checkCanBreak(d.spec.canBreak, type, problems, cut); checkShort(d.spec.short, problems, cut); checkPage(d.spec.page, problems, cut); checkAgreed(d.spec.agreed, type, opts && opts.readBack, problems); }
     // Estimates: all or none of the tasks, and the whole job's own number (else the tasks add up).
     if (d.estimate !== undefined && !(typeof d.estimate === 'number' && Number.isFinite(d.estimate) && d.estimate >= 1 && d.estimate <= 9999)) problems.push('plan: estimate must be a number of minutes from 1 to 9999 (the whole job)');
     if (Array.isArray(d.tasks) && d.tasks.some((t) => t && t.estimate !== undefined) && d.tasks.some((t) => t && t.estimate === undefined)) problems.push('tasks: estimate is missing on some tasks: give every task an estimate (minutes), or none');
@@ -323,15 +338,15 @@ function validate(kind, d, opts) {
     else {
       if (d.tasks.length > LIM.tasks) problems.push('tasks: ' + d.tasks.length + ' tasks, limit ' + LIM.tasks + '. Split the work into two plans.');
       ids(d.tasks, 'task', problems);
-      d.tasks.forEach((t, i) => { if (!t || typeof t !== 'object') return problems.push('task ' + (i + 1) + ': is not an object'); checkItem(t, t.id || 'task ' + (i + 1), problems, { files: type !== 'research' }); if (t.needs !== undefined && !(Array.isArray(t.needs) && t.needs.every(str))) problems.push((t.id || 'task ' + (i + 1)) + ': needs must be a list of task ids'); });
+      d.tasks.forEach((t, i) => { if (!t || typeof t !== 'object') return problems.push('task ' + (i + 1) + ': is not an object'); checkItem(t, t.id || 'task ' + (i + 1), problems, { files: type !== 'research', cut }); if (t.needs !== undefined && !(Array.isArray(t.needs) && t.needs.every(str))) problems.push((t.id || 'task ' + (i + 1)) + ': needs must be a list of task ids'); });
     }
   } else if (kind === 'explain') {
-    if (!d.summary) problems.push('summary is missing'); else checkItem(Object.assign({ id: 'sum', map: 'Summary' }, d.summary), 'summary', problems, { mustCheck: true, mustProof: true });
+    if (!d.summary) problems.push('summary is missing'); else checkWith({ id: 'sum', map: 'Summary' }, d.summary, 'summary', problems, { mustCheck: true, mustProof: true, cut });
     if (!Array.isArray(d.changes) || !d.changes.length) problems.push('changes is missing: list each change in the order a request runs through the code');
     else {
       if (d.changes.length > LIM.changes) problems.push('changes: ' + d.changes.length + ', limit ' + LIM.changes + '. Merge small ones.');
       ids(d.changes, 'change', problems);
-      d.changes.forEach((c, i) => { if (!c || typeof c !== 'object') return problems.push('change ' + (i + 1) + ': is not an object'); checkItem(c, c.id || 'change ' + (i + 1), problems, { files: true }); });
+      d.changes.forEach((c, i) => { if (!c || typeof c !== 'object') return problems.push('change ' + (i + 1) + ': is not an object'); checkItem(c, c.id || 'change ' + (i + 1), problems, { files: true, cut }); });
     }
     checkRecord(d, problems, Object.assign({}, opts, { type }));
     const r = d.review;
@@ -482,6 +497,16 @@ function planHash(flowDir) {
   for (const f of ['plan.json', 'tasks.json']) { try { h.update(f + '\n' + fs.readFileSync(flowDir + '/' + f, 'utf8')); } catch (e) { h.update(f + ' missing'); } }
   return h.digest('hex');
 }
+/** The texts cut to fit the page (fits): said in the build's output, and kept in the open flow's record ("cut", flow-loose.js), so the
+ *  result page lists them; `flow.state` takes the new record too, for this page's own list and stamp. No open flow (a chat): only said. */
+function recordCuts(dir, kind, cuts, flow) {
+  process.stdout.write('[build-page] ' + cuts.length + ' text' + (cuts.length > 1 ? 's' : '') + ' over the length cap cut with "…" on the page (the full text stays in .flow/' + kind + '.json): ' + cuts.map((c) => c.where + ' (' + c.was + ' characters, cap ' + c.max + ')').join('; ') + '\n');
+  const L = hooksModule('flow-lib.js'); const LO = hooksModule('flow-loose.js'); let st = null;
+  try { st = L && LO ? L.readState(dir) : null; } catch (e) { st = null; }
+  if (!st || st.corrupt || !st.active) return;
+  for (const c of cuts) LO.loosened(dir, st, { kind: 'cut', what: kind + ' page: ' + c.where, detail: 'cut at ' + c.max + ' characters with "…"; the full text stays in .flow/' + kind + '.json' });
+  L.writeState(dir, st); if (flow.state) flow.state.loosened = st.loosened;
+}
 /** The guard enforces tasks.json, the user approves plan.json: they must say the same thing, and the page checks it before the
  *  user approves (the engine, flow-replan.js, checks it again after). Every task id is on both sides; every `files` and `tests`
  *  entry of a task is literally in that task's `files` in plan.json. Returns the problems (none when tasks is null: a chat has no tasks.json). */
@@ -601,9 +626,11 @@ if (require.main === module) {
   // What the supervisor decided in the user's place (flow-supervisor.js): every verdict, refusal and silent run, word for word, first.
   const SUPM = kind === 'explain' && flow.state ? hooksModule('flow-supervisor.js') : null; const supervisor = SUPM ? SUPM.list(dir) : null;
   const supervisorProblems = SUPM ? (have) => SUPM.pageProblems(have, supervisor) : null;
-  const problems = validate(kind, data, { type, card: flow.card, plainWords: kind === 'questions' ? plainWordsOf(dir) : [], readBack, agreed, reviewOpen, extras, unlocks, parked, supervisorProblems, e2eNotRun: /\be2e: not run\b/i.test(verifyText) }).concat(tasksP, mods.problems)
+  const cuts = kind === 'questions' ? null : []; // the plan and explain pages: a text over its cap is cut with "…", never refused (fits)
+  const problems = validate(kind, data, { type, card: flow.card, plainWords: kind === 'questions' ? plainWordsOf(dir) : [], readBack, agreed, reviewOpen, extras, unlocks, parked, supervisorProblems, e2eNotRun: /\be2e: not run\b/i.test(verifyText), cut: cuts }).concat(tasksP, mods.problems)
     .concat(kind === 'explain' && flow.state && flow.state.testsRed && hooksModule('flow-loose-checks.js') ? hooksModule('flow-loose-checks.js').greenClaims(data) : []); // tests red at the end: the page never says green
   if (problems.length) { process.stderr.write('[build-page] ' + kind + ' page NOT built. Fix these, then run again:\n- ' + problems.join('\n- ') + '\n'); process.exit(1); }
+  if (cuts && cuts.length) recordCuts(dir, kind, cuts, flow);
   // The tests and generated files the tasks may miss: on the page and in .flow/plan-missed.json for the plan critic; never a refusal.
   const missed = kind === 'plan' ? missedFiles(dir, data) : null;
   if (missed) fs.writeFileSync(dir + '/.flow/plan-missed.json', JSON.stringify(missed, null, 2) + '\n');

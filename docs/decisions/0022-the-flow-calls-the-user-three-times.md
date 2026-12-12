@@ -4,3 +4,7 @@
 - **Why:** The owner was called in the middle of flows for things the agent could do itself, could not tell what an interview option meant for them, and got lost in long replies. This reverses 'after 2 rounds ask the user' and 'no recommendation on the questions page'.
 - **Rejected:** Calling the user when a file is missing from the plan: plans list whole folders and the critic checks each task's files.; GitHub Issues as a tracker: dropped by the owner; the half-built code was removed.; Running the installer in the middle of a flow: the live hooks still change only after the final approval.
 - **Date:** 2026-12-09
+
+## Amended later
+
+Amended by 0024 (the loose way): a failed review is fixed in place for 2 review rounds; checks run at the gates, not at every turn end, and red after the fix tries leads the result page; a mid-flow change is shown at once, with no critic rounds, for one ok. The strict way keeps this record as written.
