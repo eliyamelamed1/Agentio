@@ -22,7 +22,7 @@ function refused(d, file, why, words) {
   const before = JSON.stringify(t1(d).files);
   const r = cli(d, 'extra', file, why || WHY);
   assert.notEqual(r.code, 0, file + ': expected a refusal\n' + r.out);
-  assert.match(r.err, words, file + ': the reason\n' + r.err);
+  if (words) assert.match(r.err, words, file + ': the reason\n' + r.err);
   assert.equal(JSON.stringify(t1(d).files), before, file + ': the task\'s files are unchanged');
   assert.equal((state(d).extras || []).length, 0, file + ': nothing recorded');
   return r;

@@ -3,7 +3,7 @@
 // condition), through the steps of the user's ok; each refusal (items a-f of the brief); the result page lists it first.
 const test = require('node:test'); const assert = require('node:assert'); const crypto = require('crypto');
 const path = require('path'); const cp = require('child_process');
-const { fs, at, project, hook, cli, state, setState, say, page, TASKS, L } = require('./helper');
+const { fs, at, project, hook, cli, state, setState, say, page, TASKS, L, TRANSCRIPT } = require('./helper');
 
 const sha = (t) => crypto.createHash('sha256').update(t).digest('hex');
 const ROLE = fs.readFileSync(path.join(__dirname, '..', '..', '..', 'team', 'roles', 'codebase-owner.md'));
@@ -23,9 +23,11 @@ function repo(o) {
   fs.mkdirSync(d + '/src', { recursive: true }); fs.writeFileSync(d + '/src/login.js', '');
   at(d, 'build'); setState(d, { tasks: TASKS.map((t, i) => Object.assign({}, t, { redSeen: i === 0 })) });
   assert.equal(write(d, 'builder-1', 'builder', 'src/login.js', 'code').code, 0);
-  if (o.ask !== null) say(d, o.ask || ASK);
+  if (o.ask !== null) said(d, o.ask || ASK);
   return d;
 }
+/** The user typed `text`: Claude Code's transcript holds it as a user entry (the supervisor's plan change checks it there), then the hook. */
+function said(d, text) { fs.appendFileSync(TRANSCRIPT, JSON.stringify({ type: 'user', message: { role: 'user', content: text } }) + '\n'); return say(d, text); }
 /** The agent's replan, checked: --start, the plan files, the page, a fresh plan critic, STATE replan. */
 function changePlan(d, add) {
   const tasks = TASKS.concat(add || T3); assert.equal(cli(d, 'replan', '--start').code, 0);

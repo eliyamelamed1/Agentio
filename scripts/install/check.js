@@ -73,7 +73,9 @@ function checkHome(dir, notes, home) {
   // The home's own flow adds a hook event (the sources wire it, the installed copy does not know it): with .claude/settings.json as at
   // the flow's start and agentio-user-hooks.js a plan file, only that event's missing entry waits. Any other settings drift fails.
   const fresh = W ? Wt.newEvents(dir) : []; const src = path.join(ROOT, 'workflow', 'hooks', 'agentio-user-hooks.js');
-  const waitsFor = (f, p) => { const m = /^hook +\.claude\/settings\.json has no (\w+) hook /.exec(p); return f === 'settings.json' && m && fresh.includes(m[1]) && W.wait(src, '.claude/settings.json') ? m[1] : null; };
+  // Likewise a PreToolUse matcher the flow widened (the prompt-scheduling tools): only the narrower matcher of our own group waits.
+  const wider = W ? Wt.newMatcher(dir) : false;
+  const waitsFor = (f, p) => { const m = /^hook +\.claude\/settings\.json has no (\w+) hook /.exec(p); if (f === 'settings.json' && wider && /^matcher +\.claude\/settings\.json hooks\.PreToolUse: /.test(p) && W.wait(src, '.claude/settings.json')) return 'PreToolUse matcher'; return f === 'settings.json' && m && fresh.includes(m[1]) && W.wait(src, '.claude/settings.json') ? m[1] : null; };
   for (const [f, hooks] of [['settings.json', !cloud], ['settings.local.json', false]]) {
     const rs = U.readSettings(path.join(c, f));
     if (rs.error) { problems.push('settings ' + rs.error); continue; }

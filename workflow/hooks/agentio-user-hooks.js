@@ -20,6 +20,7 @@ const OLD_EVENTS = ['SessionStart'];
 // three. PreToolUse runs the pre-push gate, which accepts a recent green record at once and otherwise runs the checks with its own
 // deadline of this minus 30 s (guards/prepush.js): 300 s covers one ordinary suite; a slower one is run by hand and remembered.
 const HOOK_TIMEOUT = { UserPromptSubmit: 15, PreToolUse: 300, Stop: 900, SubagentStart: 15, SubagentStop: 15 };
+const MATCHER = 'Edit|Write|MultiEdit|NotebookEdit|Bash|PowerShell|Agent|Task|CronCreate|ScheduleWakeup|RemoteTrigger|mcp__.*send_later.*|mcp__.*trigger.*';
 /** The hooks block. dir is the .claude folder the commands point at: "${CLAUDE_PROJECT_DIR}/.claude" or an absolute path (a path
  *  to its hooks/ folder is read as that .claude folder). PreToolUse has "onFailure": "block" (Claude Code v2.1.295+): a guard that
  *  times out or crashes blocks the tool call instead of letting it through. */
@@ -28,7 +29,9 @@ function wanted(dir) {
   const hook = (ev) => ({ type: 'command', command: 'node "' + base + '/guards/launch.js" ' + ev, timeout: HOOK_TIMEOUT[ev] });
   return {
     UserPromptSubmit: { hooks: [hook('UserPromptSubmit')] },
-    PreToolUse: { matcher: 'Edit|Write|MultiEdit|NotebookEdit|Bash|PowerShell|Agent|Task', hooks: [Object.assign(hook('PreToolUse'), { onFailure: 'block' })] },
+    // The prompt-scheduling tools too (CronCreate, ScheduleWakeup, RemoteTrigger, an MCP send-later or trigger tool): flow-guard blocks
+    // them while a flow is open, since a scheduled prompt could pass for the user's own message (flow-witness.js).
+    PreToolUse: { matcher: MATCHER, hooks: [Object.assign(hook('PreToolUse'), { onFailure: 'block' })] },
     Stop: { hooks: [hook('Stop')] },
     SubagentStart: { hooks: [hook('SubagentStart')] },
     SubagentStop: { hooks: [hook('SubagentStop')] },
@@ -117,7 +120,7 @@ function problems(s, label, want, hooks) {
   for (const ev of OLD_EVENTS) for (const g of ((s && s.hooks) || {})[ev] || []) for (const h of g.hooks || []) if (h && OURS.test(h.command || '')) out.push('old      ' + label + ' hooks.' + ev + ' still runs ' + h.command + ', which the kit no longer uses. Fix: node install.js --home takes it out');
   return out;
 }
-module.exports = { OURS, EVENTS, OLD_EVENTS, HOOK_TIMEOUT, wanted, readSettings, strip, put, save, fwd, problems, covers };
+module.exports = { OURS, EVENTS, OLD_EVENTS, HOOK_TIMEOUT, MATCHER, wanted, readSettings, strip, put, save, fwd, problems, covers };
 
 if (require.main === module) {
   const file = path.join(os.homedir(), '.claude', 'settings.json');

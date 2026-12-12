@@ -10,7 +10,7 @@ const git = (d, ...args) => { const r = cp.spawnSync('git', ['-c', 'user.email=t
 /** A toy project whose tests pass while src/login.js says "ok"; the flow at phase, everything committed (.flow/ ignores itself). */
 function repo(phase) {
   const d = project(); fs.mkdirSync(d + '/src', { recursive: true });
-  fs.writeFileSync(d + '/check.js', "process.exit(/ok/.test(require('fs').readFileSync('src/login.js', 'utf8')) ? 0 : 1)");
+  fs.writeFileSync(d + '/check.js', "process.exit(/^ok/.test(require('fs').readFileSync('src/login.js', 'utf8')) ? 0 : 1)");
   fs.writeFileSync(d + '/src/login.js', 'ok\n'); at(d, phase);
   git(d, 'init', '-q'); git(d, 'add', '-A'); git(d, 'commit', '-qm', 'start'); return d;
 }
@@ -37,7 +37,7 @@ test('an empty commit after green keeps green: the gate opens and the stop hook 
   assert.equal(L.treeHash(d), state(d).verifiedTree, 'same content, same hash');
   assert.equal(stop(d).code, 0); assert.equal(fs.existsSync(d + '/.flow/VERIFY.md'), false, 'unchanged since green: nothing ran');
   const e = repo('verify'); assert.equal(cli(e, 'verify').code, 0); git(e, 'commit', '-q', '--allow-empty', '-m', 'empty');
-  assert.equal(cli(e, 'next').code, 0, cli(e, 'status').err); assert.equal(state(e).phase, 'simplify');
+  assert.equal(cli(e, 'next').code, 0, cli(e, 'status').err); assert.equal(state(e).phase, 'review');
 });
 test('an amend that changes content makes green old; an amend of the message only does not', () => {
   const d = repo('verify'); commit(d, 'ok, first\n'); assert.equal(cli(d, 'verify').code, 0);
@@ -61,7 +61,7 @@ test('a green record stored by the earlier engine (hash without the tree) reads 
   const d = repo('verify'); assert.equal(cli(d, 'verify').code, 0);
   setState(d, { verifiedTree: crypto.createHash('sha1').update('').digest('hex') }); // what the earlier engine stored on a clean tree
   assert.match(cli(d, 'next').err, /not verified/); assert.equal(cli(d, 'verify').code, 0); assert.equal(cli(d, 'next').code, 0);
-  assert.equal(state(d).phase, 'simplify');
+  assert.equal(state(d).phase, 'review');
 });
 test('no commit yet: the hash works as before and still sees an edit', () => {
   const d = project(); cp.spawnSync('git', ['init', '-q'], { cwd: d });

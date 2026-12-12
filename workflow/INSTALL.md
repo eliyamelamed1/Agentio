@@ -60,7 +60,7 @@ Nothing to set up when `package.json` has a `test` script (and `typecheck`, `lin
 { "test": "npm test", "typecheck": "npx --no-install tsc --noEmit", "lint": "npx --no-install eslint .", "testFile": "npx vitest run {files}", "e2e": "npx playwright test", "timeoutSec": 240 }
 ```
 
-`testFile` is optional: the command for running only one task's test files when recording red. `testChanged` (in `agentio.config.json` `commands`) is optional too: the tests related to the changed files, run while building (`vitest related`, `jest --findRelatedTests`, a script); verify always runs `test`. `e2e` (in `commands`) is optional: the real-app check (a browser journey) that verify runs after test, typecheck and lint; without it `.flow/VERIFY.md` says "e2e: not run (no command)" and the explain page must say so. Add `.flow/` to `.git/info/exclude` if you do not want it in git.
+`testFile` is optional: the command for running only one task's test files when recording red. `testChanged` (in `agentio.config.json` `commands`) is optional too: the tests related to the changed files, run while building and simplifying (`vitest related`, `jest --findRelatedTests`, a script); verify always runs `test`. `e2e` (in `commands`) is optional: the real-app check (a browser journey) that verify runs after test, typecheck and lint; without it `.flow/VERIFY.md` says "e2e: not run (no command)" and the explain page must say so. Add `.flow/` to `.git/info/exclude` if you do not want it in git.
 
 ## Commands you type
 

@@ -28,12 +28,12 @@ test('A full flow through the installed kit: timeline, pace gate, explain line, 
   ok(K.cli(kit, 'next'), 'tests → build');
   ok(K.write(kit, 'src/login.js', 'module.exports = 1;\n'), 'build');
   ok(K.stop(kit), 'green stop'); K.say(kit, 'go on');
-  for (const ph of ['build', 'verify', 'simplify']) ok(K.cli(kit, 'next'), ph);
+  for (const ph of ['build', 'simplify', 'verify']) ok(K.cli(kit, 'next'), ph);
   const sig = () => K.sig('codebase-owner', 'code', K.hashOf(kit, 'code'));
   ok(K.write(kit, '.flow/REVIEW.md', sig() + 'RESULT: FAIL\n## Fix\n- a missing null check in login [code-edge]\n## Skipped\n', 'codebase-owner-1'), 'review round 1');
   assert.match(ok(K.cli(kit, 'next'), 'review FAIL').out, /Review failed\. Back to build, round 1/);
   ok(K.cli(kit, 'verify'), 'verify again');
-  for (const ph of ['build', 'verify', 'simplify']) ok(K.cli(kit, 'next'), 'round 2 ' + ph);
+  for (const ph of ['build', 'simplify', 'verify']) ok(K.cli(kit, 'next'), 'round 2 ' + ph);
   ok(K.write(kit, '.flow/REVIEW.md', sig() + 'RESULT: PASS\n## Fix\n## Skipped\n', 'codebase-owner-2'), 'review round 2');
   ok(K.cli(kit, 'next'), 'review → retro');
 
@@ -121,7 +121,7 @@ function toReview(kit, started) {
   ok(K.write(kit, 'src/_tests/login.test.js', "require('node:test')('login', () => {});\n"), 'the test'); ok(K.cli(kit, 'red'), 'red');
   ok(K.cli(kit, 'next'), 'tests → build'); ok(K.write(kit, 'src/login.js', 'module.exports = 1;\n'), 'build');
   ok(K.cli(kit, 'verify'), 'verify');
-  for (const ph of ['build', 'verify', 'simplify']) ok(K.cli(kit, 'next'), ph);
+  for (const ph of ['build', 'simplify', 'verify']) ok(K.cli(kit, 'next'), ph);
 }
 
 test('Gaming the numbers: real findings need evidence, the records are the engine\'s, a hand edit is refused at close, the depth cannot shrink', () => {
@@ -131,7 +131,7 @@ test('Gaming the numbers: real findings need evidence, the records are the engin
   ok(K.write(kit, '.flow/REVIEW.md', sig() + 'RESULT: FAIL\n## Fix\n- off by one in src/login.js [code-edge] [high]\n- a stale comment in src/other.js [code-stale-docs] [low]\n## Skipped\n', 'codebase-owner-1'), 'round 1');
   ok(K.cli(kit, 'next'), 'review FAIL → build');
   ok(K.write(kit, 'src/login.js', 'module.exports = 2;\n'), 'the fix of the first finding'); ok(K.cli(kit, 'verify'), 'verify');
-  for (const ph of ['build', 'verify', 'simplify']) ok(K.cli(kit, 'next'), 'round 2 ' + ph);
+  for (const ph of ['build', 'simplify', 'verify']) ok(K.cli(kit, 'next'), 'round 2 ' + ph);
   ok(K.write(kit, '.flow/REVIEW.md', sig() + 'RESULT: PASS\n## Fix\n## Skipped\n', 'codebase-owner-2'), 'round 2'); ok(K.cli(kit, 'next'), 'review → retro');
   const sm = JSON.parse(ok(K.cli(kit, 'timeline', '--json'), 'timeline').out);
   assert.equal(sm.judgedFindings, 2); assert.equal(sm.realFindings, 1, 'the finding nobody followed up is not real');

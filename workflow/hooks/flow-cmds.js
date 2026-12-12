@@ -256,4 +256,27 @@ function dotnetWrites(cmd) {
   return out;
 }
 
-module.exports = { writes, dotnetWrites, positional, FS_WRITE_CALL, NULLS };
+/** A nested Claude Code session run from a shell (words after wrappers): claude, claude-code, the package @anthropic-ai/claude-code
+ *  (any @version, by npx, npm exec, pnpm dlx ...), or a JS runtime (node, bun, deno, tsx) running a script of that package. The options
+ *  that make it one: --agents / --agent (agents defined for that session only, a supervisor among them that no hook can check), -p /
+ *  --print (a headless session of its own), and -c / --continue, -r / --resume, --session-id, --fork-session (they reuse or name a
+ *  session id, so its writes would pass for this flow's session). The option, or null. A bare `claude` stops at the "--" that ends its
+ *  options; a package spec reads past it (npm exec <pkg> -- <args>: the args are the tool's). A short cluster with p, c or r counts. */
+const CLAUDE_BIN = /^claude(-code)?(\.(exe|cmd|ps1|[cm]?js))?$/i;
+const JS_RUN = /^(node|nodejs|bun|deno|tsx|ts-node)(\.exe)?$/i;
+const CLAUDE_OPT = (a) => /^--(agents?|print|continue|resume|session-id|fork-session)(=|$)/i.test(a) || /^-[a-zA-Z]*[pcr][a-zA-Z]*$/.test(a);
+/** A package spec or a script path of Claude Code: the last name without its @version is claude or claude-code, or the path runs through
+ *  a claude-code folder, or ends in claude or cli.js under @anthropic-ai. */
+function claudeWord(w) {
+  const s = String(w || '').replace(/\\/g, '/'); const last = s.replace(/\/+$/, '').replace(/^.*\//, '').replace(/^(.+?)@[^@]*$/, '$1');
+  return CLAUDE_BIN.test(last) || /(^|\/)claude-code(@[^/]*)?(\/|$)/i.test(s) || /@anthropic-ai\/(.+\/)?(claude|cli\.[cm]?js)$/i.test(s);
+}
+function nestedClaude(ws) {
+  let k = 0; const v = String(ws[0] || '').replace(/^.*[\\/]/, '');
+  if (JS_RUN.test(v)) { k = ws.findIndex((a, i) => i > 0 && !/^-/.test(a) && !/^(run|x|exec)$/i.test(a)); if (k < 0 || !claudeWord(ws[k])) return null; }
+  else if (!claudeWord(ws[0])) return null;
+  const args = ws.slice(k + 1); const spec = k > 0 || /[@/\\]/.test(String(ws[0] || '')) && !CLAUDE_BIN.test(v); const end = spec ? -1 : args.indexOf('--');
+  return (end < 0 ? args : args.slice(0, end)).find((a) => a !== '--' && CLAUDE_OPT(a)) || null;
+}
+
+module.exports = { writes, dotnetWrites, positional, nestedClaude, claudeWord, FS_WRITE_CALL, NULLS };

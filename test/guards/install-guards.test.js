@@ -13,7 +13,7 @@ test('The installed settings hold one command per event: the launcher', () => {
   const s = json(d + '/.claude/settings.json');
   assert.deepEqual(cmds(s), { UserPromptSubmit: [LAUNCH('UserPromptSubmit')], PreToolUse: [LAUNCH('PreToolUse')], Stop: [LAUNCH('Stop')], SubagentStart: [LAUNCH('SubagentStart')], SubagentStop: [LAUNCH('SubagentStop')] });
   assert.equal(s.hooks.SubagentStart[0].hooks[0].timeout, 15); assert.equal(s.hooks.SubagentStop[0].hooks[0].timeout, 15);
-  assert.equal(s.hooks.PreToolUse[0].matcher, 'Edit|Write|MultiEdit|NotebookEdit|Bash|PowerShell|Agent|Task');
+  assert.equal(s.hooks.PreToolUse[0].matcher, 'Edit|Write|MultiEdit|NotebookEdit|Bash|PowerShell|Agent|Task|CronCreate|ScheduleWakeup|RemoteTrigger|mcp__.*send_later.*|mcp__.*trigger.*');
   assert.equal(s.hooks.PreToolUse[0].hooks[0].timeout, 300, 'the pre-push gate stops 30 s before this');
   assert.equal(s.hooks.PreToolUse[0].hooks[0].onFailure, 'block', 'a guard that times out or crashes blocks the call');
   assert.equal(s.hooks.Stop[0].hooks[0].timeout, 900);

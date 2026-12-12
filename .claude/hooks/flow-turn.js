@@ -40,7 +40,7 @@ function turn(input) {
   /** An accepted approval-type action: its receipt (out of the repo) and its one line in this turn's text. */
   const receipt = (d, what) => got.push(R.record(d, input, what + ' of ' + label(d)));
   /** The approval's receipt kept in the flow state too: the engine closes a flow only with the explain one (flow-lib closeProblem). */
-  const kept = (s, kind) => { s.receipts = Object.assign({}, s.receipts, { [kind]: { at: new Date().toISOString(), prompt: typed.slice(0, R.PROMPT_MAX), session: input.session_id } }); };
+  const kept = (s, kind) => { s.receipts = Object.assign({}, s.receipts, { [kind]: { at: new Date().toISOString(), prompt: typed.slice(0, R.PROMPT_MAX), session: input.session_id, pid: require('./flow-witness').claudePid() } }); }; // pid: the Claude Code process the user typed in (flow-witness.js)
   const tagged = (list, priority) => list.filter(Boolean).map((text) => ({ text, priority }));
   let alarms = []; // filled once the kit and the seals are read (priority ALARM)
   const say = (line) => { throw new Said(tagged(got.concat(line), ANSWER).concat(tagged(alarms, ALARM))); };
@@ -183,18 +183,19 @@ function turn(input) {
       const ind = IND.check(dir, state, 'critic');
       if (!ind.ok) { out.push('Nothing was approved: ' + ind.why); return; }
       const re = state.replan ? RP.apply(dir, state) : null; if (re && re.error) { out.push('Nothing was approved: ' + re.error); return; }
-      state.approvals.plan = true; state.approvedPlan = L.planHash(dir); S.sealPlan(dir, state); receipt(dir, re ? 'the changed plan' : 'the plan'); kept(state, 'plan');
+      state.approvals.plan = true; state.approvedPlan = L.planHash(dir); S.sealPlan(dir, state); receipt(dir, re ? 'the changed plan' : 'the plan'); kept(state, 'plan'); state.userPlan = require('./flow-supervisor').planOf(re ? state.tasks : RP.read(dir, state).tasks); // the last plan the user approved
       if (re) { out.push(re.text + ' Go on with the work.', IND.modeLine(ind.mode)); return; }
       if (state.card && L.factory()) L.factory().onPlanApproved(dir, state); // the card is built now; its tier and acceptance are kept
       out.push('The user approved the plan. .flow/plan.json and tasks.json are now frozen. Run: ' + STATE_CLI + ' next', IND.modeLine(ind.mode)); return;
     }
     if (state.phase === 'explain' && !state.approvals.explain) {
       if (!page('explain.html')) { out.push('The user said ok, but there is no explain page yet, so nothing was approved. Build .flow/explain.html and show it.'); return; }
+      const old = require('./flow-stamp').stale(dir, state); if (old) { out.push('Nothing was approved: ' + old + ', then ask again.'); return; } // extras, unlocks, parked points ... recorded after the page was built
       if (state.reviewOpen && !fs.readFileSync(L.flowDir(dir) + '/explain.html', 'utf8').includes('Review: still failing after')) { out.push('Nothing was approved: the explain page must lead with "Review: still failing after ' + state.reviewRounds + ' rounds" and the open findings' + (state.reviewFindings ? ' of ' + state.reviewFindings : '') + '. Rebuild it (PAGE explain), then ask again.'); return; }
       // Decisions are kept, plans are not: a flow closes only with its decision record or an explicit "none" (flow-state.js decision).
       if (!state.decision) { out.push('Nothing was approved: this flow has no decision record yet. Run: ' + STATE_CLI + ' decision (from .flow/decision.json), or ' + STATE_CLI + ' decision --none "<reason>"; rebuild the explain page, then ask again.'); return; }
       state.approvals.explain = true; state.active = false; state.done = new Date().toISOString(); receipt(dir, 'the result (explain page)'); kept(state, 'explain');
-      T.add(dir, { k: 'end', how: 'done' }); try { ST.write(dir, root, state); } catch (e) { /* the record written at explain stays */ }
+      T.add(dir, { k: 'end', how: 'done' }); try { ST.write(dir, root, state); } catch (e) { /* the record written in retro (STATE decision) stays */ }
       const tail = state.card && L.factory() ? L.factory().onDone(dir, state) : null; const inst = homeRepo && H.same(dir, homeRepo) ? H.installLine(dir, state) : null;
       out.push('The user approved the result. The flow is closed. Say so in one line.' + (tail ? '\n' + tail : '') + (inst ? '\n' + inst : '')); return;
     }
@@ -232,12 +233,19 @@ function turn(input) {
     } else if (plainOk && !answerOnly && L.waiting(state) && !asked) approve();
     else if (plainOk && !L.waiting(state) && !state.paused) out.push('Nothing was approved: nothing waits for approval right now (phase: ' + state.phase + '). Take the message as it is.');
     else if (prompt && !plainOk && !state.paused && state.phase === 'explain' && !state.approvals.explain && !kitOk && !sealOk && !scopeOk && !depthOk) T.add(dir, { k: 'reopen' }); // words, not an ok, at the explain stop: the user found something (an escape)
-    const answers = asText && !approveNamed && !kitOk && !sealOk && !scopeOk && !depthOk && prompt && !state.paused && state.phase === 'questions' && state.asked && !state.answered;
+    // The page's last part " · Unclear: <text>" (its "What was unclear" box; build-page.js refuses "·" and "unclear:" in labels and
+    // titles) is never an answer: cut at its LAST occurrence.
+    let cut = null; for (const m of prompt.matchAll(/(?:^|\s+·\s+)Unclear:\s*/g)) if (/\S/.test(prompt.slice(m.index + m[0].length))) cut = m;
+    const unclear = cut ? [cut[0], prompt.slice(cut.index + cut[0].length)] : null; const said = cut ? prompt.slice(0, cut.index).trim() : prompt;
+    const answers = asText && !approveNamed && !kitOk && !sealOk && !scopeOk && !depthOk && said && !state.paused && state.phase === 'questions' && state.asked && !state.answered;
+    if (unclear && asText && !state.paused && state.phase === 'questions' && state.asked) out.push('[flow] The user said what was unclear on the interview page: ' + unclear[1].replace(/\s+/g, ' ').trim().slice(0, 400).replace(/[\s.]+$/, '') + '. Write it to .flow/DECISIONS.md under "Interview feedback", and fix the page before asking again.');
     // "your picks" (also "... · your picks for the rest"): the agent's pick answers each open question. Only in a part of the copied line
     // without a colon: the "label: value" parts hold the agent's own labels and option titles (build-page.js refuses the phrase there too).
-    const picks = answers && prompt.split(/\s+·\s+/).some((p) => !p.includes(':') && /\byour\s+picks\b/i.test(p));
+    const picks = answers && said.split(/\s+·\s+/).some((p) => !p.includes(':') && /\byour\s+picks\b/i.test(p));
     // The read-back has no pick: "your picks" never answers it.
-    if (answers && (!picks || /Read-back:\s*NOT ANSWERED/.test(prompt)) && /NOT ANSWERED/.test(prompt)) out.push('Some questions are NOT ANSWERED. Nothing is picked for the user: ask those again (a new page, STATE asked) and wait.');
+    // A "<label>: NOT ANSWERED" part inside the Unclear text (a label that held " · Unclear:") still leaves that question open.
+    const open = (re) => re.test(said) || (!!unclear && /:\s*NOT ANSWERED/.test(unclear[1]) && re.test(unclear[1]));
+    if (answers && (!picks || open(/Read-back:\s*NOT ANSWERED/)) && open(/NOT ANSWERED/)) out.push('Some questions are NOT ANSWERED. Nothing is picked for the user: ask those again (a new page, STATE asked) and wait.');
     else if (answers) { state.answered = true; receipt(dir, 'the answers to the questions page'); out.push((picks ? 'The user took your picks: write the pick of every question they did not answer (pick and pickWhy of .flow/questions.json), each other answer' : 'The user answered the questions. Write each answer') + ', and the confirmed read-back lines word for word, to .flow/DECISIONS.md, then run: ' + STATE_CLI + ' next'); }
     else if (asked && asText && !okUsed && !approveNamed && !sealOk && !scopeOk && !depthOk && prompt && !state.paused) {
       receipt(dir, 'an answer to "' + String(asked).slice(0, 40) + '"'); out.push('You had asked the user: "' + asked + '". This message is their answer.');
@@ -259,8 +267,9 @@ function turn(input) {
       'Commands: STATE = ' + STATE_CLI + ' · PAGE = ' + PAGE_CLI + ' (run from the repo root).',
       'Rules: follow the flow skill. Change phase only with: STATE next (it checks the gate). Stay inside the task files. Record decisions in .flow/DECISIONS.md, out-of-scope ideas in .flow/LATER.md.'
     );
-    // Words mid-work (4 words or more; no approval, command or ok-word) may change the task: replan in place (flow-replan.js).
-    if (RP.PHASES.includes(state.phase) && state.approvedPlan && !plainOk && !cmd && !named && !kitOk && !sealOk && !scopeOk && !depthOk && typed.split(/\s+/).length >= 4) phase.push('[flow] The user wrote during the work. If it changes the task: update the plan in place (STATE replan --start, edit plan.json and tasks.json, critic, STATE replan) and ask for one /flow ok. Never start a new flow for it.');
+    // Words mid-work (4 words or more; no approval, command or ok-word) may change the task: replan in place (flow-replan.js). A harness
+    // notice (a background task done, a helper's hand-back) is not the user's words (RP.fromUser).
+    if (RP.PHASES.includes(state.phase) && state.approvedPlan && RP.fromUser(typed) && !plainOk && !cmd && !named && !kitOk && !sealOk && !scopeOk && !depthOk && typed.split(/\s+/).length >= 4) { phase.push('[flow] The user wrote during the work. If it changes the task: update the plan in place (STATE replan --start, edit plan.json and tasks.json, critic, STATE replan) and ask for one /flow ok, or the supervisor\'s ok for these words (STATE replan --supervisor). Never start a new flow for it.'); const no = require('./flow-supervisor').keep(dir, state, typed, input); if (no) phase.push(no); } // kept: the message a supervisor's replan may answer
   } else if (!state || (!state.active && !state.corrupt)) {
     if (forced) phase.push('[flow] The user typed /flow. You MUST start the flow for this task: load the flow skill, pick the type (feature, bug, refactor, research), then run: ' + STATE_CLI + ' start <type> "<task in one line>"');
     else phase.push('[flow] No flow is open. If this message is a task that needs planning (a feature, a change across files, a risky fix, a design or research task), start the flow by yourself: load the flow skill, then run: ' + STATE_CLI + ' start <type> "<task in one line>" with type feature, bug, refactor or research. Say in your first line which type you picked. A quick question or a one-file tweak: just do it, no flow.');

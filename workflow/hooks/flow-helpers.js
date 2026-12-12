@@ -3,8 +3,8 @@
 // the session's helpers is in this ledger, the Stop hook (flow-proof.js) runs no check and counts no red round: the main agent's turn
 // ended while a helper is still fixing. It pauses only that count (never a gate of flow-state.js), and strictly: per helper at most
 // MAX_STOPS paused stops and MAX_MIN minutes since it started; past either it is dropped, so a helper that never ends, or a lost
-// SubagentStop, cannot switch the red count off. Per session at most MAX_PAUSED paused stops since the last counted red round, whatever
-// the number of helpers, so helpers started one after another cannot pause without end. Any doubt (no session or agent id, an
+// SubagentStop, cannot switch the red count off. Per session at most MAX_PAUSED paused stops in all (a counted red round does not
+// reset it), whatever the number of helpers, so helpers started one after another cannot pause without end. Any doubt (no session or agent id, an
 // unreadable ledger, a bad or future start time) pauses nothing. The ledger lives in the flow state home (out of the repo, guarded like
 // the state): helpers-<session hash>.json.
 // ON unless the owner sets "flow": { "helperPause": false } in agentio.config.json (enabled()): off, every red stop counts as before
@@ -17,7 +17,7 @@ const MAX_STOPS = 3; const MAX_MIN = 30; const MAX_MS = MAX_MIN * 60 * 1000; con
 const LINE = '[flow-proof] A helper agent is still working: no round counted (checks not run).';
 const ID = /^[\w.:@-]{1,160}$/;
 const idOf = (x) => (typeof x === 'string' && ID.test(x) ? x : null);
-/** The owner switched the helper pause on for this project (flow.helperPause: true, its own config or its home's). */
+/** The helper pause is on for this project: unless the owner set flow.helperPause to false (its own config or its home's). */
 const enabled = (dir) => L.setting(dir, 'flow.helperPause') !== false;
 /** The ledger file of one session. */
 const file = (session) => L.stateHome() + '/helpers-' + crypto.createHash('sha1').update(String(session)).digest('hex').slice(0, 16) + '.json';
@@ -52,7 +52,7 @@ function onEvent(event, input) {
   } catch (e) { /* a record only: the round then counts */ }
 }
 /** One Stop that would run the checks: each helper of the session within its limits counts this stop; one past a limit is dropped.
- *  True when at least one helper pauses the round, and the session is under MAX_PAUSED paused stops since its last counted round. */
+ *  True when at least one helper pauses the round, and the session is under MAX_PAUSED paused stops in all. */
 function pause(input, now) {
   const t = now === undefined ? Date.now() : now;
   const session = idOf(input && input.session_id); if (!session) return false;
@@ -68,17 +68,12 @@ function pause(input, now) {
   led.paused = used + (paused ? 1 : 0); write(session, led);
   return paused;
 }
-/** A red round was counted in this session: the session's paused stops start again from 0. */
-function counted(input) {
-  try { const session = idOf(input && input.session_id); const led = session ? read(session) : null; if (led && led.paused) { led.paused = 0; write(session, led); } } catch (e) { /* a record only */ }
-}
-/** pause() for one Stop call, asked at most once however many projects (a home) would run their checks; .used() after it;
- *  .counted() when a red round was counted. */
+/** pause() for one Stop call, asked at most once however many projects (a home) would run their checks; .used() after it.
+ *  A counted red round leaves the session's paused stops as they are: the cap holds for the whole session. */
 function pauser(input) {
   let asked = false; let res = false;
   const f = () => { if (!asked) { asked = true; try { res = pause(input); } catch (e) { res = false; } } return res; };
   f.used = () => asked && res;
-  f.counted = () => counted(input);
   return f;
 }
-module.exports = { onEvent, pause, pauser, counted, enabled, file, read, LINE, MAX_STOPS, MAX_MIN, MAX_PAUSED };
+module.exports = { onEvent, pause, pauser, enabled, file, read, LINE, MAX_STOPS, MAX_MIN, MAX_PAUSED };

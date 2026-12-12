@@ -41,7 +41,7 @@ test('verify: red tests keep the phase, green writes VERIFY.md and allows next',
   assert.notEqual(cli(d, 'next').code, 0);
   assert.notEqual(cli(d, 'verify').code, 0); assert.match(fs.readFileSync(d + '/.flow/VERIFY.md', 'utf8'), /RESULT: RED/);
   fs.writeFileSync(d + '/green', ''); assert.equal(cli(d, 'verify').code, 0); assert.match(fs.readFileSync(d + '/.flow/VERIFY.md', 'utf8'), /RESULT: GREEN/);
-  assert.equal(cli(d, 'next').code, 0); assert.equal(state(d).phase, 'simplify');
+  assert.equal(cli(d, 'next').code, 0); assert.equal(state(d).phase, 'review');
 });
 test('no result line: REVIEW.md has no PASS or FAIL line → refuse to move to the next phase', () => {
   const d = project(); at(d, 'review'); fs.writeFileSync(d + '/green', ''); cli(d, 'verify'); fs.writeFileSync(d + '/.flow/REVIEW.md', '# review\nlooks fine');

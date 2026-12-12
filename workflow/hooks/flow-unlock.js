@@ -40,16 +40,22 @@ function line(text, name) {
 /** The supervisor's unlock is on unless the owner set flow.agentUnlock or flow.supervisor to false (the project's or its home's config). */
 const on = (dir) => L.setting(dir, 'flow.agentUnlock') !== false && SUP.on(dir);
 const OFF = 'the supervisor\'s unlock is switched off: only the user\'s /flow unlock opens a locked test';
+/** The owner's keys that are false now, as the refusal names them: flow.supervisor, flow.agentUnlock, or both. */
+function offKeys(dir) {
+  const off = ['supervisor', 'agentUnlock'].filter((k) => L.setting(dir, 'flow.' + k) === false).map((k) => '"flow": { "' + k + '": false }');
+  return off.join(' and ') + (off.length > 1 ? ' are' : ' is') + ' set';
+}
 /** What the guard's block on a locked test adds: the signed unlock only when it is on. */
 function hint(dir, id, cli, rel) {
   return on(dir) ? ', or let the supervisor (the codebase-owner role, spawned fresh, that wrote none of the code) sign the fix in ' + recordOf(id) + ' (its role file, "Supervisor"), then run: ' + cli + ' unlock ' + rel : '. Only the user\'s /flow unlock opens it (' + OFF.split(': ')[0] + ').';
 }
-/** test(/it( calls and assert/expect calls in a test's text, counted by pattern. */
-const counts = (t) => [(String(t).match(/\b(?:test|it)(?:\.\w+)?\s*\(/g) || []).length, (String(t).match(/\b(?:assert|expect)\b/g) || []).length];
+/** test(/it( calls and assert/expect calls in a test's text, counted by pattern on the text with its comments and string literals taken
+ *  out (flow-script.js codeOnly; # comments for Python, Ruby and shell tests), so `// assert` or 'assert' in a string counts nothing. */
+const counts = (t, rel) => { const c = require('./flow-script').codeOnly(t, false, /\.(py|rb|sh|bash|pl|r)$/i.test(String(rel || ''))); return [(c.match(/\b(?:test|it)(?:\.\w+)?\s*\(/g) || []).length, (c.match(/\b(?:assert|expect)\b/g) || []).length]; };
 const oldFile = (h) => L.stateHome() + '/unlock-' + h + '.txt';
 /** STATE unlock: { text } after recording the unlock, or { error }. Changes `state` in place; the caller saves. */
 function unlock(dir, state, args, name) {
-  if (!on(dir)) return { error: OFF + ' (the owner switches it on with "flow": { "agentUnlock": true } in agentio.config.json).' };
+  if (!on(dir)) return { error: OFF + ' (' + offKeys(dir) + ' in agentio.config.json; the owner switches it on again by removing that or setting it to true).' };
   if (!PHASES.includes(state.phase)) return { error: 'unlock is for the tests, build, verify and simplify phases, with an approved plan (now: ' + state.phase + ').' };
   if (RP.waiting(state)) return { error: 'a replan is open, so the plan is not approved: no unlock until the changed plan is approved or the replan cancelled.' };
   if (!(state.approvals && state.approvals.plan)) return { error: 'unlock needs a plan the user approved; this flow has none (' + state.type + ').' };
@@ -101,7 +107,7 @@ function allows(dir, state, rel, tool, ti, abs) {
   }
   if (text !== null && S.sha(Buffer.from(text, 'utf8')) === u.sha) {
     let was = ''; try { was = fs.readFileSync(abs, 'utf8'); } catch (e) { /* none */ }
-    const [a, b] = [counts(was), counts(text)];
+    const [a, b] = [counts(was, rel), counts(text, rel)];
     if (b[0] < a[0] || b[1] < a[1]) return rel + ': the fix removes a test or a check: only the user can allow that (' + a[0] + ' tests and ' + a[1] + ' checks locked, ' + b[0] + ' and ' + b[1] + ' after the fix).';
     return SUP.sameLines(u.lines, SUP.diffLines(was, text)) || rel + ': the "Lines:" of ' + recordOf(u.task) + ' are not the lines this fix really changes, so the supervisor did not approve this change: only the user\'s /flow unlock opens it now.';
   }
@@ -120,14 +126,10 @@ function change(dir, u) {
   if (old === null) { const g = require('./flow-tree').git(dir, ['cat-file', 'blob', 'HEAD:./' + u.test]); if (g.status === 0) old = g.stdout; }
   let now = null; try { now = fs.readFileSync(dir + '/' + u.test, 'utf8'); } catch (e) { now = null; }
   if (old === null || now === null) return { note: 'the changed lines could not be read (' + (old === null ? 'no locked text kept' : 'the test is gone') + ')' };
-  const a = old.split(/\r?\n/); const b = now.split(/\r?\n/); const n = a.length; const m = b.length;
-  if (n * m > 4e6) return { note: 'the test is too long to compare here: see git diff' };
-  const t = Array.from({ length: n + 1 }, () => new Uint32Array(m + 1)); // longest common lines, from the end
-  for (let i = n - 1; i >= 0; i--) for (let j = m - 1; j >= 0; j--) t[i][j] = a[i] === b[j] ? t[i + 1][j + 1] + 1 : Math.max(t[i + 1][j], t[i][j + 1]);
-  const out = []; let removed = 0; let added = 0;
-  for (let i = 0, j = 0; i < n || j < m;) {
-    if (i < n && j < m && a[i] === b[j]) { i++; j++; } else if (j < m && (i === n || t[i][j + 1] >= t[i + 1][j])) { added++; out.push('+ ' + b[j++]); } else { removed++; out.push('- ' + a[i++]); }
-  }
+  const a = old.split(/\r?\n/); const b = now.split(/\r?\n/);
+  if (a.length * b.length > 4e6) return { note: 'the test is too long to compare here: see git diff' };
+  const out = L.guard('independence').lineDiff(a, b); // longest common lines, the one diff the supervisor's checks use too
+  const added = out.filter((l) => l[0] === '+').length; const removed = out.length - added;
   return { removed, added, lines: out.slice(0, MAX_LINES), more: Math.max(0, out.length - MAX_LINES) };
 }
 module.exports = { unlock, allows, lines, recordOf, hint, on, change, counts, PHASES };

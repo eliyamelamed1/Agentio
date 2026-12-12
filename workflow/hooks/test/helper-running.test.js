@@ -4,7 +4,7 @@
 const test = require('node:test'); const assert = require('node:assert');
 const { project, hook, state, at } = require('./helper');
 const stop = (d, session) => hook('flow-proof.js', d, { hook_event_name: 'Stop', session_id: session });
-const helper = (d, session, event) => hook('flow-helpers.js', d, { hook_event_name: event, session_id: session, agent_id: 'helper-1', agent_type: 'builder' });
+const helper = (d, session, event) => { const env = Object.assign({}, process.env, { CLAUDE_PROJECT_DIR: d }); delete env.FLOW_HOOK; require('child_process').spawnSync(process.execPath, [require('path').join(__dirname, '..', '..', '..', 'guards', 'launch.js'), event], { input: JSON.stringify({ cwd: d, hook_event_name: event, session_id: session, agent_id: 'helper-1', agent_type: 'builder' }), encoding: 'utf8', env }); };
 
 test('red checks while a helper runs: the stop goes through and no round is counted', () => {
   const d = project(); at(d, 'build');

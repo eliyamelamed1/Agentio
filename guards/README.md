@@ -102,7 +102,14 @@ scheduled task, a background sub-agent reporting back, a message from another se
   A report that merely contains "ok" approves nothing.
 - **Receipt.** Each accepted action is written to `~/.claude/flow-state/<project id>.receipts.jsonl` (time, the prompt cut to 80
   characters, the session) and the same turn says it in one line: `[flow] Approved by the user's message: the plan of project a.`
-  `flow-state.js status` lists the flow's receipts. The guard blocks every agent write to that folder and to Claude's transcripts.
+  `flow-state.js status` lists the flow's receipts. The guard blocks every agent write to that folder and to Claude's transcripts
+  that it can read on a command line or a file tool's path. Limit: a script file the agent writes and runs is read only for its
+  text (a tripwire on the kit's module names, the records' guards, Claude Code and its Agent SDK); a disguised one can still write
+  there, since the kit does not switch on Claude Code's sandbox. Turn the sandbox on, with `~/.claude/flow-state` and the project's
+  `.claude/` denied for writes, for a hard wall.
+- **Scheduled prompts.** While a flow is open the guard blocks the tools that schedule a prompt into Claude Code (CronCreate,
+  ScheduleWakeup, RemoteTrigger, an MCP send-later or trigger tool; all in the PreToolUse matcher), and remembers any use of them
+  with no flow open: a message from a session that scheduled one never backs a supervisor's plan change.
 
 ## The pre-push gate (`prepush.js`)
 
@@ -137,9 +144,26 @@ The same records let the supervisor settle what would need the user mid-flow (`w
 wrong locked test (`.flow/UNLOCK-<task>.md`, then `STATE unlock <file>` opens the test for that text only), an open decision within
 the approved plan (`.flow/SETTLE.md`, then `STATE settle`), a plan change the user's own kept message asked for (`.flow/REPLAN-OK.md`,
 then `STATE replan --supervisor`). The signer is the supervisor: its agent type is exactly
-`codebase-owner`, it wrote nothing in the flow, and every codebase-owner definition Claude Code may load (the project's, the home's,
-the user's `.claude/agents/`) is the one the kit installed, by the install manifest's hash; those files are locked during a flow.
-Strong mode only, one verdict per point, a refusal final. On by default; `flow.supervisor: false` in agentio.config.json switches it
-off, `flow.agentUnlock: false` only the unlock; `config-rules` blocks an agent write that changes either key, or `flow.helperPause`.
-Honest limits: the main agent starts the supervisor and writes its request; an agent defined for one session only (`claude
---agents`) is invisible to a hook.
+`codebase-owner`, it wrote nothing in the flow, and every codebase-owner definition Claude Code may load (every `.claude/agents/`
+from the project up to the file system's root, their subfolders, the user's, `$CLAUDE_CONFIG_DIR/agents`, the managed folder) is
+the one the kit installed, at a place the kit installs to, by the install manifest's hash; any `.claude/agents/` and
+`agentio-installed.json` is locked during a flow (`workflow/hooks/flow-roles.js`). The verdict also needs the supervisor's run as
+the hooks saw it (`workflow/hooks/flow-witness.js`): SubagentStart before its write and SubagentStop after, in one Claude Code
+session and, on Linux, one process, the role unchanged at both ends, and the run's own transcript holding the Write of exactly that text; the
+verdict's process must be, on Linux, the one of the user's plan approval (a resumed nested session shares the session id, not the process).
+The result page says for every verdict whether its run was seen. (No run is asked for only where no settings file wires our
+SubagentStop and the flow has no run ledger at all, an older install; the page then says the run was not seen.) A plan change answers only a kept message that Claude Code's
+transcript holds as a plain user entry, from a session that scheduled no prompt; the in-repo `.flow/state.json` keeps its sha256
+only. Strong mode only, one verdict per point, a refusal final (a refused question is parked). On by default; `flow.supervisor:
+false` in agentio.config.json switches it off, `flow.agentUnlock: false` only the unlock; `config-rules` blocks an agent write that
+changes either key, or `flow.helperPause`, and a switch that is false when the flow opens (or read false since) stays false until
+it closes, whatever a git move does to the file. Between flows the config is read as it is.
+Honest limits: the main agent starts the supervisor and writes its request. While a flow is open flow-guard blocks a nested Claude
+Code session in every spelling it can read (`claude -p`, `--agents`, `-c`, `--resume`, `--session-id`, `@anthropic-ai/claude-code`
+at any version through npx or `npm exec`, `node .../claude-code/cli.js`) and a script whose text names Claude Code, its Agent SDK,
+the kit's modules or the records' guards by their path. The process check reads Linux's `/proc` (flow-witness.js): on macOS and
+Windows every pid is unknown and only the session is checked, so there a resumed nested session is stopped by the guard's
+command-line block alone. What stays possible: the agent has a shell, and the kit does not switch on Claude Code's
+sandbox, so a script of its own with its text disguised can still append the authors log, the run's start and stop and a
+transcript, or use the Agent SDK with `resume` to sign in this session. Each is one more record to forge, and the page shows the
+runs the hooks saw; Claude Code's sandbox with `~/.claude/flow-state` and the project's `.claude/` denied for writes closes it.

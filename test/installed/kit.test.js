@@ -44,7 +44,7 @@ function featureFlow(kit) {
   blocked(K.stop(kit), /^\[flow-proof\] Not done: checks are red \(round 1 of 6\)\. Fix the code, not the tests\./, 'no stop while red');
   ok(K.write(kit, 'src/login.js', 'module.exports = 1;\n'), 'build');
   ok(K.stop(kit), 'green stop');
-  for (const ph of ['build', 'verify', 'simplify']) ok(K.cli(kit, 'next'), ph);
+  for (const ph of ['build', 'simplify', 'verify']) ok(K.cli(kit, 'next'), ph);
   const body = 'RESULT: PASS\n## Fix\n## Skipped\n';
   ok(K.write(kit, '.flow/REVIEW.md', K.sig('codebase-owner', 'code', K.hashOf(kit, 'code')) + body), 'the main agent writes the review');
   const self = K.cli(kit, 'next'); assert.equal(self.code, 1);

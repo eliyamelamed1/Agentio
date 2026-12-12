@@ -52,15 +52,19 @@ test('the same file elsewhere, or with arguments off its list, stays blocked', (
   blocked(hbash(h, h, 'node --inspect scripts/decisions.js --write'), 'a runtime flag before the script');
 });
 
-test('a trusted script changed in the working tree runs only when the current task names it', () => {
+// REVIEW-2: a script trusted only because the task names it (changed since HEAD) may load nothing of the kit (no hook module, no guard).
+const PLAIN = "// changed\nconsole.log('decisions');\n";
+test('a trusted script changed in the working tree runs only when the current task names it, and then only when it loads nothing of the kit', () => {
   const w = kitHome(); const h = w.home; openA(w);
   fs.appendFileSync(h + '/scripts/decisions.js', '// changed\n');
   blocked(hbash(h, h, 'node scripts/decisions.js --write'), 'changed, no task names it');
   const v = kitHome(); homeTask(v, ['scripts/decisions.js']); fs.appendFileSync(v.home + '/scripts/decisions.js', '// changed\n');
-  ok(hbash(v.home, v.home, 'node scripts/decisions.js --write'), 'changed, named by the current task');
+  blocked(hbash(v.home, v.home, 'node scripts/decisions.js --write'), 'changed, named by the current task, but it loads a hook module');
+  fs.writeFileSync(v.home + '/scripts/decisions.js', PLAIN);
+  ok(hbash(v.home, v.home, 'node scripts/decisions.js --write'), 'changed, named by the current task, loads nothing of the kit');
   fs.appendFileSync(v.home + '/scripts/test-map.js', '// changed\n');
   blocked(hbash(v.home, v.home, 'node scripts/test-map.js'), 'another trusted script, changed and not named');
-  const g = kitHome(); homeTask(g, ['scripts/**']); fs.appendFileSync(g.home + '/scripts/decisions.js', '// changed\n');
+  const g = kitHome(); homeTask(g, ['scripts/**']); fs.writeFileSync(g.home + '/scripts/decisions.js', PLAIN);
   ok(hbash(g.home, g.home, 'node scripts/decisions.js --write'), 'changed, named by a folder pattern of the current task');
 });
 

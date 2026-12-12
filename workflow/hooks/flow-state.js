@@ -144,7 +144,7 @@ const GATES = {
   build: () => { const t = state.tasks.find((x) => !x.redSeen); return t ? 'task ' + t.id + ' never went red, so it was not built test-first. Run: flow-state.js task ' + t.id : null; },
   work: () => null,
   verify: () => (isVerified() ? SCR.why(L, dir, state) : 'not verified. Run: flow-state.js verify (tests, typecheck and lint must be green on the current files).'),
-  simplify: () => (isVerified() ? SCR.why(L, dir, state) : 'the simplify pass changed files. Run: flow-state.js verify'),
+  simplify: () => (L.quick(state) ? require('./flow-proof').quickGate(dir, state) : !isVerified() ? 'the simplify pass changed files. Run: flow-state.js verify' : null) || SCR.why(L, dir, state), // before verify: changed-files checks (L.quick)
   review: () => {
     if (isCode() && !isVerified()) return 'files changed since the last green run. Run: flow-state.js verify';
     const shots = SCR.why(L, dir, state); if (shots) return shots;
@@ -180,7 +180,7 @@ if (verb === 'start') {
   const old = ['VERIFY.md', 'REVIEW.md', 'PLAN-CRITIC.md', 'RETRO.md', 'PACE.md', 'DECISIONS.md', 'LATER.md', 'plan.html', 'explain.html', 'questions.html', 'tasks.json', 'plan.json', 'explain.json', 'questions.json'].filter((f) => fs.existsSync(F + '/' + f)).concat(fs.existsSync(F) ? fs.readdirSync(F).filter((f) => /^REVIEW-(?:(?:security|second|page)(?:-\d+)?|\d+)\.md$/.test(f)) : []);
   if (old.length) { const h = F + '/history/' + new Date().toISOString().replace(/[:.]/g, '-'); fs.mkdirSync(h, { recursive: true }); for (const f of old) fs.renameSync(F + '/' + f, h + '/' + f); }
   state = { active: true, paused: false, type, task: words.join(' ').trim() || (card && card.title) || '', phases: L.TYPES[type], phase: L.TYPES[type][0], approvals: { plan: false, explain: false }, tasks: [], current: null, proofRounds: 0, reviewRounds: 0, verified: false, started: new Date().toISOString() };
-  state.kitBase = K.snapshot(root); // the tamper check compares against the kit as it is when the flow opens
+  state.kitBase = K.snapshot(root); state.switches = L.switchesAt(dir); // the tamper check compares against the kit as it is when the flow opens; an owner's switch false now stays false (flow-lib switchFloor)
   { const g = require('child_process').spawnSync('git', ['rev-parse', '--verify', '-q', 'HEAD'], { cwd: dir, encoding: 'utf8' }); if (g.status === 0 && /^[0-9a-f]{40,64}$/.test(g.stdout.trim())) state.openedAt = g.stdout.trim(); } // install.js --check compares the live copy with it (scripts/install/waiting.js)
   if (card) { state.card = card; L.factory().onStart(dir, state); }
   S.drop(dir); IND.drop(dir); S.sync(dir, state, true); fs.rmSync(retroBase(), { force: true }); T.begin(dir, state); state.depth = P.depthStart(L, root); // the review depth at the start (and at install): it may grow, never shrink // the first phase changes no project file: seal the tree now
@@ -220,7 +220,7 @@ if (verb === 'hash') { process.stdout.write(where + 'plan ' + IND.hashOf(dir, 'p
 if (verb === 'plan-diff') { process.stdout.write(where + IND.planDiff(dir).text + '\n'); process.exit(0); }
 // A file the approved plan missed: recorded with its reason, opened for the current task, shown first at the end (flow-extra.js).
 if (verb === 'extra') { const r = require('./flow-extra').record(dir, state, rest); if (r.error) fail(r.error); if (r.changed) done(r.text); process.stdout.write(where + r.text + '\n'); process.exit(0); }
-// A locked test that is itself wrong: opened for one fix whose exact text a fresh agent signed in .flow/UNLOCK-<task>.md (flow-unlock.js).
+// A locked test that is itself wrong: opened for one fix whose exact text the supervisor signed in .flow/UNLOCK-<task>.md (flow-unlock.js).
 if (verb === 'unlock') { const r = require('./flow-unlock').unlock(dir, state, rest, projName); if (r.error) fail(r.error); done(r.text); }
 if (verb === 'park' || verb === 'settle') { const r = require(verb === 'park' ? './flow-park' : './flow-supervisor')[verb](dir, state, rest); if (r.error) fail(r.error); done(r.text); }
 if (verb === 'need') { state.needYou = rest.join(' ').trim() || null; state.needBy = 'agent'; state.redNoted = false; done(); }

@@ -22,7 +22,10 @@ function kitFiles() {
   const fac = [path.join(KIT, 'factory')].concat(path.basename(KIT) === 'workflow' ? [path.join(KIT, '..', 'factory')] : []).flatMap((d) => jsUnder(d));
   // The evals' scripts and baseline (evals/ beside workflow/ in the sources only): the retro gate runs them.
   const ev = path.basename(KIT) === 'workflow' ? jsUnder(path.join(KIT, '..', 'evals')).concat([path.join(KIT, '..', 'evals', 'baseline.json')].filter((f) => fs.existsSync(f))) : [];
-  return Array.from(new Set(hooks.map((f) => path.join(__dirname, f)).concat(L.PAGE_FILES.map((f) => path.join(KIT, 'skills', 'flow', f)), more, guards, fac, ev)));
+  // The installed roles and their manifest (.claude/agents/, .claude/agentio-installed.json): the supervisor's role is checked against them.
+  let ag = []; try { ag = fs.readdirSync(path.join(KIT, 'agents')).filter((f) => f.endsWith('.md')).sort().map((f) => path.join(KIT, 'agents', f)); } catch (e) { /* none */ }
+  ag = ag.concat([path.join(KIT, 'agentio-installed.json')].filter((f) => fs.existsSync(f)));
+  return Array.from(new Set(hooks.map((f) => path.join(__dirname, f)).concat(L.PAGE_FILES.map((f) => path.join(KIT, 'skills', 'flow', f)), more, guards, fac, ev, ag)));
 }
 function jsUnder(dir) {
   let out = []; let entries = []; try { entries = fs.readdirSync(dir, { withFileTypes: true }); } catch (e) { return out; }

@@ -5,7 +5,7 @@
 // first; after L.FIX_ROUNDS red rounds it lets go and asks the user, naming the failing check. A run that only timed out is no round.
 // In a home (flow-home.js) every project with an open flow is checked, each in its own folder with its own commands.
 // While a helper agent of this session still works (flow-helpers.js), a stop that would run the checks runs none and counts no round,
-// only when the owner set flow.helperPause in agentio.config.json; off by default, every red stop counts.
+// on unless the owner sets flow.helperPause to false in agentio.config.json (then every red stop counts).
 // Then, flow or not, the reply itself is checked against the ADHD rules (flow-style.js).
 const L = require('./flow-lib');
 const H = require('./flow-home');
@@ -36,7 +36,7 @@ function homeProof(root, pause) {
   }
   return { code, err };
 }
-module.exports = { run, resetRounds };
+module.exports = { run, resetRounds, quickGate };
 if (require.main === module) { const r = run(L.readStdin()); process.stderr.write(r.err); if (!r.code && r.note) process.stdout.write(JSON.stringify({ systemMessage: r.note })); process.exit(r.code); }
 
 /** One project's proof. Returns { code: 0 | 2, err } instead of exiting, so a home can check several. */
@@ -65,9 +65,9 @@ function proof(root, dir, name, pause) {
   if (state.needYou && state.needBy === 'hook') return ok; // a hook already asked the user: let it stop
   const tree = L.treeHash(dir);
   if (state.verified && tree && tree === state.verifiedTree) return ok; // nothing changed since the last green run
-  if (pause && HP.enabled(dir) && pause()) return ok; // a helper agent still works: no check, no round (flow-helpers.js: off unless the owner's flow.helperPause; its limits bound this)
+  if (pause && HP.enabled(dir) && pause()) return ok; // a helper agent still works: no check, no round (flow-helpers.js: on unless the owner sets flow.helperPause to false; its limits bound this)
 
-  const checks = L.runChecks(dir, { changed: state.phase === 'build' });
+  const checks = L.runChecks(dir, { changed: L.quick(state) });
   for (const r of checks.results) T.run(dir, 'proof ' + r.key, r.cmd, r.ms, r.ok);
   if ((state.needYou || require('./flow-replan').ready(state)) && checks.results.length && !checks.green) {
     // The agent asked the user something itself (STATE need, or a changed plan that waits for the user's ok: flow-replan.js; a replan
@@ -101,8 +101,19 @@ function proof(root, dir, name, pause) {
     state.diagnoseSince = state.diagnoseSince || new Date().toISOString(); L.writeState(dir, state);
     return stop('[flow-proof] Not done: still red after ' + state.proofRounds + ' rounds (no round counted). Find the cause first: spawn a fresh agent to find the cause and write it to .flow/DIAGNOSIS.md, then fix. Change the approach, not the tests.\n' + report + '\n');
   }
-  state.proofRounds = (state.proofRounds || 0) + 1; L.writeState(dir, state); if (pause && pause.counted) pause.counted(); // the session's paused stops start again
+  state.proofRounds = (state.proofRounds || 0) + 1; L.writeState(dir, state); // the session's paused stops stay counted: the cap holds for the whole session
   return stop('[flow-proof] Not done: checks are red (round ' + state.proofRounds + ' of ' + L.FIX_ROUNDS + '). Fix the code, not the tests.' + (state.proofRounds > 2 ? ' The cause is in .flow/DIAGNOSIS.md; if it proved wrong, a fresh agent rewrites it.' : '') + '\n' + report + '\n');
+}
+/** Leaving simplify when verify comes after it (L.quick): the changed-files checks, as at a stop in build; the full run is verify's.
+ *  Why the step cannot be left, or null. Nothing runs when the tree is unchanged since a green full run. */
+function quickGate(dir, state) {
+  const tree = L.treeHash(dir); if (state.verified && tree && tree === state.verifiedTree) return null;
+  const checks = L.runChecks(dir, { changed: true });
+  for (const r of checks.results) T.run(dir, 'simplify ' + r.key, r.cmd, r.ms, r.ok);
+  if (checks.green) return null;
+  L.writeVerify(dir, checks);
+  const red = checks.results.filter((r) => !r.ok).map((r) => r.key + (r.timedOut ? ' (timed out)' : '')).join(', ');
+  return (red ? 'the changed-files checks are red (' + red + '), see .flow/VERIFY.md. Fix the code, not the tests' : 'no test command was found. Set "test" in .flow/config.json') + '; the full run comes in verify.';
 }
 /** The red-round count and the diagnosis demand start again (green checks, a new phase). */
 function resetRounds(state) { state.proofRounds = 0; delete state.proofTimeouts; delete state.diagnoseSince; }

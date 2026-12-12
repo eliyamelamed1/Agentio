@@ -36,7 +36,7 @@ test('problems(): a filler opener is caught', () => {
 });
 test('problems(): unnumbered step prose is caught; the flow step list does not count as prose', () => {
   assert.ok(ST.problems('Fix found.\nFirst, open the file.\nThen edit line 4.\nFinally run the tests.').includes('number the steps'));
-  const steps = ['1 Interview ✅', '2 Plan ✅', '3 Tests first ✅', '4 Build (Current)', '5 Verify', '6 Simplify', '7 Review', '8 Retro', '9 Explain'];
+  const steps = ['1 Interview ✅', '2 Plan ✅', '3 Tests first ✅', '4 Build (Current)', '5 Simplify', '6 Verify', '7 Review', '8 Retro', '9 Explain'];
   assert.deepEqual(ST.problems(steps.join('\n') + '\n' + prose(10)), []);
 });
 test('problems(): a wall-of-text line is caught; a Hebrew reply is checked by length only', () => {

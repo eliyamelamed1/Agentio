@@ -13,7 +13,7 @@
 // Checked by flow-turn (every prompt), flow-proof (every stop) and the flow-state commands that move on or record red/verify.
 // Dependency lockfiles are left out of the tree seal: a plain install writes them. A seal record that is missing counts as broken.
 // A broken seal heals by itself when the file is back to its sealed bytes; else only the user's own "seal ok" re-seals. A locked test
-// that holds exactly the text a fresh agent signed (STATE unlock, flow-unlock.js) is sealed again with it.
+// that holds exactly the text the supervisor signed (STATE unlock, flow-unlock.js) is sealed again with it.
 // Known limit: a file is hashed again only when its size or mtime changed, so an edit that keeps both (touch -r, same length)
 // is not seen. Commands that do this on purpose are rare; the guard still blocks the obvious ones before they run.
 const fs = require('fs'); const cp = require('child_process'); const crypto = require('crypto');

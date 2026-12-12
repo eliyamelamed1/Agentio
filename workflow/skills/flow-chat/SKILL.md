@@ -23,7 +23,7 @@ Decide alone whether the message needs the flow. If yes, say in the first line: 
 |---|---|---|
 | build | a page, tool, script, document or design to make | questions → plan → build → verify → review → retro → explain |
 | research | research, comparison, a decision | questions → plan → work → review → retro → explain |
-| code | code in a repo the conversation can reach | questions → plan → tests → build → verify → simplify → review → retro → explain |
+| code | code in a repo the conversation can reach | questions → plan → tests → build → simplify → verify → review → retro → explain |
 
 ## Phases
 
@@ -37,9 +37,9 @@ Building a page, for every stop: run `node build-page.js <kind> --dir <workdir> 
 
 **build / work.** Do exactly the approved plan. An idea outside it goes on a "later" list, not into the work. A choice you made alone goes on a "decisions" list with one line of why.
 
-**verify.** Run it, do not reason about it. Code: run the tests, the typecheck and the linter and keep the output. A page: open it in a browser from the shell, desktop and phone size, light and dark, click every control, read the console, look at the screenshots yourself. Facts: check each against its source. Numbers: compute them in code. Write down what was verified, how, and what was not.
+**simplify** (code). Remove what the task did not need, before verify: verify then checks the tidied code once.
 
-**simplify** (code). Remove what the task did not need. Verify again.
+**verify.** Run it, do not reason about it. Code: run the tests, the typecheck and the linter and keep the output. A page: open it in a browser from the shell, desktop and phone size, light and dark, click every control, read the console, look at the screenshots yourself. Facts: check each against its source. Numbers: compute them in code. Write down what was verified, how, and what was not.
 
 **review.** Fresh agents that did not see the work, in parallel: one for content and correctness, one who acts as the user and consumes the result cold (for anything visual: desktop screenshots, what is unclear in 10 seconds). Security when it touches input, auth, data or secrets. Sort findings into fix and skip with a reason. Fix, verify again. Up to 4 rounds, then go on: the explain page leads with the open findings. If the last fixes got no second review, say so.
 

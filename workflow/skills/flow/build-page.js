@@ -204,7 +204,7 @@ function checkExtras(list, rec, problems) {
   for (const x of have) if (!rec.some((e) => same(x, e))) problems.push('extras: ' + x.file + ' was never recorded with STATE extra with this why: list only the recorded extra files, word for word');
 }
 const EXTRAS_HEADING = 'Extra files I changed (not in the plan you approved)';
-/** explain.json "unlocks" ([{ test, why }]): every locked test a fresh agent's signed unlock opened (STATE unlock, flow-unlock.js),
+/** explain.json "unlocks" ([{ test, why }]): every locked test the supervisor's signed unlock opened (STATE unlock, flow-unlock.js),
  *  word for word, and no other. rec: the state's unlocks, or null without a flow state (a chat), where only the shape is checked. */
 function checkUnlocks(list, rec, problems) {
   if (list !== undefined && (!Array.isArray(list) || list.some((x) => !x || !str(x.test) || !str(x.why)))) { problems.push('unlocks must be a list of { "test", "why" }'); return; }
@@ -436,7 +436,7 @@ function render(kind, d, opts) {
     // The extra files (STATE extra: not in the plan the user approved) come next, under a plain heading.
     const ext = Array.isArray(d.extras) && d.extras.length ? { id: 'ext', map: 'Extra files', tag: 'EXTRA', special: 'ext', title: EXTRAS_HEADING, files: d.extras.map((x) => [x.file, x.why]) } : null;
     if (ext) v.NOTE = (v.NOTE ? v.NOTE + ' ' : '') + ext.files.length + ' extra file' + (ext.files.length > 1 ? 's' : '') + ' not in the plan you approved: shown ' + (park ? 'next' : 'first') + '.';
-    // The locked tests a fresh agent's signed unlock opened (STATE unlock) come right after the extra files, under a plain heading.
+    // The locked tests the supervisor's signed unlock opened (STATE unlock) come right after the extra files, under a plain heading.
     // Each with what changed (flow-unlock.js change): the count of lines removed and added, and the changed lines, old → new.
     const chg = (x) => { const c = ((opts && opts.unlockChanges) || {})[x.test]; return !c ? ['', []] : c.note ? [c.note, []] : [c.removed + ' line' + (c.removed === 1 ? '' : 's') + ' removed, ' + c.added + ' added' + (c.more ? ' (the first ' + c.lines.length + ' changed lines shown)' : ''), c.lines]; };
     const unl = Array.isArray(d.unlocks) && d.unlocks.length ? { id: 'unl', map: 'Unlocked tests', tag: 'UNLOCK', special: 'unl', title: UNLOCKS_HEADING, files: d.unlocks.map((x) => [x.test, x.why].concat(chg(x))) } : null;
@@ -445,7 +445,9 @@ function render(kind, d, opts) {
     // message, its tasks and the files added to the plan the user approved; then decisions, unlocks with their lines, silent runs.
     const sv = Array.isArray(d.supervisor) && d.supervisor.length ? d.supervisor : null; const ws = (a) => (a && a.length ? a.join(', ') : 'none');
     const svExtra = (x) => { const r = ((st && st.superReplans) || []).find((p) => p.message === x.what && p.verdict === x.verdict); const s = ((st && st.settled) || []).find((p) => p.point === x.what && p.verdict === x.verdict);
-      return r ? 'Tasks added: ' + ws(r.added) + ' · changed: ' + ws(r.changed) + ' · dropped: ' + ws(r.dropped) + ' · files added to the plan you approved: ' + ws(r.files) : s && s.answer ? 'Decided: ' + s.answer : ''; };
+      // Whether the hooks saw a run of the supervisor around this verdict's write (flow-witness.js): from the hooks' records, not explain.json.
+      const h = ((opts && opts.supervisor) || []).find((p) => p.what === x.what && p.verdict === x.verdict && p.kind !== 'run'); const seen = h ? (h.seen ? 'Supervisor run seen by the hooks.' : 'NO supervisor run seen by the hooks: this verdict rests on its record alone.') : '';
+      return [r ? 'Tasks added: ' + ws(r.added) + ' · changed: ' + ws(r.changed) + ' · dropped: ' + ws(r.dropped) + ' · files added to the plan you approved: ' + ws(r.files) : s && s.answer ? 'Decided: ' + s.answer : '', seen].filter(Boolean).join(' · '); };
     const svLines = (x) => { const u = ((st && st.unlocks) || []).find((p) => p.test === x.what && p.lines); return u ? u.lines.minus.map((l) => '- ' + l).concat(u.lines.plus.map((l) => '+ ' + l)) : []; };
     const SVK = { replan: 'Plan change, your words: ', decision: 'Decision: ', unlock: 'Locked test: ', run: '' };
     const sup = sv ? { id: 'sup', map: 'Supervisor', tag: 'SUPERVISOR', special: 'sup', title: SUPERVISOR_HEADING, files: sv.map((x) => [(SVK[(((opts && opts.supervisor) || []).find((p) => p.what === x.what && p.verdict === x.verdict) || {}).kind] || '') + x.what, x.verdict + ': ' + x.why, svExtra(x), svLines(x)]) } : null;

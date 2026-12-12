@@ -5,13 +5,17 @@
 //  2. an open decision within the approved plan (what STATE need or STATE park asked): .flow/SETTLE.md, then STATE settle;
 //  3. a plan change the user's own message asked for: .flow/REPLAN-OK.md, then STATE replan --supervisor (after STATE replan passed).
 // Checked every time: the record's last write is a Write by an agent whose agent_type is exactly codebase-owner (guards/independence.js
-// signer), and every codebase-owner definition Claude Code may load is the kit's own, unchanged (roleProblem). One verdict per point; a
-// refusal is final. Never the supervisor's: the interview, the first plan approval, the final approval, kit/seal/scope ok, /flow off and
+// signer), in the flow's own Claude Code session (sessionProblem), and every codebase-owner definition Claude Code may load is the kit's
+// own, unchanged (roleProblem). One verdict per point; a refusal is final. Never the supervisor's: the interview, the first plan approval, the final approval, kit/seal/scope ok, /flow off and
 // stop, the config, and what only the user can give (USER_ONLY: a secret, an access, a push or publish, spending, deleting data). The hooks
-// log each codebase-owner run in the tests to simplify phases (SubagentStart/Stop); the result page lists every verdict, every refusal and
-// every run that left none, first (list). Honest limits: the main agent starts the supervisor and writes its request; an agent defined
-// for one session only (claude --agents) is invisible to a hook. Switch: flow.supervisor (on unless the owner sets false) covers all
-// three; flow.agentUnlock: false switches off only the unlock.
+// log each codebase-owner run in the tests, build, simplify and verify phases (SubagentStart/Stop); the result page lists every verdict, every refusal and
+// every run that left none, first (list), each verdict with whether the hooks saw its run. A verdict also needs that run (flow-witness.js:
+// SubagentStart before its write, SubagentStop after, one session and Claude Code process, its transcript holding the Write).
+// Honest limits: the main agent starts the supervisor and writes its request. An agent defined for one session only (claude --agents)
+// is invisible to a hook: flow-guard blocks a nested claude (-p, --agents, -c, --resume ... in any spelling it can read) while a flow
+// is open, and a verdict from another session or process than the user's approval is refused. A script of the agent's own can still
+// write the hooks' records (no Bash child is sandboxed): every record it must forge is one more step, and the page shows each run seen.
+// Switch: flow.supervisor (on unless the owner sets false) covers all three; flow.agentUnlock: false switches off only the unlock.
 const fs = require('fs'); const path = require('path'); const crypto = require('crypto');
 const L = require('./flow-lib'); const T = require('./flow-timeline'); const RP = require('./flow-replan'); const S = require('./flow-seal');
 
@@ -78,66 +82,55 @@ function once(dir, kind, key, what) {
   return v.length ? null : 'the hooks saw no supervisor verdict for ' + what + ': the codebase-owner writes its record with the Write tool.';
 }
 
-/** Every folder Claude Code may load an agent definition from, for this project: its own, its home's, the installed kit's, the user's. */
-function agentDirs(dir) {
-  const root = L.projectDir({ cwd: dir }); const out = [dir, root].map((d) => d + '/.claude/agents');
-  if (path.basename(path.dirname(path.resolve(dir))) === 'projects') out.push(L.norm(path.resolve(dir, '..', '..')) + '/.claude/agents');
-  out.push(L.norm(path.join(__dirname, '..', 'agents')), L.home() + '/.claude/agents');
-  if (process.env.CLAUDE_CONFIG_DIR) out.push(L.norm(process.env.CLAUDE_CONFIG_DIR) + '/agents');
-  return uniq(out.map((d) => L.norm(path.resolve(d))));
-}
-const nameOf = (text) => { const fm = /^---\r?\n([\s\S]*?)\r?\n---/.exec(String(text)); const m = fm && /^name:[ \t]*["']?([\w.-]+)/m.exec(fm[1]); return m ? m[1] : null; };
-/** Why the codebase-owner Claude Code may load is not the kit's own as installed, or null. Every file that defines it, in every folder
- *  above, must be <folder>/codebase-owner.md with the hash the install manifest beside it recorded. In the kit's own sources the role's
- *  source text must also be as committed when the flow opened (team/roles is editable, the installed copy is not). */
-function roleProblem(dir, state) {
-  for (const d of agentDirs(dir)) {
-    let names = []; try { names = fs.readdirSync(d).filter((f) => /\.md$/i.test(f)); } catch (e) { continue; }
-    for (const f of names) {
-      let bytes; try { bytes = fs.readFileSync(d + '/' + f); } catch (e) { continue; }
-      if (L.lower(f) !== ROLE + '.md' && nameOf(bytes.toString('utf8')) !== ROLE) continue;
-      const where = d + '/' + f; const mf = L.readJson(path.dirname(d) + '/agentio-installed.json', null) || {};
-      if (f !== ROLE + '.md') return where + ' defines ' + ROLE + ' under another file name, so Claude Code may load it instead of the kit\'s role: the supervisor counts only as the kit installed it.';
-      if (!Array.isArray(mf.agents) || !mf.agents.includes(ROLE) || !mf.hashes || mf.hashes['agents/' + ROLE + '.md'] !== sha(bytes)) return where + ' is not the ' + ROLE + ' the kit installed there (changed since, or put there by hand): the supervisor counts only with its role unchanged. Reinstall the kit after the flow, or ask the user.';
-    }
-  }
-  const src = dir + '/team/roles/' + ROLE + '.md';
-  if (fs.existsSync(src) && fs.existsSync(dir + '/workflow/hooks/flow-lib.js')) {
-    const at = state && state.openedAt; const g = at ? require('./flow-tree').git(dir, ['cat-file', 'blob', at + ':team/roles/' + ROLE + '.md']) : null;
-    const lf = (s) => String(s).replace(/\r\n/g, '\n');
-    if (!g || g.status !== 0 || lf(g.stdout) !== lf(fs.readFileSync(src, 'utf8'))) return 'team/roles/' + ROLE + '.md differs from the text committed when this flow opened' + (at ? ' (' + at.slice(0, 12) + ')' : '') + ': in the kit\'s own sources the supervisor counts only with its role unchanged in this flow.';
-  }
-  return null;
+// Every place Claude Code may load a codebase-owner from (subfolders, every .claude/agents above the project, the config and managed
+// folders), checked against the install manifest, and the guard's lock on them: flow-roles.js.
+const { agentDirs, roleProblem } = require('./flow-roles');
+const W = require('./flow-witness'); // the run ledger, the process, the transcripts behind a verdict and a kept message
+/** The Claude Code sessions the flow's receipts name (the user's own approvals kept in the state: the plan, the result). */
+const sessions = (state) => uniq(Object.values((state && state.receipts) || {}).map((r) => r && r.session).filter((s) => typeof s === 'string' && s));
+/** Why a verdict's recorded write (rec: its authors-log line) is not from the flow's own session, or null. A subagent's hook input
+ *  carries its main session's id; a nested session (`claude -p --agents ...` run from a shell) has its own, and may define a
+ *  codebase-owner of its own, so its verdict never counts. No receipt names a session (none approved by a typed message): no check. */
+function sessionProblem(state, rel, rec) {
+  const own = sessions(state); if (!own.length || (rec && rec.sid && own.includes(rec.sid))) return null;
+  return rel + ' was written in ' + (rec && rec.sid ? 'Claude Code session ' + rec.sid : 'no named Claude Code session') + ', not in this flow\'s own (' + own.join(', ') + ', the session of the user\'s approval): a verdict from another session (a nested `claude --agents` defines a codebase-owner of its own) does not count. Spawn the supervisor in this session; after a new session (/clear) the point waits for the user.';
 }
 
-/** SubagentStart / SubagentStop of a codebase-owner while a flow is in the tests to simplify phases: one line in the guard's authors log,
- *  so the result page can name a run that wrote no verdict. Never throws. */
+/** SubagentStart / SubagentStop of a codebase-owner while a flow is in the tests, build, simplify or verify phase: one line in the guard's
+ *  authors log (its session, its Claude Code process, the role check at that moment, at the stop its transcript), so a verdict counts only
+ *  inside a run the hooks saw (flow-witness.js) and the result page can name a run that wrote no verdict. Never throws. */
 function onRun(event, input) {
   try {
-    if (!input || input.agent_type !== ROLE || typeof input.agent_id !== 'string' || !/^[\w.:@-]{1,160}$/.test(input.agent_id)) return;
-    const H = require('./flow-home'); const root = L.projectDir(input);
+    if (!input || typeof input.agent_id !== 'string' || !/^[\w.:@-]{1,160}$/.test(input.agent_id)) return;
+    const H = require('./flow-home'); const root = L.projectDir(input); const stop = event !== 'SubagentStart';
+    if (input.agent_type !== ROLE && !stop) return; // a stop without its type still ends a codebase-owner run logged at its start
     for (const d of H.isHome(root) ? H.projects(root) : [root]) {
       const s = L.readState(d); if (!L.isOn(s) || !PHASES.includes(s.phase)) continue;
-      fs.mkdirSync(L.stateHome(), { recursive: true }); fs.appendFileSync(IND().logPath(d), JSON.stringify({ run: input.agent_id, ev: event === 'SubagentStart' ? 'start' : 'stop', at: new Date().toISOString() }) + '\n');
+      if (input.agent_type !== ROLE && !IND().readLog(d).some((r) => r.run === input.agent_id && r.ev === 'start')) continue;
+      const line = { run: input.agent_id, ev: stop ? 'stop' : 'start', at: new Date().toISOString(), sid: typeof input.session_id === 'string' ? input.session_id : null, pid: W.claudePid(), role: roleProblem(d, s) || undefined };
+      if (stop && typeof input.agent_transcript_path === 'string') line.tx = input.agent_transcript_path;
+      fs.mkdirSync(L.stateHome(), { recursive: true }); fs.appendFileSync(IND().logPath(d), JSON.stringify(line) + '\n');
     }
   } catch (e) { /* a record only */ }
 }
 /** Everything the supervisor did in this flow, for STATE status and the result page: replans first, then decisions, unlocks, and the
- *  runs that left no verdict. [{ kind, what, verdict, why, by }]. */
+ *  runs that left no verdict. [{ kind, what, verdict, why, by, seen }]; seen: the hooks saw a run of its writer around the write. */
 function list(dir) {
   const log = IND().readLog(dir); const order = ['replan', 'decision', 'unlock', 'run'];
-  const v = log.filter((r) => r.v && r.ids && r.type === ROLE).map((r) => ({ kind: r.v.kind, what: r.v.what, verdict: r.v.verdict, why: r.v.why, by: r.who }));
+  const v = log.filter((r) => r.v && r.ids && r.type === ROLE).map((r) => ({ kind: r.v.kind, what: r.v.what, verdict: r.v.verdict, why: r.v.why, by: r.who, seen: W.seen(log, r) }));
   const signed = new Set(v.map((x) => x.by));
   const runs = uniq(log.filter((r) => r.run && r.ev === 'start').map((r) => r.run)).filter((id) => !signed.has(id))
-    .map((id) => ({ kind: 'run', what: 'supervisor run ' + id, verdict: 'none', why: 'it wrote no verdict record', by: id }));
+    .map((id) => ({ kind: 'run', what: 'supervisor run ' + id, verdict: 'none', why: 'it wrote no verdict record', by: id, seen: true }));
   return v.concat(runs).sort((a, b) => order.indexOf(a.kind) - order.indexOf(b.kind));
 }
 const LABEL = { replan: 'Plan change', decision: 'Decision', unlock: 'Locked test', run: 'Run' };
-/** For STATE status: what the supervisor did, and the user's messages kept since the last plan approval (a plan change may answer one). */
+const SEEN = (s) => (s.kind === 'run' ? '' : s.seen ? ' (a supervisor run the hooks saw)' : ' (NO supervisor run seen by the hooks)');
+/** For STATE status: what the supervisor did, and the user's messages kept since the last plan approval (a plan change may answer one).
+ *  A message is named by its sha256 only: its text stays in the out-of-repo state (it may hold what the user pasted). */
 function lines(dir, state) {
   const x = list(dir); const since = lastApproval(state || {}); const asks = ((state || {}).userAsks || []).filter((a) => a.at > since && !a.used);
-  return 'What the supervisor decided (explain.json "supervisor": {what, verdict, why} each):\n' + (x.length ? x.map((s) => '- ' + LABEL[s.kind] + ': ' + JSON.stringify({ what: s.what, verdict: s.verdict, why: s.why })).join('\n') : '- none')
-    + '\nThe user\'s messages since the last plan approval (sha256, text):\n' + (asks.length ? asks.map((a) => '- ' + a.sha + ' ' + JSON.stringify(a.text)).join('\n') : '- none');
+  return 'What the supervisor decided (explain.json "supervisor": {what, verdict, why} each):\n' + (x.length ? x.map((s) => '- ' + LABEL[s.kind] + ': ' + JSON.stringify({ what: s.what, verdict: s.verdict, why: s.why }) + SEEN(s)).join('\n') : '- none')
+    + '\nThe user\'s messages since the last plan approval (sha256 of the words the supervisor quotes; time):\n' + (asks.length ? asks.map((a) => '- ' + a.sha + ' ' + a.at).join('\n') : '- none');
 }
 /** explain.json "supervisor": the list word for word, and no other entry. rec: list(dir), or null without a flow state. */
 function pageProblems(have, rec) {
@@ -151,11 +144,16 @@ function pageProblems(have, rec) {
 
 /** The plan's tasks as the user approved them: [{ id, files, tests }]. */
 const planOf = (tasks) => (tasks || []).map((t) => ({ id: t.id, files: (t.files || []).slice(), tests: (t.tests || []).slice() }));
-/** flow-turn: the user's own words mid-work (the replan nudge's condition) kept as the message a supervisor's replan may answer. */
-function keep(dir, state, text) {
-  const t = String(text).replace(/<system-reminder\b[^>]*>[\s\S]*?<\/system-reminder>/gi, '').trim().slice(0, MAX_ASK);
-  state.userAsks = (state.userAsks || []).concat({ text: t, sha: sha(t), at: new Date().toISOString() }).slice(-MAX_ASKS);
-  L.writeState(dir, state);
+const cleanAsk = (text) => String(text).replace(/<system-reminder\b[^>]*>[\s\S]*?<\/system-reminder>/gi, '').trim().slice(0, MAX_ASK);
+/** flow-turn: the user's own words mid-work (the replan nudge's condition) kept as the message a supervisor's replan may answer, with
+ *  its session and transcript (replan checks it is a plain user entry there: flow-witness.js askProblem). The text stays in the
+ *  out-of-repo state only (the .flow/state.json copy keeps its sha256). A message that holds what looks like a secret is not kept:
+ *  returns the line that says so (a plan change for it waits for the user's /flow ok), else null. */
+function keep(dir, state, text, input) {
+  const t = cleanAsk(text); let secret = null; try { secret = L.guard('secrets').kindOf(t) || (/\b[a-z][\w+.-]*:\/\/[^:\s/@]+:[^@\s]+@/i.test(t) ? 'a password in a link' : null); } catch (e) { secret = 'unknown (the secret check could not run)'; }
+  if (secret) return '[flow] This message holds what looks like a secret (' + secret + '), so the hooks did not keep it: a plan change for it waits for the user\'s /flow ok.';
+  state.userAsks = (state.userAsks || []).concat({ text: t, sha: sha(t), at: new Date().toISOString(), session: (input && typeof input.session_id === 'string' && input.session_id) || null, tx: (input && typeof input.transcript_path === 'string' && input.transcript_path) || null }).slice(-MAX_ASKS);
+  L.writeState(dir, state); return null;
 }
 /** The last plan approval, the user's or the supervisor's (ISO time, '' when none was recorded). */
 const lastApproval = (state) => [((state.receipts || {}).plan || {}).at, ((state.receipts || {}).supervisorPlan || {}).at].filter(Boolean).sort().pop() || '';
@@ -183,7 +181,10 @@ function settle(dir, state) {
   const one = once(dir, 'decision', sha(point), '"' + point + '"'); if (one) return { error: one };
   state.settled = (state.settled || []).concat({ point, verdict, answer: verdict === 'settle' ? answer : null, why, by: by.who, from: hit.from, task: hit.task || null, at: new Date().toISOString() });
   T.add(dir, { k: 'settle', verdict });
-  if (verdict === 'refuse') return { text: 'The supervisor refused to settle "' + point + '": ' + why + ' It stays open for the user (a refusal is final).' };
+  // A refused STATE need point moves to the parked list, which only the user's final approval clears: STATE need cannot reword or clear
+  // it, and no second verdict can settle it under other words while the first refusal stands unseen.
+  if (verdict === 'refuse' && hit.from === 'need') { state.parked = (state.parked || []).concat({ what: point, why: 'the supervisor refused to settle it: ' + why, task: null, at: new Date().toISOString(), refused: true }); state.needYou = null; state.needBy = null; state.needKind = null; }
+  if (verdict === 'refuse') return { text: 'The supervisor refused to settle "' + point + '": ' + why + ' It stays open for the user (a refusal is final)' + (hit.from === 'need' ? ': it is parked for the final approval now (STATE status), and the flow goes on with what does not depend on it.' : '.') };
   if (hit.from === 'need') { state.needYou = null; state.needBy = null; state.needKind = null; state.redNoted = false; }
   else {
     state.parked = state.parked.filter((p) => p.what !== point);
@@ -212,6 +213,7 @@ function replan(dir, state) {
   if (why.length < MIN_WHY || why.length > MAX_WHY) return { error: REPLAN_OK + ': its one "Why:" line needs ' + MIN_WHY + ' to ' + MAX_WHY + ' characters.' };
   const ask = asks.find((a) => a.sha === msgSha);
   if (!ask) return { error: REPLAN_OK + ': its "Message sha256:" names no message of the user kept since the last plan approval (one message backs one plan change).' };
+  const doubt = W.askProblem(state, ask, cleanAsk); if (doubt) return { error: 'the message ' + msgSha.slice(0, 12) + ' cannot back a plan change: ' + doubt + '. This plan change waits for the user: show .flow/plan.html and ask for one /flow ok.' };
   if (quoteOf(text) !== ask.text) return { error: REPLAN_OK + ': it must quote the user\'s message word for word, each line after "> ".' };
   const got = (k) => { const v = field(text, k); return v === null ? null : /^none$/i.test(v) ? [] : v.split(/[\s,]+/).filter(Boolean).sort(); };
   for (const k of ['added', 'changed', 'dropped']) { const v = got(k[0].toUpperCase() + k.slice(1)); if (!v || JSON.stringify(v) !== JSON.stringify(c[k].slice().sort())) return { error: REPLAN_OK + ': its "' + k[0].toUpperCase() + k.slice(1) + ':" line must list the ' + k + ' tasks as the plan has them (' + (c[k].join(', ') || 'none') + ').' }; }
@@ -235,4 +237,4 @@ function replan(dir, state) {
   T.add(dir, { k: 'replan-supervisor', by: by.who });
   return { text: re.text.replace('The user approved', 'The supervisor approved') + ' The result page lists it first, with the user\'s message.' };
 }
-module.exports = { ROLE, PHASES, on, OFF, USER_ONLY, userOnly, SCOPE, field, linesOf, diffLines, sameLines, verdictOf, verdicts, once, agentDirs, roleProblem, onRun, list, lines, LABEL, pageProblems, planOf, keep, lastApproval, settle, replan, SETTLE, REPLAN_OK };
+module.exports = { ROLE, PHASES, on, OFF, USER_ONLY, userOnly, SCOPE, field, linesOf, diffLines, sameLines, verdictOf, verdicts, once, agentDirs, roleProblem, sessions, sessionProblem, onRun, list, lines, LABEL, pageProblems, planOf, keep, cleanAsk, lastApproval, settle, replan, SETTLE, REPLAN_OK };

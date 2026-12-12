@@ -125,7 +125,9 @@ function psWrites(kind, args) {
 const GIT_READ = [
   'status', 'diff', 'log', 'show', 'blame', 'grep', 'branch', 'remote', 'fetch', 'push', 'rev-parse', 'ls-files', 'ls-remote', 'ls-tree', 'config', 'tag',
   'describe', 'shortlog', 'add', 'commit', 'reflog', 'cat-file', 'whatchanged', 'rev-list', 'show-ref', 'for-each-ref', 'help', 'version', 'notes',
-  'count-objects', 'fsck', 'gc', 'init', 'archive', 'bundle', 'format-patch', 'merge-base', 'name-rev', 'var',
+  'count-objects', 'fsck', 'gc', 'init', 'archive', 'bundle', 'merge-base', 'name-rev', 'var', // config and format-patch: gitWrites
+  // Read-only plumbing: no flag of theirs writes the tree, but the diff options' --output <file> (refused below for every verb).
+  'check-ignore', 'check-attr', 'diff-tree', 'diff-index', 'diff-files', 'show-branch', 'cherry', 'range-diff',
 ];
 const GIT_VALUED = /^(-c|-b|-B|--branch|--depth|-o|--origin|--reference|--config|--template|-j|-m|-F|--file|-C|-s|--source)$/;
 // Whole-tree moves. In a project they pass from the build phase on: what they change in a sealed file (a locked test, the plan)
@@ -136,6 +138,16 @@ function gitWrites(args, exists) {
   const ps = positional(args, GIT_VALUED);
   const sub = (ps[0] || '').toLowerCase(); const rest = ps.slice(1); const has = (re) => args.some((a) => re.test(a));
   const tag = (list) => list.map((p) => (typeof p === 'string' ? { path: p, gitSub: sub } : p));
+  // The diff options' --output=<file> (diff, log, show, diff-tree ...) writes that file.
+  const o = args.findIndex((a) => /^--output(=|$)/.test(a));
+  if (o >= 0) return tag([args[o].includes('=') ? args[o].slice(9) : args[o + 1] || '.']);
+  // What changes what git shows the hooks (the tree hash, flow-tree.js): a config value, an index flag, a replace ref. And format-patch
+  // writes one file per commit into its folder unless --stdout.
+  if (sub === 'config') return configWrites(args.slice(args.findIndex((a) => a.toLowerCase() === 'config') + 1), sub);
+  const INDEX_FLAGS = /^--(no-)?(assume-unchanged|skip-worktree|fsmonitor-valid)$|^--(cacheinfo|index-info|chmod=?.*|really-refresh)$/;
+  if (sub === 'update-index' && has(INDEX_FLAGS)) return [{ path: '.', gitSub: sub }];
+  if (sub === 'replace') return [{ path: '.', gitSub: sub }];
+  if (sub === 'format-patch') return has(/^--stdout$/) ? [] : tag([valuesOf(args, /^(-o|--output-directory)$/)[0] || '.']);
   if (GIT_READ.includes(sub) || sub === '') return [];
   if (sub === 'clone') return tag([rest[1] || (rest[0] || '').replace(/[\\/]+$/, '').replace(/^.*[\\/:]/, '').replace(/\.git$/i, '') || '.']);
   if (sub === 'worktree') {
@@ -164,6 +176,16 @@ function gitWrites(args, exists) {
   if (sub === 'clean') return has(/^-[a-zA-Z]*n|^--dry-run$/) ? [] : [{ git: 'clean', discard: true }];
   if (GIT_TREE.includes(sub)) return [{ git: sub }];
   return [{ path: '.', gitSub: sub }];
+}
+/** git config: reading stays free; a value, --add, --unset(-all), --replace-all, --edit, --rename-section, --remove-section (and the
+ *  newer set, unset, edit, rename-section, remove-section) write the config file: --file's, ~/.gitconfig with --global, else .git/config. */
+function configWrites(a, sub) {
+  const valued = /^(-f|--file|--blob|--type|--default|--comment|--value)$/; const ps = positional(a, valued); const has = (re) => a.some((x) => re.test(x));
+  const reads = has(/^(--get|--get-all|--get-regexp|--get-urlmatch|--get-color|--get-colorbool|--list|-l)$/) || /^(get|list)$/.test(ps[0] || '');
+  const write = has(/^(--add|--unset|--unset-all|--replace-all|--edit|-e|--rename-section|--remove-section)$/)
+    || /^(set|unset|edit|rename-section|remove-section)$/.test(ps[0] || '') || (!reads && ps.length >= 2);
+  if (!write) return [];
+  const file = valuesOf(a, /^(-f|--file)$/)[0]; return [{ path: file || (has(/^--global$/) ? '~/.gitconfig' : '.git/config'), gitSub: sub }];
 }
 const PKG_SUB = /^(i|install|ci|add|remove|rm|uninstall|un|update|up|upgrade|dedupe|prune|link|pkg|set-script|init|version)$/;
 
@@ -234,4 +256,27 @@ function dotnetWrites(cmd) {
   return out;
 }
 
-module.exports = { writes, dotnetWrites, positional, FS_WRITE_CALL, NULLS };
+/** A nested Claude Code session run from a shell (words after wrappers): claude, claude-code, the package @anthropic-ai/claude-code
+ *  (any @version, by npx, npm exec, pnpm dlx ...), or a JS runtime (node, bun, deno, tsx) running a script of that package. The options
+ *  that make it one: --agents / --agent (agents defined for that session only, a supervisor among them that no hook can check), -p /
+ *  --print (a headless session of its own), and -c / --continue, -r / --resume, --session-id, --fork-session (they reuse or name a
+ *  session id, so its writes would pass for this flow's session). The option, or null. A bare `claude` stops at the "--" that ends its
+ *  options; a package spec reads past it (npm exec <pkg> -- <args>: the args are the tool's). A short cluster with p, c or r counts. */
+const CLAUDE_BIN = /^claude(-code)?(\.(exe|cmd|ps1|[cm]?js))?$/i;
+const JS_RUN = /^(node|nodejs|bun|deno|tsx|ts-node)(\.exe)?$/i;
+const CLAUDE_OPT = (a) => /^--(agents?|print|continue|resume|session-id|fork-session)(=|$)/i.test(a) || /^-[a-zA-Z]*[pcr][a-zA-Z]*$/.test(a);
+/** A package spec or a script path of Claude Code: the last name without its @version is claude or claude-code, or the path runs through
+ *  a claude-code folder, or ends in claude or cli.js under @anthropic-ai. */
+function claudeWord(w) {
+  const s = String(w || '').replace(/\\/g, '/'); const last = s.replace(/\/+$/, '').replace(/^.*\//, '').replace(/^(.+?)@[^@]*$/, '$1');
+  return CLAUDE_BIN.test(last) || /(^|\/)claude-code(@[^/]*)?(\/|$)/i.test(s) || /@anthropic-ai\/(.+\/)?(claude|cli\.[cm]?js)$/i.test(s);
+}
+function nestedClaude(ws) {
+  let k = 0; const v = String(ws[0] || '').replace(/^.*[\\/]/, '');
+  if (JS_RUN.test(v)) { k = ws.findIndex((a, i) => i > 0 && !/^-/.test(a) && !/^(run|x|exec)$/i.test(a)); if (k < 0 || !claudeWord(ws[k])) return null; }
+  else if (!claudeWord(ws[0])) return null;
+  const args = ws.slice(k + 1); const spec = k > 0 || /[@/\\]/.test(String(ws[0] || '')) && !CLAUDE_BIN.test(v); const end = spec ? -1 : args.indexOf('--');
+  return (end < 0 ? args : args.slice(0, end)).find((a) => a !== '--' && CLAUDE_OPT(a)) || null;
+}
+
+module.exports = { writes, dotnetWrites, positional, nestedClaude, claudeWord, FS_WRITE_CALL, NULLS };

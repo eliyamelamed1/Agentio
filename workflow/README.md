@@ -8,7 +8,7 @@ In between, the agent does not call you. A file the plan missed: it adds it with
 
 | Task type | Phases |
 |---|---|
-| `feature` | questions → plan → tests → build → verify → simplify → review → retro → explain |
+| `feature` | questions → plan → tests → build → simplify → verify → review → retro → explain (simplify runs the changed-files checks; verify the full set) |
 | `bug` | questions → reproduce → tests → build → verify → review → retro → explain |
 | `refactor` | questions → plan → tests → build → verify → review → retro → explain |
 | `research` | questions → plan → work → review → retro → explain (no red test, no build) |

@@ -12,8 +12,25 @@ const fs = require('fs');
 const path = require('path');
 
 // tasks: the plan page lists tickets as plain rows now (it used to draw one block each on a one-screen map), so 10 to 12 stay readable.
-const LIM = { score: 100, unknown: 5, unknownLine: 90, decided: 30, decidedLine: 140, acceptance: 12, accItem: 300, accHow: 160, notVerified: 5, nvLine: 160, title: 100, map: 24, why: 260, how: 240, step: 90, steps: 3, end: 80, proofs: 4, proof: 130, check: 190, watches: 4, watch: 190, codeLines: 6, tail: 240, tasks: 12, changes: 7, questions: 5, card: 320, model: 40, does: 140, tests: 10, testLine: 180, short: 120, canBreak: 5, breakItem: 160, who: 140, examplesMin: 3, examples: 6, example: 160, notDoing: 5, notLine: 140, agreed: 8, pagePara: 420, pageSpec: 160, pageBox: 30, pagePart: 40, pageRows: 4, pageRow: 9, pagePics: 3, pageAreas: 6, pageItems: 8, pageWhat: 160, question: 160, gives: 140, costs: 140, optWhy: 140, pickWhy: 120, qLabel: 40, optTitle: 60 };
+const LIM = { score: 100, unknown: 5, unknownLine: 90, decided: 30, decidedLine: 140, acceptance: 12, accItem: 300, accHow: 160, notVerified: 5, nvLine: 160, title: 100, map: 24, why: 260, how: 240, step: 90, steps: 3, end: 80, proofs: 4, proof: 130, check: 190, watches: 4, watch: 190, codeLines: 6, tail: 240, tasks: 12, changes: 7, questions: 5, card: 320, model: 40, does: 140, tests: 10, testLine: 180, short: 120, canBreak: 5, breakItem: 160, who: 140, examplesMin: 3, examples: 6, example: 160, notDoing: 5, notLine: 140, agreed: 8, pagePara: 420, pageSpec: 160, pageBox: 30, pagePart: 40, pageRows: 4, pageRow: 9, pagePics: 3, pageAreas: 6, pageItems: 8, pageWhat: 160, question: 160, gives: 140, costs: 140, optWhy: 140, pickWhy: 120, qLabel: 40, optTitle: 60, qExample: 200, pros: 3, proLine: 90 };
 const str = (v) => typeof v === 'string' && v.trim().length > 0;
+/** Kit words the questions page never says to the user (they did not understand them): the one list, plus the project's own words
+ *  (agentio.config.json "flow": { "plainWords": [..] }). Whole words, any case, a plural too; a word in capitals ("STATE", the
+ *  command) counts only in capitals, so "the state of an order" stays plain. */
+const KIT_WORDS = ['read-back', 'readback', 'guard', 'seal', 'replan', 'STATE', 'hook', 'kit', 'plan file', 'tasks.json', 'plan.json', 'locked test', 'red test', 'stop hook'];
+function kitWord(text, extra) {
+  if (typeof text !== 'string') return null;
+  for (const w of KIT_WORDS.concat(extra || []).map((x) => String(x).trim()).filter(Boolean).sort((a, b) => b.length - a.length)) { // "stop hook" before "hook"
+    const caps = w.length > 1 && w === w.toUpperCase() && /[A-Z]/.test(w);
+    if (new RegExp('(?<![\\w-])' + w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/ +/g, '\\s+') + '(?:s|es)?(?![\\w-])', caps ? '' : 'i').test(text)) return w;
+  }
+  return null;
+}
+/** The project's own plain-word list (flow.plainWords), read like the other flow.* lists. */
+function plainWordsOf(dir) {
+  const L = hooksModule('flow-lib.js');
+  try { const v = L ? L.setting(dir, 'flow.plainWords') : ((JSON.parse(fs.readFileSync(path.join(dir, 'agentio.config.json'), 'utf8')) || {}).flow || {}).plainWords; return Array.isArray(v) ? v.filter(str) : []; } catch (e) { return []; }
+}
 
 function checkItem(it, name, problems, opts) {
   const bad = (field, why) => problems.push(name + ': ' + field + ' ' + why);
@@ -177,6 +194,37 @@ function flowContext(dir) {
   let pace = null; try { if (L && st && st.started) { const T = require(path.join(path.dirname(lib), 'flow-timeline.js')); const P = require(path.join(path.dirname(lib), 'flow-pace.js')); const p = P.parse(P.read(dir)); const sm = T.summarize(T.read(dir), Date.now(), T.authors(dir)); pace = { line: T.line(sm, p.sink), quality: T.qualityLine(sm) + ' · ' + P.writerLine(P.writer(dir), st.pace && st.pace.none), changes: p.changes, none: st.pace && st.pace.none ? st.pace.none : null }; } } catch (e) { /* no timeline */ }
   return { state: st, card: st && st.card ? st.card : null, receipts, decision: st && st.decision ? st.decision : null, pace };
 }
+/** explain.json "extras" ([{ file, why }]): every extra file the flow state recorded (STATE extra, flow-extra.js), word for word, and
+ *  no other. rec: the state's extras, or null without a flow state (a chat), where only the shape is checked. */
+function checkExtras(list, rec, problems) {
+  if (list !== undefined && (!Array.isArray(list) || list.some((x) => !x || !str(x.file) || !str(x.why)))) { problems.push('extras must be a list of { "file", "why" }'); return; }
+  if (!rec) return;
+  const have = list || []; const same = (a, b) => a.file === b.file && a.why === b.why;
+  for (const e of rec) if (!have.some((x) => same(x, e))) problems.push('extras: ' + e.file + ' is missing, or its why differs from the record: list every extra file word for word, {"file": ' + JSON.stringify(e.file) + ', "why": ' + JSON.stringify(e.why) + '} (STATE status prints them); the page shows them first');
+  for (const x of have) if (!rec.some((e) => same(x, e))) problems.push('extras: ' + x.file + ' was never recorded with STATE extra with this why: list only the recorded extra files, word for word');
+}
+const EXTRAS_HEADING = 'Extra files I changed (not in the plan you approved)';
+/** explain.json "unlocks" ([{ test, why }]): every locked test the supervisor's signed unlock opened (STATE unlock, flow-unlock.js),
+ *  word for word, and no other. rec: the state's unlocks, or null without a flow state (a chat), where only the shape is checked. */
+function checkUnlocks(list, rec, problems) {
+  if (list !== undefined && (!Array.isArray(list) || list.some((x) => !x || !str(x.test) || !str(x.why)))) { problems.push('unlocks must be a list of { "test", "why" }'); return; }
+  if (!rec) return;
+  const have = list || []; const same = (a, b) => a.test === b.test && a.why === b.why;
+  for (const u of rec) if (!have.some((x) => same(x, u))) problems.push('unlocks: ' + u.test + ' is missing, or its why differs from the record: list every unlocked test word for word, {"test": ' + JSON.stringify(u.test) + ', "why": ' + JSON.stringify(u.why) + '} (STATE status prints them); the page shows them right after the extra files');
+  for (const x of have) if (!rec.some((u) => same(x, u))) problems.push('unlocks: ' + x.test + ' was never unlocked with STATE unlock with this why: list only the recorded unlocks, word for word');
+}
+const UNLOCKS_HEADING = 'Tests I fixed after they were locked (a second agent approved each)';
+/** explain.json "parked" ([{ what, why }]): every point parked for the final approval (STATE park, flow-park.js), word for word, and
+ *  no other. rec: the state's parked points, or null without a flow state (a chat), where only the shape is checked. */
+function checkParked(list, rec, problems) {
+  if (list !== undefined && (!Array.isArray(list) || list.some((x) => !x || !str(x.what) || !str(x.why)))) { problems.push('parked must be a list of { "what", "why" }'); return; }
+  if (!rec) return;
+  const have = list || []; const same = (a, b) => a.what === b.what && a.why === b.why;
+  for (const p of rec) if (!have.some((x) => same(x, p))) problems.push('parked: "' + p.what + '" is missing, or its why differs from the record: list every parked point word for word, {"what": ' + JSON.stringify(p.what) + ', "why": ' + JSON.stringify(p.why) + '} (STATE status prints them); the page shows them first');
+  for (const x of have) if (!rec.some((p) => same(x, p))) problems.push('parked: "' + x.what + '" was never parked with STATE park with this why: list only the parked points, word for word');
+}
+const PARKED_HEADING = 'Needs you (I finished everything else first)';
+const SUPERVISOR_HEADING = 'What the supervisor decided in your place (and what it refused)';
 /** opts.type decides what a plan needs: research is not code, so it needs no files per step and no can-break note. Else the plan's own "type", else feature (the strict one). */
 function validate(kind, d, opts) {
   if (kind === 'overview') { const M = modulesLib(); return M ? M.shapeProblems(d) : ['modules-svg.js is missing beside build-page.js']; }
@@ -189,6 +237,18 @@ function validate(kind, d, opts) {
     // "your picks" is the user's way to take the agent's picks (flow-turn.js): the agent's own words on the page never hold it.
     const picks = (v) => (typeof v === 'string' && /\byour\s+picks\b/i.test(v) ? ' holds "your picks", the words the user types to take your picks: say it another way' : '');
     if (picks(d.title)) problems.push('title' + picks(d.title));
+    // " · " splits the copied line and "Unclear:" starts its feedback part (flow-turn.js cuts there): never in the agent's own words on it.
+    const splits = (v) => typeof v === 'string' && (v.includes('·') || /unclear\s*:/i.test(v));
+    const SPLIT = ' holds "·" or "Unclear:", which split the copied line: say it another way';
+    if (splits(d.title)) problems.push('title' + SPLIT);
+    const rb = d.readBack && typeof d.readBack === 'object' ? d.readBack : {};
+    if (splits(rb.who)) problems.push('readBack: who' + SPLIT);
+    (Array.isArray(rb.examples) ? rb.examples : []).forEach((x, i) => { if (splits(x)) problems.push('readBack: example ' + (i + 1) + SPLIT); });
+    if (Array.isArray(rb.notDoing) && rb.notDoing.some(splits)) problems.push('readBack: notDoing' + SPLIT);
+    // Plain words in everything else the user reads on the page (the question fields are checked below).
+    const plainAll = (where, v) => { for (const t of [].concat(v === undefined ? [] : v)) { const w = kitWord(t, opts && opts.plainWords); if (w) return problems.push(where + ' uses "' + w + '": say it in plain words'); } };
+    plainAll('title', d.title); plainAll('readBack: who', rb.who); plainAll('readBack: examples', rb.examples); plainAll('readBack: notDoing', rb.notDoing);
+    plainAll('decided', Array.isArray(d.decided) ? d.decided : undefined); plainAll('understanding.unknown', d.understanding && Array.isArray(d.understanding.unknown) ? d.understanding.unknown : undefined);
     const qs = d.questions;
     if (!Array.isArray(qs) || !qs.length) return problems.concat('questions is missing: every flow starts by interviewing the user, at least one question');
     const keys = qs.map((q) => q && q.key); if (new Set(keys).size !== keys.length) problems.push('questions: every key must be different');
@@ -202,6 +262,13 @@ function validate(kind, d, opts) {
       if (str(q.question) && long(q.question, LIM.question)) problems.push(n + ': question' + long(q.question, LIM.question));
       if (str(q.label) && long(q.label, LIM.qLabel)) problems.push(n + ': label' + long(q.label, LIM.qLabel) + ': it starts the question\'s part of the copied line');
       if (picks(q.label)) problems.push(n + ': label' + picks(q.label));
+      // "Unclear" starts the feedback box's part of the copied line (flow-turn.js): no question may use it.
+      if (typeof q.label === 'string' && /^\s*unclear\s*$/i.test(q.label)) problems.push(n + ': label "' + q.label.trim() + '" is kept for the "What was unclear" box: name the question another way');
+      else if (splits(q.label)) problems.push(n + ': label' + SPLIT);
+      if (q.example !== undefined && (!str(q.example) || long(q.example, LIM.qExample))) problems.push(n + ': example is empty or too long' + (str(q.example) ? ' (' + q.example.length + ' characters, limit ' + LIM.qExample + ')' : ''));
+      // Plain words: no kit word in what the user reads (KIT_WORDS, plus flow.plainWords).
+      const plain = (where, field, v) => { for (const t of [].concat(v)) { const w = kitWord(t, opts && opts.plainWords); if (w) return problems.push(where + field + ' uses "' + w + '": say it in plain words'); } };
+      for (const f of ['question', 'example', 'label', 'pickWhy']) plain(n + ': ', f, q[f]);
       const o = q.options;
       if (!Array.isArray(o) || o.length < 2 || o.length > 4) return problems.push(n + ': options must be 2 to 4');
       // Every option says what it gives and what it costs the user, in plain words; why is optional. Each id once: a button per id.
@@ -212,7 +279,19 @@ function validate(kind, d, opts) {
         if (ids.has(x.id)) problems.push(on + 'the id is used twice in this question: give each option its own id'); ids.add(x.id);
         if (long(x.title, LIM.optTitle)) problems.push(on + 'title' + long(x.title, LIM.optTitle) + ': it is the answer in the copied line');
         if (picks(x.title)) problems.push(on + 'title' + picks(x.title));
-        for (const f of ['gives', 'costs']) if (!str(x[f])) problems.push(on + f + ' is missing: what this option ' + f + ' the user, in plain words'); else if (long(x[f], LIM[f])) problems.push(on + f + long(x[f], LIM[f]));
+        if (splits(x.title)) problems.push(on + 'title' + SPLIT);
+        // Two shapes: pros and cons (two short lists, preferred), or the older gives and costs (one line each). Never both.
+        const pc = x.pros !== undefined || x.cons !== undefined; const gc = x.gives !== undefined || x.costs !== undefined;
+        if (pc && gc) problems.push(on + 'use either pros and cons or gives and costs, not both');
+        else if (pc) for (const f of ['pros', 'cons']) {
+          const v = x[f]; const what = f === 'pros' ? 'advantages' : 'disadvantages';
+          if (!Array.isArray(v) || !v.length) problems.push(on + f + ' is missing: list 1 to ' + LIM.pros + ' ' + what + ' of this option, short lines in plain words');
+          else if (v.length > LIM.pros) problems.push(on + f + ' has ' + v.length + ' lines, limit ' + LIM.pros);
+          else if (v.some((s) => !str(s) || s.length > LIM.proLine)) problems.push(on + f + ' has an empty line or one over ' + LIM.proLine + ' characters');
+        }
+        else if (!gc) problems.push(on + 'pros and cons are missing: list 1 to ' + LIM.pros + ' advantages (pros) and 1 to ' + LIM.pros + ' disadvantages (cons), short lines in plain words');
+        else for (const f of ['gives', 'costs']) if (!str(x[f])) problems.push(on + f + ' is missing: what this option ' + f + ' the user, in plain words'); else if (long(x[f], LIM[f])) problems.push(on + f + long(x[f], LIM[f]));
+        for (const f of ['title', 'pros', 'cons', 'gives', 'costs', 'why']) plain(on, f, x[f]);
         if (x.why !== undefined && (!str(x.why) || long(x.why, LIM.optWhy))) problems.push(on + 'why is empty or too long (limit ' + LIM.optWhy + ' characters)');
       });
       if (o.some((x) => x && x.default !== undefined)) problems.push(n + ': no option is a default: the user picks every answer');
@@ -258,6 +337,10 @@ function validate(kind, d, opts) {
     if (!r || !Array.isArray(r.fixed) || !Array.isArray(r.left)) problems.push('review is missing: {"fixed": [{finding, fix}], "left": [{finding, why}]}');
     else if (r.fixed.some((x) => !str(x.finding) || !str(x.fix)) || r.left.some((x) => !str(x.finding) || !str(x.why))) problems.push('review: every line needs both of its texts');
     else if (opts && opts.reviewOpen && !r.left.length) problems.push('review.left is empty, but the review still fails after its last round: list the open findings of ' + (opts.reviewOpen.file || '.flow/REVIEW-<round>.md') + ' under review.left ({finding, why}); the page leads with them');
+    checkExtras(d.extras, opts && opts.extras, problems);
+    checkUnlocks(d.unlocks, opts && opts.unlocks, problems);
+    checkParked(d.parked, opts && opts.parked, problems);
+    if (opts && opts.supervisorProblems) problems.push(...opts.supervisorProblems(d.supervisor)); // the supervisor's verdicts (flow-supervisor.js)
     const l = d.lesson;
     if (!l || !str(l.title) || !str(l.card) || l.card.length > LIM.card) problems.push('lesson is missing a title or a card (limit ' + LIM.card + ' characters)');
     if (!l || !Array.isArray(l.quiz) || l.quiz.length < 2 || l.quiz.length > 4) problems.push('lesson: quiz must have 2 to 4 questions');
@@ -324,16 +407,17 @@ const REPLY = '/flow ok';
 function render(kind, d, opts) {
   const reply = (opts && opts.reply) || REPLY;
   if (kind === 'overview') return renderOverview(d);
-  if (kind === 'plan') return require('./plan-page.js').renderPlan(d, { esc, reply, change: changePicture(kind, d, opts), overview: !!(opts && opts.modules && opts.modules.m) }); // its own template; the Repo overview tab shows .flow/overview.html, written with it
+  if (kind === 'plan') return require('./plan-page.js').renderPlan(d, { esc, reply, change: changePicture(kind, d, opts), overview: !!(opts && opts.modules && opts.modules.m), missed: opts && opts.missed }); // its own template; the Repo overview tab shows .flow/overview.html, written with it
   const v = { NOTE: '', STEPS: [], FLOW: [], ANS: {}, H1: {}, QS: [], RB: null, X: [], KEY: 'flow-' + kind + '-' + hash(d.title) };
   if (kind === 'questions') {
     v.FLOW = [['q', '1', 'Interview']]; v.H1.q = 'Interview: ' + d.title;
     const n = d.questions.length;
-    v.ANS.q = [n ? 'You answer: is the read-back right, and ' + n + ' question' + (n > 1 ? 's' : '') + '.' : 'You answer: is the read-back right?', 'Pick, copy the line, paste it in the chat.'];
+    v.ANS.q = [n ? 'You answer: is what I understood right, and ' + n + ' question' + (n > 1 ? 's' : '') + '.' : 'You answer: is what I understood right?', 'Pick, copy the line, paste it in the chat.'];
     v.RB = { who: d.readBack.who, ex: d.readBack.examples, not: d.readBack.notDoing || [] };
     v.NOTE = 'Pick one option per question, then press Copy my answer.'; // what to do (ADHD: action first)
     v.STEPS = ['Check what I understood.', 'Pick one option per question.', 'Press Copy my answer.']; // shown as the page's first line, numbered, instead of NOTE
-    v.QS = d.questions.map((q) => ({ k: q.key, s: q.label, q: q.question, p: q.pick, pw: q.pickWhy, o: q.options.map((o) => [o.id, o.title, o.gives, o.costs, o.why || '', bars(o.bars)]) }));
+    // An option: [id, title, gives, costs, why, bars, pros, cons]; with pros and cons the card shows two lists instead of gives/costs.
+    v.QS = d.questions.map((q) => ({ k: q.key, s: q.label, q: q.question, e: q.example || '', p: q.pick, pw: q.pickWhy, o: q.options.map((o) => [o.id, o.title, o.gives || '', o.costs || '', o.why || '', bars(o.bars), o.pros || null, o.cons || null]) }));
     const u = d.understanding; const dec = d.decided || [];
     v.QM = { und: u ? 'Understanding ' + u.score + '%' + (u.bar !== undefined ? ' · bar ' + u.bar + '%' : '') : '', unk: u && u.unknown && u.unknown.length ? 'Still unknown: ' + u.unknown.join(' · ') : '', dec: dec.length ? 'Already decided: ' + dec.length + ' — not asked again' : '', decList: dec };
   } else {
@@ -344,7 +428,31 @@ function render(kind, d, opts) {
     const st = opts && opts.flow && opts.flow.state; const open = !!(st && st.reviewOpen);
     if (open) v.NOTE = 'Review: still failing after ' + (st.reviewRounds || 4) + ' rounds. Its open findings come first' + (typeof st.reviewFindings === 'string' ? ' (all of them: ' + st.reviewFindings + ').' : '.');
     const rev = { id: 'rev', map: 'Review', tag: 'REVIEW', special: 'rev', title: (open ? 'Review still failing: ' : 'Review: ') + d.review.fixed.length + ' fixed' + (d.review.left.length ? ', ' + d.review.left.length + (open ? ' open' : ' left out') : ''), fixed: d.review.fixed.map((r) => [r.finding, r.fix]), left: d.review.left.map((r) => [r.finding, r.why]) };
-    v.X = (open ? [rev] : []).concat([pageItem(Object.assign({}, d.summary, { id: 'sum', map: 'Summary' }), { tag: 'START', kind: 'Summary', meta: d.summary.meta || '' })])
+    // What only the user can settle (STATE park) comes before everything else; its task is not finished. The record has the task.
+    const pk = Array.isArray(d.parked) && d.parked.length ? d.parked : null; const rec = st && Array.isArray(st.parked) ? st.parked : [];
+    const taskOf = (x) => (rec.find((p) => p.what === x.what && p.why === x.why) || {}).task;
+    const park = pk ? { id: 'park', map: 'Needs you', tag: 'NEEDS YOU', special: 'park', title: PARKED_HEADING, files: pk.map((x) => [x.what, x.why, taskOf(x) ? 'Task ' + taskOf(x) + ': not finished: waits for you' : '']) } : null;
+    if (park) v.NOTE = (v.NOTE ? v.NOTE + ' ' : '') + park.files.length + ' point' + (park.files.length > 1 ? 's' : '') + ' only you can settle: shown first.';
+    // The extra files (STATE extra: not in the plan the user approved) come next, under a plain heading.
+    const ext = Array.isArray(d.extras) && d.extras.length ? { id: 'ext', map: 'Extra files', tag: 'EXTRA', special: 'ext', title: EXTRAS_HEADING, files: d.extras.map((x) => [x.file, x.why]) } : null;
+    if (ext) v.NOTE = (v.NOTE ? v.NOTE + ' ' : '') + ext.files.length + ' extra file' + (ext.files.length > 1 ? 's' : '') + ' not in the plan you approved: shown ' + (park ? 'next' : 'first') + '.';
+    // The locked tests the supervisor's signed unlock opened (STATE unlock) come right after the extra files, under a plain heading.
+    // Each with what changed (flow-unlock.js change): the count of lines removed and added, and the changed lines, old → new.
+    const chg = (x) => { const c = ((opts && opts.unlockChanges) || {})[x.test]; return !c ? ['', []] : c.note ? [c.note, []] : [c.removed + ' line' + (c.removed === 1 ? '' : 's') + ' removed, ' + c.added + ' added' + (c.more ? ' (the first ' + c.lines.length + ' changed lines shown)' : ''), c.lines]; };
+    const unl = Array.isArray(d.unlocks) && d.unlocks.length ? { id: 'unl', map: 'Unlocked tests', tag: 'UNLOCK', special: 'unl', title: UNLOCKS_HEADING, files: d.unlocks.map((x) => [x.test, x.why].concat(chg(x))) } : null;
+    if (unl) v.NOTE = (v.NOTE ? v.NOTE + ' ' : '') + unl.files.length + ' locked test' + (unl.files.length > 1 ? 's' : '') + ' fixed after a second agent approved the fix: shown ' + (ext || park ? 'next' : 'first') + '.';
+    // What the supervisor settled in the user's place (flow-supervisor.js) leads the page: plan changes first, each with the user's
+    // message, its tasks and the files added to the plan the user approved; then decisions, unlocks with their lines, silent runs.
+    const sv = Array.isArray(d.supervisor) && d.supervisor.length ? d.supervisor : null; const ws = (a) => (a && a.length ? a.join(', ') : 'none');
+    const svExtra = (x) => { const r = ((st && st.superReplans) || []).find((p) => p.message === x.what && p.verdict === x.verdict); const s = ((st && st.settled) || []).find((p) => p.point === x.what && p.verdict === x.verdict);
+      // Whether the hooks saw a run of the supervisor around this verdict's write (flow-witness.js): from the hooks' records, not explain.json.
+      const h = ((opts && opts.supervisor) || []).find((p) => p.what === x.what && p.verdict === x.verdict && p.kind !== 'run'); const seen = h ? (h.seen ? 'Supervisor run seen by the hooks.' : 'NO supervisor run seen by the hooks: this verdict rests on its record alone.') : '';
+      return [r ? 'Tasks added: ' + ws(r.added) + ' · changed: ' + ws(r.changed) + ' · dropped: ' + ws(r.dropped) + ' · files added to the plan you approved: ' + ws(r.files) : s && s.answer ? 'Decided: ' + s.answer : '', seen].filter(Boolean).join(' · '); };
+    const svLines = (x) => { const u = ((st && st.unlocks) || []).find((p) => p.test === x.what && p.lines); return u ? u.lines.minus.map((l) => '- ' + l).concat(u.lines.plus.map((l) => '+ ' + l)) : []; };
+    const SVK = { replan: 'Plan change, your words: ', decision: 'Decision: ', unlock: 'Locked test: ', run: '' };
+    const sup = sv ? { id: 'sup', map: 'Supervisor', tag: 'SUPERVISOR', special: 'sup', title: SUPERVISOR_HEADING, files: sv.map((x) => [(SVK[(((opts && opts.supervisor) || []).find((p) => p.what === x.what && p.verdict === x.verdict) || {}).kind] || '') + x.what, x.verdict + ': ' + x.why, svExtra(x), svLines(x)]) } : null;
+    if (sup) v.NOTE = sup.files.length + ' thing' + (sup.files.length > 1 ? 's' : '') + ' the supervisor settled or refused in your place: shown first.' + (v.NOTE ? ' ' + v.NOTE : '');
+    v.X = (sup ? [sup] : []).concat(park ? [park] : []).concat(ext ? [ext] : []).concat(unl ? [unl] : []).concat(open ? [rev] : []).concat([pageItem(Object.assign({}, d.summary, { id: 'sum', map: 'Summary' }), { tag: 'START', kind: 'Summary', meta: d.summary.meta || '' })])
       .concat(d.changes.map((c, i) => pageItem(c, { tag: c.id, kind: 'Change ' + (i + 1) + ' of ' + n + (c.from ? ' · ' + c.from : ''), meta: c.where || '' })))
       .concat((open ? [] : [rev]).concat([
         recordItem(d, (opts && opts.flow) || {}),
@@ -383,6 +491,54 @@ function tasksProblems(plan, tasks) {
   for (const p of planTasks) if (p && !tasks.some((t) => t && t.id === p.id)) problems.push('task ' + p.id + ' is on the plan page but not in tasks.json.');
   return problems;
 }
+const NO_TEST_MAP = 'no test map: covering tests not checked';
+/** A module of the hooks beside this skill (flow-lib.js, flow-match.js), or null (a chat pack has none). */
+function hooksModule(name) { const p = path.join(__dirname, '..', '..', 'hooks', name); try { return fs.existsSync(p) ? require(p) : null; } catch (e) { return null; } }
+/** A task glob against a path, as the guard reads it (flow-match.js); a plain path also covers everything under it. */
+function globMatcher() {
+  const M = hooksModule('flow-match.js'); if (M && typeof M.globMatch === 'function') return M.globMatch;
+  return (glob, f) => { // the same rules, for a chat pack: * one segment, ** any depth
+    const g = String(glob).replace(/\\/g, '/').replace(/^\.\//, '');
+    if (!/[*?[]/.test(g)) { const b = g.replace(/\/+$/, ''); return f === b || f.startsWith(b + '/'); }
+    const body = g.split('/').map((s) => (s === '**' ? '\u0000' : s.replace(/[.+^${}()|\\]/g, '\\$&').replace(/\*/g, '[^/]*').replace(/\?/g, '[^/]'))).join('/');
+    return new RegExp('^' + body.replace(/\u0000\//g, '(?:[^/]+/)*').replace(/\/\u0000$/, '(?:/.*)?').replace(/\u0000/g, '.*') + '$').test(f);
+  };
+}
+/** The generated-files map: flow.generated of agentio.config.json (the project's, else its home's) and the kit's own
+ *  scripts/plan-generated.json ({ "generated": [...] }), each entry { when: "<glob>", then: ["<file>", ...] }. Bad entries are left out. */
+function generatedMap(dir) {
+  const L = hooksModule('flow-lib.js'); let own;
+  try { own = L ? L.setting(dir, 'flow.generated') : ((JSON.parse(fs.readFileSync(path.join(dir, 'agentio.config.json'), 'utf8')) || {}).flow || {}).generated; } catch (e) { own = null; }
+  let kit; try { kit = JSON.parse(fs.readFileSync(path.join(dir, 'scripts', 'plan-generated.json'), 'utf8')); kit = Array.isArray(kit) ? kit : kit && kit.generated; } catch (e) { kit = null; }
+  return [].concat(Array.isArray(own) ? own : [], Array.isArray(kit) ? kit : []).filter((g) => g && str(g.when) && Array.isArray(g.then)).map((g) => ({ when: g.when, then: g.then.filter(str) }));
+}
+/** What a plan's tasks may miss: for each file a task names literally (a folder or a glob is never expanded), the tests that cover it
+ *  (the project's scripts/test-map.js, the pick() of `node run-tests.js --changed`) and the files generated from it (generatedMap),
+ *  that no task's files or tests cover. A missed file may be fine: the plan critic decides (review.md, [plan-files]). Never throws:
+ *  what could not be checked is a note. { missed: [{ task, file, kind: "test" | "generated", source }], notes: [lines] }. */
+function missedFiles(dir, plan) {
+  const notes = []; const missed = []; const seen = new Set(); const match = globMatcher();
+  const n = (f) => String(f).trim().replace(/\\/g, '/').replace(/^\.\//, '');
+  const tasks = (plan && Array.isArray(plan.tasks) ? plan.tasks : []).filter((t) => t && typeof t === 'object');
+  const named = (t) => Array.from(new Set([].concat(Array.isArray(t.files) ? t.files : [], Array.isArray(t.tests) ? t.tests : []).filter(str).map(n)));
+  const globs = tasks.flatMap(named); const covered = (f) => globs.some((g) => { try { return match(g, f); } catch (e) { return false; } });
+  const isDir = (f) => { try { return fs.statSync(path.join(dir, f)).isDirectory(); } catch (e) { return false; } };
+  const literal = (f) => !/[*?[{]/.test(f) && !/\/$/.test(f) && !isDir(f);
+  const failed = (e) => 'test map could not run (' + String((e && e.message) || e).split('\n')[0].slice(0, 80) + '): covering tests not checked';
+  let pick = null; const tm = path.join(dir, 'scripts', 'test-map.js');
+  // Loading the map runs its code inside this page build: only the kit's own map, as committed (a project whose root holds the hooks'
+  // workflow/hooks/flow-lib.js, and the file equal to its blob at HEAD: flow-script.js committed, the check the guard trusts a kit script by).
+  const kitMap = () => { const FS = hooksModule('flow-script.js'); try { return !!FS && typeof FS.committed === 'function' && fs.existsSync(path.join(dir, 'workflow', 'hooks', 'flow-lib.js')) && !fs.lstatSync(tm).isSymbolicLink() && FS.committed(dir, 'scripts/test-map.js', fs.readFileSync(tm, 'utf8')); } catch (e) { return false; } };
+  if (!fs.existsSync(tm) || !kitMap()) notes.push(NO_TEST_MAP);
+  else { try { const M = require(tm); if (!M || typeof M.pick !== 'function') throw new Error('it has no pick()'); pick = M.pick; } catch (e) { notes.push(failed(e)); } }
+  const gen = generatedMap(dir);
+  const add = (task, file, kind, source) => { if (file === source || seen.has(file) || covered(file)) return; seen.add(file); missed.push({ task, file, kind, source }); };
+  for (const t of tasks) for (const f of named(t).filter(literal)) {
+    if (pick) { try { const r = pick(dir, { files: [f] }); if (r && !r.full && Array.isArray(r.tests)) r.tests.filter(str).forEach((x) => add(t.id, n(x), 'test', f)); } catch (e) { notes.push(failed(e)); pick = null; } }
+    for (const g of gen) { let hit = false; try { hit = match(g.when, f); } catch (e) { /* a bad glob matches nothing */ } if (hit) g.then.forEach((x) => add(t.id, n(x), 'generated', f)); }
+  }
+  return { missed, notes };
+}
 /** The project's modules for a plan or explain page: { m, dir } when modules.json is valid, { none: true } when there is none, and
  *  the problems that stop the page (a broken modules.json, a top folder with no box, a box with no folder). */
 function projectModules(dir) {
@@ -392,7 +548,7 @@ function projectModules(dir) {
   const problems = M.modulesProblems(dir);
   return { modules: problems.length ? null : { m: r.data, dir }, problems };
 }
-module.exports = { validate, render, LIM, planHash, screensOf, projectModules, tasksProblems };
+module.exports = { validate, render, LIM, planHash, screensOf, projectModules, tasksProblems, missedFiles, NO_TEST_MAP };
 
 if (require.main === module) {
   const args = process.argv.slice(2);
@@ -429,10 +585,25 @@ if (require.main === module) {
   // The plan page also refuses a tasks.json beside it that disagrees with plan.json (the engine would, after the user approved).
   let tasksJson = null; if (kind === 'plan' && fs.existsSync(dir + '/.flow/tasks.json')) { try { tasksJson = JSON.parse(fs.readFileSync(dir + '/.flow/tasks.json', 'utf8')); } catch (e) { tasksJson = 'unreadable'; } }
   const tasksP = tasksJson === 'unreadable' ? ['.flow/tasks.json is not valid JSON'] : tasksProblems(data, tasksJson);
-  const problems = validate(kind, data, { type, card: flow.card, readBack, agreed, reviewOpen, e2eNotRun: /\be2e: not run\b/i.test(verifyText) }).concat(tasksP, mods.problems);
+  const extras = flow.state ? (Array.isArray(flow.state.extras) ? flow.state.extras : []) : null; // STATE extra: every one is on the page, first
+  const unlocks = flow.state ? (Array.isArray(flow.state.unlocks) ? flow.state.unlocks : []) : null; // STATE unlock: every one is on the page
+  const parked = flow.state ? (Array.isArray(flow.state.parked) ? flow.state.parked : []) : null; // STATE park: every point leads the page
+  // What the supervisor decided in the user's place (flow-supervisor.js): every verdict, refusal and silent run, word for word, first.
+  const SUPM = kind === 'explain' && flow.state ? hooksModule('flow-supervisor.js') : null; const supervisor = SUPM ? SUPM.list(dir) : null;
+  const supervisorProblems = SUPM ? (have) => SUPM.pageProblems(have, supervisor) : null;
+  const problems = validate(kind, data, { type, card: flow.card, plainWords: kind === 'questions' ? plainWordsOf(dir) : [], readBack, agreed, reviewOpen, extras, unlocks, parked, supervisorProblems, e2eNotRun: /\be2e: not run\b/i.test(verifyText) }).concat(tasksP, mods.problems);
   if (problems.length) { process.stderr.write('[build-page] ' + kind + ' page NOT built. Fix these, then run again:\n- ' + problems.join('\n- ') + '\n'); process.exit(1); }
-  let html = render(kind, data, { reply, flow, type, modules: mods.modules });
+  // The tests and generated files the tasks may miss: on the page and in .flow/plan-missed.json for the plan critic; never a refusal.
+  const missed = kind === 'plan' ? missedFiles(dir, data) : null;
+  if (missed) fs.writeFileSync(dir + '/.flow/plan-missed.json', JSON.stringify(missed, null, 2) + '\n');
+  // The unlocks' changed lines, read by the hooks' own code (the locked text kept at STATE unlock, else git), never the agent's words.
+  const UN = kind === 'explain' && unlocks && unlocks.length ? hooksModule('flow-unlock.js') : null;
+  const unlockChanges = UN ? Object.fromEntries(unlocks.map((u) => { try { return [u.test, UN.change(dir, u)]; } catch (e) { return [u.test, { note: 'the changed lines could not be read' }]; } })) : null;
+  let html = render(kind, data, { reply, flow, type, modules: mods.modules, missed, unlockChanges, supervisor });
   if (kind === 'plan') html = html.replace('<head>', () => '<head>\n<meta name="flow-plan" content="' + planHash(dir + '/.flow') + '">');
+  // The result page's stamp (flow-stamp.js): what the flow recorded when it was built; the approval refuses a page whose stamp is old.
+  const STAMP = kind === 'explain' && flow.state ? hooksModule('flow-stamp.js') : null;
+  if (STAMP) html = html.replace('<head>', () => '<head>\n<meta name="' + STAMP.META + '" content="' + STAMP.of(flow.state, dir) + '">');
   fs.writeFileSync(dir + '/.flow/' + kind + '.html', html);
   process.stdout.write('Built ' + dir + '/.flow/' + kind + '.html\n');
   writeOverview();

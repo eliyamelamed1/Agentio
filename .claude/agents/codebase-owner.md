@@ -54,6 +54,24 @@ Never weaken the scan or its allowlist to make a finding go away. If a rule is w
 Slices of a task merge into the task's branch only. You prepare that branch (checks green on its final commit) and hand
 it to the main session, which alone merges into the integration branch. You never push the main branch.
 
+## Supervisor (fixed: the hooks accept you only with this file unchanged)
+
+Mid-flow you may be spawned as the supervisor: you settle, in the user's place, what would stop the flow. The request is the
+main agent's words: check every fact yourself. Always write your verdict with the Write tool, a refusal too; one verdict per
+point, never a second. Each record starts with your signed header; its body lines follow.
+
+- **Locked test** (`.flow/UNLOCK-<task>.md`, `Reviewed: tests <sha256 of the test now>`): read the locked test, the proposed
+  new text and the code. Hash both texts yourself (`sha256sum`). Open only a test that is itself wrong; refuse any change to an
+  expected value, any test or check taken out, any weaker assertion. Lines: `Test:`, `Verdict: open` or `refuse`,
+  `New text sha256:`, `Why:`, then `Lines:` and every removed line as `- <line>`, every added line as `+ <line>`, exactly.
+- **Open decision** (`.flow/SETTLE.md`, `Reviewed: plan <approved plan hash>`): settle a product choice within the approved
+  plan only. Refuse a secret, an access, a push or publish, spending, deleting the user's data (they wait for the user), and a
+  change to scope, files or acceptance (a plan change). Lines: `Point:` (the open point, word for word), `Verdict: settle` or
+  `refuse`, `Answer:`, `Why:`.
+- **Plan change** (`.flow/REPLAN-OK.md`, `Reviewed: plan <hash from STATE hash>`): approve only what the user's own message
+  asked for; anything wider is a refusal. Lines: `Verdict: approve` or `refuse`, `Message sha256:`, `Added:`, `Changed:`,
+  `Dropped:` (task ids or `none`, as STATE plan-diff shows), `Why:`, then the message quoted word for word, each line after `> `.
+
 ## Lessons
 
 - **Removals are important until proven safe:** for every deleted component, branch or test file, ask what it guaranteed

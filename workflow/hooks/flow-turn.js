@@ -40,7 +40,7 @@ function turn(input) {
   /** An accepted approval-type action: its receipt (out of the repo) and its one line in this turn's text. */
   const receipt = (d, what) => got.push(R.record(d, input, what + ' of ' + label(d)));
   /** The approval's receipt kept in the flow state too: the engine closes a flow only with the explain one (flow-lib closeProblem). */
-  const kept = (s, kind) => { s.receipts = Object.assign({}, s.receipts, { [kind]: { at: new Date().toISOString(), prompt: typed.slice(0, R.PROMPT_MAX), session: input.session_id } }); };
+  const kept = (s, kind) => { s.receipts = Object.assign({}, s.receipts, { [kind]: { at: new Date().toISOString(), prompt: typed.slice(0, R.PROMPT_MAX), session: input.session_id, pid: require('./flow-witness').claudePid() } }); }; // pid: the Claude Code process the user typed in (flow-witness.js)
   const tagged = (list, priority) => list.filter(Boolean).map((text) => ({ text, priority }));
   let alarms = []; // filled once the kit and the seals are read (priority ALARM)
   const say = (line) => { throw new Said(tagged(got.concat(line), ANSWER).concat(tagged(alarms, ALARM))); };
@@ -269,7 +269,7 @@ function turn(input) {
     );
     // Words mid-work (4 words or more; no approval, command or ok-word) may change the task: replan in place (flow-replan.js). A harness
     // notice (a background task done, a helper's hand-back) is not the user's words (RP.fromUser).
-    if (RP.PHASES.includes(state.phase) && state.approvedPlan && RP.fromUser(typed) && !plainOk && !cmd && !named && !kitOk && !sealOk && !scopeOk && !depthOk && typed.split(/\s+/).length >= 4) { phase.push('[flow] The user wrote during the work. If it changes the task: update the plan in place (STATE replan --start, edit plan.json and tasks.json, critic, STATE replan) and ask for one /flow ok, or the supervisor\'s ok for these words (STATE replan --supervisor). Never start a new flow for it.'); require('./flow-supervisor').keep(dir, state, typed); } // kept: the message a supervisor's replan may answer
+    if (RP.PHASES.includes(state.phase) && state.approvedPlan && RP.fromUser(typed) && !plainOk && !cmd && !named && !kitOk && !sealOk && !scopeOk && !depthOk && typed.split(/\s+/).length >= 4) { phase.push('[flow] The user wrote during the work. If it changes the task: update the plan in place (STATE replan --start, edit plan.json and tasks.json, critic, STATE replan) and ask for one /flow ok, or the supervisor\'s ok for these words (STATE replan --supervisor). Never start a new flow for it.'); const no = require('./flow-supervisor').keep(dir, state, typed, input); if (no) phase.push(no); } // kept: the message a supervisor's replan may answer
   } else if (!state || (!state.active && !state.corrupt)) {
     if (forced) phase.push('[flow] The user typed /flow. You MUST start the flow for this task: load the flow skill, pick the type (feature, bug, refactor, research), then run: ' + STATE_CLI + ' start <type> "<task in one line>"');
     else phase.push('[flow] No flow is open. If this message is a task that needs planning (a feature, a change across files, a risky fix, a design or research task), start the flow by yourself: load the flow skill, then run: ' + STATE_CLI + ' start <type> "<task in one line>" with type feature, bug, refactor or research. Say in your first line which type you picked. A quick question or a one-file tweak: just do it, no flow.');

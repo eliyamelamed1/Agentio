@@ -108,7 +108,7 @@ Research cards: the same lenses, role `research-auditor`, class `result` (page s
 >
 > Same output file and shape (role `research-auditor`, class `result`; never the agent that wrote the result).
 
-## Supervisor (tests to simplify, one fresh `codebase-owner` per point)
+## Supervisor (tests, build, simplify, verify; one fresh `codebase-owner` per point)
 
 What would need the user mid-flow goes to the supervisor: a locked test that is itself wrong (a setup mistake, a typo), an open
 decision within the approved plan (`STATE need`, a parked product choice), a plan change the user's own message asked for. Its

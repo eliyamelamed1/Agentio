@@ -6,7 +6,7 @@ const os = require('os');
 const cp = require('child_process');
 
 const TYPES = { // every type starts by interviewing the user (questions), no exception
-  feature: ['questions', 'plan', 'tests', 'build', 'verify', 'simplify', 'review', 'retro', 'explain'],
+  feature: ['questions', 'plan', 'tests', 'build', 'simplify', 'verify', 'review', 'retro', 'explain'], // tidy first, then one full check
   bug: ['questions', 'reproduce', 'tests', 'build', 'verify', 'review', 'retro', 'explain'],
   refactor: ['questions', 'plan', 'tests', 'build', 'verify', 'review', 'retro', 'explain'],
   research: ['questions', 'plan', 'work', 'review', 'retro', 'explain'], // a plan stop like any task, and no red test or build
@@ -14,6 +14,9 @@ const TYPES = { // every type starts by interviewing the user (questions), no ex
 const LABEL = { questions: 'Interview', reproduce: 'Reproduce', plan: 'Plan', tests: 'Tests first', build: 'Build', work: 'Work', verify: 'Verify', simplify: 'Simplify', review: 'Review', retro: 'Retro', explain: 'Explain' };
 // Phases where the hook runs tests + typecheck + lint before the agent may stop.
 const PROOF_PHASES = ['build', 'verify', 'simplify', 'review'];
+/** Build, and simplify when it comes before verify, run only the changed-files checks (stops and the simplify gate); verify runs the
+ *  full set. A flow opened with the earlier order (verify, then simplify) keeps its stored phases and the full check in simplify. */
+const quick = (state) => state.phase === 'build' || (state.phase === 'simplify' && state.phases.indexOf('simplify') < state.phases.indexOf('verify'));
 // Red checks: fix rounds before the user is called (from round 3 on, a fresh agent finds the cause first). Review: rounds before the flow goes on.
 const FIX_ROUNDS = 6; const REVIEW_ROUNDS = 4;
 
@@ -83,7 +86,9 @@ function writeState(dir, state) {
   const tmp = file + '.' + process.pid + '.tmp';
   fs.writeFileSync(tmp, text);
   try { fs.renameSync(tmp, file); } catch (e) { fs.copyFileSync(tmp, file); fs.rmSync(tmp, { force: true }); }
-  try { fs.mkdirSync(flowDir(dir), { recursive: true }); fs.writeFileSync(mirrorPath(dir), text.replace(/^\{/, '{\n  "_note": "Copy for reading only. The hooks use ' + file + '",')); } catch (e) { /* the copy is only for reading */ }
+  // The in-repo copy keeps the user's kept messages by sha256 only (the text may hold what the user pasted; .flow/ may be committed).
+  const copy = Array.isArray(state.userAsks) ? JSON.stringify(Object.assign({ project: norm(path.resolve(dir)) }, state, { userAsks: state.userAsks.map((a) => ({ sha: a && a.sha, at: a && a.at, used: !!(a && a.used) })) }), null, 2) : text;
+  try { fs.mkdirSync(flowDir(dir), { recursive: true }); fs.writeFileSync(mirrorPath(dir), copy.replace(/^\{/, '{\n  "_note": "Copy for reading only. The hooks use ' + file + '",')); } catch (e) { /* the copy is only for reading */ }
   // .flow/ is a working folder: plans are throwaway, decisions are kept elsewhere. It ignores itself, unless the repo already tracks
   // files under .flow/ (then ignoring them would hide their changes); an existing .flow/.gitignore is never overwritten.
   try { if (!fs.existsSync(flowDir(dir) + '/.gitignore') && !tracksFlow(dir)) fs.writeFileSync(flowDir(dir) + '/.gitignore', '*\n'); } catch (e) { /* only a convenience */ }
@@ -164,7 +169,7 @@ const tail = (text, lines) => String(text).split(/\r?\n/).slice(-lines).join('\n
 /** Runs test, typecheck, lint, then e2e (the real-app check, optional). A missing command is listed as "not run", never as passed. */
 function runChecks(dir, opts) {
   const cfg = readConfig(dir);
-  // While building, a stop runs only the tests the change touches (testChanged); verify runs the full set.
+  // While building and simplifying (quick), a stop runs only the tests the change touches (testChanged); verify runs the full set.
   const changedOnly = !!(opts && opts.changed && cfg.testChanged); if (changedOnly) cfg.test = cfg.testChanged;
   const results = []; const notRun = [];
   for (const key of ['test', 'typecheck', 'lint', 'e2e']) {
@@ -246,10 +251,24 @@ function homeConfigOf(dir) {
 function setting(dir, key) {
   const get = (c) => key.split('.').reduce((o, k) => (o && typeof o === 'object' && !Array.isArray(o) ? o[k] : undefined), c);
   const ok = (v) => (/^flow\.(agentUnlock|helperPause|supervisor)$/.test(key) ? typeof v === 'boolean' : key === 'factory' ?!!v && typeof v === 'object' && !Array.isArray(v) : /^(style|flow)\./.test(key) ? Array.isArray(v) && v.length > 0 && v.every((x) => typeof x === 'string' || (key === 'flow.generated' && !!x && typeof x === 'object')) : typeof v === 'string' && v.trim() !== ''); // flow.generated: [{ when, then }] (build-page.js)
-  const own = get(readJson(dir + '/agentio.config.json', null) || {}); if (ok(own)) return own;
+  const own = get(readJson(dir + '/agentio.config.json', null) || {}); const sw = /^flow\.(agentUnlock|helperPause|supervisor)$/.test(key);
+  if (ok(own)) return sw ? switchFloor(dir, key.slice(5), own) : own;
   if (key === 'factory') return undefined; // the home's factory switch and tracker never reach a project
-  const home = get(homeConfigOf(dir) || {}); return ok(home) ? home : undefined;
+  const home = get(homeConfigOf(dir) || {}); const v = ok(home) ? home : undefined; return sw ? switchFloor(dir, key.slice(5), v) : v;
 }
+/** The owner's switches (flow.agentUnlock, helperPause, supervisor) while a flow is open: one that was false when the flow opened
+ *  (state.switches, STATE start) or false whenever a hook read it since stays false for the whole flow, so a git move (stash, reset,
+ *  checkout) that drops the owner's uncommitted false cannot switch it on again mid-flow. Between flows the config is read as it is. */
+function switchFloor(dir, name, live) {
+  const s = readState(dir); if (!isOn(s)) return live;
+  if (s.switches && s.switches[name] === false) return false;
+  const f = stateHome() + '/switches-' + require('crypto').createHash('sha1').update(lower(norm(path.resolve(dir)))).digest('hex').slice(0, 16) + '.json';
+  const j = readJson(f, null); const seen = j && j.started === s.started && Array.isArray(j.off) ? j.off : [];
+  if (live === false && !seen.includes(name)) { try { fs.mkdirSync(stateHome(), { recursive: true }); fs.writeFileSync(f, JSON.stringify({ started: s.started, off: seen.concat(name) })); } catch (e) { /* the state copy still holds */ } }
+  return live === false || seen.includes(name) ? false : live;
+}
+/** STATE start: the owner's switches that are false as the flow opens (kept in the state; switchFloor above). */
+const switchesAt = (dir) => { const o = {}; for (const n of ['agentUnlock', 'helperPause', 'supervisor']) if (setting(dir, 'flow.' + n) === false) o[n] = false; return o; };
 /** The "factory" settings of a project: its own agentio.config.json only, never the home's. {} when none. */
 function factoryConfig(dir) { return setting(dir, 'factory') || {}; }
 /** The factory's cards folder (relative), when the factory is on: the agent edits cards in every phase, like .flow/; null when off. */
@@ -269,4 +288,4 @@ const PAGE_FILES = ['build-page.js', 'plan-page.js', 'modules-svg.js', 'page-tem
 function modulesRel(dir) { const p = ((readJson(dir + '/agentio.config.json', {}) || {}).paths || {}).modules; return lower(norm(typeof p === 'string' && p.trim() ? p.trim() : 'modules.json').replace(/^\.\//, '')); }
 function readStdin() { try { return JSON.parse(fs.readFileSync(0, 'utf8') || '{}'); } catch (e) { return {}; } }
 
-module.exports = { PAGE_FILES, modulesRel, CLOSE_RULE, closeProblem, setting, factoryConfig, cardsDir, factory, APPROVAL_WORDS, APPROVAL_NAMED, wordsRe, guard, damaged, damagedLine, real, stateHome, mirrorPath, planHash, isType, walkFiles, TYPES, LABEL, PROOF_PHASES, FIX_ROUNDS, REVIEW_ROUNDS, norm, lower, clean, projectDir, flowDir, statePath, readJson, readState, writeState, isOn, rel, globToRe, matchAny, isTestFile, taskOf, currentTask, readConfig, detectConfig, run, tail, runChecks, treeHash, writeVerify, stepList, waiting, stopWaiting, readStdin, nocase, keyLower, home: () => norm(os.homedir()) };
+module.exports = { PAGE_FILES, modulesRel, CLOSE_RULE, closeProblem, setting, switchesAt, factoryConfig, cardsDir, factory, APPROVAL_WORDS, APPROVAL_NAMED, wordsRe, guard, damaged, damagedLine, real, stateHome, mirrorPath, planHash, isType, walkFiles, TYPES, LABEL, PROOF_PHASES, quick, FIX_ROUNDS, REVIEW_ROUNDS, norm, lower, clean, projectDir, flowDir, statePath, readJson, readState, writeState, isOn, rel, globToRe, matchAny, isTestFile, taskOf, currentTask, readConfig, detectConfig, run, tail, runChecks, treeHash, writeVerify, stepList, waiting, stopWaiting, readStdin, nocase, keyLower, home: () => norm(os.homedir()) };

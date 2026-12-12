@@ -84,5 +84,11 @@ function newEvents(dir) {
   const live = Array.from(m[1].matchAll(/'([A-Za-z]+)'/g), (x) => x[1]);
   return require('./util').U.EVENTS.filter((e) => !live.includes(e));
 }
+/** The flow widened the PreToolUse matcher (the sources' MATCHER is not in the installed agentio-user-hooks.js): the installed settings
+ *  cannot have it before the flow closes. false on any doubt (no file). */
+function newMatcher(dir) {
+  let text = ''; try { text = fs.readFileSync(path.join(dir, '.claude', 'hooks', 'agentio-user-hooks.js'), 'utf8'); } catch (e) { return false; }
+  const want = require('./util').U.MATCHER; return typeof want === 'string' && !text.includes("'" + want + "'");
+}
 const line = (live) => 'waiting  ' + live + ' (refreshed when the flow closes)';
-module.exports = { waiter, managedSources, line, stateHome, planGlobs, newEvents };
+module.exports = { waiter, managedSources, line, stateHome, planGlobs, newEvents, newMatcher };

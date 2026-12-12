@@ -50,9 +50,10 @@ test('a change to scope, files or acceptance is a plan change, not a decision', 
 });
 test('one verdict per point: a refusal is final, a retry by another run is refused', () => {
   const d = repo(); cli(d, 'need', POINT); sign(d, 'sup-1', { verdict: 'refuse' });
-  const r = cli(d, 'settle'); assert.equal(r.code, 0, r.err); assert.match(r.out, /refused/); assert.equal(state(d).needYou, POINT, 'it waits for the user');
+  // REVIEW-2: the refused question is parked for the user (STATE need can no longer clear or reword it), not left in needYou.
+  const r = cli(d, 'settle'); assert.equal(r.code, 0, r.err); assert.match(r.out, /refused/); assert.equal(state(d).parked[0].what, POINT, 'it waits for the user');
   sign(d, 'sup-2'); const again = cli(d, 'settle'); assert.notEqual(again.code, 0); assert.match(again.err, /one verdict per point/);
-  assert.equal(state(d).needYou, POINT);
+  assert.equal(state(d).parked.length, 1); assert.equal(state(d).needYou, null);
 });
 test('refused: no open point quoted, another plan signed, another role, the switch off, no approved plan', () => {
   let d = repo(); sign(d); refused(d, /open point word for word/);

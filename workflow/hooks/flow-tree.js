@@ -3,8 +3,8 @@
 // review or the push gate's record still holds. git is run so that no setting the agent can write changes what it reads (as
 // scripts/install/waiting.js and flow-script.js committed): GIT_* cleaned from the environment, no replace refs, no lazy fetch, no
 // fsmonitor, the stat checks at full strength; the diff with no external diff, no textconv, binary files in full. A file git is told not
-// to look at (assume-unchanged, skip-worktree) is hashed from its bytes with its tag, and every tracked file is when a clean filter is
-// configured, so such a file can neither hide a change nor make a hash equal one taken without the tag.
+// to look at (assume-unchanged, skip-worktree) is hashed from its bytes with its tag, and so is every tracked file whose filter attribute
+// names a filter while a clean or process filter is configured (git check-attr), so such a file can neither hide a change nor make a hash equal one taken without the tag.
 const fs = require('fs');
 const cp = require('child_process');
 const crypto = require('crypto');
@@ -37,13 +37,12 @@ function treeHash(dir, skip) {
     const head = skip.length ? null : git(dir, ['ls-tree', '-z', 'HEAD']);
     if (head && head.status === 0) h.update('HEAD\0' + head.stdout.split('\0').filter((l) => l && l.split('\t')[1] !== '.flow').join('\0') + '\0');
     h.update(diff2.stdout);
-    // ls-files -v: a lower-case tag is assume-unchanged, "S" skip-worktree. Those files, or all when a clean filter is set, by their bytes.
-    const tags = run(['ls-files', '-v', '-z']);
-    const filters = git(dir, ['config', '--get-regexp', '^filter\\..*\\.(clean|process)$']);
-    const all = filters.status === 0 && !!String(filters.stdout).trim();
+    // ls-files -v: a lower-case tag is assume-unchanged, "S" skip-worktree. Those files, and the files a clean filter applies to, by their bytes.
+    const tags = run(['ls-files', '-v', '-z']); const entries = tags.status === 0 ? tags.stdout.split('\0').filter(Boolean) : [];
+    const filtered = filteredFiles(dir, entries.map((e) => e.slice(2)));
     if (tags.status !== 0) h.update('\0tags unreadable\0');
-    else for (const e of tags.stdout.split('\0').filter(Boolean)) {
-      const tag = e[0]; const f = e.slice(2); if (!(all || /[a-z]/.test(tag) || tag === 'S')) continue;
+    else for (const e of entries) {
+      const tag = e[0]; const f = e.slice(2); if (!(filtered === true || filtered.has(f) || /[a-z]/.test(tag) || tag === 'S')) continue;
       let b = null; try { b = fs.readFileSync(dir + '/' + f); } catch (x) { b = null; }
       h.update('\0tagged ' + tag + ' ' + f + ' ' + (b ? crypto.createHash('sha1').update(b).digest('hex') : 'gone') + '\0');
     }
@@ -57,4 +56,16 @@ function treeHash(dir, skip) {
   for (const f of L.walkFiles(dir, '', []).filter((x) => !skip.some((s) => x === s || x.startsWith(s + '/'))).sort()) stat(f);
   return h.digest('hex');
 }
-module.exports = { treeHash, git, env, SAFE };
+/** The tracked files a clean or process filter applies to: a Set of paths (their filter attribute is set, and some filter is configured),
+ *  or true (every file) when the attributes cannot be read. No filter configured: none. git-lfs configures one on most machines, so only
+ *  the files whose attribute names a filter are read, not the whole tree. */
+function filteredFiles(dir, files) {
+  const filters = git(dir, ['config', '--get-regexp', '^filter\\..*\\.(clean|process)$']);
+  if (!(filters.status === 0 && String(filters.stdout).trim()) || !files.length) return new Set();
+  const ca = git(dir, ['check-attr', '-z', 'filter', '--stdin'], files.join('\0') + '\0');
+  if (ca.status !== 0) return true;
+  const out = new Set(); const p = ca.stdout.split('\0'); // <path> NUL filter NUL <value> NUL, per file
+  for (let i = 0; i + 2 < p.length; i += 3) if (p[i + 2] !== 'unspecified' && p[i + 2] !== 'unset') out.add(p[i]);
+  return out;
+}
+module.exports = { treeHash, git, env, SAFE, filteredFiles };

@@ -5,8 +5,9 @@
 // (build-page.js explain lists them first). The plan files do not change.
 // Never an extra file: the hard locks and the files that check the agent's own work. Else an agent could record the test runner as an
 // extra file and switch the checks off. The rule is by path pattern, so it holds in any project (where the kit paths do not exist):
-// every kit source path (flow-guard KIT_SOURCE), eval cases, the test, lint, type-check, build and CI configs by name, git's own
-// .gitignore/.gitattributes/.gitmodules, and every file a configured check command names.
+// every kit source path (flow-guard KIT_SOURCE), eval cases, the test, lint, type-check, build and CI configs by name, tool configs by
+// shape at the project or a package root, git's own .gitignore/.gitattributes/.gitmodules, the setup files a runner config names, and
+// every file a configured check command names.
 const fs = require('fs');
 const path = require('path');
 const L = require('./flow-lib');
@@ -43,7 +44,29 @@ const REFUSED = [
   [/(^|\/)(tsconfig[^/]*\.json|\.eslintrc[^/]*|eslint\.config\.[^/]+|biome\.jsonc?)$/i, 'the type check or the lint reads it: ' + CHECKS],
   [/(^|\/)(\.gitignore|\.gitattributes|\.gitmodules)$/i, 'it tells git what to show and how, which the hooks read: ' + CHECKS],
   [/(^|\/)(\.github|\.husky|\.circleci)\/|(^|\/)\.gitlab-ci\.yml$/i, 'it is CI or a git hook, which checks the work: ' + CHECKS],
+  // The runner's setup files by name (a test file itself, *.test.*, *.spec.*, *_test.*, is not one), and the build and test-run files.
+  [/(^|\/)(jest|vitest)\.(setup|teardown)[^/]*$|(^|\/)(tests?|__tests__|spec|specs)\/(.+\/)?(setup|teardown|global-?setup|global-?teardown)(?![^/]*[._-](test|spec)\.)[^/]*$|(^|\/)(spec_helper|rails_helper)\.rb$/i, 'it is a setup file the test runner loads before every test: ' + CHECKS],
+  [/(^|\/)(justfile|rakefile|taskfile(\.ya?ml)?|pom\.xml|build\.gradle(\.kts)?|settings\.gradle(\.kts)?|cargo\.toml|deno\.jsonc?|noxfile\.py|setup\.py|phpunit\.xml(\.dist)?|karma\.conf\.[^/]+|mypy\.ini|ruff\.toml|cmakelists\.txt|meson\.build|build\.(sbt|xml)|\.rspec)$/i, 'it is a build or test-run file, which decides what the checks run: ' + CHECKS],
 ];
+// By shape too, since a name list always trails (vite.config.ts: vitest reads its test block; karma.conf.js, .nycrc, ruff.toml ...), but
+// only where the tools read them: at the project root or a package root (ROOTS). Deeper, src/app/app.config.ts or locales/en.toml is the
+// project's own code. A root dotfile too, but for a template (.env.example).
+const SHAPES = [
+  [/(^|\/)[^/]+\.(config|conf)\.[^/]+$|(^|\/)\.[^/]*rc(\.[^/]+)?$|(^|\/)[^/.]+rc$|\.(toml|ini|cfg)$/i, 'it is a tool\'s config at the project or a package root (*.config.*, *rc, .toml, .ini, .cfg), which may decide what the checks run or read: ' + CHECKS],
+  [/^\.(?![^/]*\.(example|sample|template)$)[^/]+$/i, 'it is a dotfile at the project root, which tools read as their config: ' + CHECKS],
+];
+const ROOTS = ['package.json', 'pyproject.toml', 'Cargo.toml', 'go.mod', 'deno.json', 'deno.jsonc', 'pom.xml', 'build.gradle', 'build.gradle.kts', 'setup.py', 'composer.json', 'Gemfile', 'Makefile', 'CMakeLists.txt'];
+/** `x` sits at the project root, or in a package's root folder (it holds a package or build file). */
+const atRoot = (dir, x) => { const d = path.posix.dirname(x); return d === '.' || ROOTS.some((f) => fs.existsSync(path.join(dir, d, f))); };
+/** The files a test runner's config names to load (setupFiles, setupFilesAfterEnv, globalSetup, globalTeardown, testEnvironment,
+ *  snapshotResolver, resolver): read from jest/vitest/vite configs at the root and package.json "jest". Lower-cased project paths. */
+function runnerFiles(dir) {
+  const out = new Set(); let names = []; try { names = fs.readdirSync(dir).filter((f) => /^(jest|vitest|vite)\.(config|workspace)\.[^/]+$/i.test(f)); } catch (e) { /* none */ }
+  const texts = names.map((f) => { try { return fs.readFileSync(dir + '/' + f, 'utf8').slice(0, 200000); } catch (e) { return ''; } }).concat(JSON.stringify(((L.readJson(dir + '/package.json', {}) || {}).jest) || {}));
+  const KEY = /["']?(setupFiles(?:AfterEnv)?|globalSetup|globalTeardown|testEnvironment|snapshotResolver|resolver)["']?\s*[:=]\s*(\[[^\]]*\]|["'][^"']+["'])/g;
+  for (const t of texts) for (const m of t.matchAll(KEY)) for (const q of m[2].matchAll(/["']([^"']+)["']/g)) { const r = L.rel(dir, L.norm(path.resolve(dir, q[1].replace(/^<rootDir>[\\/]/, '')))); if (r) out.add(L.lower(r)); }
+  return out;
+}
 /** The project files its configured checks name: each word of commands.test|testChanged|typecheck|lint|e2e|smoke (agentio.config.json,
  *  .flow/config.json, the detected ones) and of package.json's test, pretest, posttest, typecheck, lint and e2e scripts that is an
  *  existing file inside the project. Lower-cased project paths. */
@@ -75,9 +98,10 @@ function target(dir, raw) {
 }
 /** Why `r` is never an extra file, or null. */
 function refusedWhy(dir, state, r, real) {
-  const KIT_SOURCE = require('./flow-guard').KIT_SOURCE; const cmdFiles = commandFiles(dir);
+  const KIT_SOURCE = require('./flow-guard').KIT_SOURCE; const cmdFiles = commandFiles(dir); const setups = runnerFiles(dir);
   for (const x of [r, real]) {
-    const hit = REFUSED.find(([re]) => re.test(x)); if (hit) return hit[1];
+    const hit = REFUSED.find(([re]) => re.test(x)) || (atRoot(dir, x) && SHAPES.find(([re]) => re.test(x))); if (hit) return hit[1];
+    if (setups.has(L.lower(x))) return 'the test runner\'s config loads it (setupFiles, globalSetup ...): ' + CHECKS;
     if (KIT_SOURCE.test(x)) return 'it is a source of the kit (install.js copies it over the live hooks, guards and pages): ' + CHECKS;
     if (cmdFiles.has(L.lower(x))) return 'a configured check command runs or reads it (commands in agentio.config.json, .flow/config.json or package.json): ' + CHECKS;
     const locked = (state.tasks || []).find((t) => t.locked && L.matchAny(t.tests, x));

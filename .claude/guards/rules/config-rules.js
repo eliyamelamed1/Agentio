@@ -31,6 +31,11 @@ module.exports = {
       const file = String(ti.file_path || ti.notebook_path || ''); if (path.basename(file) !== NAME) return null;
       const after = fileAfter(tool, ti); if (after === null) return null; // the edit itself fails: nothing changes
       const before = parse(readOr(file, '{}')); const now = parse(after); const ids = lost(before, now, rules);
+      // The owner's switches for the supervisor, its unlock and the helper pause (flow-supervisor.js, flow-unlock.js, flow-helpers.js):
+      // on unless the owner wrote false. An agent write changes none of them, either way (on gives up a check, off takes the owner's choice).
+      const flowOf = (c) => (c.flow && typeof c.flow === 'object' && !Array.isArray(c.flow) ? c.flow : {});
+      const on = ['agentUnlock', 'helperPause', 'supervisor'].filter((k) => flowOf(now)[k] !== flowOf(before)[k]);
+      if (on.length) return { block: 'this changes flow.' + on.join(' and flow.') + ' in ' + NAME + ': only the owner switches that on or off (it decides what the supervisor may settle in the user\'s place). Ask the user if it is needed.' };
       return ids.length ? { block: 'this switches off ' + ids.join(', ') + ' in ' + NAME + ': ' + WHY + '. Ask the user to do it if it is needed.' } : null;
     }
     if (tool !== 'Bash' && tool !== 'PowerShell') return null;

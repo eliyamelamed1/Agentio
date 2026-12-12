@@ -88,7 +88,7 @@ test('2. on by default: at most 6 paused stops per session, whatever the number 
   }
   launch(d, 'SubagentStart', { session_id: s, agent_id: 'h3', agent_type: 'builder' });
   assert.equal(launch(d, 'Stop', { session_id: s }).code, 2, 'the 7th stop counts: a new helper does not reopen the pause'); assert.equal(state(d).proofRounds, 1);
-  assert.equal(launch(d, 'Stop', { session_id: s }).code, 0, 'after a counted round the pause may run again, within its limits');
+  assert.equal(launch(d, 'Stop', { session_id: s }).code, 2, 'a counted red round does not reset the cap: 6 paused stops per session in all'); assert.equal(state(d).proofRounds, 2);
 });
 
 test('3. the tree hash sees a change through diff.external, textconv, -diff, assume-unchanged and skip-worktree', () => {

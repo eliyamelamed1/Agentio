@@ -19,8 +19,8 @@ test('a record signed by an agent that wrote none of the code: STATE unlock succ
   at(d, 'build'); setState(d, { tasks: TASKS.map((t, i) => Object.assign({}, t, { redSeen: i === 0, locked: i === 0 })) });
   const code = hook('flow-guard.js', d, { hook_event_name: 'PreToolUse', agent_id: 'builder-1', tool_name: 'Write', tool_input: { file_path: d + '/src/login.js', content: 'code' } });
   assert.equal(code.code, 0, code.err); fs.writeFileSync(d + '/src/login.js', 'code');
-  const rec = 'Reviewer: codebase-owner\nModel: test\nI did not write this.\nReviewed: tests ' + sha(OLD) + '\nTest: src/_tests/login.test.js\nNew text sha256: ' + sha(NEW) + '\nWhy: the test expects the wrong text; the fix keeps every check it makes\n';
-  const signed = hook('flow-guard.js', d, { hook_event_name: 'PreToolUse', agent_id: 'fresh-2', tool_name: 'Write', tool_input: { file_path: d + '/.flow/UNLOCK-T1.md', content: rec } });
+  const rec = 'Reviewer: codebase-owner\nModel: test\nI did not write this.\nReviewed: tests ' + sha(OLD) + '\nTest: src/_tests/login.test.js\nVerdict: open\nNew text sha256: ' + sha(NEW) + '\nWhy: the test expects the wrong text; the fix keeps every check it makes\nLines:\n- old test text\n+ new test text\n';
+  const signed = hook('flow-guard.js', d, { hook_event_name: 'PreToolUse', agent_id: 'fresh-2', agent_type: 'codebase-owner', tool_name: 'Write', tool_input: { file_path: d + '/.flow/UNLOCK-T1.md', content: rec } });
   assert.equal(signed.code, 0, signed.err); fs.writeFileSync(d + '/.flow/UNLOCK-T1.md', rec);
   const r = cli(d, 'unlock', 'src/_tests/login.test.js');
   assert.equal(r.code, 0, r.err);

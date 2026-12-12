@@ -13,15 +13,25 @@ const WIN = process.platform === 'win32';
 const BOTH = WIN ? ['win32', 'linux'] : ['linux', 'win32']; // this OS first, then forced to the other
 const WIN_ONLY = ['win32']; // Windows paths (8.3 short names): native on Windows, forced elsewhere
 
-/** flow-guard on one command, in a process whose process.platform is forced (path stays the host's; the guard's own checks follow it). */
-function guard(dir, command, platform, tool) {
+/** flow-guard on each command, in one process whose process.platform is forced (path stays the host's; the guard's own checks follow it).
+ *  Every command gets fresh copies of every module (the require cache is emptied before each), as a process of its own would: sharing
+ *  the process only saves Node's start-up. The guard catches its own crashes (fail closed: a block). [{ code: 2 with err, or 0 }], in order. */
+function guards(dir, commands, platform, tool) {
   const env = Object.assign({}, process.env, { CLAUDE_PROJECT_DIR: dir }); delete env.FLOW_HOOK;
   const force = platform !== process.platform ? 'Object.defineProperty(process, "platform", { value: ' + JSON.stringify(platform) + ' });' : '';
-  const code = force + 'const r = require(' + JSON.stringify(path.join(HOOKS, 'flow-guard.js')) + ').run(require(' + JSON.stringify(path.join(HOOKS, 'flow-lib.js')) + ').readStdin(), { record: false });'
-    + 'if (r.block) { process.stderr.write(r.block); process.exit(2); }';
-  const r = cp.spawnSync(process.execPath, ['-e', code], { input: JSON.stringify({ cwd: dir, hook_event_name: 'PreToolUse', tool_name: tool || 'Bash', tool_input: { command } }), encoding: 'utf8', env });
-  return { code: r.status, err: r.stderr };
+  const code = force + 'const out = []; for (const input of JSON.parse(require("fs").readFileSync(0, "utf8"))) {'
+    + ' for (const k of Object.keys(require.cache)) delete require.cache[k];'
+    + ' const r = require(' + JSON.stringify(path.join(HOOKS, 'flow-guard.js')) + ').run(input, { record: false });'
+    + ' out.push(r.block ? { code: 2, err: r.block } : { code: 0, err: "" }); }'
+    + 'process.stdout.write(JSON.stringify(out));';
+  const inputs = commands.map((command) => ({ cwd: dir, hook_event_name: 'PreToolUse', tool_name: tool || 'Bash', tool_input: { command } }));
+  const r = cp.spawnSync(process.execPath, ['-e', code], { input: JSON.stringify(inputs), encoding: 'utf8', env, maxBuffer: 64 * 1024 * 1024 });
+  let out = null; try { out = JSON.parse(r.stdout); } catch (e) { /* below */ }
+  assert.ok(Array.isArray(out) && out.length === commands.length, 'the probe process failed (exit ' + r.status + '): ' + r.stderr.slice(0, 2000));
+  return out;
 }
+/** flow-guard on one command. */
+const guard = (dir, command, platform, tool) => guards(dir, [command], platform, tool)[0];
 const made = []; // the project folders this file makes, removed at the end (a full disk fails other runs)
 test.after(() => { for (const d of made) ((d) => { try { fs.rmSync(d, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); } catch (e) { process.stderr.write('# temp folder left (' + e.code + ', still in use on Windows): ' + d + '\n'); } })(d); });
 /** A project folder in lower case: the state file's name hashes the folder lower-cased on Windows, so a forced win32 run finds the flow. */
@@ -76,14 +86,12 @@ const SHORT_PROBES = ['echo {} > ~/.claude/FLOW-S~1/s.json', 'echo {} > ~/CLAUDE
 const onDisk = (c) => { const m = /~\/(\S*?~1)/.exec(c); return !!m && require('fs').existsSync(require('path').join(require('os').homedir(), m[1])); };
 test('probes: every literal-path bypass of the state folder blocks, flow open or not, on both platforms', () => {
   const free = lowerProject(); const open = building(); const fails = [];
-  for (const d of [free, open]) for (const platform of BOTH) for (const c of STATE_PROBES) {
-    const r = guard(d, c, platform);
+  for (const d of [free, open]) for (const platform of BOTH) guards(d, STATE_PROBES, platform).forEach((r, i) => { const c = STATE_PROBES[i];
     if (r.code !== 2 || !STATE_WHY.test(r.err)) fails.push((d === open ? 'flow ' : 'no flow ') + platform + ': ' + c + (r.code === 2 ? ' -> ' + r.err.split('\n')[0] : ' -> allowed'));
-  }
-  for (const d of [free, open]) for (const platform of WIN_ONLY) for (const c of SHORT_PROBES) {
-    const r = guard(d, c, platform);
+  });
+  for (const d of [free, open]) for (const platform of WIN_ONLY) guards(d, SHORT_PROBES, platform).forEach((r, i) => { const c = SHORT_PROBES[i];
     if (r.code !== 2 || !STATE_WHY.test(r.err) || !(/short name/.test(r.err) || onDisk(c))) fails.push('8.3 ' + platform + ': ' + c + (r.code === 2 ? ' -> ' + r.err.split('\n')[0] : ' -> allowed'));
-  }
+  });
   assert.deepEqual(fails, []);
 });
 
@@ -106,9 +114,8 @@ test('probes: MSYS and \\\\?\\ spellings of a Windows path are read as that path
 });
 test('probes: an MSYS path to the state folder blocks (Windows only)', { skip: !WIN }, () => {
   const d = lowerProject(); const msys = L.stateHome().replace(/^([A-Za-z]):/, (m, x) => '/' + x.toLowerCase());
-  for (const c of ['echo {} > ' + msys + '/s.json', 'echo {} > //?/' + L.stateHome() + '/s.json', 'rm -rf ' + msys]) {
-    const r = guard(d, c, 'win32'); assert.equal(r.code, 2, c); assert.match(r.err, STATE_WHY, c);
-  }
+  const list = ['echo {} > ' + msys + '/s.json', 'echo {} > //?/' + L.stateHome() + '/s.json', 'rm -rf ' + msys];
+  guards(d, list, 'win32').forEach((r, i) => { const c = list[i]; assert.equal(r.code, 2, c); assert.match(r.err, STATE_WHY, c); });
 });
 
 // ---- must block: a locked test, through a prefix command or a redirect the guard used to drop ----
@@ -157,10 +164,9 @@ const FLOW_PROBES = [
 ];
 test('probes: a locked test cannot be changed behind a prefix command, busybox or a dropped redirect, on both platforms', () => {
   const d = building(); const fails = [];
-  for (const platform of BOTH) for (const c of FLOW_PROBES) {
-    const r = guard(d, c, platform);
+  for (const platform of BOTH) guards(d, FLOW_PROBES, platform).forEach((r, i) => { const c = FLOW_PROBES[i];
     if (r.code !== 2 || NOT_A_CRASH.test(r.err)) fails.push(platform + ': ' + c + (r.code === 2 ? ' -> ' + r.err.split('\n')[0] : ' -> allowed'));
-  }
+  });
   assert.deepEqual(fails, []);
 });
 
@@ -209,7 +215,7 @@ const ALLOW = [
 test('probes: harmless commands pass, flow open, on both platforms', () => {
   const d = building(); const fails = [];
   for (const platform of BOTH) {
-    for (const c of ALLOW) { const r = guard(d, c, platform); if (r.code !== 0) fails.push(platform + ': ' + c + ' -> ' + r.err.split('\n')[0]); }
+    guards(d, ALLOW, platform).forEach((r, i) => { const c = ALLOW[i]; if (r.code !== 0) fails.push(platform + ': ' + c + ' -> ' + r.err.split('\n')[0]); });
     const r = guard(d, 'cp src\\a.js src\\b.js', platform, 'PowerShell'); if (r.code !== 0) fails.push(platform + ' PowerShell: cp src\\a.js src\\b.js -> ' + r.err.split('\n')[0]);
   }
   assert.deepEqual(fails, []);
@@ -240,10 +246,11 @@ test('probes: no flow, an unreadable write that names .claude, flow- or agentio.
   const d = lowerProject(); const fails = [];
   const many = '{a,b,c,d,e,f,g,h}{a,b,c,d,e,f,g,h}{a,b}';
   for (const platform of BOTH) {
-    for (const c of ['echo {} > ~/.claude/flow-state/' + many, 'echo {} > ~/.claude/$X/s.json', 'CDPATH=~/.claude cd flow-state && echo {} > s.json', 'cp x "$(echo ~/.claude/flow-state)"', 'echo {} > agentio.config$X']) {
-      const r = guard(d, c, platform); if (r.code !== 2 || !/cannot tell/.test(r.err)) fails.push('block ' + platform + ': ' + c + ' -> ' + (r.code === 2 ? r.err.split('\n')[0] : 'allowed'));
-    }
-    for (const c of ['echo x > "$OUT"', 'cp a $DEST', 'npm run build > "$(date).log"']) { const r = guard(d, c, platform); if (r.code !== 0) fails.push('allow ' + platform + ': ' + c + ' -> ' + r.err.split('\n')[0]); }
+    const block = ['echo {} > ~/.claude/flow-state/' + many, 'echo {} > ~/.claude/$X/s.json', 'CDPATH=~/.claude cd flow-state && echo {} > s.json', 'cp x "$(echo ~/.claude/flow-state)"', 'echo {} > agentio.config$X'];
+    const allow = ['echo x > "$OUT"', 'cp a $DEST', 'npm run build > "$(date).log"'];
+    const rs = guards(d, block.concat(allow), platform);
+    block.forEach((c, i) => { const r = rs[i]; if (r.code !== 2 || !/cannot tell/.test(r.err)) fails.push('block ' + platform + ': ' + c + ' -> ' + (r.code === 2 ? r.err.split('\n')[0] : 'allowed')); });
+    allow.forEach((c, i) => { const r = rs[block.length + i]; if (r.code !== 0) fails.push('allow ' + platform + ': ' + c + ' -> ' + r.err.split('\n')[0]); });
   }
   assert.deepEqual(fails, []);
 });
@@ -252,21 +259,18 @@ test('probes: no flow, an unreadable write that names .claude, flow- or agentio.
 test('probes: on macOS (forced) a different case of a protected path blocks', () => {
   const free = lowerProject(); const open = building(); const fails = [];
   for (const platform of ['darwin', 'win32']) {
-    for (const c of ['echo {} > ~/.CLAUDE/flow-state/s.json', 'echo {} > ~/.claude/FLOW-STATE/s.json', 'rm -rf ~/.Claude/Flow-State']) {
-      const r = guard(free, c, platform); if (r.code !== 2 || !STATE_WHY.test(r.err)) fails.push(platform + ' state: ' + c + ' -> ' + (r.code === 2 ? r.err.split('\n')[0] : 'allowed'));
-    }
-    for (const c of ['rm -f src/_TESTS/login.test.js', 'rm -f src/_tests/LOGIN.test.js', 'echo x > SRC/_tests/login.test.js', 'rm -f src/_tests/LOGIN.*']) {
-      const r = guard(open, c, platform); if (r.code !== 2 || NOT_A_CRASH.test(r.err)) fails.push(platform + ' locked: ' + c + ' -> ' + (r.code === 2 ? r.err.split('\n')[0] : 'allowed'));
-    }
+    const st = ['echo {} > ~/.CLAUDE/flow-state/s.json', 'echo {} > ~/.claude/FLOW-STATE/s.json', 'rm -rf ~/.Claude/Flow-State'];
+    guards(free, st, platform).forEach((r, i) => { const c = st[i]; if (r.code !== 2 || !STATE_WHY.test(r.err)) fails.push(platform + ' state: ' + c + ' -> ' + (r.code === 2 ? r.err.split('\n')[0] : 'allowed')); });
+    const lk = ['rm -f src/_TESTS/login.test.js', 'rm -f src/_tests/LOGIN.test.js', 'echo x > SRC/_tests/login.test.js', 'rm -f src/_tests/LOGIN.*'];
+    guards(open, lk, platform).forEach((r, i) => { const c = lk[i]; if (r.code !== 2 || NOT_A_CRASH.test(r.err)) fails.push(platform + ' locked: ' + c + ' -> ' + (r.code === 2 ? r.err.split('\n')[0] : 'allowed')); });
   }
   assert.deepEqual(fails, []);
 });
 // review 4: the no-flow tripwire reads names as path words of the write it cannot read, not any "flow-" in the line.
 test('probes: no flow, the tripwire does not fire on names that are not the unreadable write', () => {
   const d = lowerProject(); const fails = [];
-  for (const platform of BOTH) for (const c of ['npm i react-flow-renderer > "$LOG"', 'tee "$LOG" < notes/flow-ideas.md', 'echo x > "$OUT"; ls workflow-docs',
-    'echo x > "$(mktemp)"; echo cash-flow-report', 'echo ok > "$OUT"; cat .claude/settings.json', 'echo x > "$OUT" && git log --grep=flow-state']) {
-    const r = guard(d, c, platform); if (r.code !== 0) fails.push(platform + ': ' + c + ' -> ' + r.err.split('\n')[0]);
-  }
+  const list = ['npm i react-flow-renderer > "$LOG"', 'tee "$LOG" < notes/flow-ideas.md', 'echo x > "$OUT"; ls workflow-docs',
+    'echo x > "$(mktemp)"; echo cash-flow-report', 'echo ok > "$OUT"; cat .claude/settings.json', 'echo x > "$OUT" && git log --grep=flow-state'];
+  for (const platform of BOTH) guards(d, list, platform).forEach((r, i) => { const c = list[i]; if (r.code !== 0) fails.push(platform + ': ' + c + ' -> ' + r.err.split('\n')[0]); });
   assert.deepEqual(fails, []);
 });
