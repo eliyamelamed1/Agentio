@@ -42,6 +42,7 @@ function typed(input, text, receipt) {
 
 /** The kinds of record, riskiest first: the result page shows the groups in this order. A new kind is added here, with its label. */
 const KINDS = [
+  ['tests-red', 'Tests fail: the last full run was red'],
   ['no-tests', 'No tests ran: no test command was found'],
   ['test-changed', 'Tests I changed'],
   ['test-setting', 'Test settings I edited'],

@@ -24,6 +24,7 @@ function of(state, dir) {
 function onPage(dir) {
   try { return (new RegExp('<meta name="' + META + '" content="([0-9a-f]{64})">').exec(fs.readFileSync(L.flowDir(dir) + '/explain.html', 'utf8')) || [])[1] || null; } catch (e) { return null; }
 }
-/** Why the page cannot be approved (its stamp differs from the state's now), or null. */
-function stale(dir, state) { const p = onPage(dir); return p && p !== of(state, dir) ? STALE : null; }
+/** Why the page cannot be approved (its stamp differs from the state's now; or, the loose way, a file changed after the review had no
+ *  full run since: flow-loose-review.js lateWhy), or null. */
+function stale(dir, state) { const p = onPage(dir); return p && p !== of(state, dir) ? STALE : require('./flow-loose-review').lateWhy(dir, state); }
 module.exports = { of, onPage, stale, META, STALE };

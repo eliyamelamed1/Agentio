@@ -73,7 +73,7 @@ function activeProject(home, cwd) {
 // The home's own flow builds the kit itself: a kit source its approved plan names may change. In tests and build only the current
 // task's (the guard's pass 2 then holds it to that task, its red test first); in verify and simplify those of any task (a test for a
 // surviving planted bug, dead code removed; pass 2 still wants a task whose test ran red, and no locked test). Review, retro and
-// explain lock them again. The live copy (.claude/), install.js and agentio.config.json stay locked in every phase, named or not:
+// explain lock them again in the strict way; the loose way keeps them open there (lateOpen: fixes in place, changes after review recorded). The live copy (.claude/), install.js and agentio.config.json stay locked in every phase, named or not:
 // sources reach the running hooks only through install.js, which cannot run while a flow is open.
 /** The kit source `it` writes, relative to the home, when the home's flow `st` has an approved plan; else null. */
 function planSource(realHome, st, it) {
@@ -88,10 +88,12 @@ function homePlanFile(realHome, homeFlowState, it) {
   const cur = rs && ['tests', 'build'].includes(st.phase) ? L.currentTask(st) : null;
   return !!cur && L.matchAny([].concat(cur.files || [], cur.tests || []), rs);
 }
-/** Verify and simplify: true when the write `it` is a file of any task of the plan. */
+/** The loose way (flow-loose-review.js): the plan's files stay open in review (fixes in place) and after it (each change recorded). */
+const lateOpen = (st) => !!st && ['review', 'retro', 'explain'].includes(st.phase) && require('./flow-loose').loose();
+/** Verify and simplify (and lateOpen): true when the write `it` is a file of any task of the plan. */
 function homePlanFileLate(realHome, homeFlowState, it) {
   const st = homeFlowState; const rs = planSource(realHome, st, it);
-  return !!rs && ['verify', 'simplify'].includes(st.phase) && !!L.taskOf(st, rs);
+  return !!rs && (['verify', 'simplify'].includes(st.phase) || lateOpen(st)) && !!L.taskOf(st, rs);
 }
 
 /** The CONTENT of the files outside .claude/ (and .flow/, the decisions and stats records the flow writes, and the guide page the
@@ -99,8 +101,10 @@ function homePlanFileLate(realHome, homeFlowState, it) {
  *  nothing. Kept at each green verify (state.verifiedOutside), compared when the home's own flow closes (installLine). The records are
  *  written in retro and verified before it is left (flow-state.js); the close only rewrites the stats record's numbers. No git, or a
  *  folder git ignores: L.treeHash. */
+/** The engine's own records in the repo: the decisions, the stats records and the guide page (left out of the loose way's verified tree too). */
+const records = (dir) => [require('./flow-decisions').relDir(dir), require('./flow-stats').relDir(dir), 'docs/guide.html'];
 function outsideHash(dir) {
-  const skip = ['.claude', '.flow', require('./flow-decisions').relDir(dir), require('./flow-stats').relDir(dir), 'docs/guide.html'];
+  const skip = ['.claude', '.flow'].concat(records(dir));
   const git = (args, input) => require('./flow-tree').git(dir, args, input); // no GIT_* of the caller's, no replace refs or fsmonitor (flow-tree.js)
   const ls = git(['ls-files', '-z', '-c', '-o', '--exclude-standard', '--', '.'].concat(skip.map((s) => ':(exclude)' + s)));
   if (ls.status !== 0 || git(['check-ignore', '-q', '.']).status === 0) return L.treeHash(dir, skip);
@@ -118,4 +122,4 @@ function installLine(home, state) {
   return '[flow] Now run `node install.js --home`' + (was ? '' : ', if the tree is as verified') + ': .claude/ gets the files this flow changed.';
 }
 
-module.exports = { isOpen, isHome, validName, names, reserved, reservedNote, inReserved, projectOf, projects, nameOf, byName, openProjects, readPointer, writePointer, activeProject, same, homePlanFile, homePlanFileLate, installLine, outsideHash };
+module.exports = { isOpen, isHome, validName, names, reserved, reservedNote, inReserved, projectOf, projects, nameOf, byName, openProjects, readPointer, writePointer, activeProject, same, homePlanFile, homePlanFileLate, lateOpen, installLine, outsideHash, records };

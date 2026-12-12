@@ -427,7 +427,8 @@ function render(kind, d, opts) {
     v.ANS.x = ['You answer: approve the result?', 'Do the hand check on the Summary, then ' + reply + '.'];
     // A review still failing after its last round (flow state reviewOpen) leads the page: first line, and the review item first.
     const st = opts && opts.flow && opts.flow.state; const open = !!(st && st.reviewOpen);
-    if (open) v.NOTE = 'Review: still failing after ' + (st.reviewRounds || 4) + ' rounds. Its open findings come first' + (typeof st.reviewFindings === 'string' ? ' (all of them: ' + st.reviewFindings + ').' : '.');
+    const rvNote = open ? 'Review: still failing after ' + (st.reviewRounds || 4) + ' rounds. Its open findings come first' + (typeof st.reviewFindings === 'string' ? ' (all of them: ' + st.reviewFindings + ').' : '.') : '';
+    if (open) v.NOTE = rvNote;
     const rev = { id: 'rev', map: 'Review', tag: 'REVIEW', special: 'rev', title: (open ? 'Review still failing: ' : 'Review: ') + d.review.fixed.length + ' fixed' + (d.review.left.length ? ', ' + d.review.left.length + (open ? ' open' : ' left out') : ''), fixed: d.review.fixed.map((r) => [r.finding, r.fix]), left: d.review.left.map((r) => [r.finding, r.why]) };
     // What only the user can settle (STATE park) comes before everything else; its task is not finished. The record has the task.
     const pk = Array.isArray(d.parked) && d.parked.length ? d.parked : null; const rec = st && Array.isArray(st.parked) ? st.parked : [];
@@ -458,7 +459,9 @@ function render(kind, d, opts) {
     // What was done past a rule (flow-loose.js), straight from the system's record, grouped, riskiest first: the very first item.
     const pg = opts && Array.isArray(opts.past) && opts.past.length ? opts.past : null; const pn = pg ? pg.reduce((n, g) => n + g.count, 0) : 0;
     const past = pg ? { id: 'past', map: 'Past a rule', tag: 'PAST A RULE', special: 'past', title: opts.pastHeading || 'What I did past a rule', meta: pn + ' in all, riskiest first', groups: pg.map((g) => [g.label, g.count, g.items]) } : null;
-    if (past) v.NOTE = (pg[0].kind === 'no-tests' ? pg[0].label + '. ' : '') + pn + ' thing' + (pn > 1 ? 's' : '') + ' I did past a rule, written by the system: shown first.' + (v.NOTE ? ' ' + v.NOTE : '');
+    // The open problems lead even then: tests that fail, then a review still failing (its sentence moved to the front).
+    const rest = String(v.NOTE || '').replace(rvNote, '').replace(/\s+/g, ' ').trim();
+    if (past) v.NOTE = (pg[0].kind === 'no-tests' || pg[0].kind === 'tests-red' ? pg[0].label + '. ' : '') + (rvNote ? rvNote + ' ' : '') + pn + ' thing' + (pn > 1 ? 's' : '') + ' I did past a rule, written by the system: shown first.' + (rest ? ' ' + rest : '');
     v.X = (past ? [past] : []).concat(sup ? [sup] : []).concat(park ? [park] : []).concat(ext ? [ext] : []).concat(unl ? [unl] : []).concat(open ? [rev] : []).concat([pageItem(Object.assign({}, d.summary, { id: 'sum', map: 'Summary' }), { tag: 'START', kind: 'Summary', meta: d.summary.meta || '' })])
       .concat(d.changes.map((c, i) => pageItem(c, { tag: c.id, kind: 'Change ' + (i + 1) + ' of ' + n + (c.from ? ' · ' + c.from : ''), meta: c.where || '' })))
       .concat((open ? [] : [rev]).concat([
@@ -598,7 +601,8 @@ if (require.main === module) {
   // What the supervisor decided in the user's place (flow-supervisor.js): every verdict, refusal and silent run, word for word, first.
   const SUPM = kind === 'explain' && flow.state ? hooksModule('flow-supervisor.js') : null; const supervisor = SUPM ? SUPM.list(dir) : null;
   const supervisorProblems = SUPM ? (have) => SUPM.pageProblems(have, supervisor) : null;
-  const problems = validate(kind, data, { type, card: flow.card, plainWords: kind === 'questions' ? plainWordsOf(dir) : [], readBack, agreed, reviewOpen, extras, unlocks, parked, supervisorProblems, e2eNotRun: /\be2e: not run\b/i.test(verifyText) }).concat(tasksP, mods.problems);
+  const problems = validate(kind, data, { type, card: flow.card, plainWords: kind === 'questions' ? plainWordsOf(dir) : [], readBack, agreed, reviewOpen, extras, unlocks, parked, supervisorProblems, e2eNotRun: /\be2e: not run\b/i.test(verifyText) }).concat(tasksP, mods.problems)
+    .concat(kind === 'explain' && flow.state && flow.state.testsRed && hooksModule('flow-loose-checks.js') ? hooksModule('flow-loose-checks.js').greenClaims(data) : []); // tests red at the end: the page never says green
   if (problems.length) { process.stderr.write('[build-page] ' + kind + ' page NOT built. Fix these, then run again:\n- ' + problems.join('\n- ') + '\n'); process.exit(1); }
   // The tests and generated files the tasks may miss: on the page and in .flow/plan-missed.json for the plan critic; never a refusal.
   const missed = kind === 'plan' ? missedFiles(dir, data) : null;

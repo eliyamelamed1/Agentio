@@ -13,6 +13,8 @@
 //    and recorded (outsideSeen): no "scope ok". Never let through (the safety list): .git/, .claude/, the user's config, the
 //    installer, CI and git hooks, .env files, a folder write that reaches a locked test, a command that names .claude, flow-state, .git,
 //    agentio.config or the receipts. The live kit, the records, transcripts and hooks run by hand are blocked before (flow-guard pass 1).
+//  - late (T5): after the review, in retro and explain, a file the plan names stays open; each change is recorded ("after-review") and
+//    voids "verified", so the full run repeats (flow-loose-review.js).
 // The strict way gets null from every check here, and the guard blocks as before.
 const fs = require('fs');
 const L = require('./flow-lib'); const LO = require('./flow-loose');
@@ -87,6 +89,13 @@ function file(dir, state, r, kind, detail) {
   later(dir, (st) => LO.loosened(dir, st, { kind: s ? 'test-setting' : kind, what: r, detail: detail + (s ? '; ' + s : '') }));
   return true;
 }
+/** T5: after the review (retro, explain) a file the plan names stays open: through, recorded ("after-review": not reviewed), and
+ *  "verified" voided, so the full run repeats (flow-loose-review.js). null: the strict way, research, a folder, or no file of the plan. */
+function late(dir, state, r, it) {
+  if (!ownWay(state) || state.type === 'research' || !['retro', 'explain'].includes(state.phase) || !r || !it || it.folder || it.glob || it.alt || KEEP.test(r) || !L.taskOf(state, r)) return null;
+  later(dir, (st) => { LO.loosened(dir, st, { kind: 'after-review', what: r, detail: 'changed in ' + st.phase + ', after the last review: not reviewed; the full run repeats' }); st.verified = false; });
+  return true;
+}
 /** T3: a write to a folder the guard cannot name file by file (rm -r src/old, prettier --write .): through unless it reaches a locked
  *  test or the safety list; what it changed is named after it runs. */
 function folder(dir, rdir, state, it, r, W) {
@@ -131,4 +140,4 @@ function outsideSeen(dir, state, files) {
   if (ok.length) persist(dir, state, (st) => { for (const f of ok) if (!(st.loosened || []).some((x) => (x.kind === 'outside-task' || x.kind === 'test-setting') && x.what === f)) { const s = setting(dir, st, f); LO.loosened(dir, st, { kind: s ? 'test-setting' : 'outside-task', what: f, detail: 'changed outside the task, seen after it ran (the scope seal)' + (s ? '; ' + s : '') }); } });
   return keep;
 }
-module.exports = { later, take, commit, ownTest, WHY, file, folder, blind, blindSeen, outsideSeen, KEEP };
+module.exports = { later, take, commit, ownTest, WHY, file, late, folder, blind, blindSeen, outsideSeen, KEEP };

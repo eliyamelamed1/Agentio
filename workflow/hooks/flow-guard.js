@@ -144,7 +144,7 @@ const kitFolders = [...new Set(anchors.map((a) => L.norm(path.dirname(a))))].fil
 // The home's own flow may change a kit source its approved plan names, by phase (H.homePlanFile, in flow-home.js); a kit block names them.
 const homeFlow = realHome ? flows.find((f) => !f.corrupt && H.same(L.real(f.dir), realHome)) : null;
 const hs = homeFlow && homeFlow.state && homeFlow.state.approvals && homeFlow.state.approvals.plan ? homeFlow.state : null; const hcur = hs && ['tests', 'build'].includes(hs.phase) && L.currentTask(hs);
-const KIT_OPEN = hcur ? ' Open now: the kit sources of task ' + hcur.id + ' (' + [].concat(hcur.files || [], hcur.tests || []).join(', ') + '), with the Edit or Write tool.' : hs && ['verify', 'simplify'].includes(hs.phase) ? ' Open now: the kit sources the plan\'s tasks name, with the Edit or Write tool.' : ' No kit file is open now: work on the task\'s own files.';
+const KIT_OPEN = hcur ? ' Open now: the kit sources of task ' + hcur.id + ' (' + [].concat(hcur.files || [], hcur.tests || []).join(', ') + '), with the Edit or Write tool.' : hs && (['verify', 'simplify'].includes(hs.phase) || H.lateOpen(hs)) ? ' Open now: the kit sources the plan\'s tasks name, with the Edit or Write tool.' : ' No kit file is open now: work on the task\'s own files.';
 const KIT_GIT = (sub) => 'git ' + sub + ' runs on the home repo, and this would change the kit while a flow is open (' + openNames + '): change files one by one instead.' + KIT_OPEN + ' git push, fetch, status, add and commit are fine.';
 for (const it of items) {
   // git in the home moves the home's tracked files, the kit among them. In a project the tamper check (flow-kit.js) is the net.
@@ -256,7 +256,7 @@ function guardProject(f) {
     if (!it.alt) written.push({ dir, rel: r }); // a change to the work itself; blocked below, or allowed and then recorded
     // In a phase sealed as a whole tree, a file the seal reports as new may be deleted (the advice of the seal line): that file only.
     if (noEdit && it.rm && !it.folder && !f.corrupt && newOnes(dir, state).some((n) => n === r || (L.nocase() && n.toLowerCase() === r.toLowerCase()))) continue;
-    if (noEdit) block(whyNoEdit + (shell ? ' This command changes ' + (r || 'files') + '.' : ''));
+    if (noEdit && LG.late(dir, state, r, it) !== true) block(whyNoEdit + (shell ? ' This command changes ' + (r || 'files') + '.' : '')); // the loose way: the plan's files after the review, recorded (T5)
     // The reading of a backslash the tool's shell does not use (flow-walk): it can reach what is protected (above: the kit, the state,
     // the plan files, a locked phase), a locked test or a folder the guard cannot name; the task's scope is the shell's own reading.
     if (it.alt) { altRules(r, it); continue; }

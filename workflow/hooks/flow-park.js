@@ -63,10 +63,11 @@ function need(dir, state, text) {
   return 'Kept for the end (the loose way): ' + what + '. Nothing waits for the user now: go on with every task; the result page lists it under "Needs you" (explain.json "parked": STATE status prints it with its why).';
 }
 /** A point the loose way keeps for the user at the end, past park's limits, once per `what` (STATE need above; a fix of a locked test
- *  with fewer tests or checks, flow-loose-guard.js). Its task (default: the current one) is marked parked. True when it is new. */
+ *  with fewer tests or checks, flow-loose-guard.js; tests still red at the gates, flow-loose-checks.js). Its task (default: the current
+ *  one; false: none, a point of the whole flow) is marked parked. True when it is new. */
 function keep(dir, state, what, why, taskId, from) {
   if ((state.parked || []).some((p) => p.what === what)) return false;
-  const task = taskId ? (state.tasks || []).find((t) => t.id === taskId) : L.currentTask(state); if (task) task.parked = true;
+  const task = taskId === false ? null : taskId ? (state.tasks || []).find((t) => t.id === taskId) : L.currentTask(state); if (task) task.parked = true;
   state.parked = (state.parked || []).concat({ what, why, task: task ? task.id : null, at: new Date().toISOString(), from: from || 'loose' });
   T.add(dir, { k: 'park', task: task ? task.id : null }); return true;
 }
