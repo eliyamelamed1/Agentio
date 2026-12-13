@@ -162,7 +162,8 @@ test('The rules list: every rule has an id, an event, applies and defaultOn; eng
   const G = require(path.join(H.ROOT, 'guards', 'launch.js'));
   const rules = G.listRules();
   for (const r of rules) {
-    assert.match(r.id, /^[a-z][a-z-]*$/); assert.ok([].concat(r.event).every((e) => ['UserPromptSubmit', 'PreToolUse', 'Stop'].includes(e)), r.id);
+    assert.match(r.id, /^[a-z][a-z-]*$/); assert.ok([].concat(r.event).every((e) => G.EVENTS.includes(e)), r.id);
+    assert.ok([].concat(r.event).every((e) => !/^Subagent/.test(e)) || r.id === 'flow-proof', r.id + ': only the engine keeps the helper ledger');
     assert.ok(['any task', 'code only'].includes(r.applies), r.id); assert.equal(typeof r.defaultOn, 'boolean'); assert.equal(typeof r.run, 'function');
   }
   const ids = rules.map((r) => r.id);

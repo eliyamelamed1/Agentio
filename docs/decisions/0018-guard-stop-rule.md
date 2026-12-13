@@ -4,3 +4,7 @@
 - **Why:** A text reader can be outspelled without end (ANSI-C quoting, extglob, programs that write files their own way); each new spelling rule costs reading time on every call and adds false blocks. The seals, the scope check and the result checks (rules-off, the stats hash) catch what changes anyway; the guard's job is to make the honest path the easy one and a bypass deliberate and visible.
 - **Rejected:** Chasing every reported spelling (unbounded, and each rule risks blocking normal work); running commands in a real sandbox (not available in Claude Code's hook model on every OS); blocking every command the guard cannot read even with no flow open (stops ordinary work; with no flow open it blocks only when the line names `.claude`, `flow-` or `agentio.config`).
 - **Date:** 2026-12-05
+
+## Amended later
+
+Amended by 0024 (the loose way): after the plan approval a shell write the guard cannot read runs and is recorded; it still blocks when the line names the kit or the hooks' records. The strict way keeps this record as written.

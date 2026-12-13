@@ -112,7 +112,7 @@ test('Guard: guards/independence.js, team/lib.js and team/models.json are protec
   for (const f of ['guards/independence.js', 'team/lib.js', 'team/models.json']) assert.ok(src.test(f), f);
   for (const f of ['team/roles/builder.md', 'team/README.md', 'team/INDEPENDENCE.md', 'guards/README.md']) assert.equal(src.test(f), false, f);
   for (const f of ['.claude/hooks/independence.js', '.claude/team/lib.js', '.claude/team/models.json']) assert.ok(inProject.test(f), f);
-  assert.equal(inProject.test('.claude/agents/builder.md'), false);
+  for (const f of ['.claude/agents/builder.md', '.claude/agents/codebase-owner.md', '.claude/agentio-installed.json']) assert.ok(inProject.test(f), f + ': the installed roles and their manifest are locked (T11: the supervisor\'s role)');
   const h = H.homeRepo(); fs.mkdirSync(h.home + '/team/roles', { recursive: true }); fs.mkdirSync(h.home + '/guards', { recursive: true });
   for (const f of ['team/lib.js', 'team/models.json', 'guards/independence.js']) fs.writeFileSync(h.home + '/' + f, 'x');
   H.hcli(h.home, h.a, 'start', 'feature', 'x');
@@ -124,7 +124,9 @@ test('The tamper check fingerprints the independence guard and the model table',
   for (const k of ['../guards/independence.js', '../team/lib.js', '../team/models.json']) assert.ok(keys.includes(k), k + ' in ' + keys.join());
 });
 test('The mode line does not grow flow-turn: an ordinary prompt prints no more than before T4', () => {
-  const BEFORE = { plan: 787, build: 680, review: 686, none: 427 }; // measured on the code before this ticket, repo path removed
+  // Measured before this ticket (repo path removed). The owner asked for the reply-style line (flow-turn ADHD, 92 + newline) on every
+  // prompt: + 93 with no flow. In plan, build and review the same change shortened the phase text, so the measured growth there is + 53.
+  const BEFORE = { plan: 787 + 53, build: 680 + 53, review: 686 + 53, none: 427 + 93 };
   // The hooks print the repo path with forward slashes (L.norm); on Windows ROOT has backslashes, so both spellings go.
   const strip = (s) => s.split(ROOT).join('').split(ROOT.replace(/\\/g, '/')).join('');
   for (const ph of ['plan', 'build', 'review']) { const d = project(); at(d, ph); const o = strip(say(d, 'hello there').out); assert.ok(o.length <= BEFORE[ph], ph + ': ' + o.length); assert.doesNotMatch(o, /strong mode|weak mode/); }

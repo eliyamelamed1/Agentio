@@ -54,6 +54,7 @@ Pages a busy owner reads once to decide. Plain words, pictures first, short. Eve
 - `passed` (green) means a check passed. Never use it for "new" or "changed".
 - `changed` (orange, or a dark block) marks a part this plan adds or changes. Only changed parts are marked.
 - `problem` (red) is for the problem row and failed checks only.
+- One exception, asked for by the owner: on the questions page an option's "Advantages" list uses `passed` and its "Disadvantages" list `problem`, each line with a `+` or `−` mark so the colour is never the only sign.
 - Every colour has a dark twin. Check both light and dark before publishing.
 - The page templates (`page-template.html`, `plan-template.html`, `overview-template.html`) and `modules-svg.js` use only the colours above; a test fails on any other (`test/modules.test.js`). Shadows and tints mix tokens (`color-mix`), never a literal colour.
 

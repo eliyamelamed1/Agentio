@@ -1,6 +1,6 @@
 ---
 name: research-auditor
-description: Spawn fresh at the review step of a research task, to check every claim of a result it did not write; also when a task closes, to measure how much research was used.
+description: Spawn fresh at the review step of a research task, to check every claim of a result it did not write; also at a task's close, to measure the research used.
 tools: Read, Edit, Write, Grep, Glob, Bash
 model: sonnet
 effort: low

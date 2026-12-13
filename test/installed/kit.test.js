@@ -41,10 +41,10 @@ function featureFlow(kit) {
   assert.match(ok(K.cli(kit, 'red'), 'red').out, /Red recorded for T1\. Its tests are now locked\./);
   blocked(K.write(kit, 'src/_tests/login.test.js', '// weaker\n'), /^\[flow-guard\] Blocked: .*locked/m, 'the locked test');
   ok(K.cli(kit, 'next'), 'tests → build');
-  blocked(K.stop(kit), /^\[flow-proof\] Not done: checks are red \(round 1 of 2\)\. Fix the code, not the tests\./, 'no stop while red');
+  blocked(K.stop(kit), /^\[flow-proof\] Not done: checks are red \(round 1 of 6\)\. Fix the code, not the tests\./, 'no stop while red');
   ok(K.write(kit, 'src/login.js', 'module.exports = 1;\n'), 'build');
   ok(K.stop(kit), 'green stop');
-  for (const ph of ['build', 'verify', 'simplify']) ok(K.cli(kit, 'next'), ph);
+  for (const ph of ['build', 'simplify', 'verify']) ok(K.cli(kit, 'next'), ph);
   const body = 'RESULT: PASS\n## Fix\n## Skipped\n';
   ok(K.write(kit, '.flow/REVIEW.md', K.sig('codebase-owner', 'code', K.hashOf(kit, 'code')) + body), 'the main agent writes the review');
   const self = K.cli(kit, 'next'); assert.equal(self.code, 1);
@@ -55,7 +55,7 @@ function featureFlow(kit) {
   ok(K.cli(kit, 'decision', '--none', 'nothing new was decided'), 'the flow\'s decision: none, said explicitly');
   assert.match(K.cli(kit, 'next').err, /\.flow\/PACE\.md is missing/, 'the pace retro comes before explain');
   ok(K.write(kit, '.flow/PACE.md', '# PACE\nWork time: 1m · waiting for you: 0s\n## Time sinks\n1. Build: 1m\n## Changes\n- none: a toy task\n', 'general-purpose-1'), 'a fresh agent writes the pace record');
-  ok(K.cli(kit, 'next'), 'retro → explain');
+  ok(K.cli(kit, 'verify'), 'a full run after the flow\'s records'); ok(K.cli(kit, 'next'), 'retro → explain');
   const page = K.explainPage(kit); assert.equal(page.code, 0, page.err);
   assert.match(K.say(kit, 'ok').out, /^\[flow\] Approved by the user's message: the result \(explain page\) of project /m);
   assert.equal(K.state(kit).active, false); assert.deepEqual(K.state(kit).approvals, { plan: true, explain: true });

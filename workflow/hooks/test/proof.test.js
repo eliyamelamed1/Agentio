@@ -16,8 +16,9 @@ test('green: the stop goes through and VERIFY.md holds the real output', () => {
   const d = project(); at(d, 'build'); fs.writeFileSync(d + '/green', '');
   assert.equal(stop(d).code, 0); assert.match(fs.readFileSync(d + '/.flow/VERIFY.md', 'utf8'), /RESULT: GREEN/); assert.equal(state(d).proofRounds, 0);
 });
-test('after 2 red rounds the agent may stop and the user is asked', () => {
+test('after 6 red rounds (the cause in .flow/DIAGNOSIS.md from round 3) the agent may stop and the user is asked', () => {
   const d = project(); at(d, 'build'); assert.equal(stop(d).code, 2); assert.equal(stop(d).code, 2);
+  assert.equal(stop(d).code, 2); fs.writeFileSync(d + '/.flow/DIAGNOSIS.md', 'the cause'); for (let i = 3; i <= 6; i++) assert.equal(stop(d).code, 2);
   const r = stop(d); assert.equal(r.code, 2); assert.match(r.err, /Need you/); assert.match(state(d).needYou, /tests are still red/i);
   assert.equal(stop(d).code, 0, 'the turn that tells the user may end');
 });

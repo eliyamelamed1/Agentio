@@ -54,7 +54,9 @@ function seen(root, event, input) {
   if (!isReal(input)) return false;
   try {
     const f = seenPath(root); let s = {}; try { s = JSON.parse(fs.readFileSync(f, 'utf8')) || {}; } catch (e) { s = {}; }
-    const at = new Date().toISOString(); const agent = input.agent_id ? String(input.agent_id).slice(0, 80) : null;
+    // An agent id counts only from a tool call (PreToolUse): SubagentStart and SubagentStop carry the helper's id whatever mode the
+    // session is in, so counting them would make "strong independence mode is available" look true when it is not.
+    const at = new Date().toISOString(); const agent = input.agent_id && event === 'PreToolUse' ? String(input.agent_id).slice(0, 80) : null;
     s.events = s.events || {}; const e = s.events[event] = s.events[event] || { count: 0 }; e.count += 1; e.last = at;
     if (agent) s.agents = { count: ((s.agents && s.agents.count) || 0) + 1, last: at, type: input.agent_type ? String(input.agent_type).slice(0, 60) : null };
     s.recent = (s.recent || []).concat({ at, event, session: input.session_id ? String(input.session_id).slice(0, 80) : null, transcript: true, hookEventName: input.hook_event_name === event, agent: !!agent }).slice(-SEEN_MAX);

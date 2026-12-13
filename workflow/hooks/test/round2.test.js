@@ -63,10 +63,10 @@ test('approval needs the page to show the current plan', () => {
   assert.match(say(d, '/flow ok').out, /changed after the page was built/); assert.equal(state(d).approvals.plan, false);
   page(d); H.critic(d); say(d, '/flow ok'); assert.equal(state(d).approvals.plan, true); // a changed plan gets a fresh critic (team/INDEPENDENCE.md)
 });
-test('after the review limit, the user\'s answer allows one more round', () => {
-  const d = project(); at(d, 'review', { reviewRounds: 2 }); fs.writeFileSync(d + '/green', ''); cli(d, 'verify'); H.signedReview(d, 'RESULT: FAIL\n');
-  assert.notEqual(cli(d, 'next').code, 0); say(d, 'try once more, focus on the null case');
-  assert.equal(state(d).reviewRounds, 1); assert.equal(cli(d, 'next').code, 0); assert.equal(state(d).phase, 'build');
+test('after the review limit, the flow goes on without asking the user', () => {
+  const d = project(); at(d, 'review', { reviewRounds: 3 }); fs.writeFileSync(d + '/green', ''); cli(d, 'verify'); H.signedReview(d, 'RESULT: FAIL\n');
+  assert.equal(cli(d, 'next').code, 0); assert.equal(state(d).phase, 'retro'); assert.ok(!state(d).needYou);
+  assert.equal(state(d).reviewRounds, 4); assert.equal(state(d).reviewOpen, true);
 });
 test('./ in tasks.json matches the plan page', () => {
   const d = project(); at(d, 'plan');

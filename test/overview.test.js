@@ -53,6 +53,11 @@ test('roles split, stops and scoreboard match the repo', () => {
   const T = JSON.parse(cp.execFileSync(process.execPath, [path.join(ROOT, 'scripts', 'guide.js'), '--json'], { encoding: 'utf8', maxBuffer: 1 << 28 })).kit.totals;
   assert.deepStrictEqual([num('enforced'), num('coverage'), num('form'), num('instruction')], [T.enforced, T.coverage, T.form, T.instruction]);
   assert.strictEqual(num('rated'), T.enforced + T.notEnforced);
+  // The numbers follow the repo without a hand edit: scripts/guide.js sets them, and the engine runs it when a flow adds a decision.
+  const next = require(path.join(ROOT, 'scripts', 'guide.js')).overviewText(ROOT, Object.assign({}, T, { decisions: T.decisions + 1, form: T.form + 1, notEnforced: T.notEnforced + 1 }));
+  assert.match(next, new RegExp('data-count="decisions">' + (T.decisions + 1) + '<')); assert.match(next, new RegExp('data-n="form">' + (T.form + 1) + '<'));
+  assert.match(next, new RegExp('data-n="rated">' + (T.enforced + T.notEnforced + 1) + '<')); assert.match(next, new RegExp('data-n="enforced">' + T.enforced + '<'));
+  assert.strictEqual(next.replace(/data-(n|count)="\w+">\d+</g, ''), page.replace(/\r\n/g, '\n').replace(/data-(n|count)="\w+">\d+</g, ''), 'only the numbers change');
 });
 
 test('Node version, platforms and license match the repo', () => {

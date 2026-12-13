@@ -24,7 +24,7 @@ test('--doctor on a fresh home: every check passes, "hooks seen" is ? with what 
 });
 
 test('A test-run firing (marker set) does not count; a real one does, per event with its count; an agent id turns on strong mode', () => {
-  for (const ev of ['UserPromptSubmit', 'PreToolUse', 'Stop']) assert.equal(fire(ev, ev === 'PreToolUse' ? { tool_name: 'Bash', tool_input: { command: 'ls' } } : { prompt: 'hi' }).status, 0);
+  for (const ev of ['UserPromptSubmit', 'PreToolUse', 'Stop', 'SubagentStart', 'SubagentStop']) assert.equal(fire(ev, ev === 'PreToolUse' ? { tool_name: 'Bash', tool_input: { command: 'ls' } } : /^Subagent/.test(ev) ? { agent_id: 'h-1', agent_type: 'builder' } : { prompt: 'hi' }).status, 0, ev);
   assert.match(line(doctor().out, 'hooks seen'), /never seen/, 'the marker keeps test firings out');
   assert.equal(fire('UserPromptSubmit', { prompt: 'hi', transcript_path: undefined }, true).status, 0);
   assert.match(line(doctor().out, 'hooks seen'), /never seen/, 'no transcript_path: not Claude Code');

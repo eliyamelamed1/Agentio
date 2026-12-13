@@ -151,8 +151,11 @@ test('A new case that is missed fails --compare; a removed case fails until the 
 });
 
 test('install --check and check.js print the same always-loaded total (one function, guards/context.js)', { timeout: 600000 }, () => {
-  const inst = node('install.js', ['--home', '--check', ROOT]); const m = /^Always-loaded text: (\d+) of \d+ characters/m.exec(inst.out); assert.ok(m, inst.out + inst.err);
-  const chk = /^Cost +always-loaded (\d+) \//m.exec(node('evals/check.js', ['--no-record']).out); assert.ok(chk);
-  assert.equal(Number(m[1]), Number(chk[1]));
+  const inst = node('install.js', ['--home', '--check', ROOT]); const m = /^Always-loaded text: (\d+) of (\d+) characters/m.exec(inst.out); assert.ok(m, inst.out + inst.err);
+  const chk = /^Cost +always-loaded (\d+) \/ (\d+)/m.exec(node('evals/check.js', ['--no-record']).out); assert.ok(chk);
+  // While the home's own flow is open, files of its plan wait in .claude/ (--check prints "waiting"): --check measures the installed
+  // copy and check.js the sources, so the two totals may differ until the flow closes; each must still fit its budget.
+  if (/^waiting\s+\.claude\//m.test(inst.out)) { assert.ok(Number(m[1]) <= Number(m[2]), inst.out); assert.ok(Number(chk[1]) <= Number(chk[2]), chk[0]); }
+  else assert.equal(Number(m[1]), Number(chk[1]));
   assert.equal(Number(m[1]), require(path.join(ROOT, 'guards', 'context.js')).measure(ROOT).totals.total);
 });

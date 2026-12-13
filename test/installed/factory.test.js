@@ -63,7 +63,7 @@ function cardToDone(kit) {
   ok(K.cli(kit, 'next'), 'plan → tests');
   ok(K.write(kit, 'src/_tests/login.test.js', "require('node:test')('login', () => {});\n"), 'test'); ok(K.cli(kit, 'red'), 'red'); ok(K.cli(kit, 'next'), 'tests → build');
   ok(K.write(kit, 'src/login.js', 'module.exports = 1;\n'), 'build'); ok(K.stop(kit), 'green');
-  for (const ph of ['build', 'verify', 'simplify']) ok(K.cli(kit, 'next'), ph);
+  for (const ph of ['build', 'simplify', 'verify']) ok(K.cli(kit, 'next'), ph);
   // Tier medium: the code and security lenses, each its own record by a different reviewer agent.
   const body = 'RESULT: PASS\n## Fix\nno findings\n## Skipped\n'; const s1 = K.sig('codebase-owner', 'code', K.hashOf(kit, 'code'));
   ok(K.write(kit, '.flow/REVIEW.md', s1 + 'Lens: code\n' + body, 'codebase-owner-1'), 'code lens');
@@ -73,7 +73,7 @@ function cardToDone(kit) {
   fs.writeFileSync(kit.proj + '/.flow/decision.json', JSON.stringify({ title: 'Lock after five failed logins', decisions: ['Lock for 15 minutes after 5 failures'], why: 'Stops guessing.', rejected: ['No limit'] }));
   assert.match(ok(K.cli(kit, 'decision'), 'decision').out, /^Decision kept: docs\/decisions\/\d{4}-\d{2}-\d{2}-lock-after-five-failed-logins\.md/m);
   ok(K.cli(kit, 'pace', '--none', 'the pace retro is not under test here'), 'pace');
-  ok(K.cli(kit, 'next'), 'retro → explain'); assert.equal(status(file), 'gate-b');
+  ok(K.cli(kit, 'verify'), 'a full run after the flow\'s records'); ok(K.cli(kit, 'next'), 'retro → explain'); assert.equal(status(file), 'gate-b');
   // Stop 3, Gate B: the explain page with the acceptance proof and the receipts.
   const acc = BODY.Acceptance.split('\n').map((l, i) => ({ item: l.replace(/^- /, ''), proven: true, how: i ? 'login.test.js passes' : 'manual: 6th try refused' }));
   const x = page(kit, 'explain', Object.assign(fx('explain'), { acceptance: acc, notVerified: ['The real database', 'e2e: not run (no command)'] }));

@@ -2,14 +2,44 @@
 
 Question it answers: what is blocked when a step is skipped?
 
+## Two ways
+
+The user types the whole message `flow trust` (the loose way, the normal one) or `flow strict` (the strict way); the way is kept in
+`~/.claude/flow-state/way.json`, for every flow and project, with a receipt (`workflow/hooks/flow-loose.js`). No STATE verb sets it,
+and an agent write to the state home is blocked. In the loose way a block that only slows the work becomes a record: the hook lets
+the call through and writes it into the flow's record (`state.loosened`), and the result page lists every record first, grouped,
+riskiest first, or is refused. The safety list blocks in both ways: secrets and env files, a push to main, a force push, `rm -r` on
+a root, a skip written with the file tools into a committed or locked test file (`.skip`, `.only`, `.todo`, `xit`, `{ skip: ... }`,
+`{ todo: ... }`, `t.skip()`, `pytest.skip`, `skipif`, `xfail`; in the loose way the agent's fix of its own locked test that adds one is
+also refused and kept for the end), bypassed git hooks, the live kit and the hooks' records, the approval records and receipts, a hook run by
+hand, a nested or scheduled Claude, a reviewer reviewing its own work, project changes before the plan approval. With no flow open,
+`flow-first` in the loose way frees the files of the flow that just closed, and records any other second or new file in the state
+home (the next flow takes it into its record); its PreToolUse line asks the agent to name those files in the same reply.
+A command the guard cannot read runs in the loose way only when the command itself is no variable, `eval` or `sh -c "$X"`, no shell
+reads its program from a pipe, and its text (as typed, its pieces joined, its quotes taken out) names none of: the `.flow` records,
+`.claude` or `claude`, the state home and its receipts, a hook or guard file, `.git`, CI, the config or a `.env` file, `git push`
+(so also a force push or a push to main), a bypassed git hook (`--no-verify` or git's abbreviation of it, `commit -n` also as a list
+item, `HUSKY`, `HUSKY_SKIP_HOOKS`, `SKIP_HOOKS`, `core.hooksPath`), a delete of a root (`rm -r`, `rmSync`, `rmtree` of `/`, `..`, `~`,
+`.`, the working folder as `cwd()`, `getcwd()`, `resolve()`, `curdir`, `$PWD`, `env.PWD`, `environ['PWD']` or `getenv('PWD')`, or the
+project root's path), a locked test
+by its file name, text built from codes, or code read from elsewhere and run. A secret in the line blocks in both ways (the `secrets`
+rule reads every command); a skip added by a shell command is read in neither way (`no-skip-tests` reads the file tools). That is a
+text check, not a sandbox: a script that hides its names well enough still runs.
+
 ## One launcher per event
 
 `.claude/settings.json` holds one command per event: `node .claude/guards/launch.js <Event>` for `UserPromptSubmit`,
-`PreToolUse` (Edit, Write, MultiEdit, NotebookEdit, Bash, PowerShell, Agent, Task) and `Stop`. In one node process it runs
+`PreToolUse` (Edit, Write, MultiEdit, NotebookEdit, Bash, PowerShell, Agent, Task), `Stop`, and `SubagentStart`/`SubagentStop`
+(15 s each: the ledger of helper agents still at work, so a stop while one fixes counts no red round; on unless the owner sets
+`flow.helperPause` to false in agentio.config.json; and the log of each supervisor run, for the result page). In one node process it runs
 the rules of `guards/rules/` in a fixed order: the workflow engine (flow-turn, flow-guard, flow-proof), the independence guard,
 then the generic rules (by name; flow-first after them, the pre-push gate last).
 
 - **One answer.** The first block wins: exit 2, one reason on stderr, starting with the rule's id (`[secrets] Blocked: ...`).
+  A flow block names the way out (the Edit or Write tool, a `STATE` command) and says to note a wrong block in `.flow/LATER.md`;
+  no flow-guard block sends the agent to the user. Two generic rules still do: `force-push` and `rm-root` say to ask the user.
+- **Reply check.** On `Stop`, flow open or not, a reply with over 12 lines of prose, a filler opener or closer, or steps without
+  numbers is sent back, twice at most.
   Every rule still runs once and is logged; the heavy one (the pre-push gate) is skipped once something blocked.
 - **Fails safe.** A rule that throws blocks a tool call; on a prompt or a stop it is skipped with one line.
 - **Time.** Under 150 ms per event with node start (tested); the pre-push gate adds the project's own checks (see below).
@@ -28,9 +58,9 @@ Generated from `guards/layers.json` (`node guards/context.js --rules --write`), 
 <!-- layers -->
 | | What |
 |---|---|
-| **Blocked before** (a rule reads the tool call) | The flow's locks (plan, tests, task files, the kit); Claude's transcripts and the hooks' own records (`~/.claude/flow-state/`), flow or not; a hook, the launcher or a script file that mentions them run by hand; a rule switched off in `agentio.config.json` by the agent; secrets written or typed; force-push; skipped checks; a push to the main branch the user did not ask for; `rm -r` on a root; printing or sending `.env`; a skip added to a committed or locked test; a push while a check is red; a spawn on another model than `team/models.json` gives its role or task (`model ok` allows one); with no flow open in a code repo, a second or a new file (`flow off` allows the session); UI work leaving verify, simplify or review without a desktop and a phone screenshot taken after the last UI edit (`.flow/screens.json`, the flow engine). |
+| **Blocked before** (a rule reads the tool call) | The flow's locks (plan, tests, task files, the kit; in the loose way, after the plan approval, a locked test of the agent's own, a file outside the task and an unreadable command go through and are recorded, and so does a second file with no flow open); Claude's transcripts and the hooks' own records (`~/.claude/flow-state/`), flow or not; a hook, the launcher or a script file that mentions them run by hand (not the kit's own read-and-generate scripts, by exact path and as committed; one test file runs through `node run-tests.js --only <file>`); a rule switched off in `agentio.config.json` by the agent; secrets written or typed; force-push; skipped checks; a push to the main branch the user did not ask for; `rm -r` on a root; printing or sending `.env`; a skip added to a committed or locked test; a push while a check is red; a spawn on another model than `team/models.json` gives its role or task (`model ok` allows one); with no flow open in a code repo, a second or a new file (`flow off` allows the session); UI work leaving verify, simplify or review without a desktop and a phone screenshot taken after the last UI edit (`.flow/screens.json`, the flow engine). |
 | **Caught after** (fingerprints kept out of the repo) | The seals (locked tests, the tree before approval, the plan); the kit and its guards changed during a flow; in build and later, files changed outside the task (`scope ok` accepts them); a review record changed outside a recorded write. |
-| **Visible afterwards** (receipts) | Every accepted approval (`ok`, `kit ok`, `seal ok`, `scope ok`, `push ok`, `rules ok`, `model ok`, `flow off`, `/flow reset`, other `/flow` commands, answers): one line in the same turn, and a record with time, prompt and session that `flow-state.js status` lists. A forged approval shows there. |
+| **Visible afterwards** (receipts) | Every accepted approval (`ok`, `kit ok`, `seal ok`, `scope ok`, `push ok`, `rules ok`, `model ok`, `flow off`, `flow trust`, `flow strict`, `/flow reset`, other `/flow` commands, answers): one line in the same turn, and a record with time, prompt and session that `flow-state.js status` lists. A forged approval shows there. |
 | **Not caught** | See the limits in [`workflow/INSTALL.md`](../workflow/INSTALL.md#limits-honestly): a program that hides what it does; a process the agent started that pipes a prompt into a hook (not refused: its receipt shows it); the Read tool on `.env`. |
 <!-- /layers -->
 
@@ -58,7 +88,7 @@ Generated from `guards/rules/` (`node guards/context.js --rules --write`):
 |---|---|---|---|---|---|
 | flow-turn | UserPromptSubmit | any task | on | cannot be switched off | The flow's step list and the user's approvals: an approval is the whole message, and each one leaves a receipt |
 | flow-guard | PreToolUse | any task | on | cannot be switched off | Plan lock, test lock, task files, the kit and Claude's transcripts; hooks or kit scripts run by hand |
-| flow-proof | Stop | any task | on | cannot be switched off | No end of turn while the checks are red, a seal is broken or files changed outside the task |
+| flow-proof | Stop, SubagentStart, SubagentStop | any task | on | cannot be switched off | No end of turn while the checks are red, a seal is broken or files changed outside the task |
 | independence | PreToolUse | any task | on | cannot be switched off | Records who wrote what, so a review by its own author is refused |
 | agent-model | PreToolUse, UserPromptSubmit | any task | on | "agent-model": false | A spawn on another model than its role or task row in team/models.json ("model ok" allows one) |
 | config-rules | PreToolUse | any task | on | cannot be switched off | An agent write that switches a rule off in agentio.config.json (only the user may) |
@@ -71,7 +101,7 @@ Generated from `guards/rules/` (`node guards/context.js --rules --write`):
 | rm-root | PreToolUse | any task | on | "rm-root": false | rm -r on /, ~, the project root, a folder above it, or a bare variable |
 | secrets | PreToolUse | any task | on | "secrets": false | A key, token or password written into a file (not .env) or put into a command; documented examples are fine |
 | weekly-check | UserPromptSubmit | any task | on | "weekly-check": false | Once a week, with no flow open: one line to run the weekly-check skill ("weekly skip" postpones it); otherwise no text |
-| flow-first | PreToolUse, UserPromptSubmit | code only | on | "flow-first": false | With no flow open in a code repo, a second file or a new file edited in one session ("flow off" allows the session) |
+| flow-first | PreToolUse, UserPromptSubmit | code only | on | "flow-first": false | With no flow open in a code repo, a second file or a new file edited in one session ("flow off" allows the session; the loose way records it instead and frees the files of the flow that just closed) |
 | prepush | PreToolUse | any task | on | "prepush": false | A git push while a check (commands.test, typecheck, lint) of the pushed project is red |
 <!-- /rules -->
 
@@ -96,7 +126,14 @@ scheduled task, a background sub-agent reporting back, a message from another se
   A report that merely contains "ok" approves nothing.
 - **Receipt.** Each accepted action is written to `~/.claude/flow-state/<project id>.receipts.jsonl` (time, the prompt cut to 80
   characters, the session) and the same turn says it in one line: `[flow] Approved by the user's message: the plan of project a.`
-  `flow-state.js status` lists the flow's receipts. The guard blocks every agent write to that folder and to Claude's transcripts.
+  `flow-state.js status` lists the flow's receipts. The guard blocks every agent write to that folder and to Claude's transcripts
+  that it can read on a command line or a file tool's path. Limit: a script file the agent writes and runs is read only for its
+  text (a tripwire on the kit's module names, the records' guards, Claude Code and its Agent SDK); a disguised one can still write
+  there, since the kit does not switch on Claude Code's sandbox. Turn the sandbox on, with `~/.claude/flow-state` and the project's
+  `.claude/` denied for writes, for a hard wall.
+- **Scheduled prompts.** While a flow is open the guard blocks the tools that schedule a prompt into Claude Code (CronCreate,
+  ScheduleWakeup, RemoteTrigger, an MCP send-later or trigger tool; all in the PreToolUse matcher), and remembers any use of them
+  with no flow open: a message from a session that scheduled one never backs a supervisor's plan change.
 
 ## The pre-push gate (`prepush.js`)
 
@@ -127,3 +164,30 @@ most 300 characters). Capped at 512 KB: past it the newest half is kept.
 
 `independence.js`: who wrote it does not review it. The rule and its two modes: [../team/INDEPENDENCE.md](../team/INDEPENDENCE.md).
 Installed as `.claude/hooks/independence.js`; the launcher records who writes what once every rule let the call through.
+The same records let the supervisor settle what would need the user mid-flow (`workflow/hooks/flow-supervisor.js`): one fix to a
+wrong locked test (`.flow/UNLOCK-<task>.md`, then `STATE unlock <file>` opens the test for that text only), an open decision within
+the approved plan (`.flow/SETTLE.md`, then `STATE settle`), a plan change the user's own kept message asked for (`.flow/REPLAN-OK.md`,
+then `STATE replan --supervisor`). The signer is the supervisor: its agent type is exactly
+`codebase-owner`, it wrote nothing in the flow, and every codebase-owner definition Claude Code may load (every `.claude/agents/`
+from the project up to the file system's root, their subfolders, the user's, `$CLAUDE_CONFIG_DIR/agents`, the managed folder) is
+the one the kit installed, at a place the kit installs to, by the install manifest's hash; any `.claude/agents/` and
+`agentio-installed.json` is locked during a flow (`workflow/hooks/flow-roles.js`). The verdict also needs the supervisor's run as
+the hooks saw it (`workflow/hooks/flow-witness.js`): SubagentStart before its write and SubagentStop after, in one Claude Code
+session and, on Linux, one process, the role unchanged at both ends, and the run's own transcript holding the Write of exactly that text; the
+verdict's process must be, on Linux, the one of the user's plan approval (a resumed nested session shares the session id, not the process).
+The result page says for every verdict whether its run was seen. (No run is asked for only where no settings file wires our
+SubagentStop and the flow has no run ledger at all, an older install; the page then says the run was not seen.) A plan change answers only a kept message that Claude Code's
+transcript holds as a plain user entry, from a session that scheduled no prompt; the in-repo `.flow/state.json` keeps its sha256
+only. Strong mode only, one verdict per point, a refusal final (a refused question is parked). On by default; `flow.supervisor:
+false` in agentio.config.json switches it off, `flow.agentUnlock: false` only the unlock; `config-rules` blocks an agent write that
+changes either key, or `flow.helperPause`, and a switch that is false when the flow opens (or read false since) stays false until
+it closes, whatever a git move does to the file. Between flows the config is read as it is.
+Honest limits: the main agent starts the supervisor and writes its request. While a flow is open flow-guard blocks a nested Claude
+Code session in every spelling it can read (`claude -p`, `--agents`, `-c`, `--resume`, `--session-id`, `@anthropic-ai/claude-code`
+at any version through npx or `npm exec`, `node .../claude-code/cli.js`) and a script whose text names Claude Code, its Agent SDK,
+the kit's modules or the records' guards by their path. The process check reads Linux's `/proc` (flow-witness.js): on macOS and
+Windows every pid is unknown and only the session is checked, so there a resumed nested session is stopped by the guard's
+command-line block alone. What stays possible: the agent has a shell, and the kit does not switch on Claude Code's
+sandbox, so a script of its own with its text disguised can still append the authors log, the run's start and stop and a
+transcript, or use the Agent SDK with `resume` to sign in this session. Each is one more record to forge, and the page shows the
+runs the hooks saw; Claude Code's sandbox with `~/.claude/flow-state` and the project's `.claude/` denied for writes closes it.

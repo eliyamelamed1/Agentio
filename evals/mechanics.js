@@ -61,4 +61,66 @@ function runCase(c, kitRoot) {
   return { id: c.id, pass: true, message: c.promise || '', source: c.source };
 }
 function run(cases, kitRoot) { const out = cases.map((c) => runCase(c, kitRoot)); return { cases: out, pass: out.filter((c) => c.pass).length, total: out.length }; }
-module.exports = { run, runCase, judge, expand, HOME: K.HOME };
+
+// ---- the case cache of one test run (AGENTIO_EVALS_CASE_CACHE=<dir>: run-tests.js sets it for its own run; never on for a user) ----
+// A case's outcome is a function of what it runs on, so a PASSING case is reused when all of that is byte-identical: the tree a fresh
+// install of kitRoot leaves (every file, the toy repo's .git too but its commit objects, refs, logs and index, which carry the clock; an
+// install names no path of its own, so two copies of the same sources hash the same), the kit's explain fixture (the one file a step reads
+// from kitRoot itself), the case, the code that drives it (this file and every module it requires), Node, and the environment but the
+// per-process temp and home paths. Any changed byte of those misses. A failure is never stored. A case another process of the run is
+// running right now is waited for (its lock file), not run twice.
+const crypto = require('crypto');
+const sha1 = (x) => crypto.createHash('sha1').update(x).digest('hex');
+const GIT_CLOCK = new Set(['objects', 'logs', 'refs', 'index', 'ORIG_HEAD']);
+const ENV_PER_PROCESS = new Set(['HOME', 'USERPROFILE', 'TMPDIR', 'TEMP', 'TMP', 'AGENTIO_LOCK_DIR', 'AGENTIO_EVALS_CASE_CACHE', 'PWD', 'OLDPWD', 'SHLVL', '_']);
+/** A hash of every file under root (path and bytes), sorted. */
+function treeHash(root) {
+  const h = crypto.createHash('sha1');
+  (function walk(rel, inGit) {
+    for (const e of fs.readdirSync(path.join(root, rel), { withFileTypes: true }).sort((a, b) => (a.name < b.name ? -1 : 1))) {
+      if (inGit && GIT_CLOCK.has(e.name) && rel.endsWith('.git')) continue;
+      const r = rel ? rel + '/' + e.name : e.name; const p = path.join(root, r);
+      if (e.isDirectory()) walk(r, inGit || e.name === '.git'); else h.update(r + '\0' + (e.isSymbolicLink() ? 'link ' + fs.readlinkSync(p) : sha1(fs.readFileSync(p))) + '\n');
+    }
+  })('', false);
+  return h.digest('hex');
+}
+/** What every case of this process shares: the driving code, Node, the environment, the explain fixture. Called before any install, so
+ *  no installed module (K.install requires two) is in the walk: those are in the tree hash. */
+function sharedKey(kitRoot) {
+  const here = path.resolve(__dirname, '..'); const seen = new Set();
+  (function walk(m) { if (seen.has(m.filename)) return; seen.add(m.filename); for (const c of m.children) walk(c); })(module); // this file and all it requires
+  const mods = Array.from(seen).filter((f) => fs.existsSync(f)).sort();
+  const code = mods.map((f) => (f.startsWith(here + path.sep) ? path.relative(here, f) : f) + '\0' + sha1(fs.readFileSync(f))).join('\n');
+  const env = Object.keys(process.env).filter((k) => !ENV_PER_PROCESS.has(k)).sort().map((k) => k + '=' + process.env[k]).join('\n');
+  let fixture = 'none'; try { fixture = sha1(fs.readFileSync(path.join(kitRoot || K.ROOT, 'workflow', 'skills', 'flow', 'test', 'fixtures', 'explain.json'))); } catch (e) { /* no fixture */ }
+  return sha1([process.version, process.platform, process.arch, code, env, fixture].join('\n\0'));
+}
+const pause = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+/** run() through the cache in dir: { cases, pass, total, shared: how many passing cases were reused }. */
+function runShared(cases, kitRoot, dir) {
+  fs.mkdirSync(dir, { recursive: true });
+  const base = sharedKey(kitRoot); const trees = {};
+  const treeOf = (mode) => { if (!trees[mode]) { const kit = K.install(mode, kitRoot); trees[mode] = treeHash(kit.root); fs.rmSync(kit.root, { recursive: true, force: true }); } return trees[mode]; };
+  const held = new Set(); const drop = () => { for (const f of held) try { fs.rmSync(f, { force: true }); } catch (e) { /* gone */ } };
+  process.on('exit', drop);
+  let shared = 0;
+  const out = cases.map((c) => {
+    const mode = c.mode === 'home' ? 'home' : 'repo'; const file = path.join(dir, sha1(base + '\0' + treeOf(mode) + '\0' + mode + '\0' + JSON.stringify(c)) + '.json');
+    const lock = file + '.lock'; const hit = () => { try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch (e) { return null; } };
+    for (let waited = 0; ; waited += 200) {
+      const got = hit(); if (got) { shared++; return got; }
+      try { fs.writeFileSync(lock, String(process.pid), { flag: 'wx' }); held.add(lock); break; } catch (e) { /* another process runs it */ }
+      let age = Infinity; try { age = Date.now() - fs.statSync(lock).mtimeMs; } catch (e) { continue; } // lock just gone: look again
+      if (age > 60000 || waited > 120000) break; // a stale lock (a case takes seconds): run it here
+      pause(200);
+    }
+    const r = runCase(c, kitRoot);
+    if (r.pass) try { fs.writeFileSync(file + '.' + process.pid, JSON.stringify(r)); fs.renameSync(file + '.' + process.pid, file); } catch (e) { /* only a cache */ }
+    try { if (held.has(lock)) fs.rmSync(lock, { force: true }); } catch (e) { /* gone */ } held.delete(lock);
+    return r;
+  });
+  process.removeListener('exit', drop);
+  return { cases: out, pass: out.filter((c) => c.pass).length, total: out.length, shared };
+}
+module.exports = { run, runShared, treeHash, runCase, judge, expand, HOME: K.HOME };

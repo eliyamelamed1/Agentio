@@ -23,7 +23,8 @@ No fourth stop, and no auto-pass: the user always checks the result ([record 001
 Card statuses after `ready` are set by the engine only, on the user's approvals. Settings (`agentio.config.json`, `"factory"`):
 `enabled`, `cardsDir` (default `backlog`), `tiers` (each with its review `lenses`), `tracker` (`{ "type": "jira", ... }`, optional;
 https only), `weeklyCheck.everyDays` (default 7). `paths.decisions` (default `docs/decisions`) is where every flow, factory or not,
-keeps its one decision record. In a home, a project without its own `factory` or `paths.<name>` uses the home's.
+keeps its one decision record. In a home, a project without its own `paths.<name>` uses the home's; the home's `factory` never
+reaches a project: a project has the factory only with a `factory` of its own.
 
 Honest limits: `weekly-check done` is the agent's word that it ran the check; nothing proves it did. In weak mode (the hooks name
 no agent) the tier's lens records are checked by their headers and hashes only.
@@ -39,7 +40,7 @@ site, rulebook or lessons: the **intake rubric** and its understanding score (`r
 check (`templates/card.md`, `cards.js`); the **risk tiers** and the review depth each needs (`risk-tiers.md`,
 `templates/risk-tiers.json`); the **gates**, mapped onto the flow's existing stops instead of new pages (`lib.js`); the
 **ticket mover**, as an optional tracker adapter with an injectable fetch (`trackers/`); **decision records** kept per flow;
-and the **round page's** agree / disagree / expand, as the questions page's default, other options and a note. New here: the
+and the **round page's** agree / disagree / expand, as the questions page's marked pick, other options and a note. New here: the
 weekly check and its memory.
 
 ## Contents

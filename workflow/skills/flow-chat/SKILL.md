@@ -7,6 +7,8 @@ description: Runs a task that needs planning inside a Claude app conversation, f
 
 The same flow as `/flow` in Claude Code, for conversations. There are no hooks here, so nothing blocks a skipped step: this checklist is the gate. Before each stop, go through `checklists.md` line by line and do not show the user anything that fails a line.
 
+The two ways of Claude Code (`flow trust`, the loose way; `flow strict`, the strict way) need the hooks that record what the loose way lets through. A chat has none, so it keeps the rounds below and never goes past a rule; the safety list (secrets, pushing, skipped tests, a reviewer reviewing its own work) holds here too.
+
 ## Every reply while a flow is open
 
 1. The step list of this task's phases: done ✅, the current one marked `(Current)`.
@@ -23,13 +25,13 @@ Decide alone whether the message needs the flow. If yes, say in the first line: 
 |---|---|---|
 | build | a page, tool, script, document or design to make | questions → plan → build → verify → review → retro → explain |
 | research | research, comparison, a decision | questions → plan → work → review → retro → explain |
-| code | code in a repo the conversation can reach | questions → plan → tests → build → verify → simplify → review → retro → explain |
+| code | code in a repo the conversation can reach | questions → plan → tests → build → simplify → verify → review → retro → explain |
 
 ## Phases
 
 Building a page, for every stop: run `node build-page.js <kind> --dir <workdir> --reply ok` from this skill's folder (`<kind>` is questions, plan or explain). It reads and writes `<workdir>/.flow/<kind>.json` and `.html`; no state file is needed.
 
-**questions.** Look first: the user's memory, past chats, attached files, connected apps, the web. Ask only what you could not find and what changes the plan: 1 to 5 questions, 2 to 4 options each, no default: never assume an answer, the user picks every one. Every task starts with this interview. Write `questions.json`, build the page, publish it as an artifact. Stop: `🔴 Need you: confirm the read-back and answer the questions page`. An answer marked NOT ANSWERED is asked again.
+**questions.** Look first: the user's memory, past chats, attached files, connected apps, the web. Ask only what you could not find and what changes the plan: 1 to 5 questions, 2 to 4 options each. Tell a question as a short real example when there is one (`example`). Each option lists its advantages and disadvantages (`pros`, `cons`, 1 to 3 short lines each), in plain words; mark your pick with a one-line reason. A "What was unclear" answer: note it, fix the page before asking again. Nothing is pre-selected: the user picks every answer, and "your picks" is a valid answer. Every task starts with this interview. Write `questions.json`, build the page, publish it as an artifact. Stop: `🔴 Need you: confirm the read-back and answer the questions page`. An answer marked NOT ANSWERED is asked again.
 
 **plan.** Write `plan.json` by `pages.md`: `type`, the spec (what we solve → today → what I suggest → after → proof, plus `short`, `delivers`, `canBreak`), tickets with `model`; every ticket says how it is verified. Build the page. Then spawn ONE fresh agent as plan critic and fix what it finds. For a design, first spawn agents that act as the user and say how they would use it, and show 2 to 3 options as choices inside the page. Publish. Stop: `🔴 Need you: approve the plan page`. Only an explicit yes from the user counts.
 
@@ -37,11 +39,11 @@ Building a page, for every stop: run `node build-page.js <kind> --dir <workdir> 
 
 **build / work.** Do exactly the approved plan. An idea outside it goes on a "later" list, not into the work. A choice you made alone goes on a "decisions" list with one line of why.
 
+**simplify** (code). Remove what the task did not need, before verify: verify then checks the tidied code once.
+
 **verify.** Run it, do not reason about it. Code: run the tests, the typecheck and the linter and keep the output. A page: open it in a browser from the shell, desktop and phone size, light and dark, click every control, read the console, look at the screenshots yourself. Facts: check each against its source. Numbers: compute them in code. Write down what was verified, how, and what was not.
 
-**simplify** (code). Remove what the task did not need. Verify again.
-
-**review.** Fresh agents that did not see the work, in parallel: one for content and correctness, one who acts as the user and consumes the result cold (for anything visual: desktop screenshots, what is unclear in 10 seconds). Security when it touches input, auth, data or secrets. Sort findings into fix and skip with a reason. Fix, verify again. Two rounds at most, then ask the user. If the last fixes got no second review, say so.
+**review.** Fresh agents that did not see the work, in parallel: one for content and correctness, one who acts as the user and consumes the result cold (for anything visual: desktop screenshots, what is unclear in 10 seconds). Security when it touches input, auth, data or secrets. Sort findings into fix and skip with a reason. Fix, verify again. Up to 4 rounds, then go on: the explain page leads with the open findings. If the last fixes got no second review, say so.
 
 **retro.** Alone. Up to 3 lessons as rules. If the user corrected the same thing twice, propose the change to this skill (the user saves skill changes; you cannot).
 

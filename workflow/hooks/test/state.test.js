@@ -41,17 +41,17 @@ test('verify: red tests keep the phase, green writes VERIFY.md and allows next',
   assert.notEqual(cli(d, 'next').code, 0);
   assert.notEqual(cli(d, 'verify').code, 0); assert.match(fs.readFileSync(d + '/.flow/VERIFY.md', 'utf8'), /RESULT: RED/);
   fs.writeFileSync(d + '/green', ''); assert.equal(cli(d, 'verify').code, 0); assert.match(fs.readFileSync(d + '/.flow/VERIFY.md', 'utf8'), /RESULT: GREEN/);
-  assert.equal(cli(d, 'next').code, 0); assert.equal(state(d).phase, 'simplify');
+  assert.equal(cli(d, 'next').code, 0); assert.equal(state(d).phase, 'review');
 });
 test('no result line: REVIEW.md has no PASS or FAIL line → refuse to move to the next phase', () => {
   const d = project(); at(d, 'review'); fs.writeFileSync(d + '/green', ''); cli(d, 'verify'); fs.writeFileSync(d + '/.flow/REVIEW.md', '# review\nlooks fine');
   const r = cli(d, 'next'); assert.notEqual(r.code, 0); assert.match(r.err, /RESULT: PASS/);
 });
-test('review FAIL sends the task back to build, twice at most', () => {
+test('review FAIL sends the task back to build, 3 times at most; the 4th FAIL goes on with the findings open', () => {
   const d = project(); at(d, 'review'); fs.writeFileSync(d + '/green', ''); cli(d, 'verify'); signedReview(d, 'RESULT: FAIL\n');
   assert.equal(cli(d, 'next').code, 0); assert.equal(state(d).phase, 'build'); assert.equal(state(d).reviewRounds, 1);
-  setState(d, { phase: 'review', reviewRounds: 2 }); signedReview(d, 'RESULT: FAIL\n'); cli(d, 'verify'); cli(d, 'next');
-  assert.equal(state(d).phase, 'review'); assert.match(state(d).needYou, /review/i);
+  setState(d, { phase: 'review', reviewRounds: 3 }); signedReview(d, 'RESULT: FAIL\n'); cli(d, 'verify'); cli(d, 'next');
+  assert.equal(state(d).phase, 'retro'); assert.equal(state(d).reviewOpen, true); assert.ok(!state(d).needYou);
 });
 test('review PASS moves on only with skip reasons for skipped findings', () => {
   const d = project(); at(d, 'review'); fs.writeFileSync(d + '/green', ''); cli(d, 'verify');
@@ -61,10 +61,11 @@ test('review PASS moves on only with skip reasons for skipped findings', () => {
   assert.equal(cli(d, 'next').code, 0); assert.equal(state(d).phase, 'retro');
 });
 test('retro needs RETRO.md and the decision record (or "none"); explain needs the explain page', () => {
-  const d = project(); at(d, 'retro'); assert.notEqual(cli(d, 'next').code, 0);
+  const d = project(); fs.writeFileSync(d + '/green', ''); at(d, 'retro'); assert.notEqual(cli(d, 'next').code, 0);
   fs.writeFileSync(d + '/.flow/RETRO.md', '- lesson'); assert.match(cli(d, 'next').err, /no decision record yet/);
   assert.equal(cli(d, 'decision', '--none', 'nothing decided').code, 0); assert.match(cli(d, 'next').err, /\.flow\/PACE\.md is missing/);
-  assert.equal(cli(d, 'pace', '--none', 'nothing to learn').code, 0); assert.equal(cli(d, 'next').code, 0); assert.equal(state(d).phase, 'explain');
+  assert.equal(cli(d, 'pace', '--none', 'nothing to learn').code, 0); assert.match(cli(d, 'next').err, /no green full run after the flow's records/);
+  assert.equal(cli(d, 'verify').code, 0); assert.equal(cli(d, 'next').code, 0); assert.equal(state(d).phase, 'explain');
   assert.match(cli(d, 'next').err, /explain\.html/);
 });
 test('task: switches the current task, unknown id refused', () => {

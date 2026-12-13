@@ -116,3 +116,7 @@ tests-first or the record) or **advice** (style, method, reference). Each must n
 - **What a screenshot shows** (`flow-screens.js`): the gate proves two decodable pictures of the right sizes, inside the project, were written after the change, not that they show it. An agent could render a fake screenshot of the right shape, and a file time set by hand passes.
 - **The tier of a general spawn** (`agent-model`): a spawn that names no task and no kit role is the agent's judgement of the table. Never checked: read-only agents (Claude Code's Explore and Plan when no role file of that name exists; a role file whose every tool is a known reader: Read, Grep, Glob, LS, WebFetch, WebSearch; `*`, `mcp__` and unknown tools count as writers) and a user's own agents. A task named in a prompt binds only a spawn that writes the code (the builder, a general-purpose agent; a spawn with no type is general-purpose).
 - **Whether a fact was checked, whether a definition is good** (`guides/checking-claims`, `guides/task-definition`): judgement. Enforced around them: the fresh research auditor, the signed plan critic and the user's plan approval.
+
+## Amended later
+
+Amended by 0024 (the loose way, the normal one; the user types `flow strict` to go back): in the loose way tests-first, task scope and `flow-first` no longer block; each act past them is recorded by the hooks and listed on the result page. This record stands as written for the strict way.
