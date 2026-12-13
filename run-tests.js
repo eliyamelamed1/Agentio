@@ -81,8 +81,9 @@ if (set === 'windows') {
   if (!files.length) { console.log('Nothing to run: no changed test is in the windows set.'); process.exit(0); }
 }
 let last = {}; try { last = JSON.parse(fs.readFileSync(TIMES, 'utf8')).files || {}; } catch (e) { /* first run */ }
-// Slowest first, so the long ones do not start last; the serial ones after the pool.
-const jobs = files.map((f) => ({ name: rel(f), args: ['--test', f], serial: SERIAL.includes(rel(f)) })).concat(extra.map((x) => Object.assign({ serial: false }, x)))
+// Slowest first, so the long ones do not start last; the serial ones after the pool. TAP is asked for by name: num() and failures()
+// read TAP, and Node 23+ prints its spec reporter by default even into a pipe (every file then counted "0 tests").
+const jobs = files.map((f) => ({ name: rel(f), args: ['--test', '--test-reporter=tap', f], serial: SERIAL.includes(rel(f)) })).concat(extra.map((x) => Object.assign({ serial: false }, x)))
   .sort((a, b) => (last[b.name] || 30000) - (last[a.name] || 30000));
 // One mechanics case cache for this run (evals/mechanics.js runShared): a case that passed on a byte-identical installed kit, with the same
 // case and driving code, earlier in this run is not run again by another evals check. Made on first use, removed when the run ends.
