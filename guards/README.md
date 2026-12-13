@@ -13,8 +13,14 @@ a root, skipped tests and bypassed git hooks, the live kit and the hooks' record
 hand, a nested or scheduled Claude, a reviewer reviewing its own work, project changes before the plan approval. With no flow open,
 `flow-first` in the loose way frees the files of the flow that just closed, and records any other second or new file in the state
 home (the next flow takes it into its record); its PreToolUse line asks the agent to name those files in the same reply.
-A command the guard cannot read runs in the loose way only when its text names nothing of the safety list (also in pieces) and the
-command itself is no variable, `eval` or `sh -c "$X"`. That is a text check, not a sandbox: a script that hides its names well enough still runs.
+A command the guard cannot read runs in the loose way only when the command itself is no variable, `eval` or `sh -c "$X"`, no shell
+reads its program from a pipe, and its text (as typed, its pieces joined, its quotes taken out) names none of: the `.flow` records,
+`.claude` or `claude`, the state home and its receipts, a hook or guard file, `.git`, CI, the config or a `.env` file, `git push`
+(so also a force push or a push to main), a bypassed git hook (`--no-verify`, `commit -n`, `HUSKY`, `SKIP_HOOKS`, `core.hooksPath`),
+a delete of a root (`rm -r`, `rmSync`, `rmtree` of `/`, `..`, `~`, `.`, the working folder or the project root's path), a locked test
+by its file name, text built from codes, or code read from elsewhere and run. A secret in the line blocks in both ways (the `secrets`
+rule reads every command); a skip added by a shell command is read in neither way (`no-skip-tests` reads the file tools). That is a
+text check, not a sandbox: a script that hides its names well enough still runs.
 
 ## One launcher per event
 

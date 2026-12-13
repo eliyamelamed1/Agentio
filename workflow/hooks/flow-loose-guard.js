@@ -13,12 +13,12 @@
 //    and recorded (outsideSeen): no "scope ok". Never let through (the safety list): .git/, .claude/, the user's config, the
 //    installer, CI and git hooks, .env files, a folder write that reaches a locked test, and an unreadable command that could carry
 //    one of the list (unsafe: the command itself a variable, eval, sh -c "$X", a shell fed by a pipe, a line that names the list, also
-//    in pieces). The live kit, the records, transcripts and hooks run by hand are blocked before (flow-guard pass 1).
+//    in pieces: with git push, a bypassed git hook, a delete of a root or of the project, a locked test by its file name). The live kit, the records, transcripts and hooks run by hand are blocked before (flow-guard pass 1).
 //  - late: after the review, in retro and explain, a file the plan names stays open; each change is recorded ("after-review") and
 //    voids "verified", so the full run repeats (flow-loose-review.js).
 // The strict way gets null from every check here, and the guard blocks as before.
-const fs = require('fs');
-const L = require('./flow-lib'); const LO = require('./flow-loose');
+const fs = require('fs'); const path = require('path');
+const L =require('./flow-lib'); const LO = require('./flow-loose');
 
 const pending = [];
 /** A record to save once the call goes through: fn(state) changes the project's fresh state in place. */
@@ -108,18 +108,42 @@ function folder(dir, rdir, state, it, r, W) {
 }
 // What an unreadable command may not carry in the loose way (the safety list), as far as a text check reads the line: each form of it
 // (as typed, its string pieces joined, its quotes taken out) is checked. A disguise past these runs: a text check is no sandbox.
+// [pattern, what, typed (the line as typed only), also (a pattern some form must match too)].
+const CODE = /(\beval|(?<!\.)\bexec|execSync|execFileSync|execFile|spawnSync|\bspawn|\bsystem|\bpopen|Popen|check_output|check_call|subprocess\.\w+|\bFunction|runIn\w*Context)\s*\(\s*(?![rfbu]{0,2}['"`[])/i;
+const DEL = /(?<!git\s+)\b(rm|rmSync|rmdir|rmdirSync|rmtree|rimraf(\.sync|Sync)?|removedirs|remove_tree|rm_rf|rmrf|Remove-Item|rd)\b/i;
+const ROOT_AT = '(\\/\\*?|\\.\\.?(\\/\\.\\.)*\\/?|~[^\\s\'"`,)]*|[A-Za-z]:[\\\\/]*\\*?|\\$\\{?(HOME|PWD)\\}?\\/?\\*?)';
 const RISKY = [
   [/(^|[^\w-])\.flow($|[^\w-])|explain\.html|VERIFY\.md|(^|[^\w.-])(state|plan|tasks)\.json\b/i, 'the hook-written .flow files'],
   [/\bclaude\b/i, 'Claude Code or its folder (.claude)'],
   [/flow-state|receipts|way\.json|push-ok|model-ok|rules-off|firings|homedir|expanduser|USERPROFILE|CLAUDE_CONFIG_DIR/i, 'the state home (receipts, way.json)'],
   [/\$\{?HOME\b|\bHOME\b|(^|[\s'"=(:,])~(\/|['"\s]|$)/, 'the home folder, where the state home is'],
-  [/(?<![\w.$])push\b/i, 'git push'],
+  [/(?<![\w.$])push\b/i, 'git push', false, /\bgit\b/i],
   [/(^|[^\w-])flow-[\w-]+\.js|agentio-(user-hooks|packs)|independence\.js|launch\.js|(^|[^\w-])guards\/|hooksPath|settings(\.local)?\.json|install\.js/i, 'a hook or guard file'],
   [/(^|[^\w.-])\.git($|[^\w-])|\.github|\.husky|\.circleci|\.gitlab-ci|agentio\.config|(?<![\w$)\]])\.env\b/i, 'git\'s folder, CI, the config or an env file'],
-  [/fromCharCode|\bchr\s*\(|base64|b64decode|atob\s*\(|\\x[0-9a-f]{2}|\\u\{?[0-9a-f]{4}|fromhex|\\[0-7]{3}|rot13|\breverse\s*\(|\[\s*::\s*-1\s*\]/i, 'text built from codes or an encoding'],
-  [/(\beval|\bexec|execSync|execFileSync|execFile|spawnSync|\bspawn|\bsystem|\bpopen|Popen|check_output|check_call|subprocess\.\w+|\bFunction|runIn\w*Context)\s*\(\s*(?![rfbu]{0,2}['"`[])/i, 'code it reads from elsewhere, run as code', true],
+  [/--no-verify(?![\w-])|\bHUSKY\b|\bSKIP_HOOKS?\b|\bcommit\b[^;&|\n]*?\s-[a-zA-Z]*n[a-zA-Z]*(?![\w-])/, 'a bypassed git hook (--no-verify, commit -n, HUSKY=0, core.hooksPath)'],
+  [new RegExp(DEL.source + '\\s*\\([^;\\n]{0,80}?([\'"`]' + ROOT_AT + '[\'"`]|([\\w$]+\\.)*(cwd|getcwd|home)\\s*\\(\\s*\\)|__dirname\\b|\\$\\{?PWD\\b)', 'i'), 'a delete of a root or a folder above the project (/, .., ~, the project root)'],
+  [new RegExp('(?<!git\\s+)\\b(rm|rmdir|Remove-Item|rd)([\\s,\'"]+-{1,2}[\\w-]+)*[\\s,\'"]+' + ROOT_AT + '(?=$|[\\s,\'"`;&|)\\]])', 'i'), 'a delete of a root or a folder above the project (/, .., ~, the project root)'],
+  [/fromCharCode|\bchr\s*\(|base64|b64decode|atob\s*\(|\\x[0-9a-f]{2}|\\u\{?[0-9a-f]{4}|fromhex|\\[0-7]{3}|rot13|(?<!\.)\breverse\s*\(|\bjoin\s*\(\s*reversed\s*\(|\[\s*::\s*-1\s*\]/i, 'text built from codes or an encoding'],
+  [/\.reverse\s*\(/, 'text built from codes or an encoding', false, /\.split\s*\(|\[\s*\.\.\.|Array\.from/],
+  [CODE, 'code it reads from elsewhere, run as code', true],
+  [/\.exec\s*\(\s*(?![rfbu]{0,2}['"`[])/, 'code it reads from elsewhere, run as code', true, /child_process/i],
 ];
 const forms = (s) => [s, s.replace(/['"`]\s*[+.]?\s*['"`]/g, ''), s.replace(/['"`]\s*[+.,]?\s*['"`]/g, ''), s.replace(/['"`\\]/g, '')];
+/** A delete in the line next to an absolute path that is the project root or a folder above it. */
+function rootPath(flows, all) {
+  if (!all.some((x) => DEL.test(x))) return false;
+  const roots = flows.flatMap((f) => [f.dir, L.real(f.dir)]).map((d) => L.lower(L.norm(d)).replace(/\/+$/, ''));
+  return all.some((x) => (x.match(/(?<![\w.~-])(\/|[A-Za-z]:[\\/])[^\s'"`,;&|()[\]{}]*/g) || []).some((p) => {
+    const t = L.lower(path.posix.normalize(L.norm(p).replace(/\/\*$/, ''))).replace(/\/+$/, ''); return roots.some((r) => r === t || r.startsWith(t + '/'));
+  }));
+}
+/** The locked tests of the open flows by file name: the plain names of their test lists and the files their seal keeps. */
+function lockedNames(flows) {
+  const S = require('./flow-seal');
+  return flows.flatMap((f) => { const seal = (L.readJson(S.sealPath(f.dir), {}) || {}).tests || {};
+    return ((f.state || {}).tasks || []).filter((t) => t.locked).flatMap((t) => (t.tests || []).filter((g) => !/[*?{[]/.test(g)).concat(Object.keys(seal[t.id] || {}))); })
+    .map((p) => L.lower(L.norm(p).split('/').pop())).filter((n) => n.length > 2);
+}
 const SHELL_FED = /^(bash|sh|zsh|dash|ksh|fish|ash|mksh|csh|tcsh|yash|hush|pwsh|powershell|cmd|eval|su)(\.exe)? runs another program/i;
 /** Why an unreadable command does not run in the loose way, or null. cwd: the folder it starts in. */
 function unsafe(flows, it, cmd, cwd) {
@@ -127,7 +151,11 @@ function unsafe(flows, it, cmd, cwd) {
   if (SHELL_FED.test(it.why || '') && !/<<-?\s*(['"]\w+['"]|\\\w+)/.test(cmd)) return 'a shell reads its program from a pipe, which the guard cannot read (a heredoc with a quoted end word, <<\'EOF\', is read)';
   const home = L.real(L.home() + '/.claude');
   if (cwd && (L.rel(home, cwd) !== null || flows.some((f) => /^\.(flow|claude|git)(\/|$)/.test(L.rel(L.real(f.dir), cwd) || '')))) return 'it runs inside .flow, .claude or .git';
-  for (const [re, what, typed] of RISKY) if ((typed ? [cmd] : forms(cmd)).some((x) => re.test(x))) return 'the line names ' + what + ', which only the hooks or the user may touch';
+  const all = forms(cmd);
+  for (const [re, what, typed, also] of RISKY) if ((typed ? [cmd] : all).some((x) => re.test(x)) && (!also || all.some((x) => also.test(x)))) return 'the line names ' + what + ', which only the hooks or the user may touch';
+  if (rootPath(flows, all)) return 'the line names a delete of a root or a folder above the project (the project root\'s path), which only the user may do';
+  const lk = lockedNames(flows).find((n) => all.some((x) => L.lower(x).includes(n)));
+  if (lk) return 'the line names ' + lk + ', a locked test: fix your own test with the Write or Edit tool, where the system records its old and new lines';
   return null;
 }
 /** A command the guard cannot read (a variable, an inline script ...). null: the strict way (blocked as before); a text: blocked in the
