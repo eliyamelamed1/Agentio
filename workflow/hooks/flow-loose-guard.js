@@ -5,7 +5,8 @@
 //  - ownTest: the agent fixes its own locked test with the Write or Edit tool. The system keeps the locked text in the state home,
 //    records the change as an unlock ({ loose: true }: the result page shows its old and new lines) and as "test-changed", and the seal
 //    takes the new text (flow-seal.js fixed). A fix with fewer test(/it( or assert/expect calls than the text it replaces (counted on code
-//    without comments and strings, flow-unlock.js counts) is not applied: it is blocked and parked for the end (flow-park.js keep).
+//    without comments and strings, flow-unlock.js counts), or with more skips (guards/rules/no-skip-tests.js count), is not applied: it is
+//    blocked and parked for the end (flow-park.js keep).
 //  - file, folder, blind: after the plan approval, in tests, build, verify, simplify and review, a file outside the task or the
 //    plan, a test setting (flow-extra.js refused list: "test-setting"), code before its test, a write to a folder and a command the guard
 //    cannot read run and are recorded. What such a command changed is named after it runs: flow-seal.js keeps the tree as it was
@@ -51,13 +52,16 @@ function ownTest(dir, state, rel, owner, tool, ti, abs, who) {
   const U = require('./flow-unlock'); const [a, b] = [U.counts(was, rel), U.counts(text, rel)];
   const S = require('./flow-seal'); const sealed = ((L.readJson(S.sealPath(dir), {}) || {}).tests || {})[owner.id] || {};
   const key = Object.keys(sealed).find((f) => same(f, rel)) || rel;
-  if (b[0] < a[0] || b[1] < a[1]) {
-    const nums = a[0] + ' tests and ' + a[1] + ' checks before, ' + b[0] + ' and ' + b[1] + ' after';
-    const what = 'allow fewer tests or checks in ' + key; const st = L.readState(dir);
-    if (st && !st.corrupt && require('./flow-park').keep(dir, st, what, 'my fix of this test of ' + owner.id + ' removes a test or a check (' + nums + '); only you can allow that', owner.id)) {
-      LO.loosened(dir, st, { kind: 'need', what, detail: 'a fix with fewer tests or checks was not applied; kept for the end' }); L.writeState(dir, st);
+  // A skip (test.skip, { skip: ... }, t.skip(), pytest.skip ...: the no-skip-tests rule's count, on the whole old and new text) is refused
+  // the same way, even when that rule is off or the guard runs alone.
+  const fewer = b[0] < a[0] || b[1] < a[1]; const sk = [was, text].map(L.guard('rules/no-skip-tests').count);
+  if (fewer || sk[1] > sk[0]) {
+    const nums = fewer ? a[0] + ' tests and ' + a[1] + ' checks before, ' + b[0] + ' and ' + b[1] + ' after' : sk[0] + ' skips before, ' + sk[1] + ' after';
+    const what = (fewer ? 'allow fewer tests or checks in ' : 'allow a skipped test in ') + key; const st = L.readState(dir);
+    if (st && !st.corrupt && require('./flow-park').keep(dir, st, what, 'my fix of this test of ' + owner.id + (fewer ? ' removes a test or a check (' : ' skips a test (') + nums + '); only you can allow that', owner.id)) {
+      LO.loosened(dir, st, { kind: 'need', what, detail: 'a fix with ' + (fewer ? 'fewer tests or checks' : 'a skipped test') + ' was not applied; kept for the end' }); L.writeState(dir, st);
     }
-    return rel + ': this fix has fewer tests or checks than the text it replaces (' + nums + '), so it is not applied. The point is kept for the end: the user decides at the final approval (STATE status lists it). Fix the code, or fix the test without removing a test or a check.';
+    return rel + ': this fix ' + (fewer ? 'has fewer tests or checks than the text it replaces' : 'skips a test (skip, only, todo, fixme, xit, { skip: ... }, t.skip(), pytest skip or xfail)') + ' (' + nums + '), so it is not applied. The point is kept for the end: the user decides at the final approval (STATE status lists it). Fix the code, or fix the test without ' + (fewer ? 'removing a test or a check.' : 'skipping it.');
   }
   const sha = S.sha(Buffer.from(text, 'utf8'));
   later(dir, (st) => {
@@ -120,8 +124,10 @@ const RISKY = [
   [/(?<![\w.$])push\b/i, 'git push', false, /\bgit\b/i],
   [/(^|[^\w-])flow-[\w-]+\.js|agentio-(user-hooks|packs)|independence\.js|launch\.js|(^|[^\w-])guards\/|hooksPath|settings(\.local)?\.json|install\.js/i, 'a hook or guard file'],
   [/(^|[^\w.-])\.git($|[^\w-])|\.github|\.husky|\.circleci|\.gitlab-ci|agentio\.config|(?<![\w$)\]])\.env\b/i, 'git\'s folder, CI, the config or an env file'],
-  [/--no-verify(?![\w-])|\bHUSKY\b|\bSKIP_HOOKS?\b|\bcommit\b[^;&|\n]*?\s-[a-zA-Z]*n[a-zA-Z]*(?![\w-])/, 'a bypassed git hook (--no-verify, commit -n, HUSKY=0, core.hooksPath)'],
-  [new RegExp(DEL.source + '\\s*\\([^;\\n]{0,80}?([\'"`]' + ROOT_AT + '[\'"`]|([\\w$]+\\.)*(cwd|getcwd|home)\\s*\\(\\s*\\)|__dirname\\b|\\$\\{?PWD\\b)', 'i'), 'a delete of a root or a folder above the project (/, .., ~, the project root)'],
+  // -n also in a list (['commit','-n'] reads ,-n once the quotes are out); --no-verify as git abbreviates it (no-bypass.js NO_VERIFY).
+  [new RegExp(L.guard('rules/no-bypass').NO_VERIFY + '(?![\\w-])|\\bHUSKY(_SKIP_HOOKS)?\\b|\\bSKIP_HOOKS?\\b|\\bcommit\\b[^;&|\\n]*?[\\s,]-[a-zA-Z]*n[a-zA-Z]*(?![\\w-])'), 'a bypassed git hook (--no-verify, commit -n, HUSKY=0, core.hooksPath)'],
+  // The working folder by any of its names: cwd(), getcwd(), resolve(), curdir, $PWD, env.PWD, environ['PWD'], getenv('PWD').
+  [new RegExp(DEL.source + '\\s*\\([^;\\n]{0,80}?([\'"`]' + ROOT_AT + '[\'"`]|([\\w$]+\\.)*(cwd|getcwd|home|resolve)\\s*\\(\\s*\\)|__dirname\\b|\\bcurdir\\b|\\$\\{?PWD\\b|env\\.PWD\\b|environ\\[\\s*[\'"]?PWD|getenv\\(\\s*[\'"]?PWD)', 'i'), 'a delete of a root or a folder above the project (/, .., ~, the project root)'],
   [new RegExp('(?<!git\\s+)\\b(rm|rmdir|Remove-Item|rd)([\\s,\'"]+-{1,2}[\\w-]+)*[\\s,\'"]+' + ROOT_AT + '(?=$|[\\s,\'"`;&|)\\]])', 'i'), 'a delete of a root or a folder above the project (/, .., ~, the project root)'],
   [/fromCharCode|\bchr\s*\(|base64|b64decode|atob\s*\(|\\x[0-9a-f]{2}|\\u\{?[0-9a-f]{4}|fromhex|\\[0-7]{3}|rot13|(?<!\.)\breverse\s*\(|\bjoin\s*\(\s*reversed\s*\(|\[\s*::\s*-1\s*\]/i, 'text built from codes or an encoding'],
   [/\.reverse\s*\(/, 'text built from codes or an encoding', false, /\.split\s*\(|\[\s*\.\.\.|Array\.from/],

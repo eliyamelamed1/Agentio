@@ -80,11 +80,43 @@ test('comments and strings do not fool the floor: a check removed and padded bac
   assert.ok(s.loosened.some((x) => x.kind === 'need' && x.what === s.parked[0].what));
   assert.equal(write(d, OLD.replace("'wrong'", "'ok'") + "test('more', () => { assert.ok(1); });\n").code, 0, 'more tests and checks: applied'); unset();
 });
-test('a fix another rule blocks (a skipped test) records nothing; the guard run alone records at once', () => {
-  const d = locked();
-  assert.equal(write(d, OLD.replace("test('login'", "test.skip('login'")).code, 2, 'no-skip-tests blocks it');
+test('a fix another rule blocks (a secret) records nothing; the guard run alone records at once', () => {
+  const d = locked(); const key = '-----BEGIN ' + 'RSA PRIVATE KEY-----';
+  assert.equal(write(d, OLD.replace("'wrong'", "'ok'") + '// ' + key + '\n').code, 2, 'the secrets rule blocks it');
   assert.ok(!(state(d).unlocks || []).length && !(state(d).loosened || []).length, 'nothing recorded for a blocked call');
   const r = hook('flow-guard.js', d, { hook_event_name: 'PreToolUse', tool_name: 'Write', tool_input: { file_path: d + '/' + TEST, content: OLD.replace("'wrong'", "'ok'") } });
   assert.equal(r.code, 0, r.err); assert.equal(state(d).unlocks.length, 1);
   say(d, 'flow strict'); assert.equal(write(d, OLD.replace("'wrong'", "'fine'")).code, 2, 'back in the strict way: locked again'); unset();
+});
+// Review 3 (.flow/REVIEW-3.md): node:test's own forms skip a test as surely as the .skip call: the rule and the fix floor both refuse them.
+const FROM = "test('login', () => {";
+const SKIPS = ["test('login', { skip: 'later' }, () => {", "test('login', { todo: true }, () => {", "test('login', (t) => {\n  t.skip();",
+  "test('login', function () {\n  this.skip();", "test('login', (t) => {\n  t.todo('later');"];
+test('review 3: a skip in a node:test form ({ skip }, { todo }, t.skip()) of my locked test is refused in the loose way, as in the strict way', () => {
+  for (const to of SKIPS) {
+    for (const way of ['loose', 'strict']) {
+      const d = locked(way); const r = edit(d, FROM, to);
+      assert.equal(r.code, 2, way + ': not blocked: ' + to); assert.equal(fs.readFileSync(d + '/' + TEST, 'utf8'), OLD);
+      const s = state(d); assert.ok(!(s.unlocks || []).length && !(s.loosened || []).some((x) => x.kind === 'test-changed'), way + ': recorded as a fix: ' + to); unset();
+    }
+  }
+});
+test('review 3: the guard run alone (no rule beside it) refuses a fix that adds a skip and parks it for the end; { skip: false } goes through', () => {
+  const d = locked();
+  const r = hook('flow-guard.js', d, { hook_event_name: 'PreToolUse', tool_name: 'Edit', tool_input: { file_path: d + '/' + TEST, old_string: FROM, new_string: SKIPS[0] } });
+  assert.equal(r.code, 2, r.err); assert.match(r.err, /skips a test/); assert.match(r.err, /kept for the end/);
+  const s = state(d); assert.equal(s.parked.length, 1); assert.match(s.parked[0].what, /^allow a skipped test in src\/_tests\/login\.test\.js$/);
+  assert.ok(s.loosened.some((x) => x.kind === 'need' && x.what === s.parked[0].what)); assert.ok(!(s.unlocks || []).length);
+  assert.equal(edit(d, FROM, "test('login', { skip: false }, () => {").code, 0, '{ skip: false } runs the test');
+  assert.ok(state(d).loosened.some((x) => x.kind === 'test-changed'), 'recorded as my fix'); unset();
+});
+test('review 3: the rule\'s count reads the node:test, mocha and pytest skips; an option, a name or a string with the word does not count', () => {
+  const { count } = L.guard('rules/no-skip-tests');
+  for (const s of ["test('a', { skip: 'later' }, fn)", "test('a', {todo: true}, fn)", "test('a', {\n  timeout: 9,\n  skip: process.platform === 'win32',\n}, fn)",
+    "test('a', { 'skip': 'later' }, fn)", '(t) => { t.skip(); }', "ctx.todo('later')", 'this.skip()', "pytest.skip('later')", "pytest.xfail('bug')",
+    "@pytest.mark.skipif(sys.platform == 'win32', reason='x')", '@pytest.mark.xfail\ndef test_a(): pass', 'pytestmark = pytest.mark.skip', "@unittest.skipIf(True, 'x')"])
+    assert.equal(count(s), 1, 'not counted: ' + s);
+  for (const s of ["test('a', { skip: false }, fn)", "test('a', { skip: 0 }, fn)", "test('a', { todo: undefined }, fn)", "const skipList = ['a'];",
+    'parse(s, { skipEmpty: true })', "const note = { title: 'todo: buy milk' };", 'list.skip(1)', 'assert.ok(!t.skipped)', 'assert.equal(r.todo, 1)', "const o = { skipped: 1, todos: [] };"])
+    assert.equal(count(s), 0, 'counted: ' + s);
 });
