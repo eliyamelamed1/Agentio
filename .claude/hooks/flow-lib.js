@@ -139,7 +139,7 @@ function detectConfig(dir) {
   const pkg = readJson(dir + '/package.json', {});
   const scripts = pkg.scripts || {};
   const has = (f) => fs.existsSync(dir + '/' + f);
-  const cfg = { timeoutSec: 240 };
+  const cfg = {}; // timeoutSec: the config's, when set; else the system sets the limit (flow-loose-checks.js limit)
   if (scripts.test) cfg.test = 'npm test';
   if (scripts.typecheck) cfg.typecheck = 'npm run typecheck'; else if (has('tsconfig.json')) cfg.typecheck = 'npx --no-install tsc --noEmit';
   if (scripts.lint) cfg.lint = 'npm run lint';
@@ -174,10 +174,10 @@ function runChecks(dir, opts) {
   const results = []; const notRun = [];
   for (const key of ['test', 'typecheck', 'lint', 'e2e']) {
     if (!cfg[key]) { notRun.push(key); continue; }
-    results.push(Object.assign({ key }, run(cfg[key], dir, cfg.timeoutSec)));
+    results.push(Object.assign({ key }, require('./flow-loose-checks').timed(dir, cfg, cfg[key], null, opts && opts.room))); // the time limit, a timed-out run once more; room: the Stop hook's
   }
   const green = results.length > 0 && results.every((r) => r.ok);
-  return { green, results, notRun, changedOnly };
+  return { green, results, notRun, changedOnly, rises: require('./flow-loose-checks').after(dir, cfg, green && !changedOnly, results) };
 }
 function walkFiles(base, relDir, acc) {
   let entries = []; try { entries = fs.readdirSync(base + (relDir ? '/' + relDir : ''), { withFileTypes: true }); } catch (e) { return acc; }

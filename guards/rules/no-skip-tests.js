@@ -8,7 +8,7 @@ const { EDITS, texts } = require('../common');
 // skipEmpty); t.skip(), this.skip(), ctx.todo(); pytest.skip(, pytest.xfail(, pytest.mark.skip/skipif/xfail; @skip, @unittest.skip*,
 // @Disabled. Counted on the raw text: a skip in a comment counts too.
 const SKIP = new RegExp([/\b(?:it|test|describe|suite|context)\.(?:skip|only|todo|fixme)\b/, /\bx(?:it|describe|test)\s*\(/,
-  /\{(?:[^{}]*[\s,])?(['"]?)(?:skip|todo)\1\s*:\s*(?!(?:false|0|null|undefined)\b|''|"")\S/, /\b(?:t|this|ctx|context)\.(?:skip|todo)\s*\(/,
+  /\b(?:it|test|describe|suite)\s*\(\s*(?:(?:'[^'\n]*'|"[^"\n]*"|`[^`]*`|[\w.$]+)\s*,\s*)?\{(?:[^{}]*[\s,])?(['"]?)(?:skip|todo)\1\s*:\s*(?!(?:false|0|null|undefined)\b|''|"")\S/, /\b(?:t|this|ctx|context)\.(?:skip|todo)\s*\(/,
   /\bpytest\.(?:skip|xfail)\s*\(/, /\bpytest\.mark\.(?:skip|skipif|xfail)\b/, /@skip\b/, /@unittest\.skip(?:If|Unless)?\b/, /@Disabled\b/].map((r) => r.source).join('|'), 'g');
 /** How many skips the text holds (the loose way's own-test fix compares it too: flow-loose-guard.js ownTest). */
 const count = (t) => (String(t || '').match(SKIP) || []).length;
@@ -39,6 +39,6 @@ module.exports = {
     if (count(after) <= count(before)) return null;
     const head = atHead(file); const old = head === null ? fs.existsSync(file) : head;
     if (!old && !locked(ctx, file)) return { context: '[no-skip-tests] ' + (r || file) + ' is a new test file, so a skip is allowed; say in the report why the test is skipped.' };
-    return { block: 'this adds a skip (skip, only, todo, fixme or xit) to ' + (r || file) + (old ? ', a test that is already committed' : ', a locked test') + '. Fix the code or the test; never skip it.' };
+    return { block: 'this adds a skip (skip, only, todo, fixme or xit) to ' + (r || file) + (old ? ', a test that is already committed' : ', a locked test') + '. Fix the code or the test; never skip it. A platform or conditional skip goes in a new test file.' };
   },
 };

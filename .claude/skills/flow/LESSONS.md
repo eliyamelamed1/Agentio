@@ -11,3 +11,5 @@ One line per lesson: date · repo · the rule. Read at the start of every flow. 
 - 2026-12-09 · Agentio · While checks are red and a fix is running, do not end the turn: wait for the builder in the foreground; each stop runs the full suite and counts a red round.
 - 2026-12-11 · Agentio · A power that removes a call to the user is the user's choice, asked as its own plain question; never list it under decided.
 - 2026-12-11 · Agentio · A security fix is done only when the honest path still works: add must-pass probes for ordinary project files beside the must-block ones.
+- 2026-12-13 · Agentio · Give the supervisor the builder's exact proposed text, never a shortened version of your own.
+- 2026-12-13 · Agentio · A rule that reads text is fixed with the exact pattern and a must-pass list of ordinary code in the same change.

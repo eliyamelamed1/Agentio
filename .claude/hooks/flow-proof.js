@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 'use strict';
-// Stop hook. From the build phase on, the agent cannot end its turn while tests, typecheck or lint are red.
+// Stop hook. The strict way: from the build phase on, the agent cannot end its turn while tests, typecheck or lint are red. The loose
+// way runs no checks here and counts no round: they run at the gates (flow-loose-checks.js); the seal and kit checks below stay.
 // Exit 2 blocks the stop; stderr goes back to the agent. From round 3 on a fresh agent must write the cause to .flow/DIAGNOSIS.md
 // first; after L.FIX_ROUNDS red rounds it lets go and asks the user, naming the failing check. A run that only timed out is no round.
 // In a home (flow-home.js) every project with an open flow is checked, each in its own folder with its own commands.
@@ -13,6 +14,12 @@ const K = require('./flow-kit');
 const S = require('./flow-seal');
 const T = require('./flow-timeline');
 const HP = require('./flow-helpers');
+// A Stop hook that times out does not block (agentio-user-hooks.js HOOK_TIMEOUT): its checks share what is left of that timeout, less a
+// margin and the time this hook already spent, never the whole limit each (flow-loose-checks.js timed: a run cut there counts as timed out).
+const STOP_MARGIN = 30;
+const stopSec = () => require('./agentio-user-hooks').HOOK_TIMEOUT.Stop;
+const stopRoom = Object.assign(() => Math.max(1, Math.floor(stopSec() - STOP_MARGIN - process.uptime())),
+  { line: (sec) => 'The time limit is ' + sec + ' s, but the Stop hook gives its checks at most ' + (stopSec() - STOP_MARGIN) + ' s together (its own timeout is ' + stopSec() + ' s). A run cut there counts as timed out.' });
 
 /** One Stop call: { code: 0 | 2, err, note }. note: the damaged-state lines (L.damagedLine), for the user; the stop is not blocked
  *  for them. The launcher (guards/launch.js) calls it; run alone, the file exits with it. */
@@ -36,7 +43,7 @@ function homeProof(root, pause) {
   }
   return { code, err };
 }
-module.exports = { run, resetRounds, quickGate };
+module.exports = { run, resetRounds, quickGate, stopRoom };
 if (require.main === module) { const r = run(L.readStdin()); process.stderr.write(r.err); if (!r.code && r.note) process.stdout.write(JSON.stringify({ systemMessage: r.note })); process.exit(r.code); }
 
 /** One project's proof. Returns { code: 0 | 2, err } instead of exiting, so a home can check several. */
@@ -63,11 +70,12 @@ function proof(root, dir, name, pause) {
   if (state.sealNoted) { delete state.sealNoted; L.writeState(dir, state); }
   if (state.type === 'research' || !L.PROOF_PHASES.includes(state.phase)) return ok;
   if (state.needYou && state.needBy === 'hook') return ok; // a hook already asked the user: let it stop
+  if (require('./flow-loose-checks').stopFree(dir, state)) return ok; // the loose way: no checks at a turn end, no round; they run at the gates
   const tree = L.treeHash(dir);
   if (state.verified && tree && tree === state.verifiedTree) return ok; // nothing changed since the last green run
   if (pause && HP.enabled(dir) && pause()) return ok; // a helper agent still works: no check, no round (flow-helpers.js: on unless the owner sets flow.helperPause to false; its limits bound this)
 
-  const checks = L.runChecks(dir, { changed: L.quick(state) });
+  const checks = L.runChecks(dir, { changed: L.quick(state), room: stopRoom }); require('./flow-loose-checks').said(dir, state, checks); // a rise of the time limit: recorded
   for (const r of checks.results) T.run(dir, 'proof ' + r.key, r.cmd, r.ms, r.ok);
   if ((state.needYou || require('./flow-replan').ready(state)) && checks.results.length && !checks.green) {
     // The agent asked the user something itself (STATE need, or a changed plan that waits for the user's ok: flow-replan.js; a replan
@@ -77,7 +85,7 @@ function proof(root, dir, name, pause) {
     state.redNoted = true; L.writeState(dir, state);
     return stop('[flow-proof] Checks are red. Your reply to the user must also say so in one line: tests red, see .flow/VERIFY.md\n');
   }
-  if (checks.results.length === 0) {
+  if (checks.results.length === 0) { // the loose way never gets here: flow-loose-checks.js stopFree records it, the result page leads with it
     state.needBy = 'hook'; state.needYou = 'no test command was found in this repo. Set "test" (and typecheck, lint) in .flow/config.json.';
     L.writeState(dir, state);
     return stop('[flow-proof] No test command found. End your reply with: 🔴 Need you: set the test command in .flow/config.json\n');
@@ -108,7 +116,7 @@ function proof(root, dir, name, pause) {
  *  Why the step cannot be left, or null. Nothing runs when the tree is unchanged since a green full run. */
 function quickGate(dir, state) {
   const tree = L.treeHash(dir); if (state.verified && tree && tree === state.verifiedTree) return null;
-  const checks = L.runChecks(dir, { changed: true });
+  const checks = L.runChecks(dir, { changed: true }); require('./flow-loose-checks').said(dir, state, checks);
   for (const r of checks.results) T.run(dir, 'simplify ' + r.key, r.cmd, r.ms, r.ok);
   if (checks.green) return null;
   L.writeVerify(dir, checks);

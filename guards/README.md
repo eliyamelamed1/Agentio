@@ -9,7 +9,7 @@ The user types the whole message `flow trust` (the loose way, the normal one) or
 and an agent write to the state home is blocked. In the loose way a block that only slows the work becomes a record: the hook lets
 the call through and writes it into the flow's record (`state.loosened`), and the result page lists every record first, grouped,
 riskiest first, or is refused. The safety list blocks in both ways: secrets and env files, a push to main, a force push, `rm -r` on
-a root, a skip written with the file tools into a committed or locked test (`.skip`, `.only`, `.todo`, `xit`, `{ skip: ... }`,
+a root, a skip written with the file tools into a committed or locked test file (`.skip`, `.only`, `.todo`, `xit`, `{ skip: ... }`,
 `{ todo: ... }`, `t.skip()`, `pytest.skip`, `skipif`, `xfail`; in the loose way the agent's fix of its own locked test that adds one is
 also refused and kept for the end), bypassed git hooks, the live kit and the hooks' records, the approval records and receipts, a hook run by
 hand, a nested or scheduled Claude, a reviewer reviewing its own work, project changes before the plan approval. With no flow open,

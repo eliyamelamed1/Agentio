@@ -1,6 +1,6 @@
 ---
 name: researcher
-description: Spawn to answer one research question that needs much reading, in its own context: sourced, bottom line first, every claim checked. Never reviews its own result.
+description: Spawn to answer one research question that needs much reading: sourced, bottom line first, every claim checked. Never reviews its own result.
 tools: Read, Write, Grep, Glob, Bash, WebSearch, WebFetch
 model: sonnet
 effort: medium

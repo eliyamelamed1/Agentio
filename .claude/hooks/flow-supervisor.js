@@ -221,7 +221,7 @@ function replan(dir, state) {
   const added = uniq(c.tasks.flatMap((t) => (t.files || []).concat(t.tests || [])).map((f) => L.norm(f).replace(/^\.\//, ''))).filter((f) => !had.has(L.lower(f)));
   for (const f of added) {
     if (/[*?[\]{}]/.test(f)) return { error: 'the changed plan adds ' + f + ', a glob: a plan change the supervisor approves names every new file; this one waits for the user.' };
-    const no = require('./flow-extra').refusedWhy(dir, state, f, f); if (no) return { error: 'the changed plan adds ' + f + ': ' + no.split('.')[0] + '. Such a plan change waits for the user.' };
+    const no = require('./flow-extra').refusedWhy(dir, state, f, f); if (no) return { error: 'the changed plan adds ' + f + ': ' + no.trim().replace(/\.?$/, '.') + ' Such a plan change waits for the user.' }; // the refusal whole (a cut at "." emptied it for .claude/ and .git/)
   }
   const by = IND().signer(dir, REPLAN_OK); if (!by.ok) return { error: by.why };
   const one = once(dir, 'replan', msgSha, 'this message'); if (one) return { error: one };

@@ -94,7 +94,7 @@ function unlock(dir, state, args, name) {
 }
 /** flow-guard: may this Write, Edit or MultiEdit of a locked test go through? true; or why not (a block text), or '' with no unlock. */
 function allows(dir, state, rel, tool, ti, abs) {
-  const u = (state.unlocks || []).find((x) => same(x.test, rel));
+  const u = (state.unlocks || []).find((x) => same(x.test, rel) && !x.loose); // a loose-way fix (flow-loose-guard.js) opens nothing here
   if (!u || !on(dir) || !PHASES.includes(state.phase) || RP.waiting(state)) return '';
   if (!['Write', 'Edit', 'MultiEdit'].includes(tool)) return rel + ' is unlocked for one fix, written with the Write or Edit tool only (a shell write\'s text cannot be checked beforehand).';
   const sealed = sealOf(dir, u.task)[u.test];
@@ -116,7 +116,7 @@ function allows(dir, state, rel, tool, ti, abs) {
 /** The unlocks for STATE status: one line each. */
 function lines(state) {
   const x = state.unlocks || [];
-  return 'Tests fixed after they were locked (signed unlocks):\n' + (x.length ? x.map((u) => '- ' + u.test + ' (' + u.task + ', signed by agent ' + u.by + '): ' + u.why).join('\n') : '- none');
+  return 'Tests fixed after they were locked (signed unlocks):\n' + (x.length ? x.map((u) => '- ' + u.test + ' (' + u.task + ', ' + (u.loose ? 'fixed by me in the loose way' : 'signed by agent ' + u.by) + '): ' + u.why).join('\n') : '- none');
 }
 /** The changed lines of an unlock, for the result page: { removed, added, lines: ['- old', '+ new', ...at most MAX_LINES] }, or
  *  { note } when a text cannot be read. The locked text: the copy kept at STATE unlock (checked by its sha256), else HEAD's blob. */
@@ -132,4 +132,4 @@ function change(dir, u) {
   const added = out.filter((l) => l[0] === '+').length; const removed = out.length - added;
   return { removed, added, lines: out.slice(0, MAX_LINES), more: Math.max(0, out.length - MAX_LINES) };
 }
-module.exports = { unlock, allows, lines, recordOf, hint, on, change, counts, PHASES };
+module.exports = { unlock, allows, lines, recordOf, hint, on, change, counts, oldFile, PHASES };

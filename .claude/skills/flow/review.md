@@ -110,6 +110,9 @@ Research cards: the same lenses, role `research-auditor`, class `result` (page s
 
 ## Supervisor (tests, build, simplify, verify; one fresh `codebase-owner` per point)
 
+The strict way only. In the loose way there is no supervisor: you fix a wrong test of your own (never fewer tests or checks), an
+open point is kept for the end (`STATE need` or `STATE park`), and a changed plan is shown to the user at once (`STATE replan`).
+
 What would need the user mid-flow goes to the supervisor: a locked test that is itself wrong (a setup mistake, a typo), an open
 decision within the approved plan (`STATE need`, a parked product choice), a plan change the user's own message asked for. Its
 fixed instructions and record formats are in its role file (`team/roles/codebase-owner.md`, "Supervisor"); the hooks accept it only
@@ -134,4 +137,4 @@ Before you spawn reviewers, check your own diff for each line here (the pace ret
 
 ## After the review
 
-You do not edit REVIEW.md (or a lens record). Run `STATE next`; in a card's flow it names each lens record that is missing or refused, and why. On FAIL the flow sends you back to build (research: work) and keeps the findings as `REVIEW-<round>.md`; fix them, verify, go forward, and spawn new reviewers who also read the earlier REVIEW files and list what was fixed under `## Fixed`. Four rounds at most; still FAIL after the 4th, the flow goes on without asking the user, and the explain page leads with the open findings (`review.left`). The user sees only the fixed list and what was left out on purpose.
+You do not edit REVIEW.md (or a lens record). Run `STATE next`; in a card's flow it names each lens record that is missing or refused, and why. On FAIL the flow keeps the findings as `REVIEW-<round>.md`. The strict way sends you back to build (research: work): fix them, verify, go forward, and spawn new reviewers who also read the earlier REVIEW files and list what was fixed under `## Fixed`; four rounds at most. The loose way keeps you in review with the plan's files open: fix them there, run `STATE verify` once, then spawn a fresh reviewer for only the lens that failed (the answer names it), with the same `## Fixed` list; two rounds at most. After a round with a security finding (`[sec-…]` or `security:`) changed the code, a fresh security reviewer writes `.flow/REVIEW-security.md` on the final code (header, `RESULT`, `## Fix`, `## Skipped`) before review is left. Still FAIL after the last round, the flow goes on without asking the user, and the explain page leads with the open findings (`review.left`). In the loose way the plan's files stay open in retro and explain: each change there is listed as not reviewed and needs a new `STATE verify`. The user sees only the fixed list and what was left out on purpose.

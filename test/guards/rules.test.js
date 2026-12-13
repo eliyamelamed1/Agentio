@@ -155,7 +155,8 @@ test('no-skip-tests: the node:test, mocha and pytest forms ({ skip }, { todo }, 
     blocked(edit('test/a.test.js', "test('a', () => {})", to), 'no-skip-tests', /test\/a\.test\.js/);
   for (const to of ["def test_b(): pytest.skip('later')", "@pytest.mark.xfail\ndef test_b(): pass", "@pytest.mark.skipif(True, reason='x')\ndef test_b(): pass", "def test_b(): pytest.xfail('x')"])
     blocked(edit('test/test_b.py', 'def test_b(): pass', to), 'no-skip-tests');
-  for (const to of ["test('a', { skip: false }, () => {})", "test('a', () => { parse('', { skipEmpty: true }); })", "test('a', () => { const skipList = []; })"])
+  for (const to of ["test('a', { skip: false }, () => {})", "test('a', () => { parse('', { skipEmpty: true }); })", "test('a', () => { const skipList = []; })",
+    "test('a', async () => { const r = await api.list({ skip: 10, take: 5 }); })", "test('a', () => { request(app).get('/items').query({ skip: 20, limit: 10 }); })", "test('a', () => { const todos = [{ id: 1, todo: 'Buy milk', completed: false }]; })"])
     allowed(edit('test/a.test.js', "test('a', () => {})", to));
 });
 test('no-skip-tests: a brand-new test file may hold a skip (with a note); a locked test may not', () => {

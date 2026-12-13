@@ -4,7 +4,13 @@
 // ahead of its code): allowed, with a one-line note.
 const fs = require('fs'); const path = require('path'); const cp = require('child_process');
 const { EDITS, texts } = require('../common');
-const SKIP = /\b(?:it|test|describe|suite|context)\.(?:skip|only|todo|fixme)\b|\bx(?:it|describe|test)\s*\(|\{\s*skip\s*:\s*true\b|@(?:pytest\.mark\.)?skip\b|@unittest\.skip\b|@Disabled\b/g;
+// The forms: it/test/describe.skip, .only, .todo, .fixme; xit(; node:test's options { skip: <not false> } and { todo: ... } (a key, not
+// skipEmpty); t.skip(), this.skip(), ctx.todo(); pytest.skip(, pytest.xfail(, pytest.mark.skip/skipif/xfail; @skip, @unittest.skip*,
+// @Disabled. Counted on the raw text: a skip in a comment counts too.
+const SKIP = new RegExp([/\b(?:it|test|describe|suite|context)\.(?:skip|only|todo|fixme)\b/, /\bx(?:it|describe|test)\s*\(/,
+  /\b(?:it|test|describe|suite)\s*\(\s*(?:(?:'[^'\n]*'|"[^"\n]*"|`[^`]*`|[\w.$]+)\s*,\s*)?\{(?:[^{}]*[\s,])?(['"]?)(?:skip|todo)\1\s*:\s*(?!(?:false|0|null|undefined)\b|''|"")\S/, /\b(?:t|this|ctx|context)\.(?:skip|todo)\s*\(/,
+  /\bpytest\.(?:skip|xfail)\s*\(/, /\bpytest\.mark\.(?:skip|skipif|xfail)\b/, /@skip\b/, /@unittest\.skip(?:If|Unless)?\b/, /@Disabled\b/].map((r) => r.source).join('|'), 'g');
+/** How many skips the text holds (the loose way's own-test fix compares it too: flow-loose-guard.js ownTest). */
 const count = (t) => (String(t || '').match(SKIP) || []).length;
 /** Is the file in the last commit? null when it is not in a git work tree (then: is it on disk). */
 function atHead(file) {
@@ -20,7 +26,7 @@ function locked(ctx, file) {
   return (s.tasks || []).some((t) => t.locked && ctx.L.matchAny(t.tests, r));
 }
 module.exports = {
-  id: 'no-skip-tests',
+  id: 'no-skip-tests', count,
   covers: ['guides/testing'],
   event: 'PreToolUse', applies: 'code only', defaultOn: true,
   what: 'An edit that adds skip, only, todo, fixme or xit to a test that exists in git HEAD or is locked',
@@ -33,6 +39,6 @@ module.exports = {
     if (count(after) <= count(before)) return null;
     const head = atHead(file); const old = head === null ? fs.existsSync(file) : head;
     if (!old && !locked(ctx, file)) return { context: '[no-skip-tests] ' + (r || file) + ' is a new test file, so a skip is allowed; say in the report why the test is skipped.' };
-    return { block: 'this adds a skip (skip, only, todo, fixme or xit) to ' + (r || file) + (old ? ', a test that is already committed' : ', a locked test') + '. Fix the code or the test; never skip it.' };
+    return { block: 'this adds a skip (skip, only, todo, fixme or xit) to ' + (r || file) + (old ? ', a test that is already committed' : ', a locked test') + '. Fix the code or the test; never skip it. A platform or conditional skip goes in a new test file.' };
   },
 };

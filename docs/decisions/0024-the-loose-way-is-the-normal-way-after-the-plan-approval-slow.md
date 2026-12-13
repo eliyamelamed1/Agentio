@@ -1,0 +1,6 @@
+# 0024 The loose way is the normal way: after the plan approval, slowing rules record and do not block
+
+- **Decision:** Two ways: loose (the default) and strict; only the user's typed flow strict or flow trust switches. In the loose way a rule that only slows the work lets the agent act and records it.; The system writes the list of what was done past a rule; the result page shows it first or is refused. The agent fixes its own wrong test, edits any project file; tests run at fixed points.; The safety list blocks in both ways: the two approvals, the records, secrets, pushing to main, skipped tests, bypassed git hooks, self-review. Loose review stops at 2 rounds.
+- **Why:** The owner waited 26 hours in the middle of one flow and was blocked 113 times, mostly for nothing that mattered to them. They asked to start the work and leave, 'for the future as well'. The price is accepted: a weaker test or a wider task is seen only at the end.
+- **Rejected:** A second agent signing every fix of a wrong test: slower, and its refusal called the owner mid-flow.; No approval for a change the owner asks mid-work: the owner chose to still see the new plan once.; Keeping 4 review rounds in the loose way: late rounds mostly fixed earlier fixes.
+- **Date:** 2026-12-13

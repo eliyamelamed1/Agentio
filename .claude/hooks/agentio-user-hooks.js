@@ -16,8 +16,8 @@ const EVENTS = ['UserPromptSubmit', 'PreToolUse', 'Stop', 'SubagentStart', 'Suba
 // check's busy/free record, which is gone).
 const OLD_EVENTS = ['SessionStart'];
 // Seconds Claude Code waits for each hook (https://code.claude.com/docs/en/hooks). UserPromptSubmit reads state only (SubagentStart/Stop: one small record). Stop runs the
-// flow's proof (test, typecheck, lint: up to timeoutSec 240 each) and a timed-out Stop hook does not block, so it gets room for all
-// three. PreToolUse runs the pre-push gate, which accepts a recent green record at once and otherwise runs the checks with its own
+// flow's proof (test, typecheck, lint, each under the limit the system sets: flow-loose-checks.js) and a timed-out Stop hook does not
+// block, so its checks share this timeout less a margin (flow-proof.js stopRoom); a run cut there counts as timed out. PreToolUse runs the pre-push gate, which accepts a recent green record at once and otherwise runs the checks with its own
 // deadline of this minus 30 s (guards/prepush.js): 300 s covers one ordinary suite; a slower one is run by hand and remembered.
 const HOOK_TIMEOUT = { UserPromptSubmit: 15, PreToolUse: 300, Stop: 900, SubagentStart: 15, SubagentStop: 15 };
 const MATCHER = 'Edit|Write|MultiEdit|NotebookEdit|Bash|PowerShell|Agent|Task|CronCreate|ScheduleWakeup|RemoteTrigger|mcp__.*send_later.*|mcp__.*trigger.*';
