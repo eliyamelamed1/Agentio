@@ -100,7 +100,9 @@ function open(dir, state, name, arg) {
   state.replan.ready = true; state.replan.at = new Date().toISOString(); state.redNoted = false; // red checks: said once (flow-proof.js)
   if (ind.ok) { delete state.replan.unsigned; return { text: 'Changed plan ready (' + listed(c) + '). It waits for the user: show .flow/plan.html with what changed and ask for one /flow ok. Nothing else moves until then.' }; }
   state.replan.unsigned = true; const ask = (state.userAsks || []).slice(-1)[0];
-  LO.loosened(dir, state, { kind: 'plan-change', what: 'the changed plan (' + listed(c) + ')', detail: 'shown to you with no checker rounds before it' + (ask && ask.text ? '; your words: "' + ask.text + '"' : '') });
+  // The message by its time and sha256, never its text: the record is mirrored into .flow/ (flow-lib.js writeState), which may be committed.
+  const sha = ask && (typeof ask.sha === 'string' && ask.sha ? ask.sha : typeof ask.text === 'string' ? require('crypto').createHash('sha256').update(ask.text).digest('hex') : null);
+  LO.loosened(dir, state, { kind: 'plan-change', what: 'the changed plan (' + listed(c) + ')', detail: 'shown to you with no checker rounds before it' + (sha ? '; asked in your message of ' + (ask.at || 'this flow') + ' (sha256 ' + sha + ')' : '') });
   return { text: 'Changed plan ready (' + listed(c) + '), with no checker rounds before it (the loose way; recorded). It waits for the user: show .flow/plan.html with what changed and ask for one /flow ok. Meanwhile a fresh plan critic may read it (STATE plan-diff gives it the change): its notes go to the builders\' briefs and the result page, never into the plan the user approves. Nothing else moves until the ok.' };
 }
 /** A changed plan made ready in the loose way with no critic's signature: the user's ok approves it without one (flow-turn.js). */

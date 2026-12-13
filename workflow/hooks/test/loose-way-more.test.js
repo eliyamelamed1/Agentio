@@ -254,6 +254,7 @@ test('a loose flow: from the plan approval to the result page, nothing waits for
   assert.ok(!state(d).needYou, 'only the final approval waits');
   const p = explain(d, (x) => { x.unlocks = (state(d).unlocks || []).map((u) => ({ test: u.test, why: u.why })); }); assert.equal(p.code, 0, p.err); assert.equal(p.X[0].id, 'past'); assert.ok(p.html.includes('the API key of the mail service'));
   assert.deepEqual(p.X[0].groups.map((g) => g[0]).slice(0, 1), ['Tests I changed'], 'my changed test leads'); assert.match(p.NOTE, /^Review: still failing after 2 rounds/, 'the open findings lead');
-  for (const k of ['time-limit', 'review-open', 'plan-change']) assert.ok(state(d).loosened.some((x) => x.kind === k), k); for (const w of ['docs/notes.md', 'git apply p.diff', 'please call the logout task sign out instead']) assert.ok(p.html.includes(w), w);
+  for (const k of ['time-limit', 'review-open', 'plan-change']) assert.ok(state(d).loosened.some((x) => x.kind === k), k); for (const w of ['docs/notes.md', 'git apply p.diff', 'asked in your message of']) assert.ok(p.html.includes(w), w);
+  assert.ok(!p.html.includes('please call the logout task sign out instead'), 'the message by its time and sha256, not its text (finding 3 of review 1)');
   assert.match(say(d, 'ok').out, /The user approved the result/); unset();
 });

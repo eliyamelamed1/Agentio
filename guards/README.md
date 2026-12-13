@@ -13,6 +13,8 @@ a root, skipped tests and bypassed git hooks, the live kit and the hooks' record
 hand, a nested or scheduled Claude, a reviewer reviewing its own work, project changes before the plan approval. With no flow open,
 `flow-first` in the loose way frees the files of the flow that just closed, and records any other second or new file in the state
 home (the next flow takes it into its record); its PreToolUse line asks the agent to name those files in the same reply.
+A command the guard cannot read runs in the loose way only when its text names nothing of the safety list (also in pieces) and the
+command itself is no variable, `eval` or `sh -c "$X"`. That is a text check, not a sandbox: a script that hides its names well enough still runs.
 
 ## One launcher per event
 

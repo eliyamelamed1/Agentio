@@ -11,7 +11,8 @@
 //    green full run, at least FLOOR, at most CAP. A run that times out is run once more with the limit raised (2 x, at most CAP) before it
 //    counts. Each rise is kept in the state home, recorded ("time-limit", in the timeline too) and said. A STATE command runs inside one
 //    Bash call, which is stopped after 10 minutes: there a run gets at most what is left of FG s since the command started, and the
-//    answer says so; the Stop hook (strict) may use the whole limit.
+//    answer says so; the Stop hook (strict) gets what is left of its own timeout less a margin (flow-proof.js stopRoom). A run cut
+//    there counts as timed out (a red run), so a suite slower than the room still reaches "kept for the end".
 //  - Both ways: the red run of one task runs only its test files when a per-file command is known (commands.testFile, or the kit's
 //    run-tests.js --only); else the full run, never a failure for that.
 const fs = require('fs'); const crypto = require('crypto');
@@ -37,22 +38,25 @@ function store(dir, sec, patch, why, rises) {
 /** A STATE command (flow-state.js) runs inside one Bash call: the seconds a run may still take in it, or Infinity. */
 const left = () => (require.main && /flow-state\.js$/.test(L.norm(require.main.filename)) ? Math.max(1, Math.floor(FG - process.uptime())) : Infinity);
 /** One command with its time limit. A timed-out run under the system's limit is run once more with the limit raised (none past CAP);
- *  when this command has no time left for that, or the Bash cap stopped the first run before the limit, it is marked `again` (not
- *  counted: run it again). r.rises: the rises; r.notes: the Bash cap, said. */
+ *  when this command has no time left for that, it is marked `again` (not counted: run it again; the raised limit is kept). A run the
+ *  room cut before its limit (the Bash cap of a STATE command, the Stop hook's own timeout) counts as a timed-out run (r.cut): the next
+ *  command is cut the same way, so it would never count. r.rises: the rises; r.notes: the cap, said. room: () => seconds left (and its
+ *  .line: what sets it); a STATE command's by default. */
 function timed(dir, cfg, cmd, runner, room) {
   const run = runner || L.run; const lim = limit(dir, cfg); const rises = []; const notes = []; const space = room || left;
-  const first = Math.min(lim.sec, space()); if (first < lim.sec) notes.push(capLine(lim.sec));
+  const cap = (sec) => (room && room.line ? room.line(sec) : capLine(sec));
+  const first = Math.min(lim.sec, space()); if (first < lim.sec) notes.push(cap(lim.sec));
   let r = run(cmd, dir, first);
-  if (r.timedOut && !lim.config && first < lim.sec) r = Object.assign({}, r, { again: true }); // the Bash cap stopped it, not the limit
+  if (r.timedOut && !lim.config && first < lim.sec) r = Object.assign({}, r, { cut: first }); // cut by the room, not the limit: counted
   else if (r.timedOut && !lim.config && lim.sec < CAP) {
     const to = raised(lim.sec); store(dir, to, {}, 'a run timed out at ' + first + ' s: `' + cmd + '`', rises);
     const next = Math.min(to, space());
     if (next > first) r = Object.assign(run(cmd, dir, next), { retried: next }); else r = Object.assign({}, r, { again: true });
-    if (next < to) notes.push(capLine(to));
+    if (next < to) notes.push(cap(to));
   }
   return Object.assign({}, r, { rises, notes: Array.from(new Set(notes)) });
 }
-const capLine = (sec) => 'The time limit is ' + sec + ' s, but a STATE command gives a run at most ' + FG + ' s (a Bash call stops after 10 minutes): call it with the Bash timeout at 600000.';
+const capLine = (sec) => 'The time limit is ' + sec + ' s, but a STATE command gives a run at most ' + FG + ' s (a Bash call stops after 10 minutes): call it with the Bash timeout at 600000. A run cut there counts as timed out.';
 /** After the checks (flow-lib runChecks): a green full run sets the system's limit to 2 x its longest command. The rises it made. */
 function after(dir, cfg, full, results) {
   const rises = []; if (!full || !results.length || limit(dir, cfg).config) return rises;

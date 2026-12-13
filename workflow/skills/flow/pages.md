@@ -1,6 +1,6 @@
 # Pages: what goes into questions.json, plan.json, explain.json
 
-`build-page.js` builds one offline HTML file from each. It refuses to build when a part is missing or too long, and lists every problem. Fix the data, not the script.
+`build-page.js` builds one offline HTML file from each. It refuses to build when a part is missing (or, on the questions page, too long), and lists every problem. On the plan and result pages a text over its limit is cut with "…" and the cut is recorded (the full text stays in the `.json`): keep it short anyway. Fix the data, not the script.
 
 The reader has little patience for long text. Every item answers, in this order: **1 what we solve → 2 what exists today → 3 what I suggest → 4 after → 5 proof**. Only content about this task. No workflow talk. Plain words; explain a term the first time. One idea per line. Use a picture (chips) where it replaces a sentence.
 

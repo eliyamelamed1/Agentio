@@ -38,11 +38,13 @@ test('the loose way with a signed critic: shown as in the strict way, nothing re
   const r = cli(d, 'replan'); assert.equal(r.code, 0, r.err); assert.doesNotMatch(r.out, /no checker rounds/);
   assert.ok(!state(d).replan.unsigned); assert.ok(!(state(d).loosened || []).length); unset();
 });
-test('the loose way: the record names the change and the user\'s words; the ok says no checker signed it', () => {
-  const d = changed(true); setState(d, { userAsks: [{ text: 'please also remember the user for a week', sha: 'x', at: new Date().toISOString() }] });
+test('the loose way: the record names the change and the user\'s message by its time and sha256, never its text; the ok says no checker signed it', () => {
+  const WORDS = 'please also remember the user for a week'; const SHA = require('crypto').createHash('sha256').update(WORDS).digest('hex'); const AT = new Date().toISOString();
+  const d = changed(true); setState(d, { userAsks: [{ text: WORDS, sha: SHA, at: AT }] });
   const r = cli(d, 'replan'); assert.equal(r.code, 0, r.err); assert.match(r.out, /no checker rounds before it/); assert.match(r.out, /never into the plan the user approves/);
   const rec = state(d).loosened.filter((x) => x.kind === 'plan-change'); assert.equal(rec.length, 1);
-  assert.match(rec[0].what, /added: T3/); assert.match(rec[0].detail, /your words: "please also remember the user for a week"/);
+  assert.match(rec[0].what, /added: T3/); assert.ok(rec[0].detail.includes('asked in your message of ' + AT + ' (sha256 ' + SHA + ')'), rec[0].detail);
+  assert.ok(!fs.readFileSync(L.mirrorPath(d), 'utf8').includes(WORDS), 'the in-repo copy of the state keeps no text of the message');
   assert.match(say(d, 'hi').out, /NEED YOU: approve the changed plan/, 'the one stop the user picked');
   const ok = say(d, 'ok'); assert.match(ok.out, /No checker signed it \(the loose way\)/); unset();
 });

@@ -11,8 +11,9 @@
 //    cannot read run and are recorded. What such a command changed is named after it runs: flow-seal.js keeps the tree as it was
 //    (blindStart) and its next check names the changed files (blindSeen). A file changed outside the task is taken into the scope seal
 //    and recorded (outsideSeen): no "scope ok". Never let through (the safety list): .git/, .claude/, the user's config, the
-//    installer, CI and git hooks, .env files, a folder write that reaches a locked test, a command that names .claude, flow-state, .git,
-//    agentio.config or the receipts. The live kit, the records, transcripts and hooks run by hand are blocked before (flow-guard pass 1).
+//    installer, CI and git hooks, .env files, a folder write that reaches a locked test, and an unreadable command that could carry
+//    one of the list (unsafe: the command itself a variable, eval, sh -c "$X", a shell fed by a pipe, a line that names the list, also
+//    in pieces). The live kit, the records, transcripts and hooks run by hand are blocked before (flow-guard pass 1).
 //  - late: after the review, in retro and explain, a file the plan names stays open; each change is recorded ("after-review") and
 //    voids "verified", so the full run repeats (flow-loose-review.js).
 // The strict way gets null from every check here, and the guard blocks as before.
@@ -79,7 +80,6 @@ const open = (state) => !!state && ownWay(state) && OPEN.includes(state.phase);
 // The safety list by project path: never let through, never taken into the scope seal.
 const KEEP = /^(\.git|\.claude)(\/|$)|(^|\/)agentio\.config\.json$|^install\.js$|(^|\/)(\.github|\.husky|\.circleci)(\/|$)|(^|\/)\.gitlab-ci\.yml$|(^|\/)\.env(?!\.(example|sample|template|dist)$)(\.[\w.-]+)?$/i;
 const KEEP_AT = ['.git', '.claude', '.github', '.husky', '.circleci', '.gitlab-ci.yml', 'agentio.config.json', 'install.js'];
-const NAMES = /(^|[^A-Za-z0-9_.-])(\.claude|flow-state|\.git)($|[^A-Za-z0-9_-])|agentio\.config|receipts/i;
 const setting = (dir, state, r) => { const w = require('./flow-extra').refusedWhy(dir, state, r, r); return w ? w.split(': ')[0] : null; };
 /** A file past a task rule (kind outside-task or tests-first). null: the strict way or the safety list (blocked as before); true:
  *  through, its record waits for the commit. A file outside the task that checks the work is recorded as "test-setting". */
@@ -106,10 +106,35 @@ function folder(dir, rdir, state, it, r, W) {
   track(dir, it.raw || r || '.', 'a folder write: the guard cannot name its files before it runs');
   return true;
 }
-/** A command the guard cannot read (a variable, an inline script ...). Through when every open flow is past its plan approval in a
- *  phase where files change, and the line names none of the kit, the state home, git's folder, the config or the receipts. */
-function blind(flows, it, cmd) {
-  if (!flows.length || flows.some((f) => f.corrupt || !open(f.state)) || NAMES.test(String(cmd || ''))) return null;
+// What an unreadable command may not carry in the loose way (the safety list), as far as a text check reads the line: each form of it
+// (as typed, its string pieces joined, its quotes taken out) is checked. A disguise past these runs: a text check is no sandbox.
+const RISKY = [
+  [/(^|[^\w-])\.flow($|[^\w-])|explain\.html|VERIFY\.md|(^|[^\w.-])(state|plan|tasks)\.json\b/i, 'the hook-written .flow files'],
+  [/\bclaude\b/i, 'Claude Code or its folder (.claude)'],
+  [/flow-state|receipts|way\.json|push-ok|model-ok|rules-off|firings|homedir|expanduser|USERPROFILE|CLAUDE_CONFIG_DIR/i, 'the state home (receipts, way.json)'],
+  [/\$\{?HOME\b|\bHOME\b|(^|[\s'"=(:,])~(\/|['"\s]|$)/, 'the home folder, where the state home is'],
+  [/(?<![\w.$])push\b/i, 'git push'],
+  [/(^|[^\w-])flow-[\w-]+\.js|agentio-(user-hooks|packs)|independence\.js|launch\.js|(^|[^\w-])guards\/|hooksPath|settings(\.local)?\.json|install\.js/i, 'a hook or guard file'],
+  [/(^|[^\w.-])\.git($|[^\w-])|\.github|\.husky|\.circleci|\.gitlab-ci|agentio\.config|(?<![\w$)\]])\.env\b/i, 'git\'s folder, CI, the config or an env file'],
+  [/fromCharCode|\bchr\s*\(|base64|b64decode|atob\s*\(|\\x[0-9a-f]{2}|\\u\{?[0-9a-f]{4}|fromhex|\\[0-7]{3}|rot13|\breverse\s*\(|\[\s*::\s*-1\s*\]/i, 'text built from codes or an encoding'],
+  [/(\beval|\bexec|execSync|execFileSync|execFile|spawnSync|\bspawn|\bsystem|\bpopen|Popen|check_output|check_call|subprocess\.\w+|\bFunction|runIn\w*Context)\s*\(\s*(?![rfbu]{0,2}['"`[])/i, 'code it reads from elsewhere, run as code', true],
+];
+const forms = (s) => [s, s.replace(/['"`]\s*[+.]?\s*['"`]/g, ''), s.replace(/['"`]\s*[+.,]?\s*['"`]/g, ''), s.replace(/['"`\\]/g, '')];
+const SHELL_FED = /^(bash|sh|zsh|dash|ksh|fish|ash|mksh|csh|tcsh|yash|hush|pwsh|powershell|cmd|eval|su)(\.exe)? runs another program/i;
+/** Why an unreadable command does not run in the loose way, or null. cwd: the folder it starts in. */
+function unsafe(flows, it, cmd, cwd) {
+  if (/^the command itself is a variable/.test(it.why || '')) return 'the command itself is a variable (eval "$C", sh -c "$X", $CMD): it could be any command, the safety list among them';
+  if (SHELL_FED.test(it.why || '') && !/<<-?\s*(['"]\w+['"]|\\\w+)/.test(cmd)) return 'a shell reads its program from a pipe, which the guard cannot read (a heredoc with a quoted end word, <<\'EOF\', is read)';
+  const home = L.real(L.home() + '/.claude');
+  if (cwd && (L.rel(home, cwd) !== null || flows.some((f) => /^\.(flow|claude|git)(\/|$)/.test(L.rel(L.real(f.dir), cwd) || '')))) return 'it runs inside .flow, .claude or .git';
+  for (const [re, what, typed] of RISKY) if ((typed ? [cmd] : forms(cmd)).some((x) => re.test(x))) return 'the line names ' + what + ', which only the hooks or the user may touch';
+  return null;
+}
+/** A command the guard cannot read (a variable, an inline script ...). null: the strict way (blocked as before); a text: blocked in the
+ *  loose way (unsafe); true: through, when every open flow is past its plan approval in a phase where files change. */
+function blind(flows, it, cmd, cwd) {
+  if (!flows.length || flows.some((f) => f.corrupt || !open(f.state))) return null;
+  const why = unsafe(flows, it, String(cmd || ''), cwd); if (why) return why;
   for (const f of flows) if (!pending.some((p) => p.dir === f.dir && p.cmd === cmd)) track(f.dir, String(cmd), it.why);
   return true;
 }

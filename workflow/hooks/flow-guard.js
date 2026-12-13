@@ -115,9 +115,11 @@ items = items.filter((it) => !(it.viaTool && startProject && L.rel(L.real(startP
 
 // ---- pass 1: once for all flows ----
 // The loose way runs it and names what it changed after, but in a kit home for a project's flow (the kit's sources are live there).
-const blindOk = (it) => LG.blind(homeRepo && fs.existsSync(homeRepo + '/workflow/hooks/flow-lib.js') && flows.some((f) => !H.same(L.real(f.dir), L.real(homeRepo))) ? [] : flows, it, ti.command) === true;
+// The loose way lets it through only when it can carry nothing of the safety list (flow-loose-guard.js unsafe): else its reason.
+const blindOk = (it) => LG.blind(homeRepo && fs.existsSync(homeRepo + '/workflow/hooks/flow-lib.js') && flows.some((f) => !H.same(L.real(f.dir), L.real(homeRepo))) ? [] : flows, it, ti.command, startDir);
 for (const it of items) {
-  if (it.kind === 'unsure' && !blindOk(it)) block('the guard cannot tell which files this command changes (' + it.why + '), and files cannot be changed blind while a flow is open (' + openNames + '). Write each path out (no variables, globs or inline scripts), or use the Edit tool.');
+  const b = it.kind === 'unsure' ? blindOk(it) : true;
+  if (b !== true) block('the guard cannot tell which files this command changes (' + it.why + '), and ' + (b || 'files cannot be changed blind while a flow is open (' + openNames + ')') + '. Write each path out (no variables, globs or inline scripts), or use the Edit tool.');
   if (it.kind === 'claude') block('this starts a nested Claude Code session (claude ' + it.why + '), and its agents (--agents) are its own: a supervisor defined there is no hook-checked role, a resumed one (-c, --resume) writes under this flow\'s session id, and its work is not this flow\'s (' + openNames + '). Spawn agents with the Agent tool in this session; a nested claude waits until the flow closes.');
   if (it.kind === 'reach') block('this runs a script that reaches Claude Code or the hooks\' records (' + it.why + '): while a flow is open (' + openNames + ') a script could start a nested Claude Code session or write the hooks\' records, which would pass for the supervisor or the user. Spawn agents with the Agent tool; run it after the flow closes.');
   if (it.kind === 'install') block('install.js rewrites the live flow hooks and Claude settings, so it cannot run while a flow is open (' + openNames + '): run it yourself after the flow closes. install.js --check runs now.');

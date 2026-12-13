@@ -63,10 +63,13 @@ test('a run that timed out runs once more with the limit raised; not under the c
   calls.length = 0; r = LC.timed(d, cfg, 'node slow.js', slowOnce, () => 570);
   assert.deepEqual(calls, [480, 570], 'a STATE command gives a run at most 570 s'); assert.ok(r.notes.some((n) => /at most 570 s/.test(n)), 'and says so');
   calls.length = 0; r = LC.timed(d, cfg, 'node slow.js', slowOnce, () => 300);
-  assert.deepEqual(calls, [300], 'cut by the Bash cap: no rise, no second run'); assert.ok(r.again); assert.equal(LC.limit(d, cfg).sec, 900);
+  assert.deepEqual(calls, [300], 'cut by the Bash cap: no rise, no second run'); assert.ok(!r.again && r.timedOut && r.cut === 300, 'counted as timed out (review 1, finding 4)'); assert.equal(LC.limit(d, cfg).sec, 900);
   calls.length = 0; r = LC.timed(d, cfg, 'node slow.js', slowOnce, () => Infinity); assert.deepEqual(calls, [900], 'at the cap: no second run'); assert.ok(r.timedOut);
-  const red = state(d); red.gateRounds = 0; assert.match(LC.gate(d, red, { green: false, results: [Object.assign({ key: 'test' }, LC.timed(d, cfg, 'x', (c) => ({ cmd: c, ok: false, timedOut: true, ms: 1 }), () => 100))] }).join('\n'), /not counted/);
-  assert.equal(red.gateRounds, 0, 'a run with no time left is no red round');
+  const red = state(d); red.gateRounds = 0; assert.match(LC.gate(d, red, { green: false, results: [Object.assign({ key: 'test' }, LC.timed(d, cfg, 'x', (c) => ({ cmd: c, ok: false, timedOut: true, ms: 1 }), () => 100))] }).join('\n'), /Red full run 1 of/);
+  assert.equal(red.gateRounds, 1, 'a run the Bash cap cut is a red round: the next one is cut the same way');
+  const e = flowAt('verify', true); const again = LC.timed(e, cfg, 'x', (c) => ({ cmd: c, ok: false, timedOut: true, ms: 1 }), ((n) => () => (n++ ? 100 : Infinity))(0));
+  assert.ok(again.again, 'timed out at its limit, no time left for the raised one: run it again'); assert.equal(LC.limit(e, cfg).sec, 480, 'the raised limit is kept');
+  const red2 = state(e); red2.gateRounds = 0; assert.match(LC.gate(e, red2, { green: false, results: [Object.assign({ key: 'test' }, again)] }).join('\n'), /not counted/); assert.equal(red2.gateRounds, 0, 'that one is no red round');
   fs.writeFileSync(d + '/agentio.config.json', JSON.stringify({ commands: { timeoutSec: 30 } }));
   calls.length = 0; r = LC.timed(d, L.readConfig(d), 'node slow.js', slowOnce, () => Infinity); assert.deepEqual(calls, [30], 'the config\'s limit: no retry'); assert.ok(r.timedOut);
 });

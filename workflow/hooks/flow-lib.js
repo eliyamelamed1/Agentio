@@ -174,7 +174,7 @@ function runChecks(dir, opts) {
   const results = []; const notRun = [];
   for (const key of ['test', 'typecheck', 'lint', 'e2e']) {
     if (!cfg[key]) { notRun.push(key); continue; }
-    results.push(Object.assign({ key }, require('./flow-loose-checks').timed(dir, cfg, cfg[key]))); // the time limit, a timed-out run once more
+    results.push(Object.assign({ key }, require('./flow-loose-checks').timed(dir, cfg, cfg[key], null, opts && opts.room))); // the time limit, a timed-out run once more; room: the Stop hook's
   }
   const green = results.length > 0 && results.every((r) => r.ok);
   return { green, results, notRun, changedOnly, rises: require('./flow-loose-checks').after(dir, cfg, green && !changedOnly, results) };
