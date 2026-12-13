@@ -28,12 +28,12 @@ test('A full flow through the installed kit: timeline, pace gate, explain line, 
   ok(K.cli(kit, 'next'), 'tests → build');
   ok(K.write(kit, 'src/login.js', 'module.exports = 1;\n'), 'build');
   ok(K.stop(kit), 'green stop'); K.say(kit, 'go on');
-  for (const ph of ['build', 'verify', 'simplify']) ok(K.cli(kit, 'next'), ph);
+  for (const ph of ['build', 'simplify', 'verify']) ok(K.cli(kit, 'next'), ph);
   const sig = () => K.sig('codebase-owner', 'code', K.hashOf(kit, 'code'));
   ok(K.write(kit, '.flow/REVIEW.md', sig() + 'RESULT: FAIL\n## Fix\n- a missing null check in login [code-edge]\n## Skipped\n', 'codebase-owner-1'), 'review round 1');
   assert.match(ok(K.cli(kit, 'next'), 'review FAIL').out, /Review failed\. Back to build, round 1/);
   ok(K.cli(kit, 'verify'), 'verify again');
-  for (const ph of ['build', 'verify', 'simplify']) ok(K.cli(kit, 'next'), 'round 2 ' + ph);
+  for (const ph of ['build', 'simplify', 'verify']) ok(K.cli(kit, 'next'), 'round 2 ' + ph);
   ok(K.write(kit, '.flow/REVIEW.md', sig() + 'RESULT: PASS\n## Fix\n## Skipped\n', 'codebase-owner-2'), 'review round 2');
   ok(K.cli(kit, 'next'), 'review → retro');
 
@@ -63,8 +63,10 @@ test('A full flow through the installed kit: timeline, pace gate, explain line, 
   ok(K.write(kit, '.flow/PACE.md', PACE), 'the main agent writes it');
   assert.match(K.cli(kit, 'next').err, /\.flow\/PACE\.md must be written by a fresh agent, not by the agent that ran the flow/);
   ok(K.write(kit, '.flow/PACE.md', PACE, 'general-purpose-2'), 'a fresh agent writes it');
-  ok(K.cli(kit, 'next'), 'retro → explain');
-  const early = fs.readdirSync(kit.proj + '/docs/flow-stats'); assert.equal(early.length, 1, 'written when the flow enters explain');
+  const early = fs.readdirSync(kit.proj + '/docs/flow-stats'); assert.equal(early.length, 1, 'written in retro with the decision');
+  assert.match(K.cli(kit, 'next').err, /no green full run after the flow's records/, 'a full run must follow the records');
+  ok(K.cli(kit, 'verify'), 'verify after the records'); ok(K.cli(kit, 'next'), 'retro → explain');
+  assert.deepEqual(fs.readdirSync(kit.proj + '/docs/flow-stats'), early, 'entering explain writes no record');
 
   // The explain page's pace line and the folded suggestions.
   ok(K.explainPage(kit), 'explain page');
@@ -96,7 +98,7 @@ test('A full flow through the installed kit: timeline, pace gate, explain line, 
 });
 
 test('A trivial flow: pace --none with its reason; the next flow keeps the last one\'s summary in the history', () => {
-  const kit = K.install('repo');
+  const kit = K.install('repo'); fs.mkdirSync(kit.proj + '/src', { recursive: true }); fs.writeFileSync(kit.proj + '/src/login.js', 'module.exports = 1;\n'); // its tests pass
   ok(K.cli(kit, 'start', 'bug', 'fix a typo'), 'start');
   fs.mkdirSync(kit.proj + '/.flow', { recursive: true }); fs.writeFileSync(kit.proj + '/.flow/tasks.json', JSON.stringify(K.TASKS));
   const s = K.state(kit); s.phase = 'retro'; s.tasks = K.TASKS.map((t) => Object.assign({ redSeen: true }, t)); s.current = 'T1';
@@ -104,7 +106,7 @@ test('A trivial flow: pace --none with its reason; the next flow keeps the last 
   ok(K.cli(kit, 'decision', '--none', 'nothing decided'), 'decision');
   assert.match(K.cli(kit, 'pace', '--none').err, /give the reason: pace --none "<reason>"/);
   assert.match(ok(K.cli(kit, 'pace', '--none', 'a one-line typo fix'), 'pace none').out, /^No pace record: a one-line typo fix\.$/m);
-  ok(K.cli(kit, 'next'), 'retro → explain without PACE.md');
+  ok(K.cli(kit, 'verify'), 'a full run after the records'); ok(K.cli(kit, 'next'), 'retro → explain without PACE.md');
   const pr = JSON.parse(fs.readFileSync(kit.proj + '/docs/flow-stats/' + fs.readdirSync(kit.proj + '/docs/flow-stats')[0], 'utf8')); assert.deepEqual(pr.pace, { none: true, by: null }, 'pace --none is counted');
   K.say(kit, '/flow stop');
   ok(K.cli(kit, 'start', 'bug', 'another'), 'the next flow');
@@ -119,7 +121,7 @@ function toReview(kit, started) {
   ok(K.write(kit, 'src/_tests/login.test.js', "require('node:test')('login', () => {});\n"), 'the test'); ok(K.cli(kit, 'red'), 'red');
   ok(K.cli(kit, 'next'), 'tests → build'); ok(K.write(kit, 'src/login.js', 'module.exports = 1;\n'), 'build');
   ok(K.cli(kit, 'verify'), 'verify');
-  for (const ph of ['build', 'verify', 'simplify']) ok(K.cli(kit, 'next'), ph);
+  for (const ph of ['build', 'simplify', 'verify']) ok(K.cli(kit, 'next'), ph);
 }
 
 test('Gaming the numbers: real findings need evidence, the records are the engine\'s, a hand edit is refused at close, the depth cannot shrink', () => {
@@ -129,7 +131,7 @@ test('Gaming the numbers: real findings need evidence, the records are the engin
   ok(K.write(kit, '.flow/REVIEW.md', sig() + 'RESULT: FAIL\n## Fix\n- off by one in src/login.js [code-edge] [high]\n- a stale comment in src/other.js [code-stale-docs] [low]\n## Skipped\n', 'codebase-owner-1'), 'round 1');
   ok(K.cli(kit, 'next'), 'review FAIL → build');
   ok(K.write(kit, 'src/login.js', 'module.exports = 2;\n'), 'the fix of the first finding'); ok(K.cli(kit, 'verify'), 'verify');
-  for (const ph of ['build', 'verify', 'simplify']) ok(K.cli(kit, 'next'), 'round 2 ' + ph);
+  for (const ph of ['build', 'simplify', 'verify']) ok(K.cli(kit, 'next'), 'round 2 ' + ph);
   ok(K.write(kit, '.flow/REVIEW.md', sig() + 'RESULT: PASS\n## Fix\n## Skipped\n', 'codebase-owner-2'), 'round 2'); ok(K.cli(kit, 'next'), 'review → retro');
   const sm = JSON.parse(ok(K.cli(kit, 'timeline', '--json'), 'timeline').out);
   assert.equal(sm.judgedFindings, 2); assert.equal(sm.realFindings, 1, 'the finding nobody followed up is not real');
@@ -143,7 +145,7 @@ test('Gaming the numbers: real findings need evidence, the records are the engin
   assert.match(K.cli(kit, 'next').err, /review checklist items were removed during this flow: \[code-edge\] \(\.claude\/skills\/flow\/review\.md\)\. Put them back, or the user types "depth ok"/);
   ok(K.write(kit, '.claude/skills/flow/review.md', before, 'general-purpose-1'), 'put back');
   ok(K.write(kit, '.flow/PACE.md', '# PACE\nWork time: 1m · waiting for you: 0s\n## Time sinks\n1. Review round 1: 1s\n## Changes\n- none: small\n## For the user\n1. Change: skip the security lens on one-line diffs · Saves: 2m · Risk: a missed injection\n', 'general-purpose-2'), 'a reduction, as a proposal for the user');
-  ok(K.cli(kit, 'next'), 'retro → explain: a reduction under "For the user" is advice, not applied');
+  ok(K.cli(kit, 'verify'), 'a full run after the records'); ok(K.cli(kit, 'next'), 'retro → explain: a reduction under "For the user" is advice, not applied');
   const rec = fs.readdirSync(kit.proj + '/docs/flow-stats')[0]; const recRel = 'docs/flow-stats/' + rec;
 
   // The records are the engine's: Write, Edit and Bash to the stats record, and Bash to the timeline, are blocked.
@@ -179,7 +181,7 @@ test('Review fix 2: a hand-made wait event cannot inflate waiting time; records 
   assert.ok(sm.rejected >= 1, 'the event from the future is rejected: ' + sm.rejected);
   // Close a flow, then change its record outside the engine (a git checkout, a script): stats leave it out and name it.
   ok(K.write(kit, '.flow/REVIEW.md', K.sig('codebase-owner', 'code', K.hashOf(kit, 'code')) + 'RESULT: PASS\n## Fix\n## Skipped\n', 'codebase-owner-1'), 'review'); ok(K.cli(kit, 'next'), '→ retro');
-  fs.writeFileSync(kit.proj + '/.flow/RETRO.md', '- a\n'); ok(K.cli(kit, 'decision', '--none', 'n'), 'decision'); ok(K.cli(kit, 'pace', '--none', 'tiny'), 'pace'); ok(K.cli(kit, 'next'), '→ explain');
+  fs.writeFileSync(kit.proj + '/.flow/RETRO.md', '- a\n'); ok(K.cli(kit, 'decision', '--none', 'n'), 'decision'); ok(K.cli(kit, 'pace', '--none', 'tiny'), 'pace'); ok(K.cli(kit, 'verify'), 'verify'); ok(K.cli(kit, 'next'), '→ explain');
   ok(K.explainPage(kit), 'page'); assert.match(K.say(kit, 'ok').out, /the result \(explain page\)/);
   const dir = kit.proj + '/docs/flow-stats'; const f = dir + '/' + fs.readdirSync(dir)[0];
   assert.match(ok(K.cli(kit, 'stats'), 'stats').out, /^Flow stats: 1 flow/m);
@@ -199,7 +201,7 @@ test('Review fix 3: a checklist line dropped in BUILD (before retro) blocks leav
   fs.writeFileSync(kit.proj + '/.flow/RETRO.md', '- a\n'); ok(K.cli(kit, 'decision', '--none', 'n'), 'decision'); ok(K.cli(kit, 'pace', '--none', 'tiny'), 'pace');
   assert.match(K.cli(kit, 'next').err, /review checklist items were removed during this flow: \[sec-input\] \(\.claude\/skills\/flow\/review\.md\)/);
   assert.match(K.say(kit, 'depth ok').out, /The user accepted the lower review depth/);
-  ok(K.cli(kit, 'next'), '→ explain after the user\'s depth ok');
+  ok(K.cli(kit, 'verify'), 'verify'); ok(K.cli(kit, 'next'), '→ explain after the user\'s depth ok');
 });
 
 test('Re-check 1: "depth ok" typed at the questions stop is not taken as the answers to the questions page', () => {

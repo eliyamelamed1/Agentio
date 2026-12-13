@@ -19,6 +19,7 @@ A plan changed after its critic (the user asked for an edit): give the new criti
 
 > Read-only except `.flow/PLAN-CRITIC.md`, which you write with the Write tool: the header (role `definition-checker`, class `plan`), then your findings. Read `.flow/plan.json`, `.flow/tasks.json`, `.flow/DECISIONS.md` and the code the plan touches. You are the reader who must approve this plan in 2 minutes.
 > - **First, coverage, from the user's own words, not from the plan:** list everything the user asked for (read DECISIONS.md and the task line), then list everything the spec's summary, picture and `delivers` promise. For each one, name the task that builds it. Report every one with no task, and every promise missing from `delivers`. Do this before anything else; a renamed or merged task hides a missing part. [plan-coverage]
+> - For every task: find in the code the files its change will touch (callers, tests that quote a text it changes, generated files) and report each one the task's `files` does not cover: a missing file blocks the builder mid-flow. Read `.flow/plan-missed.json` (the covering tests and generated files `PAGE plan` found no task lists): for each entry, either the plan now covers it or your record says why not. [plan-files]
 > - Then report at most 8 more problems, worst first:
 >   - a wrong fact about the code [plan-fact]
 >   - a missing task or file [plan-missing-task]
@@ -35,6 +36,7 @@ A plan changed after its critic (the user asked for an edit): give the new criti
 
 > Read-only except `.flow/REVIEW.md`. Read `.flow/plan.json` if it exists, else `.flow/tasks.json` and `.flow/DECISIONS.md`, then the diff (`git diff` against the commit the task started from, or the files in `.flow/tasks.json`). Check:
 > - does the code do what the plan says and only that [code-plan-match]
+> - read state.extras and state.unlocks (`STATE status` prints them) and check each extra file's change and reason, and that each unlocked test still proves what it did [code-extra-files]
 > - correctness and edge cases [code-edge]
 > - error handling on every path that can fail [code-errors]
 > - tests that would not catch a real bug: one that asserts nothing, or was weakened to pass [code-weak-test]
@@ -106,6 +108,26 @@ Research cards: the same lenses, role `research-auditor`, class `result` (page s
 >
 > Same output file and shape (role `research-auditor`, class `result`; never the agent that wrote the result).
 
+## Supervisor (tests, build, simplify, verify; one fresh `codebase-owner` per point)
+
+The strict way only. In the loose way there is no supervisor: you fix a wrong test of your own (never fewer tests or checks), an
+open point is kept for the end (`STATE need` or `STATE park`), and a changed plan is shown to the user at once (`STATE replan`).
+
+What would need the user mid-flow goes to the supervisor: a locked test that is itself wrong (a setup mistake, a typo), an open
+decision within the approved plan (`STATE need`, a parked product choice), a plan change the user's own message asked for. Its
+fixed instructions and record formats are in its role file (`team/roles/codebase-owner.md`, "Supervisor"); the hooks accept it only
+with that file unchanged and its agent type exactly `codebase-owner`. Spawn it fresh, with `subagent_type: codebase-owner`, and give
+it the facts, never a verdict:
+
+> You are the supervisor (your role file, "Supervisor"). The point: <the locked test and the proposed fixed text | the open point
+> word for word | the user's message word for word and `STATE plan-diff`>. Check it yourself and write your verdict record.
+
+Then the main agent runs `STATE unlock <test file>` and writes exactly the signed text (Write or Edit tool), or `STATE settle`, or
+`STATE replan --supervisor` (after `STATE replan` passed). Refused in weak mode, for another agent type or a changed role file, when
+the signer wrote code or tests in this flow, for a second verdict on the same point, and after a refusal: then the point waits for
+the user. A fix with fewer tests or checks, or other lines than its record lists, is blocked; once the file holds the signed text the
+test is sealed again and stays locked. Honest limit: you start the supervisor and write its request, so give it the facts only.
+
 ## Self-check before review
 
 Before you spawn reviewers, check your own diff for each line here (the pace retro adds a line when review keeps finding the same thing):
@@ -115,4 +137,4 @@ Before you spawn reviewers, check your own diff for each line here (the pace ret
 
 ## After the review
 
-You do not edit REVIEW.md (or a lens record). Run `STATE next`; in a card's flow it names each lens record that is missing or refused, and why. On FAIL the flow sends you back to build (research: work) and keeps the findings as `REVIEW-<round>.md`; fix them, verify, go forward, and spawn new reviewers who also read the earlier REVIEW files and list what was fixed under `## Fixed`. Two rounds at most; then the flow asks the user. The user sees only the fixed list and what was left out on purpose.
+You do not edit REVIEW.md (or a lens record). Run `STATE next`; in a card's flow it names each lens record that is missing or refused, and why. On FAIL the flow keeps the findings as `REVIEW-<round>.md`. The strict way sends you back to build (research: work): fix them, verify, go forward, and spawn new reviewers who also read the earlier REVIEW files and list what was fixed under `## Fixed`; four rounds at most. The loose way keeps you in review with the plan's files open: fix them there, run `STATE verify` once, then spawn a fresh reviewer for only the lens that failed (the answer names it), with the same `## Fixed` list; two rounds at most. After a round with a security finding (`[sec-…]` or `security:`) changed the code, a fresh security reviewer writes `.flow/REVIEW-security.md` on the final code (header, `RESULT`, `## Fix`, `## Skipped`) before review is left. Still FAIL after the last round, the flow goes on without asking the user, and the explain page leads with the open findings (`review.left`). In the loose way the plan's files stay open in retro and explain: each change there is listed as not reviewed and needs a new `STATE verify`. The user sees only the fixed list and what was left out on purpose.

@@ -41,10 +41,10 @@
   "vendor": [],
   "hashes": {
     "agents/builder.md": "2e0649ff4cb42e0df30b256894086f127936ffeab115f8acef0a3a14b66d4b2d",
-    "agents/codebase-owner.md": "5a555ad907d09f2b352d3acbcf72b395db34ba8cfcd63cd9a22193fc7f8b102c",
+    "agents/codebase-owner.md": "c41eafd873a2377038bebb40ceb9312b68aa10edc1998f6e74446798a35a25fb",
     "agents/definition-checker.md": "75c31f236b89c7bd55b44378f353c65dfe7a695a51abc64aa60d8a10e3889c42",
-    "agents/research-auditor.md": "2acd5cb7f1755b307b459e920e9ca2d57ef2376ac830a6ecd89d56a597ce6f1a",
-    "agents/researcher.md": "7f234029751a77c355a9776076e8ae7827ede0a38792662ccc0d0b5d0a36fe42",
+    "agents/research-auditor.md": "a56dfca17ef59e6d469e026f2c7aa24a67ed24e61f16b9585df0c9666d5cf0a1",
+    "agents/researcher.md": "f508c1063999fe9e77a5958f651542e2a1d70eb86e4f8a9d54cbe64197ede399",
     "agents/user-advocate.md": "5e2dfbb40e62e1bc119ad5f8e933d7641b7f7e4147b0ba43ffa90f0330d78155",
     "skills/a11y-scan/SKILL.md": "9980edd5463f7eb67801e41cbfc14467aca1c107fd770fc94af9d8d278d9d471",
     "skills/a11y/SKILL.md": "97c2499b04c01efc30f19d7f8faee3464860f767bb5a169e181655010fbfd97d",

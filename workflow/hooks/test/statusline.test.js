@@ -14,7 +14,7 @@ test('status line: no flow says so', () => {
 });
 test('status line: the phases numbered from 1, done ticked, the current one in brackets', () => {
   const dir = project(); cli(dir, 'start', 'feature', 'add login');
-  assert.equal(line(dir), 'Flow feature: [1 Interview] · 2 Plan · 3 Tests first · 4 Build · 5 Verify · 6 Simplify · 7 Review · 8 Retro · 9 Explain');
+  assert.equal(line(dir), 'Flow feature: [1 Interview] · 2 Plan · 3 Tests first · 4 Build · 5 Simplify · 6 Verify · 7 Review · 8 Retro · 9 Explain');
   at(dir, 'plan'); assert.match(line(dir), /^Flow feature: 1 Interview ✅ · \[2 Plan\] · 3 Tests first/);
 });
 test('status line: every type starts with the interview', () => {

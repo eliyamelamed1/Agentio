@@ -86,7 +86,7 @@ test('finding 5: a damaged state gives one message, never "No flow is open"; the
 });
 test('finding 6: npm install <pkg> says how to proceed; git stash passes in a project at build and stays blocked in the home', () => {
   const d = project(); at(d, 'build'); const s = state(d); s.tasks[0].redSeen = true; setState(d, { tasks: s.tasks });
-  blocked(bash(d, 'npm install left-pad'), /package\.json is not in task T1.*ask the user to type \/flow add package\.json/, 'npm install x');
+  blocked(bash(d, 'npm install left-pad'), /package\.json is not in task T1.*work without it \(the new package\) and note it in \.flow\/LATER\.md/, 'npm install x');
   allowed(bash(d, 'git stash'), 'stash in build'); blocked(bash(d, 'git clean -fd'), /deletes untracked files/, 'clean');
   const w = homeRepo(); fs.mkdirSync(w.home + '/.claude/hooks', { recursive: true }); fs.writeFileSync(w.home + '/.claude/hooks/flow-guard.js', '');
   at(w.a, 'build'); const sa = state(w.a); sa.tasks[0].redSeen = true; setState(w.a, { tasks: sa.tasks });

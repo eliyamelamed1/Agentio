@@ -34,11 +34,12 @@ test('screens: screenshots older than the last UI edit are refused; fresh ones (
   const d = uiAtVerify(); shots(d, png(1440, 900), jpg(1170, 2532));
   past(d, '.flow/screens/desktop.png', 120); const r = leave(d); assert.equal(r.code, 1); assert.match(r.err, /desktop.*before the last UI edit \(src\/Login\.tsx\)/);
   shots(d, png(2880, 1800), jpg(1170, 2532)); past(d, 'src/Login.tsx', 60);
-  const ok = leave(d); assert.equal(ok.code, 0, ok.err); assert.equal(state(d).phase, 'simplify');
+  const ok = leave(d); assert.equal(ok.code, 0, ok.err); assert.equal(state(d).phase, 'review');
 });
-test('screens: a UI edit after the screenshots blocks leaving simplify too', () => {
-  const d = uiAtVerify(); shots(d, png(1440, 900), png(390, 844)); past(d, 'src/Login.tsx', 60);
-  assert.equal(leave(d).code, 0); assert.equal(state(d).phase, 'simplify');
+test('screens: simplify (before verify) and verify pass with fresh screenshots; a UI edit after them blocks leaving review too', () => {
+  const d = uiAtVerify(); setState(d, { phase: 'simplify' }); shots(d, png(1440, 900), png(390, 844)); past(d, 'src/Login.tsx', 60);
+  assert.equal(leave(d).code, 0); assert.equal(state(d).phase, 'verify');
+  assert.equal(leave(d).code, 0); assert.equal(state(d).phase, 'review');
   past(d, '.flow/screens/desktop.png', 30); past(d, '.flow/screens/phone.png', 30); fs.writeFileSync(d + '/src/Login.tsx', 'export const Login = () => 1;\n');
   const r = leave(d); assert.equal(r.code, 1); assert.match(r.err, /before the last UI edit/);
 });
@@ -76,6 +77,6 @@ test('screens: a project reached through a symlink (macOS /tmp, a junction) stil
   try {
     at(link, 'verify', { tasks: UI_TASKS }); fs.mkdirSync(link + '/src', { recursive: true }); fs.writeFileSync(link + '/src/Login.tsx', 'x\n'); fs.writeFileSync(link + '/green', '');
     past(link, 'src/Login.tsx', 60); shots(link, png(1440, 900), png(390, 844));
-    const r = leave(link); assert.equal(r.code, 0, r.err); assert.equal(state(link).phase, 'simplify');
+    const r = leave(link); assert.equal(r.code, 0, r.err); assert.equal(state(link).phase, 'review');
   } finally { fs.rmSync(link, { force: true }); }
 });

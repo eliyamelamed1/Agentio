@@ -1,0 +1,498 @@
+{
+ "v": 1,
+ "date": "2026-12-09",
+ "type": "feature",
+ "card": null,
+ "closed": "done",
+ "workMs": 39122365,
+ "waitMs": 196782236,
+ "totalMs": 235904601,
+ "stops": 13,
+ "phases": {
+  "questions": {
+   "workMs": 132498,
+   "waitMs": 19400855,
+   "visits": 1,
+   "agents": 0
+  },
+  "plan": {
+   "workMs": 589946,
+   "waitMs": 472257,
+   "visits": 1,
+   "agents": 2
+  },
+  "tests": {
+   "workMs": 589902,
+   "waitMs": 0,
+   "visits": 1,
+   "agents": 1
+  },
+  "build": {
+   "workMs": 28582844,
+   "waitMs": 23170085,
+   "visits": 4,
+   "agents": 23
+  },
+  "verify": {
+   "workMs": 5782912,
+   "waitMs": 71631746,
+   "visits": 4,
+   "agents": 1
+  },
+  "simplify": {
+   "workMs": 875914,
+   "waitMs": 0,
+   "visits": 4,
+   "agents": 0
+  },
+  "review": {
+   "workMs": 2176830,
+   "waitMs": 0,
+   "visits": 4,
+   "agents": 5
+  },
+  "retro": {
+   "workMs": 192305,
+   "waitMs": 0,
+   "visits": 1,
+   "agents": 2
+  },
+  "explain": {
+   "workMs": 199214,
+   "waitMs": 82107293,
+   "visits": 1,
+   "agents": 1
+  }
+ },
+ "reviews": {
+  "rounds": 4,
+  "failRounds": 4,
+  "byLens": {
+   "code": {
+    "rounds": 4,
+    "fail": 4,
+    "findings": 88,
+    "sev": {
+     "high": 3,
+     "medium": 8,
+     "low": 13
+    },
+    "real": 21,
+    "judged": 24,
+    "reviewMs": 2176832,
+    "round1": 20,
+    "later": 68,
+    "afterPass": 0,
+    "critAfterPass": 0
+   }
+  }
+ },
+ "findingCategories": {
+  "code-edge": 6,
+  "code-plan-match": 1,
+  "code-stale-docs": 5,
+  "code-errors": 3,
+  "code-dup": 1,
+  "sec-authz": 7,
+  "sec-secrets": 2,
+  "sec-injection": 1,
+  "sec-deps": 1
+ },
+ "findings": {
+  "total": 88,
+  "real": 21,
+  "judged": 24,
+  "severity": {
+   "high": 3,
+   "medium": 8,
+   "low": 13
+  },
+  "perReviewHour": 145.5
+ },
+ "escapes": {
+  "lensFailAfterPass": 0,
+  "reopened": 2,
+  "total": 2
+ },
+ "files": [
+  "workflow/**",
+  "test/**",
+  "scripts/**",
+  "guards/**",
+  "team/**",
+  "docs/**",
+  "evals/**",
+  "factory/**",
+  "README.md",
+  "modules.json",
+  "run-tests.js",
+  "agentio.config.example.json",
+  "test/close-records.test.js",
+  "workflow/hooks/test/commit-after-green.test.js",
+  "workflow/hooks/test/extra-files.test.js",
+  "workflow/hooks/test/fresh-unlock.test.js",
+  "workflow/hooks/test/helper-running.test.js",
+  "workflow/hooks/test/park.test.js",
+  "test/plan-missed-files.test.js",
+  "test/interview-pros-cons.test.js",
+  "workflow/hooks/test/kit-scripts.test.js",
+  "test/docs-zero-calls.test.js",
+  "workflow/hooks/test/supervisor-unlock.test.js",
+  "workflow/hooks/test/simplify-before-verify.test.js"
+ ],
+ "estimate": {
+  "totalMin": 635,
+  "actualMin": 652,
+  "tasks": [
+   {
+    "id": "T1",
+    "estimateMin": 35,
+    "actualMin": 29,
+    "redFirst": true
+   },
+   {
+    "id": "T2",
+    "estimateMin": 30,
+    "actualMin": 77,
+    "redFirst": false
+   },
+   {
+    "id": "T3",
+    "estimateMin": 60,
+    "actualMin": 96,
+    "redFirst": false
+   },
+   {
+    "id": "T4",
+    "estimateMin": 50,
+    "actualMin": 26,
+    "redFirst": false
+   },
+   {
+    "id": "T5",
+    "estimateMin": 70,
+    "actualMin": 125,
+    "redFirst": false
+   },
+   {
+    "id": "T6",
+    "estimateMin": 30,
+    "actualMin": 18,
+    "redFirst": false
+   },
+   {
+    "id": "T7",
+    "estimateMin": 30,
+    "actualMin": 18,
+    "redFirst": false
+   },
+   {
+    "id": "T8",
+    "estimateMin": 50,
+    "actualMin": 17,
+    "redFirst": false
+   },
+   {
+    "id": "T9",
+    "estimateMin": 35,
+    "actualMin": 21,
+    "redFirst": false
+   },
+   {
+    "id": "T10",
+    "estimateMin": 20,
+    "actualMin": 27,
+    "redFirst": false
+   },
+   {
+    "id": "T11",
+    "estimateMin": 75,
+    "actualMin": 158,
+    "redFirst": false
+   },
+   {
+    "id": "T12",
+    "estimateMin": 45,
+    "actualMin": 28,
+    "redFirst": false
+   }
+  ],
+  "missing": 0
+ },
+ "runs": [
+  {
+   "what": "red",
+   "ms": 200733,
+   "ok": false
+  },
+  {
+   "what": "red",
+   "ms": 221361,
+   "ok": false
+  },
+  {
+   "what": "red",
+   "ms": 221676,
+   "ok": false
+  },
+  {
+   "what": "red",
+   "ms": 218918,
+   "ok": false
+  },
+  {
+   "what": "red",
+   "ms": 216436,
+   "ok": false
+  },
+  {
+   "what": "red",
+   "ms": 221281,
+   "ok": false
+  },
+  {
+   "what": "red",
+   "ms": 214757,
+   "ok": false
+  },
+  {
+   "what": "red",
+   "ms": 216368,
+   "ok": false
+  },
+  {
+   "what": "red",
+   "ms": 232622,
+   "ok": false
+  },
+  {
+   "what": "red",
+   "ms": 227309,
+   "ok": false
+  },
+  {
+   "what": "proof test",
+   "ms": 240002,
+   "ok": false
+  },
+  {
+   "what": "proof test",
+   "ms": 238303,
+   "ok": false
+  },
+  {
+   "what": "proof test",
+   "ms": 231018,
+   "ok": false
+  },
+  {
+   "what": "proof test",
+   "ms": 232446,
+   "ok": false
+  },
+  {
+   "what": "proof test",
+   "ms": 234190,
+   "ok": false
+  },
+  {
+   "what": "proof test",
+   "ms": 225237,
+   "ok": false
+  },
+  {
+   "what": "proof test",
+   "ms": 225171,
+   "ok": false
+  },
+  {
+   "what": "proof test",
+   "ms": 225521,
+   "ok": false
+  },
+  {
+   "what": "proof test",
+   "ms": 233695,
+   "ok": false
+  },
+  {
+   "what": "proof test",
+   "ms": 230374,
+   "ok": false
+  },
+  {
+   "what": "proof test",
+   "ms": 234726,
+   "ok": false
+  },
+  {
+   "what": "proof test",
+   "ms": 228188,
+   "ok": false
+  },
+  {
+   "what": "proof test",
+   "ms": 230378,
+   "ok": false
+  },
+  {
+   "what": "proof test",
+   "ms": 227088,
+   "ok": false
+  },
+  {
+   "what": "proof test",
+   "ms": 230524,
+   "ok": false
+  },
+  {
+   "what": "red",
+   "ms": 222743,
+   "ok": false
+  },
+  {
+   "what": "red",
+   "ms": 240001,
+   "ok": false
+  },
+  {
+   "what": "red",
+   "ms": 240002,
+   "ok": false
+  },
+  {
+   "what": "red",
+   "ms": 239885,
+   "ok": false
+  },
+  {
+   "what": "proof test",
+   "ms": 240001,
+   "ok": false
+  },
+  {
+   "what": "proof test",
+   "ms": 240001,
+   "ok": false
+  },
+  {
+   "what": "proof test",
+   "ms": 240006,
+   "ok": false
+  },
+  {
+   "what": "proof test",
+   "ms": 240001,
+   "ok": false
+  },
+  {
+   "what": "proof test",
+   "ms": 240007,
+   "ok": false
+  },
+  {
+   "what": "proof test",
+   "ms": 240001,
+   "ok": false
+  },
+  {
+   "what": "proof test",
+   "ms": 240002,
+   "ok": false
+  },
+  {
+   "what": "verify test",
+   "ms": 240004,
+   "ok": false
+  },
+  {
+   "what": "verify test",
+   "ms": 240001,
+   "ok": false
+  },
+  {
+   "what": "proof test",
+   "ms": 240005,
+   "ok": false
+  },
+  {
+   "what": "proof test",
+   "ms": 240002,
+   "ok": false
+  },
+  {
+   "what": "verify test",
+   "ms": 203619,
+   "ok": true
+  },
+  {
+   "what": "verify test",
+   "ms": 208484,
+   "ok": true
+  },
+  {
+   "what": "verify test",
+   "ms": 218266,
+   "ok": true
+  },
+  {
+   "what": "verify test",
+   "ms": 210232,
+   "ok": true
+  },
+  {
+   "what": "verify test",
+   "ms": 221547,
+   "ok": true
+  },
+  {
+   "what": "verify test",
+   "ms": 224069,
+   "ok": true
+  },
+  {
+   "what": "verify test",
+   "ms": 220946,
+   "ok": true
+  },
+  {
+   "what": "verify test",
+   "ms": 219982,
+   "ok": true
+  }
+ ],
+ "testMs": 10968129,
+ "agents": {
+  "count": 35,
+  "models": {
+   "definition-checker · opus": 7,
+   "builder · passed at spawn": 18,
+   "codebase-owner · opus": 7,
+   "general-purpose · unknown": 3
+  }
+ },
+ "pace": {
+  "none": false,
+  "by": "sub-agent"
+ },
+ "retro": {
+  "kept": 1,
+  "rolledBack": 0
+ },
+ "sealBreaks": 0,
+ "blocks": {
+  "flow-guard": 39,
+  "config-rules": 4,
+  "no-bypass": 1,
+  "flow-proof": 17,
+  "rm-root": 1
+ },
+ "cost": {
+  "alwaysLoaded": 6600,
+  "perTurn": 841
+ },
+ "kit": {
+  "sha": "4dc70e86f317",
+  "files": "b92f152b5840"
+ }
+}

@@ -1,6 +1,6 @@
 ---
 name: factory
-description: Cards, risk tiers and tracker sync on top of /flow. Use when the config enables the factory, or the user says card or backlog.
+description: Cards, risk tiers and tracker sync on top of /flow. Use when the factory is enabled, or for a card or the backlog.
 applies: any task
 ---
 

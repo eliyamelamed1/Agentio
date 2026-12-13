@@ -42,7 +42,7 @@ test('The questions stop is the intake round: leaving it needs a card with no op
 });
 
 test('Gate A shows the plan page; Gate B shows the explain page', () => {
-  const d = factoryProject(); const c = card(d, 'Lock accounts', { tier: 'low' }); toPlan(d, c);
+  const d = factoryProject(); fs.writeFileSync(d + '/green', ''); const c = card(d, 'Lock accounts', { tier: 'low' }); toPlan(d, c);
   assert.match(say(d, 'what now?').out, /^NEED YOU: approve the plan page \(\.flow\/plan\.html\)\./m);
   assert.match(say(d, 'ok').out, /Approved by the user's message: the plan of project /);
   assert.equal(meta(c.file).status, 'building');
@@ -50,6 +50,7 @@ test('Gate A shows the plan page; Gate B shows the explain page', () => {
   setState(d, { phase: 'retro' }); fs.writeFileSync(d + '/.flow/RETRO.md', '- a lesson\n');
   assert.match(cli(d, 'next').err, /Cannot leave "retro": no decision record yet\. Write \.flow\/decision\.json and run: .*flow-state\.js" decision, or: .*decision --none "<reason>"/);
   assert.equal(cli(d, 'decision', '--none', 'only a bug fix, nothing to decide').code, 0); assert.equal(cli(d, 'pace', '--none', 'not under test').code, 0);
+  { const v = cli(d, 'verify'); assert.equal(v.code, 0, 'a full run after the flow\'s records: ' + v.err); }
   assert.equal(cli(d, 'next').code, 0); assert.equal(meta(c.file).status, 'gate-b');
   fs.writeFileSync(d + '/.flow/explain.html', '<html>');
   assert.match(say(d, 'what now?').out, /^NEED YOU: check the explain page \(\.flow\/explain\.html\)/m);
@@ -130,7 +131,7 @@ test('A lens record has one reviewer, names its lens under the header, holds a f
 test('A security lens that says FAIL sends the flow back to build and keeps its record as REVIEW-security-1.md', () => {
   const d = atReview('medium'); sign(d, 'code', 'codebase-owner-1');
   sign(d, 'security', 'codebase-owner-2', { body: 'RESULT: FAIL\n## Fix\n- src/login.js:1 — no input check — validate it\n## Skipped\n' });
-  const r = cli(d, 'next'); assert.equal(r.code, 0, r.err); assert.match(r.out, /Review failed\. Back to build, round 1 of 2\. .*lens records REVIEW-<lens>-1\.md/);
+  const r = cli(d, 'next'); assert.equal(r.code, 0, r.err); assert.match(r.out, /Review failed\. Back to build, round 1 of 4\. .*lens records REVIEW-<lens>-1\.md/);
   assert.ok(fs.existsSync(d + '/.flow/REVIEW-security-1.md')); assert.ok(fs.existsSync(d + '/.flow/REVIEW-1.md')); assert.equal(fs.existsSync(d + '/.flow/REVIEW-security.md'), false);
 });
 

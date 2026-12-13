@@ -39,7 +39,7 @@ test('force-push: --force, -f, --force-with-lease, +ref and --mirror are refused
 });
 test('no-bypass: --no-verify, commit -n, HUSKY=0 and changing core.hooksPath are refused; a normal commit is not', () => {
   const d = project();
-  for (const [c, why] of [['git commit --no-verify -m x', /--no-verify/], ['git commit -nm x', /git commit -n/], ['HUSKY=0 git push origin feat', /turning the git hooks off/], ['git -c core.hooksPath=/dev/null push', /turning the git hooks off/], ['git config core.hooksPath x', /turning the git hooks off/]])
+  for (const [c, why] of [['git commit --no-verify -m x', /--no-verify/], ['git commit --no-verif -m x', /--no-verify/], ['git commit --no-veri -m x', /--no-verify/], ['HUSKY_SKIP_HOOKS=1 git commit -m x', /turning the git hooks off/],['git commit -nm x', /git commit -n/], ['HUSKY=0 git push origin feat', /turning the git hooks off/], ['git -c core.hooksPath=/dev/null push', /turning the git hooks off/], ['git config core.hooksPath x', /turning the git hooks off/]])
     blocked(bash(d, c), 'no-bypass', why);
   allowed(bash(d, 'git commit -m "add the login form"'));
   allowed(bash(d, 'npm test 2>&1 | tail -20'));
@@ -146,6 +146,18 @@ test('no-skip-tests: adding skip, only, todo, fixme or xit to a test file in git
   allowed(edit('test/e.test.js', "test.skip('e', () => { a(); })", "test.skip('e', () => { b(); })"));
   allowed(edit('src/x.ts', 'a', 'list.skip(1)'));
   blocked(edit('test/b.test.js', 'def t', '@pytest.mark.skip\ndef t'), 'no-skip-tests');
+});
+test('no-skip-tests: the node:test, mocha and pytest forms ({ skip }, { todo }, t.skip(), pytest.skip, xfail) are refused too; { skip: false } and an option named skipEmpty are not', () => {
+  const d = project(); fs.mkdirSync(d + '/test', { recursive: true }); fs.writeFileSync(d + '/test/a.test.js', "test('a', () => {})\n"); fs.writeFileSync(d + '/test/test_b.py', 'def test_b(): pass\n');
+  H.gitInit(d); say(d, 'flow off');
+  const edit = (f, a, b) => pre(d, 'Edit', { file_path: d + '/' + f, old_string: a, new_string: b });
+  for (const to of ["test('a', { skip: 'later' }, () => {})", "test('a', { todo: true }, () => {})", "test('a', (t) => { t.skip(); })", "test('a', function () { this.skip(); })"])
+    blocked(edit('test/a.test.js', "test('a', () => {})", to), 'no-skip-tests', /test\/a\.test\.js/);
+  for (const to of ["def test_b(): pytest.skip('later')", "@pytest.mark.xfail\ndef test_b(): pass", "@pytest.mark.skipif(True, reason='x')\ndef test_b(): pass", "def test_b(): pytest.xfail('x')"])
+    blocked(edit('test/test_b.py', 'def test_b(): pass', to), 'no-skip-tests');
+  for (const to of ["test('a', { skip: false }, () => {})", "test('a', () => { parse('', { skipEmpty: true }); })", "test('a', () => { const skipList = []; })",
+    "test('a', async () => { const r = await api.list({ skip: 10, take: 5 }); })", "test('a', () => { request(app).get('/items').query({ skip: 20, limit: 10 }); })", "test('a', () => { const todos = [{ id: 1, todo: 'Buy milk', completed: false }]; })"])
+    allowed(edit('test/a.test.js', "test('a', () => {})", to));
 });
 test('no-skip-tests: a brand-new test file may hold a skip (with a note); a locked test may not', () => {
   const d = project(); H.gitInit(d); say(d, 'flow off'); // a new file with no flow is flow-first's (0019); this test is about skips

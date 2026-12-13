@@ -8,7 +8,7 @@ const D = require(path.join(H.ROOT, 'workflow', 'hooks', 'flow-decisions.js'));
 const DRAFT = { title: 'Lock accounts in the database, not in memory', decisions: ['Count failed logins per account in the database', 'Lock for 15 minutes after 5 failures'], why: 'A memory counter resets on every deploy and is not shared between servers.', rejected: ['An in-memory counter', 'A lock per address'] };
 /** A plain feature flow (no factory) in a git project, at retro with RETRO.md written. */
 function atRetro(cfg) {
-  const d = H.gitInit(H.project(cfg)); cli(d, 'start', 'feature', 'add login');
+  const d = H.project(cfg); fs.writeFileSync(d + '/green', ''); H.gitInit(d); cli(d, 'start', 'feature', 'add login'); // green: its tests pass
   setState(d, { phase: 'retro', tasks: H.TASKS.map((t) => Object.assign({ redSeen: true }, t)), current: 'T1', pace: { none: 'the pace retro is not under test here' } });
   fs.writeFileSync(d + '/.flow/RETRO.md', '- a lesson\n'); return d;
 }
@@ -38,6 +38,7 @@ test('At the end of a flow the engine writes ONE decision record into the projec
   assert.match(cli(d, 'decision').err, /a decision is already recorded for this flow: docs\/decisions\//);
   // The engine's own write is no change "outside the task": the scope seal holds and the flow moves on.
   assert.doesNotMatch(say(d, 'status?').out, /CHANGED OUTSIDE THE TASK|SEAL BROKEN/);
+  { const v = cli(d, 'verify'); assert.equal(v.code, 0, 'a full run after the flow\'s records: ' + v.err); }
   assert.equal(cli(d, 'next').code, 0); assert.equal(state(d).phase, 'explain');
 });
 
@@ -91,13 +92,13 @@ test('Plans are throwaway: .flow/ is never committed (the kit ignores it, and ev
   assert.doesNotMatch(st, /\.flow/, st);
 });
 
-test('In a home, a project without its own paths.<name> uses the home\'s (the same fallback rule as the factory settings)', () => {
+test('In a home, a project without its own paths.<name> uses the home\'s; it never takes the home\'s factory settings', () => {
   const home = H.tmp('dechome-'); fs.writeFileSync(home + '/agentio.config.json', JSON.stringify({ home: true, paths: { decisions: 'adr' }, factory: { enabled: true } }));
   const app = home + '/projects/app'; fs.mkdirSync(app, { recursive: true });
   assert.equal(D.relDir(app), 'adr', 'the home\'s paths.decisions'); assert.equal(H.L.setting(app, 'paths.decisions'), 'adr');
-  assert.deepEqual(H.L.factoryConfig(app), { enabled: true });
+  assert.deepEqual(H.L.factoryConfig(app), {}, 'the home\'s factory does not reach a project');
   fs.writeFileSync(app + '/agentio.config.json', JSON.stringify({ paths: { decisions: 'docs/adr' } }));
-  assert.equal(D.relDir(app), 'docs/adr', 'its own wins'); assert.deepEqual(H.L.factoryConfig(app), { enabled: true }, 'each setting falls back on its own');
+  assert.equal(D.relDir(app), 'docs/adr', 'its own wins'); assert.deepEqual(H.L.factoryConfig(app), {}, 'nor with paths of its own');
   fs.writeFileSync(app + '/agentio.config.json', JSON.stringify({ paths: { decisions: '../outside' } })); assert.equal(D.relDir(app), 'docs/decisions', 'never outside the project');
   const lone = H.tmp('declone-'); assert.equal(D.relDir(lone), 'docs/decisions');
 });

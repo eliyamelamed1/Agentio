@@ -7,17 +7,25 @@ What the kit's code reads from Claude Code. A change to any line is the first th
 
 - `UserPromptSubmit`: approvals, receipts, the per-turn text (its cap: `contextBudget.perTurnChars`).
 - `PreToolUse`: the guard and the rules; exit code 2 blocks; `hookSpecificOutput.additionalContext` adds text.
-- `Stop`: the proof (checks green before a turn ends); `systemMessage` reaches the user.
+- `Stop`: the proof (checks green before a turn ends), then the reply-style check, which reads the last reply from the
+  `transcript_path` JSONL; `systemMessage` reaches the user.
+- `SubagentStart`, `SubagentStop` (`session_id`, `agent_id`): the ledger of helper agents still at work; while one runs, a
+  `Stop` counts no red round (3 stops or 30 minutes per helper at most). Never blocks. For a `codebase-owner` (the supervisor)
+  also `agent_type` and, at the stop, `agent_transcript_path`: a verdict counts only inside a run the hooks saw, and its
+  transcript must hold the Write of the verdict (`workflow/hooks/flow-witness.js`).
 
 ## Hook input fields
 
 `session_id`, `cwd`, `prompt`, `hook_event_name`, `tool_name`, `tool_input` (`file_path`, `content`, `command`, `old_string`,
 `new_string`, `edits`, `replace_all`, `notebook_path`, `new_source`), `agent_id` and `agent_type` (who wrote what: independence),
-`transcript_path` (also how `install.js --doctor` tells a real Claude Code firing from a test). The environment variable `CLAUDE_PROJECT_DIR`.
+`transcript_path` (also how `install.js --doctor` tells a real Claude Code firing from a test; a user message the supervisor's
+plan change answers must be a `type: "user"` entry there without `isMeta` or a scheduled marker), `stop_hook_active` (a stop
+that follows a hook's own send-back). The environment variable `CLAUDE_PROJECT_DIR`.
 
 ## Hook settings keys
 
-`matcher` (Edit, Write, MultiEdit, NotebookEdit, Bash, PowerShell), `timeout`, `onFailure` (`"block"`), `disableAllHooks`
+`matcher` (Edit, Write, MultiEdit, NotebookEdit, Bash, PowerShell, Agent, Task, and the prompt-scheduling tools CronCreate,
+ScheduleWakeup, RemoteTrigger and MCP send-later or trigger tools, which the guard blocks while a flow is open), `timeout`, `onFailure` (`"block"`), `disableAllHooks`
 (also in `settings.local.json` and the user's `~/.claude/settings.json`).
 
 ## Skills and agents

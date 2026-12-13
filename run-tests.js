@@ -16,8 +16,9 @@
 // Temp dirs: every test file runs with its own TMPDIR/TEMP/TMP (a fresh dir under the real temp dir), so every mkdtemp in the test, in its
 // helpers and in the scripts it spawns lands there; the dir is removed when the file ends. A failed file keeps it only with
 // AGENTIO_KEEP_TMP=1, and the kept path is printed. (`node --test <file>` alone does not go through here and still leaves its dirs.)
-//   node run-tests.js --only <file>  one test file, no extras (used by test/run-tests.test.js)
-// Each run writes its times to os.tmpdir()/agentio-test-times.json (node scripts/test-times.js --last prints the slowest).
+//   node run-tests.js --only <file>  one test file, no extras, with its own temp dir like every file: the way to run one test file while
+//                                building (the guard blocks `node --test <file>` on a file that names a hook). Writes no times and marks nothing green.
+// Each other run writes its times to os.tmpdir()/agentio-test-times.json (node scripts/test-times.js --last prints the slowest).
 const fs = require('fs'); const os = require('os'); const path = require('path'); const cp = require('child_process');
 const ROOT = __dirname;
 const SKIP = new Set(['node_modules', '.git', 'fixtures', 'vendor']);
@@ -59,7 +60,9 @@ const argv = process.argv.slice(2);
 const opt = (k) => { const i = argv.indexOf(k); return i >= 0 ? argv[i + 1] : null; };
 const set = opt('--set');
 if (set && set !== 'windows') { console.error('run-tests: unknown --set ' + set + ' (known: windows)'); process.exit(2); }
-const mode = argv.includes('--quick') ? 'quick' : argv.includes('--changed') ? 'changed' : 'full';
+// --only: one file and nothing else. It never marks anything green: no times file (not the flow's verified state, not the push gate's
+// record either: neither is written by this runner, only by flow-state.js verify and guards/prepush.js), and its summary says "only".
+const mode = opt('--only') ? 'only' : argv.includes('--quick') ? 'quick' : argv.includes('--changed') ? 'changed' : 'full';
 const cpus = (os.availableParallelism ? os.availableParallelism() : os.cpus().length) || 1;
 const workers = Math.max(1, Number(opt('--workers') || process.env.AGENTIO_TEST_WORKERS) || Math.min(4, cpus));
 let files = allFiles(); let extra = [EVALS, GUIDE];
@@ -81,7 +84,14 @@ let last = {}; try { last = JSON.parse(fs.readFileSync(TIMES, 'utf8')).files || 
 // Slowest first, so the long ones do not start last; the serial ones after the pool.
 const jobs = files.map((f) => ({ name: rel(f), args: ['--test', f], serial: SERIAL.includes(rel(f)) })).concat(extra.map((x) => Object.assign({ serial: false }, x)))
   .sort((a, b) => (last[b.name] || 30000) - (last[a.name] || 30000));
-const env = Object.assign({}, process.env, { AGENTIO_TEST: '1' }); delete env.NODE_TEST_CONTEXT;
+// One mechanics case cache for this run (evals/mechanics.js runShared): a case that passed on a byte-identical installed kit, with the same
+// case and driving code, earlier in this run is not run again by another evals check. Made on first use, removed when the run ends.
+const CASES = path.join(os.tmpdir(), 'agentio-evals-cases-' + require('crypto').randomBytes(6).toString('hex'));
+// One V8 code cache for the run (NODE_COMPILE_CACHE, Node 22.1+; older Node ignores it): the thousands of hook processes the tests spawn
+// compile the same files. Never for the SERIAL jobs: their time budgets are measured the way a user's hooks run. A cache the caller set
+// is used as it is; ours is removed when the run ends.
+const NCC = process.env.NODE_COMPILE_CACHE ? null : path.join(os.tmpdir(), 'agentio-ncc-' + require('crypto').randomBytes(6).toString('hex'));
+const env = Object.assign({}, process.env, { AGENTIO_TEST: '1', AGENTIO_EVALS_CASE_CACHE: CASES }, NCC ? { NODE_COMPILE_CACHE: NCC } : {}); delete env.NODE_TEST_CONTEXT;
 const t0 = Date.now(); const done = []; const fmt = (ms) => (ms / 1000).toFixed(1) + ' s';
 const num = (out, k) => { const m = new RegExp('^# ' + k + ' (\\d+)\\s*$', 'gm'); let v = 0; let x; while ((x = m.exec(out))) v = Number(x[1]); return v; };
 function runOne(job) {
@@ -89,7 +99,7 @@ function runOne(job) {
     const start = Date.now(); let out = '';
     // Lower-case name (not mkdtemp's mixed case): a test may lower-case its temp path (guard-probes, as Windows hashes it) and must find it.
     let tmp = null; try { tmp = path.join(os.tmpdir(), 'agentio-t-' + require('crypto').randomBytes(6).toString('hex')); fs.mkdirSync(tmp); } catch (e) { tmp = null; /* run without a private temp dir */ }
-    const jobEnv = tmp ? Object.assign({}, env, { TMPDIR: tmp, TEMP: tmp, TMP: tmp }) : env;
+    const jobEnv = Object.assign({}, env, tmp ? { TMPDIR: tmp, TEMP: tmp, TMP: tmp } : {}); if (job.serial && NCC) delete jobEnv.NODE_COMPILE_CACHE;
     const child = cp.spawn(process.execPath, job.args, { cwd: ROOT, env: jobEnv });
     child.stdout.on('data', (d) => { out += d; }); child.stderr.on('data', (d) => { out += d; });
     child.on('close', (code) => {
@@ -115,11 +125,12 @@ function failures(r) {
   console.log('run-tests ' + mode + (set ? ' --set ' + set + ' (' + skipped + ' files skipped, evals and guide checks left to the Linux job)' : '') + ': ' + jobs.length + ' jobs, ' + workers + ' workers');
   await pool(jobs.filter((j) => !j.serial), workers);
   await pool(jobs.filter((j) => j.serial), 1);
+  for (const d of [CASES, NCC].filter(Boolean)) try { fs.rmSync(d, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }); } catch (e) { console.log('  could not remove ' + d + ': ' + e.message); }
   const bad = done.filter((r) => r.code !== 0);
   for (const r of bad) console.log('\n===== FAILED: ' + r.job.name + ' (exit ' + r.code + ') =====\n' + (r.job.args[0] === '--test' ? failures(r) : r.out.trim()));
   const sum = (k) => done.reduce((n, r) => n + r[k], 0);
   const wall = Date.now() - t0;
-  try { fs.writeFileSync(TIMES, JSON.stringify({ mode, workers, wallMs: wall, files: Object.fromEntries(Object.entries(last).concat(done.map((r) => [r.job.name, r.ms]))) })); } catch (e) { /* only a convenience */ }
+  if (mode !== 'only') try { fs.writeFileSync(TIMES, JSON.stringify({ mode, workers, wallMs: wall, files: Object.fromEntries(Object.entries(last).concat(done.map((r) => [r.job.name, r.ms]))) })); } catch (e) { /* only a convenience */ }
   console.log('\n# tests ' + sum('tests') + ' / pass ' + sum('pass') + ' / fail ' + sum('fail') + ' / skipped ' + sum('skipped') + ' · ' + (jobs.length - bad.length) + ' of ' + jobs.length + ' jobs ok · ' + mode + ' · ' + fmt(wall));
   process.exit(bad.length ? 1 : 0);
 })();

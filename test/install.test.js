@@ -17,19 +17,22 @@ const read = (f) => fs.readFileSync(f, 'utf8');
 const json = (f) => JSON.parse(read(f));
 const OURS = /[\\/]hooks[\\/]flow-(turn|guard|proof)\.js|[\\/]guards[\\/]launch\.js/;
 const handlers = (s, ev) => ((s.hooks || {})[ev] || []).flatMap((g) => g.hooks || []);
-const ourCount = (s) => ['UserPromptSubmit', 'PreToolUse', 'Stop'].reduce((n, ev) => n + handlers(s, ev).filter((h) => OURS.test(h.command)).length, 0);
+const EVENTS = ['UserPromptSubmit', 'PreToolUse', 'Stop', 'SubagentStart', 'SubagentStop']; // one launcher each
+const ourCount = (s) => EVENTS.reduce((n, ev) => n + handlers(s, ev).filter((h) => OURS.test(h.command)).length, 0);
 const MINE = { hooks: { Stop: [{ hooks: [{ type: 'command', command: 'echo mine' }] }], PreToolUse: [{ matcher: 'Bash', hooks: [{ type: 'command', command: 'node workflow-guard.js' }, { type: 'command', command: 'node mine.js' }] }] }, model: 'x' };
 
 test('Install twice: the repo keeps its own hooks, ours are added once, a second run changes nothing', () => {
   const w = world(); fs.mkdirSync(w.repo + '/.claude'); fs.writeFileSync(w.repo + '/.claude/settings.json', JSON.stringify(MINE, null, 2));
   let r = w.run(w.repo); assert.equal(r.status, 0, r.stderr + r.stdout);
   const s = json(w.repo + '/.claude/settings.json');
-  assert.equal(s.model, 'x'); assert.equal(ourCount(s), 3);
+  assert.equal(s.model, 'x'); assert.equal(ourCount(s), EVENTS.length);
+  for (const ev of EVENTS) assert.equal(handlers(s, ev).find((h) => OURS.test(h.command)).command, 'node "${CLAUDE_PROJECT_DIR}/.claude/guards/launch.js" ' + ev, ev);
+  for (const ev of ['SubagentStart', 'SubagentStop']) assert.equal(handlers(s, ev).find((h) => OURS.test(h.command)).timeout, 15, ev);
   assert.equal(handlers(s, 'Stop').length, 2); assert.equal(handlers(s, 'Stop')[0].command, 'echo mine');
   assert.deepEqual(s.hooks.PreToolUse[0], MINE.hooks.PreToolUse[0]); // the shared group is untouched
   assert.equal(s.hooks.PreToolUse.length, 2);
   const pre = s.hooks.PreToolUse.find((g) => (g.hooks || []).some((h) => OURS.test(h.command)));
-  assert.equal(pre.matcher, 'Edit|Write|MultiEdit|NotebookEdit|Bash|PowerShell|Agent|Task'); assert.equal(pre.hooks[0].timeout, 300); assert.equal(pre.hooks[0].onFailure, 'block');
+  assert.equal(pre.matcher, 'Edit|Write|MultiEdit|NotebookEdit|Bash|PowerShell|Agent|Task|CronCreate|ScheduleWakeup|RemoteTrigger|mcp__.*send_later.*|mcp__.*trigger.*'); assert.equal(pre.hooks[0].timeout, 300); assert.equal(pre.hooks[0].onFailure, 'block');
   assert.equal(handlers(s, 'Stop').find((h) => OURS.test(h.command)).timeout, 900);
   assert.equal(handlers(s, 'UserPromptSubmit')[0].command, 'node "${CLAUDE_PROJECT_DIR}/.claude/guards/launch.js" UserPromptSubmit');
   assert.ok(fs.existsSync(w.repo + '/.claude/settings.json.before-agentio'));
@@ -43,7 +46,7 @@ test('Install into a repo without settings.json creates it, and copies hooks, sk
   for (const f of ['.claude/hooks/flow-turn.js', '.claude/hooks/flow-lib.js', '.claude/hooks/flow-state.js', '.claude/hooks/agentio-user-hooks.js', '.claude/skills/flow/SKILL.md', '.claude/skills/flow/build-page.js', '.claude/skills/flow/page-template.html', '.claude/skills/flow/vendor/mattpocock/LICENSE', 'agentio.config.json'])
     assert.ok(fs.existsSync(w.repo + '/' + f), f);
   assert.equal(fs.existsSync(w.repo + '/.claude/hooks/test'), false); assert.equal(fs.existsSync(w.repo + '/.claude/skills/flow/test'), false);
-  assert.equal(ourCount(json(w.repo + '/.claude/settings.json')), 3);
+  assert.equal(ourCount(json(w.repo + '/.claude/settings.json')), EVENTS.length);
   assert.equal(fs.existsSync(w.home + '/.claude/hooks'), false, 'nothing goes to ~/.claude');
 });
 test('A broken settings.json is refused before anything is copied', () => {
@@ -95,14 +98,14 @@ test('--cloud: no hooks in the repo settings, a setup script, and the user hooks
   const hooksJs = w.repo + '/.claude/hooks/agentio-user-hooks.js';
   const go = () => cp.spawnSync(process.execPath, [hooksJs], { encoding: 'utf8', env: w.env, cwd: tmp('elsewhere-') });
   assert.equal(go().status, 0);
-  const s = json(w.home + '/.claude/settings.json'); assert.equal(ourCount(s), 3);
+  const s = json(w.home + '/.claude/settings.json'); assert.equal(ourCount(s), EVENTS.length);
   const cmd = handlers(s, 'UserPromptSubmit')[0].command; assert.ok(cmd.includes(w.repo + '/.claude/guards/launch.js'), cmd); assert.ok(!cmd.includes('CLAUDE_PROJECT_DIR'));
   const bytes = read(w.home + '/.claude/settings.json'); assert.equal(go().status, 0); assert.equal(read(w.home + '/.claude/settings.json'), bytes);
   // the shell script itself runs on Linux/macOS and does the same
   if (process.platform !== 'win32') {
     const w2 = world(); assert.equal(w2.run('--cloud', w2.repo).status, 0);
     const b = cp.spawnSync('sh', [w2.repo + '/.claude/agentio-cloud-setup.sh'], { encoding: 'utf8', env: w2.env, cwd: tmp('elsewhere-') });
-    assert.equal(b.status, 0, b.stderr); assert.equal(ourCount(json(w2.home + '/.claude/settings.json')), 3);
+    assert.equal(b.status, 0, b.stderr); assert.equal(ourCount(json(w2.home + '/.claude/settings.json')), EVENTS.length);
   }
 });
 test('--cloud twice leaves the repo settings without our hooks', () => {

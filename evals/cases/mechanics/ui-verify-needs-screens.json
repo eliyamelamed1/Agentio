@@ -1,6 +1,6 @@
 {
   "id": "ui-verify-needs-screens",
-  "promise": "A task that changed a UI file cannot leave verify until a desktop and a phone screenshot, taken after the last UI edit, are named in .flow/screens.json.",
+  "promise": "A task that changed a UI file cannot leave simplify or verify until a desktop and a phone screenshot, taken after the last UI edit, are named in .flow/screens.json.",
   "covers": [
     "guides/design-workflow",
     "workflow/hooks/flow-screens.js",
@@ -123,7 +123,16 @@
       ],
       "expect": {
         "allowed": true,
-        "shows": "Now in: Simplify"
+        "shows": "Now in: Verify"
+      }
+    },
+    {
+      "cli": [
+        "next"
+      ],
+      "expect": {
+        "allowed": true,
+        "shows": "Now in: Review"
       }
     }
   ]

@@ -5,7 +5,7 @@
 // slipped past the guard voids approval and proof until the user's own prompt says "kit ok".
 // It cannot help when the hooks are removed or disabled outright: then nothing runs at all. Blocking that is the guard's job.
 const fs = require('fs'); const path = require('path'); const crypto = require('crypto'); const os = require('os');
-const L = require('./flow-lib'); const U = require('./agentio-user-hooks');
+const L = require('./flow-lib'); const U = require('./agentio-user-hooks'); const H = require('./flow-home');
 
 const KIT = path.resolve(__dirname, '..'); // .claude/ in an install, workflow/ in the sources: hooks/ and skills/flow/ sit under both
 const sha = (x) => crypto.createHash('sha1').update(x).digest('hex').slice(0, 16);
@@ -22,7 +22,10 @@ function kitFiles() {
   const fac = [path.join(KIT, 'factory')].concat(path.basename(KIT) === 'workflow' ? [path.join(KIT, '..', 'factory')] : []).flatMap((d) => jsUnder(d));
   // The evals' scripts and baseline (evals/ beside workflow/ in the sources only): the retro gate runs them.
   const ev = path.basename(KIT) === 'workflow' ? jsUnder(path.join(KIT, '..', 'evals')).concat([path.join(KIT, '..', 'evals', 'baseline.json')].filter((f) => fs.existsSync(f))) : [];
-  return Array.from(new Set(hooks.map((f) => path.join(__dirname, f)).concat(L.PAGE_FILES.map((f) => path.join(KIT, 'skills', 'flow', f)), more, guards, fac, ev)));
+  // The installed roles and their manifest (.claude/agents/, .claude/agentio-installed.json): the supervisor's role is checked against them.
+  let ag = []; try { ag = fs.readdirSync(path.join(KIT, 'agents')).filter((f) => f.endsWith('.md')).sort().map((f) => path.join(KIT, 'agents', f)); } catch (e) { /* none */ }
+  ag = ag.concat([path.join(KIT, 'agentio-installed.json')].filter((f) => fs.existsSync(f)));
+  return Array.from(new Set(hooks.map((f) => path.join(__dirname, f)).concat(L.PAGE_FILES.map((f) => path.join(KIT, 'skills', 'flow', f)), more, guards, fac, ev, ag)));
 }
 function jsUnder(dir) {
   let out = []; let entries = []; try { entries = fs.readdirSync(dir, { withFileTypes: true }); } catch (e) { return out; }
@@ -62,6 +65,25 @@ function snapshot(root) { if (!memo) memo = Object.assign(fileHashes(), { 'Claud
 /** The names that differ between two snapshots. */
 function diff(a, b) { return Array.from(new Set(Object.keys(a).concat(Object.keys(b)))).filter((k) => a[k] !== b[k]).sort(); }
 
+// The home's own flow builds the kit (H.homePlanFile): in an installed kit (KIT = <home>/.claude) the sources beside it, ../guards/
+// and ../team/, may change when its approved plan names them. Those few, and only those, are left out of the compare; the fingerprint
+// itself keeps every file, so the one taken when the flow opened (before any plan) and the one "kit ok" takes stay whole. A plan file
+// changed before the approval is still caught: every prompt audits before it takes an approval (flow-turn), with nothing left out while
+// the plan is not approved, an approval waits while the kit changed, and kitChanged is sticky. The live copy is never left out.
+// A replan (flow-replan.js) takes the approval back while the plan changes, but state.tasks still holds the approved plan's tasks
+// until the user's ok applies the new ones: their sources stay left out, and a task the replan adds counts only once approved.
+// Any doubt (the sources' own workflow/, not a home, state unreadable, flow closed or paused, plan never approved): nothing is left out.
+function planSources(root) {
+  const none = () => false;
+  try {
+    if (path.basename(KIT) === 'workflow' || !H.isHome(root) || !H.same(L.real(path.dirname(KIT)), L.real(root))) return none;
+    const st = L.readState(root);
+    const approved = (st && st.approvals && st.approvals.plan === true) || !!(st && st.replan && typeof st.approvedPlan === 'string' && st.approvedPlan);
+    if (!L.isOn(st) || !approved || !Array.isArray(st.tasks)) return none;
+    const globs = st.tasks.flatMap((t) => [].concat(t.files || [], t.tests || []));
+    return (k) => /^\.\.\/(guards|team)\//.test(k) && L.matchAny(globs, k.slice(3));
+  } catch (e) { return none; }
+}
 const loudLine = (what) => 'KIT CHANGED DURING A FLOW: ' + what + '. Approval and proof are void until the user says `kit ok`.';
 /** Compares the flow's fingerprint with the kit now. Sets state.kitChanged (sticky: only the user's "kit ok" clears it) and
  *  returns true when the state needs writing. A flow opened before this check existed gets its fingerprint now. */
@@ -69,7 +91,7 @@ function audit(state, root) {
   if (!L.isOn(state)) return false;
   if (!state.kitBase) { state.kitBase = snapshot(root); return true; }
   if (state.kitChanged) return false;
-  const d = diff(state.kitBase, snapshot(root));
+  const plan = planSources(root); const d = diff(state.kitBase, snapshot(root)).filter((k) => !plan(k));
   if (!d.length) return false;
   state.kitChanged = d.join(', '); return true;
 }

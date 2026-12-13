@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 'use strict';
-// The one command Claude Code runs for each event (UserPromptSubmit, PreToolUse, Stop):
+// The one command Claude Code runs for each event (UserPromptSubmit, PreToolUse, Stop, SubagentStart, SubagentStop):
 //   node .claude/guards/launch.js <Event>      (hook JSON on stdin)
 // It runs the rules in guards/rules/ in a fixed order, in this one process: (1) the workflow engine (flow-turn, flow-guard,
 // flow-proof), (2) the independence guard, (3) the generic rules, light ones by name, heavy ones (the pre-push gate) last.
@@ -17,7 +17,8 @@ const fs = require('fs'); const path = require('path');
 const { engine } = require('./common');
 const L = engine('flow-lib'); const H = engine('flow-home'); const T = engine('flow-timeline');
 const F = require('./firings'); const RO = require('./rules-off');
-const EVENTS = ['UserPromptSubmit', 'PreToolUse', 'Stop'];
+// SubagentStart/SubagentStop: the helper ledger only (flow-proof's rule, flow-helpers.js); never blocked, nothing printed.
+const EVENTS = ['UserPromptSubmit', 'PreToolUse', 'Stop', 'SubagentStart', 'SubagentStop'];
 const ENGINE = ['flow-turn', 'flow-guard', 'flow-proof', 'independence']; // the engine's safety: never switched off, always first
 // A rule with locked: true (config-rules) cannot be switched off either: it is what keeps the switches the user's.
 const switchable = (r) => !ENGINE.includes(r.id) && !r.locked;

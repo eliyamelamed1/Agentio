@@ -75,7 +75,7 @@ function dependsOn(kitRoot) {
   const all = js.join('\n'); const found = (re) => Array.from(new Set(Array.from(all.matchAll(re), (m) => m[1]))).sort();
   const settings = fs.readFileSync(path.join(kitRoot, 'workflow', 'hooks', 'agentio-user-hooks.js'), 'utf8');
   return {
-    events: ['PreToolUse', 'Stop', 'UserPromptSubmit'],
+    events: Array.from(/^const EVENTS = \[([^\]]*)\]/m.exec(settings)[1].matchAll(/'(\w+)'/g), (m) => m[1]).sort(),
     inputFields: found(/\binput\.([a-z]+_[a-z_]+|prompt|cwd)\b/g),
     settingsKeys: ['matcher', 'timeout', 'onFailure', 'disableAllHooks'].filter((k) => settings.includes(k)),
     frontmatter: ['name', 'description', 'tools', 'model', 'effort'],

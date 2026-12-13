@@ -115,7 +115,7 @@ test('questions page: the read-back comes first, and the copied line says whethe
   assert.ok(data.includes(d.readBack.who)); assert.ok(data.includes(d.readBack.notDoing[0]));
   const tpl = fs.readFileSync(path.join(__dirname, '..', 'page-template.html'), 'utf8');
   assert.ok(tpl.indexOf('id="rb"') >= 0 && tpl.indexOf('id="rb"') < tpl.indexOf('id="qs"'), 'the read-back is above the questions');
-  assert.match(tpl, /This is what I understood/); assert.match(tpl, /'Read-back: right'/); assert.match(tpl, /'Read-back: fix: '/);
+  assert.match(tpl, /<h2>What I understood<\/h2>/); assert.match(tpl, /'Read-back: right'/); assert.match(tpl, /'Read-back: fix: '/);
   // Nothing is picked for the user: no default, and an unpicked question is copied as NOT ANSWERED.
   assert.match(tpl, /function qcur\(q\)\{return A\[q\.k\]\|\|''\}/); assert.match(tpl, /'NOT ANSWERED'/); assert.doesNotMatch(tpl, /<em>default<\/em>|marked default/);
 });

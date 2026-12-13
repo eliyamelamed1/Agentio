@@ -39,12 +39,15 @@ function flip(src) {
 }
 const done = (src, at, from, to) => ({ text: src.slice(0, at) + to + src.slice(at + from.length), at, line: src.slice(0, at).split('\n').length, from, to });
 
-const SRC = /\.[cm]?[jt]sx?$/; const SAFE = /^[\w.@+/-]+$/; const NOT_SOURCE = /^(\.flow|\.claude|\.git|node_modules|guards|workflow\/hooks)\//i;
+const SRC = /\.[cm]?[jt]sx?$/; const SAFE = /^[\w.@+/-]+$/; const NOT_SOURCE = /^(\.flow|\.claude|\.git|node_modules)\//i;
+// The kit's hook and guard sources: flipped only when the approved plan of the open flow names the file (never the live .claude/ copy).
+const KIT_SRC = /^(guards|workflow\/hooks)\//i;
+const planNames = (dir, rel) => { const st = L.readState(dir); return L.isOn(st) && !!(st.approvals && st.approvals.plan) && !!L.taskOf(st, rel); };
 const backupPath = (dir) => path.join(L.flowDir(dir), 'mutate-backup.json');
 const LIVE_MS = 3 * 3600 * 1000; // a backup older than this is a dead run's even if its process id was reused
 const alive = (rec) => { if (!(Date.now() - (Number(rec.at) || 0) < LIVE_MS)) return false; try { process.kill(rec.pid, 0); return true; } catch (e) { return e.code === 'EPERM'; } };
 /** Why dir/file may not be flipped (or written back), or null: inside the project, a plain name, project source, no test, no link out. */
-function refusal(dir, file) {
+function refusal(dir, file, back) {
   const abs = path.resolve(dir, String(file || '')); const rel = L.norm(path.relative(dir, abs));
   if (!file || rel === '' || rel.startsWith('../') || rel === '..' || path.isAbsolute(rel)) return (file || '(no file)') + ' is outside the project. Give a changed source file of the project.';
   let real; try { real = L.norm(path.relative(fs.realpathSync(dir), fs.realpathSync(abs))); } catch (e) { return rel + ' cannot be read (' + e.code + ').'; }
@@ -52,6 +55,8 @@ function refusal(dir, file) {
   if (!SAFE.test(rel)) return rel + ': only letters, digits and . _ - @ + / in the file name.';
   if (L.isTestFile(rel)) return rel + ' is a test file. Give the source file the tests should guard.';
   if (NOT_SOURCE.test(rel) || !SRC.test(rel)) return rel + ' is not project source code (JS or TS only; never .flow, .claude, .git or the kit itself).';
+  // A backup (back) is put back whatever the plan says now: a flipped kit source is never left behind.
+  if (KIT_SRC.test(rel) && !back && !planNames(dir, rel)) return rel + ' is a kit source (guards/, workflow/hooks/): it is flipped only when the approved plan of the open flow names it; the live .claude/ copy never.';
   return null;
 }
 /** Puts back the file a mutate run left flipped (killed hard). A line when it did, '' when nothing waited, null when that run is live.
@@ -60,7 +65,7 @@ function recover(dir) {
   const b = backupPath(dir); if (!fs.existsSync(b)) return '';
   let rec = null; try { rec = JSON.parse(fs.readFileSync(b, 'utf8')); } catch (e) { /* unreadable: dropped below */ }
   if (rec && rec.pid && rec.pid !== process.pid && alive(rec)) return null;
-  const bad = !rec || typeof rec.bytes !== 'string' ? 'it cannot be read' : refusal(dir, rec.file);
+  const bad = !rec || typeof rec.bytes !== 'string' ? 'it cannot be read' : refusal(dir, rec.file, true);
   if (bad) { fs.unlinkSync(b); return 'mutate: dropped a broken backup (' + bad + '). If a run was killed, check its file with git diff.'; }
   const abs = path.resolve(dir, rec.file); fs.writeFileSync(abs, Buffer.from(rec.bytes, 'base64'));
   try { fs.utimesSync(abs, rec.atime / 1000, rec.mtime / 1000); } catch (e) { /* the bytes are back; the time is a courtesy */ }

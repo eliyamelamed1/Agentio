@@ -91,11 +91,11 @@
       { "id": "s4", "name": "Build", "sub": "test, code, review", "next": "checks green",
         "what": "For each step: a failing test first, the smallest code that passes, all checks, then two fresh reviewers.",
         "when": "The agents. You are not needed.",
-        "inside": [["Only the plan's files", "can change"], ["Review fails", "back to build, 2 rounds at most, then it asks you"]] },
+        "inside": [["Only the plan's files", "can change, plus extra files it records"], ["Review fails", "back to build, 4 rounds at most, then the result leads with what is open"], ["The loose way", "flow trust: past a rule that only slows the work it acts, the system records it; fixed in place, 2 review rounds"], ["The strict way", "flow strict: every rule blocks; the safety list blocks in both ways"]] },
       { "id": "s5", "name": "Result", "sub": "what was proven", "next": "you approve",
         "what": "A page with what changed and what was proven, and what was not.",
         "when": "Flow builds it; you approve on the result page.",
-        "inside": [["Each agreed behaviour", "marked proven or not"]] }
+        "inside": [["Each agreed behaviour", "marked proven or not"], ["What I did past a rule", "written by the system, listed first, riskiest first"]] }
     ],
     "done": "Done"
   }

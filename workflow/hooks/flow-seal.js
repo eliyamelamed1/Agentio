@@ -8,11 +8,14 @@
 //   plan   plan.json + tasks.json after the user approved them (state.approvedPlan, from flow-lib planHash).
 //   scope  from build entry on (code tasks, in a git project): every file of the tree. A file that changes, appears or goes and is
 //          in no task, no test, no snapshot and not ignored is "changed outside the task" (git, a formatter, a script made it). The
-//          agent reverts it, or the user's own "scope ok" accepts it. A missing scope record is taken again at the next check.
+//          agent reverts it, or the user's own "scope ok" accepts it. A missing scope record is taken again at the next check. In the
+//          loose way it is recorded and taken in, no "scope ok" (flow-loose-guard.js), but for the safety list (.git/, CI ...).
 // Nested repos and submodules inside a project are walked like its own folders, each with its own .gitignore.
 // Checked by flow-turn (every prompt), flow-proof (every stop) and the flow-state commands that move on or record red/verify.
 // Dependency lockfiles are left out of the tree seal: a plain install writes them. A seal record that is missing counts as broken.
-// A broken seal heals by itself when the file is back to its sealed bytes; else only the user's own "seal ok" re-seals.
+// A broken seal heals by itself when the file is back to its sealed bytes; else only the user's own "seal ok" re-seals. A locked test
+// that holds exactly the text the supervisor signed (STATE unlock, flow-unlock.js), or the agent's own fix the loose way recorded
+// (flow-loose-guard.js), is sealed again with it.
 // Known limit: a file is hashed again only when its size or mtime changed, so an edit that keeps both (touch -r, same length)
 // is not seen. Commands that do this on purpose are rare; the guard still blocks the obvious ones before they run.
 const fs = require('fs'); const cp = require('child_process'); const crypto = require('crypto');
@@ -145,14 +148,45 @@ function check(dir, state) {
     if (!s.tree || !s.tree.files) add('seal record for the tree', 'missing');
     else { compare(s.tree.files); for (const f of treeFiles(dir)) if (!s.tree.files[f] && !SCRATCH.test(f)) add(f, 'new'); }
   }
-  for (const t of state.tasks || []) if (t.locked) { if (s.tests && s.tests[t.id]) compare(s.tests[t.id]); else add('seal record for the tests of ' + t.id, 'missing'); }
+  for (const t of state.tasks || []) if (t.locked) { if (s.tests && s.tests[t.id]) { dirty = fixed(dir, state, t.id, s.tests[t.id]) || dirty; compare(s.tests[t.id]); } else add('seal record for the tests of ' + t.id, 'missing'); }
   if (planApproved(state)) {
     if (!s.plan) add('seal record for the plan', 'missing');
     else if (L.planHash(dir) !== state.approvedPlan) add('.flow/plan.json or tasks.json', 'changed');
   }
-  if (scopePhase(dir, state)) { const o = outside(dir, state, s); for (const f of o.list) add(f, 'outside'); dirty = dirty || o.dirty; }
+  if (scopePhase(dir, state)) {
+    const o = outside(dir, state, s); const LG = require('./flow-loose-guard');
+    // The loose way: a file changed outside the task is recorded and taken into the scope (no "scope ok"); the safety list stays an alarm.
+    const alarm = o.list.length && require('./flow-loose').loose() ? LG.outsideSeen(dir, state, o.list) : o.list;
+    for (const f of o.list) if (!alarm.includes(f)) { const x = look(dir + '/' + f, null); if (x) s.scope.files[f] = x; else delete s.scope.files[f]; dirty = true; }
+    for (const f of alarm) add(f, 'outside'); dirty = dirty || o.dirty;
+  }
+  if (s.blind) { require('./flow-loose-guard').blindSeen(dir, state, blindDone(dir, s)); dirty = true; } // the loose way: what an unreadable command changed
   if (dirty) { try { write(dir, s); } catch (e) { /* the cache only saves time */ } }
   return bad;
+}
+/** A signed unlock (flow-unlock.js) whose test now holds exactly the signed text: from now on that text is the test's seal, so the
+ *  fix needs no "seal ok". Only the signed sha256 is taken; any other text stays a broken seal. */
+function fixed(dir, state, id, sealed) {
+  let dirty = false; const on = require('./flow-unlock').on(dir); // off (the owner's switch): a signed unlock seals nothing; my own loose-way fix still does (flow-loose-guard.js)
+  for (const u of (state.unlocks || []).filter((x) => x.task === id && (on || x.loose) && sealed[x.test] && sealed[x.test].h !== x.sha)) {
+    const now = look(dir + '/' + u.test, null); if (now && now.h === u.sha) { sealed[u.test] = now; dirty = true; }
+  }
+  return dirty;
+}
+/** The loose way, before a command the guard cannot read runs (flow-loose-guard.js): the tree as it is now, kept (the last 5) until the
+ *  next check names what changed. `what`: the command as its record holds it. */
+function blindStart(dir, what) {
+  const s = read(dir); const base = (s.scope && s.scope.files) || null;
+  s.blind = (Array.isArray(s.blind) ? s.blind : []).concat({ what, files: fingerprint(dir, treeFiles(dir), base) }).slice(-5); write(dir, s);
+}
+/** What each kept command changed since it ran ([{ what, changed: [files] }]); the snapshots leave `s` (the caller writes it). */
+function blindDone(dir, s) {
+  const files = treeFiles(dir); const has = new Set(files); const out = [];
+  for (const b of Array.isArray(s.blind) ? s.blind : []) {
+    const old = (b && b.files) || {}; const changed = files.filter((f) => { const x = look(dir + '/' + f, old[f]); return !old[f] || !x || x.h !== old[f].h; });
+    out.push({ what: b && b.what, changed: changed.concat(Object.keys(old).filter((f) => !has.has(f))) });
+  }
+  delete s.blind; return out;
 }
 /** Files the tree seal reports as new (not there when it was taken). Only these may be deleted in a tree-sealed phase. */
 function newFiles(dir, state) {
@@ -195,4 +229,4 @@ function sealLine(name, files, of) {
   return 'SEAL BROKEN in ' + name + ': ' + parts.join('; ') + '. ' + tail;
 }
 
-module.exports = { accept, sha, TREE_PHASES, sealPath, sealTree, sealTests, sealPlan, sync, check, newFiles, reseal, rescope, drop, loudLine, treeFiles };
+module.exports = { accept, sha, TREE_PHASES, sealPath, sealTree, sealTests, sealPlan, sync, check, newFiles, reseal, rescope, drop, loudLine, treeFiles, blindStart };

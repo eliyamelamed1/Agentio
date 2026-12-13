@@ -31,6 +31,11 @@ module.exports = {
       const file = String(ti.file_path || ti.notebook_path || ''); if (path.basename(file) !== NAME) return null;
       const after = fileAfter(tool, ti); if (after === null) return null; // the edit itself fails: nothing changes
       const before = parse(readOr(file, '{}')); const now = parse(after); const ids = lost(before, now, rules);
+      // The owner's switches for the supervisor, its unlock and the helper pause (flow-supervisor.js, flow-unlock.js, flow-helpers.js):
+      // on unless the owner wrote false. An agent write changes none of them, either way (on gives up a check, off takes the owner's choice).
+      const flowOf = (c) => (c.flow && typeof c.flow === 'object' && !Array.isArray(c.flow) ? c.flow : {});
+      const on = ['agentUnlock', 'helperPause', 'supervisor'].filter((k) => flowOf(now)[k] !== flowOf(before)[k]);
+      if (on.length) return { block: 'this changes flow.' + on.join(' and flow.') + ' in ' + NAME + ': only the owner switches that on or off (it decides what the supervisor may settle in the user\'s place). Ask the user if it is needed.' };
       return ids.length ? { block: 'this switches off ' + ids.join(', ') + ' in ' + NAME + ': ' + WHY + '. Ask the user to do it if it is needed.' } : null;
     }
     if (tool !== 'Bash' && tool !== 'PowerShell') return null;
@@ -38,8 +43,10 @@ module.exports = {
     const cmd = String(ti.command || ''); const W = engine('flow-walk'); const L = ctx.L; let items;
     const cwd = L.real(L.clean(path.resolve(ctx.root, L.norm(input.cwd || ctx.root))));
     try { items = W.walk(C.withoutHeredocs(cmd), cwd, L.real(L.home())); } catch (e) { items = [{ kind: 'unsure' }]; }
-    // A write the guard cannot read counts when the text names the file (an unreadable write elsewhere is not this rule's).
-    const names = /agentio/i.test(cmd.replace(/["'\\]/g, ''));
+    // A write the guard cannot read counts when the text names the file (an unreadable write elsewhere is not this rule's): its name,
+    // whole or as a glob or a variable may finish it (agentio.config.json, agentio.c*, agentio.$X, $D.config.json), not a folder
+    // that happens to be called Agentio (cd /home/me/Agentio && cat $F).
+    const names = /agentio(?=[.*?[{$])|\$\{?\w*\}?\.?config\.json/i.test(cmd.replace(/["'\\]/g, ''));
     const configs = [L.real(ctx.root) + '/' + NAME, cwd + '/' + NAME].filter((c) => fs.existsSync(c)); // a delete counts only where the file is
     // A folder write counts only when it can delete or replace the file itself: rm -r / git rm -r of a folder that holds it, or a glob
     // whose last name matches it. Writes into the folder (cp x ., tar -x, git restore ., prettier --write .) leave its keys to the

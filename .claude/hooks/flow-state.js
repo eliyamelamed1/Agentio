@@ -1,7 +1,11 @@
 #!/usr/bin/env node
 'use strict';
 // The one way to open a flow and to move between phases. Not a Claude Code event: the agent calls it.
-//   start <type> "<task>" | asked | next | task <id> | red | verify | status | hash | plan-diff | need "<text>"
+//   start <type> "<task>" | asked | next | task <id> | red | verify | status | hash | plan-diff | need "<text>" | replan [--start|--cancel] (flow-replan.js)
+//   extra <file> "<why>": a file the plan missed, opened for the current task with its reason (flow-extra.js)
+//   unlock <test file>: a wrong locked test opens for the one fix the supervisor signed in .flow/UNLOCK-<task>.md (flow-unlock.js)
+//   park "<what>" --why "<why>" [--task <id>]: an open point waits for the final approval; go on (flow-park.js). settle: the supervisor's
+//   verdict (.flow/SETTLE.md) on an open point, within the approved plan (flow-supervisor.js). need "<text>" only when no task can move.
 // In a home (flow-home.js) also: use <name> | projects, and --project <name> anywhere to pick the project.
 // decision [--none "<reason>"]: the flow's one decision record (flow-decisions.js). start ... --card <id>: a factory card (factory/lib.js).
 // timeline [--json | --history]: the flow's times (flow-timeline.js). pace --none "<reason>": no pace record for a trivial flow.
@@ -20,7 +24,7 @@ const argv = process.argv.slice(2);
 const pi = argv.indexOf('--project'); const pick = pi >= 0 ? argv.splice(pi, 2)[1] : null;
 const ci = argv.indexOf('--card'); const cardId = ci >= 0 ? argv.splice(ci, 2)[1] || '' : null;
 const DEC = require('./flow-decisions');
-const T = require('./flow-timeline'); const P = require('./flow-pace'); const ST = require('./flow-stats');
+const T = require('./flow-timeline'); const P = require('./flow-pace'); const ST = require('./flow-stats'); const LO = require('./flow-loose'); const LC = require('./flow-loose-checks'); const LR = require('./flow-loose-review'); // the loose way: its records; checks at the gates, the time limit; the review loop
 const SCR = require('./flow-screens'); // UI work: a desktop and a phone screenshot after the last UI edit (docs/decisions/0019)
 const root = L.projectDir({ cwd: process.cwd() });
 const homeRepo = H.isHome(root) ? root : null;
@@ -70,27 +74,10 @@ const exists = (f) => fs.existsSync(F + '/' + f);
 const read = (f) => { try { return fs.readFileSync(F + '/' + f, 'utf8'); } catch (e) { return ''; } };
 const isCode = () => state.type !== 'research';
 
+const RP = require('./flow-replan'); // tasks.json read and checked; the replan inside the same flow
 function loadTasks() {
-  const tasks = L.readJson(F + '/tasks.json', null);
-  if (!Array.isArray(tasks) || tasks.length === 0) fail('.flow/tasks.json is missing or empty. It must be a list of tasks: [{ "id": "T1", "title": "...", "files": ["src/a.ts"], "tests": ["src/_tests/a.test.ts"] }]');
-  for (const t of tasks) {
-    if (!t.id || !t.title) fail('every task in .flow/tasks.json needs an id and a title.');
-    if (isCode() && (!Array.isArray(t.files) || !t.files.length || !Array.isArray(t.tests) || !t.tests.length)) fail('task ' + t.id + ' needs "files" and "tests" (lists of paths or globs). The guard hook allows edits only to these.');
-  }
-  const plan = L.readJson(F + '/plan.json', null);
-  if (plan && Array.isArray(plan.tasks)) {
-    // The guard enforces tasks.json; the user approved plan.json. They must say the same thing.
-    for (const t of tasks) {
-      const p = plan.tasks.find((x) => x.id === t.id);
-      if (!p) fail('task ' + t.id + ' is in tasks.json but not on the plan page.');
-      if (typeof p.estimate === 'number') t.estimate = p.estimate; // the planner's minutes, kept for the stats record (flow-stats.js)
-      const n = (f) => L.norm(f).replace(/^\.\//, '');
-      const shown = (p.files || []).map(n);
-      const hidden = (t.files || []).concat(t.tests || []).filter((f) => !shown.includes(n(f)));
-      if (hidden.length) fail('task ' + t.id + ': ' + hidden.join(', ') + ' is in tasks.json but not in the "files" the plan page shows. List every file and test the task touches in plan.json too.');
-    }
-  } else if (state.phases.includes('plan')) fail('.flow/plan.json is missing.');
-  state.tasks = tasks.map((t) => Object.assign({ redSeen: false, locked: false }, t));
+  const got = RP.read(dir, state); if (got.error) fail(got.error);
+  const plan = got.plan; state.tasks = got.tasks;
   state.current = state.tasks[0].id; state.estimateTotal = plan && typeof plan.estimate === 'number' ? plan.estimate : undefined; T.add(dir, { k: 'task', id: state.current });
 }
 function walk(base, relDir, acc) {
@@ -108,18 +95,15 @@ function testFiles(task) {
   return plain.concat(globs.length ? walk(dir, '', []).filter((r) => L.matchAny(globs, r)) : []);
 }
 function verify() {
-  const checks = L.runChecks(dir);
+  if (state.phase === 'retro' && state.decision) ST.syncPace(dir, root, state, S.accept); const checks = L.runChecks(dir); // the stats record's pace made true before the run
   for (const r of checks.results) T.run(dir, 'verify ' + r.key, r.cmd, r.ms, r.ok);
   L.writeVerify(dir, checks);
-  state.verified = checks.green; state.verifiedTree = checks.green ? L.treeHash(dir) : null;
-  return checks;
+  state.verified = checks.green; state.verifiedTree = checks.green ? L.treeHash(dir) : null; state.verifiedOutside = checks.green ? H.outsideHash(dir) : null; LC.mark(dir, state, checks.green); // flow-home installLine
+  checks.said = LC.gate(dir, state, checks); return checks; // the loose way: red runs counted at the gates, kept for the end at the limit
 }
-function isVerified() {
-  if (!state.verified || !/^RESULT: GREEN$/m.test(read('VERIFY.md'))) return false;
-  const now = L.treeHash(dir);
-  return !(now && state.verifiedTree && now !== state.verifiedTree);
-}
-let modeSaid = '';
+const isVerified = () => !!state.verified && /^RESULT: GREEN$/m.test(read('VERIFY.md')) && LC.sameTree(dir, state); // green, on the code as it is
+const ran = () => isVerified() || LC.redOk(dir, state); // the loose way: also a red run kept for the end, of the code as it is
+let modeSaid = ''; // the independence mode, said once in the answer of the `next` that records a review
 // The factory add-on, loaded only for a flow that carries a card (factory/lib.js; off unless agentio.config.json enables it).
 const FAC = () => L.factory() || fail('this flow has a card, but this kit has no factory (factory/lib.js). Reinstall the kit.');
 const STATE_CMD = 'node "' + L.norm(__dirname) + '/flow-state.js"' + (homeRepo ? ' --project ' + projName : '');
@@ -138,13 +122,11 @@ function evalsGate() {
   if (r.status === 0) return null;
   return (r.status === 1 ? "the evals gate rolled the retro's rule change back:\n" : 'the evals gate could not run (exit ' + r.status + '):\n') + said.split('\n').slice(-12).join('\n');
 }
-/** The pace record (flow-pace.js): written by a fresh agent (in strong mode its last writer is not the main agent), in form, and with
- *  no change that removes a safety step; or an explicit "pace --none". */
-const NO_DECISION = 'no decision record yet. Write .flow/decision.json and run: ' + STATE_CMD + ' decision, or: ' + STATE_CMD + ' decision --none "<reason>" when nothing was decided.'; // the independence mode, said once in the answer of the `next` that records a review
+const NO_DECISION = 'no decision record yet. Write .flow/decision.json and run: ' + STATE_CMD + ' decision, or: ' + STATE_CMD + ' decision --none "<reason>" when nothing was decided.';
 /** The review records of this round: the code (or result) review, and a factory card's lens records. */
 const reviewRecords = () => [['code', read('REVIEW.md')]].concat(['security', 'second', 'page'].map((l) => [l, read('REVIEW-' + l + '.md')])).filter((x) => x[1]);
 const GATES = {
-  questions: () => (!state.asked ? 'every flow starts by interviewing the user: write .flow/questions.json (readBack and at least one question, no default answers), build the page, run: flow-state.js asked, and wait for the user.' : !state.answered ? 'the questions page waits for the user. Stop until they answer every question.' : state.card ? FAC().leaveQuestions(dir, state) : null),
+  questions: () => (!state.asked ? 'every flow starts by interviewing the user: write .flow/questions.json (readBack and at least one question; each option gives and costs, your pick marked, nothing pre-selected), build the page, run: flow-state.js asked, and wait for the user.' : !state.answered ? 'the questions page waits for the user. Stop until they answer every question.' : state.card ? FAC().leaveQuestions(dir, state) : null),
   reproduce: () => { loadTasks(); return null; },
   plan: () => {
     if (!state.approvals.plan) return 'the plan is not approved. Build the plan page, show it, and wait. Only the user can approve it (/flow ok).';
@@ -153,28 +135,31 @@ const GATES = {
     if (!exists('plan.html')) return '.flow/plan.html is missing. Build it with build-page.js plan.';
     return null;
   },
-  tests: () => (L.currentTask(state) && L.currentTask(state).redSeen ? null : 'the test of ' + state.current + ' has not run red. Write it, then run: flow-state.js red'),
-  build: () => { const t = state.tasks.find((x) => !x.redSeen); return t ? 'task ' + t.id + ' never went red, so it was not built test-first. Run: flow-state.js task ' + t.id : null; },
+  tests: () => (L.currentTask(state) && L.currentTask(state).redSeen ? null : LO.pass(dir, state, { kind: 'tests-first', what: 'task ' + state.current, detail: 'the tests phase was left before its test ran red' }) ? null : 'the test of ' + state.current + ' has not run red. Write it, then run: flow-state.js red'),
+  build: () => { const t = state.tasks.find((x) => !x.redSeen && !LO.pass(dir, state, { kind: 'tests-first', what: 'task ' + x.id, detail: 'built without its test running red first' })); return t ? 'task ' + t.id + ' never went red, so it was not built test-first. Run: flow-state.js task ' + t.id : null; },
   work: () => null,
-  verify: () => (isVerified() ? SCR.why(L, dir, state) : 'not verified. Run: flow-state.js verify (tests, typecheck and lint must be green on the current files).'),
-  simplify: () => (isVerified() ? SCR.why(L, dir, state) : 'the simplify pass changed files. Run: flow-state.js verify'),
+  verify: () => (ran() ? SCR.why(L, dir, state) : 'not verified. Run: flow-state.js verify (tests, typecheck and lint must be green on the current files).'),
+  simplify: () => (L.quick(state) ? !LO.loose() && require('./flow-proof').quickGate(dir, state) : !ran() ? 'the simplify pass changed files. Run: flow-state.js verify' : null) || SCR.why(L, dir, state), // before verify: changed-files checks (L.quick), none in the loose way
   review: () => {
-    if (isCode() && !isVerified()) return 'files changed since the last green run. Run: flow-state.js verify';
+    if (isCode() && !ran()) return 'files changed since the last green run. Run: flow-state.js verify';
     const shots = SCR.why(L, dir, state); if (shots) return shots;
     const text = read('REVIEW.md'); const m = /^RESULT: (PASS|FAIL)\s*$/m.exec(text);
     if (!m) return '.flow/REVIEW.md needs one line that is exactly "RESULT: PASS" or "RESULT: FAIL", written by the review agent.';
     const ind = IND.check(dir, state, 'review'); if (!ind.ok) return ind.why; // a FAIL from the author counts no more than a PASS
     modeSaid = IND.modeLine(ind.mode);
     if (state.card) { const f = FAC().reviewWhy(dir, state, IND); if (f) return f; } // every lens the card's risk tier names (FAIL included)
-    else if (m[1] === 'FAIL') return 'FAIL';
+    else { const v = LR.gate(dir, state, IND, m[1]); if (v) return v; } // FAIL; the loose way: a security re-read after a security fix
     const skipped = (/^## Skipped[ \t]*$([\s\S]*?)(?=^## )/m.exec(text + '\n## ') || [, ''])[1].split(/\r?\n/).filter((l) => /^\s*[-*] /.test(l));
     const bare = skipped.filter((l) => !/reason:/i.test(l));
     if (bare.length) return 'every skipped finding needs a reason ("- finding — reason: ..."). Missing on ' + bare.length + ' line(s).';
     return null;
   },
-  retro: () => (!exists('RETRO.md') ? '.flow/RETRO.md is missing. Write up to 3 lessons.' : !state.decision ? NO_DECISION : P.retroWhy(dir, root, state, IND, STATE_CMD) || evalsGate()),
+  // The flow's records (decision, stats, the kit's guide page) land in the repo in retro: a full run must pass after the last of them.
+  retro: () => (!exists('RETRO.md') ? '.flow/RETRO.md is missing. Write up to 3 lessons.' : !state.decision ? NO_DECISION : P.retroWhy(dir, root, state, IND, STATE_CMD) || (ST.syncPace(dir, root, state, S.accept) && save(), null) || evalsGate()
+    || (isCode() && !ran() ? 'no green full run after the flow\'s records (or a later change). Run: ' + STATE_CMD + ' verify' : null) || LR.lateSec(dir, state, true)), // a security fix after the review: read again
   explain: () => {
-    if (!exists('explain.html')) return '.flow/explain.html is missing. Build it with build-page.js explain.';
+    const sec = LR.lateSec(dir, state, true); if (sec) return sec + '.'; save(); // a late security re-read that fails: marked, the page leads with it
+    if (!exists('explain.html')) return '.flow/explain.html is missing. Build it with build-page.js explain.'; const old = require('./flow-stamp').stale(dir, state); if (old) return old + '.';
     return 'the explain page is built. The flow now waits for the user (/flow ok). Do not continue.'; // always: no setting skips this stop
   },
 };
@@ -191,18 +176,20 @@ if (verb === 'start') {
   const old = ['VERIFY.md', 'REVIEW.md', 'PLAN-CRITIC.md', 'RETRO.md', 'PACE.md', 'DECISIONS.md', 'LATER.md', 'plan.html', 'explain.html', 'questions.html', 'tasks.json', 'plan.json', 'explain.json', 'questions.json'].filter((f) => fs.existsSync(F + '/' + f)).concat(fs.existsSync(F) ? fs.readdirSync(F).filter((f) => /^REVIEW-(?:(?:security|second|page)(?:-\d+)?|\d+)\.md$/.test(f)) : []);
   if (old.length) { const h = F + '/history/' + new Date().toISOString().replace(/[:.]/g, '-'); fs.mkdirSync(h, { recursive: true }); for (const f of old) fs.renameSync(F + '/' + f, h + '/' + f); }
   state = { active: true, paused: false, type, task: words.join(' ').trim() || (card && card.title) || '', phases: L.TYPES[type], phase: L.TYPES[type][0], approvals: { plan: false, explain: false }, tasks: [], current: null, proofRounds: 0, reviewRounds: 0, verified: false, started: new Date().toISOString() };
-  state.kitBase = K.snapshot(root); // the tamper check compares against the kit as it is when the flow opens
+  state.kitBase = K.snapshot(root); state.switches = L.switchesAt(dir); // the tamper check compares against the kit as it is when the flow opens; an owner's switch false now stays false (flow-lib switchFloor)
+  { const g = require('child_process').spawnSync('git', ['rev-parse', '--verify', '-q', 'HEAD'], { cwd: dir, encoding: 'utf8' }); if (g.status === 0 && /^[0-9a-f]{40,64}$/.test(g.stdout.trim())) state.openedAt = g.stdout.trim(); } // install.js --check compares the live copy with it (scripts/install/waiting.js)
   if (card) { state.card = card; L.factory().onStart(dir, state); }
   S.drop(dir); IND.drop(dir); S.sync(dir, state, true); fs.rmSync(retroBase(), { force: true }); T.begin(dir, state); state.depth = P.depthStart(L, root); // the review depth at the start (and at install): it may grow, never shrink // the first phase changes no project file: seal the tree now
   // The guides this task uses (guards/context.js guidesForFlow): a research task is told to skip the code-only ones.
   let guides = ''; try { const g = L.guard('context').guidesForFlow(root, type); if (g.skip.length) guides = '\nGuides for a ' + type + ' task: ' + (g.use.join(', ') || 'none') + '. The ' + g.skip.length + ' code-only guides do not apply.'; } catch (e) { /* no guards installed */ }
   const decided = DEC.startLine(dir); // what is decided is not asked again (docs/decisions/0006)
   const depthNote = P.depthNote(L, root); if (depthNote) warn = warn.concat(depthNote);
+  const noFlow = LO.fromNoFlow(dir, state); if (noFlow) warn = warn.concat(noFlow + ' file' + (noFlow > 1 ? 's' : '') + ' edited with no flow open since the last flow: taken into this flow\'s record; its result page lists them.');
   done('Flow opened. Type: ' + type + '.' + (card ? ' Card ' + card.id + ', tier ' + card.tier + '.' : '') + guides + (decided ? '\n' + decided : '') + (warn.length ? '\n' + warn.join('\n') : ''));
 }
 // The project's flow stats and the last flows' timelines: read-only, with or without a flow open.
 if (verb === 'stats' && rest[0] === '--rewrite') {
-  if (!state || !state.statsFile || !['explain'].includes(state.phase)) fail('stats --rewrite is for the explain phase of a flow that has its record.');
+  if (!state || !state.statsFile || !['retro', 'explain'].includes(state.phase)) fail('stats --rewrite is for the retro and explain phases of a flow that has its record.');
   const sf = ST.write(dir, root, state); S.accept(dir, [sf]); L.writeState(dir, state); process.stdout.write(where + 'Rewrote ' + sf + ' from the timeline.\n'); process.exit(0);
 }
 if (verb === 'stats' && rest[0] === '--value') { const v = ST.verified(dir); const r = ST.valueReport(v.recs); process.stdout.write(where + (rest.includes('--json') ? JSON.stringify(r, null, 1) : ST.valueText(r)) + '\n'); process.exit(0); }
@@ -215,10 +202,10 @@ if (verb === 'pace') {
   if (rest[0] !== '--none') fail('usage: pace --none "<reason>" (a trivial flow with nothing to learn about its pace). Otherwise a fresh agent writes .flow/PACE.md.');
   if (!['retro', 'explain'].includes(state.phase)) fail('pace --none is for the retro phase (now: ' + state.phase + ').');
   const why = rest.slice(1).join(' ').trim(); if (!why) fail('give the reason: pace --none "<reason>"');
-  state.pace = { none: why.slice(0, 200) }; done('No pace record: ' + state.pace.none + '.');
+  state.pace = { none: why.slice(0, 200) }; const sf = ST.syncPace(dir, root, state, S.accept); done('No pace record: ' + state.pace.none + '.' + (sf ? '\nStats: ' + sf + ' rewritten with it; run ' + STATE_CMD + ' verify before next.' : ''));
 }
 // The flow's approvals with their receipts (guards/receipts.js): what was accepted, when, by which message. A forged one shows here.
-if (verb === 'status') { let got = []; try { const R = L.guard('receipts'); got = R.show(R.list(dir, state.started)); } catch (e) { /* no guards installed */ } done('Approvals in this flow (receipts):\n' + (got.join('\n') || '- none yet')); }
+if (verb === 'status') { let got = []; try { const R = L.guard('receipts'); got = R.show(R.list(dir, state.started)); } catch (e) { /* no guards installed */ } done('Approvals in this flow (receipts):\n' + (got.join('\n') || '- none yet') + '\n' + require('./flow-park').lines(state) + '\n' + require('./flow-extra').lines(state) + '\n' + require('./flow-unlock').lines(state) + '\n' + require('./flow-supervisor').lines(dir, state)); }
 if (verb === 'asked') {
   if (state.phase !== 'questions') fail('asked is for the questions phase only.');
   if (!exists('questions.html')) fail('.flow/questions.html is missing. Build it first.');
@@ -228,20 +215,33 @@ if (verb === 'asked') {
 if (verb === 'hash') { process.stdout.write(where + 'plan ' + IND.hashOf(dir, 'plan') + '\n' + (isCode() ? 'code ' : 'result ') + IND.hashOf(dir, 'code') + '\n' + (state.card ? 'page ' + IND.hashOf(dir, 'page') + '\n' : '')); process.exit(0); }
 // The critic of a changed plan gets what changed since the version a critic last signed; it still signs the whole plan's hash.
 if (verb === 'plan-diff') { process.stdout.write(where + IND.planDiff(dir).text + '\n'); process.exit(0); }
-if (verb === 'need') { state.needYou = rest.join(' ').trim() || null; state.needBy = 'agent'; state.redNoted = false; done(); }
+// A file the approved plan missed: recorded with its reason, opened for the current task, shown first at the end (flow-extra.js).
+if (verb === 'extra') { const r = require('./flow-extra').record(dir, state, rest); if (r.error) fail(r.error); if (r.changed) done(r.text); process.stdout.write(where + r.text + '\n'); process.exit(0); }
+// A locked test that is itself wrong: opened for one fix whose exact text the supervisor signed in .flow/UNLOCK-<task>.md (flow-unlock.js).
+if (verb === 'unlock') { const r = require('./flow-unlock').unlock(dir, state, rest, projName); if (r.error) fail(r.error); done(r.text); }
+if (verb === 'park' || verb === 'settle') { const r = require(verb === 'park' ? './flow-park' : './flow-supervisor')[verb](dir, state, rest); if (r.error) fail(r.error); done(r.text); }
+if (verb === 'need') { const kept = require('./flow-park').need(dir, state, rest.join(' ')); if (kept) done(kept); /* the loose way: kept for the end */ state.needYou = rest.join(' ').trim() || null; state.needBy = 'agent'; state.redNoted = false; done(); }
+// The user asked for a change mid-flow: the plan changes in place and waits for their ok (flow-replan.js); nothing moves on meanwhile.
+if (verb === 'replan') { const r = RP.open(dir, state, projName, rest[0]); if (r.error) fail(r.error); done(r.text); }
+if (RP.waiting(state) && ['next', 'red', 'task'].includes(verb)) fail('a replan is open: ' + (RP.ready(state) ? 'the changed plan waits for the user\'s ok (.flow/plan.html).' : 'finish it (STATE replan) or cancel it (STATE replan --cancel).') + ' Nothing moves on until then.');
 // The flow's one decision record, written by the engine into the project, or an explicit "none" with its reason.
 if (verb === 'decision') {
   if (!['retro', 'explain'].includes(state.phase)) fail('the decision is recorded in the retro or explain phase (now: ' + state.phase + ').');
   if (state.decision) fail('a decision is already recorded for this flow: ' + (state.decision.file || 'none (' + state.decision.none + ')') + '.');
+  let said;
   if (rest[0] === '--none') {
     const why = rest.slice(1).join(' ').trim(); if (!why) fail('give the reason: decision --none "<reason>"');
-    state.decision = { none: why.slice(0, DEC.LIM.reason) }; done('No decision recorded: ' + state.decision.none + '. The explain page says so.');
+    state.decision = { none: why.slice(0, DEC.LIM.reason) }; said = 'No decision recorded: ' + state.decision.none + '. The explain page says so.';
+  } else {
+    const draft = L.readJson(F + '/decision.json', null); const p = draft ? DEC.draftProblems(draft) : ['.flow/decision.json is missing: { "title", "decisions": [..], "why", "rejected": [..] }'];
+    if (p.length) fail('the decision was not written. Fix .flow/decision.json:\n- ' + p.join('\n- '));
+    const w = DEC.writeRecord(dir, draft, new Date().toISOString().slice(0, 10), state.card && state.card.id);
+    S.accept(dir, [w.file, w.index]); // the engine's own write is not a change outside the task
+    state.decision = { file: w.file }; said = 'Decision kept: ' + w.file + ' (index: ' + w.index + ').';
   }
-  const draft = L.readJson(F + '/decision.json', null); const p = draft ? DEC.draftProblems(draft) : ['.flow/decision.json is missing: { "title", "decisions": [..], "why", "rejected": [..] }'];
-  if (p.length) fail('the decision was not written. Fix .flow/decision.json:\n- ' + p.join('\n- '));
-  const w = DEC.writeRecord(dir, draft, new Date().toISOString().slice(0, 10), state.card && state.card.id);
-  S.accept(dir, [w.file, w.index]); // the engine's own write is not a change outside the task
-  state.decision = { file: w.file }; done('Decision kept: ' + w.file + ' (index: ' + w.index + ').');
+  // Every record the flow lands in the repo is written now, in retro, so the green full run that leaving retro needs comes after them.
+  const sf = ST.writeKept(dir, root, state, S.accept); const g = DEC.rebuildGuide(dir); if (g && g.file) S.accept(dir, [g.file].concat(g.also));
+  done(said + (sf ? '\nStats: ' + sf + '.' : '') + (g ? (g.file ? ' Guide page rebuilt: ' + g.file + '.' : ' ' + g.error) : '') + (isCode() && !ran() ? '\nNow run: ' + STATE_CMD + ' verify (a full run after the flow\'s last record), then next.' : ''));
 }
 if (verb === 'task') {
   if (!state.tasks.some((t) => t.id === rest[0])) fail('no task "' + rest[0] + '". Tasks: ' + state.tasks.map((t) => t.id).join(', '));
@@ -256,10 +256,10 @@ if (verb === 'red') {
   const files = testFiles(task);
   if (!files.length) fail('no test file of ' + task.id + ' exists yet (' + task.tests.join(', ') + ').');
   const cfg = L.readConfig(dir);
-  const cmd = cfg.testFile ? cfg.testFile.replace('{files}', () => files.map((f) => '"' + f + '"').join(' ')) : cfg.test;
+  const cmd = LC.redCmd(dir, cfg, files); // its test files only when a per-file command is known, else the full run
   if (!cmd) fail('no test command. Set "test" in .flow/config.json');
-  const r = L.run(cmd, dir, cfg.timeoutSec); T.run(dir, 'red', cmd, r.ms, r.ok);
-  if (r.ok) fail('the tests pass. A new test must fail before the code is written. Output:\n' + L.tail(r.out, 15));
+  const r = LC.timed(dir, cfg, cmd); T.run(dir, 'red', cmd, r.ms, r.ok); const lim = LC.said(dir, state, { results: [r] }); if (lim.length) { save(); process.stderr.write(lim.join('\n') + '\n'); }
+  if (r.timedOut) fail('the test run timed out, not recorded: run it again or narrow the test.'); if (r.ok) fail('the tests pass. A new test must fail before the code is written. Output:\n' + L.tail(r.out, 15));
   task.redSeen = true; task.redAt = new Date().toISOString(); task.locked = true; S.sealTests(dir, task);
   done('Red recorded for ' + task.id + '. Its tests are now locked. Last lines:\n' + L.tail(r.out, 8));
 }
@@ -267,7 +267,7 @@ if (verb === 'verify') {
   sealGate('Verify cannot pass.');
   const checks = verify(); save();
   const lines = checks.results.map((r) => r.key + ': ' + (r.ok ? 'pass' : 'FAIL')).concat(checks.notRun.map((k) => k + ': not run'));
-  process.stdout.write(lines.join('\n') + '\nSee .flow/VERIFY.md\n');
+  process.stdout.write(lines.concat(checks.said).join('\n') + '\nSee .flow/VERIFY.md\n');
   if (!checks.green) { for (const r of checks.results.filter((x) => !x.ok)) process.stderr.write('--- ' + r.key + ' ---\n' + L.tail(r.out, 25) + '\n'); process.exit(1); }
   process.exit(0);
 }
@@ -276,23 +276,22 @@ if (verb === 'next') {
   if (state.kitChanged) fail(K.loudLine(state.kitChanged) + ' The flow cannot move on. Tell the user this line as it is.');
   S.sync(dir, state); sealGate('The flow cannot move on.'); // no create: a tree seal that is gone is a broken seal, not a new one
   const fixed = state.card ? FAC().reconcile(dir) : []; // a card file that claims what the engine never set is put back first
-  const why = GATES[state.phase]();
+  let why = GATES[state.phase](); let open = false; // open: the last review round failed too; the flow goes on, no call to the user
   if (state.phase === 'review' && why === 'FAIL') {
-    if (state.reviewRounds >= L.MAX_ROUNDS) { state.needBy = 'hook'; state.needKind = 'review'; state.needYou = 'the review still fails after ' + L.MAX_ROUNDS + ' fix rounds. See .flow/REVIEW.md and decide.'; save(); fail(state.needYou + ' Stop and ask the user.'); }
-    T.reviewRound(dir, state.reviewRounds + 1, reviewRecords()); T.add(dir, { k: 'phase', from: 'review', to: isCode() ? 'build' : 'work' });
-    state.reviewRounds += 1; state.phase = isCode() ? 'build' : 'work'; state.verified = false; fs.renameSync(F + '/REVIEW.md', F + '/REVIEW-' + state.reviewRounds + '.md'); if (state.card) FAC().archiveLenses(dir, state.reviewRounds); IND.mark(dir);
-    S.sync(dir, state, true);
-    done(modeSaid + '\nReview failed. Back to ' + state.phase + ', round ' + state.reviewRounds + ' of ' + L.MAX_ROUNDS + '. Fix the findings under "## Fix" in .flow/REVIEW-' + state.reviewRounds + '.md' + (state.card ? ' and the lens records REVIEW-<lens>-' + state.reviewRounds + '.md' : '') + '. New tests go in new test files. Then verify, go forward, and spawn new reviewers.');
+    const n = state.reviewRounds += 1; open = n >= LR.rounds(); const here = LR.failed(dir, state, n, open, read('REVIEW.md') + read(LR.SEC_FILE)); // the loose way: fixed in place
+    T.reviewRound(dir, n, reviewRecords()); if (!open && !here) T.add(dir, { k: 'phase', from: 'review', to: isCode() ? 'build' : 'work' });
+    fs.renameSync(F + '/REVIEW.md', F + '/REVIEW-' + n + '.md'); if (state.card) FAC().archiveLenses(dir, n); else LR.archive(dir, n); IND.mark(dir);
+    if (open) { why = null; state.reviewOpen = true; state.reviewFindings = '.flow/REVIEW-' + n + '.md'; modeSaid = (modeSaid ? modeSaid + '\n' : '') + 'Review still fails after ' + n + ' rounds. The flow goes on: the explain page leads with the open findings of ' + state.reviewFindings + ' (review.left).'; }
+    else if (here) done((modeSaid ? modeSaid + '\n' : '') + here);
+    else { state.phase = isCode() ? 'build' : 'work'; state.verified = false; S.sync(dir, state, true); done(modeSaid + '\nReview failed. Back to ' + state.phase + ', round ' + n + ' of ' + L.REVIEW_ROUNDS + '. Fix the findings under "## Fix" in .flow/REVIEW-' + n + '.md' + (state.card ? ' and the lens records REVIEW-<lens>-' + n + '.md' : '') + '. New tests go in new test files. Then verify, go forward, and spawn new reviewers.'); }
   }
   if (why) fail((fixed.length ? fixed.join('\n') + '\n' : '') + 'Cannot leave "' + state.phase + '": ' + why);
-  if (state.phase === 'review') T.reviewRound(dir, state.reviewRounds + 1, reviewRecords());
-  const left = state.phase; state.phase = state.phases[state.phases.indexOf(state.phase) + 1]; state.needYou = null; state.proofRounds = 0;
+  if (state.phase === 'review' && !open) T.reviewRound(dir, state.reviewRounds + 1, reviewRecords());
+  const left = state.phase; state.phase = state.phases[state.phases.indexOf(state.phase) + 1]; state.needYou = null; require('./flow-proof').resetRounds(state);
   T.add(dir, { k: 'phase', from: left, to: state.phase });
-  // The flow's stats record, beside its decision record (flow-stats.js); rewritten with the final times when the user closes the flow.
-  if (state.phase === 'explain') { try { const sf = ST.write(dir, root, state); S.accept(dir, [sf]); } catch (e) { process.stderr.write('[flow-state] the stats record could not be written: ' + String(e.message || e).split('\n')[0] + '\n'); } }
   if (state.phase === 'explain' && state.card) FAC().onExplain(dir, state);
   if (state.phase === 'retro' && fs.existsSync(GATE)) gate(['--snapshot', retroBase()]); // the skill text before the retro edits it
   S.sync(dir, state, true);
   done(fixed.concat(modeSaid ? [modeSaid] : []).join('\n') + (fixed.length || modeSaid ? '\n' : '') + 'Now in: ' + L.LABEL[state.phase]);
 }
-fail('usage: start <type> "<task>" [--card <id>] | next | task <id> | red | verify | decision [--none "<reason>"] | pace --none "<reason>" | timeline [--json|--history] | stats | status | hash | plan-diff | need "<text>" | mutate <file>');
+fail('usage: start <type> "<task>" [--card <id>] | next | task <id> | red | verify | decision [--none "<reason>"] | pace --none "<reason>" | timeline [--json|--history] | stats | status | hash | plan-diff | park "<what>" --why "<why>" [--task <id>] | need "<text>" (park first; need only when no task can move) | settle | extra <file> "<why>" | unlock <test file> | replan [--start|--cancel|--supervisor] | mutate <file>');

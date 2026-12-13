@@ -7,15 +7,12 @@ const fs = require('fs'); const path = require('path');
 const L = require('./flow-lib');
 const { parse, writes, inner, applet, quote, SHELL_WRAP, NULLS } = require('./flow-shell');
 const C = require('./flow-cmds'); const M = require('./flow-match'); const P = require('./flow-paths');
-const { LAUNCHER, HOOK_TEXT, scriptRun, scriptReach, SHELLS, trusted } = require('./flow-script');
+const { LAUNCHER, HOOK_TEXT, scriptRun, scriptReach, inlineReach, flowOnly, SHELLS, trusted } = require('./flow-script');
 // Caps on the work one command may cost: the hook has a time limit, and a hook that runs out of time lets the call through.
-const MAX_CMD = 20000;
-const MAX_CDS = 1000; // folder changes (cd, pushd, -C ...) one command may make; past it the guard stops reading: unsure
+const MAX_CMD = 20000; const MAX_CDS = 1000; // folder changes (cd, pushd, -C ...) one command may make; past it the guard stops reading: unsure
 const MAX_DEPTH = 256; // segments in one path; a deeper one is unsure (a long "cd x && cd x ..." chain builds one)
 const tooDeep = (p) => p.split('/').length > MAX_DEPTH;
-
-const UNREADABLE = /[$`]|%[A-Za-z_][A-Za-z0-9_]*%|^~/;
-const GLOB = /[*?[]/;
+const UNREADABLE = /[$`]|%[A-Za-z_][A-Za-z0-9_]*%|^~/; const GLOB = /[*?[]/;
 // A backslash the two readings of parse() differ on: before a plain character (\a \_ \. \- \1).
 const WIN_BACKSLASH = /\\[^\s'"$`\\;&|<>(){}*?[\]!#]/;
 const NOCASEGLOB = /\bshopt\b[^;&|\n]*\s-s\b[^;&|\n]*\bnocaseglob\b/;
@@ -114,13 +111,14 @@ function runnerOf(ws) {
   if (/^(npm|pnpm|yarn|bun)$/.test(v) && /^(exec|x|dlx)$/.test(sub)) {
     let k = 2; while (k < ws.length && /^-/.test(ws[k]) && ws[k] !== '--') k += /^(-p|--package|-c|--call)$/.test(ws[k]) ? 2 : 1;
     if (ws[k] === '--') k++;
-    return ws.slice(k).map(quote).join(' ');
+    const t = ws.slice(k); const dd = t.indexOf('--', 1); if (dd > 0) t.splice(dd, 1); // npm exec <pkg> -- <args>: the args are the tool's own
+    return t.map(quote).join(' ');
   }
   return null;
 }
 // A kit hook run by hand gets whatever stdin the agent writes, so a fake "ok", "kit ok", "seal ok" or "/flow reset" would count as
 // the user's. Only Claude Code runs them. flow-state.js is the agent's own command and stays runnable.
-const HOOK_FILE = /^(flow-turn|flow-proof|flow-guard|agentio-user-hooks)(\.[cm]?js)?$/i;
+const HOOK_FILE = /^(flow-turn|flow-proof|flow-guard|flow-helpers|agentio-user-hooks)(\.[cm]?js)?$/i;
 // Inline code that loads or runs one of them: require("./.claude/hooks/flow-" + "turn"), spawn("node", [".../flow-turn.js"]).
 const HOOK_LOAD = new RegExp('\\b(require|import|fork|spawn\\w*|exec\\w*)\\s*\\([^)]*(' + HOOK_TEXT.source + ')', 'i');
 const JS_RUN = /^(node|nodejs|bun|deno|tsx|ts-node)(\.exe)?$/i;
@@ -129,7 +127,7 @@ const CODE_FLAG = /^(-[a-zA-Z]*[epr]|--(eval|print|require|import|loader|experim
 const hookDirs = [__dirname]; let sigs = null;
 function hookSigs() {
   if (sigs) return sigs; sigs = new Map();
-  for (const d of hookDirs) for (const f of ['flow-turn.js', 'flow-proof.js', 'flow-guard.js', 'agentio-user-hooks.js', 'launch.js']) {
+  for (const d of hookDirs) for (const f of ['flow-turn.js', 'flow-proof.js', 'flow-guard.js', 'flow-helpers.js', 'agentio-user-hooks.js', 'launch.js']) {
     try { const b = fs.readFileSync(d + '/' + f); if (b.length) sigs.set(b.length + ':' + require('crypto').createHash('sha1').update(b).digest('hex'), f); } catch (e) { /* not there */ }
   }
   return sigs;
@@ -208,7 +206,7 @@ function walk(command, base0, home, depth, acc, rebound, oneReading, windowsFirs
     if (/[$\`]/.test(ws[0])) { out.push({ kind: 'unsure', why: 'the command itself is a variable (' + ws[0] + ')' }); continue; }
     // source / . run a script in this shell: allowed like any script file (the seals catch what it changes), but the folder the rest
     // of the line runs in is no longer known.
-    if (v0 === 'source' || v0 === '.') { segRedirs(cwd); const why = scriptReach(ws[1], cwd, R); if (why) out.push({ kind: 'scriptrun', why }); prev = cwd; cwd = null; lost = seg.words; continue; }
+    if (v0 === 'source' || v0 === '.') { segRedirs(cwd); const why = scriptReach(ws[1], cwd, R); if (why) out.push({ kind: flowOnly(why) ? 'reach' : 'scriptrun', why }); prev = cwd; cwd = null; lost = seg.words; continue; }
     const to = ws.slice(1).find((a) => a === '-' || !/^-/.test(a));
     if (/^(cd|chdir|Set-Location|sl|pushd)$/i.test(v0)) {
       if (++out.cds > MAX_CDS) { out.push({ kind: 'unsure', why: 'more than ' + MAX_CDS + ' folder changes' }); return out; }
@@ -224,11 +222,11 @@ function walk(command, base0, home, depth, acc, rebound, oneReading, windowsFirs
     for (const x of d.dirs) here = R.dir(x, here);
     ws = d.words; const lo = P.longOpts(d.verb, ws); if (lo.unsure) { out.push({ kind: 'unsure', why: lo.unsure }); continue; } ws = lo.words;
     if (d.dirs.length && here === null) { out.push({ kind: 'unsure', why: 'the folder given to ' + d.verb + ' cannot be read' }); continue; }
-    const hook = hookRun(ws, here, R);
-    if (hook) { out.push({ kind: 'hookrun', why: hook }); continue; }
+    const hook = hookRun(ws, here, R); if (hook) { out.push({ kind: 'hookrun', why: hook }); continue; }
+    const nc = C.nestedClaude(ws); if (nc) out.push({ kind: 'claude', why: nc }); // a nested Claude Code session: flow-guard blocks it while a flow is open
     if (installerRun(ws, here, R)) { out.push({ kind: 'install' }); continue; }
-    const script = scriptRun(ws, here, R, kitInstaller);
-    if (script) { out.push({ kind: 'scriptrun', why: script }); continue; }
+    const script = scriptRun(ws, here, R, kitInstaller); // 'reach': Claude Code or the records' path pieces, blocked while a flow is open
+    if (script) { out.push({ kind: flowOnly(script) ? 'reach' : 'scriptrun', why: script }); continue; }
     const redirs = seg.redirs;
     const tool = runnerOf(ws);
     if (tool !== null) {
@@ -252,6 +250,7 @@ function walk(command, base0, home, depth, acc, rebound, oneReading, windowsFirs
     const exists = (p) => { const t = here && !UNREADABLE.test(p) ? R.target(p, here)[0] : null; return !!(t && t.abs && !(t.short && t.glob) && fs.existsSync(t.abs)); }; // an 8.3 short name that is not there (HEAD~1 reads as one on Windows) is no file; a typed glob still counts
     const targets = writes({ words: ws, redirs }, exists);
     if (targets === null) { out.push({ kind: 'unsure', why: 'an inline script (' + v0 + ') writes files' }); continue; }
+    const inl = inlineReach(ws); if (inl) { out.push({ kind: flowOnly(inl) ? 'reach' : 'scriptrun', why: inl }); continue; } // inline code that loads a guard or runs Claude Code
     if (/^g?make$/i.test(d.verb) && d.dirs.length) targets.push('.'); // make -C runs recipes that write anywhere in that folder
     for (const t0 of targets) {
       const t = typeof t0 === 'string' ? { path: t0 } : t0;

@@ -1,6 +1,6 @@
 ---
 name: evals
-description: Use when a kit change must be measured: coverage on every change, blind before/after runs before a release.
+description: Use when a kit change must be measured: coverage on each change, blind runs before a release.
 applies: any task
 ---
 

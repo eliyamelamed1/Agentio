@@ -1,7 +1,8 @@
 'use strict';
 // Flow stats: one small analytics record per flow, kept in the PROJECT like its decision record and committed with the work:
 // <paths.flowStats, default docs/flow-stats>/<date>-<slug>.json. Written by the engine from the timeline (flow-timeline.js), the
-// firings log and the flow state, never typed by the agent: when the flow enters explain, and again when the user closes it.
+// firings log and the flow state, never typed by the agent: in retro with the decision record (flow-state.js decision), so the green
+// full run that retro needs comes after it, and again when the user closes it (same file, final numbers; no test reads them).
 // No prompt text, no file contents, no task text beyond the file name's slug; reasons and commands are left out.
 //   flow-state.js stats   aggregates over every record of the project (the pace agent and the weekly check read it).
 const fs = require('fs'); const path = require('path'); const crypto = require('crypto'); const cp = require('child_process');
@@ -105,6 +106,17 @@ function write(dir, root, state, now) {
   state.statsFile = file; state.statsHash = hashOf(text); // the hash lives in the out-of-repo state: checked at close
   try { const lg = ledger(dir); lg[path.posix.basename(file)] = state.statsHash; fs.mkdirSync(L.stateHome(), { recursive: true }); fs.writeFileSync(ledgerPath(dir), JSON.stringify(lg)); } catch (e) { /* the record is still checked at close */ }
   return file;
+}
+/** write, with the engine's own write accepted by the seals (accept: flow-seal.js accept). The file, or null (said on stderr). */
+function writeKept(dir, root, state, accept) {
+  try { const sf = write(dir, root, state); accept(dir, [sf]); return sf; } catch (e) { process.stderr.write('[flow-state] the stats record could not be written: ' + String(e.message || e).split('\n')[0] + '\n'); return null; }
+}
+/** The record written at STATE decision names the pace as it was then; once the pace is set (pace --none, or PACE.md accepted at the
+ *  retro gate) it is rewritten when its pace field differs, so the record is true. The file when rewritten, else null. */
+function syncPace(dir, root, state, accept) {
+  if (!state.statsFile) return null; const rec = L.readJson(path.join(dir, state.statsFile), null);
+  const want = { none: !!(state.pace && state.pace.none), by: require('./flow-pace').writer(dir) };
+  return rec && JSON.stringify(rec.pace) === JSON.stringify(want) ? null : writeKept(dir, root, state, accept);
 }
 const hashOf = (text) => crypto.createHash('sha1').update(String(text).replace(/\r\n/g, '\n')).digest('hex');
 /** Why the record on disk is not the one the engine wrote (hand-edited, deleted), or null. */
@@ -224,4 +236,4 @@ function text(a) {
     'Test time share of work time: ' + pct(a.testShare),
     'Trend (last ' + Math.min(TREND, a.flows) + '): ' + (a.trend ? 'median work ' + T.dur(a.trend.earlierMedianWorkMs) + ' → ' + T.dur(a.trend.laterMedianWorkMs) : 'needs 4 flows')].join('\n');
 }
-module.exports = { valueReport, valueText, MIN_FLOWS, lensRows, lensTable, estimates, verified, ledgerPath, hashOf, tampered, relDir, build, write, list, aggregate, text, blocks, median, VERSION };
+module.exports = { valueReport, valueText, MIN_FLOWS, lensRows, lensTable, estimates, verified, ledgerPath, hashOf, tampered, relDir, build, write, writeKept, syncPace, list, aggregate, text, blocks, median, VERSION };
