@@ -1,5 +1,5 @@
 'use strict';
-// T5, the review in the loose way (flow-loose.js is the base). The strict way keeps today's loop: a FAIL goes back to build, then
+// The review in the loose way (flow-loose.js is the base). The strict way keeps today's loop: a FAIL goes back to build, then
 // simplify and verify, for up to L.REVIEW_ROUNDS rounds.
 //  - A FAIL is fixed in place: the flow stays in review, where the plan's files are open (in a home, the kit sources the plan names
 //    too: flow-home.js homePlanFileLate). The changed code needs one full run (the review gate wants one on the code as it is), then a
@@ -61,4 +61,4 @@ function lateWhy(dir, state) {
   if ((state.verified && LC.sameTree(dir, state)) || LC.redOk(dir, state)) return null;
   return 'a file changed after the review and the code had no full run since: run STATE verify, then rebuild the page (PAGE explain)';
 }
-module.exports = { ROUNDS, rounds, lensesOf, owed, gate, failed, archive, lateWhy, SEC_FILE };
+module.exports = { rounds, lensesOf, gate, failed, archive, lateWhy, SEC_FILE };

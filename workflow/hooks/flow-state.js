@@ -24,7 +24,7 @@ const argv = process.argv.slice(2);
 const pi = argv.indexOf('--project'); const pick = pi >= 0 ? argv.splice(pi, 2)[1] : null;
 const ci = argv.indexOf('--card'); const cardId = ci >= 0 ? argv.splice(ci, 2)[1] || '' : null;
 const DEC = require('./flow-decisions');
-const T = require('./flow-timeline'); const P = require('./flow-pace'); const ST = require('./flow-stats'); const LC = require('./flow-loose-checks'); const LR = require('./flow-loose-review'); // checks at the gates, the time limit; the review loop
+const T = require('./flow-timeline'); const P = require('./flow-pace'); const ST = require('./flow-stats'); const LO = require('./flow-loose'); const LC = require('./flow-loose-checks'); const LR = require('./flow-loose-review'); // the loose way: its records; checks at the gates, the time limit; the review loop
 const SCR = require('./flow-screens'); // UI work: a desktop and a phone screenshot after the last UI edit (docs/decisions/0019)
 const root = L.projectDir({ cwd: process.cwd() });
 const homeRepo = H.isHome(root) ? root : null;
@@ -103,7 +103,7 @@ function verify() {
 }
 const isVerified = () => !!state.verified && /^RESULT: GREEN$/m.test(read('VERIFY.md')) && LC.sameTree(dir, state); // green, on the code as it is
 const ran = () => isVerified() || LC.redOk(dir, state); // the loose way: also a red run kept for the end, of the code as it is
-let modeSaid = '';
+let modeSaid = ''; // the independence mode, said once in the answer of the `next` that records a review
 // The factory add-on, loaded only for a flow that carries a card (factory/lib.js; off unless agentio.config.json enables it).
 const FAC = () => L.factory() || fail('this flow has a card, but this kit has no factory (factory/lib.js). Reinstall the kit.');
 const STATE_CMD = 'node "' + L.norm(__dirname) + '/flow-state.js"' + (homeRepo ? ' --project ' + projName : '');
@@ -122,9 +122,7 @@ function evalsGate() {
   if (r.status === 0) return null;
   return (r.status === 1 ? "the evals gate rolled the retro's rule change back:\n" : 'the evals gate could not run (exit ' + r.status + '):\n') + said.split('\n').slice(-12).join('\n');
 }
-/** The pace record (flow-pace.js): written by a fresh agent (in strong mode its last writer is not the main agent), in form, and with
- *  no change that removes a safety step; or an explicit "pace --none". */
-const NO_DECISION = 'no decision record yet. Write .flow/decision.json and run: ' + STATE_CMD + ' decision, or: ' + STATE_CMD + ' decision --none "<reason>" when nothing was decided.'; // the independence mode, said once in the answer of the `next` that records a review
+const NO_DECISION = 'no decision record yet. Write .flow/decision.json and run: ' + STATE_CMD + ' decision, or: ' + STATE_CMD + ' decision --none "<reason>" when nothing was decided.';
 /** The review records of this round: the code (or result) review, and a factory card's lens records. */
 const reviewRecords = () => [['code', read('REVIEW.md')]].concat(['security', 'second', 'page'].map((l) => [l, read('REVIEW-' + l + '.md')])).filter((x) => x[1]);
 const GATES = {
@@ -137,11 +135,11 @@ const GATES = {
     if (!exists('plan.html')) return '.flow/plan.html is missing. Build it with build-page.js plan.';
     return null;
   },
-  tests: () => (L.currentTask(state) && L.currentTask(state).redSeen ? null : require('./flow-loose').pass(dir, state, { kind: 'tests-first', what: 'task ' + state.current, detail: 'the tests phase was left before its test ran red' }) ? null : 'the test of ' + state.current + ' has not run red. Write it, then run: flow-state.js red'),
-  build: () => { const t = state.tasks.find((x) => !x.redSeen && !require('./flow-loose').pass(dir, state, { kind: 'tests-first', what: 'task ' + x.id, detail: 'built without its test running red first' })); return t ? 'task ' + t.id + ' never went red, so it was not built test-first. Run: flow-state.js task ' + t.id : null; },
+  tests: () => (L.currentTask(state) && L.currentTask(state).redSeen ? null : LO.pass(dir, state, { kind: 'tests-first', what: 'task ' + state.current, detail: 'the tests phase was left before its test ran red' }) ? null : 'the test of ' + state.current + ' has not run red. Write it, then run: flow-state.js red'),
+  build: () => { const t = state.tasks.find((x) => !x.redSeen && !LO.pass(dir, state, { kind: 'tests-first', what: 'task ' + x.id, detail: 'built without its test running red first' })); return t ? 'task ' + t.id + ' never went red, so it was not built test-first. Run: flow-state.js task ' + t.id : null; },
   work: () => null,
   verify: () => (ran() ? SCR.why(L, dir, state) : 'not verified. Run: flow-state.js verify (tests, typecheck and lint must be green on the current files).'),
-  simplify: () => (L.quick(state) ? !LC.loose() && require('./flow-proof').quickGate(dir, state) : !ran() ? 'the simplify pass changed files. Run: flow-state.js verify' : null) || SCR.why(L, dir, state), // before verify: changed-files checks (L.quick), none in the loose way
+  simplify: () => (L.quick(state) ? !LO.loose() && require('./flow-proof').quickGate(dir, state) : !ran() ? 'the simplify pass changed files. Run: flow-state.js verify' : null) || SCR.why(L, dir, state), // before verify: changed-files checks (L.quick), none in the loose way
   review: () => {
     if (isCode() && !ran()) return 'files changed since the last green run. Run: flow-state.js verify';
     const shots = SCR.why(L, dir, state); if (shots) return shots;
@@ -185,7 +183,7 @@ if (verb === 'start') {
   let guides = ''; try { const g = L.guard('context').guidesForFlow(root, type); if (g.skip.length) guides = '\nGuides for a ' + type + ' task: ' + (g.use.join(', ') || 'none') + '. The ' + g.skip.length + ' code-only guides do not apply.'; } catch (e) { /* no guards installed */ }
   const decided = DEC.startLine(dir); // what is decided is not asked again (docs/decisions/0006)
   const depthNote = P.depthNote(L, root); if (depthNote) warn = warn.concat(depthNote);
-  const noFlow = require('./flow-loose').fromNoFlow(dir, state); if (noFlow) warn = warn.concat(noFlow + ' file' + (noFlow > 1 ? 's' : '') + ' edited with no flow open since the last flow: taken into this flow\'s record; its result page lists them.');
+  const noFlow = LO.fromNoFlow(dir, state); if (noFlow) warn = warn.concat(noFlow + ' file' + (noFlow > 1 ? 's' : '') + ' edited with no flow open since the last flow: taken into this flow\'s record; its result page lists them.');
   done('Flow opened. Type: ' + type + '.' + (card ? ' Card ' + card.id + ', tier ' + card.tier + '.' : '') + guides + (decided ? '\n' + decided : '') + (warn.length ? '\n' + warn.join('\n') : ''));
 }
 // The project's flow stats and the last flows' timelines: read-only, with or without a flow open.

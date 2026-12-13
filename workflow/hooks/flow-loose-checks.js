@@ -1,5 +1,5 @@
 'use strict';
-// T4, the checks at fixed points and the time limit the system sets itself (flow-loose.js is the base).
+// The checks at fixed points and the time limit the system sets itself (flow-loose.js is the base).
 //  - The loose way: the Stop hook runs no checks and counts no red round (stopFree); the checks run at the gates (STATE verify before a
 //    step is left). Tests still red after L.FIX_ROUNDS red full runs at the gates are kept for the end (flow-park.js keep) and recorded
 //    ("tests-red"); the gates then let the flow go on while that red run is of the code as it is now (redOk), and the result page leads
@@ -138,4 +138,4 @@ function redCmd(dir, cfg, files) {
   if (/^node\s+(\.\/)?run-tests\.js\s*$/.test(String(cfg.test || '').trim()) && fs.existsSync(dir + '/run-tests.js')) return q.map((f) => 'node run-tests.js --only ' + f).join(' && ');
   return cfg.test;
 }
-module.exports = { FLOOR, CAP, FG, file, engineSec, raised, limit, timed, after, said, stopFree, core, mark, sameTree, redOk, gate, clearRed, greenClaims, redCmd, PARK, loose: LO.loose };
+module.exports = { engineSec, raised, limit, timed, after, said, stopFree, core, mark, sameTree, redOk, gate, greenClaims, redCmd };

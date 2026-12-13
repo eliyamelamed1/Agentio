@@ -14,8 +14,7 @@ const ANSWER = 1; // the answer to the user's own "flow off"
 const FLOW_OFF = /^\/?flow\s+off[\s.!]*$/i;
 const SKIP = /^(\.flow|\.claude)(\/|$)/;
 const recordOf = (L, proj) => L.stateHome() + '/flow-first-' + crypto.createHash('sha1').update(L.lower(L.norm(path.resolve(proj)))).digest('hex').slice(0, 16) + '.json';
-const recordFile = (ctx, proj) => recordOf(ctx.L, proj);
-/** The loose way (workflow/hooks/flow-loose.js): what was edited past this rule with no flow open, [{ file, at, session }], kept here in
+/** The loose way (workflow/hooks/flow-loose.js): what was edited past this rule with no flow open, [{ file, at, session, why }], kept here in
  *  the state home until the next flow opens and takes it into its record (take). */
 const noFlowLog = (L, proj) => { const r = L.readJson(recordOf(L, proj), null); return r && Array.isArray(r.loose) ? r.loose : []; };
 function take(L, proj) { const f = recordOf(L, proj); const r = L.readJson(f, null); if (!r || !Array.isArray(r.loose) || !r.loose.length) return []; fs.writeFileSync(f, JSON.stringify(Object.assign({}, r, { loose: [] }))); return r.loose; }
@@ -41,7 +40,7 @@ module.exports = {
       if (!FLOW_OFF.test(String(input.prompt || '').trim()) || (ctx.state && ctx.state.active)) return null; // an open flow: flow-turn pauses it
       fs.mkdirSync(ctx.L.stateHome(), { recursive: true });
       // In a home: the home and every project (a file is counted under its own project, whatever folder the prompt came from).
-      for (const d of ctx.home ? ctx.H.projects(ctx.home) : [ctx.dir]) { const f = recordFile(ctx, d); fs.writeFileSync(f, JSON.stringify(Object.assign({}, ctx.L.readJson(f, null) || {}, { off: input.session_id || null }))); }
+      for (const d of ctx.home ? ctx.H.projects(ctx.home) : [ctx.dir]) { const f = recordOf(ctx.L, d); fs.writeFileSync(f, JSON.stringify(Object.assign({}, ctx.L.readJson(f, null) || {}, { off: input.session_id || null }))); }
       return { context: [{ text: R.record(ctx.dir, input, 'edits without a flow, for this session'), priority: ANSWER }, { text: '[flow-first] The user allowed edits across files without a flow for this session.', priority: ANSWER }] };
     }
     const ti = input.tool_input || {}; if (!EDITS.includes(input.tool_name) || !(ti.file_path || ti.notebook_path)) return null;
@@ -52,9 +51,9 @@ module.exports = {
     if (!ctx.L.readConfig(proj).test) return null; // no test command: not a code repo
     const loose = ctx.engine('flow-loose').loose();
     if (loose && ctx.L.matchAny(closedFiles(st), rel)) return null; // the loose way: the files of the flow that just closed are free for follow-ups
-    const f = recordFile(ctx, proj); const rec = ctx.L.readJson(f, null) || {}; const sid = input.session_id || null;
+    const f = recordOf(ctx.L, proj); const rec = ctx.L.readJson(f, null) || {}; const sid = input.session_id || null;
     if (rec.off && rec.off === sid) return null;
-    if (ctx.home && !ctx.H.same(proj, ctx.home) && (ctx.L.readJson(recordFile(ctx, ctx.home), null) || {}).off === sid) return null; // "flow off" at the home: every project, made before or after
+    if (ctx.home && !ctx.H.same(proj, ctx.home) && (ctx.L.readJson(recordOf(ctx.L, ctx.home), null) || {}).off === sid) return null; // "flow off" at the home: every project, made before or after
     // The count is per session, since the last flow opened: a file counted before an earlier flow does not count after it.
     const since = (st && st.started) || null;
     const files = rec.session === sid && Array.isArray(rec.files) && (rec.since || null) === since ? rec.files : [];
@@ -66,11 +65,11 @@ module.exports = {
     // The loose way: a second or a new file goes through, kept in the state home (no flow state: there is none) until the next flow
     // takes it in (flow-state.js start); the agent names it to the user in this very reply.
     if (loose) {
-      const log = noFlowLog(ctx.L, proj).filter((x) => x.file !== rel).concat({ file: rel, at: new Date().toISOString(), session: sid, why: fresh ? 'a new file' : 'a change across files' });
+      const log = (Array.isArray(rec.loose) ? rec.loose : []).filter((x) => x.file !== rel).concat({ file: rel, at: new Date().toISOString(), session: sid, why: fresh ? 'a new file' : 'a change across files' });
       return { commit: save({ loose: log }), context: '[flow-first] No flow is open: ' + rel + ' is edited past the rule "a change across files goes through a flow" (the loose way; recorded, and the next flow\'s result page lists it). In this same reply, tell the user in one line: "Edited with no flow open: ' + log.map((x) => x.file).join(', ') + '."' };
     }
     if (files.length) return { block: 'this is a second file (' + rel + ') with no flow open (already: ' + files.slice(0, 3).join(', ') + '): a change across files goes through a flow.' + out };
     return { block: 'this is a new file (' + rel + ') and no flow is open: a new file goes through a flow.' + out };
   },
-  recordOf, noFlowLog, take, closedFiles,
+  noFlowLog, take,
 };

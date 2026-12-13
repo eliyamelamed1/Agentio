@@ -73,8 +73,9 @@ function activeProject(home, cwd) {
 // The home's own flow builds the kit itself: a kit source its approved plan names may change. In tests and build only the current
 // task's (the guard's pass 2 then holds it to that task, its red test first); in verify and simplify those of any task (a test for a
 // surviving planted bug, dead code removed; pass 2 still wants a task whose test ran red, and no locked test). Review, retro and
-// explain lock them again in the strict way; the loose way keeps them open there (lateOpen: fixes in place, changes after review recorded). The live copy (.claude/), install.js and agentio.config.json stay locked in every phase, named or not:
-// sources reach the running hooks only through install.js, which cannot run while a flow is open.
+// explain lock them again in the strict way; the loose way keeps them open there (lateOpen). The live copy (.claude/), install.js and
+// agentio.config.json stay locked in every phase, named or not: sources reach the running hooks only through install.js, which cannot
+// run while a flow is open.
 /** The kit source `it` writes, relative to the home, when the home's flow `st` has an approved plan; else null. */
 function planSource(realHome, st, it) {
   if (!st || it.folder || it.glob || !(st.approvals && st.approvals.plan)) return null;
@@ -96,13 +97,13 @@ function homePlanFileLate(realHome, homeFlowState, it) {
   return !!rs && (['verify', 'simplify'].includes(st.phase) || lateOpen(st)) && !!L.taskOf(st, rs);
 }
 
+/** The engine's own records in the repo: the decisions, the stats records and the guide page (left out of the loose way's verified tree too). */
+const records = (dir) => [require('./flow-decisions').relDir(dir), require('./flow-stats').relDir(dir), 'docs/guide.html'];
 /** The CONTENT of the files outside .claude/ (and .flow/, the decisions and stats records the flow writes, and the guide page the
  *  engine rebuilds with them) as a hash: each file's path and git blob id (git hash-object, nothing written), so a plain commit changes
  *  nothing. Kept at each green verify (state.verifiedOutside), compared when the home's own flow closes (installLine). The records are
  *  written in retro and verified before it is left (flow-state.js); the close only rewrites the stats record's numbers. No git, or a
  *  folder git ignores: L.treeHash. */
-/** The engine's own records in the repo: the decisions, the stats records and the guide page (left out of the loose way's verified tree too). */
-const records = (dir) => [require('./flow-decisions').relDir(dir), require('./flow-stats').relDir(dir), 'docs/guide.html'];
 function outsideHash(dir) {
   const skip = ['.claude', '.flow'].concat(records(dir));
   const git = (args, input) => require('./flow-tree').git(dir, args, input); // no GIT_* of the caller's, no replace refs or fsmonitor (flow-tree.js)

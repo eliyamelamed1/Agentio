@@ -37,7 +37,7 @@ test('the loose way: tests still red after the fix limit at the gates: kept for 
   fs.writeFileSync(d + '/.flow/RETRO.md', '- the tests stayed red\n');
   for (const args of [['decision', '--none', 'nothing new was decided'], ['pace', '--none', 'a toy flow']]) assert.equal(cli(d, ...args).code, 0, args[0]);
   cli(d, 'verify'); r = cli(d, 'next'); assert.equal(r.code, 0, 'a red full run on the final code, then the result page: ' + r.err);
-  assert.equal(state(d).phase, 'explain'); nothingWaits(d, 'at the result page');
+  assert.equal(state(d).phase, 'explain'); const s = state(d); assert.ok(!s.needYou, 'at the result page: ' + s.needYou); assert.equal(L.waiting(s), L.stopWaiting(s), 'at the result page only the final approval waits');
   const x = JSON.parse(fs.readFileSync(FX, 'utf8')); x.parked = (state(d).parked || []).map((p) => ({ what: p.what, why: p.why })); x.summary.proof = ['The full run is still red'];
   fs.writeFileSync(d + '/.flow/explain.json', JSON.stringify(x));
   const b = cp.spawnSync(process.execPath, [BUILD, 'explain', '--dir', d], { encoding: 'utf8', env: Object.assign({}, process.env, { CLAUDE_PROJECT_DIR: d }) }); assert.equal(b.status, 0, b.stderr);

@@ -114,7 +114,7 @@ const startProject = homeRepo ? H.projectOf(homeRepo, startDir) : root;
 items = items.filter((it) => !(it.viaTool && startProject && L.rel(L.real(startProject), it.abs) !== null));
 
 // ---- pass 1: once for all flows ----
-// The loose way runs it and names what it changed after (T3), but in a kit home for a project's flow (the kit's sources are live there).
+// The loose way runs it and names what it changed after, but in a kit home for a project's flow (the kit's sources are live there).
 const blindOk = (it) => LG.blind(homeRepo && fs.existsSync(homeRepo + '/workflow/hooks/flow-lib.js') && flows.some((f) => !H.same(L.real(f.dir), L.real(homeRepo))) ? [] : flows, it, ti.command) === true;
 for (const it of items) {
   if (it.kind === 'unsure' && !blindOk(it)) block('the guard cannot tell which files this command changes (' + it.why + '), and files cannot be changed blind while a flow is open (' + openNames + '). Write each path out (no variables, globs or inline scripts), or use the Edit tool.');
@@ -184,11 +184,11 @@ function guardProject(f) {
     const owners = (state.tasks || []).filter((t) => L.matchAny(t.tests, r)); const owner = owners.find((t) => t.locked) || owners[0]; // any lock holds
     if (owner || L.isTestFile(r)) {
       const open = owner && owner.locked && U.allows(dir, state, r, tool, ti, it.abs);
-      const own = owner && owner.locked && open !== true ? LG.ownTest(dir, state, r, owner, tool, ti, it.abs, input.agent_id) : true; // the loose way: my own fix (T2)
+      const own = owner && owner.locked && open !== true ? LG.ownTest(dir, state, r, owner, tool, ti, it.abs, input.agent_id) : true; // the loose way: my own fix
       if (owner && owner.locked && open !== true && own !== true) block(own || open || r + ' is locked: it already ran red for ' + owner.id + '. A test is not changed to make it pass. New tests go in a new test file. The test is locked since its red run: fix the code, not the test; if the test itself is wrong, note it in .flow/LATER.md' + U.hint(dir, owner.id, STATE_CLI, r));
       return;
     }
-    const held = (kind, detail) => LG.file(dir, state, r, kind, detail) !== true; // the loose way: recorded and let through (T3)
+    const held = (kind, detail) => LG.file(dir, state, r, kind, detail) !== true; // the loose way: recorded and let through
     if (state.phase === 'tests' && held('tests-first', 'written in the tests phase, before the tests ran red')) block('tests first. In the tests phase only test files may change. ' + r + ' is not a test file: write the test now; the code follows in build (' + STATE_CLI + ' next).');
     if (state.phase === 'build') {
       const cur = L.currentTask(state);
@@ -230,7 +230,7 @@ function guardProject(f) {
       if (locked) block('git ' + it.sub + ' can change tracked files, and ' + (f.corrupt ? f.corrupt : ['plan', 'questions'].includes(state.phase) ? 'the plan is not approved yet' : 'project files are locked in the ' + state.phase + ' phase') + '. git push and git fetch are fine.');
       continue;
     }
-    if (it.kind === 'unsure') continue; // let through in pass 1 (the loose way, T3): it names no path
+    if (it.kind === 'unsure') continue; // let through in pass 1 (the loose way): it names no path
     const r = relOf(it);
     if (r === null) continue;
     const p = protectedWhy(r); if (p) block(p + (shell ? ' To change phase run: ' + STATE_CLI + ' next' : ''));
@@ -256,12 +256,12 @@ function guardProject(f) {
     if (!it.alt) written.push({ dir, rel: r }); // a change to the work itself; blocked below, or allowed and then recorded
     // In a phase sealed as a whole tree, a file the seal reports as new may be deleted (the advice of the seal line): that file only.
     if (noEdit && it.rm && !it.folder && !f.corrupt && newOnes(dir, state).some((n) => n === r || (L.nocase() && n.toLowerCase() === r.toLowerCase()))) continue;
-    if (noEdit && LG.late(dir, state, r, it) !== true) block(whyNoEdit + (shell ? ' This command changes ' + (r || 'files') + '.' : '')); // the loose way: the plan's files after the review, recorded (T5)
+    if (noEdit && LG.late(dir, state, r, it) !== true) block(whyNoEdit + (shell ? ' This command changes ' + (r || 'files') + '.' : '')); // the loose way: the plan's files after the review, recorded
     // The reading of a backslash the tool's shell does not use (flow-walk): it can reach what is protected (above: the kit, the state,
     // the plan files, a locked phase), a locked test or a folder the guard cannot name; the task's scope is the shell's own reading.
     if (it.alt) { altRules(r, it); continue; }
     if (!code) continue;
-    if (it.folder) { if (LG.folder(dir, rdir, state, it, r, W) !== true) block('this command changes files the guard cannot name (' + (it.raw || r) + ' is a folder). Name the files directly.'); continue; } // the loose way: run, named after (T3)
+    if (it.folder) { if (LG.folder(dir, rdir, state, it, r, W) !== true) block('this command changes files the guard cannot name (' + (it.raw || r) + ' is a folder). Name the files directly.'); continue; } // the loose way: run, named after
     taskRules(r, it);
   }
 }

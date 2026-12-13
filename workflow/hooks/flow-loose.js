@@ -6,15 +6,11 @@
 // from then on. No STATE verb sets it, and the guard blocks every agent write to the state home (flow-guard.js).
 // Nothing set: the loose way. In the kit's own tests (AGENTIO_TEST=1, set by run-tests.js and the test helpers) the default is strict,
 // so a test runs today's rules unless it sets the loose way itself (say "flow trust").
-//
-// For the builders of the next steps: a block that only slows the work is wrapped like this, in the hook that has the state:
-//   const LO = require('./flow-loose');
-//   if (LO.loose()) LO.loosened(dir, state, { kind: 'outside-task', what: rel, detail: 'not in task T2' });   // then save the state
-//   else block('...as today...');
-// or in one line: if (!LO.pass(dir, state, { kind, what, detail })) block('...'). The record is hook-written state, like extras;
-// flow-stamp.js stamps it, so a record made after the result page was built voids that page, and build-page.js shows every record,
-// grouped by kind, riskiest first, or refuses the page. A PreToolUse rule saves its record only once no other rule blocked the call.
-// The safety list never goes through here (research section 4): secrets, push, the approvals, the records, the live kit, receipts.
+// A block that only slows the work becomes: if (!LO.pass(dir, state, { kind, what, detail })) block('...'). The record is hook-written
+// state, like extras; flow-stamp.js stamps it, so a record made after the result page was built voids that page, and build-page.js
+// shows every record, grouped by kind, riskiest first, or refuses the page. A PreToolUse rule saves its record only once no other rule
+// blocked the call (flow-loose-guard.js). The safety list never goes through here: secrets, push, the approvals, the records, the live
+// kit, receipts.
 const fs = require('fs');
 const L = require('./flow-lib');
 
@@ -98,4 +94,4 @@ function pageProblems(html, list) {
   for (const x of recs) if (!LABEL[x && x.kind] || !h.includes(shown(x.what)) || !h.includes(shown(x.detail))) out.push('past a rule: "' + (x && x.what) + '" (' + (x && x.kind) + ') is on the system\'s record but not on the page: every record is shown');
   return out;
 }
-module.exports = { way, loose, typed, TYPED, KINDS, loosened, pass, fromNoFlow, cut, HEADING, groups, pageProblems, file };
+module.exports = { way, loose, typed, KINDS, loosened, pass, fromNoFlow, cut, HEADING, groups, pageProblems, file };

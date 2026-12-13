@@ -2,18 +2,18 @@
 // The guard's side of the loose way (flow-loose.js): what flow-guard.js lets through past a rule, and the records it keeps for that.
 // A PreToolUse rule saves its record only once no other rule blocked the call: the records wait here (later), and the launcher saves
 // them in its commit (guards/rules/flow-guard.js); the guard run alone saves them at once (flow-guard.js run).
-//  - ownTest (T2): the agent fixes its own locked test with the Write or Edit tool. The system keeps the locked text in the state home,
+//  - ownTest: the agent fixes its own locked test with the Write or Edit tool. The system keeps the locked text in the state home,
 //    records the change as an unlock ({ loose: true }: the result page shows its old and new lines) and as "test-changed", and the seal
 //    takes the new text (flow-seal.js fixed). A fix with fewer test(/it( or assert/expect calls than the text it replaces (counted on code
 //    without comments and strings, flow-unlock.js counts) is not applied: it is blocked and parked for the end (flow-park.js keep).
-//  - file, folder, blind (T3): after the plan approval, in tests, build, verify, simplify and review, a file outside the task or the
+//  - file, folder, blind: after the plan approval, in tests, build, verify, simplify and review, a file outside the task or the
 //    plan, a test setting (flow-extra.js refused list: "test-setting"), code before its test, a write to a folder and a command the guard
 //    cannot read run and are recorded. What such a command changed is named after it runs: flow-seal.js keeps the tree as it was
 //    (blindStart) and its next check names the changed files (blindSeen). A file changed outside the task is taken into the scope seal
 //    and recorded (outsideSeen): no "scope ok". Never let through (the safety list): .git/, .claude/, the user's config, the
 //    installer, CI and git hooks, .env files, a folder write that reaches a locked test, a command that names .claude, flow-state, .git,
 //    agentio.config or the receipts. The live kit, the records, transcripts and hooks run by hand are blocked before (flow-guard pass 1).
-//  - late (T5): after the review, in retro and explain, a file the plan names stays open; each change is recorded ("after-review") and
+//  - late: after the review, in retro and explain, a file the plan names stays open; each change is recorded ("after-review") and
 //    voids "verified", so the full run repeats (flow-loose-review.js).
 // The strict way gets null from every check here, and the guard blocks as before.
 const fs = require('fs');
@@ -38,7 +38,7 @@ function after(tool, ti, was) {
   return text;
 }
 const ownWay = (state) => LO.loose() && !!(state.approvals && state.approvals.plan) && !require('./flow-replan').waiting(state);
-/** T2: may the agent write this fix of its own locked test (task `owner`)? null: the strict way (blocked as before); true: through, its
+/** May the agent write this fix of its own locked test (task `owner`)? null: the strict way (blocked as before); true: through, its
  *  record waits for the commit; a text: blocked with that reason (a shell write, or fewer tests or checks: then parked for the end). */
 function ownTest(dir, state, rel, owner, tool, ti, abs, who) {
   if (!ownWay(state)) return null;
@@ -62,8 +62,8 @@ function ownTest(dir, state, rel, owner, tool, ti, abs, who) {
   later(dir, (st) => {
     const list = Array.isArray(st.unlocks) ? st.unlocks : []; let u = list.find((x) => x.loose && same(x.test, key));
     if (!u) {
-      const from = sealed[key] ? sealed[key].h : S.sha(Buffer.from(was, 'utf8'));
-      try { const f = U.oldFile(from); if (!fs.existsSync(f) && S.sha(Buffer.from(was, 'utf8')) === from) { fs.mkdirSync(L.stateHome(), { recursive: true }); fs.writeFileSync(f, was); } } catch (e) { /* the page then reads git */ }
+      const wasSha = S.sha(Buffer.from(was, 'utf8')); const from = sealed[key] ? sealed[key].h : wasSha;
+      try { const f = U.oldFile(from); if (!fs.existsSync(f) && wasSha === from) { fs.mkdirSync(L.stateHome(), { recursive: true }); fs.writeFileSync(f, was); } } catch (e) { /* the page then reads git */ }
       u = { test: key, task: owner.id, by: who || 'the main agent', at: null, sha, why: WHY, from, lines: null, loose: true }; st.unlocks = list.concat(u);
     }
     let old = was; try { const k = fs.readFileSync(U.oldFile(u.from), 'utf8'); if (S.sha(Buffer.from(k, 'utf8')) === u.from) old = k; } catch (e) { /* none kept */ }
@@ -81,7 +81,7 @@ const KEEP = /^(\.git|\.claude)(\/|$)|(^|\/)agentio\.config\.json$|^install\.js$
 const KEEP_AT = ['.git', '.claude', '.github', '.husky', '.circleci', '.gitlab-ci.yml', 'agentio.config.json', 'install.js'];
 const NAMES = /(^|[^A-Za-z0-9_.-])(\.claude|flow-state|\.git)($|[^A-Za-z0-9_-])|agentio\.config|receipts/i;
 const setting = (dir, state, r) => { const w = require('./flow-extra').refusedWhy(dir, state, r, r); return w ? w.split(': ')[0] : null; };
-/** T3: a file past a task rule (kind outside-task or tests-first). null: the strict way or the safety list (blocked as before); true:
+/** A file past a task rule (kind outside-task or tests-first). null: the strict way or the safety list (blocked as before); true:
  *  through, its record waits for the commit. A file outside the task that checks the work is recorded as "test-setting". */
 function file(dir, state, r, kind, detail) {
   if (!open(state) || !r || KEEP.test(r)) return null;
@@ -89,14 +89,14 @@ function file(dir, state, r, kind, detail) {
   later(dir, (st) => LO.loosened(dir, st, { kind: s ? 'test-setting' : kind, what: r, detail: detail + (s ? '; ' + s : '') }));
   return true;
 }
-/** T5: after the review (retro, explain) a file the plan names stays open: through, recorded ("after-review": not reviewed), and
+/** After the review (retro, explain) a file the plan names stays open: through, recorded ("after-review": not reviewed), and
  *  "verified" voided, so the full run repeats (flow-loose-review.js). null: the strict way, research, a folder, or no file of the plan. */
 function late(dir, state, r, it) {
   if (!ownWay(state) || state.type === 'research' || !['retro', 'explain'].includes(state.phase) || !r || !it || it.folder || it.glob || it.alt || KEEP.test(r) || !L.taskOf(state, r)) return null;
   later(dir, (st) => { LO.loosened(dir, st, { kind: 'after-review', what: r, detail: 'changed in ' + st.phase + ', after the last review: not reviewed; the full run repeats' }); st.verified = false; });
   return true;
 }
-/** T3: a write to a folder the guard cannot name file by file (rm -r src/old, prettier --write .): through unless it reaches a locked
+/** A write to a folder the guard cannot name file by file (rm -r src/old, prettier --write .): through unless it reaches a locked
  *  test or the safety list; what it changed is named after it runs. */
 function folder(dir, rdir, state, it, r, W) {
   if (!open(state) || KEEP.test(r || '')) return null;
@@ -106,7 +106,7 @@ function folder(dir, rdir, state, it, r, W) {
   track(dir, it.raw || r || '.', 'a folder write: the guard cannot name its files before it runs');
   return true;
 }
-/** T3: a command the guard cannot read (a variable, an inline script ...). Through when every open flow is past its plan approval in a
+/** A command the guard cannot read (a variable, an inline script ...). Through when every open flow is past its plan approval in a
  *  phase where files change, and the line names none of the kit, the state home, git's folder, the config or the receipts. */
 function blind(flows, it, cmd) {
   if (!flows.length || flows.some((f) => f.corrupt || !open(f.state)) || NAMES.test(String(cmd || ''))) return null;
@@ -140,4 +140,4 @@ function outsideSeen(dir, state, files) {
   if (ok.length) persist(dir, state, (st) => { for (const f of ok) if (!(st.loosened || []).some((x) => (x.kind === 'outside-task' || x.kind === 'test-setting') && x.what === f)) { const s = setting(dir, st, f); LO.loosened(dir, st, { kind: s ? 'test-setting' : 'outside-task', what: f, detail: 'changed outside the task, seen after it ran (the scope seal)' + (s ? '; ' + s : '') }); } });
   return keep;
 }
-module.exports = { later, take, commit, ownTest, WHY, file, late, folder, blind, blindSeen, outsideSeen, KEEP };
+module.exports = { take, commit, ownTest, WHY, file, late, folder, blind, blindSeen, outsideSeen };
