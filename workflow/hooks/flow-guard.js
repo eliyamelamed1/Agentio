@@ -36,6 +36,8 @@ const homeRepo = H.isHome(root) ? root : null;
 const tool = input.tool_name || '';
 const ti = input.tool_input || {};
 const home = L.real(L.home());
+// The repo (or home) whose hooks are running: <kit>/.claude/hooks or <kit>/workflow/hooks. Its scripts are trusted and, while a flow is open, locked.
+const RUNNING_KIT = L.real(L.norm(path.resolve(__dirname, '..', '..')));
 const startDir = L.real(L.clean(path.resolve(root, L.norm(input.cwd || root))));
 // The kit inside a project (.claude/ and agentio.config.json). The agent never edits it while that project's flow is open.
 const KIT_IN_PROJECT = /^(\.claude\/hooks\/(flow-[^/]*\.js|agentio-(user-hooks|packs(-run|-lib)?)\.js|independence\.js)|\.claude\/guards\/.+\.js|\.claude\/factory\/.+|\.claude\/team\/(lib\.js|models\.json|roles\.json)|\.claude\/settings(\.local)?\.json|\.claude\/skills\/flow\/(build-page\.js|plan-page\.js|modules-svg\.js|page-template\.html|plan-template\.html|overview-template\.html)|agentio\.config\.json|\.claude\/agentio-cloud-setup\.sh)$/;
@@ -66,7 +68,10 @@ if (!homeRepo) {
 const shell = tool === 'Bash' || tool === 'PowerShell' || (typeof ti.command === 'string' && !ti.file_path && !ti.notebook_path);
 W.hookDirs.push(root + '/.claude/hooks', root + '/workflow/hooks', root + '/.claude/guards', root + '/guards');
 // A script file the guard reads before it runs (flow-walk scriptRun): the kit's own scripts are trusted, the rest are read.
-W.trusted.push((abs) => { const r = L.rel(L.real(root), abs); return r !== null && (KIT_IN_PROJECT.test(r) || (H.isHome(root) || fs.existsSync(root + '/workflow/hooks/flow-lib.js')) && KIT_SOURCE.test(r)); });
+// Trusted where they live: under the project root, and under the kit these hooks run from. The session can start above the kit repo
+// (CLAUDE_PROJECT_DIR one folder above it), or in another repo with no kit of its own: the flow hook still prints this kit's flow-state.js.
+const kitTrust = (base, abs) => { const r = L.rel(L.real(base), abs); return r !== null && (KIT_IN_PROJECT.test(r) || (H.isHome(base) || fs.existsSync(base + '/workflow/hooks/flow-lib.js')) && KIT_SOURCE.test(r)); };
+W.trusted.push((abs) => kitTrust(root, abs) || kitTrust(RUNNING_KIT, abs));
 W.trusted.push((abs) => worktreeKitScript(root, abs, (r) => KIT_IN_PROJECT.test(r) || KIT_SOURCE.test(r)));
 let items;
 try {
@@ -112,12 +117,15 @@ for (const it of items) {
   if (it.kind === 'install') block('install.js rewrites the live flow hooks and Claude settings, so it cannot run while a flow is open (' + openNames + '). Ask the user to run it after the flow ends.');
 }
 const realHome = homeRepo ? L.real(homeRepo) : null;
-const kitRoots = flows.map((f) => L.real(f.dir)).concat(realHome ? [realHome] : []);
+const kitRoots = [...new Set(flows.map((f) => L.real(f.dir)).concat(realHome ? [realHome] : [], [RUNNING_KIT]))];
 const packs = realHome ? PK.locked(realHome) : null; // decision 0017
 function isKitFile(abs) {
   const a = L.lower(abs), h = L.lower(home) + '/.claude';
   if (a.startsWith(h + '/hooks/flow-') || a.startsWith(h + '/flow-state/') || a === h + '/flow-state' || a === h + '/settings.json' || a === h + '/settings.local.json' || L.PAGE_FILES.some((f) => a === h + '/skills/flow/' + f)) return true;
   if (kitRoots.some((k) => { const r = L.rel(k, abs); return r !== null && KIT_IN_PROJECT.test(L.lower(r)); })) return true;
+  // The running kit's sources (workflow/, install.js ...) when it is a kit repo: as live as its hooks, though no flow is open in it.
+  const rk = fs.existsSync(RUNNING_KIT + '/workflow/hooks/flow-lib.js') ? L.rel(RUNNING_KIT, abs) : null;
+  if (rk !== null && KIT_SOURCE.test(rk) && !SKILL_TEXT.test(rk)) return true;
   const rs = realHome ? L.rel(realHome, abs) : null;
   if (rs !== null && packs && (packs.files.some((x) => L.lower(x) === L.lower(rs)) || packs.dirs.some((d) => L.lower(rs) === L.lower(d) || L.lower(rs).startsWith(L.lower(d) + '/')))) return true;
   return rs !== null && KIT_SOURCE.test(rs) && !SKILL_TEXT.test(rs);
