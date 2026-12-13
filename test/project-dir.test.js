@@ -44,6 +44,20 @@ test('projectDir: must-pass - CLAUDE_PROJECT_DIR wins when it is itself a repo, 
   assert.equal(withEnv(h2, () => L.projectDir({})), h2);
 });
 
+test('projectDir: an open flow under the home folder holds the root, so a cd cannot step out of it', () => {
+  const h = home(); const fake = L.norm(fs.realpathSync(TMP.make('fhome-'))); const oldHome = process.env.HOME;
+  fs.mkdirSync(h + '/sib/.git', { recursive: true });
+  process.env.HOME = fake;
+  try {
+    fs.mkdirSync(fake + '/.claude/flow-state', { recursive: true });
+    fs.writeFileSync(fake + '/.claude/flow-state/a.json', JSON.stringify({ active: true, project: h + '/repo', phases: [] }));
+    fs.writeFileSync(fake + '/.claude/flow-state/b.json', JSON.stringify({ active: false, project: h + '/sib', phases: [] }));
+    fs.writeFileSync(fake + '/.claude/flow-state/c.json', JSON.stringify({ active: true, project: '/elsewhere/x', phases: [] }));
+    for (const cwd of [h, h + '/sib', h + '/other', h + '/repo/app', '/tmp']) assert.equal(withEnv(h, () => L.projectDir({ cwd })), h + '/repo', cwd);
+  } finally { if (oldHome === undefined) delete process.env.HOME; else process.env.HOME = oldHome; }
+  assert.equal(withEnv(h, () => L.projectDir({ cwd: h + '/sib' })), h + '/sib', 'no open flow: the nearest repo');
+});
+
 test('projectDir: without CLAUDE_PROJECT_DIR, unchanged (nearest .flow/state.json, else .git, else cwd)', () => {
   const h = home();
   assert.equal(withEnv(undefined, () => L.projectDir({ cwd: h + '/repo/app/src' })), h + '/repo');
