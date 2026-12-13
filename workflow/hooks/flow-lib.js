@@ -45,15 +45,19 @@ function realInfo(p) {
 }
 function lookup(q) { try { return norm(fs.realpathSync(q)); } catch (e) { return null; } }
 function real(p) { return realInfo(norm(p)).r; }
-/** The project root: CLAUDE_PROJECT_DIR, else the nearest folder up from cwd that has .flow/state.json, else .git, else cwd. */
+const PROJECT_MARKS = ['/.flow/state.json', '/.git'];
+/** The nearest folder from start up to stop (inclusive; null: no limit) with a mark, the marks in order; null when none. */
+function nearestMarked(start, stop) {
+  for (const mark of PROJECT_MARKS) for (let d = start; ;) { if (fs.existsSync(d + mark)) return d; const up = norm(path.dirname(d)); if (up === d || d === stop) break; d = up; }
+  return null;
+}
+/** The project root: CLAUDE_PROJECT_DIR, else the nearest folder up from cwd with .flow/state.json, else .git, else cwd. Cloud sessions
+ *  set CLAUDE_PROJECT_DIR to the home folder, not the repo under it: when that folder has no mark nor agentio.config.json (a home
+ *  repo) and cwd is inside it, the nearest marked folder between them is the project (a narrower root, never a wider one). */
 function projectDir(input) {
-  if (process.env.CLAUDE_PROJECT_DIR) return norm(process.env.CLAUDE_PROJECT_DIR);
-  const start = norm(path.resolve((input && input.cwd) || process.cwd()));
-  for (const mark of ['/.flow/state.json', '/.git']) {
-    let d = start;
-    for (;;) { if (fs.existsSync(d + mark)) return d; const up = norm(path.dirname(d)); if (up === d) break; d = up; }
-  }
-  return start;
+  const start = norm(path.resolve((input && input.cwd) || process.cwd())); const env = process.env.CLAUDE_PROJECT_DIR; const top = env && norm(path.resolve(env));
+  if (env) return (PROJECT_MARKS.concat('/agentio.config.json').some((m) => fs.existsSync(top + m)) || !start.startsWith(top + '/')) ? norm(env) : nearestMarked(start, top) || norm(env);
+  return nearestMarked(start, null) || start;
 }
 function flowDir(dir) { return dir + '/.flow'; }
 // The real state lives outside the repo, in ~/.claude/flow-state/, so nothing written inside the repo can change an approval.
