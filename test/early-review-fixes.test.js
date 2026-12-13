@@ -45,8 +45,8 @@ test('7. a project\'s own scripts/test-map.js never runs: the plan page builds, 
 });
 
 test('9b. the doctor counts agent ids only from tool calls, never from SubagentStart or SubagentStop', () => {
-  const home = TMP.make('firingshome-'); const was = { HOME: process.env.HOME, T: process.env.AGENTIO_TEST, C: process.env.CLAUDE_CONFIG_DIR };
-  process.env.HOME = home; delete process.env.AGENTIO_TEST; delete process.env.CLAUDE_CONFIG_DIR;
+  const home = TMP.make('firingshome-'); const was = { HOME: process.env.HOME, U: process.env.USERPROFILE, T: process.env.AGENTIO_TEST, C: process.env.CLAUDE_CONFIG_DIR };
+  process.env.HOME = home; process.env.USERPROFILE = home; delete process.env.AGENTIO_TEST; delete process.env.CLAUDE_CONFIG_DIR; // os.homedir() reads USERPROFILE on Windows
   try {
     const F = require(path.join(ROOT, 'guards', 'firings.js'));
     const tr = home + '/.claude/projects/p/s.jsonl'; fs.mkdirSync(path.dirname(tr), { recursive: true }); fs.writeFileSync(tr, '{}\n');
@@ -55,7 +55,7 @@ test('9b. the doctor counts agent ids only from tool calls, never from SubagentS
     assert.equal(JSON.parse(fs.readFileSync(F.seenPath(root), 'utf8')).agents, undefined, 'no agent counted from the helper events');
     F.seen(root, 'PreToolUse', input('PreToolUse'));
     assert.equal(JSON.parse(fs.readFileSync(F.seenPath(root), 'utf8')).agents.count, 1);
-  } finally { process.env.HOME = was.HOME || os.homedir(); if (was.T !== undefined) process.env.AGENTIO_TEST = was.T; if (was.C !== undefined) process.env.CLAUDE_CONFIG_DIR = was.C; }
+  } finally { if (was.U !== undefined) process.env.USERPROFILE = was.U; process.env.HOME = was.HOME || os.homedir(); if (was.T !== undefined) process.env.AGENTIO_TEST = was.T; if (was.C !== undefined) process.env.CLAUDE_CONFIG_DIR = was.C; }
 });
 
 test('10. the docs and the example config say the supervisor, its unlock and the helper pause are on unless the owner sets them to false (T11)', () => {
