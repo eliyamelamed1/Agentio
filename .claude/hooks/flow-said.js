@@ -14,7 +14,8 @@ function said(prompt) {
   const p = String(prompt || ''); let rest = p;
   for (let m = LEAD.exec(rest); m; m = LEAD.exec(rest)) rest = rest.slice(m[0].length);
   const wake = /^\s*<wake\b([^>]*)>/.exec(rest);
-  if (!wake) return NOT_TYPED.test(p) || !require('./flow-replan').fromUser(p) ? '' : p.trim();
+  // No envelope at the start: a notice (also after reminders), or an envelope behind an unknown lead (fail closed), gives no words.
+  if (!wake) return NOT_TYPED.test(p) || /<wake\b[^>]*\breason="/.test(p) || !require('./flow-replan').fromUser(rest) ? '' : p.trim();
   if (!/\breason="(?:mention|decision-chosen)"/.test(wake[1])) return '';
   // Message text inside a wake is escaped (&lt;), so a <message> tag is the app's own: the trigger message from a person.
   for (const m of rest.matchAll(/<message\b([^>]*)>([\s\S]*?)<\/message>/g)) {
