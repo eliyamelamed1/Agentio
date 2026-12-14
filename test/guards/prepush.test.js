@@ -92,7 +92,7 @@ test('Past its own deadline (under the hook timeout) the gate blocks and names t
   const d = tmp('guardsslow-'); config(d, { commands: { test: 'node -e "setTimeout(() => {}, 8000)"' } });
   const r = bash(d, 'git push origin feat', { env: Object.assign(lockEnv(), { AGENTIO_PREPUSH_DEADLINE_SEC: '2' }) });
   assert.equal(r.code, 2);
-  assert.match(r.err, /^\[prepush\] Blocked: the checks did not finish in time \(2 s inside the hook\): run `cd ".+" && node ".+prepush\.js" --run` yourself \(it runs node -e .+\), then push again \(a green run is remembered\)\.$/m);
+  assert.match(r.err, /^\[prepush\] Blocked: the checks did not finish in time \(2 s inside the hook\)\. Run them yourself in the background \(no time limit there\): `cd ".+" && node ".+prepush\.js" --run` \(it runs node -e .+\), or in parts, one after the other: `.+ --part 1\/2`, then `--part 2\/2`\. Then push again: .+$/m);
   config(d, { commands: { test: 'node -e 0' } }); // the user's hand run: prepush.js --run
   const G = require(path.join(H.ROOT, 'guards', 'prepush.js'));
   const hand = cp.spawnSync(process.execPath, [path.join(H.ROOT, 'guards', 'prepush.js'), '--run'], { cwd: d, encoding: 'utf8', env: Object.assign({}, process.env, lockEnv()) });
@@ -110,4 +110,23 @@ test('by hand and in the git hook the whole suite runs to its end; inside the ho
   const G = require('../../guards/prepush.js');
   assert.equal(G.checkTimeout({ timeoutSec: 240 }, Infinity), 24 * 3600, 'no deadline: no 240 s cap');
   assert.equal(G.checkTimeout({ timeoutSec: 240 }, 100), 100); assert.equal(G.checkTimeout({ timeoutSec: 240 }, 900), 240); assert.equal(G.checkTimeout({}, 0), 1);
+});
+test('In parts: every part green on one tree lets the push through; a changed tree starts over', () => {
+  // The check passes only as a part (AGENTIO_TEST_PART set by prepush.js --part), so the push itself never makes it green.
+  const d = tmp('guardsparts-'); config(d, { commands: { test: 'node -e "process.exit(process.env.AGENTIO_TEST_PART ? 0 : 1)"' } });
+  const env = lockEnv(); const G = require(path.join(H.ROOT, 'guards', 'prepush.js'));
+  const part = (p) => cp.spawnSync(process.execPath, [path.join(H.ROOT, 'guards', 'prepush.js'), '--run', '--part', p], { cwd: d, encoding: 'utf8', env: Object.assign({}, process.env, env) });
+  assert.equal(bash(d, 'git push origin feat', { env }).code, 2, 'red as a whole');
+  let r = part('1/2'); assert.equal(r.status, 0, r.stderr); assert.match(r.stdout, /Part 1 of 2 is green; 1 part\(s\) of this tree still to run/);
+  assert.equal(bash(d, 'git push origin feat', { env }).code, 2, 'one part is not enough');
+  r = part('2/2'); assert.match(r.stdout, /Every part is green/);
+  assert.equal(bash(d, 'git push origin feat', { env }).code, 0, 'every part green');
+  fs.writeFileSync(d + '/new.js', '1'); part('1/2');
+  assert.equal(bash(d, 'git push origin feat', { env }).code, 2, 'a changed tree starts over');
+  assert.equal(part('3/2').status, 2, 'k must be within n');
+  assert.equal(typeof G.rememberPart, 'function');
+});
+test('run-tests.js --part refuses a part outside 1..n before running anything', () => {
+  const r = cp.spawnSync(process.execPath, [path.join(H.ROOT, 'run-tests.js'), '--part', '0/2'], { cwd: H.ROOT, encoding: 'utf8' });
+  assert.equal(r.status, 2); assert.match(r.stderr, /--part wants k\/n/);
 });

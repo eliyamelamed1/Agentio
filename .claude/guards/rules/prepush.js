@@ -1,7 +1,8 @@
 'use strict';
 // The pre-push gate (guards/prepush.js) on every `git push` the agent runs: red checks in the project being pushed refuse the push.
 // In a home, a push from the home runs the home's checks and a push inside projects/<x> runs that project's. A recent green record
-// of the same tree lets it through at once; otherwise the checks run with a deadline under the hook's timeout.
+// of the same tree lets it through at once; otherwise the checks run with a deadline under the hook's timeout. A refusal never needs
+// the user: the agent runs the checks in the background, whole or in parts (prepush.js --run --part k/n), and pushes again.
 const path = require('path');
 const C = require('../cmd'); const G = require('../prepush');
 module.exports = {
@@ -18,7 +19,8 @@ module.exports = {
       const proj = ctx.home ? ctx.H.projectOf(ctx.home, g.dir) || g.dir : ctx.L.rel(ctx.root, g.dir) !== null ? ctx.root : g.dir;
       if (seen.has(proj)) continue; seen.add(proj);
       const name = ctx.home && ctx.H.same(proj, ctx.home) ? 'home' : path.basename(proj);
-      const r = G.gate(proj, name, { deadline: G.deadlineSec() });
+      const loose = ctx.engine('flow-loose').loose(); // the loose way waits at most a minute here, then names the background run
+      const r = G.gate(proj, name, { deadline: loose ? Math.min(60, G.deadlineSec()) : G.deadlineSec() });
       if (!r.ok) return { block: r.why };
       if (r.note) notes.push('[prepush] ' + r.note);
     }
