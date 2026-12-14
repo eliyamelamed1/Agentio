@@ -45,15 +45,21 @@ function realInfo(p) {
 }
 function lookup(q) { try { return norm(fs.realpathSync(q)); } catch (e) { return null; } }
 function real(p) { return realInfo(norm(p)).r; }
-/** The project root: CLAUDE_PROJECT_DIR, else the nearest folder up from cwd that has .flow/state.json, else .git, else cwd. */
+const PROJECT_MARKS = ['/.flow/state.json', '/.git'];
+function nearestMarked(start, stop) { // up to stop (inclusive; null: no limit), the marks in order; null when none
+  for (const mark of PROJECT_MARKS) for (let d = start; ;) { if (fs.existsSync(d + mark)) return d; const up = norm(path.dirname(d)); if (up === d || d === stop) break; d = up; } return null; }
+function openUnder(top) { // projects under top with an open flow (state kept out of the repo), the most recently changed first
+  let f = []; try { f = fs.readdirSync(stateHome()).filter((n) => n.endsWith('.json')).map((n) => stateHome() + '/' + n); } catch (e) { return []; }
+  return f.map((p) => ({ s: readJson(p, null), t: fs.statSync(p).mtimeMs })).filter((x) => x.s && x.s.active && typeof x.s.project === 'string' && norm(x.s.project).startsWith(top + '/')).sort((x, y) => y.t - x.t).map((x) => norm(x.s.project)); }
+/** The project root: CLAUDE_PROJECT_DIR, else the nearest folder up from cwd with .flow/state.json, else .git, else cwd. Cloud: it is the
+ *  home folder, not the repo. Unmarked (nor agentio.config.json): an open flow under it (holding cwd, else the latest; a cd cannot step
+ *  out), else the nearest marked folder between cwd and it. Always narrower, never wider. */
 function projectDir(input) {
-  if (process.env.CLAUDE_PROJECT_DIR) return norm(process.env.CLAUDE_PROJECT_DIR);
-  const start = norm(path.resolve((input && input.cwd) || process.cwd()));
-  for (const mark of ['/.flow/state.json', '/.git']) {
-    let d = start;
-    for (;;) { if (fs.existsSync(d + mark)) return d; const up = norm(path.dirname(d)); if (up === d) break; d = up; }
-  }
-  return start;
+  const start = norm(path.resolve((input && input.cwd) || process.cwd())); const env = process.env.CLAUDE_PROJECT_DIR; const top = env && norm(path.resolve(env));
+  if (!env) return nearestMarked(start, null) || start;
+  if (PROJECT_MARKS.concat('/agentio.config.json').some((m) => fs.existsSync(top + m))) return norm(env);
+  const open = openUnder(top); if (open.length) return open.find((p) => start === p || start.startsWith(p + '/')) || open[0];
+  return (start.startsWith(top + '/') && nearestMarked(start, top)) || norm(env);
 }
 function flowDir(dir) { return dir + '/.flow'; }
 // The real state lives outside the repo, in ~/.claude/flow-state/, so nothing written inside the repo can change an approval.
