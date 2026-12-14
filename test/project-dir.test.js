@@ -45,16 +45,19 @@ test('projectDir: must-pass - CLAUDE_PROJECT_DIR wins when it is itself a repo, 
 });
 
 test('projectDir: an open flow under the home folder holds the root, so a cd cannot step out of it', () => {
-  const h = home(); const fake = L.norm(fs.realpathSync(TMP.make('fhome-'))); const oldHome = process.env.HOME;
+  const h = home(); const fake = L.norm(fs.realpathSync(TMP.make('fhome-'))); const oldHome = process.env.HOME; const oldProfile = process.env.USERPROFILE;
   fs.mkdirSync(h + '/sib/.git', { recursive: true });
-  process.env.HOME = fake;
+  process.env.HOME = fake; process.env.USERPROFILE = fake; // os.homedir(): HOME on Linux and macOS, USERPROFILE on Windows
   try {
     fs.mkdirSync(fake + '/.claude/flow-state', { recursive: true });
     fs.writeFileSync(fake + '/.claude/flow-state/a.json', JSON.stringify({ active: true, project: h + '/repo', phases: [] }));
     fs.writeFileSync(fake + '/.claude/flow-state/b.json', JSON.stringify({ active: false, project: h + '/sib', phases: [] }));
     fs.writeFileSync(fake + '/.claude/flow-state/c.json', JSON.stringify({ active: true, project: '/elsewhere/x', phases: [] }));
     for (const cwd of [h, h + '/sib', h + '/other', h + '/repo/app', '/tmp']) assert.equal(withEnv(h, () => L.projectDir({ cwd })), h + '/repo', cwd);
-  } finally { if (oldHome === undefined) delete process.env.HOME; else process.env.HOME = oldHome; }
+  } finally {
+    if (oldHome === undefined) delete process.env.HOME; else process.env.HOME = oldHome;
+    if (oldProfile === undefined) delete process.env.USERPROFILE; else process.env.USERPROFILE = oldProfile;
+  }
   assert.equal(withEnv(h, () => L.projectDir({ cwd: h + '/sib' })), h + '/sib', 'no open flow: the nearest repo');
 });
 
