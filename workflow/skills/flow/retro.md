@@ -11,5 +11,7 @@ Runs before the explain page, without the user. Its job: the same correction sho
 
 6. The pace retro (`pace.md`): a fresh agent reads the timeline (`STATE timeline`) and the project's flow stats (`STATE stats`) and writes `.flow/PACE.md`: the biggest time sinks and at most 3 changes. A change it proposes is applied like a lesson above, through the same gate; never one that drops a review, a test or a user stop.
 
+7. Hook value: is the system helping or only in the way? `STATE stats` lists this flow's hook blocks by rule. For each rule that blocked, judge every block against what happened next: **helped** (it stopped a real mistake), **friction** (the action was fine; a reword, retry or workaround), **dead end** (it stopped the session or sent you to the user for nothing). Write the counts to `.flow/HOOKS.json` (`{ "<rule>": { "helped": n, "friction": n, "deadEnd": n } }`) and one line per rule under "Hooks" in RETRO.md with its clearest example. The engine keeps the counts in the flow's stats record; `STATE stats --value` proposes loosening a rule whose judged blocks were more friction than help. Retro is not left without it when the flow had blocks. Judge honestly: a rule you wish were gone is not friction when it caught something.
+
 The best lesson of the task becomes the lesson card and quiz on the explain page.
 Method reference: `vendor/mattpocock/retro/SKILL.md`; the method tells you to read `vendor/mattpocock/writing-for-agents/SKILL.md` before editing a steering file, so it ships with the flow.

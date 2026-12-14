@@ -189,3 +189,17 @@ test('T14 review: an escape no lens owns in the last 20 flows blocks every lower
   const nosev = mk('feature', {}, { code: lensRow({ findings: 3, sev: { high: 1 }, reviewMs: 30 * M }) }); assert.equal(ST.aggregate([nosev]).lensTable.all.code.noSeverity, 2);
   assert.match(ST.text(ST.aggregate([nosev])), /no severity 2/);
 });
+test('Hook value: the retro verdicts (.flow/HOOKS.json) are kept per flow, summed per rule, and a rule mostly friction is proposed for loosening', () => {
+  const dir = TMP.make('statshooks-'); fs.mkdirSync(dir + '/.flow');
+  assert.equal(ST.hookVerdicts(dir), null, 'no file: null');
+  fs.writeFileSync(dir + '/.flow/HOOKS.json', JSON.stringify({ 'flow-guard': { helped: 1, friction: 3, deadEnd: -2, note: 'x' }, bad: 'no' }));
+  assert.deepEqual(ST.hookVerdicts(dir), { 'flow-guard': { helped: 1, friction: 3, deadEnd: 0 } }, 'counts only, negatives and junk dropped');
+  const rec = { blocks: { 'flow-guard': 4, secrets: 1 }, hooks: { 'flow-guard': { helped: 0, friction: 3, deadEnd: 1 }, secrets: { helped: 1, friction: 0, deadEnd: 0 } } };
+  const recs = [rec, rec, rec];
+  const t = ST.hookTable(recs);
+  assert.deepEqual(t['flow-guard'], { blocks: 12, flows: 3, judged: 3, helped: 0, friction: 9, deadEnd: 3 });
+  const props = ST.valueReport(recs).proposals.filter((p) => p.action === 'loosen');
+  assert.deepEqual(props.map((p) => p.lens), ['hook flow-guard'], 'secrets helped every time: not proposed');
+  assert.ok(ST.valueReport(recs.slice(0, 2)).proposals.every((p) => p.action !== 'loosen'), 'fewer than 3 judged flows: no proposal');
+  assert.match(ST.text(ST.aggregate(recs)), /flow-guard: 12 in 3 flows · 0 \/ 9 \/ 3 \(judged in 3\)/);
+});
