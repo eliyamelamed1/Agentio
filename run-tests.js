@@ -84,6 +84,7 @@ if (set === 'windows') {
 // --part k/n (or AGENTIO_TEST_PART=k/n, which the push gate's `prepush.js --run --part k/n` sets): only every n-th test file,
 // counted on the sorted names so the n parts together are the whole set whatever ran before; the extra jobs go with part 1.
 const part = opt('--part') || process.env.AGENTIO_TEST_PART;
+delete process.env.AGENTIO_TEST_PART; // never passed on: a test that runs the suite or the gate itself must see the whole set
 if (part && mode !== 'only') {
   const m = /^(\d+)\/(\d+)$/.exec(part); const k = m ? Number(m[1]) : 0; const n = m ? Number(m[2]) : 0;
   if (!m || k < 1 || k > n) { console.error('run-tests: --part wants k/n with 1 <= k <= n, got ' + part); process.exit(2); }
