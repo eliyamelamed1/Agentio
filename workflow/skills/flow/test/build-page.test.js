@@ -172,3 +172,11 @@ test('explain page: .flow/screens.json shows the screenshots in the Record, by r
   assert.match(r.html, /<img src="'\+h\(/, 'the template draws the images, escaped');
   const none = cli('explain', TMP.make('flownoshots-'), { '.flow/explain.json': fx('explain') }); assert.equal(none.code, 0); assert.doesNotMatch(none.html, /"shots":\[\{/);
 });
+test('improve: required at the end of a flow, a list or { none }; a chat page may leave it out', () => {
+  const d = fx('explain'); delete d.improve;
+  assert.match(B.validate('explain', d, { inFlow: true }).join('|'), /improve is missing/);
+  assert.ok(!B.validate('explain', d).some((p) => /improve/.test(p)), 'no flow: not required');
+  d.improve = { none: 'the flow ran with no wait and no friction' }; assert.deepEqual(B.validate('explain', d, { inFlow: true }), []);
+  d.improve = []; assert.match(B.validate('explain', d, { inFlow: true }).join('|'), /improve must be/);
+  d.improve = { none: '' }; assert.match(B.validate('explain', d, { inFlow: true }).join('|'), /improve must be/);
+});

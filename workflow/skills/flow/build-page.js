@@ -13,7 +13,7 @@ const fs = require('fs');
 const path = require('path');
 
 // tasks: the plan page lists tickets as plain rows now (it used to draw one block each on a one-screen map), so 10 to 12 stay readable.
-const LIM = { score: 100, unknown: 5, unknownLine: 90, decided: 30, decidedLine: 140, acceptance: 12, accItem: 300, accHow: 160, notVerified: 5, nvLine: 160, title: 100, map: 24, why: 260, how: 240, step: 90, steps: 3, end: 80, proofs: 4, proof: 130, check: 190, watches: 4, watch: 190, codeLines: 6, tail: 240, tasks: 12, changes: 7, questions: 5, card: 320, model: 40, does: 140, tests: 10, testLine: 180, short: 120, canBreak: 5, breakItem: 160, who: 140, examplesMin: 3, examples: 6, example: 160, notDoing: 5, notLine: 140, agreed: 8, pagePara: 420, pageSpec: 160, pageBox: 30, pagePart: 40, pageRows: 4, pageRow: 9, pagePics: 3, pageAreas: 6, pageItems: 8, pageWhat: 160, question: 160, gives: 140, costs: 140, optWhy: 140, pickWhy: 120, qLabel: 40, optTitle: 60, qExample: 200, pros: 3, proLine: 90 };
+const LIM = { score: 100, unknown: 5, unknownLine: 90, decided: 30, decidedLine: 140, acceptance: 12, accItem: 300, accHow: 160, notVerified: 5, nvLine: 160, improve: 5, improveLine: 220, title: 100, map: 24, why: 260, how: 240, step: 90, steps: 3, end: 80, proofs: 4, proof: 130, check: 190, watches: 4, watch: 190, codeLines: 6, tail: 240, tasks: 12, changes: 7, questions: 5, card: 320, model: 40, does: 140, tests: 10, testLine: 180, short: 120, canBreak: 5, breakItem: 160, who: 140, examplesMin: 3, examples: 6, example: 160, notDoing: 5, notLine: 140, agreed: 8, pagePara: 420, pageSpec: 160, pageBox: 30, pagePart: 40, pageRows: 4, pageRow: 9, pagePics: 3, pageAreas: 6, pageItems: 8, pageWhat: 160, question: 160, gives: 140, costs: 140, optWhy: 140, pickWhy: 120, qLabel: 40, optTitle: 60, qExample: 200, pros: 3, proLine: 90 };
 const str = (v) => typeof v === 'string' && v.trim().length > 0;
 /** Kit words the questions page never says to the user (they did not understand them): the one list, plus the project's own words
  *  (agentio.config.json "flow": { "plainWords": [..] }). Whole words, any case, a plural too; a word in capitals ("STATE", the
@@ -194,6 +194,10 @@ function checkRecord(d, problems, opts) {
     for (const w of card && Array.isArray(card.acceptance) ? card.acceptance : []) if (!has(w)) problems.push('acceptance: the card\'s line "' + w + '" is missing: mark every line approved at the plan stop proven or not, with how');
     for (const w of Array.isArray(opts.agreed) ? opts.agreed.filter(str) : []) if (!has(w)) problems.push('acceptance: the agreed line "' + w + '" is missing: copy every spec.agreed line of plan.json word for word, proven or not, with how');
   }
+  // How to improve the process (retro.md: PACE.md, the hook verdicts, stats --value): every flow's end page says it, "none" included.
+  const im = d.improve;
+  if (im === undefined) { if (opts.inFlow) problems.push('improve is missing: the end of every flow says how to improve the process (from .flow/PACE.md, the Hooks part of RETRO.md and STATE stats --value): ["<change>", ...] up to ' + LIM.improve + ', or { "none": "<why nothing>" }'); }
+  else if (!(lines(im, LIM.improve, LIM.improveLine) && im.length) && !(im && typeof im === 'object' && !Array.isArray(im) && str(im.none) && im.none.length <= LIM.improveLine)) problems.push('improve must be 1 to ' + LIM.improve + ' lines of up to ' + LIM.improveLine + ' characters, or { "none": "<why nothing>" }');
   if (d.notVerified !== undefined && !lines(d.notVerified, LIM.notVerified, LIM.nvLine)) problems.push('notVerified must be up to ' + LIM.notVerified + ' lines of up to ' + LIM.nvLine + ' characters');
   else if (opts.e2eNotRun && !(d.notVerified || []).some((x) => /\be2e\b/i.test(x))) problems.push('notVerified must say that e2e did not run: .flow/VERIFY.md says "e2e: not run (no command)". Add a line naming e2e and what that leaves unchecked');
 }
@@ -383,6 +387,7 @@ function recordItem(d, flow) {
     // No flow state (a chat): no approvals block at all; acceptance and "not verified" still show.
     accLabel: acc.length ? 'Acceptance: ' + proven + ' of ' + acc.length + ' proven' : '', acc, rc: flow.state ? rc || [] : null, rcNone: rc ? (rc.length ? '' : 'No approvals in this flow yet.') : 'No approvals could be read for this flow.',
     pace: flow.pace ? flow.pace.line : '', paceQ: flow.pace ? flow.pace.quality : '', paceList: flow.pace ? flow.pace.changes : [], paceNone: flow.pace && flow.pace.none ? 'No pace record: ' + flow.pace.none : '',
+    improve: Array.isArray(d.improve) ? d.improve : [], improveNone: d.improve === undefined ? 'Not stated for this page.' : Array.isArray(d.improve) ? '' : 'Nothing to change: ' + d.improve.none,
     nv: d.notVerified || [], nvNone: d.notVerified ? (d.notVerified.length ? '' : 'Nothing: every line above was run.') : 'Not stated here: see "Know before you approve" on the Summary.', dec, shots: flow.shots || [] };
 }
 /** The screenshots named in .flow/screens.json ({ desktop, phone, before: { desktop, phone } }, paths from the project root), as
@@ -627,7 +632,7 @@ if (require.main === module) {
   const SUPM = kind === 'explain' && flow.state ? hooksModule('flow-supervisor.js') : null; const supervisor = SUPM ? SUPM.list(dir) : null;
   const supervisorProblems = SUPM ? (have) => SUPM.pageProblems(have, supervisor) : null;
   const cuts = kind === 'questions' ? null : []; // the plan and explain pages: a text over its cap is cut with "…", never refused (fits)
-  const problems = validate(kind, data, { type, card: flow.card, plainWords: kind === 'questions' ? plainWordsOf(dir) : [], readBack, agreed, reviewOpen, extras, unlocks, parked, supervisorProblems, e2eNotRun: /\be2e: not run\b/i.test(verifyText), cut: cuts }).concat(tasksP, mods.problems)
+  const problems = validate(kind, data, { type, card: flow.card, plainWords: kind === 'questions' ? plainWordsOf(dir) : [], readBack, agreed, reviewOpen, extras, unlocks, parked, supervisorProblems, inFlow: !!flow.state, e2eNotRun: /\be2e: not run\b/i.test(verifyText), cut: cuts }).concat(tasksP, mods.problems)
     .concat(kind === 'explain' && flow.state && flow.state.testsRed && hooksModule('flow-loose-checks.js') ? hooksModule('flow-loose-checks.js').greenClaims(data) : []); // tests red at the end: the page never says green
   if (problems.length) { process.stderr.write('[build-page] ' + kind + ' page NOT built. Fix these, then run again:\n- ' + problems.join('\n- ') + '\n'); process.exit(1); }
   if (cuts && cuts.length) recordCuts(dir, kind, cuts, flow);
