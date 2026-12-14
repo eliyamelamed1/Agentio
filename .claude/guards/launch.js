@@ -60,6 +60,8 @@ const textOf = (x) => String(x || '').replace(/\n+$/, '');
 /** Runs one event. Returns { code, stdout, stderr }; never throws. */
 function launch(event, input) {
   input = input && typeof input === 'object' ? input : {};
+  // Only the person's own words are a prompt (flow-said): a wake envelope, a system notice or a relay never answers or approves.
+  if (event === 'UserPromptSubmit' && 'prompt' in input) input = Object.assign({}, input, { prompt: engine('flow-said').said(input.prompt) });
   const root = L.projectDir(input); const home = H.isHome(root) ? root : null;
   F.seen(root, event, input);
   const dir = home ? (event === 'UserPromptSubmit' ? H.activeProject(home, input.cwd) : H.projectOf(home, input.cwd || root)) || home : root;
