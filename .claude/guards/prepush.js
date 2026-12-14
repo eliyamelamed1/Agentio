@@ -85,7 +85,7 @@ function gate(dir, name, opts) {
   if (known && !o.force) return { ok: true, known };
   let lock = takeLock('pre-push ' + name); const until = Date.now() + LOCK_WAIT_MS;
   while (lock.held && o.wait && Date.now() < until) { sleep(LOCK_POLL_MS); lock = takeLock('pre-push ' + name); }
-  if (lock.held) return { ok: false, why: 'another heavy run holds the lock (pid ' + lock.held.pid + ', ' + (lock.held.label || 'a run') + '). Push again when it ends; remove ' + L.norm(lockDir()) + ' only if no such run is alive.' };
+  if (lock.held) return { ok: false, why: 'another heavy run holds the lock (pid ' + lock.held.pid + ', ' + (lock.held.label || 'a run') + '). Do other work meanwhile and push again when it ends; if that pid is not alive (tasklist / ps), remove ' + L.norm(lockDir()) + ' and push again.' };
   try {
     const end = o.deadline ? Date.now() + o.deadline * 1000 : Infinity; const results = [];
     for (const k of set) {

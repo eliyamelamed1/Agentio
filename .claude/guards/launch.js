@@ -78,7 +78,7 @@ function launch(event, input) {
     let res;
     try { res = r.run(input, ctx) || null; } catch (e) {
       const msg = String((e && e.message) || e).split('\n')[0].slice(0, 160); log(r.id, 'error', msg);
-      if (event === 'PreToolUse') { if (!block) block = '[' + r.id + '] Blocked: the rule failed (' + msg + '), so the call is blocked. Tell the user' + (switchable(r) ? '; they can switch it off in agentio.config.json "rules".' : '.') + '\n'; }
+      if (event === 'PreToolUse') { if (!block) block = '[' + r.id + '] Blocked: the rule failed (' + msg + '), so the call is blocked. Go on alone: retry once, or reach the same result another way (the Edit or Write tool instead of a shell write, paths written out); if it keeps failing, note the rule and the error in .flow/LATER.md and go on with the rest' + (switchable(r) ? ' (the user can switch it off in agentio.config.json "rules")' : '') + '.\n'; }
       else notes.push('[guards] Rule ' + r.id + ' failed (' + msg + '); it was skipped.');
       continue;
     }

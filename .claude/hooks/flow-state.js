@@ -155,7 +155,7 @@ const GATES = {
     return null;
   },
   // The flow's records (decision, stats, the kit's guide page) land in the repo in retro: a full run must pass after the last of them.
-  retro: () => (!exists('RETRO.md') ? '.flow/RETRO.md is missing. Write up to 3 lessons.' : !state.decision ? NO_DECISION : P.retroWhy(dir, root, state, IND, STATE_CMD) || (ST.syncPace(dir, root, state, S.accept) && save(), null) || evalsGate()
+  retro: () => (!exists('RETRO.md') ? '.flow/RETRO.md is missing. Write up to 3 lessons.' : Object.keys(ST.blocks(dir, state.started)).length && !ST.hookVerdicts(dir) ? '.flow/HOOKS.json is missing: this flow had hook blocks (' + STATE_CMD + ' stats lists them). Judge each rule\'s blocks as in the flow skill\'s retro.md step 7, write { "<rule>": { "helped": n, "friction": n, "deadEnd": n } }, then run next again.' : !state.decision ? NO_DECISION : P.retroWhy(dir, root, state, IND, STATE_CMD) || (ST.syncPace(dir, root, state, S.accept) && save(), null) || evalsGate()
     || (isCode() && !ran() ? 'no green full run after the flow\'s records (or a later change). Run: ' + STATE_CMD + ' verify' : null) || LR.lateSec(dir, state, true)), // a security fix after the review: read again
   explain: () => {
     const sec = LR.lateSec(dir, state, true); if (sec) return sec + '.'; save(); // a late security re-read that fails: marked, the page leads with it

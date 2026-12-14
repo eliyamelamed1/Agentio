@@ -20,6 +20,25 @@ function blocks(dir, since) {
   for (const l of text.split('\n')) { let e; try { e = JSON.parse(l); } catch (x) { continue; } if (e && e.outcome === 'blocked' && (!since || e.at >= since)) out[e.rule] = (out[e.rule] || 0) + 1; }
   return out;
 }
+/** The retro's verdict on this flow's blocks (.flow/HOOKS.json, retro.md step 7): per rule id, how many of its blocks helped (stopped
+ *  a real mistake), were friction (the action was fine), or were a dead end (stopped the session for nothing). Counts only; the
+ *  examples stay in .flow/RETRO.md. Missing or malformed: null. */
+const VERDICTS = ['helped', 'friction', 'deadEnd'];
+function hookVerdicts(dir) {
+  const j = L.readJson(L.flowDir(dir) + '/HOOKS.json', null); if (!j || typeof j !== 'object' || Array.isArray(j)) return null;
+  const out = {};
+  for (const [rule, v] of Object.entries(j)) { if (!v || typeof v !== 'object') continue; out[rule] = Object.fromEntries(VERDICTS.map((k) => [k, Number.isInteger(v[k]) && v[k] > 0 ? v[k] : 0])); }
+  return out;
+}
+/** Hook value over some flows, per rule: blocks, and the retro verdicts where a flow judged them. */
+function hookTable(recs) {
+  const t = {};
+  for (const r of recs) {
+    for (const [rule, n] of Object.entries(r.blocks || {})) { const o = t[rule] = t[rule] || { blocks: 0, flows: 0, judged: 0, helped: 0, friction: 0, deadEnd: 0 }; o.blocks += n; o.flows++; }
+    for (const [rule, v] of Object.entries(r.hooks || {})) { const o = t[rule] = t[rule] || { blocks: 0, flows: 0, judged: 0, helped: 0, friction: 0, deadEnd: 0 }; o.judged++; for (const k of VERDICTS) o[k] += v[k] || 0; }
+  }
+  return t;
+}
 /** The model an agent type runs on: the model: line of its .claude/agents/<type>.md, else "passed at spawn" (the builder). */
 function modelOf(root, type) {
   if (!type) return 'unknown';
@@ -57,6 +76,11 @@ function valueReport(recs) {
       else if (!unattributed && o.n >= MIN_FLOWS && o.critMajor === 0 && o.escapes === 0 && !prot.includes(l)) proposals.push({ type, lens: l, action: 'lower', why: 'no critical or high finding in ' + o.n + ' flows and no escapes: a candidate for less depth', at });
     }
   }
+  const hooks = hookTable(recs.slice(-LAST_FLOWS));
+  for (const [rule, o] of Object.entries(hooks).sort()) {
+    const cost = o.friction + o.deadEnd;
+    if (o.judged >= 3 && cost > o.helped) proposals.push({ type: 'any', lens: 'hook ' + rule, action: 'loosen', why: cost + ' of its judged blocks were friction or a dead end, ' + o.helped + ' helped: give it a way on the agent takes alone, or record instead of block', at: 'hook ' + rule + ' (judged in ' + o.judged + ' flows)' });
+  }
   return { applied: false, proposals, unattributed, protected: prot, tooFew, min: MIN_FLOWS, last: LAST_FLOWS };
 }
 function valueText(v) {
@@ -90,7 +114,7 @@ function build(dir, root, state, now) {
     files: Array.from(new Set((state.tasks || []).flatMap((t) => (t.files || []).concat(t.tests || [])))).slice(0, 40), // paths only: a later bug flow on them is an escape
     estimate: estimateOf(state, s, T.authors(dir)),
     runs: s.runs.map((r) => ({ what: r.what, ms: r.ms, ok: r.ok })), testMs: s.testMs,
-    agents: { count: s.agents.length, models }, pace: { none: !!(state.pace && state.pace.none), by: require('./flow-pace').writer(dir) }, retro: s.retro, sealBreaks: s.seals, blocks: blocks(dir, state.started),
+    agents: { count: s.agents.length, models }, pace: { none: !!(state.pace && state.pace.none), by: require('./flow-pace').writer(dir) }, retro: s.retro, sealBreaks: s.seals, blocks: blocks(dir, state.started), hooks: hookVerdicts(dir),
     cost: state.statsCost || null, kit: kitVersion(root, state),
   };
 }
@@ -164,7 +188,7 @@ function aggregate(recs) {
   const reviewMs = recs.reduce((n, r) => n + ((r.phases && r.phases.review && r.phases.review.workMs) || 0), 0);
   return {
     escapes, laterBugFlows: later.reduce((a, b) => a + b, 0), findings, real, judged, findingsPerReviewHour: reviewMs ? Math.round(findings / (reviewMs / 3600000) * 10) / 10 : null,
-    lensTable: lensTable(recs), estimates: estimates(recs), redFirst: redFirstShare(recs),
+    lensTable: lensTable(recs), hookTable: hookTable(recs), estimates: estimates(recs), redFirst: redFirstShare(recs),
     flows: recs.length, byType: by((r) => r.type), byTier: by((r) => r.card && r.card.tier),
     paceNoneShare: recs.length ? recs.filter((r) => r.pace && r.pace.none).length / recs.length : 0, paceByMain: recs.filter((r) => r.pace && r.pace.by === 'main').length,
     failRoundShare: recs.length ? recs.filter((r) => r.reviews && r.reviews.failRounds > 0).length / recs.length : 0,
@@ -221,6 +245,12 @@ function lensText(t) {
   ['Change types: ' + (Object.entries(t.byType).map(([k, v]) => k + ' ' + plural(v.n, 'flow') + (v.enough ? ' (enough to conclude)' : ' (too few: needs ' + t.min + ')')).join(' · ') || 'none') + (t.unattributedEscapes ? ' · escapes no lens owns ' + t.unattributedEscapes : '')]);
 }
 /** The aggregates as short lines. */
+/** One line per hook rule that blocked: blocks, and the retro verdicts (helped / friction / dead end) where judged. */
+function hookText(t) {
+  const rows = Object.entries(t || {}).sort((a, b) => b[1].blocks - a[1].blocks);
+  if (!rows.length) return ['Hook blocks: none'];
+  return ['Hook blocks (helped / friction / dead end, from the retro verdicts):'].concat(rows.map(([rule, o]) => '  ' + rule + ': ' + o.blocks + ' in ' + o.flows + ' flow' + (o.flows === 1 ? '' : 's') + (o.judged ? ' · ' + o.helped + ' / ' + o.friction + ' / ' + o.deadEnd + ' (judged in ' + o.judged + ')' : ' · not judged yet')));
+}
 function text(a) {
   if (!a.flows) return 'No flow stats yet (docs/flow-stats/ is empty).';
   const grp = (g) => Object.entries(g).map(([k, v]) => k + ' ' + T.dur(v.medianWorkMs) + ' (' + v.n + ')').join(' · ') || 'none';
@@ -231,9 +261,10 @@ function text(a) {
     ...lensText(a.lensTable),
     ...(a.estimates.flows ? ['Estimate accuracy: actual is ' + a.estimates.medianRatio + 'x the estimate for the whole job (' + a.estimates.flows + ' flow' + (a.estimates.flows === 1 ? '' : 's') + ')' + (a.estimates.tasks ? ', ' + a.estimates.taskMedianRatio + 'x per task (' + a.estimates.tasks + ' task' + (a.estimates.tasks === 1 ? '' : 's') + ')' : '') + ' · flows with no estimate ' + a.estimates.flowsWithout] : ['Estimate accuracy: no flow has an estimate yet']),
     ...(a.redFirst.tasks ? ['Tasks that went red before the first code edit: ' + pct(a.redFirst.first / a.redFirst.tasks) + ' (' + a.redFirst.first + ' of ' + a.redFirst.tasks + ')'] : []),
+    ...hookText(a.hookTable),
     'Top finding categories: ' + (a.topCategories.map(([k, n]) => k + ' ' + n).join(' · ') || 'none'),
     'Slowest phase (all flows): ' + (a.slowestPhase ? (L.LABEL[a.slowestPhase[0]] || a.slowestPhase[0]) + ' ' + T.dur(a.slowestPhase[1]) : 'none'),
     'Test time share of work time: ' + pct(a.testShare),
     'Trend (last ' + Math.min(TREND, a.flows) + '): ' + (a.trend ? 'median work ' + T.dur(a.trend.earlierMedianWorkMs) + ' → ' + T.dur(a.trend.laterMedianWorkMs) : 'needs 4 flows')].join('\n');
 }
-module.exports = { valueReport, valueText, MIN_FLOWS, lensRows, lensTable, estimates, verified, ledgerPath, hashOf, tampered, relDir, build, write, writeKept, syncPace, list, aggregate, text, blocks, median, VERSION };
+module.exports = { valueReport, valueText, MIN_FLOWS, lensRows, lensTable, estimates, verified, ledgerPath, hashOf, tampered, relDir, build, write, writeKept, syncPace, list, aggregate, text, blocks, hookVerdicts, hookTable, median, VERSION };

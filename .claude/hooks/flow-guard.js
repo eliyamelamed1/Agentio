@@ -67,7 +67,7 @@ if (!homeRepo) {
 }
 // A prompt scheduled into the session (CronCreate, ScheduleWakeup, a trigger or send-later tool) arrives as a prompt with no mark of its
 // own: while a flow is open it could pass for the user's message. Blocked then; any other use is remembered (flow-witness.js).
-if (WIT.SCHEDULE.test(tool)) { if (flows.length) block('this schedules a prompt into Claude Code (' + tool + '), and while a flow is open (' + flows.map((f) => path.basename(f.dir)).join(', ') + ') a scheduled prompt could pass for the user\'s own message. Schedule it after the flow closes.'); WIT.markScheduled(input); return []; }
+if (WIT.SCHEDULE.test(tool)) { if (flows.length) block('this schedules a prompt into Claude Code (' + tool + '), and while a flow is open (' + flows.map((f) => path.basename(f.dir)).join(', ') + ') a scheduled prompt could pass for the user\'s own message. Instead, run the work in this session in the background (run_in_background, or Monitor), or note the schedule in .flow/LATER.md for after the flow.'); WIT.markScheduled(input); return []; }
 // ---- what this call writes ----
 // A command under a missing or unknown tool name is still read as a shell command (both readings in full): fail closed, never skipped.
 const shell = tool === 'Bash' || tool === 'PowerShell' || (typeof ti.command === 'string' && !ti.file_path && !ti.notebook_path);
