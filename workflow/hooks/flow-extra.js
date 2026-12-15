@@ -36,7 +36,7 @@ const REFUSED = [
   [/^workflow\/skills\/flow\/[^/]+\.js$/i, 'it builds the plan and result pages, which must list every extra file: ' + CHECKS],
   [/^package\.json$/i, 'it holds the test command: ' + CHECKS],
   // The test helpers the runner loads: every test file requires them (the kit's own, and the usual names in any project).
-  [/(^|\/)(tests?|__tests__)\/(.+\/)?[^/]*helpers?\.[cm]?[jt]s$|^test\/(tmp|zip-reader|factory\/fake-jira|workflow\/plan-fixture)\.js$|(^|\/)(test-?utils|setup-?tests)\.[cm]?[jt]sx?$/i, 'it is a test helper the test runner loads: ' + CHECKS],
+  [/(^|\/)(tests?|__tests__)\/(.+\/)?[^/]*helpers?\.[cm]?[jt]s$|^test\/(tmp|zip-reader)\.js$|^factory\/test\/fake-jira\.js$|^workflow\/skills\/flow\/test\/plan-fixture\.js$|(^|\/)(test-?utils|setup-?tests)\.[cm]?[jt]sx?$/i, 'it is a test helper the test runner loads: ' + CHECKS],
   [/(^|\/)(jest|vitest|playwright)\.config\.[cm]?[jt]s$/i, 'it is the test runner\'s config: ' + CHECKS],
   [/^evals\/cases(\/|$)/i, 'it is an eval case, which scores the kit: ' + CHECKS],
   // By name, anywhere: the configs of test runners, type checks, linters, build tools and package managers, git's own, and CI.

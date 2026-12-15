@@ -8,7 +8,7 @@
 // The GitHub tool is a stand-in program put first on the PATH: nothing here reaches GitHub or the network.
 process.env.AGENTIO_TEST_SPAWN = '1'; // a real process per hook call (test/inproc.js): the final approvals here start the report sender, which must outlive its hook as an orphan
 const test = require('node:test'); const assert = require('node:assert');
-const H = require('../../../../test/guards/helper');
+const H = require('../../../../guards/test/helper');
 const { fs, path, cp, project, cli, say, setState, gitInit, tmp, L } = H;
 const BUILD = path.join(__dirname, '..', 'build-page.js');
 const fx = (n) => JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures', n + '.json'), 'utf8'));

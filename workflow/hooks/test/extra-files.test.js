@@ -66,7 +66,7 @@ test('refused: the files that check the agent\'s own work and the hard locks, ea
   refused(d, 'evals/baseline.json', null, /evals\/baseline\.json.*refused.*eval/i);
   refused(d, 'scripts/install/copy.js', null, /scripts\/install\/copy\.js.*refused.*install/i);
   refused(d, 'workflow/hooks/test/helper.js', null, /helper\.js.*refused/i);
-  refused(d, 'test/guards/helper.js', null, /helper\.js.*refused.*test helper/i);
+  refused(d, 'test/installed/helper.js', null, /helper\.js.*refused.*test helper/i);
   for (const r of [refused(d, 'run-tests.js'), refused(d, 'install.js')]) assert.match(r.err, /LATER\.md/, 'what to do instead');
 });
 test('refused: a locked test', () => {

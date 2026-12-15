@@ -4,7 +4,7 @@
 // ok closes the flow and sends the copy. Its reporting panel shows the marks of the earlier pages and one fixed line for a mark typed at
 // this stop: added as typed, after the scrub (texts mode), the mark only and no words (numbers mode), nothing sent (reporting off).
 const test = require('node:test'); const assert = require('node:assert');
-const H = require('../../../../test/guards/helper');
+const H = require('../../../../guards/test/helper');
 const { fs, path, cp, project, cli, say, setState, gitInit } = H;
 const B = require('../build-page.js');
 const BUILD = path.join(__dirname, '..', 'build-page.js');

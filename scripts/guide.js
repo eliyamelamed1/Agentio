@@ -30,7 +30,7 @@ const CLAIMS = {
 /** The folders that are not a part: one line each (a small mapping, as the ticket allows). A folder missing here fails the build. */
 const OTHER = {
   'scripts': 'Checks and generators that run on the sources: decisions, facts scan, vendor, this guide, and the installer\'s parts.',
-  'test': 'The kit\'s own tests (node:test), one folder per part; node run-tests.js runs them all.',
+  'test': 'The kit\'s own tests (node:test), those of the installer and the runner, and the shared helpers (each other part keeps its own test/ folder); node run-tests.js runs them all.',
   'docs': 'The kit\'s decision records and this guide page.',
   '.claude': 'The kit installed into this repo (node install.js --home), so it works right after a clone.',
   '.github': 'CI: the workflow that runs the tests and checks on Linux and Windows for every pull request and push to main.',
@@ -371,7 +371,7 @@ function folderProblems(root, items, claims) {
   for (const n of Object.keys(OTHER)) if (!exists(path.join(root, n))) P.push('scripts/guide.js OTHER names the folder ' + n + '/, which does not exist');
   const parts = TAB_IDS.filter((t) => t !== 'repo');
   for (const d of folders) {
-    const tab = cl[d].length === 1 ? cl[d][0] : null; if (!tab || !parts.includes(tab) || d === tab || (tab === 'decisions' && d === 'docs/decisions')) continue;
+    const tab = cl[d].length === 1 ? cl[d][0] : null; if (!tab || !parts.includes(tab) || d === tab || d.split("/").includes("test") || (tab === 'decisions' && d === 'docs/decisions')) continue;
     const mine = items.filter((i) => i.tab === tab).map((i) => i.path);
     if (!mine.some((p) => p === d || p.startsWith(d + '/') || d.startsWith(p + '/'))) P.push('folder ' + d + '/ is under the ' + tab + ' tab but holds no item shown there');
   }

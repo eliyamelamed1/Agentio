@@ -91,7 +91,7 @@ test('Installed kit, home mode: the same card in projects/app', () => { cardToDo
 
 test('Installed kit: with Jira in the config the card\'s ticket is created and moved (a local stand-in for Jira)', async () => {
   const calls = K.tmp('jiracalls-') + '/calls.jsonl'; fs.writeFileSync(calls, '');
-  const srv = cp.spawn(process.execPath, [path.join(K.ROOT, 'test', 'factory', 'fake-jira.js'), calls], { stdio: ['ignore', 'pipe', 'inherit'] });
+  const srv = cp.spawn(process.execPath, [path.join(K.ROOT, 'factory', 'test', 'fake-jira.js'), calls], { stdio: ['ignore', 'pipe', 'inherit'] });
   try {
     const port = await new Promise((res, rej) => { srv.stdout.on('data', (b) => { const m = /port (\d+)/.exec(String(b)); if (m) res(m[1]); }); srv.on('exit', rej); });
     const kit = K.install('repo'); const env = { T_USER: 'me@example.com', T_TOKEN: 'test-only' };

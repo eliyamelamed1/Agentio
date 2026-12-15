@@ -38,7 +38,7 @@ function kitRun(h, mode) {
   assert.equal(r.status, 0, r.stderr); return r.stdout;
 }
 const T1 = { id: 'T1', title: 'hooks', files: ['workflow/hooks/flow-lib.js'], tests: ['workflow/hooks/test/x.test.js'], redSeen: true };
-const T3 = { id: 'T3', title: 'guards', files: ['guards/inplan.js', 'team/**'], tests: ['test/guards/inplan.test.js'], redSeen: true };
+const T3 = { id: 'T3', title: 'guards', files: ['guards/inplan.js', 'team/**'], tests: ['guards/test/inplan.test.js'], redSeen: true };
 /** The home's flow in build with its plan approved, then a replan opened (STATE replan --start: approval off, state.replan set). */
 function replanOpen() {
   const h = installedHome();

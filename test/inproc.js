@@ -13,7 +13,7 @@
 //   - the node start itself: a test that times a hook call (the product's time budgets) must pay it;
 //   - the end of the process: a process the hook leaves running (detached) is an orphan after a real hook, here it stays this
 //     process's child, and a finished one is alive to process.kill(pid, 0) until the event loop runs. Such a start is refused below.
-// test/inproc.test.js runs every entry both ways and compares the answers. Not a test file: it has no tests of its own.
+// workflow/hooks/test/inproc.test.js runs every entry both ways and compares the answers. Not a test file: it has no tests of its own.
 const fs = require('fs'); const path = require('path'); const cp = require('child_process');
 const ROOT = path.resolve(__dirname, '..');
 /** stdin as the hooks read it (flow-lib.js readStdin): JSON, or {} when it is empty or does not parse. */

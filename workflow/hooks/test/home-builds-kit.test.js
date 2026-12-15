@@ -12,7 +12,7 @@ function kitHome() {
   }
   return w;
 }
-const T1 = { id: 'T1', title: 'adapter', files: ['factory/trackers/github.js', 'workflow/hooks/flow-lib.js'], tests: ['test/factory/github.test.js'], redSeen: true };
+const T1 = { id: 'T1', title: 'adapter', files: ['factory/trackers/github.js', 'workflow/hooks/flow-lib.js'], tests: ['factory/test/github.test.js'], redSeen: true };
 
 test('home flow in build: the current task\'s kit sources may change; other sources, the live copy and the installer stay locked', () => {
   const w = kitHome(); const h = w.home;

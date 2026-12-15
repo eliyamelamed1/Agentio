@@ -1,7 +1,7 @@
 # What the kit depends on
 
 What the kit's code reads from Claude Code. A change to any line is the first thing the weekly report names. A test
-(`test/factory/weekly.test.js`) checks this list against the code: a new field the hooks read must be added here.
+(`factory/test/weekly.test.js`) checks this list against the code: a new field the hooks read must be added here.
 
 ## Hook events (one launcher each, `guards/launch.js`)
 
