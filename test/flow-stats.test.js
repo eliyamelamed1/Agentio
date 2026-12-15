@@ -226,3 +226,38 @@ test('Flow logs T1: a stopped flow is not counted in the medians or the value re
   const st = withLens(rec('feature', null, 10 * M, false, {}, {}, 0), { code: lensRow({ reviewMs: 30 * M, afterPass: 1, critAfterPass: 1 }) }, { closed: 'stopped' });
   assert.deepEqual(ST.valueReport(eight.concat([st])).protected, [], 'a stopped flow\'s escape does not protect a lens');
 });
+
+test('A failed run keeps its cause (timeout, test or setup) in the timeline, the summary and the stats record; a green run and any other word keep none', () => {
+  assert.equal(T.cause({ ok: true, out: 'not ok 1 - x' }), undefined, 'a green run has no cause');
+  assert.equal(T.cause({ ok: false, timedOut: true, out: 'not ok 1 - x' }), 'timeout', 'a run cut at its limit, whatever it printed');
+  for (const out of ['TAP version 13\nnot ok 1 - adds two numbers\n1..1', '    not ok 2 - a test inside a suite', '# tests 4\r\n# pass 3\r\n# fail 1\r\n# skipped 0', '✓ test/a.test.js  3 tests  0.2 s\n✗ test/b.test.js  3 tests, 1 failed  0.4 s'])
+    assert.equal(T.cause({ ok: false, code: 1, timedOut: false, out }), 'test', out);
+  for (const out of ['', undefined, "Error: Cannot find module './gone.js'", 'npm error Missing script: "test"', '# tests 4\n# pass 4\n# fail 0', 'the build is not ok 1 time in 3', 'ok 1 - passes\n# fail 0'])
+    assert.equal(T.cause({ ok: false, code: 1, timedOut: false, out }), 'setup', String(out));
+  const d = TMP.make('statswhy-'); const root = TMP.make('statswhyroot-');
+  T.add(d, { k: 'start', type: 'feature', phase: 'verify' });
+  T.run(d, 'verify test', 'npm test', 900, false, T.cause({ ok: false, timedOut: true, out: '' }));
+  T.run(d, 'proof test', 'npm test', 40, false, T.cause({ ok: false, out: 'not ok 1 - x' }));
+  T.run(d, 'simplify lint', 'npm run lint', 30, false, T.cause({ ok: false, out: 'sh: eslint: not found' }));
+  T.run(d, 'verify test', 'npm test', 20, true, 'test'); // green: no cause, whatever is passed
+  T.run(d, 'verify test', 'npm test', 10, false, 'the tests of src/billing.js'); // not one of the three words: not kept
+  T.run(d, 'red', 'npm test', 5, false); // the red run of a task: none passed
+  T.add(d, { k: 'run', what: 'verify test', cmd: 'x', ms: 1, ok: false, why: 'words typed into the file by hand' });
+  const WANT = ['timeout', 'test', 'setup', undefined, undefined, undefined, undefined];
+  const written = T.read(d).filter((e) => e.k === 'run');
+  assert.deepEqual(written.map((e) => e.why), WANT.slice(0, 6).concat('words typed into the file by hand'));
+  assert.deepEqual(written.map((e) => 'why' in e), [true, true, true, false, false, false, true], 'no empty key on a run without a cause');
+  const s = T.summarize(T.read(d));
+  assert.deepEqual(s.runs.map((r) => r.why), WANT, 'the summary carries the three words and nothing else');
+  assert.deepEqual(s.runs[0], { what: 'verify test', cmd: 'npm test', ms: 900, ok: false, why: 'timeout' }); assert.deepEqual(s.runs[3], { what: 'verify test', cmd: 'npm test', ms: 20, ok: true });
+  const r = ST.build(d, root, { type: 'feature', task: 'x', started: new Date().toISOString(), tasks: [] }, Date.now());
+  assert.deepEqual(r.runs, [{ what: 'verify test', ms: 900, ok: false, why: 'timeout' }, { what: 'proof test', ms: 40, ok: false, why: 'test' }, { what: 'simplify lint', ms: 30, ok: false, why: 'setup' },
+    { what: 'verify test', ms: 20, ok: true }, { what: 'verify test', ms: 10, ok: false }, { what: 'red', ms: 5, ok: false }, { what: 'verify test', ms: 1, ok: false }]);
+  // The copy that leaves the machine (flow-report.js) is as it was: what, ms, ok. The word stays in the local record.
+  const sent = require(path.join(ROOT, 'workflow', 'hooks', 'flow-report.js')).copy(r, { mode: 'numbers' }).copy;
+  assert.deepEqual(sent.runs.slice(0, 2), [{ what: 'verify test', ms: 900, ok: false }, { what: 'proof test', ms: 40, ok: false }]);
+  // The gates record it: the turn-end check, the simplify gate and verify; the red run of one task does not.
+  const src = (f) => fs.readFileSync(path.join(ROOT, 'workflow', 'hooks', f), 'utf8');
+  assert.match(src('flow-proof.js'), /T\.run\(dir, 'proof ' \+ r\.key, r\.cmd, r\.ms, r\.ok, T\.cause\(r\)\)/); assert.match(src('flow-proof.js'), /T\.run\(dir, 'simplify ' \+ r\.key, r\.cmd, r\.ms, r\.ok, T\.cause\(r\)\)/);
+  assert.match(src('flow-state.js'), /T\.run\(dir, 'verify ' \+ r\.key, r\.cmd, r\.ms, r\.ok, T\.cause\(r\)\)/); assert.match(src('flow-state.js'), /T\.run\(dir, 'red', cmd, r\.ms, r\.ok\)/);
+});
