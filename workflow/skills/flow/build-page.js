@@ -343,6 +343,7 @@ function validate(kind, d, opts) {
       if (d.tasks.length > LIM.tasks) problems.push('tasks: ' + d.tasks.length + ' tasks, limit ' + LIM.tasks + '. Split the work into two plans.');
       ids(d.tasks, 'task', problems);
       d.tasks.forEach((t, i) => { if (!t || typeof t !== 'object') return problems.push('task ' + (i + 1) + ': is not an object'); checkItem(t, t.id || 'task ' + (i + 1), problems, { files: type !== 'research', cut }); if (t.needs !== undefined && !(Array.isArray(t.needs) && t.needs.every(str))) problems.push((t.id || 'task ' + (i + 1)) + ': needs must be a list of task ids'); });
+      problems.push(...require('./plan-page.js').waves(d.tasks).problems); // needs: known tasks, no circle (the waves on the page)
     }
   } else if (kind === 'explain') {
     if (!d.summary) problems.push('summary is missing'); else checkWith({ id: 'sum', map: 'Summary' }, d.summary, 'summary', problems, { mustCheck: true, mustProof: true, cut });

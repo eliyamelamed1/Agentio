@@ -72,6 +72,15 @@ test('ids cannot break out of an attribute, and must be unique', () => {
   d = fx('plan'); d.tasks[1].needs = 'T1'; assert.match(B.validate('plan', d).join('|'), /needs must be a list/);
   d = fx('questions'); d.questions[1] = null; assert.doesNotThrow(() => B.validate('questions', d)); assert.ok(B.validate('questions', d).length);
 });
+test('waves: tasks that share a file or need each other never run at the same time; a bad needs refuses the plan', () => {
+  const { waves } = require('../plan-page.js');
+  const w = waves([{ id: 'T1', files: ['src/a.js'] }, { id: 'T2', files: ['src/**'] }, { id: 'T3', files: ['docs/x.md'] }, { id: 'T4', files: ['lib/b.js'], needs: ['T3'] }, { id: 'T5', files: ['.\\src\\a.js'] }]);
+  assert.deepEqual(w.waves, [['T1', 'T3'], ['T2', 'T4'], ['T5']]); // T2's folder holds T1's and T5's file; T4 waits for T3
+  let d = fx('plan'); d.tasks[1].needs = ['T9']; assert.match(B.validate('plan', d).join('|'), /needs T9, which is not a task/);
+  d = fx('plan'); d.tasks[0].needs = [d.tasks[1].id]; d.tasks[1].needs = [d.tasks[0].id]; assert.match(B.validate('plan', d).join('|'), /circle/);
+  d = fx('plan'); d.tasks.forEach((t) => { delete t.needs; }); d.tasks[1].files = d.tasks[0].files.slice(0, 1);
+  const html = B.render('plan', d); assert.match(html, /id="waves"/); assert.match(html, /data-wave="2"/); assert.match(html, /data-wave="check"/);
+});
 test('the page escapes quotes in everything it writes', () => {
   const tpl = fs.readFileSync(path.join(__dirname, '..', 'page-template.html'), 'utf8');
   assert.match(tpl, /replace\(\/"\/g,'&quot;'\)/);
