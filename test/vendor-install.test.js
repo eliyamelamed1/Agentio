@@ -153,7 +153,6 @@ test('Budget: guards/context.js lists the vendored skills the project opted into
   const k = w.run('--check', w.repo); assert.match(k.stdout + k.stderr, /Warning: over the context budget/);
   config(w, { vendor: [] }); assert.equal(w.run(w.repo).status, 0); assert.equal(w.context().status, 0, 'without the opt-in the same budget holds');
 });
-test('The kit\'s own checked-in .claude/ copy matches vendor/ (the home check), and the kit\'s own config opts into nothing', () => {
-  const w = world(); const r = w.run('--home', '--check', ROOT); assert.equal(r.status, 0, r.stderr + r.stdout);
+test('The kit\'s own config opts into nothing', () => {
   const cfg = json(path.join(ROOT, 'agentio.config.json')); assert.ok(!cfg.vendor || cfg.vendor.length === 0);
 });

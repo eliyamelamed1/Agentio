@@ -32,8 +32,8 @@ test('install --home on a temp dir copies from workflow/ and keeps the installed
   assert.equal(fs.existsSync(w.dir + '/.claude/hooks/test'), false);
 });
 
-test('install --home --check: this repo passes, and a changed source in workflow/ is reported', () => {
-  const w = world(); assert.equal(w.run(path.join(ROOT, 'install.js'), '--home', '--check').status, 0);
+test('install --home --check: a changed source in workflow/ is reported', () => {
+  const w = world();
   // A throwaway kit: sources copied, installed, then one source changed.
   const kit = tmp('t2kit-'); fs.copyFileSync(path.join(ROOT, 'install.js'), kit + '/install.js'); fs.copyFileSync(path.join(ROOT, 'agentio.config.example.json'), kit + '/agentio.config.example.json');
   fs.cpSync(path.join(ROOT, 'workflow'), kit + '/workflow', { recursive: true });

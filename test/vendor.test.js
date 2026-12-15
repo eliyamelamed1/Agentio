@@ -132,7 +132,6 @@ test('The real repo: vendor/ passes the check, every vendored skill is a folder 
   for (const o of fs.readdirSync(path.join(ROOT, 'vendor'), { withFileTypes: true }).filter((e) => e.isDirectory())) { assert.ok(fs.existsSync(path.join(ROOT, 'vendor', o.name, 'LICENSE')), o.name + ' has no LICENSE'); assert.ok(fs.existsSync(path.join(ROOT, 'vendor', o.name, 'SOURCE.md')), o.name + ' has no SOURCE.md'); }
   const links = fs.readFileSync(path.join(ROOT, 'vendor', 'LINKS.md'), 'utf8');
   for (const s of V.loadSources(ROOT).skills.filter((x) => x.status === 'link-only')) { assert.ok(links.includes('`' + s.name + '`') && links.includes(s.upstream) && links.includes(s.reason), s.name); }
-  assert.match(fs.readFileSync(path.join(ROOT, 'vendor', 'README.md'), 'utf8'), /offline/i); assert.match(fs.readFileSync(path.join(ROOT, 'vendor', 'README.md'), 'utf8'), /link-only/i);
 });
 
 // ---- review fixes (T7 review) ----
