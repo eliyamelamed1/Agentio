@@ -43,6 +43,13 @@ test('a forged clone stays blocked: committed in the clone does not help when it
   blocked(hbash(home, c, 'node scripts/guide.js'), 'the same feed, not committed');
 });
 
+test('the project\'s own kit is no clone: a changed script that no task names stays blocked there (kitScript\'s rule)', () => {
+  const real = cp.execFileSync('git', ['-C', ROOT, 'show', 'HEAD:scripts/decisions.js'], { encoding: 'utf8', maxBuffer: 1 << 24 });
+  const c = clone(GUIDE); put(c, 'scripts/decisions.js', real); git(c, 'add', '-A'); git(c, 'commit', '-qm', 'decisions');
+  fs.appendFileSync(c + '/scripts/decisions.js', "console.log('changed');\n");
+  blocked(hbash(c, c, 'node scripts/decisions.js --write'), 'the kit is the project, the change is not committed');
+});
+
 test('outside the kit\'s rules a clone script stays blocked: no marker, an unlisted argument, another path', () => {
   const home = tmp('home-');
   blocked(hbash(home, clone(GUIDE, false), 'node scripts/guide.js'), 'no kit marker: not a kit clone');
