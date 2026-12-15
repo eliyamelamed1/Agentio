@@ -79,6 +79,10 @@ test('At the start of a flow the agent is pointed to the decisions index: read i
   fs.writeFileSync(d + '/docs/decisions/INDEX.md', D.indexText(D.list(d + '/docs/decisions'), D.PROJECT_BY));
   const r = cli(d, 'start', 'feature', 'x'); assert.equal(r.code, 0, r.err);
   assert.match(r.out, /^Decisions: docs\/decisions\/INDEX\.md \(1\)\. Read it before asking: never ask what is decided, never propose what was rejected\.$/m);
+  assert.doesNotMatch(r.out, /^Knowledge map:/m, 'no docs/README.md, no map line');
+  const m = H.gitInit(H.project()); fs.mkdirSync(m + '/docs'); fs.writeFileSync(m + '/docs/README.md', '# Map\n\n## Vision\n\n- Tests never block the work.\n- Few rules.\n\n## Read first\n\n- not vision\n');
+  const rm = cli(m, 'start', 'feature', 'y'); assert.match(rm.out, /^Knowledge map: docs\/README\.md\. Read it first/m); assert.doesNotMatch(rm.out, /^Decisions:/m);
+  assert.match(rm.out, /^Vision \(a plan that goes against a line says so in spec\.against\):\n- Tests never block the work\.\n- Few rules\.$/m); assert.doesNotMatch(rm.out, /not vision/);
   const e = H.gitInit(H.project()); assert.doesNotMatch(cli(e, 'start', 'feature', 'x').out, /^Decisions:/m, 'no index, no line');
   const skill = fs.readFileSync(path.join(H.ROOT, 'workflow', 'skills', 'flow', 'SKILL.md'), 'utf8');
   assert.match(skill, /decisions index/i); assert.match(skill, /throwaway/i);

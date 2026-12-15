@@ -28,6 +28,7 @@ A plan changed after its critic (the user asked for an edit): give the new criti
 >   - a risk not listed [plan-risk]
 >   - anything out of scope [plan-scope]
 >   - any line a reader would not understand [plan-clarity]
+> - Check the plan against the knowledge map (`docs/README.md`: vision, what we know) and the decisions index: report a question or task that re-asks what is decided, proposes what was rejected, or goes against a decision or a vision line without saying which and why in `spec.against`. [plan-decisions]
 > - Also check `spec.canBreak`: find what calls the code or reads the data the plan changes, and report every real risk the list misses. [plan-blast]
 >
 > For each: where, what is wrong, the fix in under 20 words. No praise.

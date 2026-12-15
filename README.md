@@ -3,9 +3,9 @@
 A kit for working with coding agents on tasks that need planning. Claude Code only; the hooks are guard rails, not a sandbox.
 The flow calls you 3 times (questions, plan, result); the agent does the rest, and hooks make sure no step is skipped.
 
-[![ci](https://github.com/eliyamelamed1/piano-falling-tiles/actions/workflows/ci.yml/badge.svg)](https://github.com/eliyamelamed1/piano-falling-tiles/actions/workflows/ci.yml)
+[![ci](https://github.com/eliyamelamed1/Agentio/actions/workflows/ci.yml/badge.svg)](https://github.com/eliyamelamed1/Agentio/actions/workflows/ci.yml)
 
-CI runs the full suite on Linux and Windows, Node 18 and 22.
+CI runs the full suite on Linux and Windows, Node 18 and 22. Lost? [docs/README.md](docs/README.md) maps every doc and decision.
 
 ```mermaid
 flowchart LR

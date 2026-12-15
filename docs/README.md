@@ -1,0 +1,92 @@
+# Knowledge map: start here
+
+The project's knowledge in one place: what was decided and why, what we know (measured, with its source), and what we still want to know. An agent reads this at the start of every task (`STATE start` points to it) and adds to it after retro (below).
+
+## Vision
+
+What the owner wants long term. Every plan is checked against it; a plan that goes against a line says so and why (`spec.against`). `STATE start` prints these lines.
+
+- Tests must not hold up development: local runs are the task's own tests; GitHub runs everything (0026).
+- Few rules, only where damage cannot be undone; the rest are recorded, not blocked (0024, 0028).
+- Agents interview the owner first, then work alone to the end (0022).
+- A product question mid-work: the agent decides from this map and the vision, and writes it in the pull request.
+- Small stacked pull requests; GitHub's required checks are the gate; merge when green (0027).
+- A task over 60 min or 400 changed lines splits into stacked pull requests.
+- Tests live per top folder; measure before deciding: a rule or test stays when its numbers help (0020, 0029).
+
+Source: the owner's answers in the comments of issues 29 to 42 (15 Dec), and this session's decisions.
+
+## Read first
+
+1. [README.md](../README.md): what the kit is, the flow in one minute, install.
+2. [docs/decisions/INDEX.md](decisions/INDEX.md): every decision, one line each. Never ask again what is decided there.
+3. The README of the folder the task touches (table below).
+
+## Where things live
+
+| What | Where |
+|---|---|
+| Decisions: one file each, `NNNN-name.md`, four lines (Decision, Why, Rejected, Date) | [docs/decisions/](decisions/README.md); the index is generated (`node scripts/decisions.js --write`) |
+| The flow: phases, rules, the two ways | [workflow/README.md](../workflow/README.md), `workflow/skills/flow/SKILL.md` |
+| Rules that block or record (guards) and how to switch one off | [guards/README.md](../guards/README.md) |
+| The agents and who may review what | [team/README.md](../team/README.md), [team/INDEPENDENCE.md](../team/INDEPENDENCE.md), [team/MODELS.md](../team/MODELS.md) |
+| How-to guides (testing, git, style ...) | [guides/INDEX.md](../guides/INDEX.md) |
+| Factory (cards, risk tiers) | [factory/README.md](../factory/README.md) |
+| Evals (cases, how skill text is scored) | [evals/README.md](../evals/README.md), [evals/CASES.md](../evals/CASES.md) |
+| Third-party skills and their licenses | [vendor/README.md](../vendor/README.md) |
+| The guide page and overview (generated) | `docs/guide.html`, `docs/overview.html`: `node scripts/guide.js` |
+| Flow stats and measurements | `docs/flow-stats/`, [hooks-effectiveness-2026-12-14.md](hooks-effectiveness-2026-12-14.md) |
+| Checking the kit by hand in a real session | [VERIFY.md](VERIFY.md) |
+
+Plans are not kept; decisions are (0006). A plan's reasons that matter go into its decision record at retro.
+
+## Why is this like that?
+
+| Area | Decisions |
+|---|---|
+| Home repo, projects, worktrees | 0001, 0017, 0021 |
+| Hooks: what blocks, what only records | 0002, 0018, 0019, 0004, 0028 |
+| When the user is called; approvals | 0003, 0011, 0022, 0023, 0024 |
+| Review independence, the team, models | 0005, 0015, 0020 |
+| Skills, agents, the context budget | 0007, 0008, 0012 |
+| Docs, the guide page, this map, plans vs decisions | 0006, 0014, 0032 |
+| Factory, weekly check | 0009, 0010 |
+| Evals | 0013 |
+| Pace retro, stats, flow reports | 0016, 0025 |
+| Tests and shipping (local vs GitHub, ship, test rules) | 0026, 0027, 0029 |
+| Readable code, formatting | 0030 |
+| Plans: tasks in waves that run at the same time | 0031 |
+
+Not here? Search the decisions: `grep -ril "<word>" docs/decisions/`. A rule with no decision behind it: say so on the questions page, do not guess.
+
+## What we know
+
+Measured facts and lessons, each with its source. Newest first within a topic.
+
+| Fact | Source |
+|---|---|
+| Of 216 hook blocks, 7 (3%) stopped a real mistake; 155 were friction, 54 dead ends (about 6.9 h lost) | [hooks-effectiveness-2026-12-14.md](hooks-effectiveness-2026-12-14.md) |
+| Tests caught at least 4 real bugs, all Windows path handling, all on GitHub CI; rules caught 0 code bugs; review agents found the security holes | 0029; pull requests 45 to 51 |
+| Full local test runs took 28.5% of working time (453 of 1,588 min, 4 flows); 197 to 224 s on 8 to 12 Dec | `docs/flow-stats/`, 0026 |
+| 14 of 156 test files take 84% of the suite's time | pull request 51 |
+| Full suite in the cloud: 259 s → 238 s; quick suite 348 s → 115 s | pull requests 47, 51 |
+| Picking tests from a map of changed files picked 149 of 156 files | 0026 |
+| Test files grew from 94 (8 Dec) to about 160 (15 Dec) while every rule added tests | 0029 |
+| Lessons the flow learned (one line each) | `workflow/skills/flow/LESSONS.md` |
+
+## What we want to know
+
+Open questions, each with how it will be answered. An answered one moves to "What we know" with its source.
+
+| Question | How we will know |
+|---|---|
+| Why did no full local run finish inside 569 s on 14 Dec (3× slower than 12 Dec)? | `node scripts/measure-machine.js` and `node run-tests.js` on that machine |
+| How often does a pull request go red on GitHub after a green local check (the price of 0026)? | Count over two weeks from GitHub checks |
+| What share of failed test runs were a real failing test, not a timeout or setup? | The cause word each failed run stores (`timeout`, `test`, `setup`), two weeks |
+| How many review findings were ever hit in real use? Is an edge-case test worth it? | Tag bugs that reached `main` with the finding that named them, two weeks |
+| Does any rule lower agents gaming tests? | Removed test lines the reviewer flags (0029), two weeks |
+| Tests' share of working time after 0026: under 10%? | `STATE stats` over the next flows |
+
+## Adding to it
+
+At retro, write new lines under "For the knowledge map" in `.flow/RETRO.md`: a new fact with its source, a new open question with how it will be answered, or a question now answered. After the user approves the result page, add them here (one file, no flow needed). Link to the source; never copy a doc here.

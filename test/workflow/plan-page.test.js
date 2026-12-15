@@ -167,3 +167,13 @@ test('T14 item 3: a half-filled or bad estimate is refused; none stays valid', (
   assert.match(B.validate('plan', plan((x) => { x.tasks.forEach((t) => { t.estimate = 10; }); x.estimate = 'a day'; })).join('|'), /plan: estimate must be a number of minutes/);
   assert.deepEqual(B.validate('plan', plan()), []);
 });
+
+test('A plan that goes against a decision says which and why at the top, never folded; a bad list is refused', () => {
+  const d = plan(); d.spec.against = ['0026 local runs are the own tests: this task runs the full suite once, to measure it'];
+  assert.deepEqual(B.validate('plan', d), []);
+  const h = html(d); assert.match(h, /<section id="against">[\s\S]*data-against="1">0026 local runs/);
+  assert.ok(h.indexOf('id="against"') < h.indexOf('id="more"'), 'shown before the folded part');
+  assert.doesNotMatch(html(plan()), /id="against"/, 'none: no section');
+  const bad = plan(); bad.spec.against = 'x'; assert.match(B.validate('plan', bad).join(' '), /against must be a list/);
+  const many = plan(); many.spec.against = ['a', 'b', 'c', 'd']; assert.match(B.validate('plan', many).join(' '), /against has 4 items/);
+});

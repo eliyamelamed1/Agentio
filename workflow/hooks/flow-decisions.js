@@ -56,10 +56,20 @@ function relDir(projectDir) {
   const p = v ? v.trim().replace(/\\/g, '/').replace(/\/+$/, '') : 'docs/decisions';
   return /^\/|^[A-Za-z]:|(^|\/)\.\.(\/|$)/.test(p) ? 'docs/decisions' : p; // never outside the project
 }
-/** What the start of a flow says about the decisions so far, or null when the project has no index yet. */
+/** The "## Vision" bullets of the knowledge map, at most 8 lines of 200 characters: the short part every flow start carries. */
+function vision(file) {
+  let t = ''; try { t = fs.readFileSync(file, 'utf8'); } catch (e) { return []; }
+  const m = /^## Vision[^\n]*\n([\s\S]*?)(?=^## |(?![\s\S]))/m.exec(t); if (!m) return [];
+  return m[1].split(/\r?\n/).filter((l) => /^- /.test(l)).slice(0, 8).map((l) => l.length > 200 ? l.slice(0, 199) + '…' : l);
+}
+/** What the start of a flow says about the docs map and the decisions so far, or null when the project has neither. */
 function startLine(projectDir) {
-  const rel = relDir(projectDir); if (!fs.existsSync(path.join(projectDir, rel, 'INDEX.md'))) return null;
-  return 'Decisions: ' + rel + '/INDEX.md (' + list(path.join(projectDir, rel)).length + '). Read it before asking: never ask what is decided, never propose what was rejected.';
+  const out = [];
+  const map = path.join(projectDir, 'docs', 'README.md');
+  if (fs.existsSync(map)) { out.push('Knowledge map: docs/README.md. Read it first: what is decided, what we know, what is still open.'); const v = vision(map); if (v.length) out.push('Vision (a plan that goes against a line says so in spec.against):\n' + v.join('\n')); }
+  const rel = relDir(projectDir);
+  if (fs.existsSync(path.join(projectDir, rel, 'INDEX.md'))) out.push('Decisions: ' + rel + '/INDEX.md (' + list(path.join(projectDir, rel)).length + '). Read it before asking: never ask what is decided, never propose what was rejected.');
+  return out.length ? out.join('\n') : null;
 }
 const str = (v) => typeof v === 'string' && v.trim().length > 0;
 /** Problems of a draft (.flow/decision.json): { title, decisions: [1-3], why, rejected: [0-3] }. */
@@ -104,4 +114,4 @@ function rebuildGuide(projectDir) {
   const r = require('child_process').spawnSync(process.execPath, [js], { cwd: projectDir, encoding: 'utf8', timeout: 120000 });
   return r.status === 0 ? { file: 'docs/guide.html', also: ['docs/overview.html'] } : { error: 'node scripts/guide.js failed (exit ' + r.status + '): ' + String(r.stderr || r.stdout || '').trim().split('\n').slice(0, 3).join(' ') };
 }
-module.exports = { list, indexText, check, relDir, startLine, draftProblems, render, writeRecord, rebuildGuide, slug, KIT_BY, PROJECT_BY, LIM };
+module.exports = { vision, list, indexText, check, relDir, startLine, draftProblems, render, writeRecord, rebuildGuide, slug, KIT_BY, PROJECT_BY, LIM };
