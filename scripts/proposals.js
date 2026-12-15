@@ -38,6 +38,9 @@ function propose(records) {
   return out;
 }
 
+/** The issue body: numbers and fixed words only (it must pass the flow report scrub), then the marker. */
+const bodyOf = (p) => 'Rule: ' + p.rule + '. Numbers: ' + p.numbers + '. Source: the flow stats, read by the weekly check.\n\nMove to Todo to build it.\n\n' + marker(p);
+
 /** Opens one Backlog issue per proposal that has no open issue with its marker. gh(args) returns { ok, out }. Returns the numbers. */
 function file(proposals, repo, gh) {
   const open = gh(['api', 'repos/' + repo + '/issues?state=open&per_page=100', '--paginate', '--jq', '.[].body']);
@@ -45,8 +48,7 @@ function file(proposals, repo, gh) {
   const made = [];
   for (const p of proposals) {
     if (open.out.includes(marker(p))) continue;
-    const body = 'Rule: ' + p.rule + '. Numbers: ' + p.numbers + '. Source: `STATE stats` of the flow records (`node scripts/proposals.js`).\n\nMove to Todo to build it.\n\n' + marker(p);
-    const r = gh(['api', 'repos/' + repo + '/issues', '-f', 'title=Proposal: ' + p.title, '-f', 'body=' + body, '-f', 'labels[]=Backlog', '--jq', '.number']);
+    const r = gh(['api', 'repos/' + repo + '/issues', '-f', 'title=Proposal: ' + p.title, '-f', 'body=' + bodyOf(p), '-f', 'labels[]=Backlog', '--jq', '.number']);
     if (!r.ok) return { made, error: 'could not open an issue' }; made.push(Number(String(r.out).trim()));
   }
   return { made, error: null };
@@ -60,7 +62,7 @@ function dirsOf(args, cwd) {
   return [cwd].concat(projects);
 }
 
-module.exports = { propose, file, marker, SAFETY };
+module.exports = { propose, file, marker, bodyOf, SAFETY };
 
 if (require.main === module) {
   const argv = process.argv.slice(2); const dry = argv.includes('--dry'); const cwd = process.cwd();

@@ -22,3 +22,17 @@ test('a check mostly judged friction over enough flows gives one proposal, opene
   assert.ok(bodies.includes(marker(ps[0])));
   assert.deepEqual(propose(recs.slice(0, 7)), [], 'under 8 judged flows');
 });
+
+test('each other rule fires over its minimum and not under it; titles and bodies pass the report scrub', () => {
+  const { scrub } = require('../../workflow/hooks/flow-report');
+  const { bodyOf } = require('../proposals');
+  const rec = (i) => ({ file: 'f' + i, type: 'feature', workMs: 1000, testMs: 200, phases: { build: { workMs: 500 }, plan: { workMs: 100 } },
+    reviews: { byLens: { code: { rounds: 1, findings: 0 }, security: { rounds: 1, findings: 0 } } }, comfort: { pages: { plan: { mark: i % 2 ? 'long' : 'unclear' } } } });
+  const keys = (rs) => propose(rs).map((p) => p.rule + ':' + p.key).sort();
+  assert.deepEqual(keys(Array.from({ length: 8 }, (_, i) => rec(i))), ['lens:code', 'page:plan', 'phase:build', 'tests:share'], 'security is never proposed');
+  assert.deepEqual(keys(Array.from({ length: 7 }, (_, i) => rec(i))), ['page:plan'], 'under 8 flows only the page rule (3 marks) fires');
+  assert.deepEqual(keys(Array.from({ length: 2 }, (_, i) => rec(i))), [], 'under 3 page marks');
+  for (const p of propose(Array.from({ length: 8 }, (_, i) => rec(i)))) {
+    for (const line of ['Proposal: ' + p.title + ' (' + p.numbers + ')'].concat(bodyOf(p).split('\n').filter((l) => l && !l.startsWith('<!--')))) assert.equal(scrub(line), null, line);
+  }
+});

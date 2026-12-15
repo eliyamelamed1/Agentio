@@ -93,3 +93,5 @@ Open questions, each with how it will be answered. An answered one moves to "Wha
 ## Adding to it
 
 Every flow's retro is kept in [docs/retro/](retro/INDEX.md) by the engine (0033); read the newest entries when a task touches the same area. At retro, write new lines under "For the knowledge map" in `.flow/RETRO.md`: a new fact with its source, a new open question with how it will be answered, or a question now answered. After the user approves the result page, add them here (one file, no flow needed). Link to the source; never copy a doc here.
+
+The weekly check turns the flow numbers into proposals (`node scripts/proposals.js`, 0034): each opens one Backlog issue; the owner moves what they want to Todo.
