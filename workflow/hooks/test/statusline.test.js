@@ -25,3 +25,9 @@ test('status line: --then passes the same input on and keeps its own line', () =
   const out = line(dir, ['--then', '"' + process.execPath + '" -e "require(\'fs\').writeFileSync(process.argv[1], require(\'fs\').readFileSync(0))" "' + got + '"']);
   assert.equal(out, 'Flow: none'); assert.equal(JSON.parse(fs.readFileSync(got, 'utf8')).workspace.current_dir, dir);
 });
+test('status line: a good moment to /compact right after the plan approval and in retro (after review passed), gone one phase later', () => {
+  const dir = project(); at(dir, 'tests'); assert.match(line(dir), / · good moment to \/compact: plan saved$/);
+  at(dir, 'build'); assert.doesNotMatch(line(dir), /compact/);
+  at(dir, 'retro'); assert.match(line(dir), / · good moment to \/compact: review saved$/);
+  at(dir, 'explain'); assert.doesNotMatch(line(dir), /compact/);
+});
