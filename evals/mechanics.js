@@ -72,7 +72,7 @@ function run(cases, kitRoot) { const out = cases.map((c) => runCase(c, kitRoot))
 const crypto = require('crypto');
 const sha1 = (x) => crypto.createHash('sha1').update(x).digest('hex');
 const GIT_CLOCK = new Set(['objects', 'logs', 'refs', 'index', 'ORIG_HEAD']);
-const ENV_PER_PROCESS = new Set(['HOME', 'USERPROFILE', 'TMPDIR', 'TEMP', 'TMP', 'AGENTIO_LOCK_DIR', 'AGENTIO_EVALS_CASE_CACHE', 'PWD', 'OLDPWD', 'SHLVL', '_']);
+const ENV_PER_PROCESS = new Set(['HOME', 'USERPROFILE', 'TMPDIR', 'TEMP', 'TMP', 'AGENTIO_OWN_TMP', 'AGENTIO_LOCK_DIR', 'AGENTIO_EVALS_CASE_CACHE', 'PWD', 'OLDPWD', 'SHLVL', '_']);
 /** A hash of every file under root (path and bytes), sorted. */
 function treeHash(root) {
   const h = crypto.createHash('sha1');
@@ -97,30 +97,37 @@ function sharedKey(kitRoot) {
   return sha1([process.version, process.platform, process.arch, code, env, fixture].join('\n\0'));
 }
 const pause = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+/** The JSON stored in file, else compute() run here, stored when keep(value) (a failure never is): { value, hit }. While another process
+ *  of the run computes the same file (its lock file), it is waited for, not computed twice; a lock older than staleMs is taken over. */
+function onceShared(file, compute, keep, staleMs) {
+  const lock = file + '.lock'; const hit = () => { try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch (e) { return null; } };
+  let mine = false;
+  for (let waited = 0; ; waited += 200) {
+    const got = hit(); if (got) return { value: got, hit: true };
+    try { fs.writeFileSync(lock, String(process.pid), { flag: 'wx' }); mine = true; break; } catch (e) { /* another process computes it */ }
+    let age = Infinity; try { age = Date.now() - fs.statSync(lock).mtimeMs; } catch (e) { continue; } // lock just gone: look again
+    if (age > staleMs || waited > 2 * staleMs) break; // a stale lock: compute it here
+    pause(200);
+  }
+  const drop = () => { if (mine) try { fs.rmSync(lock, { force: true }); } catch (e) { /* gone */ } };
+  process.on('exit', drop);
+  try {
+    const value = compute();
+    if (keep(value)) try { fs.writeFileSync(file + '.' + process.pid, JSON.stringify(value)); fs.renameSync(file + '.' + process.pid, file); } catch (e) { /* only a cache */ }
+    return { value, hit: false };
+  } finally { drop(); mine = false; process.removeListener('exit', drop); }
+}
 /** run() through the cache in dir: { cases, pass, total, shared: how many passing cases were reused }. */
 function runShared(cases, kitRoot, dir) {
   fs.mkdirSync(dir, { recursive: true });
   const base = sharedKey(kitRoot); const trees = {};
   const treeOf = (mode) => { if (!trees[mode]) { const kit = K.install(mode, kitRoot); trees[mode] = treeHash(kit.root); fs.rmSync(kit.root, { recursive: true, force: true }); } return trees[mode]; };
-  const held = new Set(); const drop = () => { for (const f of held) try { fs.rmSync(f, { force: true }); } catch (e) { /* gone */ } };
-  process.on('exit', drop);
   let shared = 0;
   const out = cases.map((c) => {
     const mode = c.mode === 'home' ? 'home' : 'repo'; const file = path.join(dir, sha1(base + '\0' + treeOf(mode) + '\0' + mode + '\0' + JSON.stringify(c)) + '.json');
-    const lock = file + '.lock'; const hit = () => { try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch (e) { return null; } };
-    for (let waited = 0; ; waited += 200) {
-      const got = hit(); if (got) { shared++; return got; }
-      try { fs.writeFileSync(lock, String(process.pid), { flag: 'wx' }); held.add(lock); break; } catch (e) { /* another process runs it */ }
-      let age = Infinity; try { age = Date.now() - fs.statSync(lock).mtimeMs; } catch (e) { continue; } // lock just gone: look again
-      if (age > 60000 || waited > 120000) break; // a stale lock (a case takes seconds): run it here
-      pause(200);
-    }
-    const r = runCase(c, kitRoot);
-    if (r.pass) try { fs.writeFileSync(file + '.' + process.pid, JSON.stringify(r)); fs.renameSync(file + '.' + process.pid, file); } catch (e) { /* only a cache */ }
-    try { if (held.has(lock)) fs.rmSync(lock, { force: true }); } catch (e) { /* gone */ } held.delete(lock);
-    return r;
+    const got = onceShared(file, () => runCase(c, kitRoot), (r) => r.pass, 60000); if (got.hit) shared++; // a case takes seconds
+    return got.value;
   });
-  process.removeListener('exit', drop);
   return { cases: out, pass: out.filter((c) => c.pass).length, total: out.length, shared };
 }
-module.exports = { run, runShared, treeHash, runCase, judge, expand, HOME: K.HOME };
+module.exports = { run, runShared, onceShared, sharedKey, treeHash, runCase, judge, expand, HOME: K.HOME };

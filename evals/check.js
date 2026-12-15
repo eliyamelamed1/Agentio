@@ -33,11 +33,16 @@ const cases = E.loadCases(PROJECT);
 // to one an earlier check of the same test run ran (evals/mechanics.js runShared).
 const mechanics = (() => {
   const key = E.sha1(E.sourceFiles(KIT).map((f) => { const t = fs.readFileSync(path.join(KIT, f)); return f + '\0' + E.sha1(/\.md$/.test(f) && /^(workflow\/skills|guides|vendor|docs|evals\/cases\/review|factory\/(?!templates\/)[^/]+\.md$|factory\/weekly-check)/.test(f) ? (/^---\r?\n[\s\S]*?\r?\n---/.exec(t.toString('utf8')) || [''])[0] + '\n' + (t.toString('utf8').match(/\[[a-z]+(?:-[a-z]+)+\]/g) || []).join(' ') : t); }).join('\n') + '\n' + JSON.stringify(cases.mechanics));
-  const file = path.join(os.tmpdir(), 'agentio-evals-mechanics', key + '.json');
-  if (process.env.AGENTIO_NO_CACHE !== '1') { try { return Object.assign(JSON.parse(fs.readFileSync(file, 'utf8')), { cached: true }); } catch (e) { /* run them */ } }
   const shared = process.env.AGENTIO_NO_CACHE !== '1' && process.env.AGENTIO_EVALS_CASE_CACHE;
-  const m = shared ? M.runShared(cases.mechanics, KIT, path.resolve(shared)) : M.run(cases.mechanics, KIT);
-  if (m.pass === m.total) { try { fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file + '.' + process.pid, JSON.stringify(m)); fs.renameSync(file + '.' + process.pid, file); } catch (e) { /* only a cache */ } } // a failure is never cached
+  // Under run-tests.js this cache is the run's own too (in its case cache folder, the key also holding what M.sharedKey holds: the driving
+  // code, Node, the environment), so every evals check of one test run reuses it, not only the checks of one test file.
+  const file = shared ? path.join(path.resolve(shared), 'whole-' + E.sha1(key + '\0' + M.sharedKey(KIT)) + '.json') : path.join(os.tmpdir(), 'agentio-evals-mechanics', key + '.json');
+  const runIt = () => (shared ? M.runShared(cases.mechanics, KIT, path.resolve(shared)) : M.run(cases.mechanics, KIT));
+  const pass = (m) => m.pass === m.total; // a failure is never cached
+  if (shared) { fs.mkdirSync(path.resolve(shared), { recursive: true }); const got = M.onceShared(file, runIt, pass, 300000); return got.hit ? Object.assign(got.value, { cached: true }) : got.value; } // another check of the run computing it now is waited for
+  if (process.env.AGENTIO_NO_CACHE !== '1') { try { return Object.assign(JSON.parse(fs.readFileSync(file, 'utf8')), { cached: true }); } catch (e) { /* run them */ } }
+  const m = runIt();
+  if (pass(m)) { try { fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file + '.' + process.pid, JSON.stringify(m)); fs.renameSync(file + '.' + process.pid, file); } catch (e) { /* only a cache */ } }
   return m;
 })();
 let installed; try { installed = E.installedFromSources(KIT, M.HOME); } catch (e) { die(e.message); }
