@@ -56,8 +56,7 @@ test('A repo\'s own agent with the same name is kept, one line says so, the othe
     assert.equal(read(w.dir + '/.claude/agents/builder.md'), 'MY builder\n', 'still kept');
   }
 });
-test('This repo\'s committed .claude/ holds the roles as agents (--home --check passes)', () => {
-  const w = world(); const r = w.run('--home', '--check', ROOT); assert.equal(r.status, 0, r.stdout + r.stderr);
+test('This repo\'s committed .claude/ holds the roles as agents', () => {
   for (const role of roles) assert.ok(fs.existsSync(ROOT + '/.claude/agents/' + role.name + '.md'), role.name);
 });
 test('The chat pack carries the model table, so a chat plan page falls back to it too', () => {

@@ -228,10 +228,10 @@ test('a loose flow: from the plan approval to the result page, nothing waits for
   fs.writeFileSync(d + '/.flow/plan.json', JSON.stringify({ title: 'x, sign out', tasks: tk.map((t) => ({ id: t.id, files: t.files.concat(t.tests) })) })); page(d); fs.rmSync(d + '/.flow/PLAN-CRITIC.md', { force: true });
   assert.equal(cli(d, 'replan').code, 0, 'shown with no critic'); assert.match(L.waiting(state(d)), /approve the changed plan/, 'the one stop the user picked');
   assert.match(say(d, 'ok').out, /approved the changed plan/); nothingWaits('the changed plan approved');
-  // T2: my own locked test, fixed (applied, its lines on the page), then a fix with fewer checks (kept for the end).
+  // T2: my own locked test, fixed (applied, its lines on the page), then a fix that skips it (kept for the end).
   const T1 = 'src/_tests/login.test.js'; const FIXED = "test('login', () => { assert.ok(1); });\n";
   assert.equal(pre(d, 'Write', { file_path: d + '/' + T1, content: FIXED }).code, 0, 'my locked test fixed'); fs.writeFileSync(d + '/' + T1, FIXED); nothingWaits('a locked test fixed');
-  assert.equal(pre(d, 'Write', { file_path: d + '/' + T1, content: "test('login', () => {});\n" }).code, 2, 'fewer checks: not applied'); nothingWaits('a weaker fix kept for the end');
+  assert.equal(pre(d, 'Write', { file_path: d + '/' + T1, content: "test.skip('login', () => { assert.ok(1); });\n" }).code, 2, 'a skipped test: not applied'); nothingWaits('a skipping fix kept for the end');
   // T3: a file outside the task, a command the guard cannot read: recorded, no "scope ok".
   assert.equal(pre(d, 'Write', { file_path: d + '/docs/notes.md', content: 'x' }).code, 0, 'a file outside the plan'); fs.mkdirSync(d + '/docs'); fs.writeFileSync(d + '/docs/notes.md', 'x');
   assert.equal(sh(d, 'git apply p.diff').code, 0, 'an unreadable command'); nothingWaits('outside the task, unreadable');

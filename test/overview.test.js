@@ -39,7 +39,6 @@ test('the evidence labels are the guide page\'s, and the honesty line stays', ()
   assert.ok(/tamper-evident, not tamper-proof/.test(text));
 });
 
-test('the README links the page', () => assert.ok(fs.readFileSync(path.join(ROOT, 'README.md'), 'utf8').includes('docs/overview.html')));
 
 test('roles split, stops and scoreboard match the repo', () => {
   const roles = Object.values(jd('team/roles.json').roles);

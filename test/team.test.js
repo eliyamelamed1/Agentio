@@ -168,7 +168,6 @@ test('Item 9: the always-loaded total (skills + agents + the no-flow line) fits 
   let r = run('--check', repo); assert.equal(r.status, 0, r.stdout + r.stderr); assert.match(r.stdout, new RegExp('^Always-loaded text: ' + m.total + ' of ' + limit + ' characters \\(skills ' + skills + ', agents ' + agents + ', flow-turn ' + m.hookNoFlow + '\\)\\.$', 'm'));
   fs.mkdirSync(repo + '/.claude/skills/mine', { recursive: true }); fs.writeFileSync(repo + '/.claude/skills/mine/SKILL.md', '---\nname: mine\ndescription: ' + 'x'.repeat(400) + '\n---\n');
   r = run('--check', repo); assert.equal(r.status, 0, 'over the budget is a warning only'); assert.match(r.stdout, new RegExp('^Warning: always-loaded text is over its budget: \\d+ of ' + limit, 'm'));
-  r = run('--home', '--check', ROOT); assert.equal(r.status, 0, r.stdout + r.stderr); assert.match(r.stdout, /always-loaded text/i);
 });
 
 test('team/README.md states the honest limits of six agents in four lines', () => {

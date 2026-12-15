@@ -18,7 +18,7 @@
 // The user's /flow unlock (flow-turn.js) keeps working beside this.
 // ON unless the owner sets "flow": { "agentUnlock": false } or "flow": { "supervisor": false } in agentio.config.json (the guard locks
 // that file to the agent). Off is the behaviour before T4: STATE unlock refuses, the guard's block names only the user's /flow unlock,
-// a recorded unlock opens nothing. On, a fix may not have fewer test(/it( calls or fewer assert/expect calls than the locked text, and the result page shows each
+// a recorded unlock opens nothing. On, the signed text is written as signed (fewer tests or checks included: the reviewer reads the removed lines), and the result page shows each
 // unlock's changed lines (the locked text is kept in the state home at STATE unlock: unlock-<its sha256>.txt).
 const fs = require('fs');
 const L = require('./flow-lib'); const S = require('./flow-seal'); const T = require('./flow-timeline'); const RP = require('./flow-replan'); const SUP = require('./flow-supervisor');
@@ -107,8 +107,6 @@ function allows(dir, state, rel, tool, ti, abs) {
   }
   if (text !== null && S.sha(Buffer.from(text, 'utf8')) === u.sha) {
     let was = ''; try { was = fs.readFileSync(abs, 'utf8'); } catch (e) { /* none */ }
-    const [a, b] = [counts(was, rel), counts(text, rel)];
-    if (b[0] < a[0] || b[1] < a[1]) return rel + ': the fix removes a test or a check: only the user can allow that (' + a[0] + ' tests and ' + a[1] + ' checks locked, ' + b[0] + ' and ' + b[1] + ' after the fix).';
     return SUP.sameLines(u.lines, SUP.diffLines(was, text)) || rel + ': the "Lines:" of ' + recordOf(u.task) + ' are not the lines this fix really changes, so the supervisor did not approve this change: only the user\'s /flow unlock opens it now.';
   }
   return rel + ' is unlocked for one fix: only the exact text signed in ' + recordOf(u.task) + ' (sha256 ' + u.sha.slice(0, 12) + ') may be written, and this write leaves another text. Write the full signed text with the Write tool.';

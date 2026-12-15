@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 'use strict';
 // The one way to open a flow and to move between phases. Not a Claude Code event: the agent calls it.
-//   start <type> "<task>" | asked | next | task <id> | red | verify | status | hash | plan-diff | need "<text>" | replan [--start|--cancel] (flow-replan.js)
+//   start <type> "<task>" | asked | next | task <id> | red | verify | status | hash | plan-diff | test-changes | need "<text>" | replan [--start|--cancel] (flow-replan.js)
 //   extra <file> "<why>": a file the plan missed, opened for the current task with its reason (flow-extra.js)
 //   unlock <test file>: a wrong locked test opens for the one fix the supervisor signed in .flow/UNLOCK-<task>.md (flow-unlock.js)
 //   park "<what>" --why "<why>" [--task <id>]: an open point waits for the final approval; go on (flow-park.js). settle: the supervisor's
@@ -147,8 +147,8 @@ const GATES = {
     if (!exists('plan.html')) return '.flow/plan.html is missing. Build it with build-page.js plan.';
     return null;
   },
-  tests: () => (L.currentTask(state) && L.currentTask(state).redSeen ? null : LO.pass(dir, state, { kind: 'tests-first', what: 'task ' + state.current, detail: 'the tests phase was left before its test ran red' }) ? null : 'the test of ' + state.current + ' has not run red. Write it, then run: flow-state.js red'),
-  build: () => { const t = state.tasks.find((x) => !x.redSeen && !LO.pass(dir, state, { kind: 'tests-first', what: 'task ' + x.id, detail: 'built without its test running red first' })); return t ? 'task ' + t.id + ' never went red, so it was not built test-first. Run: flow-state.js task ' + t.id : null; },
+  tests: () => (L.testFirst(L.currentTask(state)) ? null : LO.pass(dir, state, { kind: 'tests-first', what: 'task ' + state.current, detail: 'the tests phase was left before its test ran red' }) ? null : 'the test of ' + state.current + ' has not run red. Write it, then run: flow-state.js red'),
+  build: () => { const t = state.tasks.find((x) => !L.testFirst(x) && !LO.pass(dir, state, { kind: 'tests-first', what: 'task ' + x.id, detail: 'built without its test running red first' })); return t ? 'task ' + t.id + ' never went red, so it was not built test-first. Run: flow-state.js task ' + t.id : null; },
   work: () => null,
   verify: () => (ran() ? SCR.why(L, dir, state) : 'not verified. Run: flow-state.js verify (tests, typecheck and lint must be green on the current files).'),
   simplify: () => (L.quick(state) ? !LO.loose() && require('./flow-proof').quickGate(dir, state) : !ran() ? 'the simplify pass changed files. Run: flow-state.js verify' : null) || SCR.why(L, dir, state), // before verify: changed-files checks (L.quick), none in the loose way
@@ -256,6 +256,7 @@ if (verb === 'red') {
   if (!isCode()) fail('a research task has no red test: it has no code step. Do the work, then STATE next.');
   const task = L.currentTask(state);
   if (!task) fail('no current task.');
+  if (L.noTest(task)) fail('task ' + task.id + ' was planned with no test (' + task.noTest.trim() + '): nothing to run red. Build it.');
   if (!['tests', 'build'].includes(state.phase)) fail('red is recorded in the tests and build phases only.');
   sealGate('Red cannot be recorded.');
   const files = testFiles(task);
@@ -271,7 +272,7 @@ if (verb === 'red') {
 }
 if (verb === 'verify') {
   sealGate('Verify cannot pass.');
-  const checks = verify(); save();
+  const checks = verify(); save(); require('./flow-test-changes').write(dir, state);
   const lines = checks.results.map((r) => r.key + ': ' + (r.ok ? 'pass' : 'FAIL')).concat(checks.notRun.map((k) => k + ': not run'), checks.ownLine || []);
   io.out(lines.concat(checks.said).join('\n') + '\nSee .flow/VERIFY.md\n');
   if (!checks.green && !checks.none) { for (const r of checks.results.filter((x) => !x.ok)) io.err('--- ' + r.key + ' ---\n' + L.tail(r.out, 25) + '\n'); exit(1); }
@@ -289,16 +290,17 @@ if (verb === 'next') {
     fs.renameSync(F + '/REVIEW.md', F + '/REVIEW-' + n + '.md'); if (state.card) FAC().archiveLenses(dir, n); else LR.archive(dir, n); IND.mark(dir);
     if (open) { why = null; state.reviewOpen = true; state.reviewFindings = '.flow/REVIEW-' + n + '.md'; modeSaid = (modeSaid ? modeSaid + '\n' : '') + 'Review still fails after ' + n + ' rounds. The flow goes on: the explain page leads with the open findings of ' + state.reviewFindings + ' (review.left).'; }
     else if (here) done((modeSaid ? modeSaid + '\n' : '') + here);
-    else { state.phase = isCode() ? 'build' : 'work'; state.verified = false; S.sync(dir, state, true); done(modeSaid + '\nReview failed. Back to ' + state.phase + ', round ' + n + ' of ' + L.REVIEW_ROUNDS + '. Fix the findings under "## Fix" in .flow/REVIEW-' + n + '.md' + (state.card ? ' and the lens records REVIEW-<lens>-' + n + '.md' : '') + '. New tests go in new test files. Then verify, go forward, and spawn new reviewers.'); }
+    else { state.phase = isCode() ? 'build' : 'work'; state.verified = false; S.sync(dir, state, true); done(modeSaid + '\nReview failed. Back to ' + state.phase + ', round ' + n + ' of ' + L.REVIEW_ROUNDS + '. Fix the findings under "## Fix" in .flow/REVIEW-' + n + '.md' + (state.card ? ' and the lens records REVIEW-<lens>-' + n + '.md' : '') + '. Then verify, go forward, and spawn new reviewers.'); }
   }
   if (why) fail((fixed.length ? fixed.join('\n') + '\n' : '') + 'Cannot leave "' + state.phase + '": ' + why);
   if (state.phase === 'review' && !open) T.reviewRound(dir, state.reviewRounds + 1, reviewRecords());
   const left = state.phase; state.phase = state.phases[state.phases.indexOf(state.phase) + 1]; state.needYou = null; require('./flow-proof').resetRounds(state);
   T.add(dir, { k: 'phase', from: left, to: state.phase });
+  if (state.phase === 'review' && isCode()) require('./flow-test-changes').write(dir, state); // the reviewers read it
   if (state.phase === 'explain' && state.card) FAC().onExplain(dir, state);
   if (state.phase === 'retro' && fs.existsSync(GATE)) gate(['--snapshot', retroBase()]); // the skill text before the retro edits it
   S.sync(dir, state, true);
   done(fixed.concat(modeSaid ? [modeSaid] : []).join('\n') + (fixed.length || modeSaid ? '\n' : '') + 'Now in: ' + L.LABEL[state.phase]);
 }
-fail('usage: start <type> "<task>" [--card <id>] | next | task <id> | red | verify | decision [--none "<reason>"] | pace --none "<reason>" | timeline [--json|--history] | stats | status | hash | plan-diff | park "<what>" --why "<why>" [--task <id>] | need "<text>" (park first; need only when no task can move) | settle | extra <file> "<why>" | unlock <test file> | replan [--start|--cancel|--supervisor] | mutate <file> | report [send] | ship');
+fail('usage: start <type> "<task>" [--card <id>] | next | task <id> | red | verify | decision [--none "<reason>"] | pace --none "<reason>" | timeline [--json|--history] | stats | status | hash | plan-diff | test-changes | park "<what>" --why "<why>" [--task <id>] | need "<text>" (park first; need only when no task can move) | settle | extra <file> "<why>" | unlock <test file> | replan [--start|--cancel|--supervisor] | mutate <file> | report [send] | ship');
 }

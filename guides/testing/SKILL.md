@@ -11,10 +11,23 @@ one file with `{{config.commands.testFile}}`, then typecheck (`{{config.commands
 (`{{config.commands.lint}}`). While building, only the tests the change touches (`commands.testChanged` when set, else the
 task's test files); before done, the whole suite.
 
-Every logic change gets a test, written first. The cycle:
+## When a test is written
+
+- Write a test when one of these is true: the bug happened; a real input reaches the behaviour (name the input); the
+  damage cannot be undone (deleted data, a pushed secret, a forged approval).
+- Otherwise one line in the pull request: "not tested: X because Y" (in a flow, `"noTest": "<why>"` in place of
+  `"tests"`). The reviewer flags a missing one.
+- Text that nothing loads needs no test (skills, roles, messages and code are never that).
+- A logic test calls the function in the same process; a real process only per entry point and for Windows paths.
+- A test fails when the behaviour changes, not when only the structure does. It goes through a real caller's entry
+  point; a mock only for what cannot run in a test (the network, a hosted service).
+- Shared fixtures are built once per file. A test that is sometimes red is fixed or deleted, never retried.
+- A fix edits the test of that behaviour in its own file.
+
+A test that is written, is written first. The cycle:
 1. **Pre-check** — run the full suite; if anything is already red, stop and report before adding
    more surface area.
-2. **Test first** — write/extend the failing test covering the edge cases.
+2. **Test first** — write/extend the failing test for the case that is real.
 3. **Implement → green** — done only when the whole suite, lint, and typecheck all pass.
 
 ## Test location
@@ -54,19 +67,12 @@ producing layer emits the field/marker the consumer needs, (2) a fixture-validat
 the demo/fixture payload matches the real schema, (3) one real round-trip smoke test. Together
 these close the gap without any e2e test re-checking domain values.
 
-> Fully-parallel test runners (worker threads / file parallelism) make moving a slow, serial
-> end-to-end assertion down to a fast parallel layer not just less brittle but also a real speed
-> win — often milliseconds in a parallel pool instead of seconds serially in a browser/process.
-
 ## Rules
 
 - Never weaken or delete a failing legacy test to get back to green — it pins real behavior;
   investigate the regression instead.
 - A bugfix starts with a test that reproduces the bug and fails, before any fix code is written.
-- **Verify a fix with the failing test alone, not the whole suite** while iterating — most test
-  runners support running a single file or a name pattern. Re-run the full suite only at the end.
-- **Start a feature with its own tests; run only those while building.** Write the test(s) first
-  (red), then iterate running just that scope, not the whole suite, until green.
+- **While iterating, run the failing test alone**, not the whole suite; the full suite at the end.
 - **Name one authoritative gate** and run it before claiming done: lint, types, the affected unit
   tests. If the end-to-end suite is slow, a common choice is to run it only before a release.
 - An affected-tests / impact-selection tool (if the project has one, e.g. an import-graph-based
@@ -78,9 +84,8 @@ these close the gap without any e2e test re-checking domain values.
 
 ## Before the build: find what the task missed
 
-The test is written before its code, by the task's builder, and reviewed by someone who did not write it. Before the
-first line of code, add a test for each thing the task missed: edge cases, concurrency (double tap, two tabs, two users),
-bad input. Each "done when" line gets its happy, edge and concurrency tests, or n/a with the reason. Run every test red
+Before the first line of code, add a test for each thing the task missed that a real input reaches: an edge case, concurrency (double
+tap, two tabs, two users), bad input. Each "done when" line gets its test, or "not tested: X because Y". Run every test red
 (paste the failing line): it must fail for the missing behaviour, not a typo. A test that passes at once proves nothing [test-red-first].
 Replace a duplicate test, never layer one on top. A test that contradicts a decision of the user is a bug in the test: fix
 it and say so.
@@ -115,13 +120,12 @@ it and say so.
   "still red since <time>" and is not filed again. Whoever runs the check never fixes in the same step.
 - A flaky test is fixed at its cause or quarantined with a task, never re-run until it passes.
 - A test builds its own inputs: never a live branch or remote ref (`origin/main`, `HEAD~1`, a sha of the repo itself).
-- Every finding is a lesson (a verify red, a review finding, a flaky test): it gets a check at the earliest stage that can
-  hold it. A lesson is not done until a check enforces it; a rule written only in prose is not done.
+- A finding that happened (a verify red, a bug in use, a flaky test) is a lesson: it gets a check at the earliest stage
+  that can hold it. A lesson is not done until a check enforces it. A finding nobody hit becomes a test only under the
+  three "when" rules above.
 - Green runs stay quiet. Raw logs never reach the user.
 
 ## Verification (pre-flight)
 
-Before claiming a change complete, re-check: the new test was red before the fix and green after;
-no existing test was weakened/deleted to get green; the behavior landed at the cheapest layer that
-can prove it; e2e (if touched) asserts structure, not a specific data value; and the full
-lint+typecheck+test gate is green, not just the one file you iterated on.
+Before claiming done: the new test was red before the fix and green after; no test was weakened to get green; the
+full gate is green, not only the file you iterated on.

@@ -1,6 +1,6 @@
 'use strict';
 // T2, my wrong test: in the loose way the agent fixes its own locked test with the Write or Edit tool; the system records the old and
-// new lines, and the test is sealed again with its new text. A fix with fewer tests or checks is not applied: it is kept for the end.
+// new lines, and the test is sealed again with its new text. A fix with fewer tests or checks goes through; its record keeps the counts.
 // More cases (the strict way, the lines, the page, comment padding): loose-own-test-more.test.js.
 const test = require('node:test'); const assert = require('node:assert');
 const path = require('path'); const cp = require('child_process');
@@ -35,11 +35,12 @@ test('the loose way: my fix of my locked test is applied, its old and new lines 
   assert.ok(!s.needYou, 'nothing waits for the user');
 });
 
-test('the loose way: a fix with fewer checks is not applied; it is kept for the end, never a wait mid-way', () => {
+test('the loose way: a fix with fewer checks goes through and is recorded with its counts; nothing waits for the user', () => {
   const d = lockedLoose(); const WEAK = "test('login', () => {\n});\n";
-  const r = write(d, TEST, WEAK); assert.equal(r.code, 2, 'blocked');
-  assert.match(r.err, /fewer tests or checks/); assert.match(r.err, /kept for the end/);
-  assert.equal(fs.readFileSync(d + '/' + TEST, 'utf8'), OLD, 'the file keeps its locked text');
-  const s = state(d); assert.ok((s.parked || []).some((p) => p.what.includes(TEST)), 'parked for the final approval');
-  assert.ok(!s.needYou, 'nothing waits for the user now'); assert.ok(!(s.unlocks || []).length, 'no unlock recorded');
+  const r = write(d, TEST, WEAK); assert.equal(r.code, 0, r.err);
+  assert.equal(fs.readFileSync(d + '/' + TEST, 'utf8'), WEAK, 'the fix is applied');
+  const s = state(d); assert.ok(!(s.parked || []).some((p) => p.what.includes(TEST)), 'not parked');
+  const rec = (s.loosened || []).find((x) => x.kind === 'test-changed' && x.what === TEST);
+  assert.ok(rec && /0 checks now/.test(rec.detail), 'the record keeps the counts: ' + (rec && rec.detail));
+  assert.ok(!s.needYou, 'nothing waits for the user');
 });

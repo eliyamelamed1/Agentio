@@ -64,7 +64,7 @@ function renderPlan(d, { esc, reply, change, overview, missed }) {
   const tickets = '<ol class="tk">' + T.map((t) => {
     const meta = [modelOf(t), typeof t.estimate === 'number' ? '~' + Math.round(t.estimate) + ' min of agent work' : ''].filter(Boolean).join(' · ');
     const nf = filesOf(t).folders.length;
-    return '<li data-ticket="' + e(t.id) + '"><b>' + e(t.id) + '</b><span class="nm">' + e(t.title) + '</span>' + (meta ? '<em' + (typeof t.estimate === 'number' ? ' data-estimate="' + e(t.id) + '"' : '') + '>' + e(meta) + '</em>' : '') + (nf ? '<em class="fo" data-folders="' + nf + '">folders: ' + nf + '</em>' : '') + '</li>';
+    return '<li data-ticket="' + e(t.id) + '"><b>' + e(t.id) + '</b><span class="nm">' + e(t.title) + '</span>' + (meta ? '<em' + (typeof t.estimate === 'number' ? ' data-estimate="' + e(t.id) + '"' : '') + '>' + e(meta) + '</em>' : '') + (nf ? '<em class="fo" data-folders="' + nf + '">folders: ' + nf + '</em>' : '') + (typeof t.noTest === 'string' && t.noTest.trim() ? '<span class="muted" data-no-test="' + e(t.id) + '">Not tested: ' + e(t.noTest.trim()) + '</span>' : '') + '</li>';
   }).join('') + '</ol><p class="tot" data-estimate-total>' + (total === null ? 'Whole job: no estimate yet. Ask the planner for one per ticket.' : 'Whole job: ~' + mins(total) + ' of agent work') + '</p>';
   const spec = part('s', 'tickets', 'Spec and tickets', '<p>' + e(pg.spec || s.title) + '</p>' + tickets);
 

@@ -1,0 +1,6 @@
+# 0029 A test is written for what happened; the reviewer reads every removed test line
+
+- **Decision:** A test is written when the bug happened, a real input reaches the behaviour, or the damage cannot be undone; otherwise "not tested: X because Y", and in a flow a code task may carry `"noTest": "<why>"` in place of `"tests"` (no red step, no record past a rule, the reason on the plan page).; The engine lists every test line removed or changed since the flow opened, and every deleted test file, from git (`STATE test-changes`, `.flow/TEST-CHANGES.md`, written at verify and on entering review); the reviewer names the behaviour each leaves unchecked, or "none".; Dropped: the floor "a fix may not have fewer test( or assert calls" (both ways; a skip stays refused), "a planted bug survived: add a test" (the result is recorded), "new tests in new test files".
+- **Why:** Counts were met by form (`assert.ok(true)` keeps the count) and every rule grew the suite: about 160 test files on 15 Dec from 94 on 8 Dec, while tests caught 4 real bugs, all Windows paths. A reviewer fed by the engine from the real diff cannot be fooled by a padded count.
+- **Rejected:** A hook that checks the "not tested" line: it would be met by form.; Keeping the count floor beside the reviewer: it blocks a fix that rightly removes a wrong check.
+- **Date:** 2026-12-15

@@ -40,11 +40,13 @@ A plan changed after its critic (the user asked for an edit): give the new criti
 > - correctness and edge cases [code-edge]
 > - error handling on every path that can fail [code-errors]
 > - tests that would not catch a real bug: one that asserts nothing, or was weakened to pass [code-weak-test]
+> - every test line the flow removed or changed and every deleted test file, as the engine lists them from git (`STATE test-changes`, also `.flow/TEST-CHANGES.md`): for each, name the behaviour that no test checks now, or write "none" [code-test-removed]
+> - for each new or changed test: if this behaviour breaks, does this test fail? For a bug fix: does it fail on the code before the fix, on an assert and not on a load error? [code-test-fails]
 > - the repo's own conventions (CLAUDE.md, AGENTS.md) [code-conventions]
 > - code the change duplicates or made dead [code-dup]
 > - docs it made stale [code-stale-docs]
 >
-> Sort every finding: **fix** (a real bug, a missing case, a plan mismatch) or **skip** (style, taste, out of scope) with a reason. Write `.flow/REVIEW.md` in exactly this shape (role `codebase-owner`, class `code`):
+> Skip style and cases no real input can reach: a reviewer asked for problems always finds some. A missing test is a **fix** only when the bug happened, a real input reaches the behaviour (name it), or the damage cannot be undone; a **fix** comes with a command that fails today. Sort every finding: **fix** (a real bug, a missing case, a plan mismatch) or **skip** (style, taste, out of scope) with a reason. Write `.flow/REVIEW.md` in exactly this shape (role `codebase-owner`, class `code`):
 >
 > ```
 > <the header>
@@ -110,7 +112,7 @@ Research cards: the same lenses, role `research-auditor`, class `result` (page s
 
 ## Supervisor (tests, build, simplify, verify; one fresh `codebase-owner` per point)
 
-The strict way only. In the loose way there is no supervisor: you fix a wrong test of your own (never fewer tests or checks), an
+The strict way only. In the loose way there is no supervisor: you fix a wrong test of your own (its old and new lines go on the result page; the reviewer reads every removed line), an
 open point is kept for the end (`STATE need` or `STATE park`), and a changed plan is shown to the user at once (`STATE replan`).
 
 What would need the user mid-flow goes to the supervisor: a locked test that is itself wrong (a setup mistake, a typo), an open
@@ -125,7 +127,7 @@ it the facts, never a verdict:
 Then the main agent runs `STATE unlock <test file>` and writes exactly the signed text (Write or Edit tool), or `STATE settle`, or
 `STATE replan --supervisor` (after `STATE replan` passed). Refused in weak mode, for another agent type or a changed role file, when
 the signer wrote code or tests in this flow, for a second verdict on the same point, and after a refusal: then the point waits for
-the user. A fix with fewer tests or checks, or other lines than its record lists, is blocked; once the file holds the signed text the
+the user. A fix with other lines than its record lists is blocked; once the file holds the signed text the
 test is sealed again and stays locked. Honest limit: you start the supervisor and write its request, so give it the facts only.
 
 ## Self-check before review

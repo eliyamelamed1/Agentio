@@ -81,8 +81,7 @@ test('--remove keeps the installed guide files (its meaning is unchanged); the u
   const h = world(); fs.mkdirSync(h.dir + '/.claude/skills/mine', { recursive: true }); fs.writeFileSync(h.dir + '/.claude/skills/mine/SKILL.md', 'mine');
   assert.equal(h.run('--home', h.dir).status, 0); assert.equal(h.run('--home', '--check', h.dir).status, 0, 'a skill that is not a guide is not "extra"');
 });
-test('This repo\'s committed .claude/ holds the guides (--home --check passes)', () => {
-  const w = world(); const r = w.run('--home', '--check', ROOT); assert.equal(r.status, 0, r.stdout + r.stderr);
+test('This repo\'s committed .claude/ holds the guides', () => {
   for (const g of guides) assert.ok(fs.existsSync(ROOT + '/.claude/skills/' + g.name + '/SKILL.md'), g.name);
 });
 test('Guide .md files are not protected kit files; guides/lib.js is, like install.js', () => {

@@ -1,7 +1,7 @@
 {
   "_help": "Level 1 scores and costs of the kit as merged (node evals/check.js --update-baseline, with no flow open). node evals/check.js --compare prints the delta against it; idLines: a short hash of each checklist id line, so a reworded line that covers a case is named. Committed: a change of it is a visible diff in the pull request.",
-  "sha": "5632553968e6",
-  "date": "2026-12-05",
+  "sha": "061e2a7fda9e",
+  "date": "2026-12-15",
   "mechanics": {
     "pass": 18,
     "total": 18
@@ -85,8 +85,11 @@
     "code-dup": "fb2797eb2b1b",
     "code-edge": "c3007d3a036b",
     "code-errors": "ae3cf6f9917f",
+    "code-extra-files": "05ed48dba7c4",
     "code-plan-match": "72a44cf822ce",
     "code-stale-docs": "19c502bd05f8",
+    "code-test-fails": "059b653cde8a",
+    "code-test-removed": "0227ea356b01",
     "code-weak-test": "caa6f4eef1ba",
     "decision-record": "b957da2f9a4a",
     "def-acceptance": "064b352a8f81",
@@ -103,6 +106,7 @@
     "plan-clarity": "f4f9177036c2",
     "plan-coverage": "c888fe2b427a",
     "plan-fact": "9071d8cc12d5",
+    "plan-files": "833adf3ebb08",
     "plan-missing-task": "bfab1c816bca",
     "plan-risk": "c2aeee6f55ac",
     "plan-scope": "e5877d51a61a",
@@ -124,8 +128,8 @@
     "second-acceptance": "90b05aa2251f",
     "second-prod": "b9dec7e44753",
     "test-degenerate": "b04b6ec90183",
-    "test-done-when": "5ae020103960",
-    "test-red-first": "b10fa9ad53ac",
+    "test-done-when": "f042418a0786",
+    "test-red-first": "9639b8f98e21",
     "test-safety-invariant": "f6ad410d0971",
     "test-thin-data": "8c0e15a9293b",
     "ux-click": "02313ec733a0",
@@ -135,7 +139,7 @@
     "ux-phone": "cf2f12b6d1bd"
   },
   "cost": {
-    "alwaysLoaded": 6229,
-    "perTurn": 788
+    "alwaysLoaded": 6230,
+    "perTurn": 954
   }
 }
