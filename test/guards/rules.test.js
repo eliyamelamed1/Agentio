@@ -45,6 +45,22 @@ test('no-bypass: --no-verify, commit -n, HUSKY=0 and changing core.hooksPath are
   allowed(bash(d, 'npm test 2>&1 | tail -20'));
   allowed(bash(d, "cat >> notes.md <<'EOF'\ngit commit --no-verify\nEOF"));
 });
+test('no-bypass: gh pr merge --admin and a gh api write to branch protection or the rulesets are refused; a merge, and reading them, are not', () => {
+  const d = project(); const P = 'repos/o/r/branches/main/protection';
+  for (const c of ['gh pr merge 44 --squash --admin', 'gh pr merge --admin', 'gh -R o/r pr merge 44 --admin', 'cd sub && gh pr merge 44 --admin --delete-branch', 'gh.exe pr merge 44 --admin'])
+    blocked(bash(d, c), 'no-bypass', /^\[no-bypass\] Blocked: gh pr merge --admin skips the checks\. Fix what the check found, or report it\./);
+  for (const c of ['gh api -X DELETE ' + P, 'gh api ' + P + ' --method PUT --input rules.json', 'gh api --method=PATCH ' + P + '/required_status_checks -f strict=false', 'gh api -XDELETE /' + P + '/enforce_admins',
+    'gh api -X delete ' + P, 'gh api ' + P + '/required_pull_request_reviews -F required_approving_review_count=0', 'gh api ' + P + ' --input rules.json', 'gh api ' + P + ' --field=strict=false',
+    'gh api ' + P + ' --raw-field contexts=', 'gh api -X POST repos/o/r/rulesets --input r.json', 'gh api repos/o/r/rulesets/7 -X PUT -f enforcement=disabled', 'gh api -X DELETE orgs/o/rulesets/7',
+    'gh api -fstrict=false ' + P, 'npm test; gh api -X DELETE ' + P])
+    blocked(bash(d, c), 'no-bypass', /^\[no-bypass\] Blocked: changing the branch protection or the rulesets with gh api skips the checks\. Fix what the check found, or report it\./);
+  // The honest path still works: reading the protection, an ordinary merge, an ordinary write elsewhere.
+  for (const c of ['gh api ' + P, 'gh api -X GET ' + P, 'gh api --method GET repos/o/r/rulesets -f per_page=100', 'gh api repos/o/r/rulesets --jq ".[].name"', 'gh api repos/o/r/rules/branches/main', 'gh pr merge 44 --squash --delete-branch',
+    'gh pr merge 44 --auto --squash', 'gh pr view 44 --json mergeStateStatus', 'gh api -X POST repos/o/r/issues/44/comments -f body="the protection is on"', 'gh api repos/o/r/pulls/44 -X PATCH -f title="rulesets and --admin"',
+    'gh pr list --search "admin"', 'gh issue create --title "gh pr merge --admin is blocked" --body "see /rulesets"', 'echo "gh pr merge 44 --admin"', 'gh api repos/o/r/branches/main', 'gh api -X POST repos/o/r/issues/44/comments -f body="see repos/o/r/rulesets and branches/main/protection"',
+    'gh api repos/o/r/issues/44/comments -f body=/rulesets', 'gh api --jq ".[] | select(.url | test(\\"/rulesets\\"))" -X POST repos/o/r/issues/44/labels -f "labels[]=x"'])
+    allowed(bash(d, c));
+});
 test('push-main: a push to branches.main is refused until the user types "push ok"; other branches are fine', () => {
   const d = project({ branches: { main: 'trunk' } }); fs.writeFileSync(d + '/green', ''); H.gitInit(d);
   for (const c of ['git push origin trunk', 'git push origin HEAD:trunk', 'git push origin feat:refs/heads/trunk', 'git push --all origin'])

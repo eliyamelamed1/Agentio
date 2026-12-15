@@ -97,7 +97,7 @@ Generated from `guards/rules/` (`node guards/context.js --rules --write`):
 | env-files | PreToolUse | any task | on | "env-files": false | Printing or sending a .env file from the shell (loading it is fine) |
 | flow-compact | PreCompact, SessionStart | any task | on | "flow-compact": false | At a compaction: tells the summary what to keep (step, task, decisions, notes) and gives the flow's state back after it; never blocks |
 | force-push | PreToolUse | any task | on | "force-push": false | git push --force, -f, --force-with-lease, +ref or --mirror |
-| no-bypass | PreToolUse | any task | on | "no-bypass": false | --no-verify, git commit -n, HUSKY=0, core.hooksPath: skipping the checks |
+| no-bypass | PreToolUse | any task | on | "no-bypass": false | --no-verify, git commit -n, HUSKY=0, core.hooksPath, gh pr merge --admin, a gh api write to branch protection or rulesets: skipping the checks |
 | no-poll | PreToolUse | any task | off | "no-poll": true switches it on | sleep over 30 s, or a sleep inside a loop (off by default) |
 | no-skip-tests | PreToolUse | code only | on | "no-skip-tests": false | An edit that adds skip, only, todo, fixme or xit to a test that exists in git HEAD or is locked |
 | push-main | PreToolUse, UserPromptSubmit | any task | on | "push-main": false | A push to branches.main that the user did not ask for ("push ok" allows one, for one project, for 10 minutes) |
