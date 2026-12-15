@@ -32,7 +32,7 @@
       "reason": "The approval words (APPROVAL_WORDS, APPROVAL_NAMED) include the Hebrew words for ok, a feature for Hebrew-speaking users."
     },
     {
-      "path": "test/guards/prompt.test.js",
+      "path": "guards/test/prompt.test.js",
       "pattern": "hebrew",
       "lineRe": "'אשר', 'אישור'",
       "reason": "Tests that Hebrew words not in the approval list (approve, approval) approve nothing, as workflow/INSTALL.md says."
@@ -86,13 +86,13 @@
       "reason": "The list of accounts whose flow reports are read: data, the owner's login."
     },
     {
-      "path": "test/flow-log-read.test.js",
+      "path": "scripts/test/flow-log-read.test.js",
       "pattern": "owner-name",
       "lineRe": "eliyamelamed1/Agentio",
       "reason": "Tests that the reader asks the kit's own repository by default."
     },
     {
-      "path": "test/flow-log-send.test.js",
+      "path": "workflow/hooks/test/flow-log-send.test.js",
       "pattern": "owner-name",
       "lineRe": "eliyamelamed1/Agentio",
       "reason": "Tests that a report is posted to the kit's own repository by default."

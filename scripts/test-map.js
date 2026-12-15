@@ -9,25 +9,28 @@
 const fs = require('fs'); const os = require('os'); const path = require('path'); const cp = require('child_process'); const crypto = require('crypto');
 const SKIP = new Set(['.git', 'node_modules', 'projects', '.claude', 'temp', '.flow']);
 const norm = (p) => String(p).replace(/\\/g, '/');
-const isTest = (f) => /\.test\.js$/.test(f) && /^(test|workflow)\//.test(f) && !/\/fixtures\//.test(f);
+// Where the kit's tests live: each top folder (module) keeps its tests in its own test/ folder; test/ at the root holds the tests of the
+// root files (install.js, run-tests.js), the installed-kit layer and the helpers every test shares.
+const TEST_DIRS = ['test', 'workflow', 'guards/test', 'factory/test', 'evals/test', 'team/test', 'guides/test', 'scripts/test'];
+const isTest = (f) => /\.test\.js$/.test(f) && TEST_DIRS.some((d) => f.startsWith(d + '/')) && !/\/fixtures\//.test(f);
 // What a static scan cannot see, as explicit areas: [pattern, tests (regexes over test paths, or 'mention'), guide check?].
 // 'direct': the tests that import the file themselves. A 4th item true: the area alone decides (no transitive import map).
 // 'mention': the tests whose text names the changed file's base name in quotes (a rule id, a guide name).
 const AREAS = [
   // A rule is loaded with its whole folder by the launcher, so every launcher test reaches it; its own tests are the ones naming it.
   [/^guards\/rules\/[^/]+\.js$/, ['mention', 'direct'], false, true],
-  [/^guides\//, [/^test\/guides?[\w-]*\.test\.js$/, 'mention'], true],
-  [/^vendor\//, [/^test\/vendor[\w-]*\.test\.js$/], true],
-  [/^team\/(roles\/|roles\.json|models\.json|MODELS\.md|INDEPENDENCE\.md|README\.md)/, [/^test\/team[\w-]*\.test\.js$/, /^test\/independence[\w-]*\.test\.js$/], true],
-  [/^docs\/decisions\//, [/^test\/decisions\.test\.js$/], true],
-  [/^docs\/[^/]+\.md$/, [/^test\/facts\.test\.js$/, 'mention'], true],
-  [/^evals\/(cases\/|CASES\.md|UNCOVERED\.md|baseline\.json|SKILL\.md|README\.md)/, [/^test\/evals\/level1\.test\.js$/], true],
-  [/^factory\/(templates\/|trackers\/|weekly-check\/|[^/]+\.md$)/, [/^test\/factory\//], true],
+  [/^guides\//, [/^guides\/test\//, /^scripts\/test\/guide\.test\.js$/, 'mention'], true],
+  [/^vendor\//, [/^(test|scripts\/test)\/vendor[\w-]*\.test\.js$/], true],
+  [/^team\/(roles\/|roles\.json|models\.json|MODELS\.md|INDEPENDENCE\.md|README\.md)/, [/^team\/test\//, /^workflow\/hooks\/test\/independence[\w-]*\.test\.js$/], true],
+  [/^docs\/decisions\//, [/^scripts\/test\/decisions\.test\.js$/], true],
+  [/^docs\/[^/]+\.md$/, [/^scripts\/test\/facts\.test\.js$/, 'mention'], true],
+  [/^evals\/(cases\/|CASES\.md|UNCOVERED\.md|baseline\.json|SKILL\.md|README\.md)/, [/^evals\/test\/level1\.test\.js$/], true],
+  [/^factory\/(templates\/|trackers\/|weekly-check\/|[^/]+\.md$)/, [/^factory\/test\//], true],
   [/^(workflow|factory|team|guides|evals)\/.*\.md$|^README\.md$|^guards\/README\.md$/, ['mention'], true],
-  [/^chat-pack\//, [/^test\/chat-pack\.test\.js$/], false],
-  [/^scripts\/(guide|guide-html)\.js$|^scripts\/guide-enforcement\.json$|^docs\/guide\.html$/, [/^test\/guide\.test\.js$/], true],
-  [/^scripts\/(facts-scan\.js|facts-allow\.json)$/, [/^test\/facts\.test\.js$/], false],
-  [/^(agentio\.config(\.example)?\.json|\.gitignore|LICENSE)$/, [/^test\/(install|home-install|guide|facts)\.test\.js$/], true],
+  [/^chat-pack\//, [/^scripts\/test\/chat-pack\.test\.js$/], false],
+  [/^scripts\/(guide|guide-html)\.js$|^scripts\/guide-enforcement\.json$|^docs\/guide\.html$/, [/^scripts\/test\/guide\.test\.js$/], true],
+  [/^scripts\/(facts-scan\.js|facts-allow\.json)$/, [/^scripts\/test\/facts\.test\.js$/], false],
+  [/^(agentio\.config(\.example)?\.json|\.gitignore|LICENSE)$/, [/^test\/(install|home-install)\.test\.js$/, /^scripts\/test\/(guide|facts)\.test\.js$/], true],
   [/(^|\/)fixtures\//, ['fixtures'], false],
 ];
 
@@ -120,7 +123,7 @@ function pick(root, opts) {
   why.push('[test-map] ' + tests.size + ' of ' + allTests.length + ' test files picked for ' + ch.files.length + ' changed file' + (ch.files.length > 1 ? 's' : '') + ' since ' + ch.base.slice(0, 12) + (guide ? ', plus the guide check' : '') + '.');
   return { full: false, tests: Array.from(tests).sort(), guide, why };
 }
-module.exports = { pick, depMap, edges, testsReaching, changedFiles, AREAS };
+module.exports = { TEST_DIRS, isTest, pick, depMap, edges, testsReaching, changedFiles, AREAS };
 if (require.main === module) {
   const a = process.argv.slice(2); const bi = a.indexOf('--base'); const r = pick(path.resolve(__dirname, '..'), { base: bi >= 0 ? a[bi + 1] : null });
   if (a.includes('--json')) process.stdout.write(JSON.stringify(r, null, 2) + '\n'); else process.stdout.write(r.why.concat(r.full ? [] : r.tests.map((t) => '  ' + t)).join('\n') + '\n');

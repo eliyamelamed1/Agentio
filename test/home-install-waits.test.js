@@ -72,7 +72,7 @@ test('a source no task names fails while the flow is open (and its manifest line
 });
 
 test('a guide the plan names waits, and the manifest line it changes waits with it', { timeout: 300000 }, () => {
-  const h = homeKit(); h.flow({ tasks: [{ id: 'T1', title: 'change a guide', files: ['guides/**'], tests: ['test/guides.test.js'] }] });
+  const h = homeKit(); h.flow({ tasks: [{ id: 'T1', title: 'change a guide', files: ['guides/**'], tests: ['guides/test/guides.test.js'] }] });
   fs.appendFileSync(h.k + '/guides/code-style/SKILL.md', '\nA line the plan covers.\n');
   const r = h.check();
   assert.equal(r.code, 0, r.out);

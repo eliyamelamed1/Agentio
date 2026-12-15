@@ -121,9 +121,11 @@ function page(kit, kind) {
 }
 /** Every file under dir, with "/". */
 const files = (dir, rel, acc) => { for (const e of fs.readdirSync(dir + (rel ? '/' + rel : ''), { withFileTypes: true })) { const r = rel ? rel + '/' + e.name : e.name; if (e.isDirectory()) files(dir, r, acc); else acc.push(r); } return acc; };
-/** Runs test files of the sources against an installed kit: workflow/hooks/test and test/guards spawn their hooks from
+/** Runs test files of the sources against an installed kit: workflow/hooks/test and guards/test spawn their hooks from
  *  AGENTIO_TEST_HOOKS / AGENTIO_TEST_LAUNCH when set (their helpers). Returns { tests, fail, failures }. */
 function suites(list) {
+  // An empty list would start `node --test` with no file, which runs every test under ROOT, this one included, without end.
+  if (!list.length) throw new Error('suites: no test file to run');
   const kit = install('repo');
   const env = cleanEnv({ AGENTIO_TEST_HOOKS: kit.claude + '/hooks', AGENTIO_TEST_LAUNCH: kit.launcher }); delete env.NODE_TEST_CONTEXT;
   const r = cp.spawnSync(process.execPath, ['--test', '--test-reporter=tap'].concat(list.map((x) => path.join(ROOT, x))), { cwd: ROOT, encoding: 'utf8', env, maxBuffer: 64 * 1024 * 1024 });
@@ -133,7 +135,10 @@ function suites(list) {
 /** The test files of one suite folder, sorted; half: 0 or 1 for the first or second half, else all. */
 // The timing files run in their own suite file (suites-timing), which run-tests.js runs after the parallel pool.
 const TIMING = require(path.join(ROOT, 'run-tests.js')).TIMING;
-const suiteFiles = (dir, half) => { if (dir === 'timing') return TIMING.slice(); const all = fs.readdirSync(path.join(ROOT, dir)).filter((f) => f.endsWith('.test.js')).sort().map((f) => dir + '/' + f).filter((f) => !TIMING.includes(f)); const m = Math.ceil(all.length / 2); return half === 0 ? all.slice(0, m) : half === 1 ? all.slice(m) : all; };
+// Engine tests that moved into workflow/hooks/test from the root test/ folder (#42): they test the sources only (they call the code in
+// this process, or read source files), so the installed-tree suites leave them out, as before the move.
+const SOURCE_ONLY = new Set(["workflow/hooks/test/close-records.test.js", "workflow/hooks/test/flow-comfort.test.js", "workflow/hooks/test/flow-compact.test.js", "workflow/hooks/test/flow-log-payload.test.js", "workflow/hooks/test/flow-log-record.test.js", "workflow/hooks/test/flow-log-review.test.js", "workflow/hooks/test/flow-log-send.test.js", "workflow/hooks/test/flow-said.test.js", "workflow/hooks/test/flow-ship.test.js", "workflow/hooks/test/flow-stats.test.js", "workflow/hooks/test/flow-usage.test.js", "workflow/hooks/test/flow-value.test.js", "workflow/hooks/test/independence-record.test.js", "workflow/hooks/test/independence.test.js", "workflow/hooks/test/inproc.test.js", "workflow/hooks/test/project-dir.test.js"]);
+const suiteFiles = (dir, half) => { if (dir === 'timing') return TIMING.slice(); const all = fs.readdirSync(path.join(ROOT, dir)).filter((f) => f.endsWith('.test.js')).sort().map((f) => dir + '/' + f).filter((f) => !TIMING.includes(f) && !SOURCE_ONLY.has(f)); const m = Math.ceil(all.length / 2); return half === 0 ? all.slice(0, m) : half === 1 ? all.slice(m) : all; };
 /** The installed-tree suites run in four files (suites-*.test.js); each asserts more tests than its floor. The old single test asked for
  *  more than 200 in all: kit.test.js asserts that the floors keep that. */
 const FLOORS = { 'hooks-a': 70, 'hooks-b': 60, guards: 50, timing: 25 };

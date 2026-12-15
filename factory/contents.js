@@ -29,11 +29,11 @@ const ABOUT = {
   'weekly-check/depends-on.md': ['What the kit\'s code reads from Claude Code; a test keeps it in step with the code', 'new'],
 };
 const README = path.join(__dirname, 'README.md'); const MARK = /(<!-- contents -->\n)[\s\S]*?(<!-- \/contents -->)/;
-/** Every file under factory/, with "/". */
+/** Every file under factory/, with "/" (its own tests in test/ are not shipped and not listed). */
 function files(rel, acc) {
   const out = acc || []; const dir = path.join(__dirname, rel || '');
   for (const e of fs.readdirSync(dir, { withFileTypes: true }).sort((a, b) => (a.name < b.name ? -1 : 1))) {
-    const r = rel ? rel + '/' + e.name : e.name; if (e.isDirectory()) files(r, out); else out.push(r);
+    const r = rel ? rel + '/' + e.name : e.name; if (r === 'test') continue; if (e.isDirectory()) files(r, out); else out.push(r);
   }
   return out;
 }

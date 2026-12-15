@@ -7,7 +7,7 @@ const { fs, L, at, state, setState, homeRepo } = require('./helper');
 const SRC = path.resolve(__dirname, '..');
 const H = require('../flow-home');
 
-const T1 = { id: 'T1', title: 'adapter', files: ['factory/trackers/github.js', 'workflow/hooks/flow-lib.js'], tests: ['test/factory/github.test.js'], redSeen: true };
+const T1 = { id: 'T1', title: 'adapter', files: ['factory/trackers/github.js', 'workflow/hooks/flow-lib.js'], tests: ['factory/test/github.test.js'], redSeen: true };
 /** A home whose own flow is in build on T1, with its approved plan. */
 function homeInBuild() {
   const w = homeRepo(); const h = w.home;

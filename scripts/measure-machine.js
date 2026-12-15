@@ -40,7 +40,7 @@ if (process.platform === 'win32') { // what the antivirus is set to; needs no ad
 }
 
 if (!process.argv.includes('--no-test')) {
-  const t = arg('--test') || 'test/guide.test.js';
+  const t = arg('--test') || 'scripts/test/guide.test.js';
   let code = null;
   out.testFile = t; out.testFileMs = Math.round(ms(() => { code = cp.spawnSync(process.execPath, ['run-tests.js', '--only', t], { cwd: ROOT, stdio: 'ignore', env, windowsHide: true }).status; }));
   out.testFileExit = code;

@@ -15,9 +15,9 @@ function kitHome() {
   }
   return w;
 }
-const T1 = { id: 'T1', title: 'adapter', files: ['factory/trackers/github.js', 'workflow/hooks/flow-lib.js'], tests: ['test/factory/github.test.js'], redSeen: true };
+const T1 = { id: 'T1', title: 'adapter', files: ['factory/trackers/github.js', 'workflow/hooks/flow-lib.js'], tests: ['factory/test/github.test.js'], redSeen: true };
 // T2 names the live copy, the installer and the config too: being in the plan never unlocks those.
-const T2 = { id: 'T2', title: 'guards', files: ['guards/inplan.js', 'install.js', 'agentio.config.json', '.claude/hooks/flow-guard.js'], tests: ['test/guards/inplan.test.js'], redSeen: true };
+const T2 = { id: 'T2', title: 'guards', files: ['guards/inplan.js', 'install.js', 'agentio.config.json', '.claude/hooks/flow-guard.js'], tests: ['guards/test/inplan.test.js'], redSeen: true };
 const ok = (h, f, why) => { const r = hedit(h, h, h + '/' + f, 'Write'); assert.equal(r.code, 0, why + ': ' + f + ' ' + r.err); };
 const no = (h, f, why) => { const r = hedit(h, h, h + '/' + f, 'Write'); assert.equal(r.code, 2, why + ': ' + f); return r.err; };
 
@@ -28,7 +28,7 @@ for (const phase of ['simplify', 'verify']) {
     setState(h, { phase });
     ok(h, 'guards/inplan.js', 'a file of another task than the current one');
     ok(h, 'workflow/hooks/flow-lib.js', 'a file of the current task');
-    ok(h, 'test/guards/inplan.test.js', 'a test of the plan');
+    ok(h, 'guards/test/inplan.test.js', 'a test of the plan');
     for (const f of ['workflow/hooks/flow-guard.js', 'guards/other.js', 'factory/cards.js']) no(h, f, 'a kit source outside the plan');
     for (const f of ['.claude/hooks/flow-guard.js', '.claude/settings.json', 'install.js', 'agentio.config.json']) no(h, f, 'the live copy, the installer and the config stay locked');
   });
@@ -46,7 +46,7 @@ test('home flow in build: the home\'s agentio.config.json opens for the current 
   // The block of a file that stays locked names what is really open: the config, never the installer or the live copy.
   const err = no(h, 'install.js', 'the installer stays locked even when the task names it'); no(h, '.claude/hooks/flow-guard.js', 'so does the live copy');
   const open = /Open now: the kit sources of task T2 \(([^)]*)\)/.exec(err); assert.ok(open, err);
-  assert.deepEqual(open[1].split(', '), ['guards/inplan.js', 'agentio.config.json', 'test/guards/inplan.test.js'], 'only what the guard lets through is listed as open');
+  assert.deepEqual(open[1].split(', '), ['guards/inplan.js', 'agentio.config.json', 'guards/test/inplan.test.js'], 'only what the guard lets through is listed as open');
   setState(h, { current: 'T1' }); no(h, 'agentio.config.json', 'another task than the current one lists it');
   setState(h, { current: 'T2', tasks: [T1, Object.assign({}, T2, { files: ['guards/inplan.js'] })] }); no(h, 'agentio.config.json', 'no task lists it');
   setState(h, { tasks: [T1, T2], approvals: { plan: false, explain: false } }); no(h, 'agentio.config.json', 'no approved plan');
@@ -75,7 +75,7 @@ function installedHome() {
   }
   return h;
 }
-const T3 = { id: 'T3', title: 'guards', files: ['guards/inplan.js', 'team/**'], tests: ['test/guards/inplan.test.js'], redSeen: true };
+const T3 = { id: 'T3', title: 'guards', files: ['guards/inplan.js', 'team/**'], tests: ['guards/test/inplan.test.js'], redSeen: true };
 // One hook run of the installed kit: 'base' takes the fingerprint as a flow does when it opens; else the audit of every prompt and stop.
 const RUN = "const K = require(process.argv[1]); const L = require(process.argv[2]); const h = process.argv[3]; const s = L.readState(h);" +
   " if (process.argv[4] === 'base') { s.kitBase = K.snapshot(h); delete s.kitChanged; } else K.audit(s, h); L.writeState(h, s); process.stdout.write(s.kitChanged || '');";

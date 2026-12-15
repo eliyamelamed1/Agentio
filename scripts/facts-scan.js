@@ -63,7 +63,8 @@ function covers(a, p, file, line, text) {
   if (line === 0) return false;
   return a.line !== undefined ? text.trim() === String(a.line).trim() : new RegExp(a.lineRe).test(text);
 }
-const inScope = (p, file) => !p.scope || p.scope.some((g) => matches(g, file));
+// A scoped pattern looks at shipped text only: a part's own test/ folder (team/test, guides/test) names the words it checks for.
+const inScope = (p, file) => !p.scope || (p.scope.some((g) => matches(g, file)) && !/(^|\/)test\//.test(file));
 
 /** Every pattern hit in one file's text, and in its repo-relative path (line 0): [{ file, line, pattern, text }], minus what the allowlist covers. `used` collects entries that did cover a hit. */
 function scanText(file, text, allow, used, noPath) {

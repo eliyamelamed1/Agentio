@@ -7,7 +7,7 @@
 const test = require('node:test'); const assert = require('node:assert');
 const fs = require('fs'); const os = require('os'); const path = require('path'); const cp = require('child_process');
 const ROOT = path.resolve(__dirname, '..');
-const FILES = ['test/install.test.js', 'test/home-install.test.js', 'test/guides-install.test.js', 'test/team-install.test.js', 'test/chat-pack.test.js'];
+const FILES = ['test/install.test.js', 'test/home-install.test.js', 'guides/test/guides-install.test.js', 'team/test/team-install.test.js', 'scripts/test/chat-pack.test.js'];
 const SAMPLE = path.join(ROOT, 'test', 'fixtures', 'tmp-record-sample.js');
 const KEEP = new Set(['agentio-hooktext']);
 /** The sample file with node --test in a temp dir of its own; own: whether AGENTIO_OWN_TMP names it (as run-tests.js does). */
@@ -21,7 +21,7 @@ function runSample(extra, own) {
 
 test('each installer test file makes its temp folders through the recorder, before it makes any', () => {
   for (const f of FILES) {
-    const src = fs.readFileSync(path.join(ROOT, f), 'utf8'); const at = src.indexOf("require('./tmp-record.js')");
+    const src = fs.readFileSync(path.join(ROOT, f), 'utf8'); const m = /require\('((?:\.\.?\/)+(?:test\/)?)tmp-record\.js'\)/.exec(src); const at = m && path.resolve(path.dirname(path.join(ROOT, f)), m[1], 'tmp-record.js') === path.join(ROOT, 'test', 'tmp-record.js') ? m.index : -1;
     assert.ok(at > 0, f + ' requires test/tmp-record.js'); const first = src.search(/mkdtempSync\(|\btmp\(/);
     assert.ok(first < 0 || first > at, f + ': no temp folder before the recorder is in place');
   }
