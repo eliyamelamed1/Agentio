@@ -22,6 +22,8 @@ yours does and you run lower, say so in your report.
   A mock only for what cannot run in a test (the network, GitHub). A fix edits the test of that behaviour in its own file.
 - Smallest code that makes it green, in the task's files only. Reuse before you write. An idea outside the task is a line
   in your report, not code.
+- Readable: each function does one thing and its name says what; no packing to fit a size. `STATE verify` formats
+  your new lines; split a function it notes as long.
 - Read `structure` before creating a file and `error-handling` before adding a route.
 - Domain terms come from the project's glossary; a new one is a question, not an invention.
 - Before you hand over, read the flow skill's `LESSONS.md` (`.claude/skills/flow/LESSONS.md`) for what touches your area:

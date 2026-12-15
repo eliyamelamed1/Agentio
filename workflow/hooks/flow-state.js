@@ -106,8 +106,12 @@ function testFiles(task) {
   return plain.concat(globs.length ? walk(dir, '', []).filter((r) => L.matchAny(globs, r)) : []);
 }
 function verify() {
+  const formatted = require('./flow-format').format(dir, state); // new code formatted before the checks (docs/decisions/0030)
   if (state.phase === 'retro' && state.decision) ST.syncPace(dir, root, state, S.accept, io.err); const checks = L.runChecks(dir, { own: state }); // the stats record's pace made true before the run
   for (const r of checks.results) T.run(dir, 'verify ' + r.key, r.cmd, r.ms, r.ok, T.cause(r));
+  // Notes on readable new code, never a failure (flow-readable.js, docs/decisions/0030).
+  if (state.openedAt) checks.readable = require('./flow-readable').check(dir, state.openedAt);
+  checks.formatted = formatted;
   L.writeVerify(dir, checks);
   state.verified = checks.green; state.verifiedTree = checks.green ? L.treeHash(dir) : null; state.verifiedOutside = checks.green ? H.outsideHash(dir) : null; LC.mark(dir, state, checks.green); OWN.mark(dir, state, checks); // flow-home installLine
   checks.said = LC.gate(dir, state, checks); return checks; // the loose way: red runs counted at the gates, kept for the end at the limit
@@ -274,6 +278,8 @@ if (verb === 'verify') {
   sealGate('Verify cannot pass.');
   const checks = verify(); save(); require('./flow-test-changes').write(dir, state);
   const lines = checks.results.map((r) => r.key + ': ' + (r.ok ? 'pass' : 'FAIL')).concat(checks.notRun.map((k) => k + ': not run'), checks.ownLine || []);
+  lines.push(checks.formatted);
+  if (checks.readable) lines.push(require('./flow-readable').summary(checks.readable));
   io.out(lines.concat(checks.said).join('\n') + '\nSee .flow/VERIFY.md\n');
   if (!checks.green && !checks.none) { for (const r of checks.results.filter((x) => !x.ok)) io.err('--- ' + r.key + ' ---\n' + L.tail(r.out, 25) + '\n'); exit(1); }
   exit(0);

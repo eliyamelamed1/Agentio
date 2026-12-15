@@ -67,12 +67,12 @@ function runnerFiles(dir) {
   for (const t of texts) for (const m of t.matchAll(KEY)) for (const q of m[2].matchAll(/["']([^"']+)["']/g)) { const r = L.rel(dir, L.norm(path.resolve(dir, q[1].replace(/^<rootDir>[\\/]/, '')))); if (r) out.add(L.lower(r)); }
   return out;
 }
-/** The project files its configured checks name: each word of commands.test|testChanged|typecheck|lint|e2e|smoke (agentio.config.json,
- *  .flow/config.json, the detected ones) and of package.json's test, pretest, posttest, typecheck, lint and e2e scripts that is an
- *  existing file inside the project. Lower-cased project paths. */
+/** The project files its configured checks name: each word of commands.test|testChanged|typecheck|lint|e2e|smoke|format
+ *  (agentio.config.json, .flow/config.json, the detected ones) and of package.json's test, pretest, posttest, typecheck, lint and
+ *  e2e scripts that is an existing file inside the project. Lower-cased project paths. */
 function commandFiles(dir) {
   const raw = ((L.readJson(dir + '/agentio.config.json', {}) || {}).commands) || {}; const cfg = L.readConfig(dir); const pkg = ((L.readJson(dir + '/package.json', {}) || {}).scripts) || {};
-  const keys = ['test', 'testChanged', 'testFile', 'typecheck', 'lint', 'e2e', 'smoke'];
+  const keys = ['test', 'testChanged', 'testFile', 'typecheck', 'lint', 'e2e', 'smoke', 'format'];
   const cmds = keys.map((k) => raw[k]).concat(keys.map((k) => cfg[k]), ['test', 'pretest', 'posttest', 'typecheck', 'lint', 'e2e'].map((k) => pkg[k])).filter((c) => typeof c === 'string');
   const out = new Set();
   for (const w of cmds.join(' ').split(/[\s;&|()<>]+/)) {

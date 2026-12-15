@@ -378,6 +378,15 @@ const bars = (list) => (Array.isArray(list) ? '<span class="mini">' + list.slice
 function pageItem(it, extra) {
   return Object.assign({ id: it.id, map: it.map, title: it.title, why: it.why, today: it.today, todayEnd: it.todayEnd, how: it.how, after: it.after, afterEnd: it.afterEnd, proof: it.proof || [], check: it.check || '', watch: it.watch || [], test: it.test, code: it.code, todayPic: chips(it.todayPic), afterPic: chips(it.afterPic), howPic: chips(it.howPic), tail: it.tail || (it.files ? (it.files.length > 1 ? 'Files: ' : 'File: ') + it.files.join(' · ') : '') }, extra);
 }
+/** The notes under VERIFY.md's "Readable code" heading, one per "- " line; none when the section is missing or says none. */
+function readableNotes(verifyText) {
+  const at = verifyText.indexOf('## Readable code');
+  if (at < 0) return [];
+  const body = verifyText.slice(at).split('\n').slice(1);
+  const end = body.findIndex((line) => line.startsWith('## '));
+  const items = (end < 0 ? body : body.slice(0, end)).filter((line) => line.startsWith('- ') && line !== '- none');
+  return items.map((line) => line.slice(2));
+}
 /** The record item of the explain page: acceptance proof, the approvals' receipts, what was not verified, the decision kept. */
 function recordItem(d, flow) {
   const acc = (d.acceptance || []).map((x) => [x.item, x.proven ? 1 : 0, x.how]); const proven = acc.filter((x) => x[1]).length;
@@ -389,7 +398,7 @@ function recordItem(d, flow) {
     rpt: flow.report || null, // the reporting panel (flow-report.js panel): on or off, the copy as posted, or what was sent
     pace: flow.pace ? flow.pace.line : '', paceQ: flow.pace ? flow.pace.quality : '', paceList: flow.pace ? flow.pace.changes : [], paceNone: flow.pace && flow.pace.none ? 'No pace record: ' + flow.pace.none : '',
     improve: Array.isArray(d.improve) ? d.improve : [], improveNone: d.improve === undefined ? 'Not stated for this page.' : Array.isArray(d.improve) ? '' : 'Nothing to change: ' + d.improve.none,
-    nv: d.notVerified || [], nvNone: d.notVerified ? (d.notVerified.length ? '' : 'Nothing: every line above was run.') : 'Not stated here: see "Know before you approve" on the Summary.', dec, shots: flow.shots || [] };
+    readable: flow.readable || [], nv: d.notVerified || [], nvNone: d.notVerified ? (d.notVerified.length ? '' : 'Nothing: every line above was run.') : 'Not stated here: see "Know before you approve" on the Summary.', dec, shots: flow.shots || [] };
 }
 /** The screenshots named in .flow/screens.json ({ desktop, phone, before: { desktop, phone } }, paths from the project root), as
  *  [label, src] with src relative to the page in .flow/, so the page works offline. A URL or a missing file is left out. */
@@ -644,6 +653,8 @@ if (require.main === module) {
   // The Record part's reporting panel: the sender's own copy of the flow, built by the hooks' code (flow-report.js); none in a chat or without the hooks.
   const RPT = kind === 'explain' && flow.state ? hooksModule('flow-report.js') : null; try { flow.report = RPT ? RPT.panel(dir) : null; } catch (e) { flow.report = null; }
   let verifyText = ''; try { verifyText = fs.readFileSync(dir + '/.flow/VERIFY.md', 'utf8'); } catch (e) { /* not verified yet */ }
+  // The readable-code notes STATE verify wrote (flow-readable.js): on the Record, never a refusal.
+  flow.readable = readableNotes(verifyText);
   const reviewOpen = flow.state && flow.state.reviewOpen ? { file: flow.state.reviewFindings } : null; // the review still fails: its findings lead the page
   // The plan page also refuses a tasks.json beside it that disagrees with plan.json (the engine would, after the user approved).
   let tasksJson = null; if (kind === 'plan' && fs.existsSync(dir + '/.flow/tasks.json')) { try { tasksJson = JSON.parse(fs.readFileSync(dir + '/.flow/tasks.json', 'utf8')); } catch (e) { tasksJson = 'unreadable'; } }
