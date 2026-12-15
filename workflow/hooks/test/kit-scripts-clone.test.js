@@ -22,8 +22,12 @@ function clone(text, marker) {
   put(c, 'scripts/guide.js', text); git(c, 'init', '-q'); git(c, 'add', '-A'); git(c, 'commit', '-qm', 'kit');
   return c;
 }
-const ok = (r, why) => assert.equal(r.code, 0, why + '\n' + r.err);
 const blocked = (r, why) => { assert.equal(r.code, 2, why + ': expected a block\n' + r.err); assert.match(r.err, /reaches the kit/, why + '\n' + r.err); };
+// The hooks under test run from a kit repo (workflow/hooks/flow-lib.js): its committed copy is the baseline. Installed in a project
+// (the installed-tree suites), there is no kit to read a clone against, so a clone's script is read like any other: blocked.
+const HOOKS = process.env.AGENTIO_TEST_HOOKS ? path.resolve(process.env.AGENTIO_TEST_HOOKS) : path.resolve(__dirname, '..');
+const KIT = fs.existsSync(path.resolve(HOOKS, '..', '..', 'workflow/hooks/flow-lib.js'));
+const ok = (r, why) => (KIT ? assert.equal(r.code, 0, why + '\n' + r.err) : blocked(r, why + ' (installed: no kit to read it against)'));
 
 test('the kit\'s guide.js in a clone outside the project runs: as the kit has it, or with plain lines added and not committed', () => {
   const home = tmp('home-'); const c = clone(GUIDE);
