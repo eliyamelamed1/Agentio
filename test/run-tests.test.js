@@ -104,3 +104,32 @@ test('Temp dirs: a test file leaves none behind (its own and its children\'s); a
   const kept = run({ LEAKER_FAIL: '1', AGENTIO_KEEP_TMP: '1' }); assert.equal(kept.left.length, 1, 'kept: ' + kept.left);
   assert.ok(kept.r.stdout.includes(path.join(kept.base, kept.left[0])), 'the kept path is printed: ' + kept.r.stdout); fs.rmSync(kept.base, { recursive: true, force: true });
 });
+
+test('A test file that ran no test is red, in words ("0 tests ran"); a file with one passing test is green as before', () => {
+  const d = fs.mkdtempSync(path.join(os.tmpdir(), 'zerotests-')); const env = Object.assign({}, process.env); delete env.NODE_TEST_CONTEXT;
+  const only = (name, text) => { fs.writeFileSync(path.join(d, name), text); return cp.spawnSync(process.execPath, [path.join(ROOT, 'run-tests.js'), '--only', path.join(d, name)], { encoding: 'utf8', env }); };
+  // Node reports a file with no test in it as one passing test named after the file, exit 0: it read green.
+  for (const [name, text] of [['empty.test.js', "'use strict';\n"], ['left-early.test.js', "process.exit(0);\nrequire('node:test')('never reached', () => {});\n"], ['suite-only.test.js', "require('node:test').describe('a suite with no test', () => {});\n"]]) {
+    const r = only(name, text);
+    assert.equal(r.status, 1, name + ': ' + r.stdout + r.stderr);
+    assert.match(r.stdout, new RegExp('^✗ .*' + name.replace(/\./g, '\\.') + '  0 tests ran  ', 'm'), r.stdout);
+    assert.match(r.stdout, /^===== FAILED: .* \(0 tests ran\) =====$/m, r.stdout); assert.match(r.stdout, /0 of 1 jobs ok/);
+  }
+  const one = only('one.test.js', "require('node:test')('adds', () => { require('node:assert').equal(1 + 1, 2); });\n");
+  assert.equal(one.status, 0, one.stdout + one.stderr); assert.match(one.stdout, /^✓ .*one\.test\.js  1 tests  /m); assert.doesNotMatch(one.stdout, /0 tests ran/);
+  // One test whose name is the file's own name is still a test that ran.
+  const named = only('named.test.js', "require('node:test')('named.test.js', () => {});\n");
+  assert.equal(named.status, 0, named.stdout + named.stderr);
+  fs.rmSync(d, { recursive: true, force: true });
+});
+
+test('scripts/measure-machine.js --no-test: one table, then one JSON line with the numbers; it leaves nothing in the temp folder', () => {
+  const base = fs.mkdtempSync(path.join(os.tmpdir(), 'measure-'));
+  const r = cp.spawnSync(process.execPath, [path.join(ROOT, 'scripts', 'measure-machine.js'), '--no-test', '--tmp', base], { encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  const out = JSON.parse(r.stdout.trim().split(/\r?\n/).pop());
+  for (const k of ['nodeStartMs', 'gitStartMs', 'shellStartMs', 'create2000FilesMs', 'copy2000FilesMs', 'liveNodeProcesses']) assert.equal(typeof out[k], 'number', k + ': ' + JSON.stringify(out));
+  assert.ok(out.nodeStartMs > 0 && out.liveNodeProcesses >= 1, JSON.stringify(out)); assert.ok(!('testFileMs' in out), '--no-test runs no test file');
+  assert.match(r.stdout, /^Machine measurement$/m); assert.deepEqual(fs.readdirSync(base), [], 'its temp folder is removed');
+  fs.rmSync(base, { recursive: true, force: true });
+});
