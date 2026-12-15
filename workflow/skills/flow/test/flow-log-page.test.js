@@ -6,6 +6,7 @@
 //  - Numbers mode: the panel shows no text. Reporting off: "Not reported: reporting is off".
 //  - The one exception (T9): a page mark typed at the result stop is added to the copy as typed, after the scrub; the panel names it.
 // The GitHub tool is a stand-in program put first on the PATH: nothing here reaches GitHub or the network.
+process.env.AGENTIO_TEST_SPAWN = '1'; // a real process per hook call (test/inproc.js): the final approvals here start the report sender, which must outlive its hook as an orphan
 const test = require('node:test'); const assert = require('node:assert');
 const H = require('../../../../test/guards/helper');
 const { fs, path, cp, project, cli, say, setState, gitInit, tmp, L } = H;

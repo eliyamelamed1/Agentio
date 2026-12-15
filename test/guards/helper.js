@@ -3,6 +3,7 @@
 // toy projects, and the launcher called the way Claude Code calls it (JSON on stdin, the event as its one argument).
 const fs = require('fs'); const os = require('os'); const path = require('path'); const cp = require('child_process');
 const ROOT = path.resolve(__dirname, '..', '..');
+const P = require('../inproc.js'); // the launcher and the state command of the sources run inside this process (AGENTIO_TEST_SPAWN=1: a real process each)
 const HOME = fs.mkdtempSync(path.join(os.tmpdir(), 'guardshome-')).replace(/\\/g, '/'); process.env.HOME = HOME; process.env.USERPROFILE = HOME;
 process.env.AGENTIO_TEST = '1'; // a launcher run by a test is never a real Claude Code firing (guards/firings.js seen)
 const L = require(path.join(ROOT, 'workflow', 'hooks', 'flow-lib.js'));
@@ -29,7 +30,7 @@ const gitInit = (d) => { git(d, 'init -q'); git(d, 'add -A'); git(d, 'commit -qm
 /** Runs a script the way Claude Code runs a hook. root: CLAUDE_PROJECT_DIR (the project itself, or the home). */
 function run(file, args, input, opts) {
   const o = opts || {}; const env = Object.assign({}, process.env, { CLAUDE_PROJECT_DIR: o.root || input.cwd }, o.env || {}); delete env.FLOW_HOOK;
-  const r = cp.spawnSync(process.execPath, [file].concat(args), { input: JSON.stringify(input), encoding: 'utf8', env, cwd: o.cwdProc || input.cwd });
+  const r = P.spawnSync(process.execPath, [file].concat(args), { input: JSON.stringify(input), encoding: 'utf8', env, cwd: o.cwdProc || input.cwd });
   return { code: r.status, out: r.stdout, err: r.stderr };
 }
 const launch = (event, dir, input, opts) => run((opts && opts.launcher) || LAUNCH, [event], Object.assign({ cwd: dir, hook_event_name: event, session_id: 's1' }, input || {}), opts);

@@ -1,6 +1,7 @@
 'use strict';
 const TMP = require('../../../test/tmp.js');
 // Fifth review: self-approval by running a hook by hand, guard timeouts, ref-vs-path in git, the damaged-state message, reasons.
+process.env.AGENTIO_TEST_SPAWN = '1'; // a real process per hook call (test/inproc.js): finding 2 times whole guard calls against a fixed second, node start included
 const test = require('node:test'); const assert = require('node:assert');
 const path = require('path'); const os = require('os'); const cp = require('child_process');
 const { fs, L, project, at, state, setState, say, bash, cli, hook, homeRepo, hsay, hbash } = require('./helper');

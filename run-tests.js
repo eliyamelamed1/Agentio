@@ -20,6 +20,9 @@
 //   node run-tests.js --only <file>  one test file, no extras, with its own temp dir like every file: the way to run one test file while
 //                                building (the guard blocks `node --test <file>` on a file that names a hook). Writes no times and marks nothing green.
 // Each other run writes its times to os.tmpdir()/agentio-test-times.json (node scripts/test-times.js --last prints the slowest).
+// Hook calls: the tests call the hooks, the launcher and flow-state.js of the sources inside the test process (test/inproc.js), not in a
+// node process each. AGENTIO_TEST_SPAWN=1 node run-tests.js ... starts a real process for every one of them, as before; the installed-kit
+// layer (test/installed/) always does, and test/inproc.test.js runs each command both ways and compares the answers.
 const fs = require('fs'); const os = require('os'); const path = require('path'); const cp = require('child_process');
 const ROOT = __dirname;
 const SKIP = new Set(['node_modules', '.git', 'fixtures', 'vendor']);
