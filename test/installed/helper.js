@@ -17,7 +17,7 @@ function toy(d) {
   fs.writeFileSync(d + '/package.json', JSON.stringify({ name: 'toy', scripts: { test: 'node check.js' } }));
   return d;
 }
-const git = (d, cmd) => cp.spawnSync('git -c user.email=a@b -c user.name=t -c init.defaultBranch=main ' + cmd, { cwd: d, shell: true, encoding: 'utf8' });
+const { git } = require('../git-words.js'); // no shell per call
 /** A key of the kit tree an install reads: every file's path, size and time (not .git, projects/, .claude/, temp/). Any source change
  *  changes it, so a cached install is never stale. */
 function treeKey(dir) {

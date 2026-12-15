@@ -12,7 +12,7 @@ const FF = L.guard('rules/flow-first');
 /** A code repo (git, a test command) with two files and no flow. */
 function repo() {
   const d = project(); fs.mkdirSync(d + '/src'); fs.writeFileSync(d + '/src/a.js', '1'); fs.writeFileSync(d + '/src/b.js', '1');
-  cp.spawnSync('git init -q && git add -A && git -c user.email=a@b -c user.name=t commit -qm init', { cwd: d, shell: true }); return d;
+  for (const a of [['init', '-q'], ['add', '-A'], ['-c', 'user.email=a@b', '-c', 'user.name=t', 'commit', '-qm', 'init']]) if (cp.spawnSync('git', a, { cwd: d }).status !== 0) break; return d;
 }
 function edit(d, rel) {
   const env = Object.assign({}, process.env, { CLAUDE_PROJECT_DIR: d }); delete env.FLOW_HOOK;

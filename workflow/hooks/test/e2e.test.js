@@ -22,7 +22,7 @@ test('install, then a toy bug task passes every gate and produces the explain an
   fs.mkdirSync(dir + '/src/_tests', { recursive: true });
   fs.writeFileSync(dir + '/package.json', JSON.stringify({ name: 'toy', scripts: { test: 'node --test src/_tests/sum.test.js' } }));
   fs.writeFileSync(dir + '/src/sum.js', 'module.exports = (a, b) => a - b;\n');
-  cp.spawnSync('git init -q && git add -A && git -c user.email=a@b -c user.name=t commit -qm init', { cwd: dir, shell: true });
+  for (const a of [['init', '-q'], ['add', '-A'], ['-c', 'user.email=a@b', '-c', 'user.name=t', 'commit', '-qm', 'init']]) if (cp.spawnSync('git', a, { cwd: dir }).status !== 0) break;
   const penv = Object.assign({}, env, { CLAUDE_PROJECT_DIR: dir });
   const hook = (name, input) => { const r = cp.spawnSync(process.execPath, [H + '/' + name], { input: JSON.stringify(Object.assign({ cwd: dir }, input)), encoding: 'utf8', env: penv }); return { code: r.status, out: r.stdout, err: r.stderr }; };
   const cli = (...a) => { const r = cp.spawnSync(process.execPath, [H + '/flow-state.js', ...a], { cwd: dir, encoding: 'utf8', env: penv }); return { code: r.status, out: r.stdout, err: r.stderr }; };

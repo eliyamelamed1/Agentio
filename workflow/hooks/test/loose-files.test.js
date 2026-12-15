@@ -18,7 +18,7 @@ function write(d, rel, text) {
 /** A git project in build, the loose way, T1 red. */
 function looseBuild() {
   const d = project(); fs.writeFileSync(d + '/green', '');
-  cp.spawnSync('git init -q && git add -A && git -c user.email=a@b -c user.name=t commit -qm init', { cwd: d, shell: true });
+  for (const a of [['init', '-q'], ['add', '-A'], ['-c', 'user.email=a@b', '-c', 'user.name=t', 'commit', '-qm', 'init']]) if (cp.spawnSync('git', a, { cwd: d }).status !== 0) break;
   assert.match(say(d, 'flow trust').out, /the loose way/);
   at(d, 'build'); setState(d, { tasks: TASKS.map((t, i) => Object.assign({}, t, { redSeen: i === 0 })) });
   return d;
