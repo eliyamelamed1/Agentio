@@ -1,0 +1,6 @@
+# 0028 Rules that guessed record in the loose way; the reply-format check goes
+
+- **Decision:** A kit hook counts as run by hand only when it is what runs: the script word of node, bun, deno and the like, or the code of -e, -p, -r, --import; a hook path given to a script as an argument, or read by cat, grep or git diff, is no run.; In the loose way a locked test changed by a command (not the Edit tool) is no seal stop: its new text becomes the seal and the result page lists it under "Tests I changed"; a deleted locked test, the approved plan, the kit and a missing seal record still stop, and the strict way is unchanged.; The Stop hook no longer checks the reply's format (line count, filler, numbered steps, line length); the one ADHD line on every prompt stays.; A command the guard cannot read stays a record in the loose way (0024) and a block when it names the kit, the records or another never-pass file.
+- **Why:** These rules guessed: 98 stops in 8 days, none caught a real fault (plan "Tests that do not hold up development", row 6). A rule an agent meets by form costs time and teaches nothing.
+- **Rejected:** Dropping the hook-run block: a hook fed a made-up prompt would take it as the user's approval.; Re-sealing a deleted locked test: that is fewer tests, the user's call.
+- **Date:** 2026-12-15

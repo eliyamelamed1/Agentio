@@ -82,7 +82,7 @@ You pick the way by typing the whole message `flow trust` (the loose way, the no
 - **Retro**: the agent writes its own lessons and turns a repeated one into a rule; a fresh agent reads the flow's timeline and writes how the next flow can be faster (`.flow/PACE.md`). The decision record and the stats record are both written here (the next number where the repo numbers its records), and retro ends only after a green full run of the tree as it is then. Each flow leaves a stats record in `docs/flow-stats/` (`flow-state.js stats`): tamper-evident against edits that leave the out-of-repo ledger alone; an agent with shell access between flows can rewrite both.
 - **Explain page**: summary with real numbers, the changes in the order the code runs, the review, a lesson card with a quiz, and one check for you to do by hand.
 
-Task types: `feature`, `bug`, `refactor`, `research`. Every reply starts with the step list and ends with a `🔴 Need you` line only when it needs you. The Stop hook sends a reply back (twice at most, flow open or not) when it has over 12 lines of prose, a filler opener or closer, or steps without numbers.
+Task types: `feature`, `bug`, `refactor`, `research`. Every reply starts with the step list and ends with a `🔴 Need you` line only when it needs you. No hook checks the reply's format: each prompt carries one line pointing to the ADHD rules.
 A tool call the flow blocks names the way out (the Edit or Write tool, a `STATE` command); in the loose way only the safety list and your two approvals still block. A block that looks wrong goes to `.flow/LATER.md`; no flow-guard block sends the agent to you. Two launcher rules still do: `force-push` and `rm-root` say to ask you.
 
 ## Install

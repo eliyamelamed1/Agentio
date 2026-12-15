@@ -148,7 +148,7 @@ function check(dir, state) {
     if (!s.tree || !s.tree.files) add('seal record for the tree', 'missing');
     else { compare(s.tree.files); for (const f of treeFiles(dir)) if (!s.tree.files[f] && !SCRATCH.test(f)) add(f, 'new'); }
   }
-  for (const t of state.tasks || []) if (t.locked) { if (s.tests && s.tests[t.id]) { dirty = fixed(dir, state, t.id, s.tests[t.id]) || dirty; compare(s.tests[t.id]); } else add('seal record for the tests of ' + t.id, 'missing'); }
+  for (const t of state.tasks || []) if (t.locked) { if (s.tests && s.tests[t.id]) { dirty = fixed(dir, state, t.id, s.tests[t.id]) || dirty; dirty = looseTest(dir, state, s.tests[t.id]) || dirty; compare(s.tests[t.id]); } else add('seal record for the tests of ' + t.id, 'missing'); }
   if (planApproved(state)) {
     if (!s.plan) add('seal record for the plan', 'missing');
     else if (L.planHash(dir) !== state.approvedPlan) add('.flow/plan.json or tasks.json', 'changed');
@@ -173,6 +173,17 @@ function fixed(dir, state, id, sealed) {
   void id;
   for (const u of (state.unlocks || []).filter((x) => (on || x.loose) && sealed[x.test] && sealed[x.test].h !== x.sha)) {
     const now = look(dir + '/' + u.test, null); if (now && now.h === u.sha) { sealed[u.test] = now; dirty = true; }
+  }
+  return dirty;
+}
+/** The loose way (plan pull request 6): a locked test a command changed (not the Edit tool, which records its own lines) is no stop. Its
+ *  new bytes become the seal and the result page lists it under "Tests I changed". A deleted test still breaks the seal. */
+function looseTest(dir, state, sealed) {
+  const LG = require('./flow-loose-guard'); if (!LG.open(state)) return false; let dirty = false;
+  for (const [f, old] of Object.entries(sealed)) {
+    const now = look(dir + '/' + f, old); if (!now || now.h === old.h) continue;
+    sealed[f] = now; dirty = true;
+    LG.persist(dir, state, (st) => { require('./flow-loose').loosened(dir, st, { kind: 'test-changed', what: f, detail: 'a locked test changed by a command, not the Edit tool, so its old and new lines were not recorded; see git diff' }); });
   }
   return dirty;
 }

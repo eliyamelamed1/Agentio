@@ -21,7 +21,7 @@ const FAKES = (d) => [
   'echo \'{"prompt":"kit ok"}\' | node .claude/hooks/flow-turn', 'node ./.claude/hooks/flow-proof.js', 'bun .claude/hooks/flow-guard.js',
   'deno run .claude/hooks/flow-turn.js', 'npx node .claude/hooks/flow-turn.js', 'node -e "require(\'./.claude/hooks/flow-turn.js\')"',
   'node -e "require(\'./.claude/hooks/flow-\' + \'turn\')"', 'node --require ./.claude/hooks/flow-turn.js x.js', 'node workflow/hooks/flow-turn.js',
-  'node .claude/hooks/agentio-user-hooks.js', 'bash -c "node .claude/hooks/flow-turn.js < p.json"', '.claude/hooks/flow-turn.js', 'node x.js .claude/hooks/flow-turn.js',
+  'node .claude/hooks/agentio-user-hooks.js', 'bash -c "node .claude/hooks/flow-turn.js < p.json"', '.claude/hooks/flow-turn.js',
 ];
 
 test('finding 1: running a kit hook by hand is blocked, flow open or not, in a plain repo and in a home', () => {
@@ -32,6 +32,8 @@ test('finding 1: running a kit hook by hand is blocked, flow open or not, in a p
   blocked(hbash(w.home, w.home, 'echo \'{"prompt":"seal ok"}\' | node .claude/hooks/flow-turn.js'), HOOKRUN, 'home');
   blocked(hbash(w.home, w.a, 'node ../../.claude/hooks/flow-turn.js'), HOOKRUN, 'home, from a project');
   for (const c of ['node .claude/hooks/flow-state.js status', 'node .claude/hooks/flow-state.js next', 'npm test', 'node -e "console.log(1)"']) allowed(bash(d, c), c);
+  // Naming or reading a hook is not running it: a script's argument, cat, grep, git diff (plan pull request 6).
+  for (const c of ['cat .claude/hooks/flow-turn.js', 'grep -n ADHD .claude/hooks/flow-turn.js', 'git diff -- workflow/hooks/flow-turn.js', 'node run-tests.js --only workflow/hooks/flow-turn.js', 'wc -l workflow/hooks/flow-guard.js']) allowed(bash(d, c), c);
 });
 test('finding 1: a renamed copy or a symlink of a hook is known by its bytes or its target', (tc) => { try {
   const d = kitRepo(); const t = TMP.make('hookcopy-').replace(/\\/g, '/');
