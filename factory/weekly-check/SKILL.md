@@ -10,7 +10,7 @@ Once a week: what changed for coding-agent work, and what it means for THIS kit 
 (`[weekly-check] Weekly check is due`); run it in the background (a `researcher` agent is a good fit), then report. Run it any time
 the user asks.
 
-**REPORT ONLY.** Never edit code, config or skills, never open a PR or an issue. The user decides what to take.
+**REPORT ONLY.** Never edit code, config or skills, never open a PR. The one thing it opens is a Backlog issue from `scripts/proposals.js` (0034): the owner moves what they want to Todo.
 
 ## Steps
 
@@ -18,6 +18,8 @@ the user asks.
    rejected option unless new evidence says otherwise; then name the record and say what changed.
 2. Read the sources in `sources.json`, in order (primary sources first). Look at what is new in the last 7 to 14 days.
 3. Read the pace of the last flows: `.flow/history/*/PACE.md` (newest 5) and `STATE stats` of each project. A time sink that repeats across flows may become one kit-wide proposal (a self-check line, a test split); never one that drops a review, a test or a user stop.
+   Then run `node scripts/proposals.js` where it exists (the Agentio repo): fixed rules over these numbers open one Backlog issue per proposal, once (a marker in the body). Put its lines in the report; when it could not open issues, the lines are the proposals.
+   Then the retro log (0033): read the entries of `docs/retro/INDEX.md` newer than the last weekly check. Write its conclusions in the report: a lesson that repeats in two entries or more, and a follow-up still open. A repeating lesson that needs work becomes a Backlog issue: run `node scripts/retro-issues.js` after the entry carries its `- Issue: <title>` line, or open it as a proposal.
    Then the value of the reviews: `STATE stats --value` of each project (the engine computes the per-lens table from `docs/flow-stats`; you never type a number). Put its proposals in the report in one line each. It may propose adding depth (the evals gate decides) or lowering it; you never apply a lowering, and a lowering is the owner's call. It never proposes dropping a lens with a critical escape in the last 20 flows, and gives no conclusion under 8 flows per change type: do not draw one yourself.
 4. Run this step only where `scripts/flow-reports.js` exists (the Agentio repo; in any other project skip it, say nothing). Run
    `node scripts/flow-reports.js` (needs the GitHub tool, `gh`, signed in) and put its table in the report as it is: one table of
