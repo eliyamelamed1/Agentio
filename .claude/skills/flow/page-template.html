@@ -192,6 +192,7 @@ pre{margin:0;background:var(--bg);border:1px solid var(--line);border-radius:8px
   <p class="note" id="note"></p>
   <div class="flowbar" id="flow" role="group" aria-label="Your 3 stops"></div>
   <div class="title"><h1 id="h1"></h1><div class="ansbar" id="ansbar"></div></div>
+  /*FLOW_MARKS_X*/
   <div id="main"><div id="wc">/*FLOW_WC*/</div><div class="tmap"><div class="cols" id="map"></div><p class="maphint" id="hint"></p></div>
   <div id="view"></div><div class="navrow" id="navrow"></div></div>
   <section class="qs" id="qsec" aria-label="Questions for you">
@@ -200,6 +201,7 @@ pre{margin:0;background:var(--bg);border:1px solid var(--line);border-radius:8px
     <p id="qhint">Nothing is picked for you. My pick is a suggestion; write your own answer in a note.</p>
     <div id="qs"></div>
     <div class="q ub"><label for="unclear">What was unclear on this page? (optional)</label><textarea class="qn" id="unclear" rows="2" placeholder="A word, a question, the order: whatever made you stop"></textarea></div>
+    /*FLOW_MARKS_Q*/
     <div class="out"><code id="ans"></code><button type="button" id="picks">Take all picks</button><button type="button" id="copy">Copy my answer</button></div>
   </section>
 </div>
@@ -228,6 +230,10 @@ function items(){return S.st==='x'?X:[]}
 function cur(){var I=items(),id=S.cur[S.st];return I.filter(function(x){return x.id===id})[0]||I[0]}
 function qcur(q){return A[q.k]||''}
 function proofHtml(it){return (it.test?'<p style="margin:0 0 4px"><span class="tname">'+h(it.test[0])+'</span>: when '+h(it.test[1])+', should '+h(it.test[2])+'.</p>':'')+(it.proof.length?ul('u-auto',it.proof):'')+(it.check?ul('u-chk',[it.check]):'<p class="muted">No hand check.</p>')}
+// The reporting panel (Record): on or off, the exact comment that is or was posted, the lines the scrub refused, the link or the reason. r.body is the sender's own text.
+// r.marks: the page marks so far; r.markNote: the one fixed line about a mark typed at this stop (the one sent text the panel cannot show).
+function rptHtml(r){var cls=r.state==='sent'?'a':r.state==='failed'?'w':'s',drop=(r.dropped||[]).map(function(d){return d.field+' line '+d.line+' ('+d.why+'): '+d.text});
+ return '<div class="panel '+cls+'" id="reporting"><span class="lbl">Reporting · what leaves this machine</span><p class="why" style="margin:0">'+h(r.line)+'</p>'+(/^https:\/\/github\.com\//.test(r.url||'')?'<p class="muted" style="margin:0"><a href="'+h(r.url)+'" rel="noopener">'+h(r.url)+'</a></p>':'')+(r.note?'<p class="muted" style="margin:0">'+h(r.note)+'</p>':'')+(drop.length?'<p class="muted" style="margin:0">Left out of the copy, the scrub refused it:</p>'+ul('u-veto',drop):'')+(r.marks&&r.marks.length?'<p class="muted" style="margin:0">Page marks so far: '+h(r.marks.join(' · '))+'</p>':'')+(r.markNote?'<p class="muted" style="margin:0" id="marknote">'+h(r.markNote)+'</p>':'')+(r.body?'<details open><summary>The exact comment</summary><pre>'+h(r.body)+'</pre></details>':'')+'</div>'}
 function item(it){
  var L=LB[S.st],hd='<div class="hd"><span class="kind">'+h(it.kind||it.tag)+'</span><h2>'+h(it.title)+'</h2>'+(it.meta?'<span class="meta">'+h(it.meta)+'</span>':'')+'</div>';
  if(it.special==='past')return '<section class="item">'+hd+it.groups.map(function(g){return '<div class="panel w"><span class="lbl">'+h(g[0])+' · '+g[1]+'</span>'+g[2].map(function(r){return '<div class="pair"><b>'+h(r[0])+'</b><span>'+h(r[1])+(r[2]||r[3]?'<br><em>'+h([r[2],r[3]].filter(Boolean).join(' · '))+'</em>':'')+(r[4]&&r[4].length?'<pre>'+r[4].map(h).join('\n')+'</pre>':'')+'</span></div>'}).join('')+'</div>'}).join('')+'<p class="muted">The rules I went past only slow the work; the safety rules still blocked. The system wrote each line when it let me through, not me, and a page that leaves one out is refused.</p></section>';
@@ -240,6 +246,7 @@ function item(it){
   (it.acc.length?'<div class="proof"><span class="lbl">'+h(it.accLabel)+'</span><div class="rtab">'+it.acc.map(function(a){return '<b class="'+(a[1]?'y':'n')+'">'+(a[1]?'✓ proven':'✕ not proven')+'</b><span>'+h(a[0])+' <small>'+h(a[2])+'</small></span>'}).join('')+'</div></div>':'')+
   (it.shots&&it.shots.length?'<div class="proof"><span class="lbl">Screens</span><div class="shots">'+it.shots.map(function(s){return '<figure><img src="'+h(s[1])+'" alt="'+h(s[0])+'"><figcaption>'+h(s[0])+'</figcaption></figure>'}).join('')+'</div></div>':'')+
   (it.rc===null?'':'<div class="proof"><span class="lbl">Approvals · receipts of this flow</span>'+(it.rc.length?'<div class="rcp">'+it.rc.map(function(r){return '<code>'+h(r[0])+'</code><span>'+h(r[1])+' <q>'+h(r[2])+'</q></span>'}).join('')+'</div>':'<p class="muted">'+h(it.rcNone)+'</p>')+'</div>')+
+  (it.rpt?rptHtml(it.rpt):'')+
   (it.pace?'<div class="proof"><span class="lbl">Pace</span><p class="pace" style="margin:0">'+h(it.pace)+'</p>'+(it.paceQ?'<p class="muted" style="margin:0">'+h(it.paceQ)+'</p>':'')+(it.paceList.length?'<details><summary>'+it.paceList.length+' pace suggestion'+(it.paceList.length>1?'s':'')+' for the next flow</summary>'+ul('u-auto',it.paceList)+'</details>':(it.paceNone?'<p class="muted" style="margin:0">'+h(it.paceNone)+'</p>':''))+'</div>':'')+
   '<div class="panel w"><span class="lbl">How to improve the process</span>'+(it.improve.length?ul('',it.improve):'<p class="muted" style="margin:0">'+h(it.improveNone)+'</p>')+'</div>'+
   '<div class="panel w"><span class="lbl">Not verified</span>'+(it.nv.length?ul('u-veto',it.nv):'<p class="muted" style="margin:0">'+h(it.nvNone)+'</p>')+'</div>'+
