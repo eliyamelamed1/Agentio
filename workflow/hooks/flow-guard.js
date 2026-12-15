@@ -37,8 +37,7 @@ module.exports = { run, record, KIT_SOURCE };
 if (require.main === module) { const r = run(L.readStdin()); if (r.block) { process.stderr.write(r.block); process.exit(2); } }
 
 function main(input) {
-// The folder Claude Code opened, not the worktree a cwd is in (L.projectDir): its flows keep guarding its own files from any folder.
-const root = L.topDir(input);
+const root = L.topDir(input); // the folder Claude Code opened, not the worktree a cwd is in (L.projectDir): its flows guard its own files from any folder
 const homeRepo = H.isHome(root) ? root : null;
 const tool = input.tool_name || '';
 const ti = input.tool_input || {};
@@ -68,18 +67,8 @@ if (!homeRepo) {
     else if (L.isOn(state)) flows.push({ dir, state });
   }
 }
-// Each worktree of this repository is its own project (docs/decisions/0021): its files are not the flows' above (relOf), and its own
-// open flow (in a home: each of its projects') guards them. Read for the worktree the call comes from and for each one it writes into.
-const seenWt = new Set();
-function worktreeFlows(abs) {
-  const wt = L.worktreeOf(root, abs + '/x'); if (!wt || seenWt.has(L.lower(wt))) return; seenWt.add(L.lower(wt));
-  for (const dir of H.isHome(wt) ? H.projects(wt) : [wt]) {
-    const state = L.readState(dir); const name = path.basename(wt) + (H.same(dir, wt) ? '' : '/' + path.basename(dir));
-    if (state && state.corrupt) flows.push({ dir, wt, name, corrupt: L.damaged(dir, name, false), state: { active: true, type: 'feature', phase: 'questions', approvals: {}, tasks: [] } });
-    else if (L.isOn(state)) flows.push({ dir, wt, name, state });
-  }
-}
-worktreeFlows(startDir);
+// A worktree is its own project (decisions/0021): its own open flow guards its files; read for the one the call comes from and each it writes into.
+const seenWt = new Set(); const worktreeFlows = (abs) => flows.push(...H.worktreeFlows(root, abs, seenWt)); worktreeFlows(startDir);
 // A prompt scheduled into the session (CronCreate, ScheduleWakeup, a trigger or send-later tool) arrives as a prompt with no mark of its
 // own: while a flow is open it could pass for the user's message. Blocked then; any other use is remembered (flow-witness.js).
 if (WIT.SCHEDULE.test(tool)) { if (flows.length) block('this schedules a prompt into Claude Code (' + tool + '), and while a flow is open (' + flows.map((f) => path.basename(f.dir)).join(', ') + ') a scheduled prompt could pass for the user\'s own message. Instead, run the work in this session in the background (run_in_background, or Monitor), or note the schedule in .flow/LATER.md for after the flow.'); WIT.markScheduled(input); return []; }
@@ -180,9 +169,7 @@ for (const it of items) {
 // ---- pass 2: each open project's own rules ----
 function guardProject(f) {
   const dir = f.dir; const state = f.state; const rdir = L.real(dir);
-  // A worktree's flow: STATE runs in the worktree (its project is read from the cwd); its home, when it is one, is the worktree.
-  const STATE_CLI = f.wt ? 'cd "' + f.wt + '" && node "' + L.norm(__dirname) + '/flow-state.js"' + (H.same(dir, f.wt) ? '' : ' --project ' + path.basename(dir))
-    : 'node "' + L.norm(__dirname) + '/flow-state.js"' + (homeRepo ? ' --project ' + H.nameOf(homeRepo, dir) : '');
+  const STATE_CLI = (f.wt ? 'cd "' + f.wt + '" && ' : '') + 'node "' + L.norm(__dirname) + '/flow-state.js"' + (f.wt ? (H.same(dir, f.wt) ? '' : ' --project ' + path.basename(dir)) : homeRepo ? ' --project ' + H.nameOf(homeRepo, dir) : ''); // a worktree's flow: STATE runs in the worktree
   const myHome = f.wt ? (H.isHome(f.wt) ? L.real(f.wt) : null) : realHome;
   const isHomeFlow = !!myHome && H.same(rdir, myHome);
   const code = state.type !== 'research';

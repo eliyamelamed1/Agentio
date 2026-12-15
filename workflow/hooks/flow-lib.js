@@ -54,29 +54,7 @@ function openUnder(top) { // projects under top with an open flow (state kept ou
 /** The project root: CLAUDE_PROJECT_DIR, else the nearest folder up from cwd with .flow/state.json, else .git, else cwd. Cloud: it is the
  *  home folder, not the repo. Unmarked (nor agentio.config.json): an open flow under it (holding cwd, else the latest; a cd cannot step
  *  out), else the nearest marked folder between cwd and it. Always narrower, never wider. */
-function projectDir(input) {
-  // Each worktree is its own project (docs/decisions/0021): Claude Code names the main checkout as the project folder also for a
-  // session in a worktree of it (.claude/worktrees/<name>), so the worktree is read from the cwd. Its flow state is its own.
-  const top = topDir(input); return worktreeOf(top, norm(path.resolve((input && input.cwd) || process.cwd())) + '/x') || top;
-}
-/** The checkout a file sits in, when it is a git worktree of root's own repository (its .git file points into root/.git/worktrees/,
- *  and the repository names it back); else null. A folder is asked with a name under it (dir + '/x'). */
-function worktreeOf(root, abs) {
-  const into = lower(real(root) + '/.git/worktrees/');
-  for (let d = norm(path.dirname(abs)); ;) {
-    let st = null; try { st = fs.statSync(d + '/.git'); } catch (e) { /* not this folder */ }
-    if (st) {
-      if (!st.isFile()) return null; // a repository of its own, not a worktree
-      let m = null; try { m = /^gitdir:\s*(.+?)\s*$/m.exec(fs.readFileSync(d + '/.git', 'utf8')); } catch (e) { return null; } if (!m) return null;
-      const gd = real(norm(path.resolve(d, m[1]))); if (!lower(gd + '/').startsWith(into)) return null;
-      // The back-link: root's repository names this checkout as its worktree (a .git file alone can be written by anyone).
-      let back = ''; try { back = fs.readFileSync(gd + '/gitdir', 'utf8').trim(); } catch (e) { return null; }
-      return lower(real(norm(path.resolve(gd, back)))) === lower(real(d + '/.git')) ? d : null;
-    }
-    const up = norm(path.dirname(d)); if (up === d) return null; d = up;
-  }
-}
-/** The folder Claude Code opened (projectDir before the worktree is read from the cwd): the guard keeps its flows guarding its files. */
+function projectDir(input) { const top = topDir(input); return worktreeOf(top, norm(path.resolve((input && input.cwd) || process.cwd())) + '/x') || top; } // the worktree the cwd is in is its own project (docs/decisions/0021); topDir: the folder Claude Code opened, which the guard starts from
 function topDir(input) {
   const start = norm(path.resolve((input && input.cwd) || process.cwd())); const env = process.env.CLAUDE_PROJECT_DIR; const top = env && norm(path.resolve(env));
   if (!env) return nearestMarked(start, null) || start;
@@ -84,7 +62,7 @@ function topDir(input) {
   const open = openUnder(top); if (open.length) return open.find((p) => start === p || start.startsWith(p + '/')) || open[0];
   return (start.startsWith(top + '/') && nearestMarked(start, top)) || norm(env);
 }
-function flowDir(dir) { return dir + '/.flow'; }
+function flowDir(dir) { return dir + '/.flow'; } const worktreeOf = (root, abs) => require('./flow-home').worktreeOf(root, abs);
 // The real state lives outside the repo, in ~/.claude/flow-state/, so nothing written inside the repo can change an approval.
 // .flow/state.json is a copy for reading.
 // home: a home folder other than os.homedir() (install.js --check reads the user's real one; its tests give it a temp HOME).
