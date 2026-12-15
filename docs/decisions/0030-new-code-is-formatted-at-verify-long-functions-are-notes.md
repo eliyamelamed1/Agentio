@@ -1,0 +1,6 @@
+# 0030 New code is formatted at verify; what a tool cannot fix is a note, never a block
+
+- **Decision:** `STATE verify` formats the code files the flow changed before the checks run: the project's `commands.format` with `{files}` when set (for example Prettier), else the kit's own formatter with no dependency (`workflow/hooks/flow-format.js`: on the added lines only, one statement per line, long `//` comments wrapped, trailing spaces dropped). Test files are never formatted (a locked test is sealed).; What a tool cannot fix (a function over 40 lines, a code line over 140 characters, statements inside braces on one line) is measured on the added lines only (`flow-readable.js`), written to `.flow/VERIFY.md` and shown on the result page as notes; never a failure, in either way.; The per-file line count goes; the code-style guide and the builder role carry the readable-code rules.
+- **Why:** A line count per file rewarded packing: long lines with several statements each (issue 40). The user's answer: format automatically and never block; a long function is a note on the result page only.
+- **Rejected:** Prettier as the kit's own formatter: a dependency for kit users, and it rewrites a whole touched file at once.; A block on size in either way: met by form, like the count it replaces.
+- **Date:** 2026-12-15

@@ -40,7 +40,7 @@
   ],
   "vendor": [],
   "hashes": {
-    "agents/builder.md": "8f0be8e56d87c254cfcd3d75106bbd868291e62ad06a71155170eec442c561a8",
+    "agents/builder.md": "2ee3c07ad488006623fd21d49437aef7edd355f62216c03e26be8a170a49fee1",
     "agents/codebase-owner.md": "87102476f04837241306fb846e148789e4264fafe7aaeb8fe4093d3b7cf72153",
     "agents/definition-checker.md": "75c31f236b89c7bd55b44378f353c65dfe7a695a51abc64aa60d8a10e3889c42",
     "agents/research-auditor.md": "a56dfca17ef59e6d469e026f2c7aa24a67ed24e61f16b9585df0c9666d5cf0a1",
@@ -53,7 +53,7 @@
     "skills/bug-learning/SKILL.md": "ab212093226e0f276d1f569950ca95cd44a93727e72c22ae0e3e40deb47925d3",
     "skills/checking-claims/SKILL.md": "4de71a9780c2952a66c11244870c413fd53c4e8347de7d3404c9833efa0dd872",
     "skills/claude-md/SKILL.md": "3e34ef6dd429b978aadbed0dc978b05bb97bacbbaccc2a41619d502482785ef2",
-    "skills/code-style/SKILL.md": "9577092b62c328142889669a03b56d9b66eabdaa1ab515352da0d551eac6246c",
+    "skills/code-style/SKILL.md": "b7adbc77329d4abe8236f7b90c7b7388f4d8082af5195cdf68dbcee256fa6714",
     "skills/data-layer/SKILL.md": "b90ab4e34f6b192726894162a4d4a7089193dd0d8d4f68712e6e637039cefce2",
     "skills/design-workflow/SKILL.md": "055d0e67d8f10e81743d8f6dc1ab90bfff687819ff08f6bbb17561bfad700f5a",
     "skills/error-handling/SKILL.md": "e6d147adf5780a7c426ab46021f0d1eabc7b5b552778a241ce2312702d0b975a",
