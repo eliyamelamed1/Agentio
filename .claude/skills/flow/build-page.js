@@ -352,6 +352,7 @@ function validate(kind, d, opts) {
       d.tasks.forEach((t, i) => { if (!t || typeof t !== 'object') return problems.push('task ' + (i + 1) + ': is not an object'); checkItem(t, t.id || 'task ' + (i + 1), problems, { files: type !== 'research', cut }); if (t.needs !== undefined && !(Array.isArray(t.needs) && t.needs.every(str))) problems.push((t.id || 'task ' + (i + 1)) + ': needs must be a list of task ids'); });
       problems.push(...require('./plan-page.js').waves(d.tasks).problems); // needs: known tasks, no circle (the waves on the page)
     }
+    problems.push(...require('./plan-page.js').sizeProblems(d, type)); // over 60 min or 400 lines: split into stacked parts (0033)
   } else if (kind === 'explain') {
     if (!d.summary) problems.push('summary is missing'); else checkWith({ id: 'sum', map: 'Summary' }, d.summary, 'summary', problems, { mustCheck: true, mustProof: true, cut });
     if (!Array.isArray(d.changes) || !d.changes.length) problems.push('changes is missing: list each change in the order a request runs through the code');

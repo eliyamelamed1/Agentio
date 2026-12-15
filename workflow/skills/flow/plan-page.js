@@ -19,6 +19,41 @@ const mins = (n) => (n < 60 ? Math.round(n) + ' min' : Math.floor(n / 60) + 'h' 
 /** The whole job's estimate: its own number, else the tasks added up; null when no task has one. */
 const jobEstimate = (d) => (typeof d.estimate === 'number' ? d.estimate : (d.tasks || []).every((t) => typeof t.estimate === 'number') && (d.tasks || []).length ? d.tasks.reduce((n, t) => n + t.estimate, 0) : null);
 /** The words a picture draws as arrows, not as parts. */
+/** The size gate (docs/decisions/0033): a plan over SIZE.min minutes of agent work or SIZE.lines changed lines splits into `parts`, each a
+ *  stacked pull request of at most that size. `lines` is the planner's estimate of changed lines (optional, for the whole job and per part). */
+const SIZE = { min: 60, lines: 400 };
+const num = (x, hi) => typeof x === 'number' && Number.isFinite(x) && x >= 1 && x <= hi;
+/** The problems of a plan's size and parts. A research plan ships no pull request: only its parts' shape is checked. */
+function sizeProblems(d, type) {
+  const P = []; const T = Array.isArray(d.tasks) ? d.tasks.filter((t) => t && t.id) : []; const ids = new Set(T.map((t) => t.id));
+  if (d.lines !== undefined && !num(d.lines, 99999)) P.push('plan: lines must be a number of changed lines from 1 to 99999 (the whole job)');
+  const est = jobEstimate(d); const big = (typeof est === 'number' && est > SIZE.min) || (num(d.lines, 99999) && d.lines > SIZE.lines);
+  if (d.parts === undefined) {
+    if (big && type !== 'research') P.push('too big: split into parts of at most ' + SIZE.min + ' min / ' + SIZE.lines + ' lines (this plan: ' + (typeof est === 'number' ? Math.round(est) + ' min' : 'no estimate') + (num(d.lines, 99999) ? ', ' + d.lines + ' lines' : '') + '). Add "parts": [{title, tasks, estimate, lines}], one stacked pull request each.');
+    return P;
+  }
+  if (!Array.isArray(d.parts) || d.parts.length < 2) return P.concat('parts: a list of 2 parts or more ({title, tasks, estimate, lines}); a plan that fits one pull request leaves parts out');
+  const seen = new Map();
+  d.parts.forEach((p, i) => {
+    const n = 'part ' + (i + 1);
+    if (!p || typeof p !== 'object') return P.push(n + ': is not an object');
+    if (typeof p.title !== 'string' || !p.title.trim() || p.title.length > 100) P.push(n + ': title is missing (one line, up to 100)');
+    if (!num(p.estimate, SIZE.min)) P.push(n + ': estimate must be minutes from 1 to ' + SIZE.min + ' (too big: split it again)');
+    if (!num(p.lines, SIZE.lines)) P.push(n + ': lines must be changed lines from 1 to ' + SIZE.lines + ' (too big: split it again)');
+    if (!Array.isArray(p.tasks) || !p.tasks.length) return P.push(n + ': tasks is missing: the ids of the tasks this part builds');
+    for (const id of p.tasks) {
+      if (!ids.has(id)) P.push(n + ': task ' + id + ' is not a task of this plan');
+      else if (seen.has(id)) P.push(n + ': task ' + id + ' is in part ' + (seen.get(id) + 1) + ' already');
+      else seen.set(id, i);
+    }
+  });
+  for (const t of T) {
+    if (!seen.has(t.id)) { P.push(t.id + ': in no part: put every task in one part'); continue; }
+    for (const x of Array.isArray(t.needs) ? t.needs : []) if (seen.has(x) && seen.get(x) > seen.get(t.id)) P.push(t.id + ' (part ' + (seen.get(t.id) + 1) + ') needs ' + x + ', which is built later in part ' + (seen.get(x) + 1) + ': a part stacks on the parts before it only');
+  }
+  return P;
+}
+
 const ARROWS = ['→', '←', '⇄', '↔', '↳', '↓', '↑'];
 const MARK = { '+': ['new', '+ ', 'added'], '~': ['ch', '~ ', 'changed'], '-': ['del', '− ', 'removed'] };
 
@@ -57,6 +92,14 @@ function waves(tasks) {
     (W[w] = W[w] || []).push({ id: t.id, fs }); of[t.id] = w;
   }
   return { waves: W.map((x) => x.map((o) => o.id).sort((a, b) => T.indexOf(byId.get(a)) - T.indexOf(byId.get(b)))), of, problems };
+}
+
+/** The parts as a stack of pull requests: part 1 on main, each next one on the part before it. Nothing when the plan has no parts. */
+function stack(parts, e) {
+  if (!Array.isArray(parts) || parts.length < 2) return '';
+  const m = parts.length;
+  return '<div class="waves" id="parts"><b class="lb">Stacked pull requests, merged in order</b><ol>' + parts.map((p, i) => '<li data-part="' + (i + 1) + '">Part ' + (i + 1) + ' of ' + m + ' · ' +
+    (i ? 'on part ' + i : 'base main') + ': ' + e(String(p.title || '')) + ' <span class="muted">(' + e([].concat(p.tasks || []).join(', ')) + ' · ~' + Math.round(p.estimate) + ' min · ~' + Math.round(p.lines) + ' lines)</span></li>').join('') + '</ol></div>';
 }
 
 function renderPlan(d, { esc, reply, change, overview, missed }) {
@@ -99,7 +142,7 @@ function renderPlan(d, { esc, reply, change, overview, missed }) {
     const meta = [par ? 'wave ' + (wv.of[t.id] + 1) : '', modelOf(t), typeof t.estimate === 'number' ? '~' + Math.round(t.estimate) + ' min of agent work' : ''].filter(Boolean).join(' · ');
     const nf = filesOf(t).folders.length;
     return '<li data-ticket="' + e(t.id) + '"><b>' + e(t.id) + '</b><span class="nm">' + e(t.title) + '</span>' + (meta ? '<em' + (typeof t.estimate === 'number' ? ' data-estimate="' + e(t.id) + '"' : '') + '>' + e(meta) + '</em>' : '') + (nf ? '<em class="fo" data-folders="' + nf + '">folders: ' + nf + '</em>' : '') + (typeof t.noTest === 'string' && t.noTest.trim() ? '<span class="muted" data-no-test="' + e(t.id) + '">Not tested: ' + e(t.noTest.trim()) + '</span>' : '') + '</li>';
-  }).join('') + '</ol><p class="tot" data-estimate-total>' + (total === null ? 'Whole job: no estimate yet. Ask the planner for one per ticket.' : 'Whole job: ~' + mins(total) + ' of agent work') + '</p>' + runs;
+  }).join('') + '</ol><p class="tot" data-estimate-total>' + (total === null ? 'Whole job: no estimate yet. Ask the planner for one per ticket.' : 'Whole job: ~' + mins(total) + ' of agent work') + '</p>' + runs + stack(d.parts, e);
   const spec = part('s', 'tickets', 'Spec and tickets', '<p>' + e(pg.spec || s.title) + '</p>' + tickets);
 
   const end = '<div class="end"><code id="reply">' + e(rp) + '</code><button type="button" id="copy">Copy my answer</button></div>' +
@@ -143,4 +186,4 @@ function renderPlan(d, { esc, reply, change, overview, missed }) {
   const fill = { PLAN_TITLE: e('Plan: ' + d.title), PLAN_BODY: tabs + plan + repo + script }; // one pass: a title that looks like a placeholder is never re-scanned
   return fs.readFileSync(path.join(__dirname, 'plan-template.html'), 'utf8').replace(/\/\*(PLAN_TITLE|PLAN_BODY)\*\//g, (m, k) => fill[k]);
 }
-module.exports = { renderPlan, splitBreak, waves };
+module.exports = { renderPlan, splitBreak, waves, sizeProblems, SIZE };
