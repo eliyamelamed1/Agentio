@@ -18,7 +18,7 @@
 // helpers and in the scripts it spawns lands there; the dir is removed when the file ends. A failed file keeps it only with
 // AGENTIO_KEEP_TMP=1, and the kept path is printed. (`node --test <file>` alone does not go through here and still leaves its dirs.)
 //   node run-tests.js --part k/n  every n-th test file (k from 1): run the whole set in n parts, one at a time
-//   node run-tests.js --only <file>  one test file, no extras, with its own temp dir like every file: the way to run one test file while
+//   node run-tests.js --only <file> [<file> ...]  these test files (one, or several in one run), no extras, with its own temp dir like every file: the way to run one test file while
 //                                building (the guard blocks `node --test <file>` on a file that names a hook). Writes no times and marks nothing green.
 // Each other run writes its times to os.tmpdir()/agentio-test-times.json (node scripts/test-times.js --last prints the slowest).
 // Hook calls: the tests call the hooks, the launcher and flow-state.js of the sources inside the test process (test/inproc.js), not in a
@@ -67,11 +67,13 @@ const set = opt('--set');
 if (set && set !== 'windows') { console.error('run-tests: unknown --set ' + set + ' (known: windows)'); process.exit(2); }
 // --only: one file and nothing else. It never marks anything green: no times file (not the flow's verified state, not the push gate's
 // record either: neither is written by this runner, only by flow-state.js verify and guards/prepush.js), and its summary says "only".
-const mode = opt('--only') ? 'only' : argv.includes('--quick') ? 'quick' : argv.includes('--changed') ? 'changed' : 'full';
+// Several files: a list after --only (up to the next --option), or --only again; they run in this one run, on its workers.
+const only = []; argv.forEach((a, i) => { if (a === '--only') for (let j = i + 1; j < argv.length && !argv[j].startsWith('--'); j++) only.push(path.resolve(argv[j])); });
+const mode = only.length ? 'only' : argv.includes('--quick') ? 'quick' : argv.includes('--changed') ? 'changed' : 'full';
 const cpus = (os.availableParallelism ? os.availableParallelism() : os.cpus().length) || 1;
 const workers = Math.max(1, Number(opt('--workers') || process.env.AGENTIO_TEST_WORKERS) || Math.min(4, cpus));
 let files = allFiles(); let extra = [EVALS, GUIDE];
-if (opt('--only')) { files = [path.resolve(opt('--only'))]; extra = []; }
+if (only.length) { files = Array.from(new Set(only)); extra = []; }
 if (mode === 'quick') { files = files.filter((f) => !QUICK_OUT.some((re) => re.test(rel(f)))); extra = [GUIDE]; }
 if (mode === 'changed') {
   const pick = require('./scripts/test-map').pick(ROOT, { base: opt('--base') });

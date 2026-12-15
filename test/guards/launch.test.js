@@ -145,6 +145,14 @@ test('Rules switched off for the project are named in one short line on every pr
   say(all, 'rules ok'); const l2 = say(all, 'hi').out.split('\n').find((l) => /Rules off here/.test(l)); assert.ok(l2.length <= 70, l2); assert.match(l2, /\+\d+$/);
   assert.doesNotMatch(say(project(), 'hi').out, /Rules off/);
 });
+test('config-rules: an agent write that switches flow.localTests on or off is blocked (only the owner switches it); another key in the same file is not', () => {
+  const d = project({ language: 'English', flow: { localTests: 'own' } }); const f = d + '/agentio.config.json';
+  const why = /^\[config-rules\] Blocked: this changes flow\.localTests in agentio\.config\.json: only the owner switches that on or off/;
+  let r = pre(d, 'Edit', { file_path: f, old_string: '"own"', new_string: '"all"' }); assert.equal(r.code, 2); assert.match(r.err, why);
+  const off = project({ language: 'English' });
+  r = pre(off, 'Write', { file_path: off + '/agentio.config.json', content: JSON.stringify({ language: 'English', flow: { localTests: 'own' } }) }); assert.equal(r.code, 2); assert.match(r.err, why);
+  assert.equal(pre(d, 'Edit', { file_path: f, old_string: '"English"', new_string: '"Hebrew"' }).code, 0, 'another key');
+});
 test('config-rules: an agent write that switches a rule off is blocked, flow or no flow; other keys stay editable', () => {
   const d = project({ rules: { 'no-poll': true }, language: 'English' }); const f = d + '/agentio.config.json'; const now = fs.readFileSync(f, 'utf8');
   const why = /^\[config-rules\] Blocked: this switches off secrets in agentio\.config\.json: a rule can be switched off only by the user editing the file\./;

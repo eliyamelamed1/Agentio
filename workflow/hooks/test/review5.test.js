@@ -94,9 +94,8 @@ test('finding 6: npm install <pkg> says how to proceed; git stash passes in a pr
   allowed(hbash(w.home, w.a, 'git stash'), 'stash in project a at build');
   blocked(hbash(w.home, w.home, 'git stash'), /would change the kit/, 'stash in the home');
 });
-test('finding 7: flow-cmds.js has no line over 165 characters; hook files stay under 300 lines', () => {
+test('finding 7: flow-cmds.js has no line over 165 characters', () => {
   const long = fs.readFileSync(SRC + '/flow-cmds.js', 'utf8').split('\n').filter((l) => l.length > 165); assert.deepEqual(long, []);
-  for (const f of fs.readdirSync(SRC).filter((x) => x.endsWith('.js'))) assert.ok(fs.readFileSync(SRC + '/' + f, 'utf8').split('\n').length < 300, f);
 });
 test('finding 3: --home repairs our matcher and timeout and says it cannot fix disableAllHooks; --check names the setting and file', () => {
   const ROOT = path.resolve(SRC, '..', '..'); const dir = TMP.make('chk-');

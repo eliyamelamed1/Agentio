@@ -83,7 +83,9 @@ function mutate(dir, file, opts) {
   const fl = L.readState(dir); if (fl && fl.active && ['questions', 'plan', 'reproduce'].includes(fl.phase)) return say('refused', 2, 'the flow is in ' + fl.phase + ': project files are locked until the plan is approved.');
   const orig = fs.readFileSync(abs); const f = flip(orig.toString('utf8'));
   if (!f) return say('none', 2, rel + ': nothing to flip (no === !== && || true false, or < >= with spaces around, outside comments and strings).');
-  const cfg = L.readConfig(dir); const base = cfg.testChanged || cfg.test;
+  const cfg = L.readConfig(dir); const own = require('./flow-own').plan(dir, cfg, fl); // flow.localTests "own": the open flow's own tests
+  if (own && own.none) return say('refused', 2, own.line + ', so no test here could catch a planted bug.');
+  const base = own && own.cmd ? own.cmd : cfg.testChanged || cfg.test;
   if (!base) return say('refused', 2, 'no test command. Set commands.test (or testChanged) in agentio.config.json.');
   const cmd = base.includes('{files}') ? base.replace('{files}', () => '"' + rel + '"') : base;
   const t0 = Date.now(); const before = run(cmd, dir, cfg.timeoutSec); // a failure proves something only if the unchanged file passes

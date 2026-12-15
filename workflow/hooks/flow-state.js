@@ -105,14 +105,15 @@ function testFiles(task) {
   return plain.concat(globs.length ? walk(dir, '', []).filter((r) => L.matchAny(globs, r)) : []);
 }
 function verify() {
-  if (state.phase === 'retro' && state.decision) ST.syncPace(dir, root, state, S.accept, io.err); const checks = L.runChecks(dir); // the stats record's pace made true before the run
+  if (state.phase === 'retro' && state.decision) ST.syncPace(dir, root, state, S.accept, io.err); const checks = L.runChecks(dir, { own: state }); // the stats record's pace made true before the run
   for (const r of checks.results) T.run(dir, 'verify ' + r.key, r.cmd, r.ms, r.ok, T.cause(r));
   L.writeVerify(dir, checks);
-  state.verified = checks.green; state.verifiedTree = checks.green ? L.treeHash(dir) : null; state.verifiedOutside = checks.green ? H.outsideHash(dir) : null; LC.mark(dir, state, checks.green); // flow-home installLine
+  state.verified = checks.green; state.verifiedTree = checks.green ? L.treeHash(dir) : null; state.verifiedOutside = checks.green ? H.outsideHash(dir) : null; LC.mark(dir, state, checks.green); OWN.mark(dir, state, checks); // flow-home installLine
   checks.said = LC.gate(dir, state, checks); return checks; // the loose way: red runs counted at the gates, kept for the end at the limit
 }
 const isVerified = () => !!state.verified && /^RESULT: GREEN$/m.test(read('VERIFY.md')) && LC.sameTree(dir, state); // green, on the code as it is
-const ran = () => isVerified() || LC.redOk(dir, state); // the loose way: also a red run kept for the end, of the code as it is
+const OWN = require('./flow-own'); // the owner's switch flow.localTests "own": a flow's local runs are its own tests
+const ran = () => isVerified() || LC.redOk(dir, state) || OWN.noneOk(dir, state); // also a flow with no test file of its own, said and recorded; the loose way: also a red run kept for the end, of the code as it is
 let modeSaid = ''; // the independence mode, said once in the answer of the `next` that records a review
 // The factory add-on, loaded only for a flow that carries a card (factory/lib.js; off unless agentio.config.json enables it).
 const FAC = () => L.factory() || fail('this flow has a card, but this kit has no factory (factory/lib.js). Reinstall the kit.');
@@ -256,9 +257,10 @@ if (verb === 'red') {
   const files = testFiles(task);
   if (!files.length) fail('no test file of ' + task.id + ' exists yet (' + task.tests.join(', ') + ').');
   const cfg = L.readConfig(dir);
-  const cmd = LC.redCmd(dir, cfg, files); // its test files only when a per-file command is known, else the full run
+  // Its test files only when a per-file command is known, else the full run. flow.localTests "own": one file's time limit, not the suite's.
+  const one = OWN.on(dir) ? OWN.fileCmd(dir, cfg, files) : null; const cmd = one || LC.redCmd(dir, cfg, files);
   if (!cmd) fail('no test command. Set "test" in .flow/config.json');
-  const r = LC.timed(dir, cfg, cmd); T.run(dir, 'red', cmd, r.ms, r.ok); const lim = LC.said(dir, state, { results: [r] }); if (lim.length) { save(); io.err(lim.join('\n') + '\n'); }
+  const r = LC.timed(dir, one ? Object.assign({}, cfg, { timeoutSec: LC.FLOOR }) : cfg, cmd); T.run(dir, 'red', cmd, r.ms, r.ok); const lim = LC.said(dir, state, { results: [r] }); if (lim.length) { save(); io.err(lim.join('\n') + '\n'); }
   if (r.timedOut) fail('the test run timed out, not recorded: run it again or narrow the test.'); if (r.ok) fail('the tests pass. A new test must fail before the code is written. Output:\n' + L.tail(r.out, 15));
   task.redSeen = true; task.redAt = new Date().toISOString(); task.locked = true; S.sealTests(dir, task);
   done('Red recorded for ' + task.id + '. Its tests are now locked. Last lines:\n' + L.tail(r.out, 8));
@@ -266,9 +268,9 @@ if (verb === 'red') {
 if (verb === 'verify') {
   sealGate('Verify cannot pass.');
   const checks = verify(); save();
-  const lines = checks.results.map((r) => r.key + ': ' + (r.ok ? 'pass' : 'FAIL')).concat(checks.notRun.map((k) => k + ': not run'));
+  const lines = checks.results.map((r) => r.key + ': ' + (r.ok ? 'pass' : 'FAIL')).concat(checks.notRun.map((k) => k + ': not run'), checks.ownLine || []);
   io.out(lines.concat(checks.said).join('\n') + '\nSee .flow/VERIFY.md\n');
-  if (!checks.green) { for (const r of checks.results.filter((x) => !x.ok)) io.err('--- ' + r.key + ' ---\n' + L.tail(r.out, 25) + '\n'); exit(1); }
+  if (!checks.green && !checks.none) { for (const r of checks.results.filter((x) => !x.ok)) io.err('--- ' + r.key + ' ---\n' + L.tail(r.out, 25) + '\n'); exit(1); }
   exit(0);
 }
 if (verb === 'next') {

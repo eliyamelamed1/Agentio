@@ -14,6 +14,7 @@ const K = require('./flow-kit');
 const S = require('./flow-seal');
 const T = require('./flow-timeline');
 const HP = require('./flow-helpers');
+const OWN = require('./flow-own');
 // A Stop hook that times out does not block (agentio-user-hooks.js HOOK_TIMEOUT): its checks share what is left of that timeout, less a
 // margin and the time this hook already spent, never the whole limit each (flow-loose-checks.js timed: a run cut there counts as timed out).
 const STOP_MARGIN = 30;
@@ -73,11 +74,13 @@ function proof(root, dir, name, pause) {
   if (require('./flow-loose-checks').stopFree(dir, state)) return ok; // the loose way: no checks at a turn end, no round; they run at the gates
   const tree = L.treeHash(dir);
   if (state.verified && tree && tree === state.verifiedTree) return ok; // nothing changed since the last green run
+  if (OWN.noneOk(dir, state)) return ok; // flow.localTests "own": no test file of the flow's own, said and recorded, on this same tree
   if (pause && HP.enabled(dir) && pause()) return ok; // a helper agent still works: no check, no round (flow-helpers.js: on unless the owner sets flow.helperPause to false; its limits bound this)
 
-  const checks = L.runChecks(dir, { changed: L.quick(state), room: stopRoom }); require('./flow-loose-checks').said(dir, state, checks); // a rise of the time limit: recorded
+  const checks = L.runChecks(dir, { changed: L.quick(state), room: stopRoom, own: state }); require('./flow-loose-checks').said(dir, state, checks); // a rise of the time limit: recorded
+  OWN.mark(dir, state, checks);
   for (const r of checks.results) T.run(dir, 'proof ' + r.key, r.cmd, r.ms, r.ok, T.cause(r));
-  if ((state.needYou || require('./flow-replan').ready(state)) && checks.results.length && !checks.green) {
+  if ((state.needYou || require('./flow-replan').ready(state)) && checks.results.length && !checks.green && !checks.none) {
     // The agent asked the user something itself (STATE need, or a changed plan that waits for the user's ok: flow-replan.js; a replan
     // only started waits for nobody, so the proof runs as usual). It may stop, but once, after saying that the checks are red.
     L.writeVerify(dir, checks); state.verified = false;
@@ -85,6 +88,7 @@ function proof(root, dir, name, pause) {
     state.redNoted = true; L.writeState(dir, state);
     return stop('[flow-proof] Checks are red. Your reply to the user must also say so in one line: tests red, see .flow/VERIFY.md\n');
   }
+  if (checks.none) { L.writeVerify(dir, checks); state.verified = false; resetRounds(state); L.writeState(dir, state); return ok; } // nothing to run here: not green, not red, no call
   if (checks.results.length === 0) { // the loose way never gets here: flow-loose-checks.js stopFree records it, the result page leads with it
     state.needBy = 'hook'; state.needYou = 'no test command was found in this repo. Set "test" (and typecheck, lint) in .flow/config.json.';
     L.writeState(dir, state);
@@ -116,10 +120,10 @@ function proof(root, dir, name, pause) {
  *  Why the step cannot be left, or null. Nothing runs when the tree is unchanged since a green full run. */
 function quickGate(dir, state) {
   const tree = L.treeHash(dir); if (state.verified && tree && tree === state.verifiedTree) return null;
-  const checks = L.runChecks(dir, { changed: true }); require('./flow-loose-checks').said(dir, state, checks);
+  const checks = L.runChecks(dir, { changed: true, own: state }); require('./flow-loose-checks').said(dir, state, checks); OWN.mark(dir, state, checks);
   for (const r of checks.results) T.run(dir, 'simplify ' + r.key, r.cmd, r.ms, r.ok, T.cause(r));
   if (checks.green) return null;
-  L.writeVerify(dir, checks);
+  L.writeVerify(dir, checks); if (checks.none) return null;
   const red = checks.results.filter((r) => !r.ok).map((r) => r.key + (r.timedOut ? ' (timed out)' : '')).join(', ');
   return (red ? 'the changed-files checks are red (' + red + '), see .flow/VERIFY.md. Fix the code, not the tests' : 'no test command was found. Set "test" in .flow/config.json') + '; the full run comes in verify.';
 }

@@ -33,9 +33,10 @@ module.exports = {
       const before = parse(readOr(file, '{}')); const now = parse(after); const ids = lost(before, now, rules);
       // The owner's switches for the supervisor, its unlock and the helper pause (flow-supervisor.js, flow-unlock.js, flow-helpers.js):
       // on unless the owner wrote false. An agent write changes none of them, either way (on gives up a check, off takes the owner's choice).
+      // flow.localTests is the owner's too (flow-own.js): it decides whether a local run is the full suite or the flow's own tests.
       const flowOf = (c) => (c.flow && typeof c.flow === 'object' && !Array.isArray(c.flow) ? c.flow : {});
-      const on = ['agentUnlock', 'helperPause', 'supervisor'].filter((k) => flowOf(now)[k] !== flowOf(before)[k]);
-      if (on.length) return { block: 'this changes flow.' + on.join(' and flow.') + ' in ' + NAME + ': only the owner switches that on or off (it decides what the supervisor may settle in the user\'s place). Keep the setting as it is and go on under it; if you think it should change, note why in .flow/LATER.md for the user.' };
+      const on = ['agentUnlock', 'helperPause', 'supervisor', 'localTests'].filter((k) => flowOf(now)[k] !== flowOf(before)[k]);
+      if (on.length) return { block: 'this changes flow.' + on.join(' and flow.') + ' in ' + NAME + ': only the owner switches that on or off (it decides what the supervisor may settle in the user\'s place, or which tests run on this machine). Keep the setting as it is and go on under it; if you think it should change, note why in .flow/LATER.md for the user.' };
       return ids.length ? { block: 'this switches off ' + ids.join(', ') + ' in ' + NAME + ': ' + WHY + '. Keep the rule on and do what it asks instead; if you think it should be off, note why in .flow/LATER.md for the user.' } : null;
     }
     if (tool !== 'Bash' && tool !== 'PowerShell') return null;

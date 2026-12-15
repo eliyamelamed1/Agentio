@@ -15,7 +15,7 @@
 const fs = require('fs'); const os = require('os'); const path = require('path'); const cp = require('child_process');
 const crypto = require('crypto');
 const { engine } = require('./common');
-const L = engine('flow-lib');
+const L = engine('flow-lib'); const OWN = engine('flow-own');
 const CHECKS = ['test', 'typecheck', 'lint'];
 const DEADLINE_MARGIN_SEC = 30; // the gate stops this long before Claude Code gives up on the hook
 /** Seconds the gate may run inside the PreToolUse hook. AGENTIO_PREPUSH_DEADLINE_SEC overrides it (the tests use a short one). */
@@ -79,8 +79,16 @@ function checkTimeout(cfg, left) {
  *  opts.deadline: seconds the whole run may take (the PreToolUse hook); none for the git hook and --run.
  *  Returns { ok: true, note? } or { ok: false, why }. */
 function gate(dir, name, opts) {
-  const o = opts || {}; const cfg = L.readConfig(dir); const set = CHECKS.filter((k) => cfg[k]);
-  if (!set.length) return { ok: true, note: 'No test, typecheck or lint command is set for ' + name + ': the push was not checked.' };
+  const o = opts || {}; const cfg = L.readConfig(dir);
+  // The owner's switch flow.localTests "own" (flow-own.js): the open flow's own tests instead of the test command; no flow open: no
+  // test command at all, GitHub runs the suite. A run narrowed this way is never remembered as a green tree.
+  let said = null; const st = OWN.on(dir) ? L.readState(dir) : null;
+  if (OWN.on(dir) && !(st && st.corrupt)) {
+    const own = OWN.plan(dir, cfg, st);
+    if (!own) { delete cfg.test; said = OWN.NO_FLOW; } else if (own.none) { delete cfg.test; said = own.line[0].toUpperCase() + own.line.slice(1) + '.'; } else if (own.cmd) { cfg.test = own.cmd; said = 'Green: ' + own.line + '.'; }
+  }
+  const set = CHECKS.filter((k) => cfg[k]);
+  if (!set.length) return { ok: true, note: said || 'No test, typecheck or lint command is set for ' + name + ': the push was not checked.' };
   const tree = L.treeHash(dir); const known = greenRecord(dir, tree);
   if (known && !o.force) return { ok: true, known };
   let lock = takeLock('pre-push ' + name); const until = Date.now() + LOCK_WAIT_MS;
@@ -97,6 +105,7 @@ function gate(dir, name, opts) {
       results.push(r);
     }
     const red = results.filter((r) => !r.ok);
+    if (!red.length && said) return { ok: true, note: said };
     if (!red.length && o.part) { const left = rememberPart(dir, tree, o.part); return { ok: true, note: left ? 'Part ' + o.part.k + ' of ' + o.part.n + ' is green; ' + left + ' part(s) of this tree still to run.' : 'Every part is green: this tree is remembered, so the next push of it goes through at once.' }; }
     if (!red.length) { remember(dir, tree); return { ok: true }; }
     return { ok: false, why: 'the pre-push gate is red in ' + name + ' (' + red.map((r) => r.key + ': ' + (r.timedOut ? 'TIMED OUT' : 'FAIL')).join(', ') + '). Fix it, then push again.\n' + meaningful(red[0].out) };

@@ -183,7 +183,7 @@ SubagentStop and the flow has no run ledger at all, an older install; the page t
 transcript holds as a plain user entry, from a session that scheduled no prompt; the in-repo `.flow/state.json` keeps its sha256
 only. Strong mode only, one verdict per point, a refusal final (a refused question is parked). On by default; `flow.supervisor:
 false` in agentio.config.json switches it off, `flow.agentUnlock: false` only the unlock; `config-rules` blocks an agent write that
-changes either key, or `flow.helperPause`, and a switch that is false when the flow opens (or read false since) stays false until
+changes either key, `flow.helperPause` or `flow.localTests`, and a switch that is false when the flow opens (or read false since) stays false until
 it closes, whatever a git move does to the file. Between flows the config is read as it is.
 Honest limits: the main agent starts the supervisor and writes its request. While a flow is open flow-guard blocks a nested Claude
 Code session in every spelling it can read (`claude -p`, `--agents`, `-c`, `--resume`, `--session-id`, `@anthropic-ai/claude-code`
