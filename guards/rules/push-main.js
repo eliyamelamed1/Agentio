@@ -33,7 +33,7 @@ function mainOf(ctx, dir) {
   return (own && !ctx.H.same(own, ctx.home) && read(own)) || read(ctx.root) || 'main';
 }
 module.exports = {
-  id: 'push-main',
+  id: 'push-main', targets, // targets: also read by the pre-push rule (rules/prepush.js)
   covers: ['guides/git'],
   event: ['PreToolUse', 'UserPromptSubmit'], applies: 'any task', defaultOn: true,
   what: 'A push to branches.main that the user did not ask for ("push ok" allows one, for one project, for 10 minutes)',
