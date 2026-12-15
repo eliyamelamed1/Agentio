@@ -1,0 +1,453 @@
+{
+ "v": 1,
+ "date": "2026-12-14",
+ "type": "feature",
+ "card": null,
+ "closed": "done",
+ "workMs": 15474441,
+ "waitMs": 61917892,
+ "totalMs": 77392333,
+ "stops": 50,
+ "phases": {
+  "questions": {
+   "workMs": 111085,
+   "waitMs": 1104695,
+   "visits": 1,
+   "agents": 0
+  },
+  "plan": {
+   "workMs": 2803422,
+   "waitMs": 5838138,
+   "visits": 1,
+   "agents": 14
+  },
+  "tests": {
+   "workMs": 122784,
+   "waitMs": 172648,
+   "visits": 1,
+   "agents": 1
+  },
+  "build": {
+   "workMs": 5683414,
+   "waitMs": 5018251,
+   "visits": 4,
+   "agents": 10
+  },
+  "simplify": {
+   "workMs": 279986,
+   "waitMs": 3986434,
+   "visits": 4,
+   "agents": 4
+  },
+  "verify": {
+   "workMs": 4971765,
+   "waitMs": 19636971,
+   "visits": 3,
+   "agents": 2
+  },
+  "review": {
+   "workMs": 448346,
+   "waitMs": 2228722,
+   "visits": 1,
+   "agents": 6
+  },
+  "retro": {
+   "workMs": 949829,
+   "waitMs": 3407677,
+   "visits": 1,
+   "agents": 2
+  },
+  "explain": {
+   "workMs": 103810,
+   "waitMs": 20524356,
+   "visits": 1,
+   "agents": 1
+  }
+ },
+ "reviews": {
+  "rounds": 2,
+  "failRounds": 2,
+  "byLens": {
+   "code": {
+    "rounds": 2,
+    "fail": 2,
+    "findings": 29,
+    "sev": {
+     "medium": 6,
+     "low": 22
+    },
+    "real": 6,
+    "judged": 9,
+    "reviewMs": 179338,
+    "round1": 18,
+    "later": 11,
+    "afterPass": 0,
+    "critAfterPass": 0
+   },
+   "page": {
+    "rounds": 2,
+    "fail": 2,
+    "findings": 14,
+    "sev": {
+     "medium": 6,
+     "low": 2
+    },
+    "real": 2,
+    "judged": 8,
+    "reviewMs": 179338,
+    "round1": 7,
+    "later": 7,
+    "afterPass": 0,
+    "critAfterPass": 0
+   },
+   "security": {
+    "rounds": 1,
+    "fail": 1,
+    "findings": 5,
+    "sev": {
+     "medium": 1,
+     "low": 4
+    },
+    "real": 0,
+    "judged": 1,
+    "reviewMs": 89669,
+    "round1": 0,
+    "later": 5,
+    "afterPass": 0,
+    "critAfterPass": 0
+   }
+  }
+ },
+ "findingCategories": {
+  "code-edge": 9,
+  "code-extra-files": 2,
+  "sec-authz": 5,
+  "sec-exposure": 9,
+  "code-stale-docs": 1,
+  "kit-facts": 3,
+  "code-weak-test": 2,
+  "sec-input": 1,
+  "sec-injection": 3,
+  "sec-file-shell": 2,
+  "sec-secrets": 2,
+  "page-widths": 2,
+  "page-clarity": 3,
+  "second-acceptance": 2
+ },
+ "findings": {
+  "total": 48,
+  "real": 8,
+  "judged": 18,
+  "severity": {
+   "medium": 13,
+   "low": 28
+  },
+  "perReviewHour": 385.4
+ },
+ "escapes": {
+  "lensFailAfterPass": 0,
+  "reopened": 1,
+  "total": 1
+ },
+ "files": [
+  "workflow/hooks/flow-timeline.js",
+  "workflow/hooks/flow-stats.js",
+  "workflow/hooks/flow-turn.js",
+  "factory/weekly-check/depends-on.md",
+  "test/flow-log-record.test.js",
+  "test/flow-stats.test.js",
+  "workflow/hooks/flow-report.js",
+  "test/flow-log-payload.test.js",
+  "workflow/hooks/flow-state.js",
+  "workflow/INSTALL.md",
+  "test/flow-log-send.test.js",
+  "scripts/flow-reports.js",
+  "docs/flow-reports/trusted.json",
+  "factory/weekly-check/SKILL.md",
+  "docs/guide.html",
+  "factory/README.md",
+  "test/flow-log-read.test.js",
+  "workflow/skills/flow/build-page.js",
+  "workflow/skills/flow/page-template.html",
+  "workflow/skills/flow/pages.md",
+  "workflow/skills/flow/SKILL.md",
+  "workflow/skills/flow/test/flow-log-page.test.js",
+  "workflow/hooks/flow-usage.js",
+  "test/flow-usage.test.js",
+  "workflow/hooks/flow-mutate.js",
+  "test/flow-value.test.js",
+  "workflow/hooks/flow-compact.js",
+  "guards/rules/flow-compact.js",
+  "guards/launch.js",
+  "workflow/hooks/agentio-user-hooks.js",
+  "scripts/install/doctor.js",
+  "workflow/skills/flow/retro.md",
+  "guards/README.md",
+  "docs/overview.html",
+  "test/flow-compact.test.js",
+  "test/install.test.js",
+  "test/guards/install-guards.test.js",
+  "test/factory/weekly.test.js",
+  "test/flow-comfort.test.js",
+  "workflow/skills/flow/test/flow-comfort-page.test.js"
+ ],
+ "estimate": {
+  "totalMin": 515,
+  "actualMin": 258,
+  "tasks": [
+   {
+    "id": "T1",
+    "estimateMin": 45,
+    "actualMin": 5,
+    "redFirst": true
+   },
+   {
+    "id": "T2",
+    "estimateMin": 45,
+    "actualMin": 6,
+    "redFirst": true
+   },
+   {
+    "id": "T3",
+    "estimateMin": 70,
+    "actualMin": 8,
+    "redFirst": false
+   },
+   {
+    "id": "T4",
+    "estimateMin": 50,
+    "actualMin": 6,
+    "redFirst": true
+   },
+   {
+    "id": "T5",
+    "estimateMin": 30,
+    "actualMin": 8,
+    "redFirst": false
+   },
+   {
+    "id": "T6",
+    "estimateMin": 50,
+    "actualMin": 6,
+    "redFirst": false
+   },
+   {
+    "id": "T7",
+    "estimateMin": 50,
+    "actualMin": 9,
+    "redFirst": false
+   },
+   {
+    "id": "T8",
+    "estimateMin": 60,
+    "actualMin": 10,
+    "redFirst": false
+   },
+   {
+    "id": "T9",
+    "estimateMin": 60,
+    "actualMin": 50,
+    "redFirst": false
+   },
+   {
+    "id": "T10",
+    "estimateMin": 5,
+    "actualMin": 19,
+    "redFirst": true
+   },
+   {
+    "id": "T11",
+    "estimateMin": 40,
+    "actualMin": 5,
+    "redFirst": false
+   },
+   {
+    "id": "T12",
+    "estimateMin": 10,
+    "actualMin": 51,
+    "redFirst": true
+   }
+  ],
+  "missing": 0
+ },
+ "runs": [
+  {
+   "what": "red",
+   "ms": 4832,
+   "ok": false
+  },
+  {
+   "what": "red",
+   "ms": 5500,
+   "ok": false
+  },
+  {
+   "what": "red",
+   "ms": 402,
+   "ok": false
+  },
+  {
+   "what": "red",
+   "ms": 34330,
+   "ok": false
+  },
+  {
+   "what": "red",
+   "ms": 1634,
+   "ok": false
+  },
+  {
+   "what": "red",
+   "ms": 38060,
+   "ok": false
+  },
+  {
+   "what": "red",
+   "ms": 2490,
+   "ok": false
+  },
+  {
+   "what": "red",
+   "ms": 7307,
+   "ok": false
+  },
+  {
+   "what": "red",
+   "ms": 13309,
+   "ok": false
+  },
+  {
+   "what": "red",
+   "ms": 6485,
+   "ok": false
+  },
+  {
+   "what": "verify test",
+   "ms": 329019,
+   "ok": false
+  },
+  {
+   "what": "verify test",
+   "ms": 480013,
+   "ok": false
+  },
+  {
+   "what": "verify test",
+   "ms": 569012,
+   "ok": false
+  },
+  {
+   "what": "red",
+   "ms": 568028,
+   "ok": false
+  },
+  {
+   "what": "red",
+   "ms": 415171,
+   "ok": false
+  },
+  {
+   "what": "red",
+   "ms": 2628,
+   "ok": false
+  },
+  {
+   "what": "red",
+   "ms": 14300,
+   "ok": false
+  },
+  {
+   "what": "verify test",
+   "ms": 569006,
+   "ok": false
+  },
+  {
+   "what": "verify test",
+   "ms": 569008,
+   "ok": false
+  },
+  {
+   "what": "verify test",
+   "ms": 569005,
+   "ok": false
+  },
+  {
+   "what": "verify test",
+   "ms": 569014,
+   "ok": false
+  },
+  {
+   "what": "verify test",
+   "ms": 569020,
+   "ok": false
+  },
+  {
+   "what": "verify test",
+   "ms": 569010,
+   "ok": false
+  }
+ ],
+ "testMs": 5906583,
+ "agents": {
+  "count": 40,
+  "models": {
+   "definition-checker · opus": 11,
+   "Explore · unknown": 3,
+   "builder · passed at spawn": 14,
+   "general-purpose · unknown": 6,
+   "codebase-owner · opus": 5,
+   "user-advocate · sonnet": 1
+  }
+ },
+ "pace": {
+  "none": false,
+  "by": "sub-agent"
+ },
+ "retro": {
+  "kept": 0,
+  "rolledBack": 0
+ },
+ "sealBreaks": 1,
+ "blocks": {
+  "flow-proof": 9,
+  "flow-guard": 27,
+  "secrets": 1,
+  "config-rules": 3,
+  "agent-model": 1
+ },
+ "hooks": {
+  "flow-guard": {
+   "helped": 2,
+   "friction": 23,
+   "deadEnd": 0
+  },
+  "flow-proof": {
+   "helped": 7,
+   "friction": 1,
+   "deadEnd": 0
+  },
+  "config-rules": {
+   "helped": 0,
+   "friction": 3,
+   "deadEnd": 0
+  },
+  "secrets": {
+   "helped": 0,
+   "friction": 1,
+   "deadEnd": 0
+  },
+  "agent-model": {
+   "helped": 1,
+   "friction": 0,
+   "deadEnd": 0
+  }
+ },
+ "cost": {
+  "alwaysLoaded": 7051,
+  "perTurn": 841
+ },
+ "kit": {
+  "sha": "f88a7e0d8d86",
+  "files": "4b3d3d90d03d"
+ }
+}

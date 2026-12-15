@@ -16,6 +16,7 @@
 // Temp dirs: every test file runs with its own TMPDIR/TEMP/TMP (a fresh dir under the real temp dir), so every mkdtemp in the test, in its
 // helpers and in the scripts it spawns lands there; the dir is removed when the file ends. A failed file keeps it only with
 // AGENTIO_KEEP_TMP=1, and the kept path is printed. (`node --test <file>` alone does not go through here and still leaves its dirs.)
+//   node run-tests.js --part k/n  every n-th test file (k from 1): run the whole set in n parts, one at a time
 //   node run-tests.js --only <file>  one test file, no extras, with its own temp dir like every file: the way to run one test file while
 //                                building (the guard blocks `node --test <file>` on a file that names a hook). Writes no times and marks nothing green.
 // Each other run writes its times to os.tmpdir()/agentio-test-times.json (node scripts/test-times.js --last prints the slowest).
@@ -80,9 +81,21 @@ if (set === 'windows') {
   const n = files.length; files = files.filter((f) => inWindowsSet(rel(f))); skipped = n - files.length; extra = [];
   if (!files.length) { console.log('Nothing to run: no changed test is in the windows set.'); process.exit(0); }
 }
+// --part k/n (or AGENTIO_TEST_PART=k/n, which the push gate's `prepush.js --run --part k/n` sets): only every n-th test file,
+// counted on the sorted names so the n parts together are the whole set whatever ran before; the extra jobs go with part 1.
+const part = opt('--part') || process.env.AGENTIO_TEST_PART;
+delete process.env.AGENTIO_TEST_PART; // never passed on: a test that runs the suite or the gate itself must see the whole set
+if (part && mode !== 'only') {
+  const m = /^(\d+)\/(\d+)$/.exec(part); const k = m ? Number(m[1]) : 0; const n = m ? Number(m[2]) : 0;
+  if (!m || k < 1 || k > n) { console.error('run-tests: --part wants k/n with 1 <= k <= n, got ' + part); process.exit(2); }
+  const names = files.map(rel).sort();
+  files = files.filter((f) => names.indexOf(rel(f)) % n === k - 1); if (k !== 1) extra = [];
+  console.log('Part ' + k + ' of ' + n + ': ' + files.length + ' test files.');
+}
 let last = {}; try { last = JSON.parse(fs.readFileSync(TIMES, 'utf8')).files || {}; } catch (e) { /* first run */ }
-// Slowest first, so the long ones do not start last; the serial ones after the pool.
-const jobs = files.map((f) => ({ name: rel(f), args: ['--test', f], serial: SERIAL.includes(rel(f)) })).concat(extra.map((x) => Object.assign({ serial: false }, x)))
+// Slowest first, so the long ones do not start last; the serial ones after the pool. TAP is asked for by name: num() and failures()
+// read TAP, and Node 23+ prints its spec reporter by default even into a pipe (every file then counted "0 tests").
+const jobs = files.map((f) => ({ name: rel(f), args: ['--test', '--test-reporter=tap', f], serial: SERIAL.includes(rel(f)) })).concat(extra.map((x) => Object.assign({ serial: false }, x)))
   .sort((a, b) => (last[b.name] || 30000) - (last[a.name] || 30000));
 // One mechanics case cache for this run (evals/mechanics.js runShared): a case that passed on a byte-identical installed kit, with the same
 // case and driving code, earlier in this run is not run again by another evals check. Made on first use, removed when the run ends.

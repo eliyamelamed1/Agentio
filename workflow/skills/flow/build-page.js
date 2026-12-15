@@ -13,7 +13,7 @@ const fs = require('fs');
 const path = require('path');
 
 // tasks: the plan page lists tickets as plain rows now (it used to draw one block each on a one-screen map), so 10 to 12 stay readable.
-const LIM = { score: 100, unknown: 5, unknownLine: 90, decided: 30, decidedLine: 140, acceptance: 12, accItem: 300, accHow: 160, notVerified: 5, nvLine: 160, title: 100, map: 24, why: 260, how: 240, step: 90, steps: 3, end: 80, proofs: 4, proof: 130, check: 190, watches: 4, watch: 190, codeLines: 6, tail: 240, tasks: 12, changes: 7, questions: 5, card: 320, model: 40, does: 140, tests: 10, testLine: 180, short: 120, canBreak: 5, breakItem: 160, who: 140, examplesMin: 3, examples: 6, example: 160, notDoing: 5, notLine: 140, agreed: 8, pagePara: 420, pageSpec: 160, pageBox: 30, pagePart: 40, pageRows: 4, pageRow: 9, pagePics: 3, pageAreas: 6, pageItems: 8, pageWhat: 160, question: 160, gives: 140, costs: 140, optWhy: 140, pickWhy: 120, qLabel: 40, optTitle: 60, qExample: 200, pros: 3, proLine: 90 };
+const LIM = { score: 100, unknown: 5, unknownLine: 90, decided: 30, decidedLine: 140, acceptance: 12, accItem: 300, accHow: 160, notVerified: 5, nvLine: 160, improve: 5, improveLine: 220, title: 100, map: 24, why: 260, how: 240, step: 90, steps: 3, end: 80, proofs: 4, proof: 130, check: 190, watches: 4, watch: 190, codeLines: 6, tail: 240, tasks: 12, changes: 7, questions: 5, card: 320, model: 40, does: 140, tests: 10, testLine: 180, short: 120, canBreak: 5, breakItem: 160, who: 140, examplesMin: 3, examples: 6, example: 160, notDoing: 5, notLine: 140, agreed: 8, pagePara: 420, pageSpec: 160, pageBox: 30, pagePart: 40, pageRows: 4, pageRow: 9, pagePics: 3, pageAreas: 6, pageItems: 8, pageWhat: 160, question: 160, gives: 140, costs: 140, optWhy: 140, pickWhy: 120, qLabel: 40, optTitle: 60, qExample: 200, pros: 3, proLine: 90 };
 const str = (v) => typeof v === 'string' && v.trim().length > 0;
 /** Kit words the questions page never says to the user (they did not understand them): the one list, plus the project's own words
  *  (agentio.config.json "flow": { "plainWords": [..] }). Whole words, any case, a plural too; a word in capitals ("STATE", the
@@ -194,6 +194,10 @@ function checkRecord(d, problems, opts) {
     for (const w of card && Array.isArray(card.acceptance) ? card.acceptance : []) if (!has(w)) problems.push('acceptance: the card\'s line "' + w + '" is missing: mark every line approved at the plan stop proven or not, with how');
     for (const w of Array.isArray(opts.agreed) ? opts.agreed.filter(str) : []) if (!has(w)) problems.push('acceptance: the agreed line "' + w + '" is missing: copy every spec.agreed line of plan.json word for word, proven or not, with how');
   }
+  // How to improve the process (retro.md: PACE.md, the hook verdicts, stats --value): every flow's end page says it, "none" included.
+  const im = d.improve;
+  if (im === undefined) { if (opts.inFlow) problems.push('improve is missing: the end of every flow says how to improve the process (from .flow/PACE.md, the Hooks part of RETRO.md and STATE stats --value): ["<change>", ...] up to ' + LIM.improve + ', or { "none": "<why nothing>" }'); }
+  else if (!(lines(im, LIM.improve, LIM.improveLine) && im.length) && !(im && typeof im === 'object' && !Array.isArray(im) && str(im.none) && im.none.length <= LIM.improveLine)) problems.push('improve must be 1 to ' + LIM.improve + ' lines of up to ' + LIM.improveLine + ' characters, or { "none": "<why nothing>" }');
   if (d.notVerified !== undefined && !lines(d.notVerified, LIM.notVerified, LIM.nvLine)) problems.push('notVerified must be up to ' + LIM.notVerified + ' lines of up to ' + LIM.nvLine + ' characters');
   else if (opts.e2eNotRun && !(d.notVerified || []).some((x) => /\be2e\b/i.test(x))) problems.push('notVerified must say that e2e did not run: .flow/VERIFY.md says "e2e: not run (no command)". Add a line naming e2e and what that leaves unchecked');
 }
@@ -382,7 +386,9 @@ function recordItem(d, flow) {
   return { id: 'rec', map: 'Record', tag: 'RECORD', special: 'rec', title: 'Record: ' + [acc.length ? proven + ' of ' + acc.length + ' acceptance lines proven' : null, rc ? rc.length + ' approval' + (rc.length === 1 ? '' : 's') : null].filter(Boolean).join(' · ').replace(/^$/, 'what was approved and proven'),
     // No flow state (a chat): no approvals block at all; acceptance and "not verified" still show.
     accLabel: acc.length ? 'Acceptance: ' + proven + ' of ' + acc.length + ' proven' : '', acc, rc: flow.state ? rc || [] : null, rcNone: rc ? (rc.length ? '' : 'No approvals in this flow yet.') : 'No approvals could be read for this flow.',
+    rpt: flow.report || null, // the reporting panel (flow-report.js panel): on or off, the copy as posted, or what was sent
     pace: flow.pace ? flow.pace.line : '', paceQ: flow.pace ? flow.pace.quality : '', paceList: flow.pace ? flow.pace.changes : [], paceNone: flow.pace && flow.pace.none ? 'No pace record: ' + flow.pace.none : '',
+    improve: Array.isArray(d.improve) ? d.improve : [], improveNone: d.improve === undefined ? 'Not stated for this page.' : Array.isArray(d.improve) ? '' : 'Nothing to change: ' + d.improve.none,
     nv: d.notVerified || [], nvNone: d.notVerified ? (d.notVerified.length ? '' : 'Nothing: every line above was run.') : 'Not stated here: see "Know before you approve" on the Summary.', dec, shots: flow.shots || [] };
 }
 /** The screenshots named in .flow/screens.json ({ desktop, phone, before: { desktop, phone } }, paths from the project root), as
@@ -419,11 +425,29 @@ function renderOverview(m) {
   return fs.readFileSync(path.join(__dirname, 'overview-template.html'), 'utf8').replace(/\/\*(OV_TITLE|OV_CSS|OV_BODY)\*\//g, (x, k) => fill[k]);
 }
 
+// The user's page marks (T9): four lines to copy above the approval line of each page, plain HTML (a click selects a whole line). The
+// engine keeps a pasted one for the page of its stop (flow-turn.js), never as an approval. markName: the project, in a home.
+const MARK_LINES = [['clear', 'Clear', ''], ['long', 'Too long', 'what was too long'], ['unclear', 'Unclear', 'what was unclear'], ['missing', 'Missing something', 'what was missing']];
+const MARK_CSS = '<style>.mk{border:1px solid var(--line);border-radius:10px;padding:9px 12px;margin:0 0 14px;font-size:13.5px;line-height:1.45}.mk.first{border:1.5px solid var(--gate)}' +
+  '.mk>b{display:block;font-size:14px;font-weight:600}.mk>p{margin:2px 0 6px;color:var(--muted)}.mk ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:4px}' +
+  '.mk li{padding:0;text-indent:0}.mk li::before{content:none}.mk code{user-select:all;-webkit-user-select:all;cursor:text;padding:2px 7px;border:1px solid var(--line);border-radius:6px;background:var(--soft,var(--card));font:12.5px var(--mono);overflow-wrap:anywhere}.mk li span{color:var(--muted)}</style>';
+function marksHtml(page, name) {
+  const pre = 'flow page ' + (str(name) ? name.trim() + ' ' : ''); const first = page === 'result';
+  const head = first ? 'Mark this page first: your ok closes the flow and sends its report, so a mark typed after it is not kept.' : 'How did this page read? Mark it before your ok if you like: no mark is fine.';
+  return MARK_CSS + '<div class="mk' + (first ? ' first' : '') + '" id="marks" data-page="' + page + '" role="group" aria-label="Mark this page"><b>' + esc(head) + '</b>' +
+    '<p>Click a line, copy it, add your words after the colon, paste it in the chat. A mark approves nothing' + (first ? '; no mark is fine' : '') + '.</p><ul>' +
+    MARK_LINES.map(([k, label, hint]) => '<li data-page-mark="' + k + '"><code>' + esc(pre + k + (hint ? ':' : '')) + '</code> ' + esc(label) + (hint ? ' <span>then ' + esc(hint) + '</span>' : '') + '</li>').join('') + '</ul></div>';
+}
 const REPLY = '/flow ok';
+const END_ANCHOR = '<div class="end">'; // plan-page.js's approval line: the plan page's marks go right above it
 function render(kind, d, opts) {
-  const reply = (opts && opts.reply) || REPLY;
+  const reply = (opts && opts.reply) || REPLY; const markName = opts && opts.markName;
   if (kind === 'overview') return renderOverview(d);
-  if (kind === 'plan') return require('./plan-page.js').renderPlan(d, { esc, reply, change: changePicture(kind, d, opts), overview: !!(opts && opts.modules && opts.modules.m), missed: opts && opts.missed }); // its own template; the Repo overview tab shows .flow/overview.html, written with it
+  if (kind === 'plan') {
+    const page = require('./plan-page.js').renderPlan(d, { esc, reply, change: changePicture(kind, d, opts), overview: !!(opts && opts.modules && opts.modules.m), missed: opts && opts.missed }); // its own template; the Repo overview tab shows .flow/overview.html, written with it
+    if (!page.includes(END_ANCHOR)) throw new Error('[build-page] plan page NOT built: the plan page has no ' + END_ANCHOR + ' (plan-page.js changed), so the marks for the user would be dropped. Keep that line in plan-page.js, or change END_ANCHOR in build-page.js with it.');
+    return page.replace(END_ANCHOR, () => marksHtml('plan', markName) + END_ANCHOR); // the marks sit right above the approval line
+  }
   const v = { NOTE: '', STEPS: [], FLOW: [], ANS: {}, H1: {}, QS: [], RB: null, X: [], KEY: 'flow-' + kind + '-' + hash(d.title) };
   if (kind === 'questions') {
     v.FLOW = [['q', '1', 'Interview']]; v.H1.q = 'Interview: ' + d.title;
@@ -487,8 +511,10 @@ function render(kind, d, opts) {
   const tpl = fs.readFileSync(path.join(__dirname, 'page-template.html'), 'utf8');
   // One pass: text put in by the first placeholder is never searched for the second, and a function keeps $& and $1 literal.
   const wc = kind === 'explain' ? changePicture(kind, d, opts) : '';
-  const fill = { FLOW_TITLE: esc(v.H1[v.FLOW[0][0]]), FLOW_DATA: js, FLOW_WC: wc ? '<h3>What we changed</h3>' + wc : '' };
-  return tpl.replace(/\/\*(FLOW_TITLE|FLOW_DATA|FLOW_WC)\*\//g, (m, k) => fill[k]);
+  // The marks: on the questions page above the copied answer; on the result page first, since its ok closes the flow.
+  const fill = { FLOW_TITLE: esc(v.H1[v.FLOW[0][0]]), FLOW_DATA: js, FLOW_WC: wc ? '<h3>What we changed</h3>' + wc : '',
+    FLOW_MARKS_Q: kind === 'questions' ? marksHtml('questions', markName) : '', FLOW_MARKS_X: kind === 'explain' ? marksHtml('result', markName) : '' };
+  return tpl.replace(/\/\*(FLOW_TITLE|FLOW_DATA|FLOW_WC|FLOW_MARKS_Q|FLOW_MARKS_X)\*\//g, (m, k) => fill[k]);
 }
 
 /** Same fingerprint as planHash in the hooks: the approval only counts for the plan this page shows. */
@@ -615,6 +641,8 @@ if (require.main === module) {
   const plan = kind === 'explain' ? flowJson('plan.json') : null; const agreed = plan && plan.spec && Array.isArray(plan.spec.agreed) ? plan.spec.agreed : null;
   // Without a flow state (a chat), the explain page takes the type from the plan beside it: a research result needs no acceptance.
   const type = stateType || planType || (plan && str(plan.type) ? plan.type : undefined); const flow = flowContext(dir); flow.shots = screensOf(dir);
+  // The Record part's reporting panel: the sender's own copy of the flow, built by the hooks' code (flow-report.js); none in a chat or without the hooks.
+  const RPT = kind === 'explain' && flow.state ? hooksModule('flow-report.js') : null; try { flow.report = RPT ? RPT.panel(dir) : null; } catch (e) { flow.report = null; }
   let verifyText = ''; try { verifyText = fs.readFileSync(dir + '/.flow/VERIFY.md', 'utf8'); } catch (e) { /* not verified yet */ }
   const reviewOpen = flow.state && flow.state.reviewOpen ? { file: flow.state.reviewFindings } : null; // the review still fails: its findings lead the page
   // The plan page also refuses a tasks.json beside it that disagrees with plan.json (the engine would, after the user approved).
@@ -627,7 +655,7 @@ if (require.main === module) {
   const SUPM = kind === 'explain' && flow.state ? hooksModule('flow-supervisor.js') : null; const supervisor = SUPM ? SUPM.list(dir) : null;
   const supervisorProblems = SUPM ? (have) => SUPM.pageProblems(have, supervisor) : null;
   const cuts = kind === 'questions' ? null : []; // the plan and explain pages: a text over its cap is cut with "…", never refused (fits)
-  const problems = validate(kind, data, { type, card: flow.card, plainWords: kind === 'questions' ? plainWordsOf(dir) : [], readBack, agreed, reviewOpen, extras, unlocks, parked, supervisorProblems, e2eNotRun: /\be2e: not run\b/i.test(verifyText), cut: cuts }).concat(tasksP, mods.problems)
+  const problems = validate(kind, data, { type, card: flow.card, plainWords: kind === 'questions' ? plainWordsOf(dir) : [], readBack, agreed, reviewOpen, extras, unlocks, parked, supervisorProblems, inFlow: !!flow.state, e2eNotRun: /\be2e: not run\b/i.test(verifyText), cut: cuts }).concat(tasksP, mods.problems)
     .concat(kind === 'explain' && flow.state && flow.state.testsRed && hooksModule('flow-loose-checks.js') ? hooksModule('flow-loose-checks.js').greenClaims(data) : []); // tests red at the end: the page never says green
   if (problems.length) { process.stderr.write('[build-page] ' + kind + ' page NOT built. Fix these, then run again:\n- ' + problems.join('\n- ') + '\n'); process.exit(1); }
   if (cuts && cuts.length) recordCuts(dir, kind, cuts, flow);
@@ -639,12 +667,18 @@ if (require.main === module) {
   const unlockChanges = UN ? Object.fromEntries(unlocks.map((u) => { try { return [u.test, UN.change(dir, u)]; } catch (e) { return [u.test, { note: 'the changed lines could not be read' }]; } })) : null;
   // What was done past a rule (flow-loose.js): rendered from the system's record, never from explain.json; a page that leaves one out is refused.
   const LO = kind === 'explain' && flow.state ? hooksModule('flow-loose.js') : null; const loosened = LO && Array.isArray(flow.state.loosened) ? flow.state.loosened : [];
-  let html = render(kind, data, { reply, flow, type, modules: mods.modules, missed, unlockChanges, supervisor, past: LO ? LO.groups(loosened, (w) => (unlockChanges && unlockChanges[w] && unlockChanges[w].lines) || []) : null, pastHeading: LO ? LO.HEADING : null });
+  // In a home (<home>/projects/<name>) the marks' lines name the project, so a mark is never refused for naming none.
+  const HM = hooksModule('flow-home.js'); const up = path.resolve(dir, '..');
+  const markName = HM && path.basename(up) === 'projects' && HM.isHome(path.resolve(up, '..').replace(/\\/g, '/')) ? path.basename(path.resolve(dir)) : null;
+  let html; try { html = render(kind, data, { reply, flow, type, markName, modules: mods.modules, missed, unlockChanges, supervisor, past: LO ? LO.groups(loosened, (w) => (unlockChanges && unlockChanges[w] && unlockChanges[w].lines) || []) : null, pastHeading: LO ? LO.HEADING : null }); }
+  catch (e) { if (!/^\[build-page\]/.test(String(e.message))) throw e; process.stderr.write(e.message + '\n'); process.exit(1); }
   const pastP = LO ? LO.pageProblems(html, loosened) : []; if (pastP.length) { process.stderr.write('[build-page] ' + kind + ' page NOT built. Fix these, then run again:\n- ' + pastP.join('\n- ') + '\n'); process.exit(1); }
   if (kind === 'plan') html = html.replace('<head>', () => '<head>\n<meta name="flow-plan" content="' + planHash(dir + '/.flow') + '">');
   // The result page's stamp (flow-stamp.js): what the flow recorded when it was built; the approval refuses a page whose stamp is old.
   const STAMP = kind === 'explain' && flow.state ? hooksModule('flow-stamp.js') : null;
   if (STAMP) html = html.replace('<head>', () => '<head>\n<meta name="' + STAMP.META + '" content="' + STAMP.of(flow.state, dir) + '">');
+  // The hash of the texts the reporting panel shows (flow-report-send.js textsHash): the approval keeps it, the sender posts texts only when they still match.
+  if (kind === 'explain' && flow.report && flow.report.state === 'will' && typeof flow.report.textsHash === 'string') html = html.replace('<head>', () => '<head>\n<meta name="flow-texts" content="' + flow.report.textsHash + '">');
   fs.writeFileSync(dir + '/.flow/' + kind + '.html', html);
   process.stdout.write('Built ' + dir + '/.flow/' + kind + '.html\n');
   writeOverview();

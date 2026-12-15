@@ -47,7 +47,7 @@ function offKeys(dir) {
 }
 /** What the guard's block on a locked test adds: the signed unlock only when it is on. */
 function hint(dir, id, cli, rel) {
-  return on(dir) ? ', or let the supervisor (the codebase-owner role, spawned fresh, that wrote none of the code) sign the fix in ' + recordOf(id) + ' (its role file, "Supervisor"), then run: ' + cli + ' unlock ' + rel : '. Only the user\'s /flow unlock opens it (' + OFF.split(': ')[0] + ').';
+  return on(dir) ? ', or let the supervisor (the codebase-owner role, spawned fresh, that wrote none of the code) sign the fix in ' + recordOf(id) + ' (its role file, "Supervisor"), then run: ' + cli + ' unlock ' + rel : '. Only the user\'s /flow unlock opens it (' + OFF.split(': ')[0] + '); meanwhile go on: put the corrected test in a new test file and note the wrong one in .flow/LATER.md.';
 }
 /** test(/it( calls and assert/expect calls in a test's text, counted by pattern on the text with its comments and string literals taken
  *  out (flow-script.js codeOnly; # comments for Python, Ruby and shell tests), so `// assert` or 'assert' in a string counts nothing. */

@@ -2,17 +2,21 @@
 // Flow stats: one small analytics record per flow, kept in the PROJECT like its decision record and committed with the work:
 // <paths.flowStats, default docs/flow-stats>/<date>-<slug>.json. Written by the engine from the timeline (flow-timeline.js), the
 // firings log and the flow state, never typed by the agent: in retro with the decision record (flow-state.js decision), so the green
-// full run that retro needs comes after it, and again when the user closes it (same file, final numbers; no test reads them).
-// No prompt text, no file contents, no task text beyond the file name's slug; reasons and commands are left out.
+// full run that retro needs comes after it, again when the user closes it (same file, final numbers), and when the user stops the
+// flow early ("flow stop": closed "stopped"; stats leave it out). v2 adds the unplanned stops, the way, the project (kind, languages,
+// size) and the texts to learn from (texts(): the task line, the plan's title/why/how, the agreed lines, the decision draft, the
+// result page's advice, the retro's lessons, the pace changes, each line capped at LINE_MAX). No prompt text, no file contents;
+// reasons and commands are left out. usage: tokens and compactions read from the flow's session files (flow-usage.js), numbers
+// and model names only. notes: whether each task left its notes line (flow-compact.js written), task ids only. loosened: the kinds of the things let through past a rule (flow-loose.js), never their files. value: what the
+// flow gave against what it cost, per step (valueOf). comfort: per page the user read (questions, plan, result) its mark, size, wait and
+// changes asked, the interview's rounds and unclear notes (the words of the marks and notes are in texts). setup: system, Claude Code
+// version, checks. A record without a v2 field (or without usage, value, comfort or setup) reads as unknown, never as 0.
 //   flow-state.js stats   aggregates over every record of the project (the pace agent and the weekly check read it).
-const fs = require('fs'); const path = require('path'); const crypto = require('crypto'); const cp = require('child_process');
+const fs = require('fs'); const path = require('path'); const crypto = require('crypto');
 const L = require('./flow-lib'); const T = require('./flow-timeline'); const DEC = require('./flow-decisions');
-const VERSION = 1; const TREND = 10; const TOP = 5;
-/** The project's stats folder, relative: paths.flowStats (own, else the home's), else docs/flow-stats; never outside the project. */
-function relDir(dir) {
-  const v = L.setting(dir, 'paths.flowStats'); const p = v ? v.trim().replace(/\\/g, '/').replace(/\/+$/, '') : 'docs/flow-stats';
-  return /^\/|^[A-Za-z]:|(^|\/)\.\.(\/|$)/.test(p) ? 'docs/flow-stats' : p;
-}
+const VERSION = 2; const TREND = 10; const TOP = 5;
+// The record's parts (its folder, models, kit version, estimate, project, texts, comfort, setup, value): flow-stats-parts.js.
+const { relDir, modelOf, kitVersion, estimateOf, projectOf, texts, comfortOf, setupOf, valueOf, value, agreedOf, changeOf } = require('./flow-stats-parts');
 /** The blocks of this flow by rule id, from the guards' firings log (guards/firings.js), since the flow started. */
 function blocks(dir, since) {
   const out = {}; let F; try { F = L.guard('firings'); } catch (e) { return out; }
@@ -20,31 +24,32 @@ function blocks(dir, since) {
   for (const l of text.split('\n')) { let e; try { e = JSON.parse(l); } catch (x) { continue; } if (e && e.outcome === 'blocked' && (!since || e.at >= since)) out[e.rule] = (out[e.rule] || 0) + 1; }
   return out;
 }
-/** The model an agent type runs on: the model: line of its .claude/agents/<type>.md, else "passed at spawn" (the builder). */
-function modelOf(root, type) {
-  if (!type) return 'unknown';
-  const t = (() => { try { return fs.readFileSync(path.join(root, '.claude', 'agents', String(type).replace(/[^\w-]/g, '') + '.md'), 'utf8'); } catch (e) { return ''; } })();
-  const m = /^model:\s*(\S+)/m.exec(t); return m ? m[1] : t ? 'passed at spawn' : 'unknown';
+/** The retro's verdict on this flow's blocks (.flow/HOOKS.json, retro.md step 7): per rule id, how many of its blocks helped (stopped
+ *  a real mistake), were friction (the action was fine), or were a dead end (stopped the session for nothing). Counts only; the
+ *  examples stay in .flow/RETRO.md. Missing or malformed: null. */
+const VERDICTS = ['helped', 'friction', 'deadEnd'];
+function hookVerdicts(dir) {
+  const j = L.readJson(L.flowDir(dir) + '/HOOKS.json', null); if (!j || typeof j !== 'object' || Array.isArray(j)) return null;
+  const out = {};
+  for (const [rule, v] of Object.entries(j)) { if (!v || typeof v !== 'object') continue; out[rule] = Object.fromEntries(VERDICTS.map((k) => [k, Number.isInteger(v[k]) && v[k] > 0 ? v[k] : 0])); }
+  return out;
 }
-/** The kit's version: its git sha when the kit is a git checkout here, and a short hash of the installed kit files (state.kitBase). */
-function kitVersion(root, state) {
-  const g = cp.spawnSync('git', ['rev-parse', '--short=12', 'HEAD'], { cwd: root, encoding: 'utf8' });
-  const own = fs.existsSync(path.join(root, 'evals', 'gate.js')) && g.status === 0 ? g.stdout.trim() : null;
-  return { sha: own, files: crypto.createHash('sha1').update(JSON.stringify(state.kitBase || {})).digest('hex').slice(0, 12) };
+/** Hook value over some flows, per rule: blocks, and the retro verdicts where a flow judged them. */
+function hookTable(recs) {
+  const t = {};
+  for (const r of recs) {
+    for (const [rule, n] of Object.entries(r.blocks || {})) { const o = t[rule] = t[rule] || { blocks: 0, flows: 0, judged: 0, helped: 0, friction: 0, deadEnd: 0 }; o.blocks += n; o.flows++; }
+    for (const [rule, v] of Object.entries(r.hooks || {})) { const o = t[rule] = t[rule] || { blocks: 0, flows: 0, judged: 0, helped: 0, friction: 0, deadEnd: 0 }; o.judged++; for (const k of VERDICTS) o[k] += v[k] || 0; }
+  }
+  return t;
 }
 /** The always-loaded and per-turn cost now (guards/context.js), or null when it cannot be measured. */
 function cost(root) { try { const m = L.guard('context').measure(root).totals; return { alwaysLoaded: m.total, perTurn: m.hookFlow }; } catch (e) { return null; } }
-/** True when a failing test run was recorded for the task (task.redAt, set by flow-state.js red) before the first write to one of its code files (the guard's authors log). */
-function redFirst(t, writes) {
-  const re = (g) => new RegExp('^(?:.*/)?' + String(g).replace(/\\/g, '/').replace(/^\.\//, '').replace(/[.+^$(){}|[\]]/g, '\\$&').replace(/\*\*/g, '\u0000').replace(/\*/g, '[^/]*').replace(/\u0000/g, '.*') + '$');
-  const pats = (t.files || []).map(re); const first = (writes || []).filter((w) => !L.isTestFile(w.file) && pats.some((p) => p.test(String(w.file).replace(/\\/g, '/')))).map((w) => Date.parse(w.at)).filter(Number.isFinite).sort((a, b) => a - b)[0];
-  if (first === undefined) return null; // no recorded write to the task's files: nothing to compare, left out of the share
-  return !!t.redAt && Date.parse(t.redAt) <= first;
-}
 const LAST_FLOWS = 20;
 /** The weekly value analysis (decision 0020): proposals from the lens table, per change type with at least MIN_FLOWS flows. Never applied here.
  *  A lens with a critical escape in the last 20 flows is never proposed for lowering; adding depth goes to the evals gate like any change. */
-function valueReport(recs) {
+function valueReport(all) {
+  const recs = finished(all);
   const recent = lensRows(recs.slice(-LAST_FLOWS)).rows; const prot = Object.keys(recent).filter((l) => recent[l].criticalEscapes > 0).sort();
   const unattributed = lensRows(recs.slice(-LAST_FLOWS)).unattributed; // escapes no lens owns (a later bug flow with no category, the user's words at explain)
   const proposals = []; const tooFew = [];
@@ -57,6 +62,11 @@ function valueReport(recs) {
       else if (!unattributed && o.n >= MIN_FLOWS && o.critMajor === 0 && o.escapes === 0 && !prot.includes(l)) proposals.push({ type, lens: l, action: 'lower', why: 'no critical or high finding in ' + o.n + ' flows and no escapes: a candidate for less depth', at });
     }
   }
+  const hooks = hookTable(recs.slice(-LAST_FLOWS));
+  for (const [rule, o] of Object.entries(hooks).sort()) {
+    const cost = o.friction + o.deadEnd;
+    if (o.judged >= 3 && cost > o.helped) proposals.push({ type: 'any', lens: 'hook ' + rule, action: 'loosen', why: cost + ' of its judged blocks were friction or a dead end, ' + o.helped + ' helped: give it a way on the agent takes alone, or record instead of block', at: 'hook ' + rule + ' (judged in ' + o.judged + ' flows)' });
+  }
   return { applied: false, proposals, unattributed, protected: prot, tooFew, min: MIN_FLOWS, last: LAST_FLOWS };
 }
 function valueText(v) {
@@ -68,31 +78,36 @@ function valueText(v) {
   if (v.tooFew.length) l.push('No conclusion for ' + v.tooFew.join(', ') + ': too few flows (needs ' + v.min + ' per change type)');
   return l.join('\n');
 }
-/** The planner's estimate against the actual work time, per task and in all (minutes). Missing estimates are null, never 0. */
-function estimateOf(state, s, writes) {
-  const num = (x) => (typeof x === 'number' && Number.isFinite(x) && x > 0 ? x : null); const tasks = (state.tasks || []).map((t) => ({ id: t.id, estimateMin: num(t.estimate), actualMin: Math.round(((s.taskMs || {})[t.id] || 0) / 60000), redFirst: redFirst(t, writes) }));
-  const sum = tasks.length && tasks.every((t) => t.estimateMin !== null) ? tasks.reduce((n, t) => n + t.estimateMin, 0) : null;
-  return { totalMin: num(state.estimateTotal) || sum, actualMin: Math.round((s.workMs || 0) / 60000), tasks, missing: tasks.filter((t) => t.estimateMin === null).length };
-}
 /** The record of one flow. root: the home or repo (its .claude/), dir: the project. */
 function build(dir, root, state, now) {
   const s = T.summarize(T.read(dir), now, T.authors(dir));
   const lens = s.lenses; // per lens: rounds, fail, findings, sev, real, judged, reviewMs, round1, later, afterPass, critAfterPass
   const cats = {}; for (const r of s.reviews) for (const id of r.ids) cats[id] = (cats[id] || 0) + 1;
   const models = {}; for (const a of s.agents) { const k = (a.type || 'unknown') + ' · ' + modelOf(root, a.type); models[k] = (models[k] || 0) + 1; }
-  return {
+  const FU = require('./flow-usage'); const sessions = FU.read(dir, now); const usage = sessions && FU.usage(sessions, dir, state); // the session files, read once
+  const inRework = (m) => { const at = Date.parse(m.at); return s.rework.spans.some(([a, b]) => at >= a && at < b); };
+  const rework = s.started ? { ms: s.rework.ms, tokens: sessions ? FU.sum(sessions.msgs.filter(inRework)) : null } : null;
+  const LO = require('./flow-loose'); const LET = LO.KINDS.map((k) => k[0]);
+  const rec = {
     v: VERSION, date: (state.started || new Date().toISOString()).slice(0, 10), type: state.type, card: state.card ? { id: state.card.id, tier: state.card.tier } : null,
-    closed: state.done ? 'done' : state.stopped ? 'stopped' : 'open',
-    workMs: s.workMs, waitMs: s.waitMs, totalMs: s.totalMs, stops: s.stops,
+    closed: state.done ? 'done' : state.stopped ? 'stopped' : 'open', way: LO.way(), project: projectOf(dir),
+    workMs: s.workMs, waitMs: s.waitMs, totalMs: s.totalMs, stops: s.stops, unplanned: s.unplanned, // [{ step, cause, ms }]; null: a wait with no cause (unknown)
     phases: Object.fromEntries(Object.entries(s.phases).map(([p, v]) => [p, { workMs: v.workMs, waitMs: v.waitMs, visits: v.visits, agents: v.agents }])),
     reviews: { rounds: s.rounds, failRounds: s.failRounds, byLens: lens }, findingCategories: cats,
     findings: { total: s.findings, real: s.realFindings, judged: s.judgedFindings, severity: s.severity, perReviewHour: s.findingsPerReviewHour }, escapes: s.escapes,
     files: Array.from(new Set((state.tasks || []).flatMap((t) => (t.files || []).concat(t.tests || [])))).slice(0, 40), // paths only: a later bug flow on them is an escape
     estimate: estimateOf(state, s, T.authors(dir)),
     runs: s.runs.map((r) => ({ what: r.what, ms: r.ms, ok: r.ok })), testMs: s.testMs,
-    agents: { count: s.agents.length, models }, pace: { none: !!(state.pace && state.pace.none), by: require('./flow-pace').writer(dir) }, retro: s.retro, sealBreaks: s.seals, blocks: blocks(dir, state.started),
-    cost: state.statsCost || null, kit: kitVersion(root, state),
+    agents: { count: s.agents.length, models }, pace: { none: !!(state.pace && state.pace.none), by: require('./flow-pace').writer(dir) }, retro: s.retro, sealBreaks: s.seals, blocks: blocks(dir, state.started), hooks: hookVerdicts(dir),
+    cost: state.statsCost || null, kit: kitVersion(root, state), texts: texts(dir, state),
+    usage, // tokens and compactions from the session files; null: none noted (unknown)
+    loosened: (Array.isArray(state.loosened) ? state.loosened : []).map((x) => ({ kind: LET.includes(x && x.kind) ? x.kind : 'other' })), // things let through past a rule (flow-loose.js): their kinds only
+    notes: require('./flow-compact').written(dir, state), // which tasks left their notes line in .flow/NOTES.md: { of, written, missing } (ids only)
+    comfort: comfortOf(dir, s.comfort), // per page: the user's mark, size, wait, changes asked; the interview's rounds and unclear notes
+    setup: setupOf(dir), // system, Claude Code version, checks; the kit and the tier are above (kit, card.tier)
   };
+  rec.value = valueOf(rec, { critic: s.critic, mutate: s.mutate, rework, agreed: agreedOf(dir), change: changeOf(dir, state) });
+  return rec;
 }
 /** Writes (or rewrites) the flow's record; returns its project-relative path. The file name is chosen once and kept in the state. */
 function write(dir, root, state, now) {
@@ -148,8 +163,11 @@ function list(dir) {
   return names.map((f) => { try { return Object.assign(JSON.parse(fs.readFileSync(path.join(d, f), 'utf8')), { file: f }); } catch (e) { return null; } }).filter(Boolean);
 }
 const median = (a) => { if (!a.length) return null; const s = a.slice().sort((x, y) => x - y); const m = Math.floor(s.length / 2); return s.length % 2 ? s[m] : Math.round((s[m - 1] + s[m]) / 2); };
-/** Conclusions-ready aggregates over the records. */
-function aggregate(recs) {
+/** The records of finished flows: one the user stopped early is left out, so it does not skew the medians. */
+const finished = (recs) => recs.filter((r) => r.closed !== 'stopped');
+/** Conclusions-ready aggregates over the records of finished flows. */
+function aggregate(all) {
+  const recs = finished(all); const known = recs.filter((r) => Array.isArray(r.unplanned)); // an older record has no unplanned list: unknown, never 0
   const by = (key) => { const g = {}; for (const r of recs) { const k = key(r); if (k) (g[k] = g[k] || []).push(r.workMs || 0); } return Object.fromEntries(Object.entries(g).map(([k, v]) => [k, { n: v.length, medianWorkMs: median(v) }])); };
   const cats = {}; for (const r of recs) for (const [k, n] of Object.entries(r.findingCategories || {})) cats[k] = (cats[k] || 0) + n;
   const phase = {}; for (const r of recs) for (const [p, v] of Object.entries(r.phases || {})) phase[p] = (phase[p] || 0) + (v.workMs || 0);
@@ -164,8 +182,10 @@ function aggregate(recs) {
   const reviewMs = recs.reduce((n, r) => n + ((r.phases && r.phases.review && r.phases.review.workMs) || 0), 0);
   return {
     escapes, laterBugFlows: later.reduce((a, b) => a + b, 0), findings, real, judged, findingsPerReviewHour: reviewMs ? Math.round(findings / (reviewMs / 3600000) * 10) / 10 : null,
-    lensTable: lensTable(recs), estimates: estimates(recs), redFirst: redFirstShare(recs),
-    flows: recs.length, byType: by((r) => r.type), byTier: by((r) => r.card && r.card.tier),
+    lensTable: lensTable(recs), hookTable: hookTable(recs), estimates: estimates(recs), redFirst: redFirstShare(recs),
+    flows: recs.length, stopped: all.length - recs.length, byType: by((r) => r.type), byTier: by((r) => r.card && r.card.tier),
+    unplanned: { total: known.length ? known.reduce((n, r) => n + r.unplanned.length, 0) : null, flows: known.length, unknown: recs.length - known.length },
+    byKind: by((r) => (r.project && r.project.kind) || 'unknown'), byWay: by((r) => r.way || 'unknown'),
     paceNoneShare: recs.length ? recs.filter((r) => r.pace && r.pace.none).length / recs.length : 0, paceByMain: recs.filter((r) => r.pace && r.pace.by === 'main').length,
     failRoundShare: recs.length ? recs.filter((r) => r.reviews && r.reviews.failRounds > 0).length / recs.length : 0,
     topCategories: Object.entries(cats).sort((a, b) => b[1] - a[1]).slice(0, TOP),
@@ -221,19 +241,28 @@ function lensText(t) {
   ['Change types: ' + (Object.entries(t.byType).map(([k, v]) => k + ' ' + plural(v.n, 'flow') + (v.enough ? ' (enough to conclude)' : ' (too few: needs ' + t.min + ')')).join(' · ') || 'none') + (t.unattributedEscapes ? ' · escapes no lens owns ' + t.unattributedEscapes : '')]);
 }
 /** The aggregates as short lines. */
+/** One line per hook rule that blocked: blocks, and the retro verdicts (helped / friction / dead end) where judged. */
+function hookText(t) {
+  const rows = Object.entries(t || {}).sort((a, b) => b[1].blocks - a[1].blocks);
+  if (!rows.length) return ['Hook blocks: none'];
+  return ['Hook blocks (helped / friction / dead end, from the retro verdicts):'].concat(rows.map(([rule, o]) => '  ' + rule + ': ' + o.blocks + ' in ' + o.flows + ' flow' + (o.flows === 1 ? '' : 's') + (o.judged ? ' · ' + o.helped + ' / ' + o.friction + ' / ' + o.deadEnd + ' (judged in ' + o.judged + ')' : ' · not judged yet')));
+}
 function text(a) {
   if (!a.flows) return 'No flow stats yet (docs/flow-stats/ is empty).';
   const grp = (g) => Object.entries(g).map(([k, v]) => k + ' ' + T.dur(v.medianWorkMs) + ' (' + v.n + ')').join(' · ') || 'none';
-  return ['Flow stats: ' + a.flows + ' flow' + (a.flows === 1 ? '' : 's'),
-    'Median work time by type: ' + grp(a.byType), 'By tier: ' + grp(a.byTier),
+  const u = a.unplanned; const older = (n) => n + ' older record' + (n === 1 ? '' : 's');
+  return ['Flow stats: ' + a.flows + ' flow' + (a.flows === 1 ? '' : 's') + (a.stopped ? ' (' + a.stopped + ' stopped early, not counted)' : ''),
+    'Median work time by type: ' + grp(a.byType), 'By tier: ' + grp(a.byTier), 'By project kind: ' + grp(a.byKind) + ' · by way: ' + grp(a.byWay),
+    'Unplanned stops: ' + (u.flows ? u.total + ' in ' + u.flows + ' flow' + (u.flows === 1 ? '' : 's') + (u.unknown ? ' · unknown in ' + older(u.unknown) : '') : 'unknown (' + older(u.unknown) + ' ' + (u.unknown === 1 ? 'has' : 'have') + ' no such field)'),
     'Flows with a FAIL review round: ' + pct(a.failRoundShare) + ' · with no pace record (pace --none) ' + pct(a.paceNoneShare) + ' · pace written by the main agent ' + a.paceByMain,
     'Findings per review hour: ' + (a.findingsPerReviewHour === null ? 'n/a' : a.findingsPerReviewHour) + ' · real ' + a.real + ' of ' + a.judged + ' fail-round findings · escapes ' + a.escapes + ' (later bug flows on the same files ' + a.laterBugFlows + ')',
     ...lensText(a.lensTable),
     ...(a.estimates.flows ? ['Estimate accuracy: actual is ' + a.estimates.medianRatio + 'x the estimate for the whole job (' + a.estimates.flows + ' flow' + (a.estimates.flows === 1 ? '' : 's') + ')' + (a.estimates.tasks ? ', ' + a.estimates.taskMedianRatio + 'x per task (' + a.estimates.tasks + ' task' + (a.estimates.tasks === 1 ? '' : 's') + ')' : '') + ' · flows with no estimate ' + a.estimates.flowsWithout] : ['Estimate accuracy: no flow has an estimate yet']),
     ...(a.redFirst.tasks ? ['Tasks that went red before the first code edit: ' + pct(a.redFirst.first / a.redFirst.tasks) + ' (' + a.redFirst.first + ' of ' + a.redFirst.tasks + ')'] : []),
+    ...hookText(a.hookTable),
     'Top finding categories: ' + (a.topCategories.map(([k, n]) => k + ' ' + n).join(' · ') || 'none'),
     'Slowest phase (all flows): ' + (a.slowestPhase ? (L.LABEL[a.slowestPhase[0]] || a.slowestPhase[0]) + ' ' + T.dur(a.slowestPhase[1]) : 'none'),
     'Test time share of work time: ' + pct(a.testShare),
     'Trend (last ' + Math.min(TREND, a.flows) + '): ' + (a.trend ? 'median work ' + T.dur(a.trend.earlierMedianWorkMs) + ' → ' + T.dur(a.trend.laterMedianWorkMs) : 'needs 4 flows')].join('\n');
 }
-module.exports = { valueReport, valueText, MIN_FLOWS, lensRows, lensTable, estimates, verified, ledgerPath, hashOf, tampered, relDir, build, write, writeKept, syncPace, list, aggregate, text, blocks, median, VERSION };
+module.exports = { value, texts, projectOf, valueReport, valueText, MIN_FLOWS, lensRows, lensTable, estimates, verified, ledgerPath, hashOf, tampered, relDir, build, write, writeKept, syncPace, list, aggregate, text, blocks, hookVerdicts, hookTable, median, VERSION };

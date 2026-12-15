@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 'use strict';
-// The one command Claude Code runs for each event (UserPromptSubmit, PreToolUse, Stop, SubagentStart, SubagentStop):
+// The one command Claude Code runs for each event (UserPromptSubmit, PreToolUse, Stop, SubagentStart, SubagentStop, PreCompact,
+// SessionStart):
 //   node .claude/guards/launch.js <Event>      (hook JSON on stdin)
 // It runs the rules in guards/rules/ in a fixed order, in this one process: (1) the workflow engine (flow-turn, flow-guard,
 // flow-proof), (2) the independence guard, (3) the generic rules, light ones by name, heavy ones (the pre-push gate) last.
@@ -18,7 +19,10 @@ const { engine } = require('./common');
 const L = engine('flow-lib'); const H = engine('flow-home'); const T = engine('flow-timeline');
 const F = require('./firings'); const RO = require('./rules-off');
 // SubagentStart/SubagentStop: the helper ledger only (flow-proof's rule, flow-helpers.js); never blocked, nothing printed.
-const EVENTS = ['UserPromptSubmit', 'PreToolUse', 'Stop', 'SubagentStart', 'SubagentStop'];
+// PreCompact/SessionStart (ADD_ONLY): text only (flow-compact's rule): never blocked, the text capped at COMPACT_MAX and logged.
+const EVENTS = ['UserPromptSubmit', 'PreToolUse', 'Stop', 'SubagentStart', 'SubagentStop', 'PreCompact', 'SessionStart'];
+const ADD_ONLY = ['PreCompact', 'SessionStart'];
+const COMPACT_MAX = 10000; // Claude Code's cap on the text of either event (documented)
 const ENGINE = ['flow-turn', 'flow-guard', 'flow-proof', 'independence']; // the engine's safety: never switched off, always first
 // A rule with locked: true (config-rules) cannot be switched off either: it is what keeps the switches the user's.
 const switchable = (r) => !ENGINE.includes(r.id) && !r.locked;
@@ -64,7 +68,8 @@ function launch(event, input) {
   if (event === 'UserPromptSubmit' && 'prompt' in input) input = Object.assign({}, input, { prompt: engine('flow-said').said(input.prompt) });
   const root = L.projectDir(input); const home = H.isHome(root) ? root : null;
   F.seen(root, event, input);
-  const dir = home ? (event === 'UserPromptSubmit' ? H.activeProject(home, input.cwd) : H.projectOf(home, input.cwd || root)) || home : root;
+  // A prompt and a compaction are about the session's project (the one named, or the one flow open); a tool call about its file.
+  const dir = home ? (event === 'UserPromptSubmit' || ADD_ONLY.includes(event) ? H.activeProject(home, input.cwd) : H.projectOf(home, input.cwd || root)) || home : root;
   const cfg = configOf(root, dir); const state = L.readState(dir);
   const ctx = { event, input, root, home, dir, config: cfg, state, type: L.isOn(state) ? state.type : null, engine, L, H, rules: listRules, switchable };
   const log = (rule, outcome, reason) => F.record(dir, F.line(Object.assign({ hook_event_name: event }, input), rule, outcome, reason));
@@ -80,12 +85,12 @@ function launch(event, input) {
     let res;
     try { res = r.run(input, ctx) || null; } catch (e) {
       const msg = String((e && e.message) || e).split('\n')[0].slice(0, 160); log(r.id, 'error', msg);
-      if (event === 'PreToolUse') { if (!block) block = '[' + r.id + '] Blocked: the rule failed (' + msg + '), so the call is blocked. Tell the user' + (switchable(r) ? '; they can switch it off in agentio.config.json "rules".' : '.') + '\n'; }
+      if (event === 'PreToolUse') { if (!block) block = '[' + r.id + '] Blocked: the rule failed (' + msg + '), so the call is blocked. Go on alone: retry once, or reach the same result another way (the Edit or Write tool instead of a shell write, paths written out); if it keeps failing, note the rule and the error in .flow/LATER.md and go on with the rest' + (switchable(r) ? ' (the user can switch it off in agentio.config.json "rules")' : '') + '.\n'; }
       else notes.push('[guards] Rule ' + r.id + ' failed (' + msg + '); it was skipped.');
       continue;
     }
     if (!res) continue;
-    if (res.block) {
+    if (res.block && !ADD_ONLY.includes(event)) {
       const t = textOf(res.block); log(r.id, 'blocked', t);
       if (!block) block = (/^\[[\w -]+[\]:]/.test(t) ? t : '[' + r.id + '] Blocked: ' + t) + '\n';
     }
@@ -112,6 +117,15 @@ function launch(event, input) {
   } else if (event === 'Stop' && !out.code) {
     if (notes.length) out.stderr += notes.join('\n') + '\n'; // fail open: a note in the log, the stop goes through
     if (texts.length) out.stdout = JSON.stringify({ systemMessage: texts.map((x) => x.text).join('\n') }); // shown to the user (a damaged state)
+  } else if (ADD_ONLY.includes(event)) {
+    if (notes.length) out.stderr += notes.join('\n') + '\n'; // fail open, as on a stop
+    if (texts.length) {
+      const c = cap(texts, COMPACT_MAX); const text = c.text.replace(/\n$/, '').slice(0, COMPACT_MAX);
+      for (const x of c.kept) if (x.logged) log(x.id, 'context', x.text);
+      for (const x of c.dropped) if (x.logged) log(x.id, 'dropped', x.text);
+      // PreCompact: plain stdout, the instructions for the summary; SessionStart: added to the agent's context.
+      out.stdout = event === 'PreCompact' ? text + '\n' : JSON.stringify({ hookSpecificOutput: { hookEventName: 'SessionStart', additionalContext: text } });
+    }
   }
   return out;
 }

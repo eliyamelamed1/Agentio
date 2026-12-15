@@ -11,6 +11,7 @@
 //   As a PreToolUse rule (rules/prepush.js) on every `git push` the agent runs: it does not wait for the lock.
 //   As a real git hook (node install.js --git-hook <repo>):  node prepush.js --git-hook   (waits up to LOCK_WAIT_MS for the lock)
 //   By hand, in the project folder:                          node prepush.js --run        (no deadline; a green run is remembered)
+//   In parts, one after the other:                          node prepush.js --run --part k/n   (every part green on one tree = green)
 const fs = require('fs'); const os = require('os'); const path = require('path'); const cp = require('child_process');
 const crypto = require('crypto');
 const { engine } = require('./common');
@@ -42,7 +43,17 @@ const sleep = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 
 
 // ---- the green record: ~/.claude/flow-state/<project id>.prepush.json = { tree, at } ----
 const recordFile = (dir) => L.stateHome() + '/' + crypto.createHash('sha1').update(L.lower(L.norm(path.resolve(dir)))).digest('hex').slice(0, 16) + '.prepush.json';
-function remember(dir, tree) { try { fs.mkdirSync(L.stateHome(), { recursive: true }); fs.writeFileSync(recordFile(dir), JSON.stringify({ tree, at: new Date().toISOString() })); } catch (e) { /* the next push runs the checks again */ } }
+function save(dir, rec) { try { fs.mkdirSync(L.stateHome(), { recursive: true }); fs.writeFileSync(recordFile(dir), JSON.stringify(rec)); } catch (e) { /* the next push runs the checks again */ } }
+const remember = (dir, tree) => save(dir, { tree, at: new Date().toISOString() });
+/** A green part k of n on this tree: kept until every part of the same tree and n is green, then the tree is green.
+ *  Returns how many parts are still missing. A changed tree or another n starts over. */
+function rememberPart(dir, tree, part) {
+  const r = L.readJson(recordFile(dir), null) || {}; const same = r.partTree === tree && r.n === part.n;
+  const done = Array.from(new Set((same ? r.done || [] : []).concat(part.k))).sort((a, b) => a - b);
+  if (done.length >= part.n) { remember(dir, tree); return 0; }
+  save(dir, Object.assign(r.tree === tree ? { tree: r.tree, at: r.at } : {}, { partTree: tree, n: part.n, done, at: new Date().toISOString() }));
+  return part.n - done.length;
+}
 /** Why this tree is known green, or null: the flow's last verify, or the gate's last green run, on exactly this tree. */
 function greenRecord(dir, tree) {
   const s = L.readState(dir);
@@ -74,25 +85,26 @@ function gate(dir, name, opts) {
   if (known && !o.force) return { ok: true, known };
   let lock = takeLock('pre-push ' + name); const until = Date.now() + LOCK_WAIT_MS;
   while (lock.held && o.wait && Date.now() < until) { sleep(LOCK_POLL_MS); lock = takeLock('pre-push ' + name); }
-  if (lock.held) return { ok: false, why: 'another heavy run holds the lock (pid ' + lock.held.pid + ', ' + (lock.held.label || 'a run') + '). Push again when it ends; remove ' + L.norm(lockDir()) + ' only if no such run is alive.' };
+  if (lock.held) return { ok: false, why: 'another heavy run holds the lock (pid ' + lock.held.pid + ', ' + (lock.held.label || 'a run') + '). Do other work meanwhile and push again when it ends; if that pid is not alive (tasklist / ps), remove ' + L.norm(lockDir()) + ' and push again.' };
   try {
     const end = o.deadline ? Date.now() + o.deadline * 1000 : Infinity; const results = [];
     for (const k of set) {
       const left = Math.floor((end - Date.now()) / 1000);
       const r = Object.assign({ key: k }, L.run(cfg[k], dir, checkTimeout(cfg, left)));
       if (r.timedOut && end !== Infinity && Date.now() >= end - 1000) {
-        return { ok: false, why: 'the checks did not finish in time (' + o.deadline + ' s inside the hook): run `' + byHand(dir) + '` yourself (it runs ' + set.map((x) => cfg[x]).join(', ') + '), then push again (a green run is remembered).' };
+        return { ok: false, why: 'the checks did not finish in time (' + o.deadline + ' s inside the hook). Run them yourself in the background (no time limit there): `' + byHand(dir) + '` (it runs ' + set.map((x) => cfg[x]).join(', ') + '), or in parts, one after the other: `' + byHand(dir) + ' --part 1/2`, then `--part 2/2`. Then push again: a green run, or every part green, on this same tree lets it through.' };
       }
       results.push(r);
     }
     const red = results.filter((r) => !r.ok);
+    if (!red.length && o.part) { const left = rememberPart(dir, tree, o.part); return { ok: true, note: left ? 'Part ' + o.part.k + ' of ' + o.part.n + ' is green; ' + left + ' part(s) of this tree still to run.' : 'Every part is green: this tree is remembered, so the next push of it goes through at once.' }; }
     if (!red.length) { remember(dir, tree); return { ok: true }; }
     return { ok: false, why: 'the pre-push gate is red in ' + name + ' (' + red.map((r) => r.key + ': ' + (r.timedOut ? 'TIMED OUT' : 'FAIL')).join(', ') + '). Fix it, then push again.\n' + meaningful(red[0].out) };
   } finally { lock.release(); }
 }
 /** The command that runs the gate by hand for dir, from anywhere. */
 const byHand = (dir) => 'cd "' + L.norm(dir) + '" && node "' + L.norm(path.join(__dirname, 'prepush.js')) + '" --run';
-module.exports = { gate, checkTimeout, takeLock, lockDir, meaningful, recordFile, deadlineSec, byHand };
+module.exports = { gate, rememberPart, checkTimeout, takeLock, lockDir, meaningful, recordFile, deadlineSec, byHand };
 
 if (require.main === module) {
   // A git pre-push hook: git runs it at the top of the work tree, with the ref lines on stdin (not needed: the whole tree is checked).
@@ -100,7 +112,12 @@ if (require.main === module) {
   const byhand = process.argv.includes('--run');
   const top = byhand ? { status: 1 } : cp.spawnSync('git', ['rev-parse', '--show-toplevel'], { encoding: 'utf8' });
   const dir = top.status === 0 ? L.norm(top.stdout.trim()) : L.norm(process.cwd());
-  const r = gate(dir, path.basename(dir), { wait: true, force: byhand });
+  // --part k/n: the test command runs one part of the suite (AGENTIO_TEST_PART, read by run-tests.js); every part green = the tree green.
+  const pi = process.argv.indexOf('--part'); const pm = pi > 0 ? /^(\d+)\/(\d+)$/.exec(process.argv[pi + 1] || '') : null;
+  if (pi > 0 && (!pm || Number(pm[1]) < 1 || Number(pm[1]) > Number(pm[2]))) { console.error('[prepush] --part wants k/n with 1 <= k <= n'); process.exit(2); }
+  const part = pm ? { k: Number(pm[1]), n: Number(pm[2]) } : null;
+  if (part) process.env.AGENTIO_TEST_PART = part.k + '/' + part.n;
+  const r = gate(dir, path.basename(dir), { wait: true, force: byhand, part });
   if (r.ok) { console.log('[prepush] ' + (r.note || (r.known ? 'Green: ' + r.known + '.' : 'Green: the checks passed; this tree is remembered, so the next push of it goes through at once.'))); process.exit(0); }
   console.error('[prepush] ' + (byhand ? 'Red: ' : 'Push refused: ') + r.why); process.exit(1);
 }

@@ -72,6 +72,36 @@
       "pattern": "stack-as-law",
       "lineRe": "lakebase-search-drizzle\\.md$",
       "reason": "The hash list names an upstream file whose own name holds the word; the file is third-party and is not scanned."
+    },
+    {
+      "path": "**/hooks/flow-report-send.js",
+      "pattern": "owner-name",
+      "lineRe": "^const REPO = 'eliyamelamed1/Agentio'",
+      "reason": "The default repository that flow reports go to: this repo, under the owner's account (only the user's own report.json in the state home changes it)."
+    },
+    {
+      "path": "docs/flow-reports/trusted.json",
+      "pattern": "owner-name",
+      "lineRe": "\"users\": \\[\"eliyamelamed1\"\\]",
+      "reason": "The list of accounts whose flow reports are read: data, the owner's login."
+    },
+    {
+      "path": "test/flow-log-read.test.js",
+      "pattern": "owner-name",
+      "lineRe": "eliyamelamed1/Agentio",
+      "reason": "Tests that the reader asks the kit's own repository by default."
+    },
+    {
+      "path": "test/flow-log-send.test.js",
+      "pattern": "owner-name",
+      "lineRe": "eliyamelamed1/Agentio",
+      "reason": "Tests that a report is posted to the kit's own repository by default."
+    },
+    {
+      "path": "**/skills/flow/test/flow-log-page.test.js",
+      "pattern": "owner-name",
+      "lineRe": "eliyamelamed1/Agentio",
+      "reason": "The fake gh of the page test answers with an issue URL of the kit's own repository."
     }
   ]
 }

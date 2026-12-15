@@ -85,8 +85,11 @@ test('The real allowlist: README covers only the credit line and the clone URL; 
   const fake = S.scanText('README.md', 'Also ' + FIRST + ' did a thing', a); assert.equal(fake.length, 1, 'another README line with the name fails');
   // docs/: only the overview page's clone URL (the repo lives under the owner's account), line-specific like the README's.
   const docs = a.filter((e) => /^docs\//.test(e.path));
-  assert.deepEqual(docs.map((e) => e.path), ['docs/overview.html'], 'the only allowlist entry under docs/ is the overview page');
-  assert.ok(docs.every((e) => !e.anyLine && e.lineRe && /git clone/.test(e.lineRe)), 'the overview entry covers the clone line only');
+  // ...and the trusted list of the flow reports, which is data: the owner's GitHub login, on its one "users" line.
+  assert.deepEqual(docs.map((e) => e.path), ['docs/overview.html', 'docs/flow-reports/trusted.json'], 'the only allowlist entries under docs/ are the overview page and the trusted list');
+  assert.ok(docs.every((e) => !e.anyLine && e.lineRe), 'every docs/ entry is line-specific');
+  assert.ok(/git clone/.test(docs[0].lineRe), 'the overview entry covers the clone line only'); assert.ok(/"users"/.test(docs[1].lineRe), 'the trusted-list entry covers the users line only');
+  assert.equal(S.scanText('docs/flow-reports/trusted.json', ' "_help": "' + FIRST + ' did a thing"', a).length, 1, 'another line of the trusted list with the name fails');
   assert.equal(S.scanText('docs/overview.html', 'Also ' + FIRST + ' did a thing', a).length, 1, 'another overview line with the name fails');
   assert.equal(fs.existsSync(path.join(ROOT, 'docs', 'plan')), false, 'the plan used to build the kit is not kept in the public repo');
   assert.equal(S.scanText('docs/plan/new.md', APP, a).length, 1);

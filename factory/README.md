@@ -33,6 +33,14 @@ no agent) the tier's lens records are checked by their headers and hashes only.
 flow open, one line asks the agent to look at what is new for coding agents and report what the kit should change. Nothing is
 added to a turn when it is not due.
 
+**The flow reports table** (only in the Agentio repo, where `scripts/flow-reports.js` exists): users who switched reporting on
+post one comment per flow in their own "Flow reports" issue. `node scripts/flow-reports.js` reads the issues of the users in
+`docs/flow-reports/trusted.json` (only their own comments count), parses only each comment's number block, and prints one table by
+project kind: time, stops, unplanned stops, and blocks and verdicts per check. Under 4 trusted users it shows totals only and says so.
+Its output is numbers and fixed words. Every text of a report (task, plan, decision, advice, lessons, pace changes) is copied
+unread into `~/.claude/flow-state/flow-report-texts.txt`, outside the repo, for the owner to read: no agent opens it, and the weekly
+check never does. The weekly check runs the script and shows its table.
+
 ## Where each idea came from
 
 The factory takes the generic parts of a working team's factory and drops everything that named its product, people, tracker

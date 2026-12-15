@@ -55,7 +55,7 @@ function proof(root, dir, name, pause) {
   if (K.audit(state, root) || state.kitChanged) {
     if (state.kitChanged && !(state.needBy === 'hook' && state.needKind === 'kit')) {
       Object.assign(state, { verified: false, needBy: 'hook', needKind: 'kit', needYou: 'the kit changed during the flow (' + state.kitChanged + '). Say `kit ok` if that change is yours.' });
-      L.writeState(dir, state); return stop('[flow-proof] ' + K.loudLine(state.kitChanged) + ' Stop now and tell the user this line as it is.\n');
+      L.writeState(dir, state); return stop('[flow-proof] ' + K.loudLine(state.kitChanged) + ' Tell the user this line as it is in your reply, and keep working: only approval and proof wait for `kit ok`.\n');
     }
     L.writeState(dir, state); if (state.kitChanged) return ok;
   }
@@ -96,7 +96,7 @@ function proof(root, dir, name, pause) {
   const report = checks.results.map((r) => r.key + ': ' + (r.ok ? 'pass' : r.timedOut ? 'TIMED OUT' : 'FAIL') + (r.ok ? '' : '\n' + L.tail(r.out, 25))).join('\n');
   // A run that only timed out is not a red round; the second one in a row is, so a slow check cannot loop forever.
   const slow = checks.results.every((r) => r.ok || r.timedOut);
-  if (slow && !state.proofTimeouts) { state.proofTimeouts = 1; L.writeState(dir, state); return stop('[flow-proof] Not done: a check timed out. Not counted as a red round: run it again or narrow the test (two timeouts in a row count as one round).\n' + report + '\n'); }
+  if (slow && !state.proofTimeouts) { state.proofTimeouts = 1; L.writeState(dir, state); return stop('[flow-proof] Not done: a check timed out. Not counted as a red round. Run `STATE verify` in the background (no time limit there): a green run on this same tree lets the next stop through. Or narrow the test (two timeouts in a row count as one round).\n' + report + '\n'); }
   state.proofTimeouts = 0;
   const failing = checks.results.filter((r) => !r.ok).map((r) => r.key + ' (`' + r.cmd + '`)').join(', ');
   if ((state.proofRounds || 0) >= L.FIX_ROUNDS) {
