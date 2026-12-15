@@ -35,8 +35,10 @@ function store(dir, sec, patch, why, rises) {
   try { fs.mkdirSync(L.stateHome(), { recursive: true }); fs.writeFileSync(file(dir), JSON.stringify(Object.assign(j, patch, { sec, at: new Date().toISOString() }))); } catch (e) { /* the next run starts at the floor */ }
   if (sec > was) rises.push({ from: was, to: sec, why });
 }
-/** A STATE command (flow-state.js) runs inside one Bash call: the seconds a run may still take in it, or Infinity. */
-const left = () => (require.main && /flow-state\.js$/.test(L.norm(require.main.filename)) ? Math.max(1, Math.floor(FG - process.uptime())) : Infinity);
+/** A STATE command (flow-state.js) runs inside one Bash call: the seconds a run may still take in it, or Infinity. flow-state.js says
+ *  that it is one (stateCommand), not the name of the main module: the tests run a command inside their own process too. */
+let inState = false; const stateCommand = () => { inState = true; };
+const left = () => (inState ? Math.max(1, Math.floor(FG - process.uptime())) : Infinity);
 /** One command with its time limit. A timed-out run under the system's limit is run once more with the limit raised (none past CAP);
  *  when this command has no time left for that, it is marked `again` (not counted: run it again; the raised limit is kept). A run the
  *  room cut before its limit (the Bash cap of a STATE command, the Stop hook's own timeout) counts as a timed-out run (r.cut): the next
@@ -142,4 +144,4 @@ function redCmd(dir, cfg, files) {
   if (/^node\s+(\.\/)?run-tests\.js\s*$/.test(String(cfg.test || '').trim()) && fs.existsSync(dir + '/run-tests.js')) return q.map((f) => 'node run-tests.js --only ' + f).join(' && ');
   return cfg.test;
 }
-module.exports = { engineSec, raised, limit, timed, after, said, stopFree, core, mark, sameTree, redOk, gate, greenClaims, redCmd };
+module.exports = { engineSec, raised, limit, timed, after, said, stopFree, core, mark, sameTree, redOk, gate, greenClaims, redCmd, stateCommand };

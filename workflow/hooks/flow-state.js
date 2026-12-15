@@ -19,42 +19,51 @@ const H = require('./flow-home');
 const K = require('./flow-kit');
 const S = require('./flow-seal');
 const IND = L.guard('independence'); // who wrote it does not review it (team/INDEPENDENCE.md)
+class Exit { constructor(code) { this.code = code; } }
+/** One command, as a function. argv: the words after the file name. io: { cwd, out(text), err(text) }. Returns the exit code.
+ *  Run as a command, io is the process's own; the tests also call it inside their own process (test/inproc.js). */
+function main(argv, io) { try { command(argv.slice(), io); } catch (e) { if (e instanceof Exit) return e.code; throw e; } }
+module.exports = { main };
+if (require.main === module) process.exit(main(process.argv.slice(2), { cwd: process.cwd(), out: (t) => process.stdout.write(t), err: (t) => process.stderr.write(t) }));
+
+function command(argv, io) {
 // No verb here approves, accepts a kit ("kit ok"), re-seals ("seal ok") or resets: those come only from the user's prompt (flow-turn).
-const fail = (msg) => { process.stderr.write('[flow-state] ' + msg + '\n'); process.exit(1); };
-const argv = process.argv.slice(2);
+const exit = (code) => { throw new Exit(code); };
+const fail = (msg) => { io.err('[flow-state] ' + msg + '\n'); exit(1); };
 const pi = argv.indexOf('--project'); const pick = pi >= 0 ? argv.splice(pi, 2)[1] : null;
 const ci = argv.indexOf('--card'); const cardId = ci >= 0 ? argv.splice(ci, 2)[1] || '' : null;
 const DEC = require('./flow-decisions');
 const T = require('./flow-timeline'); const P = require('./flow-pace'); const ST = require('./flow-stats'); const LO = require('./flow-loose'); const LC = require('./flow-loose-checks'); const LR = require('./flow-loose-review'); // the loose way: its records; checks at the gates, the time limit; the review loop
+LC.stateCommand(); // a run's time limit counts from this command's start (flow-loose-checks.js left)
 const SCR = require('./flow-screens'); // UI work: a desktop and a phone screenshot after the last UI edit (docs/decisions/0019)
-const root = L.projectDir({ cwd: process.cwd() });
+const root = L.projectDir({ cwd: io.cwd });
 const homeRepo = H.isHome(root) ? root : null;
 const [verb, ...rest] = argv;
 if (!homeRepo && (pick !== null || verb === 'use' || verb === 'projects')) fail('--project, use and projects work only in a home (agentio.config.json with "home": true).');
 // A folder named like the home alias is never a project; say so wherever a project is picked.
-const note = () => { const n = homeRepo && H.reservedNote(homeRepo); if (n) process.stderr.write('[flow-state] ' + n + '\n'); };
-if (homeRepo && pick === null && verb !== 'use' && verb !== 'projects' && H.inReserved(homeRepo, process.cwd())) fail('this folder is under projects/' + H.inReserved(homeRepo, process.cwd()) + ', which is not a project: the name is reserved for the home itself. Rename the folder, or add --project <name>.');
+const note = () => { const n = homeRepo && H.reservedNote(homeRepo); if (n) io.err('[flow-state] ' + n + '\n'); };
+if (homeRepo && pick === null && verb !== 'use' && verb !== 'projects' && H.inReserved(homeRepo, io.cwd)) fail('this folder is under projects/' + H.inReserved(homeRepo, io.cwd) + ', which is not a project: the name is reserved for the home itself. Rename the folder, or add --project <name>.');
 if (homeRepo && verb === 'projects') {
   note();
-  const active = H.activeProject(homeRepo, process.cwd());
-  process.stdout.write(H.projects(homeRepo).map((p) => { const s = L.readState(p); return H.nameOf(homeRepo, p) + '  ' + (s && s.corrupt ? 'state damaged' : L.isOn(s) ? 'open: ' + s.type + ' "' + s.task + '" (phase ' + s.phase + ')' : 'no flow') + (active && H.same(active, p) ? '  <- active' : ''); }).join('\n') + '\n');
-  process.exit(0);
+  const active = H.activeProject(homeRepo, io.cwd);
+  io.out(H.projects(homeRepo).map((p) => { const s = L.readState(p); return H.nameOf(homeRepo, p) + '  ' + (s && s.corrupt ? 'state damaged' : L.isOn(s) ? 'open: ' + s.type + ' "' + s.task + '" (phase ' + s.phase + ')' : 'no flow') + (active && H.same(active, p) ? '  <- active' : ''); }).join('\n') + '\n');
+  exit(0);
 }
 if (homeRepo && verb === 'use') {
   const to = H.byName(homeRepo, rest[0]);
   if (!to) fail('no project "' + rest[0] + '". Projects: ' + ['home'].concat(H.names(homeRepo)).join(', '));
   note();
   H.writePointer(homeRepo, H.same(to, homeRepo) ? '.' : H.nameOf(homeRepo, to));
-  process.stdout.write('Active project: ' + H.nameOf(homeRepo, to) + ' (' + to + ')\n'); process.exit(0);
+  io.out('Active project: ' + H.nameOf(homeRepo, to) + ' (' + to + ')\n'); exit(0);
 }
 let dir = root;
 if (homeRepo) {
-  dir = pick !== null ? H.byName(homeRepo, pick) : H.activeProject(homeRepo, process.cwd());
+  dir = pick !== null ? H.byName(homeRepo, pick) : H.activeProject(homeRepo, io.cwd);
   if (pick !== null && H.same(dir || '', homeRepo)) note();
   if (pick !== null && !dir) fail('no project "' + pick + '". Projects: ' + ['home'].concat(H.names(homeRepo)).join(', '));
   if (!dir) fail('flows are open in ' + H.openProjects(homeRepo).map((p) => H.nameOf(homeRepo, p)).join(', ') + '. Pick one: use <name>, or add --project <name>.');
 }
-const F = L.flowDir(dir); { const back = require('./flow-mutate').recover(dir); if (back) process.stderr.write('[flow-state] ' + back + '\n'); } // a mutate run killed hard
+const F = L.flowDir(dir); { const back = require('./flow-mutate').recover(dir); if (back) io.err('[flow-state] ' + back + '\n'); } // a mutate run killed hard
 let state = L.readState(dir);
 const projName = homeRepo ? H.nameOf(homeRepo, dir) : require('path').basename(dir);
 if (state && state.corrupt) fail(L.damaged(dir, projName, !!homeRepo));
@@ -70,7 +79,7 @@ function sealGate(what) {
 const where = homeRepo ? 'Project: ' + H.nameOf(homeRepo, dir) + '\n' : '';
 // The engine's invariant: a state that would close the flow without the user's explain approval receipt is never written (flow-lib).
 const save = () => { try { L.writeState(dir, state); } catch (e) { fail(String(e.message || e)); } };
-const done = (msg) => { save(); process.stdout.write(where + (msg ? msg + '\n' : '') + L.stepList(state) + '\n'); process.exit(0); };
+const done = (msg) => { save(); io.out(where + (msg ? msg + '\n' : '') + L.stepList(state) + '\n'); exit(0); };
 const exists = (f) => fs.existsSync(F + '/' + f);
 const read = (f) => { try { return fs.readFileSync(F + '/' + f, 'utf8'); } catch (e) { return ''; } };
 const isCode = () => state.type !== 'research';
@@ -96,7 +105,7 @@ function testFiles(task) {
   return plain.concat(globs.length ? walk(dir, '', []).filter((r) => L.matchAny(globs, r)) : []);
 }
 function verify() {
-  if (state.phase === 'retro' && state.decision) ST.syncPace(dir, root, state, S.accept); const checks = L.runChecks(dir); // the stats record's pace made true before the run
+  if (state.phase === 'retro' && state.decision) ST.syncPace(dir, root, state, S.accept, io.err); const checks = L.runChecks(dir); // the stats record's pace made true before the run
   for (const r of checks.results) T.run(dir, 'verify ' + r.key, r.cmd, r.ms, r.ok);
   L.writeVerify(dir, checks);
   state.verified = checks.green; state.verifiedTree = checks.green ? L.treeHash(dir) : null; state.verifiedOutside = checks.green ? H.outsideHash(dir) : null; LC.mark(dir, state, checks.green); // flow-home installLine
@@ -156,7 +165,7 @@ const GATES = {
     return null;
   },
   // The flow's records (decision, stats, the kit's guide page) land in the repo in retro: a full run must pass after the last of them.
-  retro: () => (!exists('RETRO.md') ? '.flow/RETRO.md is missing. Write up to 3 lessons.' : Object.keys(ST.blocks(dir, state.started)).length && !ST.hookVerdicts(dir) ? '.flow/HOOKS.json is missing: this flow had hook blocks (' + STATE_CMD + ' stats lists them). Judge each rule\'s blocks as in the flow skill\'s retro.md step 7, write { "<rule>": { "helped": n, "friction": n, "deadEnd": n } }, then run next again.' : !state.decision ? NO_DECISION : P.retroWhy(dir, root, state, IND, STATE_CMD) || (ST.syncPace(dir, root, state, S.accept) && save(), null) || evalsGate()
+  retro: () => (!exists('RETRO.md') ? '.flow/RETRO.md is missing. Write up to 3 lessons.' : Object.keys(ST.blocks(dir, state.started)).length && !ST.hookVerdicts(dir) ? '.flow/HOOKS.json is missing: this flow had hook blocks (' + STATE_CMD + ' stats lists them). Judge each rule\'s blocks as in the flow skill\'s retro.md step 7, write { "<rule>": { "helped": n, "friction": n, "deadEnd": n } }, then run next again.' : !state.decision ? NO_DECISION : P.retroWhy(dir, root, state, IND, STATE_CMD) || (ST.syncPace(dir, root, state, S.accept, io.err) && save(), null) || evalsGate()
     || (isCode() && !ran() ? 'no green full run after the flow\'s records (or a later change). Run: ' + STATE_CMD + ' verify' : null) || LR.lateSec(dir, state, true)), // a security fix after the review: read again
   explain: () => {
     const sec = LR.lateSec(dir, state, true); if (sec) return sec + '.'; save(); // a late security re-read that fails: marked, the page leads with it
@@ -172,7 +181,7 @@ if (verb === 'start') {
   if (state && state.active) fail('a flow is already open: "' + state.task + '" (phase ' + state.phase + '). Finish it, or ask the user.');
   let card = null; // a factory card: checked before anything moves, so a refused card leaves no trace
   let warn = [];
-  if (cardId !== null) { const Fx = L.factory(); const got = Fx ? Fx.prepareStart(dir, cardId, L.TYPES[type]) : { error: 'this kit has no factory (factory/lib.js).' }; if (got.error) process.stderr.write('[factory] ' + got.error + '\n'), process.exit(1); card = got.card; warn = got.warn || []; }
+  if (cardId !== null) { const Fx = L.factory(); const got = Fx ? Fx.prepareStart(dir, cardId, L.TYPES[type]) : { error: 'this kit has no factory (factory/lib.js).' }; if (got.error) io.err('[factory] ' + got.error + '\n'), exit(1); card = got.card; warn = got.warn || []; }
   // The last task's files move to .flow/history/<time>/ so nothing (decisions, later list) is lost.
   const old = ['VERIFY.md', 'REVIEW.md', 'PLAN-CRITIC.md', 'RETRO.md', 'PACE.md', 'DECISIONS.md', 'LATER.md', 'plan.html', 'explain.html', 'questions.html', 'tasks.json', 'plan.json', 'explain.json', 'questions.json'].filter((f) => fs.existsSync(F + '/' + f)).concat(fs.existsSync(F) ? fs.readdirSync(F).filter((f) => /^REVIEW-(?:(?:security|second|page)(?:-\d+)?|\d+)\.md$/.test(f)) : []);
   if (old.length) { const h = F + '/history/' + new Date().toISOString().replace(/[:.]/g, '-'); fs.mkdirSync(h, { recursive: true }); for (const f of old) fs.renameSync(F + '/' + f, h + '/' + f); }
@@ -189,14 +198,15 @@ if (verb === 'start') {
   done('Flow opened. Type: ' + type + '.' + (card ? ' Card ' + card.id + ', tier ' + card.tier + '.' : '') + guides + (decided ? '\n' + decided : '') + (warn.length ? '\n' + warn.join('\n') : ''));
 }
 // The project's flow stats, the last flows' timelines, the planted bug and reporting: read-only, with or without a flow open.
-require('./flow-state-report').run({ verb, rest, dir, root, state, where, fail }); // returns unless the verb is one of them
+const REP = require('./flow-state-report'); const rep = { verb, rest, dir, root, state, where, fail, out: io.out, exit };
+REP.run(rep); // returns unless the verb is one of them
 if (!state || !state.active) fail('no flow is open. Run: start <type> "<task>"');
-if (verb === 'timeline') { const sm = T.summarize(T.read(dir), Date.now(), T.authors(dir)); process.stdout.write(where + (rest.includes('--json') ? JSON.stringify(sm, null, 1) : T.table(sm)) + '\n'); process.exit(0); }
+REP.open(rep); // timeline, hash, plan-diff: the read-only verbs of an open flow
 if (verb === 'pace') {
   if (rest[0] !== '--none') fail('usage: pace --none "<reason>" (a trivial flow with nothing to learn about its pace). Otherwise a fresh agent writes .flow/PACE.md.');
   if (!['retro', 'explain'].includes(state.phase)) fail('pace --none is for the retro phase (now: ' + state.phase + ').');
   const why = rest.slice(1).join(' ').trim(); if (!why) fail('give the reason: pace --none "<reason>"');
-  state.pace = { none: why.slice(0, 200) }; const sf = ST.syncPace(dir, root, state, S.accept); done('No pace record: ' + state.pace.none + '.' + (sf ? '\nStats: ' + sf + ' rewritten with it; run ' + STATE_CMD + ' verify before next.' : ''));
+  state.pace = { none: why.slice(0, 200) }; const sf = ST.syncPace(dir, root, state, S.accept, io.err); done('No pace record: ' + state.pace.none + '.' + (sf ? '\nStats: ' + sf + ' rewritten with it; run ' + STATE_CMD + ' verify before next.' : ''));
 }
 // The flow's approvals with their receipts (guards/receipts.js): what was accepted, when, by which message. A forged one shows here.
 if (verb === 'status') { let got = []; try { const R = L.guard('receipts'); got = R.show(R.list(dir, state.started)); } catch (e) { /* no guards installed */ } done('Approvals in this flow (receipts):\n' + (got.join('\n') || '- none yet') + '\n' + require('./flow-park').lines(state) + '\n' + require('./flow-extra').lines(state) + '\n' + require('./flow-unlock').lines(state) + '\n' + require('./flow-supervisor').lines(dir, state)); }
@@ -205,12 +215,8 @@ if (verb === 'asked') {
   if (!exists('questions.html')) fail('.flow/questions.html is missing. Build it first.');
   state.asked = true; state.answered = false; done('The questions page is shown. Stop and wait for the answers.');
 }
-// The hashes a reviewer signs (team/INDEPENDENCE.md): the plan files, and the project tree as verify sees it.
-if (verb === 'hash') { process.stdout.write(where + 'plan ' + IND.hashOf(dir, 'plan') + '\n' + (isCode() ? 'code ' : 'result ') + IND.hashOf(dir, 'code') + '\n' + (state.card ? 'page ' + IND.hashOf(dir, 'page') + '\n' : '')); process.exit(0); }
-// The critic of a changed plan gets what changed since the version a critic last signed; it still signs the whole plan's hash.
-if (verb === 'plan-diff') { process.stdout.write(where + IND.planDiff(dir).text + '\n'); process.exit(0); }
 // A file the approved plan missed: recorded with its reason, opened for the current task, shown first at the end (flow-extra.js).
-if (verb === 'extra') { const r = require('./flow-extra').record(dir, state, rest); if (r.error) fail(r.error); if (r.changed) done(r.text); process.stdout.write(where + r.text + '\n'); process.exit(0); }
+if (verb === 'extra') { const r = require('./flow-extra').record(dir, state, rest); if (r.error) fail(r.error); if (r.changed) done(r.text); io.out(where + r.text + '\n'); exit(0); }
 // A locked test that is itself wrong: opened for one fix whose exact text the supervisor signed in .flow/UNLOCK-<task>.md (flow-unlock.js).
 if (verb === 'unlock') { const r = require('./flow-unlock').unlock(dir, state, rest, projName); if (r.error) fail(r.error); done(r.text); }
 if (verb === 'park' || verb === 'settle') { const r = require(verb === 'park' ? './flow-park' : './flow-supervisor')[verb](dir, state, rest); if (r.error) fail(r.error); done(r.text); }
@@ -234,7 +240,7 @@ if (verb === 'decision') {
     state.decision = { file: w.file }; said = 'Decision kept: ' + w.file + ' (index: ' + w.index + ').';
   }
   // Every record the flow lands in the repo is written now, in retro, so the green full run that leaving retro needs comes after them.
-  const sf = ST.writeKept(dir, root, state, S.accept); const g = DEC.rebuildGuide(dir); if (g && g.file) S.accept(dir, [g.file].concat(g.also));
+  const sf = ST.writeKept(dir, root, state, S.accept, io.err); const g = DEC.rebuildGuide(dir); if (g && g.file) S.accept(dir, [g.file].concat(g.also));
   done(said + (sf ? '\nStats: ' + sf + '.' : '') + (g ? (g.file ? ' Guide page rebuilt: ' + g.file + '.' : ' ' + g.error) : '') + (isCode() && !ran() ? '\nNow run: ' + STATE_CMD + ' verify (a full run after the flow\'s last record), then next.' : ''));
 }
 if (verb === 'task') {
@@ -252,7 +258,7 @@ if (verb === 'red') {
   const cfg = L.readConfig(dir);
   const cmd = LC.redCmd(dir, cfg, files); // its test files only when a per-file command is known, else the full run
   if (!cmd) fail('no test command. Set "test" in .flow/config.json');
-  const r = LC.timed(dir, cfg, cmd); T.run(dir, 'red', cmd, r.ms, r.ok); const lim = LC.said(dir, state, { results: [r] }); if (lim.length) { save(); process.stderr.write(lim.join('\n') + '\n'); }
+  const r = LC.timed(dir, cfg, cmd); T.run(dir, 'red', cmd, r.ms, r.ok); const lim = LC.said(dir, state, { results: [r] }); if (lim.length) { save(); io.err(lim.join('\n') + '\n'); }
   if (r.timedOut) fail('the test run timed out, not recorded: run it again or narrow the test.'); if (r.ok) fail('the tests pass. A new test must fail before the code is written. Output:\n' + L.tail(r.out, 15));
   task.redSeen = true; task.redAt = new Date().toISOString(); task.locked = true; S.sealTests(dir, task);
   done('Red recorded for ' + task.id + '. Its tests are now locked. Last lines:\n' + L.tail(r.out, 8));
@@ -261,9 +267,9 @@ if (verb === 'verify') {
   sealGate('Verify cannot pass.');
   const checks = verify(); save();
   const lines = checks.results.map((r) => r.key + ': ' + (r.ok ? 'pass' : 'FAIL')).concat(checks.notRun.map((k) => k + ': not run'));
-  process.stdout.write(lines.concat(checks.said).join('\n') + '\nSee .flow/VERIFY.md\n');
-  if (!checks.green) { for (const r of checks.results.filter((x) => !x.ok)) process.stderr.write('--- ' + r.key + ' ---\n' + L.tail(r.out, 25) + '\n'); process.exit(1); }
-  process.exit(0);
+  io.out(lines.concat(checks.said).join('\n') + '\nSee .flow/VERIFY.md\n');
+  if (!checks.green) { for (const r of checks.results.filter((x) => !x.ok)) io.err('--- ' + r.key + ' ---\n' + L.tail(r.out, 25) + '\n'); exit(1); }
+  exit(0);
 }
 if (verb === 'next') {
   if (K.audit(state, root)) save();
@@ -289,3 +295,4 @@ if (verb === 'next') {
   done(fixed.concat(modeSaid ? [modeSaid] : []).join('\n') + (fixed.length || modeSaid ? '\n' : '') + 'Now in: ' + L.LABEL[state.phase]);
 }
 fail('usage: start <type> "<task>" [--card <id>] | next | task <id> | red | verify | decision [--none "<reason>"] | pace --none "<reason>" | timeline [--json|--history] | stats | status | hash | plan-diff | park "<what>" --why "<why>" [--task <id>] | need "<text>" (park first; need only when no task can move) | settle | extra <file> "<why>" | unlock <test file> | replan [--start|--cancel|--supervisor] | mutate <file> | report [send]');
+}
