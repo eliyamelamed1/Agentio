@@ -6,8 +6,7 @@ applies: code only
 
 # Naming & code style
 
-Readable and simple over clever. If the project runs a linter (ESLint, Ruff, etc.) with a style
-guide (e.g. Airbnb), let it be the enforcement layer; this guide states the rules behind it.
+Readable and simple over clever. A project linter, if any, enforces; this guide states the rules.
 
 ## Two rules worth enforcing everywhere
 
@@ -17,8 +16,7 @@ guide (e.g. Airbnb), let it be the enforcement layer; this guide states the rule
 2. **No free-floating user-facing text.** User-facing strings (UI copy, labels, error messages) —
    especially in a language other than the code's comment language, or any string a translator or
    designer would need to find — belong in one constants/i18n module, not scattered through logic.
-   If the project has multiple human languages, keep this rule non-negotiable; a linter guard is
-   ideal.
+   With several human languages this rule is non-negotiable.
 
 ## Casing — the one rule
 
@@ -45,10 +43,9 @@ guide (e.g. Airbnb), let it be the enforcement layer; this guide states the rule
 
 ## Comments
 
-- **Minimal.** Comment only a non-obvious *why* — a hidden constraint, a workaround, a surprising
-  invariant. Not a *what* restatement of the code below it.
+- **Minimal.** Comment only a non-obvious *why*, never a *what* the code already says.
 - No ticket references embedded in code comments.
-- No dead code, no commented-out code — delete it; version control remembers it for you.
+- No dead or commented-out code: delete it; git remembers.
 
 ## Imports
 
@@ -58,14 +55,19 @@ guide (e.g. Airbnb), let it be the enforcement layer; this guide states the rule
 
 ## General
 
-- Prefer whichever function-declaration style the codebase already uses consistently — pick one
-  (arrow-const or `function` declarations) per language/codebase and don't mix them without reason.
+- One function-declaration style per codebase (arrow-const or `function`), the one it already uses.
 - Small, single-purpose functions; early returns over deep nesting.
 - Validate input at system boundaries, not deep inside internals.
-- Keep files under a size budget (e.g. ~500 lines); split when a file does too much.
+- Shared logic in one place (DRY), one job per file.
+
+## Size: per line and function, not per file
+
+Counting lines per file rewards packing. `STATE verify` formats the lines you added (`commands.format`,
+else the kit's: one statement per line, long comments wrapped); functions over 40 lines and lines
+over 140 characters it cannot fix are notes on the result page, never a failure.
 
 ## Verification (pre-flight)
 
 Before delivering, re-scan the diff for: bare numeric literals outside a consts file, hardcoded
-user-facing strings outside the copy/i18n module, leftover commented-out code, and casing
-consistent with the table above.
+user-facing strings outside the copy/i18n module, leftover commented-out code, casing
+consistent with the table above, and the readable-code notes in `.flow/VERIFY.md`.

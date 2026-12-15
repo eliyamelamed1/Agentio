@@ -161,7 +161,7 @@ function detectConfig(dir) {
 function repoCommands(dir) {
   const c = (readJson(dir + '/agentio.config.json', {}) || {}).commands;
   const out = {};
-  if (c && typeof c === 'object') for (const k of ['test', 'typecheck', 'lint', 'testFile', 'testChanged', 'e2e']) if (typeof c[k] === 'string' && c[k].trim()) out[k] = c[k];
+  if (c && typeof c === 'object') for (const k of ['test', 'typecheck', 'lint', 'testFile', 'testChanged', 'e2e', 'format']) if (typeof c[k] === 'string' && c[k].trim()) out[k] = c[k];
   if (c && Number(c.timeoutSec) > 0) out.timeoutSec = Number(c.timeoutSec);
   return out;
 }
@@ -212,6 +212,9 @@ function writeVerify(dir, checks) {
   for (const r of checks.results) lines.push('## ' + r.key + ': ' + (r.ok ? 'pass' : r.timedOut ? 'TIMED OUT' : 'FAIL (exit ' + r.code + ')'), '`' + r.cmd + '`', '```', tail(r.out, 30), '```', '');
   // e2e not run is said in these words: the explain page must then name it under "not verified" (build-page.js).
   if (checks.notRun.length) lines.push('## Not run', checks.notRun.map((k) => (k === 'e2e' ? '- e2e: not run (no command). Set commands.e2e in agentio.config.json to check the real app' : '- ' + k + ': no command found. Set it in .flow/config.json')).join('\n'), '');
+  if (checks.formatted) lines.push('## Format', checks.formatted, '');
+  // Notes on readable new code, never red (flow-readable.js).
+  if (checks.readable) lines.push(require('./flow-readable').section(checks.readable));
   fs.mkdirSync(flowDir(dir), { recursive: true });
   fs.writeFileSync(flowDir(dir) + '/VERIFY.md', lines.join('\n'));
 }
