@@ -9,7 +9,7 @@ Values written as `{{config.…}}` in this guide come from the current project's
 # Git conventions
 
 This project: the integration branch is `{{config.branches.develop}}`, the production branch is
-`{{config.branches.main}}` (a maintainer promotes to it). Gate: lint (`{{config.commands.lint}}`),
+`{{config.branches.main}}` (a flow's work reaches it only through `STATE ship` and GitHub's required checks). Gate: lint (`{{config.commands.lint}}`),
 typecheck (`{{config.commands.typecheck}}`), tests (`{{config.commands.test}}`).
 
 ## Commits — Conventional Commits
@@ -54,6 +54,10 @@ git fetch origin && git log --oneline HEAD..origin/<integration-branch>
   integration branch → (maintainer promotes) integration branch → production branch.**
 - Feature branches: `type/short-desc` (`feat/password-reset`, `fix/csv-header-scan`).
 - **PRs target the integration branch**, not the production branch, unless told otherwise.
+- **A flow's work** ships after its final approval with `STATE ship`: it pushes the work branch, opens the PR to
+  `{{config.branches.main}}` and turns auto-merge on behind GitHub's required checks. A PR that changes the checks
+  themselves is merged by the owner. Never a raw `gh pr merge`; a plain push to a shipped branch turns auto-merge
+  off until the next `STATE ship`.
 
 ## Before committing
 
@@ -69,6 +73,8 @@ git fetch origin && git log --oneline HEAD..origin/<integration-branch>
   branches at all; it integrates through a pull request.
 
 ## Merging a pull request
+
+A flow's PR merges by itself once its required checks are green (`STATE ship`). For any other:
 
 1. Get a green result for the PR's current head commit: the project's local suite record when it
    defines one, otherwise every required CI job `completed` and `success` (a running job is not green).

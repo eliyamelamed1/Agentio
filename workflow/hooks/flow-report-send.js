@@ -77,13 +77,15 @@ function ghPath() {
   return null;
 }
 const under = (f, d) => L.keyLower(L.norm(path.resolve(f))).startsWith(L.keyLower(L.norm(path.resolve(d))).replace(/\/$/, '') + '/');
-/** One call of the GitHub tool, within the send's limit; input goes on stdin. { ok, out } or { ok: false, why }. */
-function gh(args, input, until) {
+/** One call of the GitHub tool, within the send's limit; input goes on stdin. { ok, out } or { ok: false, why }.
+ *  o (flow-ship.js): cwd, the repo folder the call is about; limit, the caller's own limit in seconds, for the wording. */
+function gh(args, input, until, o) {
+  const LIMIT_MS = ((o && o.limit) || 20) * 1000;
   const f = ghPath(); if (!f) return { ok: false, why: 'the GitHub tool (gh) is not on the PATH: install it and sign in (gh auth login)' };
   if (process.env.AGENTIO_TEST === '1' && !under(f, require('os').tmpdir())) return { ok: false, why: 'a kit test runs only a stand-in GitHub tool, never the real one' };
   const ms = until - Date.now(); if (ms < 500) return { ok: false, why: 'the ' + LIMIT_MS / 1000 + ' s limit was reached' };
   const shell = /\.(cmd|bat)$/i.test(f); // a .cmd runs only through the shell; every argument here is the kit's own, quoted
-  const r = cp.spawnSync(shell ? '"' + f + '"' : f, shell ? args.map((a) => '"' + a + '"') : args, { input: input || '', encoding: 'utf8', timeout: ms, windowsHide: true, shell, env: Object.assign({}, process.env, { GH_PROMPT_DISABLED: '1', GH_NO_UPDATE_NOTIFIER: '1', NO_COLOR: '1' }) });
+  const r = cp.spawnSync(shell ? '"' + f + '"' : f, shell ? args.map((a) => '"' + a + '"') : args, { input: input || '', encoding: 'utf8', timeout: ms, windowsHide: true, shell, cwd: (o && o.cwd) || undefined, env: Object.assign({}, process.env, { GH_PROMPT_DISABLED: '1', GH_NO_UPDATE_NOTIFIER: '1', NO_COLOR: '1' }) });
   if (r.error || r.status !== 0) return { ok: false, why: r.error && r.error.code === 'ETIMEDOUT' ? 'the GitHub tool did not answer within the ' + LIMIT_MS / 1000 + ' s limit' : 'the GitHub tool said: ' + (String(r.stderr || '').trim().split('\n')[0] || (r.error ? r.error.message : 'exit ' + r.status)).slice(0, 200) };
   return { ok: true, out: String(r.stdout || '') };
 }
@@ -234,6 +236,6 @@ function retry(dir) {
   const r = send({ last: [dir, p.last] });
   return r.error ? { ok: false, line: 'Not sent: ' + r.error + '. The record is kept; retry later.' } : { ok: true, line: r.sent.length ? 'Sent: the copy of ' + p.last + ' (one comment).' : 'Nothing was sent.' };
 }
-module.exports = { body, TYPED, PAGE, markOf, typed, onClose, start, unfinished, status, retry,
+module.exports = { gh, body, TYPED, PAGE, markOf, typed, onClose, start, unfinished, status, retry,
   setting, modeName, repoOf, copyOf, marks, lastResult, MARK_URL, sendMode, BODY_MAX, REPO, textsHash, pageTexts, TEXTS_META, names };// the second line: for the panel (flow-report-panel.js)
 if (require.main === module && process.argv[2] === '--send') { const a = process.argv.slice(3); send(a[0] === '--last' ? { last: [a[1], a[2]] } : { older: true }); }
