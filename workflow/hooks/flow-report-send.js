@@ -153,15 +153,21 @@ function afterSend(dir, file, res) {
     cp.spawnSync(process.execPath, [bp, 'explain', '--dir', dir], { stdio: 'ignore', timeout: BUILD_MS, windowsHide: true });
   } catch (e) { /* the page keeps its panel as it was */ }
 }
+/** A started mark lands whole or not at all: the next prompt never reads half of one (it would name a running send "never finished"
+ *  and drop the mark, so the real failure was never named). */
+function writeMark(mf, m) {
+  const t = mf + '.tmp'; fs.writeFileSync(t, JSON.stringify(m));
+  try { fs.renameSync(t, mf); } catch (e) { fs.writeFileSync(mf, JSON.stringify(m)); fs.rmSync(t, { force: true }); }
+}
 /** One send: job.last = [dir, file] (the flow just closed) or job.older (the user's "flow report send"). Leaves a started mark out of
  *  the repo while it runs; a failure stays in the mark for the next prompt (unfinished). { sent, error }. */
 function send(job) {
   const until = Date.now() + LIMIT_MS; const mf = L.stateHome() + '/report-started-' + process.pid + '.json';
   const m = { pid: process.pid, at: new Date().toISOString(), what: job.last ? 'the copy of the flow just closed' : 'the older records' };
-  fs.mkdirSync(L.stateHome(), { recursive: true }); fs.writeFileSync(mf, JSON.stringify(m));
+  fs.mkdirSync(L.stateHome(), { recursive: true }); writeMark(mf, m);
   let res; try { res = sendNow(job, until); } catch (e) { res = { sent: [], error: String(e.message || e).split('\n')[0] }; }
   if (job.last) afterSend(job.last[0], job.last[1], res); // the final page says what was sent, or why not
-  if (res.error) fs.writeFileSync(mf, JSON.stringify(Object.assign(m, { failed: res.error }))); else fs.rmSync(mf, { force: true });
+  if (res.error) writeMark(mf, Object.assign(m, { failed: res.error })); else fs.rmSync(mf, { force: true });
   return res;
 }
 /** Starts the sender apart from the hook: the hook does not wait, the sender outlives the prompt. */
@@ -174,7 +180,8 @@ function unfinished() {
   let files = []; try { files = fs.readdirSync(L.stateHome()).filter((f) => /^report-started-\d+\.json$/.test(f)); } catch (e) { return []; }
   const out = [];
   for (const f of files) {
-    const p = L.stateHome() + '/' + f; const m = obj(L.readJson(p, null)) || {};
+    const p = L.stateHome() + '/' + f; const read = obj(L.readJson(p, null)); const m = read || {};
+    if (!read) { try { if (Date.now() - fs.statSync(p).mtimeMs < LIMIT_MS + 10000) continue; } catch (e) { continue; } } // unreadable right now (being written): not judged yet
     if (!m.failed && alive(m.pid) && Date.now() - Date.parse(m.at) < LIMIT_MS + 10000) continue; // still running
     fs.rmSync(p, { force: true });
     out.push('[flow] The flow report send of ' + (m.what || 'a copy') + ' (started ' + String(m.at || '?').slice(0, 16).replace('T', ' ') + ') ' + (m.failed ? 'failed: ' + m.failed : 'never finished') + '. Nothing unsent was marked sent; the records are kept. Retry: node "' + L.norm(__dirname) + '/flow-state.js" report send (the last flow\'s copy), or the user types "flow report send" (older records). Tell the user in one line.');
