@@ -37,6 +37,19 @@ test('A push from the home runs the home\'s checks; a push inside projects/<x> r
   assert.match(bash(app, 'cd ../.. && git push', opts).err, /red in home/);
   assert.match(bash(home, 'cd "$X" && git push', opts).err, /^\[prepush\] Blocked: the gate cannot tell which project this push is from/);
 });
+test('A push from a folder the gate cannot find is refused, never reported as "no command is set" (2026-12-14)', () => {
+  const d = project(); red(d);
+  const r = bash(d, 'cd ' + d + '-gone && git push origin feat', { env: lockEnv() });
+  assert.equal(r.code, 2, 'a folder that is not there has no config: that is unknown, not "nothing to check"\n' + r.out);
+  assert.match(r.err, /^\[prepush\] Blocked: the gate cannot find the folder this push runs in \(.+-gone\)\. .*full path/);
+  assert.doesNotMatch(r.out + r.err, /No test, typecheck or lint command is set/);
+  if (process.platform !== 'win32') return;
+  // Git Bash names a drive as /c/...: read as C:/c/... it is a folder with no config, and the red push went through with a note.
+  const msys = d.replace(/^([A-Za-z]):/, (m, l) => '/' + l.toLowerCase());
+  for (const cmd of ['cd ' + msys + ' && git push origin feat', 'git -C ' + msys + ' push origin feat', 'cd /cygdrive' + msys + ' && git push', 'cd /mnt' + msys + ' && git push']) {
+    const p = bash(d, cmd, { env: lockEnv() }); assert.equal(p.code, 2, cmd + '\n' + p.out); assert.match(p.err, /red in .+ \(test: FAIL\)/, cmd);
+  }
+});
 test('The heavy lock: a live holder blocks the gate; a dead one is cleared', () => {
   const d = project(); green(d); const env = lockEnv(); const lock = env.AGENTIO_LOCK_DIR + '/agentio-heavy.lock';
   fs.mkdirSync(lock); fs.writeFileSync(lock + '/owner.json', JSON.stringify({ pid: process.pid, start: Date.now(), label: 'e2e' }));

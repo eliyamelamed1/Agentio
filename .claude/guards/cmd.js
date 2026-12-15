@@ -2,7 +2,7 @@
 // Reading a shell command line for the generic rules, on top of the engine's parser (flow-shell.js): the simple commands it runs
 // (wrappers like sudo, env, bash -c unwrapped), the folder each one runs in (cd, pushd, git -C), and the git calls among them.
 // A heredoc's body is text being written, not a command, so it is left out.
-const path = require('path');
+const fs = require('fs'); const path = require('path');
 const { HOOKS } = require('./common');
 const SH = require(path.join(HOOKS, 'flow-shell.js')); const W = require(path.join(HOOKS, 'flow-walk.js')); const L = require(path.join(HOOKS, 'flow-lib.js'));
 const HEREDOC = /<<-?\s*(['"]?)(\w+)\1[^\n]*\n[\s\S]*?\n\2(?=\s|$)/g;
@@ -13,7 +13,12 @@ const base = (w) => String(w || '').replace(/^.*[\\/]/, '').toLowerCase();
 const UNWRAP = SH.SHELL_WRAP;
 /** The folder a literal path names from `here`; null when it holds a variable, a glob or the folder is not known. */
 function dirOf(word, here) {
-  const w = String(word || ''); if (!here || /[$`*?{}]|%\w+%/.test(w)) return /^~(\/|$)/.test(w) ? L.norm(path.resolve(L.home(), w.slice(2))) : null;
+  let w = String(word || '');
+  // Git Bash, Cygwin and WSL name a Windows drive as /d/..., /cygdrive/d/... and /mnt/d/...: path.resolve reads that as a folder "d"
+  // on the current drive, which is not there. Read as the drive when that folder exists (2026-12-14: a red push went through).
+  const m = process.platform === 'win32' ? /^\/(?:(?:cygdrive|mnt)\/)?([A-Za-z])(\/.*)?$/.exec(w) : null;
+  if (m && fs.existsSync(m[1].toUpperCase() + ':' + (m[2] || '/'))) w = m[1].toUpperCase() + ':' + (m[2] || '/');
+  if (!here || /[$`*?{}]|%\w+%/.test(w)) return /^~(\/|$)/.test(w) ? L.norm(path.resolve(L.home(), w.slice(2))) : null;
   return L.norm(path.resolve(here, w.replace(/^~(?=\/|$)/, L.home())));
 }
 /** Every simple command: [{ words, env: { NAME: value }, here (folder or null), raw }], wrappers unwrapped, cd followed. */

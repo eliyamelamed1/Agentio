@@ -49,6 +49,7 @@ function treeHash(dir, skip) {
     // A nested repo shows as "x/" and a submodule as one gitlink entry: git sees neither's files, so they are walked.
     const subs = String(git(dir, ['ls-files', '-s', '--', '.']).stdout || '').split(/\r?\n/).filter((l) => /^160000 /.test(l)).map((l) => l.split('\t')[1] + '/');
     for (const f of others.stdout.split(/\r?\n/).filter(Boolean).concat(subs)) {
+      if (f.endsWith('/') && L.worktreeOf(dir, dir + '/' + f + 'x')) continue; // a worktree of this repository inside it is its own project (decision 0021)
       for (const g of f.endsWith('/') ? L.walkFiles(dir + '/' + f.slice(0, -1), '', []).map((x) => f + x) : [f]) stat(g);
     }
     return h.digest('hex');

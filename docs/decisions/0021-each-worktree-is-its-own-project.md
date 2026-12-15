@@ -10,3 +10,9 @@
 The guard is a tripwire, not a sandbox (decision 0018). A committed script still runs the worktree's test files, as `STATE verify` runs a project's tests. A worktree that opens its own flow is read like any other folder until that flow closes.
 
 Only the entry file is compared with the commit: a file it requires, an argument (`run-tests.js --only <file>`) or a copy over it earlier in the same command line is not, the same gaps the root checkout's trusted scripts already have. A commit is not proof anyone saw the change: a detached worktree can run a throwaway commit no branch keeps. What the rule does guarantee: the guard itself never runs the agent's code while checking (no lazy fetch, no replace refs, no fsmonitor), and an edit to the entry file that is not committed is read like any script.
+
+## A worktree inside the main checkout (2026-12-15)
+
+Claude Code puts its worktrees in `.claude/worktrees/<name>` and still names the main checkout as the project folder, so every hook read such a session as the main checkout's: the main flow's step list on each prompt, and every source edit in the worktree refused as "not in the task" of a flow it has nothing to do with. Now the project of a hook call is the worktree its cwd is in (`flow-lib.js` `projectDir`, with the same back-link check as above), wherever that worktree sits: its own flow state, its own `.flow/`. The guard alone still starts from the folder Claude Code opened (`topDir`), so the main checkout's flows guard the main checkout's own files from any cwd; a worktree's files are left out of those flows, of their seals and of the main tree's fingerprint, and the worktree's own open flow guards them instead.
+
+Limit: the turn and stop hooks follow the cwd, so a session of the main flow that moves its cwd into a worktree is read there as the worktree's until it moves back. The guard does not follow it: the main checkout's files, state and kit stay locked.
