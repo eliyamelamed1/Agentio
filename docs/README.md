@@ -85,7 +85,7 @@ Open questions, each with how it will be answered. An answered one moves to "Wha
 |---|---|
 | Why did no full local run finish inside 569 s on 14 Dec (3× slower than 12 Dec)? | `node scripts/measure-machine.js` and `node run-tests.js` on that machine |
 | How often does a pull request go red on GitHub after a green local check (the price of 0026)? | Count over two weeks from GitHub checks |
-| What share of failed test runs were a real failing test, not a timeout or setup? | The cause word each failed run stores (`timeout`, `test`, `setup`), two weeks |
+| What share of failed test runs were a real failing test, not a timeout or setup? | `STATE stats` prints "Failed runs by cause" (the word each failed run stores: `timeout`, `test`, `setup`); the flow reports carry it too. Read it after two weeks |
 | How many review findings were ever hit in real use? Is an edge-case test worth it? | Tag bugs that reached `main` with the finding that named them, two weeks |
 | Does any rule lower agents gaming tests? | Removed test lines the reviewer flags (0029), two weeks |
 | Tests' share of working time after 0026: under 10%? | `STATE stats` over the next flows |
