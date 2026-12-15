@@ -51,7 +51,7 @@ Plans are not kept; decisions are (0006). A plan's reasons that matter go into i
 | Skills, agents, the context budget | 0007, 0008, 0012 |
 | Docs, the guide page, this map, plans vs decisions | 0006, 0014, 0032 |
 | Factory, weekly check | 0009, 0010 |
-| Evals | 0013 |
+| Evals | 0013, 0033 |
 | Pace retro, stats, flow reports | 0016, 0025 |
 | Tests and shipping (local vs GitHub, ship, test rules) | 0026, 0027, 0029 |
 | Readable code, formatting | 0030 |
@@ -80,6 +80,7 @@ Open questions, each with how it will be answered. An answered one moves to "Wha
 
 | Question | How we will know |
 |---|---|
+| Does the flow do better work than one plain prompt, and at what token cost? | [evals/compare.md](../evals/compare.md): 5 tasks both ways, blind judge plus hidden tests (issue 35) |
 | Why did no full local run finish inside 569 s on 14 Dec (3× slower than 12 Dec)? | `node scripts/measure-machine.js` and `node run-tests.js` on that machine |
 | How often does a pull request go red on GitHub after a green local check (the price of 0026)? | Count over two weeks from GitHub checks |
 | What share of failed test runs were a real failing test, not a timeout or setup? | The cause word each failed run stores (`timeout`, `test`, `setup`), two weeks |

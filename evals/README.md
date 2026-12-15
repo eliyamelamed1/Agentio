@@ -63,6 +63,11 @@ names each file and why under "Invalid scorer answers (re-run these)". The five 
 agents with a small team plus skills: each packet's instructions come from that side's own roles and guides.
 `--runner fake:<dir>` feeds canned results and scorer answers: the tests drive the whole pipeline with it, without a model.
 
+## Flow against a plain prompt
+
+[compare.md](compare.md): five tasks run with the flow and with one plain prompt, judged by a fresh blind agent plus hidden
+tests; `node evals/compare.js <results.json>` gives the verdict by a fixed rule. The tasks are in `cases/compare/`.
+
 ## The retro gate
 
 `node evals/gate.js --since <ref>` runs Level 1 before (the skill text at the ref, or as it was when retro began; cached under
