@@ -109,19 +109,24 @@ function kitScript(root, abs, args) {
   if (named && LOADS_KIT.test(codeOnly(now, true))) { CHANGED.add(abs); return false; }
   return !!named;
 }
+// The kit these hooks run from (<kit>/.claude/hooks or <kit>/workflow/hooks): its committed scripts are the baseline a clone's are read against.
+const RUNNING_KIT = (() => { const p = require('path'); return L.real(L.norm(p.resolve(__dirname, '..', '..'))); })();
 /** A kit script in a clone of the kit outside the project (a cloud session's project is the home folder; the clone sits in /tmp): its
- *  root, the script's folder or the one above, holds workflow/hooks/flow-lib.js and .git. Trusted by kitScript's rules with that root.
- *  Changed since the clone's HEAD (no flow of the clone names it), a script that kitScript would trust once committed is refused with
- *  the way on (ONCE_COMMITTED): commit it, then run it again. */
+ *  root, the script's folder or the one above, holds workflow/hooks/flow-lib.js and .git. Anyone can make such a folder and commit in it,
+ *  so the clone's own HEAD proves nothing: the script is read against the RUNNING kit's committed copy of the same path. Trusted (its
+ *  listed arguments, no symlink) only when every line it has that the running kit's copy lacks reaches nothing (reachOf) and feeds no
+ *  hook (testFeeds: a prompt, stdin, `input:`, a pipe or `<` into a hook). A wholly foreign script is all new lines, read like any other. */
 function kitCloneScript(abs, args) {
-  const path = require('path');
+  const path = require('path'); const lf = (s) => String(s).replace(/\r\n/g, '\n');
+  if (!Array.isArray(args) || !fs.existsSync(RUNNING_KIT + '/workflow/hooks/flow-lib.js')) return false;
   for (let d = L.norm(path.dirname(abs)), i = 0; i < 2; i++, d = L.norm(path.dirname(d))) {
     if (!fs.existsSync(d + '/workflow/hooks/flow-lib.js') || !fs.existsSync(d + '/.git')) continue;
-    if (kitScript(d, abs, args)) return true;
     const r = L.rel(L.real(d), L.real(abs)); const spec = r !== null && Object.prototype.hasOwnProperty.call(KIT_SCRIPTS, r) ? KIT_SCRIPTS[r] : null;
-    let now = null; try { if (!fs.lstatSync(abs).isSymbolicLink()) now = fs.readFileSync(abs, 'utf8'); } catch (e) { /* unreadable: read like any script */ }
-    if (spec && Array.isArray(args) && argsOk(spec, args) && now !== null && !FEEDS(now) && !committed(d, r, now)) CHANGED.add(abs);
-    return false;
+    if (!spec || !argsOk(spec, args)) return false;
+    let now; try { if (fs.lstatSync(abs).isSymbolicLink()) return false; now = fs.readFileSync(abs, 'utf8'); } catch (e) { return false; }
+    const base = headBlob(RUNNING_KIT, r, 4 * MAX_SCRIPT); if (base === null) return false;
+    const old = new Set(lf(base).split('\n')); const added = lf(now).split('\n').filter((l) => !old.has(l)).join('\n');
+    return !reachOf(added) && !testFeeds(added);
   }
   return false;
 }
