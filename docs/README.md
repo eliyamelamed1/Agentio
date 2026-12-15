@@ -12,6 +12,7 @@ What the owner wants long term. Every plan is checked against it; a plan that go
 - A product question mid-work: the agent decides from this map and the vision, and writes it in the pull request.
 - Small stacked pull requests; GitHub's required checks are the gate; merge when green (0027).
 - A task over 60 min or 400 changed lines splits into stacked pull requests.
+- Everything that explains a decision ends up in the repo: retros, the owner's answers, the plans (0033).
 - Tests live per top folder; measure before deciding: a rule or test stays when its numbers help (0020, 0029).
 
 Source: the owner's answers in the comments of issues 29 to 42 (15 Dec), and this session's decisions.
@@ -35,6 +36,7 @@ Source: the owner's answers in the comments of issues 29 to 42 (15 Dec), and thi
 | Evals (cases, how skill text is scored) | [evals/README.md](../evals/README.md), [evals/CASES.md](../evals/CASES.md) |
 | Third-party skills and their licenses | [vendor/README.md](../vendor/README.md) |
 | The guide page and overview (generated) | `docs/guide.html`, `docs/overview.html`: `node scripts/guide.js` |
+| Retro log: each flow's lessons, what it measured, what it left open; the owner's answers per issue | [docs/retro/](retro/INDEX.md), `docs/retro/issues/<n>.md` (`node scripts/issue-notes.js <n>` in the pull request that closes it) |
 | Flow stats and measurements | `docs/flow-stats/`, [hooks-effectiveness-2026-12-14.md](hooks-effectiveness-2026-12-14.md) |
 | Checking the kit by hand in a real session | [VERIFY.md](VERIFY.md) |
 
@@ -56,6 +58,7 @@ Plans are not kept; decisions are (0006). A plan's reasons that matter go into i
 | Tests and shipping (local vs GitHub, ship, test rules) | 0026, 0027, 0029 |
 | Readable code, formatting | 0030 |
 | Plans: tasks in waves that run at the same time | 0031 |
+| Retro log, lessons to issues, the owner's answers kept | 0033 |
 
 Not here? Search the decisions: `grep -ril "<word>" docs/decisions/`. A rule with no decision behind it: say so on the questions page, do not guess.
 
@@ -89,4 +92,4 @@ Open questions, each with how it will be answered. An answered one moves to "Wha
 
 ## Adding to it
 
-At retro, write new lines under "For the knowledge map" in `.flow/RETRO.md`: a new fact with its source, a new open question with how it will be answered, or a question now answered. After the user approves the result page, add them here (one file, no flow needed). Link to the source; never copy a doc here.
+Every flow's retro is kept in [docs/retro/](retro/INDEX.md) by the engine (0033); read the newest entries when a task touches the same area. At retro, write new lines under "For the knowledge map" in `.flow/RETRO.md`: a new fact with its source, a new open question with how it will be answered, or a question now answered. After the user approves the result page, add them here (one file, no flow needed). Link to the source; never copy a doc here.
