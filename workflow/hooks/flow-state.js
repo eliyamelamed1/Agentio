@@ -12,6 +12,7 @@
 // stats --value [--json]: the weekly value report (lens proposals; never applied).
 // stats [--json]: the project's flow stats, aggregated (flow-stats.js); works with no flow open.
 // mutate <file>: the planted bug (flow-mutate.js): killed or survived, one line; works with no flow open.
+// ship: after the final approval, the push, the pull request and GitHub's auto-merge, in one command (flow-ship.js); no flow is open then.
 // report [send]: reporting's state and what waits; send retries the last closed flow's copy (flow-report.js); works with no flow open.
 const fs = require('fs');
 const L = require('./flow-lib');
@@ -195,12 +196,15 @@ if (verb === 'start') {
   let guides = ''; try { const g = L.guard('context').guidesForFlow(root, type); if (g.skip.length) guides = '\nGuides for a ' + type + ' task: ' + (g.use.join(', ') || 'none') + '. The ' + g.skip.length + ' code-only guides do not apply.'; } catch (e) { /* no guards installed */ }
   const decided = DEC.startLine(dir); // what is decided is not asked again (docs/decisions/0006)
   const depthNote = P.depthNote(L, root); if (depthNote) warn = warn.concat(depthNote);
+  warn = warn.concat(require('./flow-ship').startLines(dir, root)); // what is red on GitHub, at most 5 lines; nothing when all is green
   const noFlow = LO.fromNoFlow(dir, state); if (noFlow) warn = warn.concat(noFlow + ' file' + (noFlow > 1 ? 's' : '') + ' edited with no flow open since the last flow: taken into this flow\'s record; its result page lists them.');
   done('Flow opened. Type: ' + type + '.' + (card ? ' Card ' + card.id + ', tier ' + card.tier + '.' : '') + guides + (decided ? '\n' + decided : '') + (warn.length ? '\n' + warn.join('\n') : ''));
 }
 // The project's flow stats, the last flows' timelines, the planted bug and reporting: read-only, with or without a flow open.
 const REP = require('./flow-state-report'); const rep = { verb, rest, dir, root, state, where, fail, out: io.out, exit };
 REP.run(rep); // returns unless the verb is one of them
+// The way to the main branch: push, pull request, auto-merge (flow-ship.js). Only with no flow open; a GitHub failure is a line, not a stop.
+if (verb === 'ship') { const r = require('./flow-ship').ship(dir, root, state); if (r.code) fail(r.err); io.out(where + r.out.join('\n') + '\n'); exit(0); }
 if (!state || !state.active) fail('no flow is open. Run: start <type> "<task>"');
 REP.open(rep); // timeline, hash, plan-diff: the read-only verbs of an open flow
 if (verb === 'pace') {
@@ -296,5 +300,5 @@ if (verb === 'next') {
   S.sync(dir, state, true);
   done(fixed.concat(modeSaid ? [modeSaid] : []).join('\n') + (fixed.length || modeSaid ? '\n' : '') + 'Now in: ' + L.LABEL[state.phase]);
 }
-fail('usage: start <type> "<task>" [--card <id>] | next | task <id> | red | verify | decision [--none "<reason>"] | pace --none "<reason>" | timeline [--json|--history] | stats | status | hash | plan-diff | park "<what>" --why "<why>" [--task <id>] | need "<text>" (park first; need only when no task can move) | settle | extra <file> "<why>" | unlock <test file> | replan [--start|--cancel|--supervisor] | mutate <file> | report [send]');
+fail('usage: start <type> "<task>" [--card <id>] | next | task <id> | red | verify | decision [--none "<reason>"] | pace --none "<reason>" | timeline [--json|--history] | stats | status | hash | plan-diff | park "<what>" --why "<why>" [--task <id>] | need "<text>" (park first; need only when no task can move) | settle | extra <file> "<why>" | unlock <test file> | replan [--start|--cancel|--supervisor] | mutate <file> | report [send] | ship');
 }
