@@ -208,7 +208,7 @@ if (verb === 'start') {
 const REP = require('./flow-state-report'); const rep = { verb, rest, dir, root, state, where, fail, out: io.out, exit };
 REP.run(rep); // returns unless the verb is one of them
 // The way to the main branch: push, pull request, auto-merge (flow-ship.js). Only with no flow open; a GitHub failure is a line, not a stop.
-if (verb === 'ship') { const r = require('./flow-ship').ship(dir, root, state); if (r.code) fail(r.err); io.out(where + r.out.join('\n') + '\n'); exit(0); }
+if (verb === 'ship') { const r = require('./flow-ship').ship(dir, root, state, rest); if (r.code) fail(r.err); io.out(where + r.out.join('\n') + '\n'); exit(0); }
 if (!state || !state.active) fail('no flow is open. Run: start <type> "<task>"');
 REP.open(rep); // timeline, hash, plan-diff: the read-only verbs of an open flow
 if (verb === 'pace') {
