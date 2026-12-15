@@ -79,7 +79,7 @@ W.hookDirs.push(root + '/.claude/hooks', root + '/workflow/hooks', root + '/.cla
 // (CLAUDE_PROJECT_DIR one folder above it), or in another repo with no kit of its own: the flow hook still prints this kit's flow-state.js.
 const kitTrust = (base, abs) => { const r = L.rel(L.real(base), abs); return r !== null && (KIT_IN_PROJECT.test(r) || (H.isHome(base) || fs.existsSync(base + '/workflow/hooks/flow-lib.js')) && KIT_SOURCE.test(r) && require('./flow-script').kitSourceOk(base, abs, r)); }; // a changed source that reaches the records is read
 W.trusted.push((abs) => kitTrust(root, abs) || kitTrust(RUNNING_KIT, abs));
-W.trusted.push((abs) => require('./flow-script').worktreeKitScript(root, abs, (r) => KIT_IN_PROJECT.test(r) || KIT_SOURCE.test(r)), (abs, args) => require('./flow-script').kitScript(root, abs, args));
+W.trusted.push((abs) => require('./flow-script').worktreeKitScript(root, abs, (r) => KIT_IN_PROJECT.test(r) || KIT_SOURCE.test(r)), (abs, args) => require('./flow-script').kitScript(root, abs, args), (abs, args) => require('./flow-script').kitCloneScript(root, abs, args));
 let items;
 try {
   items = shell ? W.walkFor(tool, ti.command, startDir, home) : ti.file_path || ti.notebook_path ? [W.fileTarget(ti.file_path || ti.notebook_path, startDir, home)] : [];
