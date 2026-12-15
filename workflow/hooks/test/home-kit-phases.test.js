@@ -39,6 +39,18 @@ test('home flow in tests and build: still the current task\'s files only', () =>
   for (const phase of ['tests', 'build']) { setState(h, { phase }); no(h, 'guards/inplan.js', phase + ': another task\'s file'); }
   setState(h, { phase: 'build', current: 'T2' }); no(h, 'install.js', 'build: the installer stays locked even when the task names it');
 });
+test('home flow in build: the home\'s agentio.config.json opens for the current task that lists it, and only for it', () => {
+  const h = kitHome().home;
+  at(h, 'build', { tasks: [T1, T2], current: 'T2' });
+  ok(h, 'agentio.config.json', 'the current task lists it');
+  // The block of a file that stays locked names what is really open: the config, never the installer or the live copy.
+  const err = no(h, 'install.js', 'the installer stays locked even when the task names it'); no(h, '.claude/hooks/flow-guard.js', 'so does the live copy');
+  const open = /Open now: the kit sources of task T2 \(([^)]*)\)/.exec(err); assert.ok(open, err);
+  assert.deepEqual(open[1].split(', '), ['guards/inplan.js', 'agentio.config.json', 'test/guards/inplan.test.js'], 'only what the guard lets through is listed as open');
+  setState(h, { current: 'T1' }); no(h, 'agentio.config.json', 'another task than the current one lists it');
+  setState(h, { current: 'T2', tasks: [T1, Object.assign({}, T2, { files: ['guards/inplan.js'] })] }); no(h, 'agentio.config.json', 'no task lists it');
+  setState(h, { tasks: [T1, T2], approvals: { plan: false, explain: false } }); no(h, 'agentio.config.json', 'no approved plan');
+});
 test('home flow in review, retro or explain, or with no approved plan: the plan\'s kit sources are locked', () => {
   const h = kitHome().home;
   at(h, 'build', { tasks: [T1, T2], current: 'T1' });

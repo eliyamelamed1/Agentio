@@ -37,7 +37,8 @@ module.exports = { run, record, KIT_SOURCE };
 if (require.main === module) { const r = run(L.readStdin()); if (r.block) { process.stderr.write(r.block); process.exit(2); } }
 
 function main(input) {
-const root = L.projectDir(input);
+// The folder Claude Code opened, not the worktree a cwd is in (L.projectDir): its flows keep guarding its own files from any folder.
+const root = L.topDir(input);
 const homeRepo = H.isHome(root) ? root : null;
 const tool = input.tool_name || '';
 const ti = input.tool_input || {};
@@ -67,6 +68,18 @@ if (!homeRepo) {
     else if (L.isOn(state)) flows.push({ dir, state });
   }
 }
+// Each worktree of this repository is its own project (docs/decisions/0021): its files are not the flows' above (relOf), and its own
+// open flow (in a home: each of its projects') guards them. Read for the worktree the call comes from and for each one it writes into.
+const seenWt = new Set();
+function worktreeFlows(abs) {
+  const wt = L.worktreeOf(root, abs + '/x'); if (!wt || seenWt.has(L.lower(wt))) return; seenWt.add(L.lower(wt));
+  for (const dir of H.isHome(wt) ? H.projects(wt) : [wt]) {
+    const state = L.readState(dir); const name = path.basename(wt) + (H.same(dir, wt) ? '' : '/' + path.basename(dir));
+    if (state && state.corrupt) flows.push({ dir, wt, name, corrupt: L.damaged(dir, name, false), state: { active: true, type: 'feature', phase: 'questions', approvals: {}, tasks: [] } });
+    else if (L.isOn(state)) flows.push({ dir, wt, name, state });
+  }
+}
+worktreeFlows(startDir);
 // A prompt scheduled into the session (CronCreate, ScheduleWakeup, a trigger or send-later tool) arrives as a prompt with no mark of its
 // own: while a flow is open it could pass for the user's message. Blocked then; any other use is remembered (flow-witness.js).
 if (WIT.SCHEDULE.test(tool)) { if (flows.length) block('this schedules a prompt into Claude Code (' + tool + '), and while a flow is open (' + flows.map((f) => path.basename(f.dir)).join(', ') + ') a scheduled prompt could pass for the user\'s own message. Instead, run the work in this session in the background (run_in_background, or Monitor), or note the schedule in .flow/LATER.md for after the flow.'); WIT.markScheduled(input); return []; }
@@ -84,6 +97,7 @@ let items;
 try {
   items = shell ? W.walkFor(tool, ti.command, startDir, home) : ti.file_path || ti.notebook_path ? [W.fileTarget(ti.file_path || ti.notebook_path, startDir, home)] : [];
 } catch (e) { if (!flows.length) return []; throw e; }
+for (const it of items) if (it.kind === 'path' && it.abs) worktreeFlows(it.abs);
 // Always, flow open or not: a kit hook run by hand reads a fake prompt, so it could approve, "kit ok", "seal ok" or reset.
 const hookRun = items.find((it) => it.kind === 'hookrun'); const scriptRun = items.find((it) => it.kind === 'scriptrun');
 if (scriptRun && scriptRun.why.endsWith(require('./flow-script').ONCE_COMMITTED)) block('this runs a script that reaches the kit (' + scriptRun.why + '). As committed, the kit trusts it: commit it with the task\'s other changes.');
@@ -112,7 +126,7 @@ const blind = items.find((it) => it.kind === 'unsure' && (it.words || [String(ti
 if (!flows.length && blind && shell)
   block('the guard cannot tell which files this command changes (' + blind.why + '), and it names the kit or its records (.claude, flow-state, agentio.config). Write each path out, or use the Edit tool.');
 if (!flows.length) return [];
-const openNames = flows.map((f) => (homeRepo ? H.nameOf(homeRepo, f.dir) : path.basename(f.dir))).join(', ');
+const openNames = flows.map((f) => (f.wt ? f.name : homeRepo ? H.nameOf(homeRepo, f.dir) : path.basename(f.dir))).join(', ');
 
 // A tool run by npx and friends: its path arguments count only outside the project it runs in (inside, the tool is the user's own).
 const startProject = homeRepo ? H.projectOf(homeRepo, startDir) : root;
@@ -154,7 +168,7 @@ const kitFolders = [...new Set(anchors.map((a) => L.norm(path.dirname(a))))].fil
 // The home's own flow may change a kit source its approved plan names, by phase (H.homePlanFile, in flow-home.js); a kit block names them.
 const homeFlow = realHome ? flows.find((f) => !f.corrupt && H.same(L.real(f.dir), realHome)) : null;
 const hs = homeFlow && homeFlow.state && homeFlow.state.approvals && homeFlow.state.approvals.plan ? homeFlow.state : null; const hcur = hs && ['tests', 'build'].includes(hs.phase) && L.currentTask(hs);
-const KIT_OPEN = hcur ? ' Open now: the kit sources of task ' + hcur.id + ' (' + [].concat(hcur.files || [], hcur.tests || []).join(', ') + '), with the Edit or Write tool.' : hs && (['verify', 'simplify'].includes(hs.phase) || H.lateOpen(hs)) ? ' Open now: the kit sources the plan\'s tasks name, with the Edit or Write tool.' : ' No kit file is open now: work on the task\'s own files.';
+const KIT_OPEN = hcur ? ' Open now: the kit sources of task ' + hcur.id + ' (' + [].concat(hcur.files || [], hcur.tests || []).filter((g) => !H.staysLocked(g)).join(', ') + '), with the Edit or Write tool.' : hs && (['verify', 'simplify'].includes(hs.phase) || H.lateOpen(hs)) ? ' Open now: the kit sources the plan\'s tasks name, with the Edit or Write tool.' : ' No kit file is open now: work on the task\'s own files.';
 const KIT_GIT = (sub) => 'git ' + sub + ' runs on the home repo, and this would change the kit while a flow is open (' + openNames + '): change files one by one instead.' + KIT_OPEN + ' git push, fetch, status, add and commit are fine.';
 for (const it of items) {
   // git in the home moves the home's tracked files, the kit among them. In a project the tamper check (flow-kit.js) is the net.
@@ -166,8 +180,11 @@ for (const it of items) {
 // ---- pass 2: each open project's own rules ----
 function guardProject(f) {
   const dir = f.dir; const state = f.state; const rdir = L.real(dir);
-  const STATE_CLI = 'node "' + L.norm(__dirname) + '/flow-state.js"' + (homeRepo ? ' --project ' + H.nameOf(homeRepo, dir) : '');
-  const isHomeFlow = homeRepo && H.same(rdir, realHome);
+  // A worktree's flow: STATE runs in the worktree (its project is read from the cwd); its home, when it is one, is the worktree.
+  const STATE_CLI = f.wt ? 'cd "' + f.wt + '" && node "' + L.norm(__dirname) + '/flow-state.js"' + (H.same(dir, f.wt) ? '' : ' --project ' + path.basename(dir))
+    : 'node "' + L.norm(__dirname) + '/flow-state.js"' + (homeRepo ? ' --project ' + H.nameOf(homeRepo, dir) : '');
+  const myHome = f.wt ? (H.isHome(f.wt) ? L.real(f.wt) : null) : realHome;
+  const isHomeFlow = !!myHome && H.same(rdir, myHome);
   const code = state.type !== 'research';
   const NO_EDIT = code ? ['questions', 'plan', 'reproduce', 'retro', 'explain'] : ['questions', 'plan']; // research has a plan stop too: nothing changes before it is approved
   const replanWait = require('./flow-replan').waiting(state); // a replan is open: the plan is not approved (flow-replan.js)
@@ -177,7 +194,8 @@ function guardProject(f) {
    *  The home's flow does not own the files of its projects. */
   const relOf = (it) => {
     const r = L.rel(rdir, it.abs);
-    if (r !== null) return isHomeFlow && !H.same(H.projectOf(realHome, it.abs), realHome) ? null : r;
+    if (r !== null && L.worktreeOf(rdir, it.abs + '/x')) return null; // a worktree of this repository inside it: its own project (decision 0021)
+    if (r !== null) return isHomeFlow && !H.same(H.projectOf(myHome, it.abs), myHome) ? null : r;
     return W.reaches(it, rdir) ? '' : null;
   };
   // Files the agent never writes. The plan files freeze once the user approved them.
@@ -235,7 +253,7 @@ function guardProject(f) {
   for (const it of items) {
     if (it.kind === 'git') {
       // git on this project's work tree. push and fetch never get here (they change no working file).
-      if (L.rel(rdir, it.abs) === null || (isHomeFlow && !H.same(it.abs, rdir))) continue;
+      if (L.rel(rdir, it.abs) === null || (isHomeFlow && !H.same(it.abs, rdir)) || L.worktreeOf(rdir, it.abs + '/x')) continue; // git in a worktree moves the worktree's files
       if (it.discard) block('git ' + it.sub + ' deletes untracked files the guard cannot name (new tests among them). Delete files by name.');
       if (locked) block('git ' + it.sub + ' can change tracked files, and ' + (f.corrupt ? f.corrupt : ['plan', 'questions'].includes(state.phase) ? 'the plan is not approved yet' : 'project files are locked in the ' + state.phase + ' phase') + '. git push and git fetch are fine.');
       continue;

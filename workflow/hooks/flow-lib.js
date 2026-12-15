@@ -55,6 +55,29 @@ function openUnder(top) { // projects under top with an open flow (state kept ou
  *  home folder, not the repo. Unmarked (nor agentio.config.json): an open flow under it (holding cwd, else the latest; a cd cannot step
  *  out), else the nearest marked folder between cwd and it. Always narrower, never wider. */
 function projectDir(input) {
+  // Each worktree is its own project (docs/decisions/0021): Claude Code names the main checkout as the project folder also for a
+  // session in a worktree of it (.claude/worktrees/<name>), so the worktree is read from the cwd. Its flow state is its own.
+  const top = topDir(input); return worktreeOf(top, norm(path.resolve((input && input.cwd) || process.cwd())) + '/x') || top;
+}
+/** The checkout a file sits in, when it is a git worktree of root's own repository (its .git file points into root/.git/worktrees/,
+ *  and the repository names it back); else null. A folder is asked with a name under it (dir + '/x'). */
+function worktreeOf(root, abs) {
+  const into = lower(real(root) + '/.git/worktrees/');
+  for (let d = norm(path.dirname(abs)); ;) {
+    let st = null; try { st = fs.statSync(d + '/.git'); } catch (e) { /* not this folder */ }
+    if (st) {
+      if (!st.isFile()) return null; // a repository of its own, not a worktree
+      let m = null; try { m = /^gitdir:\s*(.+?)\s*$/m.exec(fs.readFileSync(d + '/.git', 'utf8')); } catch (e) { return null; } if (!m) return null;
+      const gd = real(norm(path.resolve(d, m[1]))); if (!lower(gd + '/').startsWith(into)) return null;
+      // The back-link: root's repository names this checkout as its worktree (a .git file alone can be written by anyone).
+      let back = ''; try { back = fs.readFileSync(gd + '/gitdir', 'utf8').trim(); } catch (e) { return null; }
+      return lower(real(norm(path.resolve(gd, back)))) === lower(real(d + '/.git')) ? d : null;
+    }
+    const up = norm(path.dirname(d)); if (up === d) return null; d = up;
+  }
+}
+/** The folder Claude Code opened (projectDir before the worktree is read from the cwd): the guard keeps its flows guarding its files. */
+function topDir(input) {
   const start = norm(path.resolve((input && input.cwd) || process.cwd())); const env = process.env.CLAUDE_PROJECT_DIR; const top = env && norm(path.resolve(env));
   if (!env) return nearestMarked(start, null) || start;
   if (PROJECT_MARKS.concat('/agentio.config.json').some((m) => fs.existsSync(top + m))) return norm(env);
@@ -294,4 +317,4 @@ const PAGE_FILES = ['build-page.js', 'plan-page.js', 'modules-svg.js', 'page-tem
 function modulesRel(dir) { const p = ((readJson(dir + '/agentio.config.json', {}) || {}).paths || {}).modules; return lower(norm(typeof p === 'string' && p.trim() ? p.trim() : 'modules.json').replace(/^\.\//, '')); }
 function readStdin() { try { return JSON.parse(fs.readFileSync(0, 'utf8') || '{}'); } catch (e) { return {}; } }
 
-module.exports = { PAGE_FILES, modulesRel, CLOSE_RULE, closeProblem, setting, switchesAt, factoryConfig, cardsDir, factory, APPROVAL_WORDS, APPROVAL_NAMED, wordsRe, guard, damaged, damagedLine, real, stateHome, mirrorPath, planHash, isType, walkFiles, TYPES, LABEL, PROOF_PHASES, quick, FIX_ROUNDS, REVIEW_ROUNDS, norm, lower, clean, projectDir, flowDir, statePath, readJson, readState, writeState, isOn, rel, globToRe, matchAny, isTestFile, taskOf, currentTask, readConfig, detectConfig, run, tail, runChecks, treeHash, writeVerify, stepList, waiting, stopWaiting, readStdin, nocase, keyLower, home: () => norm(os.homedir()) };
+module.exports = { topDir, worktreeOf, PAGE_FILES, modulesRel, CLOSE_RULE, closeProblem, setting, switchesAt, factoryConfig, cardsDir, factory, APPROVAL_WORDS, APPROVAL_NAMED, wordsRe, guard, damaged, damagedLine, real, stateHome, mirrorPath, planHash, isType, walkFiles, TYPES, LABEL, PROOF_PHASES, quick, FIX_ROUNDS, REVIEW_ROUNDS, norm, lower, clean, projectDir, flowDir, statePath, readJson, readState, writeState, isOn, rel, globToRe, matchAny, isTestFile, taskOf, currentTask, readConfig, detectConfig, run, tail, runChecks, treeHash, writeVerify, stepList, waiting, stopWaiting, readStdin, nocase, keyLower, home: () => norm(os.homedir()) };

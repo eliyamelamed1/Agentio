@@ -73,19 +73,24 @@ function activeProject(home, cwd) {
 // The home's own flow builds the kit itself: a kit source its approved plan names may change. In tests and build only the current
 // task's (the guard's pass 2 then holds it to that task, its red test first); in verify and simplify those of any task (a test for a
 // surviving planted bug, dead code removed; pass 2 still wants a task whose test ran red, and no locked test). Review, retro and
-// explain lock them again in the strict way; the loose way keeps them open there (lateOpen). The live copy (.claude/), install.js and
-// agentio.config.json stay locked in every phase, named or not: sources reach the running hooks only through install.js, which cannot
-// run while a flow is open.
-/** The kit source `it` writes, relative to the home, when the home's flow `st` has an approved plan; else null. */
-function planSource(realHome, st, it) {
+// explain lock them again in the strict way; the loose way keeps them open there (lateOpen). The live copy (.claude/) and install.js
+// stay locked in every phase, named or not: sources reach the running hooks only through install.js, which cannot run while a flow is
+// open. The home's own agentio.config.json opens in tests and build for the current task that lists it (the user approved that plan);
+// in every other case it stays locked, and a project's config is never the home task's file.
+/** The kit source `it` writes, relative to the home, when the home's flow `st` has an approved plan; else null.
+ *  config: the home's own agentio.config.json counts too (the current task's only, homePlanFile). */
+function planSource(realHome, st, it, config) {
   if (!st || it.folder || it.glob || !(st.approvals && st.approvals.plan)) return null;
   const rs = L.rel(realHome, it.abs);
   // KIT_SOURCE lives in flow-guard.js (read lazily: the guard requires this file first).
-  return rs !== null && !/^install\.js$/i.test(rs) && require('./flow-guard').KIT_SOURCE.test(rs) ? rs : null;
+  return rs !== null && !/^install\.js$/i.test(rs) && (require('./flow-guard').KIT_SOURCE.test(rs) || (!!config && HOME_CONFIG.test(rs))) ? rs : null;
 }
+const HOME_CONFIG = /^agentio\.config\.json$/i;
+/** A file a task names that no plan opens: the installer and the live copy. A kit block does not list these as open. */
+const staysLocked = (glob) => /^(install\.js$|\.claude(\/|$))/i.test(L.norm(String(glob)).replace(/^\.\//, ''));
 /** Tests and build: true when the write `it` is a file of the current task. homeFlowState: the home's own open flow state, or null. */
 function homePlanFile(realHome, homeFlowState, it) {
-  const st = homeFlowState; const rs = planSource(realHome, st, it);
+  const st = homeFlowState; const rs = planSource(realHome, st, it, true);
   const cur = rs && ['tests', 'build'].includes(st.phase) ? L.currentTask(st) : null;
   return !!cur && L.matchAny([].concat(cur.files || [], cur.tests || []), rs);
 }
@@ -123,4 +128,4 @@ function installLine(home, state) {
   return '[flow] Now run `node install.js --home`' + (was ? '' : ', if the tree is as verified') + ': .claude/ gets the files this flow changed.';
 }
 
-module.exports = { isOpen, isHome, validName, names, reserved, reservedNote, inReserved, projectOf, projects, nameOf, byName, openProjects, readPointer, writePointer, activeProject, same, homePlanFile, homePlanFileLate, lateOpen, installLine, outsideHash, records };
+module.exports = { isOpen, isHome, validName, names, reserved, reservedNote, inReserved, projectOf, projects, nameOf, byName, openProjects, readPointer, writePointer, activeProject, same, staysLocked, homePlanFile, homePlanFileLate, lateOpen, installLine, outsideHash, records };

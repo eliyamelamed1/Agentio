@@ -61,7 +61,7 @@ function unlock(dir, state, args, name) {
   if (!(state.approvals && state.approvals.plan)) return { error: 'unlock needs a plan the user approved; this flow has none (' + state.type + ').' };
   const rel = L.norm(String(args[0] || '').trim()).replace(/^(\.\/)+/, '');
   if (!rel || args.length !== 1) return { error: 'usage: unlock <test file>: one locked test file, by its path in the project.' };
-  const task = (state.tasks || []).find((t) => L.matchAny(t.tests, rel));
+  const owners = (state.tasks || []).filter((t) => L.matchAny(t.tests, rel)); const task = owners.find((t) => t.locked) || owners[0]; // two tasks list it: the one that locked it, as the guard reads it
   if (!task) return { error: rel + ' is no test of any task of the plan: only a locked test of the plan opens this way.' };
   if (!task.locked) return { error: rel + ' is not locked (task ' + task.id + ' has not run red, or its tests are open already): no unlock needed.' };
   const sealed = sealOf(dir, task.id); const key = Object.keys(sealed).find((f) => same(f, rel));
