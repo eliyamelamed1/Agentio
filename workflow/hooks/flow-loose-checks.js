@@ -12,7 +12,8 @@
 //    counts. Each rise is kept in the state home, recorded ("time-limit", in the timeline too) and said. A STATE command runs inside one
 //    Bash call, which is stopped after 10 minutes: there a run gets at most what is left of FG s since the command started, and the
 //    answer says so; the Stop hook (strict) gets what is left of its own timeout less a margin (flow-proof.js stopRoom). A run cut
-//    there counts as timed out (a red run), so a suite slower than the room still reaches "kept for the end".
+//    there counts as timed out (a red run), so a suite slower than the room still reaches "kept for the end". A run that times out is
+//    killed with everything it started (killTree), so no test run lives on behind it.
 //  - Both ways: the red run of one task runs only its test files when a per-file command is known (commands.testFile, or the kit's
 //    run-tests.js --only); else the full run, never a failure for that.
 const fs = require('fs'); const crypto = require('crypto');
@@ -57,6 +58,18 @@ function timed(dir, cfg, cmd, runner, room) {
     if (next < to) notes.push(cap(to));
   }
   return Object.assign({}, r, { rises, notes: Array.from(new Set(notes)) });
+}
+/** Kills what a timed-out run left behind (L.run): the timeout of spawnSync kills only the shell, and the test run under it lived on.
+ *  Linux, macOS: the shell was started as the leader of its own process group, and the group is killed as one. Windows: the shell is
+ *  dead, but its children still name it as their parent; each is killed with its own tree. since (ms, when the run started): on
+ *  Windows a pid is soon given to a new process, so only a child made since then counts. Never throws; nothing to kill is fine. */
+function killTree(pid, since) {
+  if (!Number.isInteger(pid) || pid <= 1) return; // -pid below: 0 and 1 would name this process's own group and every process
+  if (process.platform !== 'win32') { try { process.kill(-pid, 'SIGKILL'); } catch (e) { /* ESRCH: nothing of it is left */ } return; }
+  const cp = require('child_process'); const o = { encoding: 'utf8', timeout: 20000, windowsHide: true };
+  const young = since > 0 ? " | Where-Object { $_.CreationDate -ge [datetime]'" + new Date(since - 1000).toISOString() + "' }" : '';
+  const kids = cp.spawnSync('powershell', ['-NoProfile', '-NonInteractive', '-Command', "Get-CimInstance Win32_Process -Filter 'ParentProcessId=" + pid + "'" + young + ' | ForEach-Object { $_.ProcessId }'], o);
+  for (const k of String(kids.stdout || '').split(/\r?\n/).map((x) => x.trim()).filter((x) => /^\d+$/.test(x))) cp.spawnSync('taskkill', ['/PID', k, '/T', '/F'], o);
 }
 const capLine = (sec) => 'The time limit is ' + sec + ' s, but a STATE command gives a run at most ' + FG + ' s (a Bash call stops after 10 minutes): call it with the Bash timeout at 600000. A run cut there counts as timed out.';
 /** After the checks (flow-lib runChecks): a green full run sets the system's limit to 2 x its longest command. The rises it made. */
@@ -144,4 +157,4 @@ function redCmd(dir, cfg, files) {
   if (/^node\s+(\.\/)?run-tests\.js\s*$/.test(String(cfg.test || '').trim()) && fs.existsSync(dir + '/run-tests.js')) return q.map((f) => 'node run-tests.js --only ' + f).join(' && ');
   return cfg.test;
 }
-module.exports = { engineSec, raised, limit, timed, after, said, stopFree, core, mark, sameTree, redOk, gate, greenClaims, redCmd, stateCommand };
+module.exports = { engineSec, raised, limit, timed, killTree, after, said, stopFree, core, mark, sameTree, redOk, gate, greenClaims, redCmd, stateCommand };

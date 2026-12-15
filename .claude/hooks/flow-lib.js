@@ -166,9 +166,9 @@ function readConfig(dir) { return Object.assign(detectConfig(dir), repoCommands(
 function run(cmd, dir, timeoutSec) {
   const env = Object.assign({}, process.env, { CI: '1', FLOW_HOOK: '1' }); delete env.NODE_TEST_CONTEXT; // a hook started from inside a test run must still run the project's tests
   const t0 = Date.now();
-  const r = cp.spawnSync(cmd, { cwd: dir, shell: true, encoding: 'utf8', timeout: (timeoutSec || 240) * 1000, env, maxBuffer: 32 * 1024 * 1024 });
+  const r = cp.spawnSync(cmd, { cwd: dir, shell: true, encoding: 'utf8', timeout: (timeoutSec || 240) * 1000, env, maxBuffer: 32 * 1024 * 1024, detached: process.platform !== 'win32' }); // detached: the shell leads its own process group
   const out = ((r.stdout || '') + (r.stderr || '')).trim();
-  const timedOut = !!(r.error && r.error.code === 'ETIMEDOUT');
+  const timedOut = !!(r.error && r.error.code === 'ETIMEDOUT'); if (r.error) require('./flow-loose-checks').killTree(r.pid, t0); // cut (time, or too much output): only the shell was killed
   return { cmd, ok: r.status === 0 && !timedOut, code: r.status, timedOut, out, ms: Date.now() - t0 };
 }
 const tail = (text, lines) => String(text).split(/\r?\n/).slice(-lines).join('\n');

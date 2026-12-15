@@ -106,7 +106,7 @@ function testFiles(task) {
 }
 function verify() {
   if (state.phase === 'retro' && state.decision) ST.syncPace(dir, root, state, S.accept, io.err); const checks = L.runChecks(dir); // the stats record's pace made true before the run
-  for (const r of checks.results) T.run(dir, 'verify ' + r.key, r.cmd, r.ms, r.ok);
+  for (const r of checks.results) T.run(dir, 'verify ' + r.key, r.cmd, r.ms, r.ok, T.cause(r));
   L.writeVerify(dir, checks);
   state.verified = checks.green; state.verifiedTree = checks.green ? L.treeHash(dir) : null; state.verifiedOutside = checks.green ? H.outsideHash(dir) : null; LC.mark(dir, state, checks.green); // flow-home installLine
   checks.said = LC.gate(dir, state, checks); return checks; // the loose way: red runs counted at the gates, kept for the end at the limit

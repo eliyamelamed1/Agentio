@@ -76,7 +76,7 @@ function proof(root, dir, name, pause) {
   if (pause && HP.enabled(dir) && pause()) return ok; // a helper agent still works: no check, no round (flow-helpers.js: on unless the owner sets flow.helperPause to false; its limits bound this)
 
   const checks = L.runChecks(dir, { changed: L.quick(state), room: stopRoom }); require('./flow-loose-checks').said(dir, state, checks); // a rise of the time limit: recorded
-  for (const r of checks.results) T.run(dir, 'proof ' + r.key, r.cmd, r.ms, r.ok);
+  for (const r of checks.results) T.run(dir, 'proof ' + r.key, r.cmd, r.ms, r.ok, T.cause(r));
   if ((state.needYou || require('./flow-replan').ready(state)) && checks.results.length && !checks.green) {
     // The agent asked the user something itself (STATE need, or a changed plan that waits for the user's ok: flow-replan.js; a replan
     // only started waits for nobody, so the proof runs as usual). It may stop, but once, after saying that the checks are red.
@@ -117,7 +117,7 @@ function proof(root, dir, name, pause) {
 function quickGate(dir, state) {
   const tree = L.treeHash(dir); if (state.verified && tree && tree === state.verifiedTree) return null;
   const checks = L.runChecks(dir, { changed: true }); require('./flow-loose-checks').said(dir, state, checks);
-  for (const r of checks.results) T.run(dir, 'simplify ' + r.key, r.cmd, r.ms, r.ok);
+  for (const r of checks.results) T.run(dir, 'simplify ' + r.key, r.cmd, r.ms, r.ok, T.cause(r));
   if (checks.green) return null;
   L.writeVerify(dir, checks);
   const red = checks.results.filter((r) => !r.ok).map((r) => r.key + (r.timedOut ? ' (timed out)' : '')).join(', ');

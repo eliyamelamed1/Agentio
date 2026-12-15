@@ -46,6 +46,9 @@ const blocks = (body) => Array.from(String(body).matchAll(/```json\n([\s\S]*?)\n
 
 const sleep = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
 function waitFor(fn, ms) { const end = Date.now() + (ms || 25000); let v = fn(); while (!v && Date.now() < end) { sleep(150); v = fn(); } return v; }
+/** The senders that left a started mark, by process id; gone: that process no longer runs. */
+const senders = () => fs.readdirSync(H.HOME + '/.claude/flow-state').map((f) => /^report-started-(\d+)\.json$/.exec(f)).filter(Boolean).map((m) => Number(m[1]));
+const gone = (pid) => { try { process.kill(pid, 0); return false; } catch (e) { return e.code !== 'EPERM'; } };
 const sent = (d) => L.readJson(d + '/docs/flow-stats/reported.json', {});
 const recordOf = (d) => path.posix.basename(state(d).statsFile);
 
@@ -123,9 +126,19 @@ test('A send that failed or never finished is named at the next prompt, once; ST
   assert.equal(blocks(comments().slice(before)[0].stdin)[1].texts.task, 'add login', 'the flow just closed keeps its texts on a retry');
   assert.match(cli(d, 'report', 'send').out, /Nothing to retry/i);
   const e = fresh(); ctl('kill', 1); atExplain(e); const n = comments().length; assert.equal(say(e, 'ok').code, 0);
-  assert.ok(waitFor(() => comments().length > n), 'the sender reached the GitHub tool'); sleep(1500); ctl('kill', null);
+  assert.ok(waitFor(() => comments().length > n), 'the sender reached the GitHub tool');
+  assert.ok(waitFor(() => senders().length && senders().every(gone)), 'the sender is gone'); ctl('kill', null); // not a fixed wait: a loaded machine needs longer
   assert.match(say(e, 'hello').out, /never finished/i, 'a sender that died is named');
   assert.equal(sent(e)[recordOf(e)], undefined);
+});
+
+test('A started mark that cannot be read yet is left alone: the send is judged once the mark is whole (a slow machine named a running send "never finished")', () => {
+  const mf = H.HOME + '/.claude/flow-state/report-started-999999.json'; fs.mkdirSync(path.dirname(mf), { recursive: true });
+  fs.writeFileSync(mf, ''); assert.deepEqual(R.unfinished(), [], 'half written: nothing is named'); assert.ok(fs.existsSync(mf), 'and the mark stays');
+  fs.writeFileSync(mf, JSON.stringify({ pid: 999999, at: new Date().toISOString(), what: 'the copy of the flow just closed', failed: 'HTTP 401' }));
+  assert.match(R.unfinished().join('\n'), /failed: HTTP 401/); assert.deepEqual(R.unfinished(), [], 'named once');
+  fs.writeFileSync(mf, ''); const old = new Date(Date.now() - 60000); fs.utimesSync(mf, old, old);
+  assert.match(R.unfinished().join('\n'), /never finished/, 'an unreadable mark past the limit is still named');
 });
 
 test('No flow open: "flow report on" works and STATE report shows it; from a session that scheduled a prompt it is refused', () => {
