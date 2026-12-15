@@ -12,7 +12,8 @@
 //   node run-tests.js --changed [--base <ref>]  while building: only the tests that cover the files changed since <ref> (default:
 //                                the merge-base with main) plus uncommitted ones (scripts/test-map.js says which and why); an
 //                                unmapped change runs the full set and says why
-// Output: one line per file as it finishes, then every failure in full, then the totals. Exit 1 when anything failed.
+// Output: one line per file as it finishes, then every failure in full, then the totals. Exit 1 when anything failed; a test file that
+// ran no test counts as failed ("0 tests ran").
 // Temp dirs: every test file runs with its own TMPDIR/TEMP/TMP (a fresh dir under the real temp dir), so every mkdtemp in the test, in its
 // helpers and in the scripts it spawns lands there; the dir is removed when the file ends. A failed file keeps it only with
 // AGENTIO_KEEP_TMP=1, and the kept path is printed. (`node --test <file>` alone does not go through here and still leaves its dirs.)
@@ -107,6 +108,14 @@ const NCC = process.env.NODE_COMPILE_CACHE ? null : path.join(os.tmpdir(), 'agen
 const env = Object.assign({}, process.env, { AGENTIO_TEST: '1', AGENTIO_EVALS_CASE_CACHE: CASES }, NCC ? { NODE_COMPILE_CACHE: NCC } : {}); delete env.NODE_TEST_CONTEXT;
 const t0 = Date.now(); const done = []; const fmt = (ms) => (ms / 1000).toFixed(1) + ' s';
 const num = (out, k) => { const m = new RegExp('^# ' + k + ' (\\d+)\\s*$', 'gm'); let v = 0; let x; while ((x = m.exec(out))) v = Number(x[1]); return v; };
+// A test job that ran no test proves nothing, so it is red ("0 tests ran"). Node reports a file with no test in it (an empty file, one that
+// left before its first test) as ONE passing test named after the file itself, exit 0; a file with only empty suites as "# tests 0".
+const flat = (s) => String(s).replace(/[\\/]/g, '').toLowerCase(); // TAP doubles a backslash; a drive letter's case is not kept
+function ranNone(job, r) {
+  if (job.args[0] !== '--test' || r.code !== 0) return false; if (r.tests === 0) return true;
+  const m = /^ok 1 - (.+?)\s*$/m.exec(r.out); const f = job.args[job.args.length - 1];
+  return r.tests === 1 && num(r.out, 'suites') === 0 && !!m && [f, path.relative(ROOT, f)].some((p) => flat(p) === flat(m[1])); // its full path, or the one from here
+}
 function runOne(job) {
   return new Promise((resolve) => {
     const start = Date.now(); let out = '';
@@ -117,9 +126,9 @@ function runOne(job) {
     child.stdout.on('data', (d) => { out += d; }); child.stderr.on('data', (d) => { out += d; });
     child.on('close', (code) => {
       const r = { job, code, out, ms: Date.now() - start, tests: num(out, 'tests'), pass: num(out, 'pass'), fail: num(out, 'fail'), skipped: num(out, 'skipped') };
-      const ok = code === 0;
+      r.none = ranNone(job, r); if (r.none) r.tests = r.pass = 0; const ok = code === 0 && !r.none; r.bad = !ok;
       if (tmp) { if (!ok && KEEP_TMP) console.log('  kept temp dir of ' + job.name + ': ' + tmp); else try { fs.rmSync(tmp, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }); } catch (e) { console.log('  could not remove ' + tmp + ': ' + e.message); } }
-      console.log((ok ? '✓ ' : '✗ ') + job.name + '  ' + (job.args[0] === '--test' ? r.tests + ' tests' + (r.fail ? ', ' + r.fail + ' failed' : '') + (r.skipped ? ', ' + r.skipped + ' skipped' : '') + '  ' : '') + fmt(r.ms));
+      console.log((ok ? '✓ ' : '✗ ') + job.name + '  ' + (job.args[0] === '--test' ? (r.none ? '0 tests ran' : r.tests + ' tests' + (r.fail ? ', ' + r.fail + ' failed' : '') + (r.skipped ? ', ' + r.skipped + ' skipped' : '')) + '  ' : '') + fmt(r.ms));
       done.push(r); resolve();
     });
   });
@@ -139,8 +148,8 @@ function failures(r) {
   await pool(jobs.filter((j) => !j.serial), workers);
   await pool(jobs.filter((j) => j.serial), 1);
   for (const d of [CASES, NCC].filter(Boolean)) try { fs.rmSync(d, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }); } catch (e) { console.log('  could not remove ' + d + ': ' + e.message); }
-  const bad = done.filter((r) => r.code !== 0);
-  for (const r of bad) console.log('\n===== FAILED: ' + r.job.name + ' (exit ' + r.code + ') =====\n' + (r.job.args[0] === '--test' ? failures(r) : r.out.trim()));
+  const bad = done.filter((r) => r.bad);
+  for (const r of bad) console.log('\n===== FAILED: ' + r.job.name + ' (' + (r.none ? '0 tests ran' : 'exit ' + r.code) + ') =====\n' + (r.none ? 'No test ran in this file, so it proves nothing: it has no test, or it ended before its first one.' : r.job.args[0] === '--test' ? failures(r) : r.out.trim()));
   const sum = (k) => done.reduce((n, r) => n + r[k], 0);
   const wall = Date.now() - t0;
   if (mode !== 'only') try { fs.writeFileSync(TIMES, JSON.stringify({ mode, workers, wallMs: wall, files: Object.fromEntries(Object.entries(last).concat(done.map((r) => [r.job.name, r.ms]))) })); } catch (e) { /* only a convenience */ }

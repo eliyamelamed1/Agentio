@@ -2,7 +2,7 @@
 // The flow's timeline, so "how could the next flow be faster" (the pace retro) and the flow stats start from data, not opinion.
 // Kept out of the repo beside the flow state: ~/.claude/flow-state/<id>.timeline.jsonl, one JSON line per event:
 //   start {type, task} · phase {from, to} · review {round, lens, result, findings, ids, items [{ids, sev, files}], fixed refs} ·
-//   run {what, cmd, ms, ok} · reopen {} (the user answered the explain stop with words, not an approval) ·
+//   run {what, cmd, ms, ok, why (a failed gate run: timeout, test or setup; cause())} · reopen {} (the user answered the explain stop with words, not an approval) ·
 //   wait {from, ms, phase, stop, cause} (a Stop of the main agent until the next prompt: the user's time, never work time; cause:
 //   a planned stop (PLANNED), "agent asked", "hook asked", or "turn ended" with nothing asked: the last three are unplanned stops) ·
 //   task {id} (the engine moved to this task: its time is until the next task event or the review) · agent {phase, id (short hash), type} (the first write of a sub-agent in a phase) · file {who: main|helper, id, type, path} (a session's or a helper's own session file, the first time an event names it: flow-usage.js reads its numbers) · seal {} · retro {kept, rolledBack} · replan {added, changed, dropped} · replan-start {} · replan-cancel {} (flow-replan.js) · end {how}
@@ -167,7 +167,12 @@ function authors(dir) {
   let text = ''; try { text = fs.readFileSync(L.statePath(dir).replace(/\.json$/, '.authors.jsonl'), 'utf8'); } catch (e) { return []; }
   return text.split('\n').filter(Boolean).map((l) => { try { return JSON.parse(l); } catch (e) { return null; } }).filter((x) => x && x.at && x.file);
 }
-const run = (dir, what, cmd, ms, ok) => add(dir, { k: 'run', what, cmd: String(cmd || '').slice(0, CMD_MAX), ms, ok: !!ok });
+/** Why a run failed, one of WHY and only on a failed run: the key `why` of a run event, of the summary's runs and of the stats record. */
+const WHY = ['timeout', 'test', 'setup']; const whyOf = (ok, why) => (!ok && WHY.includes(why) ? { why } : {});
+const run = (dir, what, cmd, ms, ok, why) => add(dir, Object.assign({ k: 'run', what, cmd: String(cmd || '').slice(0, CMD_MAX), ms, ok: !!ok }, whyOf(ok, why)));
+/** The cause of a failed run (a result of L.run): its time limit; a failing test in its output (a TAP "not ok" line, "# fail N" above 0,
+ *  the kit runner's own line of a failed file, another runner's "N failed" or "N failing"); else setup: the command did not get as far as a test result. undefined: the run is green. */
+const cause = (r) => (r.ok ? undefined : r.timedOut ? 'timeout' : /^\s*not ok \d|^# fail [1-9]|^✗ |(^|\s)[1-9]\d* (failed|failing)\b/m.test(r.out || '') ? 'test' : 'setup');
 
 /** Everything the pace agent, the explain page and the stats need, from the events alone. now: for a flow still open. */
 function summarize(events, now, writes) {
@@ -194,7 +199,7 @@ function summarize(events, now, writes) {
   for (const a of ev.filter((e) => e.k === 'agent')) if (phases[a.phase]) phases[a.phase].agents += 1;
   for (const p of Object.values(phases)) p.workMs = Math.max(0, p.ms - p.waitMs);
   const reviews = ev.filter((e) => e.k === 'review').map((e) => ({ round: e.round, lens: e.lens, result: e.result, findings: e.findings, ids: e.ids || [], titles: e.titles || [] }));
-  const runs = ev.filter((e) => e.k === 'run').map((e) => ({ what: e.what, cmd: e.cmd, ms: e.ms, ok: e.ok }));
+  const runs = ev.filter((e) => e.k === 'run').map((e) => Object.assign({ what: e.what, cmd: e.cmd, ms: e.ms, ok: e.ok }, whyOf(e.ok, e.why)));
   const agents = ev.filter((e) => e.k === 'agent').map((e) => ({ phase: e.phase, type: e.type }));
   const retro = ev.filter((e) => e.k === 'retro').reduce((a, e) => ({ kept: a.kept + (e.kept || 0), rolledBack: a.rolledBack + (e.rolledBack || 0) }), { kept: 0, rolledBack: 0 });
   const totalMs = Math.max(0, to - from);
@@ -284,4 +289,4 @@ function table(s) {
   if (s.seals) rows.push('Seal breaks: ' + s.seals);
   return rows.join('\n');
 }
-module.exports = { PAGES, MARKS, UNMARKED, WORDS_MAX, pageOf, authors, qualityLine, add, read, begin, onEvent, reviewRound, findingsOf, run, summarize, history, dur, line, table, biggest, file, histFile, HISTORY };
+module.exports = { PAGES, MARKS, UNMARKED, WORDS_MAX, pageOf, authors, qualityLine, add, read, begin, onEvent, reviewRound, findingsOf, run, cause, summarize, history, dur, line, table, biggest, file, histFile, HISTORY };

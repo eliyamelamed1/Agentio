@@ -97,7 +97,7 @@ function build(dir, root, state, now) {
     findings: { total: s.findings, real: s.realFindings, judged: s.judgedFindings, severity: s.severity, perReviewHour: s.findingsPerReviewHour }, escapes: s.escapes,
     files: Array.from(new Set((state.tasks || []).flatMap((t) => (t.files || []).concat(t.tests || [])))).slice(0, 40), // paths only: a later bug flow on them is an escape
     estimate: estimateOf(state, s, T.authors(dir)),
-    runs: s.runs.map((r) => ({ what: r.what, ms: r.ms, ok: r.ok })), testMs: s.testMs,
+    runs: s.runs.map((r) => Object.assign({ what: r.what, ms: r.ms, ok: r.ok }, r.why ? { why: r.why } : {})), testMs: s.testMs, // why: a failed gate run's cause (timeout, test, setup)
     agents: { count: s.agents.length, models }, pace: { none: !!(state.pace && state.pace.none), by: require('./flow-pace').writer(dir) }, retro: s.retro, sealBreaks: s.seals, blocks: blocks(dir, state.started), hooks: hookVerdicts(dir),
     cost: state.statsCost || null, kit: kitVersion(root, state), texts: texts(dir, state),
     usage, // tokens and compactions from the session files; null: none noted (unknown)
