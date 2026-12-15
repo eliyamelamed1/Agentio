@@ -161,13 +161,27 @@ function writeMark(mf, m) {
   const t = mf + '.tmp'; fs.writeFileSync(t, JSON.stringify(m));
   try { fs.renameSync(t, mf); } catch (e) { fs.writeFileSync(mf, JSON.stringify(m)); fs.rmSync(t, { force: true }); }
 }
+/** One sender at a time on this machine: the detached sender and STATE report send both read what is unsent, so two at once would post
+ *  one record twice. The lock file holds the sender's pid; a lock whose sender is gone, or older than the send limit, is taken over.
+ *  Waits until `until` for a running sender; false when it is still running then. */
+const LOCK = () => L.stateHome() + '/report-send.lock';
+function lock(until) {
+  for (;;) {
+    try { fs.writeFileSync(LOCK(), String(process.pid), { flag: 'wx' }); return true; } catch (e) { if (e.code !== 'EEXIST') return true; } // no lock possible: send as before
+    let pid = 0; let age = 0; try { pid = Number(fs.readFileSync(LOCK(), 'utf8')); age = Date.now() - fs.statSync(LOCK()).mtimeMs; } catch (e) { continue; }
+    if (!pid || !alive(pid) || age > LIMIT_MS + 10000) { fs.rmSync(LOCK(), { force: true }); continue; }
+    if (Date.now() >= until) return false;
+    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 200);
+  }
+}
 /** One send: job.last = [dir, file] (the flow just closed) or job.older (the user's "flow report send"). Leaves a started mark out of
  *  the repo while it runs; a failure stays in the mark for the next prompt (unfinished). { sent, error }. */
 function send(job) {
   const until = Date.now() + LIMIT_MS; const mf = L.stateHome() + '/report-started-' + process.pid + '.json';
   const m = { pid: process.pid, at: new Date().toISOString(), what: job.last ? 'the copy of the flow just closed' : 'the older records' };
   fs.mkdirSync(L.stateHome(), { recursive: true }); writeMark(mf, m);
-  let res; try { res = sendNow(job, until); } catch (e) { res = { sent: [], error: String(e.message || e).split('\n')[0] }; }
+  let res; const locked = lock(until);
+  try { res = locked ? sendNow(job, until) : { sent: [], error: 'a send is already running' }; } catch (e) { res = { sent: [], error: String(e.message || e).split('\n')[0] }; } finally { if (locked) fs.rmSync(LOCK(), { force: true }); }
   if (job.last) afterSend(job.last[0], job.last[1], res); // the final page says what was sent, or why not
   if (res.error) writeMark(mf, Object.assign(m, { failed: res.error })); else fs.rmSync(mf, { force: true });
   return res;

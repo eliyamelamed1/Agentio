@@ -79,7 +79,7 @@ test('Sent by itself: reporting on, a final approval while the GitHub tool is sl
   assert.deepEqual(posted[0].args.slice(0, 3), ['issue', 'comment', '7']); assert.ok(posted[0].args.includes('eliyamelamed1/Agentio'), 'the default destination');
   const [nums, more] = blocks(posted[0].stdin);
   assert.equal(nums.type, 'feature'); assert.equal(nums.closed, 'done'); assert.equal(nums.texts, undefined, 'the numbers block holds no text');
-  assert.equal(more.texts.task, 'add login'); assert.deepEqual(more.texts.lessons, ['The red test caught a wrong field'], 'a line with an @name is never posted');
+  assert.equal(more.texts.task, 'add login'); assert.deepEqual(more.texts.lessons, ['The red test caught a wrong field', 'Thanks @ octocat for the idea'], 'an @name is posted as "@ name": it links and notifies no one');
   assert.ok(!posted[0].stdin.includes('@octocat')); assert.ok(posted[0].stdin.length < 65536);
   assert.ok(ST.verified(d).recs.some((r) => r.file === file), 'the record itself was never edited: it still passes its hash check');
   const next = say(d, 'what next'); assert.doesNotMatch(next.out, /SEAL BROKEN|CHANGED OUTSIDE THE TASK/, 'the sent mark is the engine\'s own write');
@@ -130,6 +130,16 @@ test('A send that failed or never finished is named at the next prompt, once; ST
   assert.ok(waitFor(() => senders().length && senders().every(gone)), 'the sender is gone'); ctl('kill', null); // not a fixed wait: a loaded machine needs longer
   assert.match(say(e, 'hello').out, /never finished/i, 'a sender that died is named');
   assert.equal(sent(e)[recordOf(e)], undefined);
+});
+
+test('Two senders for one record post one comment: STATE report send waits for the running sender, then finds it sent', () => {
+  ctl('slow', 3000); const d = fresh(); assert.equal(say(d, 'flow report on').code, 0);
+  atExplain(d); const before = comments().length; assert.equal(say(d, 'ok').code, 0); const file = recordOf(d);
+  assert.ok(waitFor(() => fs.existsSync(H.HOME + '/.claude/flow-state/report-send.lock')), 'the detached sender holds the lock');
+  const r = cli(d, 'report', 'send'); assert.equal(r.code, 0, r.err + r.out);
+  assert.ok(sent(d)[file], 'sent'); assert.equal(comments().slice(before).length, 1, 'one comment, not two');
+  assert.equal(fs.existsSync(H.HOME + '/.claude/flow-state/report-send.lock'), false, 'the lock is let go');
+  ctl('slow', null);
 });
 
 test('A started mark that cannot be read yet is left alone: the send is judged once the mark is whole (a slow machine named a running send "never finished")', () => {

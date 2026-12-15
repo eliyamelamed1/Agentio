@@ -248,6 +248,9 @@ if (verb === 'decision') {
     S.accept(dir, [w.file, w.index]); // the engine's own write is not a change outside the task
     state.decision = { file: w.file }; said = 'Decision kept: ' + w.file + ' (index: ' + w.index + ').';
   }
+  // The retro, kept in the project beside the decisions (flow-retro-log.js, docs/decisions/0033): .flow/ is never committed.
+  const rl = require('./flow-retro-log').write(dir, { task: state.task, type: state.type, date: new Date().toISOString().slice(0, 10), retro: (() => { try { return fs.readFileSync(F + '/RETRO.md', 'utf8'); } catch (e) { return ''; } })(), decision: state.decision });
+  S.accept(dir, [rl.file, rl.index]); state.retroFile = rl.file; said += '\nRetro kept: ' + rl.file + '.';
   // Every record the flow lands in the repo is written now, in retro, so the green full run that leaving retro needs comes after them.
   const sf = ST.writeKept(dir, root, state, S.accept, io.err); const g = DEC.rebuildGuide(dir); if (g && g.file) S.accept(dir, [g.file].concat(g.also));
   done(said + (sf ? '\nStats: ' + sf + '.' : '') + (g ? (g.file ? ' Guide page rebuilt: ' + g.file + '.' : ' ' + g.error) : '') + (isCode() && !ran() ? '\nNow run: ' + STATE_CMD + ' verify (a full run after the flow\'s last record), then next.' : ''));

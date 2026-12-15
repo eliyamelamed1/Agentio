@@ -133,8 +133,8 @@ function worktreeFlows(root, abs, seen) {
   }
   return out;
 }
-/** The engine's own records in the repo: the decisions, the stats records and the guide page (left out of the loose way's verified tree too). */
-const records = (dir) => [require('./flow-decisions').relDir(dir), require('./flow-stats').relDir(dir), 'docs/guide.html'];
+/** The engine's own records in the repo: the decisions, the stats records, the guide page and the retro log (left out of the loose way's verified tree too). */
+const records = (dir) => [require('./flow-decisions').relDir(dir), require('./flow-stats').relDir(dir), 'docs/guide.html', require('./flow-retro-log').relDir(dir)];
 /** The CONTENT of the files outside .claude/ (and .flow/, the decisions and stats records the flow writes, and the guide page the
  *  engine rebuilds with them) as a hash: each file's path and git blob id (git hash-object, nothing written), so a plain commit changes
  *  nothing. Kept at each green verify (state.verifiedOutside), compared when the home's own flow closes (installLine). The records are

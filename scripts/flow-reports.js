@@ -7,7 +7,8 @@
 //  - an issue titled "Flow reports" whose author is trusted, and in it only comments whose author is trusted;
 //  - of such a comment only the number block, and only when the comment begins with the sender's header: each value is read as a number
 //    or as a name from the kit's own fixed lists (a project kind, a check, a page mark); anything else reads as 0 or "other";
-//  - the tables: by project kind, by check, and by page (each page's marks, the changes asked there, the wait at its stop);
+//  - the tables: by project kind (with tokens per flow and the rework share), by setup (system, Claude Code minor version, the
+//    project's checks), by check, and by page (each page's marks, the changes asked there, the wait at its stop);
 //  - every text of a report (the second block: task, plan, agreed lines, decision, advice, lessons, pace changes, the words of the
 //    page marks, the interview's unclear notes) is copied unread into
 //    a file outside the repo, ~/.claude/flow-state/flow-report-texts.txt, for a person. No agent opens it.
@@ -18,6 +19,7 @@ const KIT = path.resolve(__dirname, '..');
 const { REPO } = require(path.join(KIT, 'workflow', 'hooks', 'flow-report-send.js')); const TITLE = 'Flow reports'; const HEAD = '<!-- agentio flow report v1 -->';
 const KINDS = ['game', 'web app', 'mobile app', 'tool', 'library', 'other']; // flow-report.js KINDS
 const PAGES = ['questions', 'plan', 'result']; const MARKS = ['clear', 'long', 'unclear', 'missing', 'not marked']; // flow-report.js comfortOf
+const SYSTEMS = ['windows', 'mac', 'linux']; const CHECKS = ['test', 'typecheck', 'lint', 'e2e']; // flow-report.js setupOf
 const MIN_USERS = 4; const CALL_MS = 30000; const TOTAL_MS = 180000; const TEXTS_MAX = 70000; const M = 60000;
 const other = 'other';
 const rules = () => { try { return fs.readdirSync(path.join(KIT, 'guards', 'rules')).filter((f) => f.endsWith('.js')).map((f) => f.slice(0, -3)); } catch (e) { return []; } }; // the checks: one file each
@@ -91,17 +93,30 @@ function parse(body) {
   for (const [k, v] of Object.entries(obj(n.hooks) || {})) { const t = verdicts[name(k)] || (verdicts[name(k)] = { helped: 0, friction: 0, deadEnd: 0 }); for (const x of Object.keys(t)) t[x] += num(obj(v) && v[x]); }
   const p = obj(n.project); const t = TEXTS.exec(b.slice(m[0].length)); const c = obj(n.comfort);
   const pages = c && obj(c.pages) ? Object.fromEntries(PAGES.map((k) => { const v = obj(c.pages[k]) || {}; return [k, { mark: MARKS.includes(v.mark) ? v.mark : other, changes: num(v.changes), wait: num(v.waitMs) }]; })) : null; // no marks: not counted
-  return { row: { kind: KINDS.includes(p && p.kind) ? p.kind : other, work: num(n.workMs), wait: num(n.waitMs), stops: num(n.stops), unplanned: Array.isArray(n.unplanned) ? Math.min(n.unplanned.length, 1000) : 0, blocks, verdicts, pages }, texts: t ? t[1].slice(0, TEXTS_MAX) : null };
+  const st = obj(n.setup) || {}; const tot = obj(obj(n.usage) && n.usage.total) || {}; const rw = obj(obj(n.value) && n.value.rework);
+  const setup = { system: SYSTEMS.includes(st.system) ? st.system : 'unknown', claude: typeof st.claude === 'string' && /^\d{1,3}\.\d{1,3}\./.test(st.claude) ? st.claude.split('.').slice(0, 2).join('.') : 'unknown',
+    checks: Array.isArray(st.checks) ? (st.checks.filter((c) => CHECKS.includes(c)).sort().join('+') || 'none') : 'unknown' };
+  const tokens = obj(n.usage) ? { io: num(tot.input) + num(tot.output), cache: num(tot.cacheRead) + num(tot.cacheWrite) } : null; // no usage: not counted
+  const rework = rw && typeof rw.share === 'number' && rw.share >= 0 && rw.share <= 1 ? rw.share : null;
+  return { row: { kind: KINDS.includes(p && p.kind) ? p.kind : other, work: num(n.workMs), wait: num(n.waitMs), stops: num(n.stops), unplanned: Array.isArray(n.unplanned) ? Math.min(n.unplanned.length, 1000) : 0, blocks, verdicts, pages, setup, tokens, rework }, texts: t ? t[1].slice(0, TEXTS_MAX) : null };
 }
 
 // ---- the table ----
 const sum = (a) => a.reduce((x, y) => x + y, 0);
 const median = (a) => { const s = a.slice().sort((x, y) => x - y); const i = s.length >> 1; return s.length ? Math.round((s.length % 2 ? s[i] : (s[i - 1] + s[i]) / 2) * 10) / 10 : 0; };
+/** Tokens per flow over the flows that carry usage ('-' when none does); the rework share as a mean percent ('-' when none). */
+const perFlow = (g, f) => { const v = g.map(f).filter((x) => typeof x === 'number'); return v.length ? Math.round(sum(v) / v.length) : '-'; };
+const share = (g) => { const v = g.map((r) => r.rework).filter((x) => x !== null); return v.length ? Math.round(sum(v) / v.length * 100) + '%' : '-'; };
 function table(rows, users) {
   const wide = users >= MIN_USERS; const groups = KINDS.map((k) => [k, rows.filter((r) => r.kind === k)]).filter((g) => g[1].length); if (rows.length) groups.push(['all', rows]);
-  const kind = ['kind', 'flows', 'users', 'work min', 'wait min', 'stops', 'unplanned stops', 'blocks'].concat(wide ? ['median work min', 'median stops'] : []).join(' | ');
+  const kind = ['kind', 'flows', 'users', 'work min', 'wait min', 'stops', 'unplanned stops', 'blocks', 'tokens per flow', 'cache tokens per flow', 'rework share'].concat(wide ? ['median work min', 'median stops'] : []).join(' | ');
   const lines = groups.map(([k, g]) => [k, g.length, new Set(g.map((r) => r.login)).size, Math.round(sum(g.map((r) => r.work)) / M), Math.round(sum(g.map((r) => r.wait)) / M), sum(g.map((r) => r.stops)), sum(g.map((r) => r.unplanned)), sum(g.map((r) => sum(Object.values(r.blocks))))]
+    .concat(perFlow(g, (r) => r.tokens && r.tokens.io), perFlow(g, (r) => r.tokens && r.tokens.cache), share(g))
     .concat(wide ? [Math.round(median(g.map((r) => r.work)) / M * 10) / 10, median(g.map((r) => r.stops))] : []).join(' | '));
+  // By setup: the system, the Claude Code minor version and the checks the project has; a slow or blocked setup shows up here.
+  const keyOf = (r) => [r.setup.system, r.setup.claude, r.setup.checks].join(' | '); const keys = Array.from(new Set(rows.map(keyOf))).sort();
+  const setup = ['system | claude | checks | flows | users | work min | stops'].concat(wide ? ['median work min'] : []).join(' | ');
+  const setups = keys.map((key) => { const g = rows.filter((r) => keyOf(r) === key); return [key, g.length, new Set(g.map((r) => r.login)).size, Math.round(sum(g.map((r) => r.work)) / M), sum(g.map((r) => r.stops))].concat(wide ? [Math.round(median(g.map((r) => r.work)) / M * 10) / 10] : []).join(' | '); });
   const checks = {};
   for (const r of rows) {
     for (const [k, v] of Object.entries(r.blocks)) (checks[k] || (checks[k] = { blocks: 0, helped: 0, friction: 0, deadEnd: 0 })).blocks += v;
@@ -110,7 +125,7 @@ function table(rows, users) {
   const check = Object.entries(checks).sort((a, b) => b[1].blocks - a[1].blocks || (a[0] < b[0] ? -1 : 1)).map(([k, c]) => [k, c.blocks, c.helped, c.friction, c.deadEnd].join(' | '));
   // How each page felt (T9): the users' marks per page, the changes they asked there and the wait at its stop. A hard page shows up here.
   const page = PAGES.map((k) => { const g = rows.filter((r) => r.pages).map((r) => r.pages[k]); return [k, g.length].concat(MARKS.concat(other).map((x) => g.filter((y) => y.mark === x).length), [sum(g.map((y) => y.changes)), Math.round(sum(g.map((y) => y.wait)) / M)]).join(' | '); });
-  return ['By project kind', kind].concat(lines, ['', 'By check', 'check | blocks | helped | friction | deadEnd'], check, ['', 'By page', 'page | flows | ' + MARKS.concat(other).join(' | ') + ' | changes asked | wait min'], page);
+  return ['By project kind', kind].concat(lines, ['', 'By setup', setup], setups, ['', 'By check', 'check | blocks | helped | friction | deadEnd'], check, ['', 'By page', 'page | flows | ' + MARKS.concat(other).join(' | ') + ' | changes asked | wait min'], page);
 }
 /** The person's file: the texts of the counted reports, unread. Overwritten on every run. */
 function writeTexts(list) {
