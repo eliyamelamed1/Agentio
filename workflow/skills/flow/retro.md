@@ -2,7 +2,7 @@
 
 Runs before the explain page, without the user. Its job: the same correction should not be needed twice.
 
-1. Read `.flow/DECISIONS.md`, `.flow/REVIEW.md`, `.flow/VERIFY.md` and every correction the user gave in this task.
+1. Read `.flow/DECISIONS.md`, `.flow/NOTES.md` (the line each task left: what no file says, so a compaction did not lose it), `.flow/REVIEW.md`, `.flow/VERIFY.md` and every correction the user gave in this task.
 2. Write `.flow/RETRO.md`: up to 3 lessons. Each one line, written as a rule a future agent can follow ("A safety rule is decided by code, never by the model"), plus one line of what happened. No lesson is better than a vague one.
 3. Append each lesson to `~/.claude/skills/flow/LESSONS.md` with the date and the repo name. Read that file at the start of every flow.
 4. If a lesson in LESSONS.md now appears for the second time, it is not working as a note. Turn it into a rule: edit the right section of this skill (`SKILL.md`, `pages.md` or `review.md`), keep it to one or two lines, and note the edit in `.flow/RETRO.md` with the exact line, so the user can keep it when the pack is reinstalled. If the skill folder is a git repo, commit that edit alone.

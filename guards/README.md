@@ -31,7 +31,9 @@ text check, not a sandbox: a script that hides its names well enough still runs.
 `.claude/settings.json` holds one command per event: `node .claude/guards/launch.js <Event>` for `UserPromptSubmit`,
 `PreToolUse` (Edit, Write, MultiEdit, NotebookEdit, Bash, PowerShell, Agent, Task), `Stop`, and `SubagentStart`/`SubagentStop`
 (15 s each: the ledger of helper agents still at work, so a stop while one fixes counts no red round; on unless the owner sets
-`flow.helperPause` to false in agentio.config.json; and the log of each supervisor run, for the result page). In one node process it runs
+`flow.helperPause` to false in agentio.config.json; and the log of each supervisor run, for the result page), and `PreCompact` /
+`SessionStart` (matcher `compact`; 15 s each: text only, never a block, capped at 10,000 characters and logged: what a compaction's
+summary keeps, and the flow's state given back after it; nothing starts a compaction). In one node process it runs
 the rules of `guards/rules/` in a fixed order: the workflow engine (flow-turn, flow-guard, flow-proof), the independence guard,
 then the generic rules (by name; flow-first after them, the pre-push gate last).
 
@@ -93,6 +95,7 @@ Generated from `guards/rules/` (`node guards/context.js --rules --write`):
 | agent-model | PreToolUse, UserPromptSubmit | any task | on | "agent-model": false | A spawn on another model than its role or task row in team/models.json ("model ok" allows one) |
 | config-rules | PreToolUse | any task | on | cannot be switched off | An agent write that switches a rule off in agentio.config.json (only the user may) |
 | env-files | PreToolUse | any task | on | "env-files": false | Printing or sending a .env file from the shell (loading it is fine) |
+| flow-compact | PreCompact, SessionStart | any task | on | "flow-compact": false | At a compaction: tells the summary what to keep (step, task, decisions, notes) and gives the flow's state back after it; never blocks |
 | force-push | PreToolUse | any task | on | "force-push": false | git push --force, -f, --force-with-lease, +ref or --mirror |
 | no-bypass | PreToolUse | any task | on | "no-bypass": false | --no-verify, git commit -n, HUSKY=0, core.hooksPath: skipping the checks |
 | no-poll | PreToolUse | any task | off | "no-poll": true switches it on | sleep over 30 s, or a sleep inside a loop (off by default) |

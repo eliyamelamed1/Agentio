@@ -126,7 +126,8 @@ test('The tamper check fingerprints the independence guard and the model table',
 test('The mode line does not grow flow-turn: an ordinary prompt prints no more than before T4', () => {
   // Measured before this ticket (repo path removed). The owner asked for the reply-style line (flow-turn ADHD, 92 + newline) on every
   // prompt: + 93 with no flow. In plan, build and review the same change shortened the phase text, so the measured growth there is + 53.
-  const BEFORE = { plan: 787 + 53, build: 680 + 53, review: 686 + 53, none: 427 + 93 };
+  // The plan stop also names a good moment for /compact (flow-compact.js, 112 + newline): + 113 at plan only.
+  const BEFORE = { plan: 787 + 53 + 113, build: 680 + 53, review: 686 + 53, none: 427 + 93 };
   // The hooks print the repo path with forward slashes (L.norm); on Windows ROOT has backslashes, so both spellings go.
   const strip = (s) => s.split(ROOT).join('').split(ROOT.replace(/\\/g, '/')).join('');
   for (const ph of ['plan', 'build', 'review']) { const d = project(); at(d, ph); const o = strip(say(d, 'hello there').out); assert.ok(o.length <= BEFORE[ph], ph + ': ' + o.length); assert.doesNotMatch(o, /strong mode|weak mode/); }

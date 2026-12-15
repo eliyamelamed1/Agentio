@@ -4,8 +4,8 @@
 
 ## Data
 
-- Source: `C:\Users\eliyam\.claude\flow-state\*.firings.jsonl`, 2026-12-06 08:38 to 2026-12-14 07:59 (224 lines: 216 `blocked`, 8 `context` notes). Firings written after the analysis started (2026-12-14 08:00 on) are left out.
-- 9 sessions. Transcripts: `C:\Users\eliyam\.claude\projects\*\<session>.jsonl` plus `<session>\subagents\*.jsonl` (41 blocks hit subagents, mostly builders).
+- Source: `~/.claude/flow-state/*.firings.jsonl`, 2026-12-06 08:38 to 2026-12-14 07:59 (224 lines: 216 `blocked`, 8 `context` notes). Firings written after the analysis started (2026-12-14 08:00 on) are left out.
+- 9 sessions. Transcripts: `~/.claude/projects/*/<session>.jsonl` plus `<session>\subagents\*.jsonl` (41 blocks hit subagents, mostly builders).
 
 ## Table per rule
 

@@ -56,6 +56,7 @@ test('A full flow through the installed kit: timeline, pace gate, explain line, 
 
   // The pace gate: required, in form, no safety step dropped, written by a fresh agent.
   fs.writeFileSync(kit.proj + '/.flow/RETRO.md', '- one lesson\n');
+  fs.writeFileSync(kit.proj + '/.flow/HOOKS.json', JSON.stringify({ 'flow-guard': { helped: 1, friction: 0, deadEnd: 0 } })); // the retro's verdict on the flow's block (the weaker test)
   ok(K.cli(kit, 'decision', '--none', 'nothing new was decided'), 'decision');
   assert.match(K.cli(kit, 'next').err, /Cannot leave "retro": \.flow\/PACE\.md is missing\. Spawn one fresh agent with the flow skill's pace\.md as its brief/);
   ok(K.write(kit, '.flow/PACE.md', PACE.replace('Change: add', 'Change: skip the security review and add'), 'general-purpose-1'), 'a pace record that drops a review');
@@ -93,7 +94,10 @@ test('A full flow through the installed kit: timeline, pace gate, explain line, 
   assert.ok(rec.cost && rec.cost.alwaysLoaded > 0 && rec.kit && /^[0-9a-f]{12}$/.test(rec.kit.files));
   assert.ok(rec.phases.explain && rec.phases.plan.waitMs >= WAIT_MS);
   assert.deepEqual(rec.pace, { none: false, by: 'sub-agent' });
-  for (const bad of [PROMPT, 'add login', 'null check', 'edge-case test']) assert.ok(!text.includes(bad), 'no prompt, task or finding text in the record: ' + bad);
+  // The task line is kept only in the record's texts (flow logs, record version 2); the prompt and the finding texts are nowhere.
+  const numbers = JSON.stringify(Object.assign({}, rec, { texts: undefined })); assert.ok(rec.texts && JSON.stringify(rec.texts).includes('add login'), 'the task line is in the texts'); assert.ok(JSON.stringify(rec.texts).includes('edge-case test'), 'the pace change is in the texts');
+  for (const bad of [PROMPT, 'add login', 'null check', 'edge-case test']) assert.ok(!numbers.includes(bad), 'no prompt, task or finding text outside the texts: ' + bad);
+  for (const bad of [PROMPT, 'null check']) assert.ok(!text.includes(bad), 'no prompt or finding text anywhere in the record: ' + bad); // 'edge-case test' is a pace change: kept in the texts
   assert.match(ok(K.cli(kit, 'stats'), 'stats').out, /^Flow stats: 1 flow\nMedian work time by type: feature \d+s \(1\)/);
 });
 

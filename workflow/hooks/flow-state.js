@@ -12,6 +12,7 @@
 // stats --value [--json]: the weekly value report (lens proposals; never applied).
 // stats [--json]: the project's flow stats, aggregated (flow-stats.js); works with no flow open.
 // mutate <file>: the planted bug (flow-mutate.js): killed or survived, one line; works with no flow open.
+// report [send]: reporting's state and what waits; send retries the last closed flow's copy (flow-report.js); works with no flow open.
 const fs = require('fs');
 const L = require('./flow-lib');
 const H = require('./flow-home');
@@ -187,15 +188,8 @@ if (verb === 'start') {
   const noFlow = LO.fromNoFlow(dir, state); if (noFlow) warn = warn.concat(noFlow + ' file' + (noFlow > 1 ? 's' : '') + ' edited with no flow open since the last flow: taken into this flow\'s record; its result page lists them.');
   done('Flow opened. Type: ' + type + '.' + (card ? ' Card ' + card.id + ', tier ' + card.tier + '.' : '') + guides + (decided ? '\n' + decided : '') + (warn.length ? '\n' + warn.join('\n') : ''));
 }
-// The project's flow stats and the last flows' timelines: read-only, with or without a flow open.
-if (verb === 'stats' && rest[0] === '--rewrite') {
-  if (!state || !state.statsFile || !['retro', 'explain'].includes(state.phase)) fail('stats --rewrite is for the retro and explain phases of a flow that has its record.');
-  const sf = ST.write(dir, root, state); S.accept(dir, [sf]); L.writeState(dir, state); process.stdout.write(where + 'Rewrote ' + sf + ' from the timeline.\n'); process.exit(0);
-}
-if (verb === 'stats' && rest[0] === '--value') { const v = ST.verified(dir); const r = ST.valueReport(v.recs); process.stdout.write(where + (rest.includes('--json') ? JSON.stringify(r, null, 1) : ST.valueText(r)) + '\n'); process.exit(0); }
-if (verb === 'stats') { const v = ST.verified(dir); const a = Object.assign(ST.aggregate(v.recs), { notCounted: v.skipped }); process.stdout.write(where + (rest.includes('--json') ? JSON.stringify(a, null, 1) : ST.text(a) + (v.skipped.length ? '\nNot counted: ' + v.skipped.map((x) => x.file + ' (' + x.why + ')').join(', ') : '')) + '\n'); process.exit(0); }
-if (verb === 'timeline' && rest.includes('--history')) { const h = T.history(dir); process.stdout.write(where + (rest.includes('--json') ? JSON.stringify(h, null, 1) : h.map((s, i) => '#' + (i + 1) + ' ' + s.type + ' · ' + s.started + '\n' + T.table(s)).join('\n\n') || 'No earlier flows recorded.') + '\n'); process.exit(0); }
-if (verb === 'mutate') { const r = require('./flow-mutate').mutate(dir, rest[0]); process.stdout.write(where + r.line + '\n'); process.exit(r.code); }
+// The project's flow stats, the last flows' timelines, the planted bug and reporting: read-only, with or without a flow open.
+require('./flow-state-report').run({ verb, rest, dir, root, state, where, fail }); // returns unless the verb is one of them
 if (!state || !state.active) fail('no flow is open. Run: start <type> "<task>"');
 if (verb === 'timeline') { const sm = T.summarize(T.read(dir), Date.now(), T.authors(dir)); process.stdout.write(where + (rest.includes('--json') ? JSON.stringify(sm, null, 1) : T.table(sm)) + '\n'); process.exit(0); }
 if (verb === 'pace') {
@@ -294,4 +288,4 @@ if (verb === 'next') {
   S.sync(dir, state, true);
   done(fixed.concat(modeSaid ? [modeSaid] : []).join('\n') + (fixed.length || modeSaid ? '\n' : '') + 'Now in: ' + L.LABEL[state.phase]);
 }
-fail('usage: start <type> "<task>" [--card <id>] | next | task <id> | red | verify | decision [--none "<reason>"] | pace --none "<reason>" | timeline [--json|--history] | stats | status | hash | plan-diff | park "<what>" --why "<why>" [--task <id>] | need "<text>" (park first; need only when no task can move) | settle | extra <file> "<why>" | unlock <test file> | replan [--start|--cancel|--supervisor] | mutate <file>');
+fail('usage: start <type> "<task>" [--card <id>] | next | task <id> | red | verify | decision [--none "<reason>"] | pace --none "<reason>" | timeline [--json|--history] | stats | status | hash | plan-diff | park "<what>" --why "<why>" [--task <id>] | need "<text>" (park first; need only when no task can move) | settle | extra <file> "<why>" | unlock <test file> | replan [--start|--cancel|--supervisor] | mutate <file> | report [send]');

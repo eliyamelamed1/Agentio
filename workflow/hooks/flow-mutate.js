@@ -4,7 +4,8 @@
 // comments and strings in one changed source file (not a test), runs the project's testChanged command (else test), and puts the
 // file back byte for byte (and its time), also when the run throws. Killed = the tests failed; survived = they still pass.
 //   node flow-mutate.js --dir <project> <file>      (also: flow-state.js mutate <file>)
-// One line out, the VERIFY.md style. Exit 0 killed, 1 survived, timed out or not proven, 2 refused.
+// One line out, the VERIFY.md style. Exit 0 killed, 1 survived, timed out or not proven, 2 refused. With a flow open, each run that
+// flipped a file is also one timeline event { k: 'mutate', result, ms } (the record's value block counts them).
 // Safe: the tests run once on the unchanged file first (red before = refused). While the flipped file is in place its original bytes
 // wait in .flow/mutate-backup.json (created only if absent: the lock), so a run killed hard is put back by the next mutate or STATE
 // command (recover); a backup of a live run = refused.
@@ -85,7 +86,7 @@ function mutate(dir, file, opts) {
   const cfg = L.readConfig(dir); const base = cfg.testChanged || cfg.test;
   if (!base) return say('refused', 2, 'no test command. Set commands.test (or testChanged) in agentio.config.json.');
   const cmd = base.includes('{files}') ? base.replace('{files}', () => '"' + rel + '"') : base;
-  const before = run(cmd, dir, cfg.timeoutSec); // a failure proves something only if the unchanged file passes
+  const t0 = Date.now(); const before = run(cmd, dir, cfg.timeoutSec); // a failure proves something only if the unchanged file passes
   if (!before.ok) return say('refused', 2, 'the tests are not green on the unchanged file (' + (before.timedOut ? 'timed out' : 'exit ' + before.code) + '), so a failure would prove nothing · `' + cmd + '`');
   const st = fs.statSync(abs); fs.mkdirSync(L.flowDir(dir), { recursive: true });
   try { fs.writeFileSync(backupPath(dir), JSON.stringify({ pid: process.pid, at: Date.now(), file: rel, bytes: orig.toString('base64'), atime: st.atimeMs, mtime: st.mtimeMs }), { flag: 'wx' }); }
@@ -94,10 +95,13 @@ function mutate(dir, file, opts) {
   try { fs.writeFileSync(abs, f.text); r = run(cmd, dir, cfg.timeoutSec); }
   finally { recover(dir); }
   const where = rel + ':' + f.line + ' `' + f.from + '` → `' + f.to + '`: ';
-  if (r.timedOut) return say('timeout', 1, where + 'timed out (not proven either way) · `' + cmd + '`');
-  if (r.code === null || r.code === undefined) return say('unproven', 1, where + 'the run stopped with no exit code (not proven either way) · `' + cmd + '`');
-  if (!r.ok) return say('killed', 0, where + 'killed (the tests failed) · `' + cmd + '`');
-  return say('survived', 1, where + 'survived (the tests still pass: no test catches this change) · `' + cmd + '`');
+  // Each run's result goes on the open flow's timeline (flow-timeline.js): the record counts the planted bugs caught and missed.
+  const out = r.timedOut ? say('timeout', 1, where + 'timed out (not proven either way) · `' + cmd + '`')
+    : r.code === null || r.code === undefined ? say('unproven', 1, where + 'the run stopped with no exit code (not proven either way) · `' + cmd + '`')
+      : !r.ok ? say('killed', 0, where + 'killed (the tests failed) · `' + cmd + '`')
+        : say('survived', 1, where + 'survived (the tests still pass: no test catches this change) · `' + cmd + '`');
+  if (L.isOn(fl)) require('./flow-timeline').add(dir, { k: 'mutate', result: out.result, ms: Date.now() - t0 });
+  return out;
 }
 module.exports = { flip, mutate, recover };
 

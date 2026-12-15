@@ -12,7 +12,8 @@ const K = require('./flow-kit');
 const S = require('./flow-seal');
 const IND = L.guard('independence'); // who wrote it does not review it (team/INDEPENDENCE.md)
 const R = L.guard('receipts');
-const T = require('./flow-timeline'); const ST = require('./flow-stats'); const P = require('./flow-pace'); const RP = require('./flow-replan');
+const T = require('./flow-timeline'); const ST = require('./flow-stats'); const P = require('./flow-pace'); const RP = require('./flow-replan'); const RPT = require('./flow-report'); const C = require('./flow-compact');
+const U = require('./flow-turn-user'); // the user's typed "flow report ...", "flow page ..." and "/compact"
 // The priority of each text (guards/launch.js caps a turn's text by it): 1 the answer to the user's own approval-type action (and
 // any refusal of it), 2 alarms (SEAL BROKEN, KIT CHANGED, a damaged state), 3 the flow's phase text. 1 and 2 are never dropped.
 const ANSWER = 1; const ALARM = 2; const PHASE = 3;
@@ -88,9 +89,11 @@ function turn(input) {
   const prompt = typed;
   const { plainOk, okWords, named, cmd, reset, kitOk, sealOk, scopeOk, depthOk } = words(typed);
   { const w = require('./flow-loose').typed(input, typed, (what) => got.push(R.record(root, input, what))); if (w) got.push(w); } // "flow trust" / "flow strict": the way (flow-loose.js)
+  const { pageMark, report, compact } = U.typedKinds(input, typed, root, homeRepo, got); // reporting, a page mark, /compact (flow-turn-user.js)
   // ---- depth ok: the user accepts a lower review depth for the open flows that dropped checklist items (flow-pace.js) ----
   if (depthOk) { const hit = openDirs.filter((d) => { const s = L.readState(d); return !s.depthOk && P.dropped(root, s.depth).length; }); for (const d of hit) { const s = L.readState(d); s.depthOk = true; L.writeState(d, s); receipt(d, 'a lower review depth'); } got.push(hit.length ? '[flow] The user accepted the lower review depth (depth ok: ' + hit.map(nameOf).join(', ') + '). It counts for this flow only.' : '[flow] depth ok: no checklist item was removed. Nothing changed.'); }
   const describe = (list) => list.map((x) => nameOf(x.dir) + ' waits for ' + (x.w.kind === 'approval' ? x.w.text : 'an answer to "' + x.w.text + '"')).join('; ');
+  if (pageMark) got.push(U.markLine({ input, typed, root, homeRepo, openDirs, pick, nameOf, waits }));
 
   // ---- /flow reset [name]: the user clears a damaged (or any) flow state. Only typed words reach here. ----
   if (reset) {
@@ -136,6 +139,7 @@ function turn(input) {
     changed.length ? ['[flow] ' + K.loudLine(Array.from(new Set(changed.join(', ').split(', '))).join(', ')) + ' Tell the user this line as it is.'] : [],
     Array.from(broken).map(([d, bad]) => '[flow] ' + S.loudLine(nameOf(d), bad) + ' Approval and proof wait for it. Do what the line says; never ask the user for "seal ok" or "scope ok" as a shortcut.'),
     damagedDirs.map((d) => L.damagedLine(d, nameOf(d), !!homeRepo)),
+    RPT.unfinished(), // a flow report send that failed or never finished, named once
   );
   const sealLine = sealOk && !sealAmbiguous ? resealed.length ? '[flow] The user accepted the files as they are now (seal ok: ' + resealed.join(', ') + '). Approval and proof count again.' : '[flow] seal ok: no seal was broken' + (sealOk[1] ? ' in ' + sealOk[1] : '') + '. Nothing changed.' : null;
   const scopeLine = scopeOk && !scopeAmbiguous ? rescoped.length ? '[flow] The user accepted the files changed outside the task (scope ok: ' + rescoped.join(', ') + '). Approval and proof count again.' : '[flow] scope ok: no file was changed outside a task' + (scopeOk[1] ? ' in ' + scopeOk[1] : '') + '. Nothing changed.' : null;
@@ -165,7 +169,8 @@ function turn(input) {
   let state = L.readState(dir);
   const out = [];
 
-  const forced = !cmd && !approveNamed && /^\/flow\s+\S/i.test(prompt);
+  const forced = !cmd && !approveNamed && !report && /^\/flow\s+\S/i.test(prompt);
+  let sendAfter = false; // the final approval with reporting on: the sender starts after the state is written
   const page = (name) => fs.existsSync(L.flowDir(dir) + '/' + name);
 
   function approve() {
@@ -197,9 +202,11 @@ function turn(input) {
       // Decisions are kept, plans are not: a flow closes only with its decision record or an explicit "none" (flow-state.js decision).
       if (!state.decision) { out.push('Nothing was approved: this flow has no decision record yet. Run: ' + STATE_CLI + ' decision (from .flow/decision.json), or ' + STATE_CLI + ' decision --none "<reason>"; rebuild the explain page, then ask again.'); return; }
       state.approvals.explain = true; state.active = false; state.done = new Date().toISOString(); receipt(dir, 'the result (explain page)'); kept(state, 'explain');
-      T.add(dir, { k: 'end', how: 'done' }); try { ST.write(dir, root, state); } catch (e) { /* the record written in retro (STATE decision) stays */ }
+      T.add(dir, { k: 'end', how: 'done' }); try { L.writeState(dir, state); } catch (e) { /* the write after the record says it */ } // the ok first: a hook killed in the record's slow work cannot lose it
+      try { ST.write(dir, root, state); } catch (e) { /* the record written in retro (STATE decision) stays */ }
       const tail = state.card && L.factory() ? L.factory().onDone(dir, state) : null; const inst = homeRepo && H.same(dir, homeRepo) ? H.installLine(dir, state) : null;
-      out.push('The user approved the result. The flow is closed. Say so in one line.' + (tail ? '\n' + tail : '') + (inst ? '\n' + inst : '')); return;
+      const sending = RPT.onClose(state, dir); sendAfter = !!sending; // reporting on: the record to send, kept in the state
+      out.push('The user approved the result. The flow is closed. Say so in one line.' + (sending ? '\n' + sending : '') + (tail ? '\n' + tail : '') + (inst ? '\n' + inst : '')); return;
     }
     out.push('Nothing is waiting for approval right now (phase: ' + state.phase + ').');
   }
@@ -214,7 +221,7 @@ function turn(input) {
     let okUsed = false; // a bare ok already spent on a stop: it is not also the answer to a question
     if (verb === 'off') { state.paused = true; receipt(dir, 'pausing the flow'); out.push('Flow paused by the user. Hooks are quiet until /flow on. Answer normally.'); }
     else if (verb === 'on') { state.paused = false; receipt(dir, 'resuming the flow'); out.push('Flow resumed.'); }
-    else if (verb === 'stop') { state.active = false; state.stopped = new Date().toISOString(); T.add(dir, { k: 'end', how: 'stopped' }); receipt(dir, 'stopping the flow'); const back = state.card && L.factory() ? L.factory().onStopped(dir, state) : null; out.push('The user stopped the flow. It is closed; hooks are quiet. Say so in one line.' + (back ? '\n' + back : '')); }
+    else if (verb === 'stop') { state.active = false; state.stopped = new Date().toISOString(); T.add(dir, { k: 'end', how: 'stopped' }); try { L.writeState(dir, state); } catch (e) { /* the stop is written again below */ } try { ST.write(dir, root, state); } catch (e) { /* a stopped flow has its record too (closed: stopped); a failed write must not keep it open */ } receipt(dir, 'stopping the flow'); const back = state.card && L.factory() ? L.factory().onStopped(dir, state) : null; out.push('The user stopped the flow. It is closed; hooks are quiet. Say so in one line.' + (back ? '\n' + back : '')); }
     else if (verb === 'strict' || verb === 'trust') { /* the way, taken above for every flow (flow-loose.js): never an answer */ }
     else if (state.paused) { /* paused: no other command applies */ }
     else if (verb === 'ok') approve();
@@ -235,13 +242,17 @@ function turn(input) {
       if (asked && state.needYou) out.push('Still open for the user: "' + asked + '". The ok approved the stop; it did not answer this.');
     } else if (plainOk && !answerOnly && L.waiting(state) && !asked) approve();
     else if (plainOk && !L.waiting(state) && !state.paused) out.push('Nothing was approved: nothing waits for approval right now (phase: ' + state.phase + '). Take the message as it is.');
-    else if (prompt && !plainOk && !state.paused && state.phase === 'explain' && !state.approvals.explain && !kitOk && !sealOk && !scopeOk && !depthOk) T.add(dir, { k: 'reopen' }); // words, not an ok, at the explain stop: the user found something (an escape)
+    else if (prompt && RP.fromUser(prompt) && !plainOk && !state.paused && state.phase === 'explain' && !state.approvals.explain && !kitOk && !sealOk && !scopeOk && !depthOk && !report && !compact) T.add(dir, { k: 'reopen' }); // words, not an ok, at the explain stop: the user found something (an escape)
+    // Words at the plan stop that are not its ok, a command or an answer: a change asked there (the record's comfort part).
+    if (prompt && RP.fromUser(prompt) && !plainOk && !cmd && !approveNamed && !answerOnly && !asked && !state.paused && (state.phase === 'plan' || RP.ready(state)) && !state.approvals.plan && !kitOk && !sealOk && !scopeOk && !depthOk && !report && !compact) T.add(dir, { k: 'ask', page: 'plan' });
     // The page's last part " · Unclear: <text>" (its "What was unclear" box; build-page.js refuses "·" and "unclear:" in labels and
     // titles) is never an answer: cut at its LAST occurrence.
     let cut = null; for (const m of prompt.matchAll(/(?:^|\s+·\s+)Unclear:\s*/g)) if (/\S/.test(prompt.slice(m.index + m[0].length))) cut = m;
     const unclear = cut ? [cut[0], prompt.slice(cut.index + cut[0].length)] : null; const said = cut ? prompt.slice(0, cut.index).trim() : prompt;
-    const answers = asText && !approveNamed && !kitOk && !sealOk && !scopeOk && !depthOk && said && !state.paused && state.phase === 'questions' && state.asked && !state.answered;
-    if (unclear && asText && !state.paused && state.phase === 'questions' && state.asked) out.push('[flow] The user said what was unclear on the interview page: ' + unclear[1].replace(/\s+/g, ' ').trim().slice(0, 400).replace(/[\s.]+$/, '') + '. Write it to .flow/DECISIONS.md under "Interview feedback", and fix the page before asking again.');
+    const answers = asText && !approveNamed && !kitOk && !sealOk && !scopeOk && !depthOk && !report && !compact && said && !state.paused && state.phase === 'questions' && state.asked && !state.answered;
+    // One reply to the questions page is one round of the interview: a fix to the read-back is a change asked; its unclear note is kept.
+    if (answers) T.add(dir, { k: 'interview', fix: /Read-back:\s*fix\b/i.test(said), unclear: unclear ? unclear[1].replace(/\s+/g, ' ').trim().slice(0, T.WORDS_MAX) : null });
+    if (unclear && asText && !report && !state.paused && state.phase === 'questions' && state.asked) out.push('[flow] The user said what was unclear on the interview page: ' + unclear[1].replace(/\s+/g, ' ').trim().slice(0, 400).replace(/[\s.]+$/, '') + '. Write it to .flow/DECISIONS.md under "Interview feedback", and fix the page before asking again.');
     // "your picks" (also "... · your picks for the rest"): the agent's pick answers each open question. Only in a part of the copied line
     // without a colon: the "label: value" parts hold the agent's own labels and option titles (build-page.js refuses the phrase there too).
     const picks = answers && said.split(/\s+·\s+/).some((p) => !p.includes(':') && /\byour\s+picks\b/i.test(p));
@@ -250,11 +261,12 @@ function turn(input) {
     const open = (re) => re.test(said) || (!!unclear && /:\s*NOT ANSWERED/.test(unclear[1]) && re.test(unclear[1]));
     if (answers && (!picks || open(/Read-back:\s*NOT ANSWERED/)) && open(/NOT ANSWERED/)) out.push('Some questions are NOT ANSWERED. Nothing is picked for the user: ask those again (a new page, STATE asked) and wait.');
     else if (answers) { state.answered = true; receipt(dir, 'the answers to the questions page'); out.push((picks ? 'The user took your picks: write the pick of every question they did not answer (pick and pickWhy of .flow/questions.json), each other answer' : 'The user answered the questions. Write each answer') + ', and the confirmed read-back lines word for word, to .flow/DECISIONS.md, then run: ' + STATE_CLI + ' next'); }
-    else if (asked && asText && !okUsed && !approveNamed && !sealOk && !scopeOk && !depthOk && prompt && !state.paused) {
+    else if (asked && asText && !okUsed && !approveNamed && !sealOk && !scopeOk && !depthOk && !report && !compact && prompt && !state.paused) {
       receipt(dir, 'an answer to "' + String(asked).slice(0, 40) + '"'); out.push('You had asked the user: "' + asked + '". This message is their answer.');
       state.needYou = null; state.needBy = null; state.needKind = null; state.redNoted = false;
     }
     L.writeState(dir, state);
+    if (sendAfter && !RPT.start(['--last', dir, state.report.file])) out.push('The flow report sender could not be started: nothing was sent. Retry: ' + STATE_CLI + ' report send');
   }
 
   const phase = []; // the flow's phase text (priority PHASE)
@@ -262,17 +274,18 @@ function turn(input) {
     const stop = L.stopWaiting(state); const wait = stop && state.needYou
       ? '2 things wait:\n1. Question: "' + state.needYou + '" — answer it in words.\n2. Stop: ' + stop.replace(/\.? Reply \/flow ok, or say .*$/, '') + ' — `ok` approves the ' + (state.phase === 'plan' || RP.ready(state) ? 'plan' : 'result') + ', it does not answer the question; to change the ' + (state.phase === 'plan' || RP.ready(state) ? 'plan' : 'result') + ', say what.'
       : L.waiting(state);
+    const good = stop ? C.line(dir, state) : null; // a stop where the work is saved: a good moment to type /compact (flow-compact.js)
     phase.push(
       '[flow] Task: ' + state.task + ' (type: ' + state.type + ')',
       'Start your reply with this step list (= your task list), then ONE short line on what you do next:',
       L.stepList(state),
-      wait ? 'NEED YOU: ' + wait + '\nEnd your reply with: 🔴 Need you: <that, in under 12 words>. Do not continue past this point.' : 'Nothing waits for the user. Keep going alone; do not ask for permission.',
+      wait ? 'NEED YOU: ' + wait + '\nEnd your reply with: 🔴 Need you: <that, in under 12 words>. Do not continue past this point.' + (good ? '\n' + good : '') : 'Nothing waits for the user. Keep going alone; do not ask for permission.',
       'Commands: STATE = ' + STATE_CLI + ' · PAGE = ' + PAGE_CLI + ' (run from the repo root).',
       'Rules: follow the flow skill. Change phase only with: STATE next (it checks the gate). Stay inside the task files. Record decisions in .flow/DECISIONS.md, out-of-scope ideas in .flow/LATER.md.'
     );
     // Words mid-work (4 words or more; no approval, command or ok-word) may change the task: replan in place (flow-replan.js). A harness
     // notice (a background task done, a helper's hand-back) is not the user's words (RP.fromUser).
-    if (RP.PHASES.includes(state.phase) && state.approvedPlan && RP.fromUser(typed) && !plainOk && !cmd && !named && !kitOk && !sealOk && !scopeOk && !depthOk && typed.split(/\s+/).length >= 4) { phase.push('[flow] The user wrote during the work. If it changes the task: update the plan in place ' + (require('./flow-loose').loose() ? '(STATE replan --start, edit plan.json and tasks.json, PAGE plan, STATE replan) and show the page at once for one /flow ok, with no checker rounds before it' : '(STATE replan --start, edit plan.json and tasks.json, critic, STATE replan) and ask for one /flow ok, or the supervisor\'s ok for these words (STATE replan --supervisor)') + '. Never start a new flow for it.'); const no = require('./flow-supervisor').keep(dir, state, typed, input); if (no) phase.push(no); } // kept: the message a supervisor's replan may answer
+    if (RP.PHASES.includes(state.phase) && state.approvedPlan && RP.fromUser(typed) && !plainOk && !cmd && !named && !report && !compact && !kitOk && !sealOk && !scopeOk && !depthOk && typed.split(/\s+/).length >= 4) { phase.push('[flow] The user wrote during the work. If it changes the task: update the plan in place ' + (require('./flow-loose').loose() ? '(STATE replan --start, edit plan.json and tasks.json, PAGE plan, STATE replan) and show the page at once for one /flow ok, with no checker rounds before it' : '(STATE replan --start, edit plan.json and tasks.json, critic, STATE replan) and ask for one /flow ok, or the supervisor\'s ok for these words (STATE replan --supervisor)') + '. Never start a new flow for it.'); const no = require('./flow-supervisor').keep(dir, state, typed, input); if (no) phase.push(no); } // kept: the message a supervisor's replan may answer
   } else if (!state || (!state.active && !state.corrupt)) {
     if (forced) phase.push('[flow] The user typed /flow. You MUST start the flow for this task: load the flow skill, pick the type (feature, bug, refactor, research), then run: ' + STATE_CLI + ' start <type> "<task in one line>"');
     else phase.push('[flow] No flow is open. If this message is a task that needs planning (a feature, a change across files, a risky fix, a design or research task), start the flow by yourself: load the flow skill, then run: ' + STATE_CLI + ' start <type> "<task in one line>" with type feature, bug, refactor or research. Say in your first line which type you picked. A quick question or a one-file tweak: just do it, no flow.');

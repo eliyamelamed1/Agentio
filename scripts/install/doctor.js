@@ -6,8 +6,9 @@ const fs = require('fs'); const os = require('os'); const path = require('path')
 const { ROOT, U, fwd, REPO_CLAUDE } = require('./util');
 const MIN_NODE = 18;
 const OK = '✓'; const BAD = '✗'; const UNK = '?';
-const EV_SHORT = { UserPromptSubmit: 'prompt', PreToolUse: 'tool', Stop: 'stop', SubagentStart: 'helper start', SubagentStop: 'helper stop' };
-// "hooks seen" asks for these three: the helper events fire only when a sub-agent runs ("sub-agent ids" says whether one was seen).
+const EV_SHORT = { UserPromptSubmit: 'prompt', PreToolUse: 'tool', Stop: 'stop', SubagentStart: 'helper start', SubagentStop: 'helper stop', PreCompact: 'compact', SessionStart: 'after compact' };
+// "hooks seen" asks for these three: the helper events fire only when a sub-agent runs ("sub-agent ids" says whether one was seen), the
+// compaction ones only when the session is shortened.
 const SEEN = ['UserPromptSubmit', 'PreToolUse', 'Stop'];
 const ago = (iso) => { const m = Math.round((Date.now() - Date.parse(iso)) / 60000); return m < 60 ? m + 'm ago' : m < 2880 ? Math.round(m / 60) + 'h ago' : Math.round(m / 1440) + 'd ago'; };
 

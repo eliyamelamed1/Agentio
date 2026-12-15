@@ -51,7 +51,9 @@ function featureFlow(kit) {
   assert.match(self.err, /^\[flow-state\] Cannot leave "review": Rule "who wrote it does not review it" \(team\/INDEPENDENCE\.md\): the main agent \(main\) wrote both the code and \.flow\/REVIEW\.md\./);
   ok(K.write(kit, '.flow/REVIEW.md', K.sig('codebase-owner', 'code', K.hashOf(kit, 'code')) + body, 'codebase-owner-1'), 'a reviewer sub-agent writes it');
   assert.match(ok(K.cli(kit, 'next'), 'review → retro').out, /^Independence: strong mode/m);
-  fs.writeFileSync(kit.proj + '/.flow/RETRO.md', '- one lesson\n'); assert.match(K.cli(kit, 'next').err, /no decision record yet/);
+  fs.writeFileSync(kit.proj + '/.flow/RETRO.md', '- one lesson\n');
+  fs.writeFileSync(kit.proj + '/.flow/HOOKS.json', JSON.stringify({ 'flow-guard': { helped: 1, friction: 0, deadEnd: 0 }, 'flow-proof': { helped: 1, friction: 0, deadEnd: 0 } })); // the retro's verdict on the flow's two blocks
+  assert.match(K.cli(kit, 'next').err, /no decision record yet/);
   ok(K.cli(kit, 'decision', '--none', 'nothing new was decided'), 'the flow\'s decision: none, said explicitly');
   assert.match(K.cli(kit, 'next').err, /\.flow\/PACE\.md is missing/, 'the pace retro comes before explain');
   ok(K.write(kit, '.flow/PACE.md', '# PACE\nWork time: 1m · waiting for you: 0s\n## Time sinks\n1. Build: 1m\n## Changes\n- none: a toy task\n', 'general-purpose-1'), 'a fresh agent writes the pace record');

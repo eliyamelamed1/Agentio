@@ -11,15 +11,17 @@ const fwd = (p) => String(p).replace(/\\/g, '/');
 // leaves nothing twice). Other handlers, even in the same group, are never touched.
 const OURS = /[\\/]\.claude[\\/](hooks[\\/]flow-(turn|guard|proof)\.js|guards[\\/]launch\.js)/;
 // SubagentStart / SubagentStop: the ledger of helper agents still at work (flow-helpers.js), so a stop while one fixes counts no red round.
-const EVENTS = ['UserPromptSubmit', 'PreToolUse', 'Stop', 'SubagentStart', 'SubagentStop'];
-// Events an older layout wired that are no longer ours: our handler there is taken out on install (SessionStart fed the prompt
-// check's busy/free record, which is gone).
-const OLD_EVENTS = ['SessionStart'];
+// PreCompact / SessionStart (matcher "compact"): text only, never a block (flow-compact.js): what the summary keeps, and the flow's state
+// given back after a compaction. Nothing here starts a compaction or changes when one happens.
+const EVENTS = ['UserPromptSubmit', 'PreToolUse', 'Stop', 'SubagentStart', 'SubagentStop', 'PreCompact', 'SessionStart'];
+// Events an older layout wired that are no longer ours: our handler there is taken out on install. None today (SessionStart, which
+// once fed the prompt check's busy/free record, is ours again for the state after a compaction: an older handler there is replaced).
+const OLD_EVENTS = [];
 // Seconds Claude Code waits for each hook (https://code.claude.com/docs/en/hooks). UserPromptSubmit reads state only (SubagentStart/Stop: one small record). Stop runs the
 // flow's proof (test, typecheck, lint, each under the limit the system sets: flow-loose-checks.js) and a timed-out Stop hook does not
 // block, so its checks share this timeout less a margin (flow-proof.js stopRoom); a run cut there counts as timed out. PreToolUse runs the pre-push gate, which accepts a recent green record at once and otherwise runs the checks with its own
 // deadline of this minus 30 s (guards/prepush.js): 300 s covers one ordinary suite; a slower one is run by hand and remembered.
-const HOOK_TIMEOUT = { UserPromptSubmit: 15, PreToolUse: 300, Stop: 900, SubagentStart: 15, SubagentStop: 15 };
+const HOOK_TIMEOUT = { UserPromptSubmit: 15, PreToolUse: 300, Stop: 900, SubagentStart: 15, SubagentStop: 15, PreCompact: 15, SessionStart: 15 };
 const MATCHER = 'Edit|Write|MultiEdit|NotebookEdit|Bash|PowerShell|Agent|Task|CronCreate|ScheduleWakeup|RemoteTrigger|mcp__.*send_later.*|mcp__.*trigger.*';
 /** The hooks block. dir is the .claude folder the commands point at: "${CLAUDE_PROJECT_DIR}/.claude" or an absolute path (a path
  *  to its hooks/ folder is read as that .claude folder). PreToolUse has "onFailure": "block" (Claude Code v2.1.295+): a guard that
@@ -35,6 +37,8 @@ function wanted(dir) {
     Stop: { hooks: [hook('Stop')] },
     SubagentStart: { hooks: [hook('SubagentStart')] },
     SubagentStop: { hooks: [hook('SubagentStop')] },
+    PreCompact: { hooks: [hook('PreCompact')] }, // a typed /compact and an automatic one
+    SessionStart: { matcher: 'compact', hooks: [hook('SessionStart')] }, // only the session start that follows a compaction
   };
 }
 /** { s, raw } (raw is null when the file does not exist) or { error }. Nothing is changed here. */

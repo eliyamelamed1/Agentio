@@ -249,6 +249,7 @@ test('a loose flow: from the plan approval to the result page, nothing waits for
   assert.equal(pre(d, 'Write', { file_path: d + '/src/login.js', content: 'y' }).code, 0, 'the fix'); fs.writeFileSync(d + '/src/login.js', 'y');
   step('one full run', 'verify'); signedReview(d, FAIL); step('review fails again', 'next'); assert.equal(state(d).phase, 'retro'); assert.ok(state(d).reviewOpen);
   fs.writeFileSync(d + '/.flow/RETRO.md', '- keep the need for the end\n');
+  fs.writeFileSync(d + '/.flow/HOOKS.json', JSON.stringify({ 'flow-guard': { helped: 1, friction: 0, deadEnd: 0 } })); // the retro's verdict on the flow's blocks
   step('decision', 'decision', '--none', 'nothing new was decided'); step('pace', 'pace', '--none', 'a toy flow'); step('verify again', 'verify');
   const r = cli(d, 'next'); assert.equal(r.code, 0, r.err); assert.equal(state(d).phase, 'explain');
   assert.ok(!state(d).needYou, 'only the final approval waits');

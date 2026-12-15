@@ -203,3 +203,26 @@ test('Hook value: the retro verdicts (.flow/HOOKS.json) are kept per flow, summe
   assert.ok(ST.valueReport(recs.slice(0, 2)).proposals.every((p) => p.action !== 'loosen'), 'fewer than 3 judged flows: no proposal');
   assert.match(ST.text(ST.aggregate(recs)), /flow-guard: 12 in 3 flows · 0 \/ 9 \/ 3 \(judged in 3\)/);
 });
+
+// ---- Flow logs T1: old records read unknown, never 0; stats count finished flows only ----
+test('Flow logs T1: the 3 real records (no unplanned stops, way or kind) still load, and read as unknown, never as 0', () => {
+  const recs = ST.list(ROOT); const old = ['2026-12-08-improve-the-kit-the-flow-calls-the-user-3-times-on.json', '2026-12-09-zero-calls-to-the-user-between-the-plan-approval-a.json', '2026-12-12-trust-mode-after-the-plan-approval-the-guard-logs.json'];
+  for (const f of old) assert.ok(recs.some((r) => r.file === f && r.unplanned === undefined), f);
+  const a = ST.aggregate(recs.filter((r) => old.includes(r.file)));
+  assert.equal(a.flows, 3); assert.deepEqual(a.unplanned, { total: null, flows: 0, unknown: 3 });
+  assert.deepEqual(Object.keys(a.byKind), ['unknown']); assert.deepEqual(Object.keys(a.byWay), ['unknown']);
+  assert.match(ST.text(a), /^Unplanned stops: unknown \(3 older records have no such field\)$/m);
+  const mixed = ST.aggregate([rec('feature', null, 10 * M, false, {}, {}, 0), Object.assign(rec('feature', null, 20 * M, false, {}, {}, 0), { unplanned: [{ step: 'build', cause: 'turn ended' }, { step: 'review', cause: 'agent asked' }], way: 'loose', project: { kind: 'tool' } })]);
+  assert.deepEqual(mixed.unplanned, { total: 2, flows: 1, unknown: 1 });
+  assert.deepEqual([mixed.byKind.tool.n, mixed.byKind.unknown.n, mixed.byWay.loose.n], [1, 1, 1]);
+  assert.match(ST.text(mixed), /^Unplanned stops: 2 in 1 flow · unknown in 1 older record$/m);
+});
+test('Flow logs T1: a stopped flow is not counted in the medians or the value report; stats says how many were left out', () => {
+  const done = Object.assign(rec('feature', null, 10 * M, false, {}, {}, 0), { closed: 'done' }); const stopped = Object.assign(rec('feature', null, 90 * M, true, {}, {}, 0), { closed: 'stopped' });
+  const a = ST.aggregate([done, stopped, rec('feature', null, 30 * M, false, {}, {}, 0)]);
+  assert.equal(a.flows, 2); assert.equal(a.stopped, 1); assert.deepEqual(a.byType, { feature: { n: 2, medianWorkMs: 20 * M } });
+  assert.match(ST.text(a), /^Flow stats: 2 flows \(1 stopped early, not counted\)$/m);
+  const eight = Array.from({ length: 8 }, () => withLens(rec('feature', null, 10 * M, false, {}, {}, 0), { code: lensRow({ reviewMs: 30 * M }) }));
+  const st = withLens(rec('feature', null, 10 * M, false, {}, {}, 0), { code: lensRow({ reviewMs: 30 * M, afterPass: 1, critAfterPass: 1 }) }, { closed: 'stopped' });
+  assert.deepEqual(ST.valueReport(eight.concat([st])).protected, [], 'a stopped flow\'s escape does not protect a lens');
+});

@@ -3,10 +3,18 @@
 // Kept out of the repo beside the flow state: ~/.claude/flow-state/<id>.timeline.jsonl, one JSON line per event:
 //   start {type, task} · phase {from, to} · review {round, lens, result, findings, ids, items [{ids, sev, files}], fixed refs} ·
 //   run {what, cmd, ms, ok} · reopen {} (the user answered the explain stop with words, not an approval) ·
-//   wait {from, ms, phase, stop} (a Stop of the main agent until the next prompt: the user's time, never work time) ·
-//   task {id} (the engine moved to this task: its time is until the next task event or the review) · agent {phase, id (short hash), type} (the first write of a sub-agent in a phase) · seal {} · retro {kept, rolledBack} · replan {added, changed, dropped} · replan-start {} · replan-cancel {} (flow-replan.js) · end {how}
+//   wait {from, ms, phase, stop, cause} (a Stop of the main agent until the next prompt: the user's time, never work time; cause:
+//   a planned stop (PLANNED), "agent asked", "hook asked", or "turn ended" with nothing asked: the last three are unplanned stops) ·
+//   task {id} (the engine moved to this task: its time is until the next task event or the review) · agent {phase, id (short hash), type} (the first write of a sub-agent in a phase) · file {who: main|helper, id, type, path} (a session's or a helper's own session file, the first time an event names it: flow-usage.js reads its numbers) · seal {} · retro {kept, rolledBack} · replan {added, changed, dropped} · replan-start {} · replan-cancel {} (flow-replan.js) · end {how}
+//   critic {plan, findings, sev} (a signed plan critic record seen on disk by the next hook event: the plan hash it signed, the count of
+//   its ## Findings lines and their tags; never their text; one round per signed plan, the last write of it counts) · mutate {result, ms}
+//   (a planted-bug run, flow-mutate.js). Both are counted from the flows whose start event lists them (logs): an older flow reads unknown.
+//   mark {page, mark, words} (the user's "flow page clear|long|unclear|missing: words", flow-turn.js) · ask {page} (words at the plan
+//   stop that are not its ok: a change asked) · interview {fix, unclear} (one reply to the questions page: a fix to the read-back, its
+//   "Unclear:" note). Counted from the flows whose start lists "comfort" (comfort()). The one prompt text kept here: a mark's own words
+//   and an unclear note, each capped at WORDS_MAX; the user typed them to be kept, and every copy scrubs them (flow-report.js).
 // Written by flow-state.js (phases, red, verify, reviews, seals, the retro gate), the launcher (waits, agents) and flow-turn (end).
-// <id>.timelines.json keeps the summaries of the last HISTORY flows of this project. Nothing here holds prompt text or file contents.
+// <id>.timelines.json keeps the summaries of the last HISTORY flows of this project. Nothing here holds prompt text (but a page mark's words and an unclear note, above) or file contents.
 // Every number is derived from these machine records and from the guard's authors log (who wrote which file, when); the agent whose
 // work is measured types none of them. A finding counts as REAL only by evidence: a later write to a file it names, a test written in
 // its fix round, or the next reviewer listing it under ## Fixed. Its severity is the reviewer's tag ([high] [medium] [low]).
@@ -38,22 +46,97 @@ function begin(dir, state) {
   const old = read(dir);
   if (old.length) { try { fs.writeFileSync(histFile(dir), JSON.stringify(history(dir).concat(summarize(old)).slice(-HISTORY))); } catch (e) { /* only a record */ } }
   for (const f of [file(dir), liveFile(dir)]) fs.rmSync(f, { force: true });
-  add(dir, { k: 'start', type: state.type, phase: state.phase, card: state.card ? { id: state.card.id, tier: state.card.tier } : null });
+  add(dir, { k: 'start', type: state.type, phase: state.phase, card: state.card ? { id: state.card.id, tier: state.card.tier } : null, logs: LOGS });
 }
+/** The events a flow counts from its start on; a flow whose start event does not list one reads it as unknown, never 0. */
+const LOGS = ['critic', 'mutate', 'comfort'];
+// ---- The user's comfort (T9): per page the user reads, its mark, the wait at its stop and the changes asked there ----
+const PAGES = ['questions', 'plan', 'result']; const MARKS = ['clear', 'long', 'unclear', 'missing']; const UNMARKED = 'not marked'; const WORDS_MAX = 220;
+const PAGE_OF = { 'questions page': 'questions', 'plan page': 'plan', 'changed plan': 'plan', 'result page': 'result' }; // a wait's cause (causeOf)
+/** The page a mark typed now is about: the stop the flow is at, else the last page the user saw (the plan, once the flow is past it). */
+function pageOf(s) {
+  if (s.phase === 'explain') return 'result';
+  if (s.replan && s.replan.ready && !(s.approvals && s.approvals.plan)) return 'plan';
+  const ph = Array.isArray(s.phases) ? s.phases : []; const i = ph.indexOf('plan');
+  return i >= 0 && ph.indexOf(s.phase) >= i ? 'plan' : 'questions';
+}
+/** The comfort part of a flow from its checked events: per page { mark ("not marked" when none; the last one counts), waitMs, changes },
+ *  the interview's rounds and unclear notes, each page's words. null: the flow did not count it (an older flow reads unknown). */
+function comfort(ev, logs) {
+  if (!logs.includes('comfort')) return null;
+  const pages = Object.fromEntries(PAGES.map((p) => [p, { mark: UNMARKED, waitMs: 0, changes: 0 }])); const words = {}; const unclear = []; let rounds = 0;
+  const text = (x) => (typeof x === 'string' && x.trim() ? x.replace(/\s+/g, ' ').trim().slice(0, WORDS_MAX) : null);
+  for (const e of ev) {
+    if (e.k === 'wait' && PAGE_OF[e.cause]) pages[PAGE_OF[e.cause]].waitMs += e.ms || 0; // a hint only: a break counts too
+    else if (e.k === 'mark' && pages[e.page] && MARKS.includes(e.mark)) { pages[e.page].mark = e.mark; words[e.page] = text(e.words); }
+    else if (e.k === 'ask' && pages[e.page]) pages[e.page].changes += 1;
+    else if (e.k === 'reopen') pages.result.changes += 1;
+    else if (e.k === 'interview') { rounds += 1; if (e.fix) pages.questions.changes += 1; if (text(e.unclear)) unclear.push(text(e.unclear)); }
+  }
+  return { pages, rounds, unclear, words };
+}
+/** Why the session waits at a Stop: one of the planned stops (PLANNED), a question (the agent's STATE need, or a hook's), or the turn
+ *  ended with nothing asked. Any cause outside PLANNED is an unplanned stop. */
+const PLANNED = ['questions page', 'plan page', 'changed plan', 'result page'];
+function causeOf(s) {
+  if (s.phase === 'plan' && !s.approvals.plan) return 'plan page';
+  if (s.replan && s.replan.ready && !s.approvals.plan) return 'changed plan';
+  if (s.phase === 'explain' && !s.approvals.explain) return 'result page';
+  if (s.needYou) return s.needBy === 'hook' ? 'hook asked' : 'agent asked';
+  if (s.phase === 'questions' && s.asked && !s.answered) return 'questions page';
+  return 'turn ended';
+}
+/** The session files an event names (flow-usage.js reads them for numbers): the session's own (transcript_path) and a helper's
+ *  (agent_transcript_path, else <session folder>/<session id>/subagents/agent-<agent id>.jsonl beside the session's file). */
+const FILES_MAX = 200; const SUB = /\/subagents\/agent-[^/]+\.jsonl$/;
+function filesOf(input) {
+  const out = []; const str = (x) => (typeof x === 'string' && x ? x : null); if (!input) return out;
+  const tp = str(input.transcript_path) && L.norm(input.transcript_path); const aid = str(input.agent_id);
+  if (tp && !SUB.test(tp)) out.push({ who: 'main', id: short(str(input.session_id) || tp), path: tp });
+  if (aid) {
+    const own = str(input.agent_transcript_path) ? L.norm(input.agent_transcript_path) : tp && SUB.test(tp) ? tp
+      : tp ? tp.replace(/[^/]+$/, '') + (str(input.session_id) || tp.split('/').pop().replace(/\.jsonl$/, '')) + '/subagents/agent-' + aid + '.jsonl' : null;
+    if (own) out.push({ who: 'helper', id: short(aid), type: input.agent_type ? String(input.agent_type).slice(0, 40) : null, path: own });
+  }
+  return out;
+}
+/** The prompt is the user's own typing, not a harness notice (a background task done, a helper's hand-back: flow-replan.js fromUser):
+ *  only the user's prompt ends the user's wait. A notice leaves the wait open; the turn it starts ends in a Stop of its own. */
+const typed = (input) => !input || typeof input.prompt !== 'string' || require('./flow-replan').fromUser(input.prompt);
 /** The launcher's part, once per event while a flow is on: a Stop starts the user's time, the next prompt ends it; a sub-agent's
- *  first write in a phase is counted. blocked: the event was refused (a blocked Stop is not the end of a turn). */
+ *  first write in a phase is counted; each session's and each helper's file is noted once. blocked: the event was refused (a blocked
+ *  Stop is not the end of a turn). */
 function onEvent(dir, state, event, input, blocked) {
   if (!L.isOn(state)) return;
   try {
     const live = readLive(dir); let dirty = false;
-    if (event === 'Stop' && !blocked) { live.idle = { t: new Date().toISOString(), phase: state.phase, stop: !!L.waiting(state) }; dirty = true; }
-    else if (event === 'UserPromptSubmit' && live.idle) { const ms = Date.now() - Date.parse(live.idle.t); add(dir, { k: 'wait', from: live.idle.t, ms: ms > 0 ? ms : 0, phase: live.idle.phase, stop: live.idle.stop }); delete live.idle; dirty = true; }
+    for (const f of filesOf(input)) { const seen = live.files = live.files || []; if (seen.includes(f.path) || seen.length >= FILES_MAX) continue; seen.push(f.path); add(dir, Object.assign({ k: 'file' }, f)); dirty = true; }
+    if (criticSeen(dir, live)) dirty = true;
+    if (event === 'Stop' && !blocked) { live.idle = { t: new Date().toISOString(), phase: state.phase, stop: !!L.waiting(state), cause: causeOf(state) }; dirty = true; }
+    else if (event === 'UserPromptSubmit' && live.idle && typed(input)) { const ms = Date.now() - Date.parse(live.idle.t); add(dir, { k: 'wait', from: live.idle.t, ms: ms > 0 ? ms : 0, phase: live.idle.phase, stop: live.idle.stop, cause: live.idle.cause || null }); delete live.idle; dirty = true; }
     else if (event === 'PreToolUse' && input && input.agent_id) {
       const id = short(input.agent_id); const seen = (live.agents = live.agents || {})[state.phase] = live.agents[state.phase] || [];
       if (!seen.includes(id)) { seen.push(id); add(dir, { k: 'agent', phase: state.phase, id, type: input.agent_type ? String(input.agent_type).slice(0, 40) : null }); dirty = true; }
     }
     if (dirty) writeLive(dir, live);
   } catch (e) { /* only a record */ }
+}
+/** A plan critic record's count: the plan hash it signed (null: not signed for a plan) and its ## Findings lines with their severity
+ *  tags (untagged ones are only in findings). A "- none" line is no finding. Counts only, never the text. */
+function criticOf(text) {
+  const signed = /^I did not write this\.?[ \t]*\r?\nReviewed:[ \t]*plan[ \t]+([0-9a-f]{6,})/m.exec(String(text)); if (!signed) return null;
+  const sec = (/^## Findings[ \t]*$([\s\S]*?)(?=^## |(?![\s\S]))/m.exec(String(text)) || [, ''])[1]; const sev = {}; let findings = 0;
+  for (const l of sec.split(/\r?\n/).filter((x) => /^\s*[-*] /.test(x) && !/^\s*[-*]\s+(?:none|no findings?)\b/i.test(x))) { findings += 1; const sv = SEV.exec(l); if (sv) { const k = (sv[1] || sv[2]).toLowerCase(); sev[k] = (sev[k] || 0) + 1; } }
+  return { plan: signed[1].slice(0, 12), findings, sev };
+}
+/** The plan critic's record, read when its size or time changed since the last hook event: a new signed text is one critic event.
+ *  True when the live record changed. */
+function criticSeen(dir, live) {
+  const f = L.flowDir(dir) + '/PLAN-CRITIC.md'; let st; try { st = fs.statSync(f); } catch (e) { return false; }
+  const key = st.size + ':' + st.mtimeMs; if (live.critic === key) return false; live.critic = key;
+  let text = ''; try { text = fs.readFileSync(f, 'utf8'); } catch (e) { return true; }
+  const h = short(text); const c = criticOf(text); if (!c || live.criticText === h) return true;
+  live.criticText = h; add(dir, Object.assign({ k: 'critic' }, c)); return true;
 }
 /** The findings of one review record: the lines under ## Fix and ## Skipped, their checklist ids ([sec-input]) and short titles. */
 const SEV = /\[(critical|high|medium|low)\]|\bseverity:\s*(critical|high|medium|low)\b/i;
@@ -150,8 +233,30 @@ function summarize(events, now, writes) {
   // the flow (the kit does not see CI). A later bug flow on the same files is counted by flow-stats.js aggregate.
   const escapes = { lensFailAfterPass, reopened: ev.filter((e) => e.k === 'reopen').length };
   escapes.total = escapes.lensFailAfterPass + escapes.reopened;
-  return { type: st ? st.type : null, card: st ? st.card || null : null, started: st ? st.t : null, ended: end ? end.t : null, how: end ? end.how : null,
+  // Counted from now (LOGS): the plan critic's rounds (one per signed plan, its last record) and the planted bugs; null: not counted.
+  const logs = (st && Array.isArray(st.logs) && st.logs) || []; const rounds = new Map();
+  for (const e of ev.filter((x) => x.k === 'critic')) rounds.set(e.plan, e);
+  const critic = logs.includes('critic') ? { rounds: rounds.size, findings: 0, sev: {} } : null;
+  if (critic) for (const e of rounds.values()) { critic.findings += e.findings || 0; for (const [k, n] of Object.entries(e.sev || {})) critic.sev[k] = (critic.sev[k] || 0) + n; }
+  const mut = ev.filter((e) => e.k === 'mutate');
+  const mutate = logs.includes('mutate') ? { runs: mut.length, killed: mut.filter((e) => e.result === 'killed').length, survived: mut.filter((e) => e.result === 'survived').length, ms: mut.reduce((n, e) => n + (e.ms || 0), 0) } : null;
+  // Rework: the fix round after a FAIL review (until the flow goes back into review, a later round, or on past the review) and the time
+  // after a failed check (a failed verify run, until that check is green again). Overlaps count once; the user's waits in them do not.
+  const spans = [];
+  revEv.filter((r) => r.result === 'FAIL').forEach((r) => {
+    const e = ev.slice(ev.indexOf(r) + 1).find((x) => (x.k === 'phase' && (x.to === 'review' || (x.from === 'review' && x.to !== 'build' && x.to !== 'work'))) || (x.k === 'review' && x.round > r.round));
+    spans.push([t(r), e ? t(e) : to]);
+  });
+  ev.forEach((r, i) => {
+    if (r.k !== 'run' || r.ok || !/^verify /.test(r.what || '')) return;
+    const e = ev.slice(i + 1).find((x) => x.k === 'run' && x.what === r.what && x.ok); spans.push([t(r), e ? t(e) : to]);
+  });
+  const merged = []; for (const [a, b] of spans.sort((x, y) => x[0] - y[0])) { const l = merged[merged.length - 1]; if (l && a <= l[1]) l[1] = Math.max(l[1], b); else merged.push([a, Math.max(a, b)]); }
+  const reworkMs = merged.reduce((n, [a, b]) => n + Math.max(0, b - a - waits.filter((x) => t(x) > a && t(x) <= b).reduce((m, x) => m + (x.ms || 0), 0)), 0);
+  return { critic, mutate, comfort: comfort(ev, logs), rework: { ms: reworkMs, spans: merged }, type: st ? st.type : null, card: st ? st.card || null : null, started: st ? st.t : null, ended: end ? end.t : null, how: end ? end.how : null,
     totalMs, waitMs, workMs: Math.max(0, totalMs - waitMs), stops: waits.filter((w) => w.stop).length, phases, reviews,
+    // A wait recorded before waits had a cause makes the list unknown (null), never empty.
+    unplanned: waits.every((w) => w.cause) ? waits.filter((w) => !PLANNED.includes(w.cause)).map((w) => ({ step: w.phase, cause: w.cause, ms: w.ms || 0 })) : null,
     rounds: new Set(reviews.map((r) => r.round)).size, failRounds: new Set(reviews.filter((r) => r.result === 'FAIL').map((r) => r.round)).size,
     runs, testMs: runs.reduce((n, r) => n + (r.ms || 0), 0), agents, seals: ev.filter((e) => e.k === 'seal').length, retro,
     rejected, lenses, taskMs, findings: reviews.reduce((n, r) => n + (r.findings || 0), 0), realFindings: real, judgedFindings: judged, severity: sev, escapes,
@@ -179,4 +284,4 @@ function table(s) {
   if (s.seals) rows.push('Seal breaks: ' + s.seals);
   return rows.join('\n');
 }
-module.exports = { authors, qualityLine, add, read, begin, onEvent, reviewRound, findingsOf, run, summarize, history, dur, line, table, biggest, file, histFile, HISTORY };
+module.exports = { PAGES, MARKS, UNMARKED, WORDS_MAX, pageOf, authors, qualityLine, add, read, begin, onEvent, reviewRound, findingsOf, run, summarize, history, dur, line, table, biggest, file, histFile, HISTORY };
