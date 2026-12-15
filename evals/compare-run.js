@@ -5,6 +5,7 @@
 //                                                                   one headless run per task and side, then its diff and hidden tests
 //   node evals/compare-run.js judge  --out <dir> [--seed n]         one fresh blind judge per task: two diffs labelled X and Y
 //   node evals/compare-run.js results --out <dir>                   <dir>/results.json and the verdict (evals/compare.js)
+// Usage: a resumed call reports the session's totals so far, so a run's tokens and cost are its last call's (the largest).
 // <dir> is outside the repo (a scratch folder). Each run is <dir>/runs/<task>-<side>-<round>/: repo/ (the copy), calls/*.json (each
 // claude call's answer), run.json (the numbers). Judges: <dir>/judge/<task>.prompt.md, .answer.json, .key.json (the labels).
 const fs = require('fs'); const os = require('os'); const path = require('path'); const cp = require('child_process');
@@ -91,7 +92,8 @@ async function runOne(c, side, round) {
   const prompt = side === 'A' ? '/flow ' + c.task : c.task + '\n\nTest it.';
   const answers = []; let j = await claude(repo, calls, 1, prompt, null); answers.push(j);
   for (let n = 2; side === 'A' && n <= STAND_IN_CALLS && j.session_id; n++) {
-    const say = standIn(j.result) || (flowOpen(repo) ? 'Go on to the end.' : null); if (!say) break;
+    if (!flowOpen(repo)) break; // closed: the owner's last ok was given (a "Need you" after it asks only to commit or push)
+    const say = standIn(j.result) || 'Go on to the end.';
     j = await claude(repo, calls, n, say, j.session_id); answers.push(j);
   }
   const ms = Date.now() - t0;
@@ -101,7 +103,8 @@ async function runOne(c, side, round) {
   const lines = stat.reduce((n, l) => n + (Number(l.split('\t')[0]) || 0) + (Number(l.split('\t')[1]) || 0), 0);
   fs.writeFileSync(path.join(dir, 'work.diff'), diff);
   const t = hiddenTests(c, repo); fs.writeFileSync(path.join(dir, 'hidden-tests.txt'), t.out);
-  const run = { task: c.id, side, round, start, calls: answers.length, ms, tokens: answers.reduce((n, a) => n + tokensOf(a), 0), costUsd: Math.round(answers.reduce((n, a) => n + (a.total_cost_usd || 0), 0) * 10000) / 10000,
+  const run = { task: c.id, side, round, start, calls: answers.length, ms, tokens: Math.max(0, ...answers.map(tokensOf)), costUsd: Math.round(Math.max(0, ...answers.map((a) => a.total_cost_usd || 0)) * 10000) / 10000,
+    models: Object.keys(answers[answers.length - 1].modelUsage || {}),
     turns: answers.reduce((n, a) => n + (a.num_turns || 0), 0), errors: answers.filter((a) => a.is_error).length, lines, testsPassed: t.passed, testsTotal: t.total, flowOpenAtEnd: side === 'A' ? flowOpen(repo) : null, last: String(j.result || '').slice(-600) };
   fs.writeFileSync(path.join(dir, 'run.json'), JSON.stringify(run, null, 2)); console.log(c.id + ' ' + side + ': ' + run.testsPassed + '/' + run.testsTotal + ' tests, ' + run.lines + ' lines, ' + Math.round(ms / 60000) + ' min, ' + run.tokens + ' tokens, $' + run.costUsd);
   return run;
