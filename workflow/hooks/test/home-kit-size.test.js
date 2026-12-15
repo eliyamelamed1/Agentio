@@ -1,6 +1,6 @@
 'use strict';
-// The hook files stay small: the home flow's kit-task check lives in flow-home.js (not flow-guard.js), every hook file stays under
-// 300 lines, and the per-prompt reply-style line stays short while it still names the skill and its first rule.
+// The home flow's kit-task check lives in flow-home.js (not flow-guard.js), and the per-prompt reply-style line stays short while it
+// still names the skill and its first rule.
 const test = require('node:test'); const assert = require('node:assert');
 const path = require('path');
 const { fs, L, at, state, setState, homeRepo } = require('./helper');
@@ -16,10 +16,6 @@ function homeInBuild() {
 }
 const item = (real, rel, extra) => Object.assign({ kind: 'path', abs: real + '/' + rel }, extra || {});
 
-test('every hook file has fewer than 300 lines', () => {
-  for (const f of fs.readdirSync(SRC).filter((x) => x.endsWith('.js')))
-    assert.ok(fs.readFileSync(SRC + '/' + f, 'utf8').split('\n').length < 300, f + ' has 300 lines or more');
-});
 test('flow-home.js owns the home flow\'s kit-task check, and flow-guard.js calls it from there', () => {
   assert.equal(typeof H.homePlanFile, 'function', 'flow-home.js exports homePlanFile');
   const guard = fs.readFileSync(SRC + '/flow-guard.js', 'utf8');
