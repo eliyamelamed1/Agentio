@@ -24,7 +24,7 @@ function project(cfg) {
   return d;
 }
 const config = (d, c) => fs.writeFileSync(d + '/agentio.config.json', JSON.stringify(c, null, 2));
-const git = (d, cmd) => cp.spawnSync('git -c user.email=a@b -c user.name=t -c init.defaultBranch=main ' + cmd, { cwd: d, shell: true, encoding: 'utf8' });
+const { git } = require('../git-words.js'); // no shell per call
 const gitInit = (d) => { git(d, 'init -q'); git(d, 'add -A'); git(d, 'commit -qm init'); return d; };
 
 /** Runs a script the way Claude Code runs a hook. root: CLAUDE_PROJECT_DIR (the project itself, or the home). */

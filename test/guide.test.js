@@ -11,18 +11,37 @@ const H = require(path.join(ROOT, 'scripts', 'guide-html.js'));
 const rd = (f) => fs.readFileSync(f, 'utf8');
 const SKIP = new Set(['.git', 'node_modules', '.flow', 'test', '.claude', 'projects', 'results']);
 
-/** A copy of the repo's sources (no tests, no install, no history): enough for the page to build. */
-function fixture() {
-  const d = TMP.make('guidefix-');
-  (function copy(from, to) {
-    fs.mkdirSync(to, { recursive: true });
-    for (const e of fs.readdirSync(from, { withFileTypes: true })) {
-      if (SKIP.has(e.name)) continue;
-      if (e.isDirectory()) copy(path.join(from, e.name), path.join(to, e.name)); else fs.copyFileSync(path.join(from, e.name), path.join(to, e.name));
+/** The repo's sources (no tests, no install, no history), read once: every folder (null) and file (its bytes), by relative path. */
+const PRISTINE = new Map();
+(function snap(from, rel) {
+  for (const e of fs.readdirSync(from, { withFileTypes: true })) {
+    if (SKIP.has(e.name)) continue; const r = rel ? path.join(rel, e.name) : e.name;
+    if (e.isDirectory()) { PRISTINE.set(r, null); snap(path.join(from, e.name), r); } else PRISTINE.set(r, fs.readFileSync(path.join(from, e.name)));
+  }
+})(ROOT, '');
+for (const n of ['test', '.claude', 'projects', 'chat-pack']) PRISTINE.set(n, null);
+/** Puts folder d back to exactly the pristine tree: anything added is removed, anything changed or removed is written again; the
+ *  build requires the copy's own modules (guards/rules/*.js), so none of them stays cached from the test before, as in a new folder. */
+function restore(d) {
+  for (const k of Object.keys(require.cache)) if (k.startsWith(d + path.sep)) delete require.cache[k];
+  (function prune(rel) {
+    for (const e of fs.readdirSync(path.join(d, rel), { withFileTypes: true })) {
+      const r = rel ? path.join(rel, e.name) : e.name; const want = PRISTINE.get(r); const p = path.join(d, r);
+      if (want === undefined || (want === null) !== e.isDirectory() || e.isSymbolicLink()) fs.rmSync(p, { recursive: true, force: true });
+      else if (want === null) prune(r);
+      else if (!fs.readFileSync(p).equals(want)) fs.writeFileSync(p, want);
     }
-  })(ROOT, d);
-  for (const n of ['test', '.claude', 'projects', 'chat-pack']) fs.mkdirSync(path.join(d, n), { recursive: true });
-  return d;
+  })('');
+  for (const [r, want] of PRISTINE) { const p = path.join(d, r); if (want === null) fs.mkdirSync(p, { recursive: true }); else if (!fs.existsSync(p)) fs.writeFileSync(p, want); }
+}
+/** A copy of the repo's sources: enough for the page to build. Every test that calls it writes to what it gets, so each call within a
+ *  test gets a folder of its own, put back to the pristine tree first: the folders are made once per file and reused by the next test
+ *  (copying ~400 files 35 times, and removing them, was most of this file's time). */
+const POOL = []; let handed = 0;
+test.beforeEach(() => { handed = 0; });
+function fixture() {
+  if (handed === POOL.length) POOL.push(TMP.make('guidefix-'));
+  const d = POOL[handed++]; restore(d); return d;
 }
 const build = (d) => G.build(d, { hooks: false });
 const tryBuild = (d) => { try { build(d); return null; } catch (e) { return e.message; } };

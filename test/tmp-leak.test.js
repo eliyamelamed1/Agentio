@@ -22,8 +22,8 @@ test('a direct node --test of three sample files leaves no temp folder behind', 
   }
   assert.deepEqual(bad, []);
 });
-test('no test file outside the helpers calls fs.mkdtempSync itself (the 5 installer files keep their own recorder, checked by test-cleanup)', () => {
-  const OWN = new Set(['test/tmp.js', 'test/tmp-leak.test.js', 'test/test-cleanup.test.js', 'test/run-tests.test.js', 'test/fixtures/tmp-leaker.js', 'test/install.test.js', 'test/home-install.test.js', 'test/guides-install.test.js', 'test/team-install.test.js', 'test/chat-pack.test.js', 'test/guards/helper.js', 'workflow/hooks/test/helper.js']);
+test('no test file outside the helpers calls fs.mkdtempSync itself (the 5 installer files use their own recorder, test/tmp-record.js, checked by test-cleanup)', () => {
+  const OWN = new Set(['test/tmp.js', 'test/tmp-leak.test.js', 'test/test-cleanup.test.js', 'test/run-tests.test.js', 'test/fixtures/tmp-leaker.js', 'test/tmp-record.js', 'test/fixtures/tmp-record-sample.js', 'test/install.test.js', 'test/home-install.test.js', 'test/guides-install.test.js', 'test/team-install.test.js', 'test/chat-pack.test.js', 'test/guards/helper.js', 'workflow/hooks/test/helper.js']);
   const found = []; const walk = (d) => { for (const e of fs.readdirSync(path.join(ROOT, d), { withFileTypes: true })) { const p = d + '/' + e.name; if (e.isDirectory()) walk(p); else if (e.name.endsWith('.js') && !OWN.has(p) && /mkdtempSync/.test(fs.readFileSync(path.join(ROOT, p), 'utf8'))) found.push(p); } };
   for (const d of ['test', 'workflow/hooks/test', 'workflow/skills/flow/test']) walk(d);
   assert.deepEqual(found, []);

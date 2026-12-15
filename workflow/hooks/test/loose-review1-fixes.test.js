@@ -19,7 +19,7 @@ const recs = (d) => (state(d).loosened || []).filter((x) => x.kind === 'unreadab
 /** A project in build, T1 red, in the given way. */
 function building(way) {
   const d = project(); fs.mkdirSync(d + '/src/_tests', { recursive: true }); fs.writeFileSync(d + '/src/login.js', ''); fs.writeFileSync(d + '/src/_tests/login.test.js', "test('x', () => {});\n");
-  cp.spawnSync('git init -q && git add -A && git -c user.email=a@b -c user.name=t commit -qm init', { cwd: d, shell: true });
+  for (const a of [['init', '-q'], ['add', '-A'], ['-c', 'user.email=a@b', '-c', 'user.name=t', 'commit', '-qm', 'init']]) if (cp.spawnSync('git', a, { cwd: d }).status !== 0) break;
   say(d, way === 'strict' ? 'flow strict' : 'flow trust');
   at(d, 'build', { decision: { none: 'nothing decided' } }); setState(d, { tasks: TASKS.map((t, i) => Object.assign({}, t, { redSeen: i === 0 })) });
   return d;

@@ -172,7 +172,7 @@ test('a record made after the page was built voids it: the approval and the expl
 // ---- the safety list (research section 4) still blocks in the loose way ----
 test('the safety list blocks in the loose way: hooks by hand, nested claude, scheduled prompts, the live kit, the records, secrets, push, skips', () => {
   const d = project(); fs.mkdirSync(d + '/src/_tests', { recursive: true }); fs.writeFileSync(d + '/src/_tests/logout.test.js', "test('x', () => {})\n");
-  cp.spawnSync('git init -q && git add -A && git -c user.email=a@b -c user.name=t commit -qm init', { cwd: d, shell: true });
+  for (const a of [['init', '-q'], ['add', '-A'], ['-c', 'user.email=a@b', '-c', 'user.name=t', 'commit', '-qm', 'init']]) if (cp.spawnSync('git', a, { cwd: d }).status !== 0) break;
   say(d, 'flow trust'); at(d, 'build'); setState(d, { tasks: TASKS.map((t, i) => Object.assign({}, t, { redSeen: i === 0 })) });
   assert.equal(wayNow(), 'loose');
   fs.mkdirSync(d + '/.claude/hooks', { recursive: true }); fs.copyFileSync(HOOKS + '/flow-turn.js', d + '/.claude/hooks/flow-turn.js');

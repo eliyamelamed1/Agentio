@@ -14,7 +14,7 @@ function node(script, args, opts) {
   const r = cp.spawnSync(process.execPath, [path.join(o.base || ROOT, script)].concat(args || []), { cwd: o.cwd || o.base || ROOT, encoding: 'utf8', env: env(o.env), maxBuffer: 64 * 1024 * 1024, timeout: o.timeout || 600000 });
   return { code: r.status, out: r.stdout || '', err: r.stderr || '' };
 }
-const git = (d, cmd) => cp.spawnSync('git -c user.email=a@b -c user.name=t -c init.defaultBranch=main ' + cmd, { cwd: d, shell: true, encoding: 'utf8' });
+const { git } = require('../git-words.js'); // no shell per call
 /** A copy of the kit as it is now (tracked and new files, not what .gitignore ignores), optionally a git repo with one commit. */
 function kitCopy(opts) {
   const d = tmp('evalskit-');

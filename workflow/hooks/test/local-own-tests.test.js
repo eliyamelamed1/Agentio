@@ -4,7 +4,7 @@
 const test = require('node:test'); const assert = require('node:assert');
 const cp = require('child_process');
 const { fs, project, hook, cli, state, say, at, homeRepo, TASKS } = require('./helper');
-const git = (d, cmd) => cp.spawnSync('git -c user.email=a@b -c user.name=t -c init.defaultBranch=main ' + cmd, { cwd: d, shell: true, encoding: 'utf8' });
+const { git } = require('../../../test/git-words.js'); // no shell per call
 const MARK = "require('fs').appendFileSync('ran', 'x'); process.exit(require('fs').existsSync('green') ? 0 : 1)"; // the full command leaves a mark
 const ONE = "require('fs').writeFileSync('ran-files', process.argv.slice(2).sort().join('\\n')); process.exit(require('fs').existsSync('green') ? 0 : 1)"; // the per-file command keeps its files
 const NONE = /not verified locally: this flow has no test file of its own; GitHub runs the full suite/;

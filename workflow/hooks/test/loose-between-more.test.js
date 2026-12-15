@@ -13,7 +13,7 @@ const FILES = ['src/a.js', 'src/b.js', 'src/login.js', 'src/logout.js'];
 function repo(way) {
   const d = project(); say(d, way === 'loose' ? 'flow trust' : 'flow strict'); fs.mkdirSync(d + '/src');
   for (const f of FILES) fs.writeFileSync(d + '/' + f, '1');
-  cp.spawnSync('git init -q && git add -A && git -c user.email=a@b -c user.name=t commit -qm init', { cwd: d, shell: true }); return d;
+  for (const a of [['init', '-q'], ['add', '-A'], ['-c', 'user.email=a@b', '-c', 'user.name=t', 'commit', '-qm', 'init']]) if (cp.spawnSync('git', a, { cwd: d }).status !== 0) break; return d;
 }
 function pre(d, tool, rel, sid) {
   const env = Object.assign({}, process.env, { CLAUDE_PROJECT_DIR: d }); delete env.FLOW_HOOK;

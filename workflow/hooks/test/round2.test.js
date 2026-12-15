@@ -74,6 +74,6 @@ test('./ in tasks.json matches the plan page', () => {
   page(d); H.critic(d); say(d, '/flow ok'); assert.equal(cli(d, 'next').code, 0, cli(d, 'status').err);
 });
 test('changes to a new, untracked file count as changes', () => {
-  const d = project(); require('child_process').spawnSync('git init -q && git add -A && git -c user.email=a@b -c user.name=t commit -qm i', { cwd: d, shell: true });
+  const d = project(); for (const a of [['init', '-q'], ['add', '-A'], ['-c', 'user.email=a@b', '-c', 'user.name=t', 'commit', '-qm', 'i']]) if (require('child_process').spawnSync('git', a, { cwd: d }).status !== 0) break;
   fs.writeFileSync(d + '/new.js', 'a'); const a = L.treeHash(d); fs.writeFileSync(d + '/new.js', 'abc'); assert.notEqual(L.treeHash(d), a);
 });
