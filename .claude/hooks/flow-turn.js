@@ -192,7 +192,7 @@ function turn(input) {
       state.approvals.plan = true; state.approvedPlan = L.planHash(dir); S.sealPlan(dir, state); receipt(dir, re ? 'the changed plan' : 'the plan'); kept(state, 'plan'); state.userPlan = require('./flow-supervisor').planOf(re ? state.tasks : RP.read(dir, state).tasks); // the last plan the user approved
       if (re) { out.push(re.text + ' Go on with the work.', ind.mode ? IND.modeLine(ind.mode) : 'No checker signed it (the loose way): a checker\'s notes go to the builders\' briefs and the result page, never into this plan.'); return; }
       if (state.card && L.factory()) L.factory().onPlanApproved(dir, state); // the card is built now; its tier and acceptance are kept
-      const PT = require('./flow-parts'); state.parts = PT.keep(dir) || undefined; const filed = PT.file(dir, state); // a split plan: one issue per part (0034)
+      const PT = require('./flow-parts'); state.parts = PT.keep(dir) || undefined; const filed = PT.file(dir, state); // a split plan: one issue per part (0036)
       out.push('The user approved the plan. .flow/plan.json and tasks.json are now frozen. Run: ' + STATE_CLI + ' next', IND.modeLine(ind.mode)); if (filed) out.push(filed); return;
     }
     if (state.phase === 'explain' && !state.approvals.explain) {

@@ -1,5 +1,5 @@
 'use strict';
-// A split plan (docs/decisions/0034, workflow/hooks/flow-parts.js): after the user approves a plan with parts, one issue per part goes
+// A split plan (docs/decisions/0036, workflow/hooks/flow-parts.js): after the user approves a plan with parts, one issue per part goes
 // on the board with the two labels; STATE ship --part N opens part N's pull request on part N-1's branch. The GitHub tool is a
 // stand-in put first on the PATH that logs its calls and what came on stdin; origin is a bare repo in a temp folder. No network.
 const test = require('node:test'); const assert = require('node:assert');

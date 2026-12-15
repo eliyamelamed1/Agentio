@@ -10,7 +10,7 @@
 //  - A failure of the GitHub tool is one line "not merged: <why>" and exit 0: never a stop, never a retry.
 // The GitHub tool is called from here, never through the agent's shell: a raw `gh pr merge` is blocked (guards/rules/no-bypass.js),
 // and a plain `git push` to a shipped branch turns auto-merge off first (guards/rules/prepush.js, off()).
-//  - A split plan (docs/decisions/0034, flow-parts.js): each part ships from its own branch with --part N, in order. Part 1's pull
+//  - A split plan (docs/decisions/0036, flow-parts.js): each part ships from its own branch with --part N, in order. Part 1's pull
 //    request goes to the main branch; part N's to part N-1's branch while that branch is on origin, else to the main branch. A part
 //    based on another part's branch gets no auto-merge: it merges after the part below it (then GitHub retargets it to main).
 // STATE start also asks here for what is red on GitHub (startLines).

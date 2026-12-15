@@ -1,5 +1,5 @@
 'use strict';
-// The parts of a split plan (docs/decisions/0034). When the user approves a plan with `parts`, the parts are kept in the state and one
+// The parts of a split plan (docs/decisions/0036). When the user approves a plan with `parts`, the parts are kept in the state and one
 // issue per part goes on the board: title "<task> · part N of M", body the part's spec and tasks, labels "Approved (task)" and
 // "feature: <slug>", the one feature tag every part shares (the board's Action places them). The GitHub tool runs with its own
 // sign-in. When it is missing or fails: one line "parts not filed: <why>", never a stop. STATE ship --part N reads the kept parts
