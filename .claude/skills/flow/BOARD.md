@@ -1,6 +1,6 @@
 # The board: how the agent takes and moves tasks
 
-Read at the start of every board task (the flow skill and `docs/README.md` point here). One task is one GitHub issue; its column on the project board is the label of the same name. Set the label and the board Action (`.github/workflows/board.yml`) moves the card and takes the old column label off, so the issue always carries one. Decision 0033.
+Read at the start of every board task (the flow skill and `docs/README.md` point here). One task is one GitHub issue; its column on the project board is the label of the same name. Set the label and the board Action (`.github/workflows/board.yml`) moves the card and takes the old column label off, so the issue always carries one. Decision 0034.
 
 ## Columns
 

@@ -34,7 +34,7 @@ function panel(dir) {
     }
     const file = st.report.file; const v = ST.verified(dir); const rec = v.recs.find((r) => r.file === file); const m = marks(dir)[file]; const last = lastResult(dir);
     const copyIn = (mode) => (rec ? copyOf(dir, rec, v.recs, mode) : null);
-    if (m) { const mode = m.mode === 'numbers' ? 'numbers' : 'texts'; return view('sent', mode, 'Reported: sent as one comment (' + modeWords(mode) + ').', copyIn(mode), { url: MARK_URL.test(m.url) ? m.url : null, note: last && last.file === file && last.note ? last.note : '' }); }
+    if (m) { const mode = m.mode === 'numbers' ? 'numbers' : 'texts'; return view('sent', mode, m.file ? 'Reported: saved to a local file (' + modeWords(mode) + '), ' + String(m.file).replace(/[^\w.-]/g, '') + ', out of the repo.' : 'Reported: sent as one comment (' + modeWords(mode) + ').', copyIn(mode), { url: MARK_URL.test(m.url) ? m.url : null, note: last && last.file === file && last.note ? last.note : '' }); }
     const mode = sendMode(s, st);
     if (last && last.file === file && last.error) return view('failed', mode, 'Not sent: ' + last.error + '. Nothing was marked sent; the record is kept.', copyIn(mode), { note: 'The failure is named at your next prompt.' });
     return view('sending', mode, 'Sending: the sender is posting this copy now.', copyIn(mode));

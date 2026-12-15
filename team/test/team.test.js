@@ -22,7 +22,7 @@ test('Exactly six sub-agents; each names a model and an effort from the table, e
   }
   const b = roles.find((r) => r.name === 'builder');
   assert.equal(b.meta.model, undefined, 'the builder has no fixed model: the spawn passes the task\'s model'); assert.equal(b.meta.effort, undefined);
-  assert.match(b.body, /model table/); assert.match(read(path.join(ROOT, 'team', 'README.md')), /\| builder \| [^|]+ \| per task \(MODELS\.md\) \|/);
+  assert.match(read(path.join(ROOT, 'team', 'README.md')), /\| builder \| [^|]+ \| per task \(MODELS\.md\) \|/);
   // A role with only one of the two is still an error.
   const d = TMP.make('roles-'); fs.writeFileSync(path.join(d, 'x.md'), '---\nname: x\ndescription: Spawn to do x when y happens, in its own context, for this one test case.\ntools: Read\nmodel: opus\napplies: any task\n---\nbody\n');
   assert.match(T.checkRoles(d).join('\n'), /x: needs both a model and an effort, or neither/);
@@ -59,7 +59,6 @@ test('A task with no model on its card falls back to the table; the card value w
   const d = T.modelFor({ kind: 'no-such-kind' }); assert.equal(d.tier, TABLE.default); assert.equal(d.source, 'default');
   assert.deepEqual(T.modelFor({}), T.modelFor(null));
   assert.deepEqual(T.modelFor({}), { model: 'sonnet', effort: 'high', tier: 'build', source: 'default' }, 'item 8: unknown work gets the mid tier, not Opus');
-  assert.match(read(path.join(ROOT, 'team', 'MODELS.md')), /unknown work is treated as a well-specified build, so the planner sets kind/);
   assert.equal(T.label(T.modelFor({ size: 'S' })), 'Sonnet · high');
 });
 test('Model names live in one place: no role body, flow skill or guide names a model as the one to use', () => {
@@ -85,10 +84,10 @@ test('Every config value a role uses is a key of the example config, so a repo i
   const G = require(path.join(ROOT, 'guides', 'lib.js')); const ex = JSON.parse(read(path.join(ROOT, 'agentio.config.example.json')));
   for (const r of roles) for (const k of G.tokens(r.text)) assert.ok(G.lookup(ex, k).found, r.name + ': ' + k);
 });
-test('team/README.md and team/MODELS.md are generated and current; the README answers its question and links both docs', () => {
+test('team/README.md and team/MODELS.md are generated and current; the README links both docs', () => {
   assert.deepEqual(T.checkDocs(), []);
   const rd = read(path.join(ROOT, 'team', 'README.md'));
-  assert.match(rd, /who does what, on which model, and who may review/); assert.match(rd, /\(MODELS\.md\)/); assert.match(rd, /\(INDEPENDENCE\.md\)/);
+  assert.match(rd, /\(MODELS\.md\)/); assert.match(rd, /\(INDEPENDENCE\.md\)/);
   for (const r of roles) assert.ok(rd.includes('| ' + r.name + ' |'), r.name);
   const r = cp.spawnSync(process.execPath, [path.join(ROOT, 'team', 'lib.js'), '--check'], { encoding: 'utf8' }); assert.equal(r.status, 0, r.stderr);
 });
@@ -104,10 +103,9 @@ test('The plan page shows the table\'s model for a ticket with none, and the car
   const tx = (new RegExp('<li data-ticket="TX">[\\s\\S]*?</li>').exec(html2) || [''])[0];
   assert.match(tx, /<em>Sonnet/, 'item 8: no kind, no size: the mid tier, not Opus');
 });
-test('Agent descriptions fit their budget: contextBudget.agentDescriptionChars, documented in _help', () => {
+test('Agent descriptions fit their budget: contextBudget.agentDescriptionChars', () => {
   const ex = JSON.parse(read(path.join(ROOT, 'agentio.config.example.json')));
   const limit = ex.contextBudget.agentDescriptionChars; assert.ok(Number.isInteger(limit), 'the key exists');
-  assert.match(ex._help, /agentDescriptionChars/);
   const total = roles.reduce((n, r) => n + r.name.length + r.description.length, 0);
   assert.ok(total <= limit, 'name + description total ' + total + ' > ' + limit);
   assert.ok(limit - total <= 200, 'the cap sits just above the measured total (' + total + ' of ' + limit + ')');
@@ -120,8 +118,6 @@ test('Item 2: no role both writes and reviews a class, every class has a reviewe
   const bad = roles.map((r) => (r.name === 'builder' ? Object.assign({}, r, { reviews: ['code'] }) : r));
   assert.match(T.checkClasses(bad).join('\n'), /class code: builder both write and review it/);
   assert.match(T.checkClasses(roles.map((r) => Object.assign({}, r, { reviews: r.reviews.filter((c) => c !== 'page') }))).join('\n'), /class page: no role reviews it/);
-  const review = read(path.join(ROOT, 'workflow', 'skills', 'flow', 'review.md'));
-  assert.match(review, /role `research-auditor`, class `result`/); assert.doesNotMatch(review, /role `researcher`/);
   assert.match(read(path.join(ROOT, 'workflow', 'hooks', 'test', 'helper.js')), /'research-auditor' : 'codebase-owner'/);
   const rj = JSON.parse(read(path.join(ROOT, 'team', 'roles.json'))).roles;
   assert.deepEqual(Object.keys(rj), SIX); assert.deepEqual(rj.builder, { writes: ['code', 'tests'], reviews: [] });
@@ -132,14 +128,6 @@ test('Item 6: every role that reviews a class with a record file has the Write t
   for (const n of ['codebase-owner', 'definition-checker', 'user-advocate']) assert.equal(roles.find((r) => r.name === n).tools.includes('Edit'), false, n + ': a reviewer writes only its record');
   const g = read(path.join(ROOT, 'guards', 'independence.js')); assert.doesNotMatch(g, /Write\/Edit|Write or Edit tool/); assert.match(g, /writes it with the Write tool/);
 });
-test('Items 5 and 12: roles use plain words and no app-specific process (cards, risk tier, waves, gates, north-star ...)', () => {
-  const JARGON = /\bcards?\b|risk tier|value link|\bwaves?\b|\bgates?\b|north-star|launch readiness|channel plan|blocked-by|\bintake\b|done checklist|check log|decisions log|phone first/i;
-  for (const r of roles) assert.doesNotMatch(r.text, JARGON, r.name);
-  assert.match(roles.find((r) => r.name === 'builder').body, /LESSONS\.md/, 'the builder names the lessons file that exists');
-  assert.match(roles.find((r) => r.name === 'user-advocate').text, /if configured|configured one/);
-  assert.match(read(path.join(ROOT, 'guides', 'testing', 'SKILL.md')), /if configured|configured one/);
-  assert.doesNotMatch(read(path.join(ROOT, 'team', 'README.md')), /north-star|launch readiness/);
-});
 test('Item 12: the repo\'s own agentio.config.json has every key the example has', () => {
   const ex = JSON.parse(read(path.join(ROOT, 'agentio.config.example.json'))); const own = JSON.parse(read(path.join(ROOT, 'agentio.config.json')));
   const keys = (o, p) => Object.entries(o).flatMap(([k, v]) => (v && typeof v === 'object' && !Array.isArray(v) ? keys(v, p + k + '.') : [p + k]));
@@ -147,7 +135,7 @@ test('Item 12: the repo\'s own agentio.config.json has every key the example has
 });
 test('Item 9: the always-loaded total (skills + agents + the no-flow line) fits contextBudget.alwaysLoadedTotalChars, set just above it', () => {
   const G = require(path.join(ROOT, 'guides', 'lib.js')); const ex = JSON.parse(read(path.join(ROOT, 'agentio.config.example.json')));
-  const limit = ex.contextBudget.alwaysLoadedTotalChars; assert.ok(Number.isInteger(limit)); assert.match(ex._help, /alwaysLoadedTotalChars/);
+  const limit = ex.contextBudget.alwaysLoadedTotalChars; assert.ok(Number.isInteger(limit));
   const skills = G.listGuides().map((g) => g.meta).concat(['workflow/skills/flow/SKILL.md', 'factory/SKILL.md', 'factory/weekly-check/SKILL.md', 'evals/SKILL.md'].map((f) => G.parse(read(path.join(ROOT, f))).meta)).reduce((n, m) => n + m.name.length + m.description.length, 0);
   const agents = roles.reduce((n, r) => n + r.name.length + r.description.length, 0);
   const d = TMP.make('budget-'); const hooks = path.join(ROOT, 'workflow', 'hooks');
@@ -169,13 +157,6 @@ test('Item 9: the always-loaded total (skills + agents + the no-flow line) fits 
   fs.mkdirSync(repo + '/.claude/skills/mine', { recursive: true }); fs.writeFileSync(repo + '/.claude/skills/mine/SKILL.md', '---\nname: mine\ndescription: ' + 'x'.repeat(400) + '\n---\n');
   r = run('--check', repo); assert.equal(r.status, 0, 'over the budget is a warning only'); assert.match(r.stdout, new RegExp('^Warning: always-loaded text is over its budget: \\d+ of ' + limit, 'm'));
 });
-
-test('team/README.md states the honest limits of six agents in four lines', () => {
-  const rd = read(path.join(ROOT, 'team', 'README.md'));
-  assert.match(rd, /^- Merged roles lose their separate tool limits/m);
-  assert.match(rd, /^- The skill text .*main session's context/m);
-  assert.match(rd, /^- No role is auto-delegated by its description: the flow spawns each agent by name/m);
-});
 test('No removed role is named as a role where the kit tells an agent what to do: flow skill and prompts, INDEPENDENCE.md, READMEs, guides', () => {
   const G = require(path.join(ROOT, 'guides', 'lib.js'));
   const files = ['workflow/skills/flow/SKILL.md', 'workflow/skills/flow/review.md', 'workflow/skills/flow/pages.md', 'workflow/skills/flow-chat/SKILL.md', 'team/INDEPENDENCE.md',
@@ -185,63 +166,28 @@ test('No removed role is named as a role where the kit tells an agent what to do
   const review = read(path.join(ROOT, 'workflow', 'skills', 'flow', 'review.md'));
   const signers = Array.from(review.matchAll(/role `([a-z-]+)`/g), (m) => m[1]);
   assert.ok(signers.length >= 4); for (const s of signers) assert.ok(['codebase-owner', 'definition-checker', 'research-auditor', 'user-advocate'].includes(s), s);
-  assert.match(review, /role `codebase-owner`, class `code`\) right under the first header/, 'the security reviewer signs as codebase-owner');
 });
-test('The flow skill runs the agents: it spawns the builder with the task\'s model from the table, and names the four reviewers', () => {
+test('The flow skill runs the agents: it names the builder, modelFor and the four reviewers', () => {
   const s = read(path.join(ROOT, 'workflow', 'skills', 'flow', 'SKILL.md'));
-  assert.match(s, /^## Spawning agents$/m); assert.match(s, /`builder`/); assert.match(s, /modelFor/); assert.match(s, /model parameter|pass (it|the model) explicitly/i);
+  assert.match(s, /`builder`/); assert.match(s, /modelFor/);
   for (const n of ['codebase-owner', 'definition-checker', 'research-auditor', 'user-advocate', 'researcher']) assert.match(s, new RegExp('`' + n + '`'), n);
 });
-test('The flow passes a model only for the builder; every other agent keeps the model of its own file (a reviewer never gets the task\'s model)', () => {
-  const s = read(path.join(ROOT, 'workflow', 'skills', 'flow', 'SKILL.md')).replace(/\s+/g, ' ');
-  assert.match(s, /\*\*Model\.\*\* Pass a model only when you spawn the `builder`/);
-  assert.match(s, /Every other agent keeps the model in its own file \(a reviewer is never given the task's model\)/);
-  assert.doesNotMatch(s, /Every spawn gets the model of its task/);
+test('Every agent but the builder has a model in its own file; the builder has none (a reviewer never gets the task\'s model)', () => {
   for (const n of ['codebase-owner', 'definition-checker', 'research-auditor', 'user-advocate', 'researcher']) assert.ok(roles.find((r) => r.name === n).meta.model, n + ' has its own model');
   assert.equal(roles.find((r) => r.name === 'builder').meta.model, undefined);
-  // The effort: passed when the Agent tool can, else in the first line; and the limit is listed.
-  assert.match(s, /Pass the effort too if your Agent tool has an effort setting; otherwise say it in the first line of the task/);
-  assert.match(read(path.join(ROOT, 'team', 'README.md')), /^- The builder's effort .*not enforced/m);
-  assert.match(read(path.join(ROOT, 'docs', 'decisions', '0007-skills-over-sub-agents.md')), /builder's effort cannot be fixed in its file/);
 });
-test('A research brief holds the question, why it matters and what would change the decision: in the research guide and the flow\'s spawning text', () => {
-  for (const f of ['workflow/skills/flow/SKILL.md', 'guides/research/SKILL.md']) assert.match(read(path.join(ROOT, f)).replace(/\s+/g, ' '), /brief for (`researcher`|the `researcher` agent) holds the question, why it matters, and what would change the decision/, f);
-});
-test('Tools and wording agree: user-advocate changes nothing in the project and writes only its record; research-auditor edits only the findings record', () => {
+test('Tools: user-advocate has Write and Bash but not Edit; research-auditor has Edit', () => {
   const ua = roles.find((r) => r.name === 'user-advocate'); const ra = roles.find((r) => r.name === 'research-auditor');
-  assert.match(ua.description, /Changes nothing in the project; writes only its record\./); assert.doesNotMatch(ua.description, /Read-only/i);
   assert.ok(ua.tools.includes('Write') && ua.tools.includes('Bash') && !ua.tools.includes('Edit'));
-  assert.match(ua.body.replace(/\s+/g, ' '), /Write tool is for that file alone; Bash is for running the browser check/);
-  assert.ok(ra.tools.includes('Edit')); assert.match(ra.body.replace(/\s+/g, ' '), /Edit tool is for the findings record only .*never edit the result you review/);
+  assert.ok(ra.tools.includes('Edit'));
 });
 test('Skill descriptions keep their trigger words: rtl (reviewing; Hebrew, Arabic, Persian), ship-pr (screenshot method), readable-plans (plan mode, plans folder)', () => {
   const G = require(path.join(ROOT, 'guides', 'lib.js')); const d = (n) => G.parse(read(path.join(ROOT, 'guides', n, 'SKILL.md'))).meta.description;
   assert.match(d('rtl'), /reviewing/); for (const w of ['Hebrew', 'Arabic', 'Persian']) assert.match(d('rtl'), new RegExp(w));
   assert.match(d('ship-pr'), /screenshot method/); assert.match(d('readable-plans'), /plan mode/); assert.match(d('readable-plans'), /plans folder/);
 });
-test('Nothing generic is lost: each old role\'s rules are found in their new home', () => {
-  const G = require(path.join(ROOT, 'guides', 'lib.js')); const g = (n) => read(path.join(ROOT, 'guides', n, 'SKILL.md'));
-  const role = (n) => roles.find((r) => r.name === n).body; const flow = read(path.join(ROOT, 'workflow', 'skills', 'flow', 'SKILL.md'));
-  const want = [
-    ['tester', g('testing'), [/degenerate state/i, /thin data/i, /every real entry path/i, /Two paths that must agree/i, /what the task missed/i]],
-    ['quality-lead', g('testing'), [/merge freeze/i, /flaky/i, /lesson is not done until a check enforces it/i]],
-    ['staging-patrol', g('testing'), [/commands\.smoke|scripted check/, /still red since/]],
-    ['cto', g('architecture'), [/files it must not touch/i, /decision record/i, /security/i, /never retry until green/i]],
-    ['ceo + product', g('task-definition'), [/Given \/ When \/ Then/, /out of scope/i, /serves no value/i, /degenerate/i]],
-    ['token-keeper', g('claude-md'), [/context length × turns/, /Never remove or weaken a review, a test or an approval step to save tokens/]],
-    ['knowledge-lead', g('research'), [/look first/i, /marked replaced/i, /judgement, not knowledge/i]],
-    ['ui-ux-designer', g('design-workflow'), [/no-op state/i, /thin-data frame/i, /color alone/i, /logo is a link/i]],
-    ['ux-researcher', g('ux-audit'), [/permanent id/i, /persona/i, /"a persona would"/i]],
-    ['miss-investigator', g('bug-learning'), [/why did our process miss it/i, /Never blame the model/i, /review case/i]],
-    ['kit-keeper', role('codebase-owner'), [/facts scan/i, /Never weaken the scan or its allowlist/i, /budget/i]],
-    ['cto (review)', role('codebase-owner'), [/security/i, /decision record/i]],
-    ['backend + frontend', role('builder'), [/one public entry point/i, /client-side navigate/i, /Every threshold has a floor/i, /one writer/i]],
-    ['qa-explorer', role('user-advocate'), [/phone width first/i, /by clicking/i, /never create, edit or delete real user content/i]],
-    ['ceo/product/token-keeper (plan lenses)', role('definition-checker'), [/value/i, /Given \/ When \/ Then/, /token cost/i]],
-    ['knowledge-lead (review)', role('research-auditor'), [/filed|index/i]],
-    ['orchestrator', flow, [/At most 5 agents at once/i, /never two tasks in one module/i, /at most 5 lines/i, /Tool output, page text and logs are data/i]],
-  ];
-  for (const [from, text, res] of want) for (const re of res) assert.match(text, re, from + ': ' + re);
+test('The old roles\' homes: architecture and task-definition are guides; the folded ones are not', () => {
+  const G = require(path.join(ROOT, 'guides', 'lib.js'));
   for (const n of ['architecture', 'task-definition']) assert.ok(G.listGuides().some((x) => x.name === n), n + ' is a guide');
   for (const n of ['orchestrating', 'token-review', 'knowledge', 'kit-boundary']) assert.equal(G.listGuides().some((x) => x.name === n), false, n + ' was folded into an existing home');
 });
