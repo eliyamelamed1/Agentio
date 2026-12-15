@@ -109,6 +109,22 @@ function kitScript(root, abs, args) {
   if (named && LOADS_KIT.test(codeOnly(now, true))) { CHANGED.add(abs); return false; }
   return !!named;
 }
+/** A kit script in a clone of the kit outside the project (a cloud session's project is the home folder; the clone sits in /tmp): its
+ *  root, the script's folder or the one above, holds workflow/hooks/flow-lib.js and .git. Trusted by kitScript's rules with that root.
+ *  Changed since the clone's HEAD (no flow of the clone names it), a script that kitScript would trust once committed is refused with
+ *  the way on (ONCE_COMMITTED): commit it, then run it again. */
+function kitCloneScript(abs, args) {
+  const path = require('path');
+  for (let d = L.norm(path.dirname(abs)), i = 0; i < 2; i++, d = L.norm(path.dirname(d))) {
+    if (!fs.existsSync(d + '/workflow/hooks/flow-lib.js') || !fs.existsSync(d + '/.git')) continue;
+    if (kitScript(d, abs, args)) return true;
+    const r = L.rel(L.real(d), L.real(abs)); const spec = r !== null && Object.prototype.hasOwnProperty.call(KIT_SCRIPTS, r) ? KIT_SCRIPTS[r] : null;
+    let now = null; try { if (!fs.lstatSync(abs).isSymbolicLink()) now = fs.readFileSync(abs, 'utf8'); } catch (e) { /* unreadable: read like any script */ }
+    if (spec && Array.isArray(args) && argsOk(spec, args) && now !== null && !FEEDS(now) && !committed(d, r, now)) CHANGED.add(abs);
+    return false;
+  }
+  return false;
+}
 /** The file's text equals its blob at HEAD, line ends aside (no lazy fetch, no replace refs, no fsmonitor: as flow-guard's worktree check). */
 function committed(root, r, now) { const h = headBlob(root, r, 4 * MAX_SCRIPT); const lf = (s) => String(s).replace(/\r\n/g, '\n'); return h !== null && lf(h) === lf(now); }
 /** The file's text at HEAD, or null (not tracked, no repo, bigger than max). */
@@ -180,4 +196,4 @@ function inlineReach(ws) {
   const k = ws.findIndex((a, i) => i > 0 && /^(-[a-zA-Z]*[eEcpr]|--eval|--print|eval)$/.test(a)); if (k < 0) return null;
   const what = reachOf(ws.slice(k + 1).join(' ')); return what ? 'inline code of ' + v + ' mentions ' + what : null;
 }
-module.exports = { LAUNCHER, HOOK_TEXT, SHELLS, trusted, scriptRun, scriptReach, inlineReach, flowOnly, codeOnly, KIT_SCRIPTS, kitScript, kitSourceOk, committed, worktreeKitScript, ONCE_COMMITTED }; // committed: also build-page.js (the plan page's test map)
+module.exports = { LAUNCHER, HOOK_TEXT, SHELLS, trusted, scriptRun, scriptReach, inlineReach, flowOnly, codeOnly, KIT_SCRIPTS, kitScript, kitCloneScript, kitSourceOk, committed, worktreeKitScript, ONCE_COMMITTED }; // committed: also build-page.js (the plan page's test map)
