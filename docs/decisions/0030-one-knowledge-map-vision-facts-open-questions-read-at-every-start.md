@@ -1,0 +1,6 @@
+# 0030 One knowledge map: vision, decisions, what we know, what is open; read at every start, written back at retro
+
+- **Decision:** `docs/README.md` is the project's knowledge map, committed: the vision (what the owner wants long term), where docs live, an area → decision table, measured facts with their source, and open questions with how each will be answered. `STATE start` names it and prints its vision lines; the compaction restore points back to it. A plan that goes against a decision or a vision line says which and why in `spec.against`, shown at the top of the plan page; the plan critic flags one that does not (`plan-decisions`). Retro lists new facts, open questions, answered ones and a changed vision line; they are added to the map after the final approval.
+- **Why:** Knowledge was spread over decisions, stats, PR bodies and sessions, and was lost between them; agents re-asked what was settled and planned against decisions without saying so.
+- **Rejected:** Loading the whole map on every prompt: over the context budget.; A second index file beside the decisions index: the map links to it instead.; Letting retro edit the map directly: project files are sealed during retro.
+- **Date:** 2026-12-15

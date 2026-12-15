@@ -13,7 +13,7 @@ const fs = require('fs');
 const path = require('path');
 
 // tasks: the plan page lists tickets as plain rows now (it used to draw one block each on a one-screen map), so 10 to 12 stay readable.
-const LIM = { score: 100, unknown: 5, unknownLine: 90, decided: 30, decidedLine: 140, acceptance: 12, accItem: 300, accHow: 160, notVerified: 5, nvLine: 160, improve: 5, improveLine: 220, title: 100, map: 24, why: 260, how: 240, step: 90, steps: 3, end: 80, proofs: 4, proof: 130, check: 190, watches: 4, watch: 190, codeLines: 6, tail: 240, tasks: 12, changes: 7, questions: 5, card: 320, model: 40, does: 140, tests: 10, testLine: 180, short: 120, canBreak: 5, breakItem: 160, who: 140, examplesMin: 3, examples: 6, example: 160, notDoing: 5, notLine: 140, agreed: 8, pagePara: 420, pageSpec: 160, pageBox: 30, pagePart: 40, pageRows: 4, pageRow: 9, pagePics: 3, pageAreas: 6, pageItems: 8, pageWhat: 160, question: 160, gives: 140, costs: 140, optWhy: 140, pickWhy: 120, qLabel: 40, optTitle: 60, qExample: 200, pros: 3, proLine: 90 };
+const LIM = { score: 100, unknown: 5, unknownLine: 90, decided: 30, decidedLine: 140, acceptance: 12, accItem: 300, accHow: 160, notVerified: 5, nvLine: 160, improve: 5, improveLine: 220, title: 100, map: 24, why: 260, how: 240, step: 90, steps: 3, end: 80, proofs: 4, proof: 130, check: 190, watches: 4, watch: 190, codeLines: 6, tail: 240, tasks: 12, changes: 7, questions: 5, card: 320, model: 40, does: 140, tests: 10, testLine: 180, short: 120, canBreak: 5, breakItem: 160, against: 3, againstLine: 200, who: 140, examplesMin: 3, examples: 6, example: 160, notDoing: 5, notLine: 140, agreed: 8, pagePara: 420, pageSpec: 160, pageBox: 30, pagePart: 40, pageRows: 4, pageRow: 9, pagePics: 3, pageAreas: 6, pageItems: 8, pageWhat: 160, question: 160, gives: 140, costs: 140, optWhy: 140, pickWhy: 120, qLabel: 40, optTitle: 60, qExample: 200, pros: 3, proLine: 90 };
 const str = (v) => typeof v === 'string' && v.trim().length > 0;
 /** Kit words the questions page never says to the user (they did not understand them): the one list, plus the project's own words
  *  (agentio.config.json "flow": { "plainWords": [..] }). Whole words, any case, a plural too; a word in capitals ("STATE", the
@@ -87,6 +87,13 @@ function ids(list, what, problems) {
     else if (seen.has(id)) problems.push(what + ' ' + (i + 1) + ': id "' + id + '" is used twice');
     seen.add(id);
   });
+}
+/** A plan that goes against a decision or the vision (spec.against, optional): up to 3 lines naming it and why. */
+function checkAgainst(a, problems) {
+  if (a === undefined) return;
+  if (!Array.isArray(a) || a.some((x) => typeof x !== 'string' || !x.trim())) return problems.push('spec: against must be a list of lines "<decision or vision line>: why the plan goes against it"');
+  if (a.length > LIM.against) problems.push('spec: against has ' + a.length + ' items, limit ' + LIM.against);
+  a.forEach((x, i) => { if (x.length > LIM.againstLine) problems.push('spec: against item ' + (i + 1) + ' is too long (' + x.length + ' characters, limit ' + LIM.againstLine + ')'); });
 }
 /** What else the change can break (spec.canBreak): 1 to 5 lines "what could break → how we will notice", or the single line "nothing: <reason>". */
 // "Nothing in X changes → test Y" is a normal item: only the colon form is the escape.
@@ -322,7 +329,7 @@ function validate(kind, d, opts) {
     });
     checkRound(d, problems, opts && opts.card);
   } else if (kind === 'plan') {
-    if (!d.spec) problems.push('spec is missing'); else { checkWith({ id: 'spec', map: 'Full spec' }, d.spec, 'spec', problems, { cut }); checkCanBreak(d.spec.canBreak, type, problems, cut); checkShort(d.spec.short, problems, cut); checkPage(d.spec.page, problems, cut); checkAgreed(d.spec.agreed, type, opts && opts.readBack, problems); }
+    if (!d.spec) problems.push('spec is missing'); else { checkWith({ id: 'spec', map: 'Full spec' }, d.spec, 'spec', problems, { cut }); checkCanBreak(d.spec.canBreak, type, problems, cut); checkAgainst(d.spec.against, problems); checkShort(d.spec.short, problems, cut); checkPage(d.spec.page, problems, cut); checkAgreed(d.spec.agreed, type, opts && opts.readBack, problems); }
     // Estimates: all or none of the tasks, and the whole job's own number (else the tasks add up).
     if (d.estimate !== undefined && !(typeof d.estimate === 'number' && Number.isFinite(d.estimate) && d.estimate >= 1 && d.estimate <= 9999)) problems.push('plan: estimate must be a number of minutes from 1 to 9999 (the whole job)');
     if (Array.isArray(d.tasks) && d.tasks.some((t) => t && t.estimate !== undefined) && d.tasks.some((t) => t && t.estimate === undefined)) problems.push('tasks: estimate is missing on some tasks: give every task an estimate (minutes), or none');

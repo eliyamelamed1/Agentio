@@ -90,8 +90,11 @@ function renderPlan(d, { esc, reply, change, overview, missed }) {
       ' <span class="muted">Risk: ' + e(first((t.watch || [])[0]) || 'none listed') + '</span>' + filesLine(t) + missLine(t) + '</p>').join('');
   const fold = '<details id="more"><summary>More: ' + [ag.length ? 'agreed behaviour' : '', brk.length ? 'what else could break' : '', 'each ticket'].filter(Boolean).join(', ') + '</summary>' + more + '</details>';
 
+  // Against a decision or the vision: never folded, the user sees it before approving.
+  const ga = Array.isArray(s.against) ? s.against : [];
+  const against = ga.length ? '<section id="against"><h2>Goes against what was decided</h2><ul>' + ga.map((x, i) => li('data-against', i, x)).join('') + '</ul></section>' : '';
   const nm = ms.length; const count = nm ? '<p class="hint miss" id="missed" data-missed-count="' + nm + '">' + nm + ' file' + (nm > 1 ? 's' : '') + ' the plan may miss — see the tickets in More</p>' : '';
-  const plan = '<main id="pv"' + (overview ? ' role="tabpanel" aria-labelledby="tab-plan"' : '') + '><h1>Plan: ' + e(d.title) + '</h1><p class="hint" id="do">Read the plan, then press Copy my answer and paste it in the chat.</p>' + count + today + problem + fix + what + spec + end + fold + '</main>';
+  const plan = '<main id="pv"' + (overview ? ' role="tabpanel" aria-labelledby="tab-plan"' : '') + '><h1>Plan: ' + e(d.title) + '</h1><p class="hint" id="do">Read the plan, then press Copy my answer and paste it in the chat.</p>' + count + against + today + problem + fix + what + spec + end + fold + '</main>';
   const tabs = overview ? '<div class="tabs" role="tablist"><button type="button" role="tab" id="tab-plan" aria-selected="true" aria-controls="pv">Plan</button>' +
     '<button type="button" role="tab" id="tab-repo" aria-selected="false" aria-controls="rv">Repo overview</button></div>' : '';
   const repo = overview ? '<main id="rv" role="tabpanel" aria-labelledby="tab-repo" hidden><iframe src="overview.html" title="Repo overview"></iframe></main>' : '';

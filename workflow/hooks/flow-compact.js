@@ -92,7 +92,7 @@ function back(ctx) {
     L.stepList(s),
     t ? 'Current task: ' + taskLine(s) : null,
     wait ? 'NEED YOU: ' + wait : 'Nothing waits for the user. Keep going alone.',
-    'Before you go on, re-read .flow/NOTES.md, .flow/DECISIONS.md' + (t ? ' and task ' + t.id + ' in .flow/plan.json' : '') + ': the summary may have lost what no file says.',
+    'Before you go on, re-read .flow/NOTES.md, .flow/DECISIONS.md' + (t ? ' and task ' + t.id + ' in .flow/plan.json' : '') + (fs.existsSync(path.join(ctx.dir || '', 'docs', 'README.md')) ? ', and the vision in docs/README.md' : '') + ': the summary may have lost what no file says.',
     'Commands: STATE = ' + STATE + ' · PAGE = ' + PAGE + ' (run from the repo root).',
   ].filter(Boolean).join('\n');
 }

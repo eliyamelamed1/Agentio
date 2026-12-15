@@ -1,14 +1,14 @@
 {
   "_help": "Level 1 scores and costs of the kit as merged (node evals/check.js --update-baseline, with no flow open). node evals/check.js --compare prints the delta against it; idLines: a short hash of each checklist id line, so a reworded line that covers a case is named. Committed: a change of it is a visible diff in the pull request.",
-  "sha": "061e2a7fda9e",
+  "sha": "ba21696e3ea1",
   "date": "2026-12-15",
   "mechanics": {
     "pass": 18,
     "total": 18
   },
   "coverage": {
-    "covered": 24,
-    "total": 24,
+    "covered": 25,
+    "total": 25,
     "byClass": {
       "code": {
         "covered": 12,
@@ -19,8 +19,8 @@
         "total": 3
       },
       "plan": {
-        "covered": 4,
-        "total": 4
+        "covered": 5,
+        "total": 5
       },
       "result": {
         "covered": 3,
@@ -57,6 +57,7 @@
     "overview-new-folder-needs-box": "pass",
     "page-empty-state": "covered",
     "page-no-phone-check": "covered",
+    "plan-against-decision": "covered",
     "plan-missing-blast-radius": "covered",
     "plan-needs-critic": "pass",
     "plan-no-acceptance": "covered",
@@ -105,6 +106,7 @@
     "plan-checkable": "1e5811576654",
     "plan-clarity": "f4f9177036c2",
     "plan-coverage": "c888fe2b427a",
+    "plan-decisions": "eabada390ffe",
     "plan-fact": "9071d8cc12d5",
     "plan-files": "833adf3ebb08",
     "plan-missing-task": "bfab1c816bca",
