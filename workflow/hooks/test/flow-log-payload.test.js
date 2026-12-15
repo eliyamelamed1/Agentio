@@ -28,7 +28,8 @@ function record(over) {
     escapes: { lensFailAfterPass: 0, reopened: 1, total: 1 },
     files: ['src/acme/billing.js', 'test/acme-billing.test.js'],
     estimate: { totalMin: 60, actualMin: 50, tasks: [{ id: 'T1', estimateMin: 60, actualMin: 50, redFirst: true }], missing: 0 },
-    runs: [{ what: 'red', ms: 100, ok: false }, { what: 'verify test', ms: 200, ok: true }, { what: 'verify acme-smoke', ms: 3, ok: true }], testMs: 300,
+    runs: [{ what: 'red', ms: 100, ok: false, why: 'timeout' }, { what: 'verify test', ms: 200, ok: true }, { what: 'verify acme-smoke', ms: 3, ok: false, why: 'acme-cause' }], testMs: 300,
+    notes: { of: 3, written: 2, missing: ['T3'] },
     agents: { count: 3, models: { 'builder · passed at spawn': 1, 'acme-secret-agent · opus': 2 } },
     pace: { none: false, by: 'sub-agent' }, retro: { kept: 1, rolledBack: 0 }, sealBreaks: 1,
     blocks: { 'flow-guard': 3, 'acme-rule': 2 }, hooks: { 'flow-guard': { helped: 1, friction: 1, deadEnd: 0 }, 'acme-rule': { helped: 0, friction: 2, deadEnd: 0 } },
@@ -79,6 +80,8 @@ test('Unknown names become "other": agents, rules, verdicts, categories, lenses,
   assert.deepEqual(Object.keys(copy.phases).sort(), ['build', 'other']);
   assert.deepEqual(copy.unplanned, [{ step: 'build', cause: 'turn ended', ms: 1000 }, { step: 'other', cause: 'other', ms: 5 }]);
   assert.deepEqual(copy.runs.map((r) => r.what), ['red', 'verify test', 'verify other']);
+  assert.deepEqual(copy.runs.map((r) => r.why), ['timeout', null, 'other'], 'why a run failed: timeout, test or setup; anything else reads other');
+  assert.deepEqual(copy.notes, { of: 3, written: 2, missing: 1 }, 'notes as numbers: the task ids are never sent');
   assert.deepEqual(copy.letThrough, { 'outside-task': 2, other: 1 }, 'things let through past a rule: counted by kind, never their files');
   assert.deepEqual(copy.card, { tier: 'high' }, 'the tier is sent, the card id is not');
 });

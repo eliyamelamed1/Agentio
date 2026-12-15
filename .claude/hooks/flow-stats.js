@@ -192,7 +192,20 @@ function aggregate(all) {
     topCategories: Object.entries(cats).sort((a, b) => b[1] - a[1]).slice(0, TOP),
     slowestPhase: Object.entries(phase).sort((a, b) => b[1] - a[1])[0] || null,
     testShare: work ? test / work : 0, trend, last: last.map((r) => ({ file: r.file, type: r.type, workMs: r.workMs })),
+    ...sums(recs),
   };
+}
+/** Four sums over the flows (issue 29): tokens (records with usage), why failed runs failed, the kinds of things let through past a
+ *  rule, and the user's marks per page. Each counts only records that carry the field; an older record adds nothing. */
+function sums(recs) {
+  const tokens = { flows: 0, input: 0, output: 0, cacheRead: 0, cacheWrite: 0 }; const causes = { timeout: 0, test: 0, setup: 0, none: 0 }; const letThrough = {}; const pages = {};
+  for (const r of recs) {
+    const t = r.usage && r.usage.total; if (t && typeof t === 'object') { tokens.flows++; for (const k of ['input', 'output', 'cacheRead', 'cacheWrite']) tokens[k] += Number(t[k]) || 0; }
+    for (const x of Array.isArray(r.runs) ? r.runs : []) if (x && !x.ok && x.what !== 'red') causes[x.why in causes && x.why !== 'none' ? x.why : 'none']++;
+    for (const x of Array.isArray(r.loosened) ? r.loosened : []) if (x && x.kind) letThrough[x.kind] = (letThrough[x.kind] || 0) + 1;
+    const ps = r.comfort && r.comfort.pages; if (ps && typeof ps === 'object') for (const [p, v] of Object.entries(ps)) { const m = (v && v.mark) || 'not marked'; const o = pages[p] || (pages[p] = {}); o[m] = (o[m] || 0) + 1; }
+  }
+  return { tokens, causes, letThrough, pages };
 }
 const MIN_FLOWS = 8; const SEVS = ['critical', 'high', 'medium', 'low']; const PREFIX = { code: 'code', sec: 'security', page: 'page' }; // a finding category's prefix names the lens that owns it
 const medF = (a) => { if (!a.length) return null; const x = a.slice().sort((p, q) => p - q); const m = Math.floor(x.length / 2); return Math.round((x.length % 2 ? x[m] : (x[m - 1] + x[m]) / 2) * 100) / 100; };
@@ -264,6 +277,10 @@ function text(a) {
     'Top finding categories: ' + (a.topCategories.map(([k, n]) => k + ' ' + n).join(' · ') || 'none'),
     'Slowest phase (all flows): ' + (a.slowestPhase ? (L.LABEL[a.slowestPhase[0]] || a.slowestPhase[0]) + ' ' + T.dur(a.slowestPhase[1]) : 'none'),
     'Test time share of work time: ' + pct(a.testShare),
+    'Failed runs by cause: timeout ' + a.causes.timeout + ' · test ' + a.causes.test + ' · setup ' + a.causes.setup + ' · not known ' + a.causes.none,
+    'Tokens: ' + (a.tokens.flows ? (a.tokens.input + a.tokens.output) + ' input+output, ' + (a.tokens.cacheRead + a.tokens.cacheWrite) + ' cache, in ' + a.tokens.flows + ' flow' + (a.tokens.flows === 1 ? '' : 's') : 'no flow has usage yet'),
+    'Let through past a rule: ' + (Object.entries(a.letThrough).sort((x, y) => y[1] - x[1]).map(([k, n]) => k + ' ' + n).join(' · ') || 'none'),
+    'Page marks: ' + (Object.entries(a.pages).map(([p, m]) => p + ' (' + Object.entries(m).map(([k, n]) => k + ' ' + n).join(', ') + ')').join(' · ') || 'none'),
     'Trend (last ' + Math.min(TREND, a.flows) + '): ' + (a.trend ? 'median work ' + T.dur(a.trend.earlierMedianWorkMs) + ' → ' + T.dur(a.trend.laterMedianWorkMs) : 'needs 4 flows')].join('\n');
 }
 module.exports = { value, texts, projectOf, valueReport, valueText, MIN_FLOWS, lensRows, lensTable, estimates, verified, ledgerPath, hashOf, tampered, relDir, build, write, writeKept, syncPace, list, aggregate, text, blocks, hookVerdicts, hookTable, median, VERSION };

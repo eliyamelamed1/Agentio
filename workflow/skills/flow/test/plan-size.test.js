@@ -1,5 +1,5 @@
 'use strict';
-// The size gate (docs/decisions/0033): a plan over 60 min of agent work or 400 changed lines is refused until it is split into
+// The size gate (docs/decisions/0034): a plan over 60 min of agent work or 400 changed lines is refused until it is split into
 // `parts`, each at most 60 min / 400 lines; the plan page shows the parts as a stack of pull requests. Real input: the plan fixture.
 const test = require('node:test'); const assert = require('node:assert');
 const { B, plan } = require('./plan-fixture');

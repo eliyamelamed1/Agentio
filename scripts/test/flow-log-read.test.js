@@ -107,6 +107,16 @@ test('The reader parses exactly what the sender writes: numbers-only comments, e
   assert.match(r.out, /^Texts: 3 reports, saved outside the repo/m, 'only the three texts-mode comments have texts');
 });
 
+test('By setup and tokens: reports from two systems get their own rows; tokens per flow and the rework share in the kind table', () => {
+  const withSetup = (system, claude, tokens, share) => { const rec = record(); rec.setup = { system, claude, checks: ['test', 'lint'] }; rec.usage = { total: { input: tokens, output: 0, cacheRead: 10, cacheWrite: 0 } }; rec.value = { rework: { ms: 1, share } };
+    return R.body(R.copy(rec, { mode: 'numbers', records: [], names: [] }).copy); };
+  const list = [withSetup('windows', '2.1.40', 1000, 0.5), withSetup('linux', '2.1.41', 3000, 0.1), withSetup('linux', '2.1.7', 2000, 0)].map((body) => ({ login: 'alice', body }));
+  const r = read(world([{ number: 1, title: 'Flow reports', author: 'alice' }], { 1: list }), ['alice']); assert.equal(r.code, 0, r.err);
+  assert.deepEqual(cells(row(r.out, 'By setup', 'linux')).slice(0, 4), ['linux', '2.1', 'lint+test', '2'], 'one row per system, minor version and checks');
+  assert.deepEqual(cells(row(r.out, 'By setup', 'windows')).slice(0, 4), ['windows', '2.1', 'lint+test', '1']);
+  const all = cells(row(r.out, KIND_HEAD, 'all')); assert.deepEqual(all.slice(8, 11), ['2000', '10', '20%'], 'tokens per flow, cache tokens per flow, rework share');
+});
+
 test('T9 by page: the marks of each page, the changes asked there and the wait, from the number block; a hard page shows up; an unknown mark is "other"', () => {
   const pg = (mark, waitMin, changes) => ({ mark, size: { items: 3, words: 300 }, waitMs: waitMin * M, changes });
   const marked = (q, p, r) => { const rec = record(); rec.comfort = { pages: { questions: pg(q, 1, 1), plan: pg(p, 2, 2), result: pg(r, 0, 0) }, rounds: 1, unclear: 0 }; return R.body(R.copy(rec, { mode: 'numbers', records: [], names: [] }).copy); };
