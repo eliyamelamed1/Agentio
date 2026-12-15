@@ -253,7 +253,7 @@ test('A failed run keeps its cause (timeout, test or setup) in the timeline, the
   const r = ST.build(d, root, { type: 'feature', task: 'x', started: new Date().toISOString(), tasks: [] }, Date.now());
   assert.deepEqual(r.runs, [{ what: 'verify test', ms: 900, ok: false, why: 'timeout' }, { what: 'proof test', ms: 40, ok: false, why: 'test' }, { what: 'simplify lint', ms: 30, ok: false, why: 'setup' },
     { what: 'verify test', ms: 20, ok: true }, { what: 'verify test', ms: 10, ok: false }, { what: 'red', ms: 5, ok: false }, { what: 'verify test', ms: 1, ok: false }]);
-  // The copy that leaves the machine (flow-report.js) is as it was: what, ms, ok. The word stays in the local record.
+  // The copy that leaves the machine (flow-report.js) carries the word too (issue 29): one of the three, never free text.
   const sent = require(path.join(ROOT, 'workflow', 'hooks', 'flow-report.js')).copy(r, { mode: 'numbers' }).copy;
-  assert.deepEqual(sent.runs.slice(0, 2), [{ what: 'verify test', ms: 900, ok: false }, { what: 'proof test', ms: 40, ok: false }]);
+  assert.deepEqual(sent.runs.slice(0, 2), [{ what: 'verify test', ms: 900, ok: false, why: 'timeout' }, { what: 'proof test', ms: 40, ok: false, why: 'test' }]);
 });
