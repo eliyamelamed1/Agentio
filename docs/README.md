@@ -49,11 +49,13 @@ Plans are not kept; decisions are (0006). A plan's reasons that matter go into i
 | When the user is called; approvals | 0003, 0011, 0022, 0023, 0024 |
 | Review independence, the team, models | 0005, 0015, 0020 |
 | Skills, agents, the context budget | 0007, 0008, 0012 |
-| Docs, the guide page, this map, plans vs decisions | 0006, 0014, 0031 |
+| Docs, the guide page, this map, plans vs decisions | 0006, 0014, 0032 |
 | Factory, weekly check | 0009, 0010 |
 | Evals | 0013 |
 | Pace retro, stats, flow reports | 0016, 0025 |
 | Tests and shipping (local vs GitHub, ship, test rules) | 0026, 0027, 0029 |
+| Readable code, formatting | 0030 |
+| Plans: tasks in waves that run at the same time | 0031 |
 
 Not here? Search the decisions: `grep -ril "<word>" docs/decisions/`. A rule with no decision behind it: say so on the questions page, do not guess.
 

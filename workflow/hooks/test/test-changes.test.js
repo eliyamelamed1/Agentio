@@ -38,3 +38,13 @@ test('nothing removed: both lists say none; no git: one line, never an error', (
   const n = project(); at(n, 'verify');
   const x = cli(n, 'test-changes'); assert.equal(x.code, 0, x.err); assert.match(x.out, /no git commit to compare with/);
 });
+
+test('STATE waves prints the approved plan\'s waves from its files and needs, and refuses a circle', () => {
+  const d = repo(); at(d, 'build');
+  const plan = (tasks) => fs.writeFileSync(d + '/.flow/plan.json', JSON.stringify({ title: 'x', tasks }));
+  plan([{ id: 'T1', files: ['src/a.js'] }, { id: 'T2', files: ['src/b.js'] }, { id: 'T3', files: ['src/a.js'], needs: [] }]);
+  const r = cli(d, 'waves'); assert.equal(r.code, 0, r.err);
+  assert.match(r.out, /Wave 1: T1, T2 \(side by side/); assert.match(r.out, /Wave 2: T3\n/); assert.match(r.out, /STATE verify, one check of all the pieces together/);
+  plan([{ id: 'T1', files: ['a'], needs: ['T2'] }, { id: 'T2', files: ['b'], needs: ['T1'] }]);
+  const c = cli(d, 'waves'); assert.equal(c.code, 1); assert.match(c.out, /circle/);
+});

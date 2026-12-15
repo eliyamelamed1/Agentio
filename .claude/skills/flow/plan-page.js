@@ -29,6 +29,36 @@ function filesOf(t) {
   return { folders: all.filter((f) => FOLDER.test(f.trim())), files: all.filter((f) => !FOLDER.test(f.trim())) };
 }
 
+/** A task's files as plain paths: "dir/**" and any glob reach everything under the part before the first wildcard. */
+const reach = (f) => { const x = String(f).trim().replace(/\\/g, '/').replace(/^\.\//, ''); const g = x.search(/[*?[{]/); return g < 0 ? { p: x, dir: false } : { p: x.slice(0, g).replace(/\/[^/]*$/, '').replace(/\/$/, ''), dir: true }; };
+const under = (a, b) => b.dir && (b.p === '' || a.p === b.p || a.p.startsWith(b.p + '/'));
+const clash = (a, b) => a.p === b.p || under(a, b) || under(b, a);
+/** Waves: tasks that can run at the same time. A task goes in the first wave after every task it `needs` where no task shares a
+ *  file with it (a folder entry shares every file under it). Returns { waves: [[id]], of: {id: n}, problems }; problems when a
+ *  `needs` names an unknown task or itself, or the needs go round in a circle (then no waves). */
+function waves(tasks) {
+  const T = (Array.isArray(tasks) ? tasks : []).filter((t) => t && typeof t === 'object' && t.id);
+  const byId = new Map(T.map((t) => [t.id, t])); const problems = [];
+  const needs = (t) => (Array.isArray(t.needs) ? t.needs : []);
+  for (const t of T) for (const n of needs(t)) if (n === t.id) problems.push(t.id + ': needs itself'); else if (!byId.has(n)) problems.push(t.id + ': needs ' + n + ', which is not a task of this plan');
+  const order = []; const mark = new Map();
+  const visit = (t, path) => {
+    if (mark.get(t.id) === 2) return true; if (mark.get(t.id) === 1) { problems.push('needs go round in a circle: ' + path.concat(t.id).join(' → ') + '. A task cannot wait for itself.'); return false; }
+    mark.set(t.id, 1); for (const n of needs(t)) if (n !== t.id && byId.has(n) && !visit(byId.get(n), path.concat(t.id))) return false;
+    mark.set(t.id, 2); order.push(t); return true;
+  };
+  for (const t of T) if (!problems.length) visit(t, []);
+  if (problems.length) return { waves: [], of: {}, problems };
+  const W = []; const of = {};
+  for (const t of order) {
+    const fs = (Array.isArray(t.files) ? t.files : []).filter((f) => typeof f === 'string' && f.trim()).map(reach);
+    let w = needs(t).reduce((m, n) => Math.max(m, of[n] + 1), 0);
+    while (W[w] && W[w].some((o) => o.fs.some((a) => fs.some((b) => clash(a, b))))) w++;
+    (W[w] = W[w] || []).push({ id: t.id, fs }); of[t.id] = w;
+  }
+  return { waves: W.map((x) => x.map((o) => o.id).sort((a, b) => T.indexOf(byId.get(a)) - T.indexOf(byId.get(b)))), of, problems };
+}
+
 function renderPlan(d, { esc, reply, change, overview, missed }) {
   const e = esc; const rp = reply || '/flow ok'; const rpJs = JSON.stringify(rp).replace(/</g, '\\u003c').replace(/[\u2028\u2029]/g, ' ');
   const s = d.spec; const T = d.tasks; const pg = s.page || {}; const sh = s.short || {};
@@ -61,11 +91,15 @@ function renderPlan(d, { esc, reply, change, overview, missed }) {
   const what = list || change ? part('w', 'change', 'What we change', list || change) : '';
 
   const total = jobEstimate(d);
+  // What runs at the same time (waves): shown when a wave holds two tasks or more; the build runs them side by side, then one check of all.
+  const wv = T.length > 1 ? waves(T) : null; const par = wv && !wv.problems.length && wv.waves.some((w) => w.length > 1);
+  const runs = par ? '<div class="waves" id="waves"><b class="lb">What runs at the same time</b><ol>' + wv.waves.map((w, i) => '<li data-wave="' + (i + 1) + '">Wave ' + (i + 1) + ': ' + e(w.join(', ')) + (w.length > 1 ? ' <span class="muted">side by side</span>' : '') + '</li>').join('') +
+    '<li data-wave="check">Then one check of all the pieces together</li></ol></div>' : '';
   const tickets = '<ol class="tk">' + T.map((t) => {
-    const meta = [modelOf(t), typeof t.estimate === 'number' ? '~' + Math.round(t.estimate) + ' min of agent work' : ''].filter(Boolean).join(' · ');
+    const meta = [par ? 'wave ' + (wv.of[t.id] + 1) : '', modelOf(t), typeof t.estimate === 'number' ? '~' + Math.round(t.estimate) + ' min of agent work' : ''].filter(Boolean).join(' · ');
     const nf = filesOf(t).folders.length;
     return '<li data-ticket="' + e(t.id) + '"><b>' + e(t.id) + '</b><span class="nm">' + e(t.title) + '</span>' + (meta ? '<em' + (typeof t.estimate === 'number' ? ' data-estimate="' + e(t.id) + '"' : '') + '>' + e(meta) + '</em>' : '') + (nf ? '<em class="fo" data-folders="' + nf + '">folders: ' + nf + '</em>' : '') + (typeof t.noTest === 'string' && t.noTest.trim() ? '<span class="muted" data-no-test="' + e(t.id) + '">Not tested: ' + e(t.noTest.trim()) + '</span>' : '') + '</li>';
-  }).join('') + '</ol><p class="tot" data-estimate-total>' + (total === null ? 'Whole job: no estimate yet. Ask the planner for one per ticket.' : 'Whole job: ~' + mins(total) + ' of agent work') + '</p>';
+  }).join('') + '</ol><p class="tot" data-estimate-total>' + (total === null ? 'Whole job: no estimate yet. Ask the planner for one per ticket.' : 'Whole job: ~' + mins(total) + ' of agent work') + '</p>' + runs;
   const spec = part('s', 'tickets', 'Spec and tickets', '<p>' + e(pg.spec || s.title) + '</p>' + tickets);
 
   const end = '<div class="end"><code id="reply">' + e(rp) + '</code><button type="button" id="copy">Copy my answer</button></div>' +
@@ -109,4 +143,4 @@ function renderPlan(d, { esc, reply, change, overview, missed }) {
   const fill = { PLAN_TITLE: e('Plan: ' + d.title), PLAN_BODY: tabs + plan + repo + script }; // one pass: a title that looks like a placeholder is never re-scanned
   return fs.readFileSync(path.join(__dirname, 'plan-template.html'), 'utf8').replace(/\/\*(PLAN_TITLE|PLAN_BODY)\*\//g, (m, k) => fill[k]);
 }
-module.exports = { renderPlan, splitBreak };
+module.exports = { renderPlan, splitBreak, waves };
