@@ -13,7 +13,7 @@ What the owner wants long term. Every plan is checked against it; a plan that go
 - Small stacked pull requests; GitHub's required checks are the gate; merge when green (0027).
 - A task over 60 min or 400 changed lines splits into stacked pull requests.
 - Everything that explains a decision ends up in the repo: retros, the owner's answers, the plans (0033).
-- Every visual change is shown to the owner first: a before/after page (phone and desktop), several directions, published as an artifact, before it is built (0034).
+- Every visual change is shown to the owner first: a before/after page (phone and desktop), several directions, published as an artifact, before it is built (0036).
 - Tests live per top folder; measure before deciding: a rule or test stays when its numbers help (0020, 0029).
 
 Source: the owner's answers in the comments of issues 29 to 42 (15 Dec), and this session's decisions.
@@ -30,7 +30,7 @@ Source: the owner's answers in the comments of issues 29 to 42 (15 Dec), and thi
 |---|---|
 | Decisions: one file each, `NNNN-name.md`, four lines (Decision, Why, Rejected, Date) | [docs/decisions/](decisions/README.md); the index is generated (`node scripts/decisions.js --write`) |
 | The flow: phases, rules, the two ways | [workflow/README.md](../workflow/README.md), `workflow/skills/flow/SKILL.md` |
-| Board tasks: the columns, the interview, the enriched plan, who takes the next one, stacked pull requests | [workflow/skills/flow/BOARD.md](../workflow/skills/flow/BOARD.md) (0034) |
+| Board tasks: the columns, the interview, the enriched plan, who takes the next one, stacked pull requests | [workflow/skills/flow/BOARD.md](../workflow/skills/flow/BOARD.md) (0036) |
 | Rules that block or record (guards) and how to switch one off | [guards/README.md](../guards/README.md) |
 | The agents and who may review what | [team/README.md](../team/README.md), [team/INDEPENDENCE.md](../team/INDEPENDENCE.md), [team/MODELS.md](../team/MODELS.md) |
 | How-to guides (testing, git, style ...) | [guides/INDEX.md](../guides/INDEX.md) |
@@ -39,6 +39,7 @@ Source: the owner's answers in the comments of issues 29 to 42 (15 Dec), and thi
 | Third-party skills and their licenses | [vendor/README.md](../vendor/README.md) |
 | The guide page and overview (generated) | `docs/guide.html`, `docs/overview.html`: `node scripts/guide.js` |
 | Retro log: each flow's lessons, what it measured, what it left open; the owner's answers per issue | [docs/retro/](retro/INDEX.md), `docs/retro/issues/<n>.md` (`node scripts/issue-notes.js <n>` in the pull request that closes it) |
+| Weekly retro reviews: conclusions over the retro entries, lessons turned into issues | `docs/retro/reviews/<date>.md` (`node scripts/retro-review.js`, run by the weekly check) |
 | Flow stats and measurements | `docs/flow-stats/`, [hooks-effectiveness-2026-12-14.md](hooks-effectiveness-2026-12-14.md) |
 | Checking the kit by hand in a real session | [VERIFY.md](VERIFY.md) |
 
@@ -54,14 +55,14 @@ Plans are not kept; decisions are (0006). A plan's reasons that matter go into i
 | Review independence, the team, models | 0005, 0015, 0020 |
 | Skills, agents, the context budget | 0007, 0008, 0012 |
 | Docs, the guide page, this map, plans vs decisions | 0006, 0014, 0032 |
-| Factory, weekly check | 0009, 0010 |
+| Factory, weekly check | 0009, 0010, 0034, 0035 |
 | Evals | 0013 |
 | Pace retro, stats, flow reports | 0016, 0025 |
 | Tests and shipping (local vs GitHub, ship, test rules) | 0026, 0027, 0029 |
 | Readable code, formatting | 0030 |
 | Plans: tasks in waves that run at the same time | 0031 |
-| Retro log, lessons to issues, the owner's answers kept | 0033 |
-| The board: columns, taking and moving tasks | 0034 |
+| Retro log, lessons to issues, the owner's answers kept, the weekly retro review | 0033, 0035 |
+| The board: columns, taking and moving tasks | 0036 |
 
 Not here? Search the decisions: `grep -ril "<word>" docs/decisions/`. A rule with no decision behind it: say so on the questions page, do not guess.
 
@@ -96,3 +97,5 @@ Open questions, each with how it will be answered. An answered one moves to "Wha
 ## Adding to it
 
 Every flow's retro is kept in [docs/retro/](retro/INDEX.md) by the engine (0033); read the newest entries when a task touches the same area. At retro, write new lines under "For the knowledge map" in `.flow/RETRO.md`: a new fact with its source, a new open question with how it will be answered, or a question now answered. After the user approves the result page, add them here (one file, no flow needed). Link to the source; never copy a doc here.
+
+The weekly check turns the flow numbers into proposals (`node scripts/proposals.js`, 0034): each opens one Backlog issue; the owner moves what they want to Todo. It also reviews the retro log every week (`docs/retro/reviews/`, 0035): a lesson good enough becomes a Todo issue the agent builds itself.
