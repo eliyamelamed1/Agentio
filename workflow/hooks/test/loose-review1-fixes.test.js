@@ -11,7 +11,7 @@ const LAUNCH = process.env.AGENTIO_TEST_LAUNCH ? path.resolve(process.env.AGENTI
 const unset = () => fs.rmSync(LO.file(), { force: true });
 function launch(root, cwd, command) {
   const env = Object.assign({}, process.env, { CLAUDE_PROJECT_DIR: root }); delete env.FLOW_HOOK;
-  const r = cp.spawnSync(process.execPath, [LAUNCH, 'PreToolUse'], { input: JSON.stringify({ cwd, hook_event_name: 'PreToolUse', session_id: 's-r1', tool_name: 'Bash', tool_input: { command } }), encoding: 'utf8', env });
+  const r = require('../../../test/inproc.js').spawnSync(process.execPath, [LAUNCH, 'PreToolUse'], { input: JSON.stringify({ cwd, hook_event_name: 'PreToolUse', session_id: 's-r1', tool_name: 'Bash', tool_input: { command } }), encoding: 'utf8', env });
   return { code: r.status, err: r.stderr };
 }
 const sh = (d, c) => launch(d, d, c);

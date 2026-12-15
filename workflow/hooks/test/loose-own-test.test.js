@@ -12,7 +12,7 @@ const OLD = "test('login', () => {\n  assert.equal(login('a'), 'wrong');\n});\n"
 /** A Write through the launcher, as Claude Code calls it; the file lands only when nothing blocked it. */
 function write(d, rel, text) {
   const env = Object.assign({}, process.env, { CLAUDE_PROJECT_DIR: d }); delete env.FLOW_HOOK;
-  const r = cp.spawnSync(process.execPath, [LAUNCH, 'PreToolUse'], { input: JSON.stringify({ cwd: d, hook_event_name: 'PreToolUse', session_id: 's-own', tool_name: 'Write', tool_input: { file_path: d + '/' + rel, content: text } }), encoding: 'utf8', env });
+  const r = require('../../../test/inproc.js').spawnSync(process.execPath, [LAUNCH, 'PreToolUse'], { input: JSON.stringify({ cwd: d, hook_event_name: 'PreToolUse', session_id: 's-own', tool_name: 'Write', tool_input: { file_path: d + '/' + rel, content: text } }), encoding: 'utf8', env });
   if (r.status === 0) fs.writeFileSync(d + '/' + rel, text);
   return { code: r.status, err: r.stderr };
 }

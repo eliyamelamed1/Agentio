@@ -19,7 +19,7 @@ const ledger = (s) => require(path.join(HOOKS, 'flow-helpers.js')).file(s);
 const rounds = (d) => state(d).proofRounds || 0;
 const launch = (d, event, input) => {
   const env = Object.assign({}, process.env, { CLAUDE_PROJECT_DIR: d }); delete env.FLOW_HOOK;
-  const r = cp.spawnSync(process.execPath, [LAUNCH, event], { input: JSON.stringify(Object.assign({ cwd: d, hook_event_name: event }, input)), encoding: 'utf8', env });
+  const r = require('../../../test/inproc.js').spawnSync(process.execPath, [LAUNCH, event], { input: JSON.stringify(Object.assign({ cwd: d, hook_event_name: event }, input)), encoding: 'utf8', env });
   return { code: r.status, out: r.stdout, err: r.stderr };
 };
 

@@ -18,7 +18,7 @@ function repo(way) {
 function pre(d, tool, rel, sid) {
   const env = Object.assign({}, process.env, { CLAUDE_PROJECT_DIR: d }); delete env.FLOW_HOOK;
   const ti = tool === 'Edit' ? { file_path: d + '/' + rel, old_string: '1', new_string: '2' } : { file_path: d + '/' + rel, content: 'x' };
-  const r = cp.spawnSync(process.execPath, [LAUNCH, 'PreToolUse'], { input: JSON.stringify({ cwd: d, hook_event_name: 'PreToolUse', session_id: sid || 's-between', tool_name: tool, tool_input: ti }), encoding: 'utf8', env });
+  const r = require('../../../test/inproc.js').spawnSync(process.execPath, [LAUNCH, 'PreToolUse'], { input: JSON.stringify({ cwd: d, hook_event_name: 'PreToolUse', session_id: sid || 's-between', tool_name: tool, tool_input: ti }), encoding: 'utf8', env });
   return { code: r.status, out: r.stdout, err: r.stderr };
 }
 const edit = (d, rel, sid) => pre(d, 'Edit', rel, sid);

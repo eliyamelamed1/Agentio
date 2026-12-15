@@ -174,7 +174,7 @@ test('probes: a locked test cannot be changed behind a prefix command, busybox o
 test('probes: a shell write to agentio.config.json is seen by its parsed path, not its spelling', () => {
   const d = lowerProject(); fs.writeFileSync(d + '/agentio.config.json', JSON.stringify({ language: 'English' }));
   const env = Object.assign({}, process.env, { CLAUDE_PROJECT_DIR: d, AGENTIO_TEST: '1' }); delete env.FLOW_HOOK;
-  const launch = (command) => cp.spawnSync(process.execPath, [path.join(ROOT, 'guards', 'launch.js'), 'PreToolUse'], { input: JSON.stringify({ cwd: d, hook_event_name: 'PreToolUse', session_id: 's1', tool_name: 'Bash', tool_input: { command } }), encoding: 'utf8', env });
+  const launch = (command) => require('../../../test/inproc.js').spawnSync(process.execPath, [path.join(ROOT, 'guards', 'launch.js'), 'PreToolUse'], { input: JSON.stringify({ cwd: d, hook_event_name: 'PreToolUse', session_id: 's1', tool_name: 'Bash', tool_input: { command } }), encoding: 'utf8', env });
   for (const c of ["echo '{\"rules\":{\"secrets\":false}}' > agentio.config\\.json", "echo '{}' > agentio.confi?.json", "echo '{}' > agentio.conf\"\"ig.json", "cp x 'agentio.config.json'",
     "echo '{}' > agentio.config.js{o..o}n", 'rm -rf .', 'git rm -r .', 'rm -f agentio.config.json', 'git restore agentio.config.json', 'mv x agentio.config.json', "echo '{}' > \"$(echo agentio.config.json)\""]) {
     const r = launch(c); assert.equal(r.status, 2, c); assert.match(r.stderr, /\[(config-rules|flow-guard)\] Blocked/, c); // flow-guard first when it cannot read the line
@@ -186,7 +186,7 @@ const ROOT_WRITES = ['npx prettier --write .', 'npx eslint --fix .', 'git restor
   'tar -xf a.tar', 'unzip a.zip', 'npx vite build --config vite.config.ts > "$LOG"', 'cp tsconfig.json $DEST'];
 test('probes: config-rules does not block root-folder writes or unreadable writes that do not name the file', () => {
   const launchIn = (d, command) => { const env = Object.assign({}, process.env, { CLAUDE_PROJECT_DIR: d, AGENTIO_TEST: '1' }); delete env.FLOW_HOOK;
-    return cp.spawnSync(process.execPath, [path.join(ROOT, 'guards', 'launch.js'), 'PreToolUse'], { input: JSON.stringify({ cwd: d, hook_event_name: 'PreToolUse', session_id: 's1', tool_name: 'Bash', tool_input: { command } }), encoding: 'utf8', env }); };
+    return require('../../../test/inproc.js').spawnSync(process.execPath, [path.join(ROOT, 'guards', 'launch.js'), 'PreToolUse'], { input: JSON.stringify({ cwd: d, hook_event_name: 'PreToolUse', session_id: 's1', tool_name: 'Bash', tool_input: { command } }), encoding: 'utf8', env }); };
   const free = lowerProject(); fs.writeFileSync(free + '/agentio.config.json', '{}'); const open = building(); fs.writeFileSync(open + '/agentio.config.json', '{}');
   const fails = [];
   for (const c of ROOT_WRITES) {
@@ -235,7 +235,7 @@ test('probes: the generic rules see the command behind a prefix, a shell or busy
   const d = lowerProject(); const fails = [];
   const env = Object.assign({}, process.env, { CLAUDE_PROJECT_DIR: d, AGENTIO_TEST: '1' }); delete env.FLOW_HOOK;
   for (const [c, rule] of RULE_PROBES) {
-    const r = cp.spawnSync(process.execPath, [path.join(ROOT, 'guards', 'launch.js'), 'PreToolUse'], { input: JSON.stringify({ cwd: d, hook_event_name: 'PreToolUse', session_id: 's1', tool_name: 'Bash', tool_input: { command: c } }), encoding: 'utf8', env });
+    const r = require('../../../test/inproc.js').spawnSync(process.execPath, [path.join(ROOT, 'guards', 'launch.js'), 'PreToolUse'], { input: JSON.stringify({ cwd: d, hook_event_name: 'PreToolUse', session_id: 's1', tool_name: 'Bash', tool_input: { command: c } }), encoding: 'utf8', env });
     if (r.status !== 2 || !r.stderr.includes('[' + rule + ']')) fails.push(c + ' (' + rule + ') -> ' + (r.status === 2 ? r.stderr.split('\n')[0] : 'allowed'));
   }
   assert.deepEqual(fails, []);

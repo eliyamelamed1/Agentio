@@ -11,7 +11,7 @@ const LAUNCH = process.env.AGENTIO_TEST_LAUNCH ? path.resolve(process.env.AGENTI
 const unset = () => fs.rmSync(LO.file(), { force: true });
 function sh(d, command) {
   const env = Object.assign({}, process.env, { CLAUDE_PROJECT_DIR: d }); delete env.FLOW_HOOK;
-  const r = cp.spawnSync(process.execPath, [LAUNCH, 'PreToolUse'], { input: JSON.stringify({ cwd: d, hook_event_name: 'PreToolUse', session_id: 's-r2', tool_name: 'Bash', tool_input: { command } }), encoding: 'utf8', env });
+  const r = require('../../../test/inproc.js').spawnSync(process.execPath, [LAUNCH, 'PreToolUse'], { input: JSON.stringify({ cwd: d, hook_event_name: 'PreToolUse', session_id: 's-r2', tool_name: 'Bash', tool_input: { command } }), encoding: 'utf8', env });
   return { code: r.status, err: r.stderr };
 }
 const recs = (d) => (state(d).loosened || []).filter((x) => x.kind === 'unreadable').map((x) => x.what);
