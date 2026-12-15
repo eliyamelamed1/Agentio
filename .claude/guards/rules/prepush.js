@@ -3,8 +3,9 @@
 // In a home, a push from the home runs the home's checks and a push inside projects/<x> runs that project's. A recent green record
 // of the same tree lets it through at once; otherwise the checks run with a deadline under the hook's timeout. A refusal never needs
 // the user: the agent runs the checks in the background, whole or in parts (prepush.js --run --part k/n), and pushes again.
-const path = require('path');
+const fs = require('fs'); const path = require('path');
 const C = require('../cmd'); const G = require('../prepush');
+const isDir = (d) => { try { return fs.statSync(d).isDirectory(); } catch (e) { return false; } };
 module.exports = {
   id: 'prepush',
   covers: ['guides/git'],
@@ -16,6 +17,8 @@ module.exports = {
     const notes = []; const seen = new Set();
     for (const g of pushes) {
       if (!g.dir) return { block: 'the gate cannot tell which project this push is from (the folder it runs in holds a variable). Run git push from the project folder, written out.' };
+      // A folder that is not there holds no config: that is "unknown", never "no check is set" (2026-12-14: a red push went through).
+      if (!isDir(g.dir)) return { block: 'the gate cannot find the folder this push runs in (' + g.dir + '). Run git push from the project folder, with its full path written out (on Windows: D:/..., not /d/...).' };
       const proj = ctx.home ? ctx.H.projectOf(ctx.home, g.dir) || g.dir : ctx.L.rel(ctx.root, g.dir) !== null ? ctx.root : g.dir;
       if (seen.has(proj)) continue; seen.add(proj);
       const name = ctx.home && ctx.H.same(proj, ctx.home) ? 'home' : path.basename(proj);

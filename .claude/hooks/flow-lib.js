@@ -54,14 +54,15 @@ function openUnder(top) { // projects under top with an open flow (state kept ou
 /** The project root: CLAUDE_PROJECT_DIR, else the nearest folder up from cwd with .flow/state.json, else .git, else cwd. Cloud: it is the
  *  home folder, not the repo. Unmarked (nor agentio.config.json): an open flow under it (holding cwd, else the latest; a cd cannot step
  *  out), else the nearest marked folder between cwd and it. Always narrower, never wider. */
-function projectDir(input) {
+function projectDir(input) { const top = topDir(input); return worktreeOf(top, norm(path.resolve((input && input.cwd) || process.cwd())) + '/x') || top; } // the worktree the cwd is in is its own project (docs/decisions/0021); topDir: the folder Claude Code opened, which the guard starts from
+function topDir(input) {
   const start = norm(path.resolve((input && input.cwd) || process.cwd())); const env = process.env.CLAUDE_PROJECT_DIR; const top = env && norm(path.resolve(env));
   if (!env) return nearestMarked(start, null) || start;
   if (PROJECT_MARKS.concat('/agentio.config.json').some((m) => fs.existsSync(top + m))) return norm(env);
   const open = openUnder(top); if (open.length) return open.find((p) => start === p || start.startsWith(p + '/')) || open[0];
   return (start.startsWith(top + '/') && nearestMarked(start, top)) || norm(env);
 }
-function flowDir(dir) { return dir + '/.flow'; }
+function flowDir(dir) { return dir + '/.flow'; } const worktreeOf = (root, abs) => require('./flow-home').worktreeOf(root, abs);
 // The real state lives outside the repo, in ~/.claude/flow-state/, so nothing written inside the repo can change an approval.
 // .flow/state.json is a copy for reading.
 // home: a home folder other than os.homedir() (install.js --check reads the user's real one; its tests give it a temp HOME).
@@ -294,4 +295,4 @@ const PAGE_FILES = ['build-page.js', 'plan-page.js', 'modules-svg.js', 'page-tem
 function modulesRel(dir) { const p = ((readJson(dir + '/agentio.config.json', {}) || {}).paths || {}).modules; return lower(norm(typeof p === 'string' && p.trim() ? p.trim() : 'modules.json').replace(/^\.\//, '')); }
 function readStdin() { try { return JSON.parse(fs.readFileSync(0, 'utf8') || '{}'); } catch (e) { return {}; } }
 
-module.exports = { PAGE_FILES, modulesRel, CLOSE_RULE, closeProblem, setting, switchesAt, factoryConfig, cardsDir, factory, APPROVAL_WORDS, APPROVAL_NAMED, wordsRe, guard, damaged, damagedLine, real, stateHome, mirrorPath, planHash, isType, walkFiles, TYPES, LABEL, PROOF_PHASES, quick, FIX_ROUNDS, REVIEW_ROUNDS, norm, lower, clean, projectDir, flowDir, statePath, readJson, readState, writeState, isOn, rel, globToRe, matchAny, isTestFile, taskOf, currentTask, readConfig, detectConfig, run, tail, runChecks, treeHash, writeVerify, stepList, waiting, stopWaiting, readStdin, nocase, keyLower, home: () => norm(os.homedir()) };
+module.exports = { topDir, worktreeOf, PAGE_FILES, modulesRel, CLOSE_RULE, closeProblem, setting, switchesAt, factoryConfig, cardsDir, factory, APPROVAL_WORDS, APPROVAL_NAMED, wordsRe, guard, damaged, damagedLine, real, stateHome, mirrorPath, planHash, isType, walkFiles, TYPES, LABEL, PROOF_PHASES, quick, FIX_ROUNDS, REVIEW_ROUNDS, norm, lower, clean, projectDir, flowDir, statePath, readJson, readState, writeState, isOn, rel, globToRe, matchAny, isTestFile, taskOf, currentTask, readConfig, detectConfig, run, tail, runChecks, treeHash, writeVerify, stepList, waiting, stopWaiting, readStdin, nocase, keyLower, home: () => norm(os.homedir()) };

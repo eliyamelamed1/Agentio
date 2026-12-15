@@ -58,7 +58,7 @@ function treeFiles(dir) {
   if (fs.existsSync(dir + '/.git')) {
     const r = cp.spawnSync('git', ['ls-files', '-co', '--exclude-standard', '-z'], { cwd: dir, encoding: 'utf8', maxBuffer: 256 * 1024 * 1024 });
     // git lists a nested repo as "x/" and a submodule as one entry: their files are walked, with their own .gitignore.
-    if (r.status === 0) files = r.stdout.split('\0').filter(Boolean).flatMap((f) => (isRepo(dir + '/' + f.replace(/\/$/, '')) ? walk(dir, f.replace(/\/$/, ''), [], dir + '/' + f.replace(/\/$/, '')) : [f]));
+    if (r.status === 0) files = r.stdout.split('\0').filter(Boolean).flatMap((f) => (isRepo(dir + '/' + f.replace(/\/$/, '')) ? (L.worktreeOf(dir, dir + '/' + f.replace(/\/$/, '') + '/x') ? [] : walk(dir, f.replace(/\/$/, ''), [], dir + '/' + f.replace(/\/$/, ''))) : [f])); // a worktree of this repository inside it is its own project (decision 0021): not this tree's files
   }
   if (!files) files = walk(dir, '', []);
   // What the guard lets change in every phase is left out: build output, .env files, ignored files, the skill's text.
@@ -168,7 +168,10 @@ function check(dir, state) {
  *  fix needs no "seal ok". Only the signed sha256 is taken; any other text stays a broken seal. */
 function fixed(dir, state, id, sealed) {
   let dirty = false; const on = require('./flow-unlock').on(dir); // off (the owner's switch): a signed unlock seals nothing; my own loose-way fix still does (flow-loose-guard.js)
-  for (const u of (state.unlocks || []).filter((x) => x.task === id && (on || x.loose) && sealed[x.test] && sealed[x.test].h !== x.sha)) {
+  // A test two tasks list is in the seal of each: its one unlock (recorded for the task that locked it) counts in every seal that
+  // holds the file, whichever task is current. `id` only names the seal.
+  void id;
+  for (const u of (state.unlocks || []).filter((x) => (on || x.loose) && sealed[x.test] && sealed[x.test].h !== x.sha)) {
     const now = look(dir + '/' + u.test, null); if (now && now.h === u.sha) { sealed[u.test] = now; dirty = true; }
   }
   return dirty;
