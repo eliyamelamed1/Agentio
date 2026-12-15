@@ -71,14 +71,13 @@ test('the result page lists the fix first, with its old and new lines, and no se
   x.unlocks = []; fs.writeFileSync(d + '/.flow/explain.json', JSON.stringify(x));
   assert.notEqual(cp.spawnSync(process.execPath, [BUILD, 'explain', '--dir', d], { encoding: 'utf8', env: Object.assign({}, process.env, { CLAUDE_PROJECT_DIR: d }) }).status, 0, 'a page that leaves it out is refused'); unset();
 });
-test('comments and strings do not fool the floor: a check removed and padded back in a comment or a string is refused', () => {
+test('the record counts code only: a check removed and padded back in a comment or a string counts as removed', () => {
   const d = locked();
   const pad = OLD.replace("  assert.ok(true);\n", "  // assert.ok(true); test('x')\n  const s = 'assert expect test(';\n");
-  const r = write(d, pad); assert.equal(r.code, 2); assert.match(r.err, /fewer tests or checks/); assert.match(r.err, /1 tests and 3 checks before, 1 and 2 after/);
-  assert.equal(edit(d, "  assert.equal(login('a'), 'wrong');\n", '').code, 2, 'by Edit too');
-  const s = state(d); assert.equal(s.parked.length, 1, 'one point for the test'); assert.ok(!s.needYou); assert.ok(!(s.unlocks || []).length);
-  assert.ok(s.loosened.some((x) => x.kind === 'need' && x.what === s.parked[0].what));
-  assert.equal(write(d, OLD.replace("'wrong'", "'ok'") + "test('more', () => { assert.ok(1); });\n").code, 0, 'more tests and checks: applied'); unset();
+  const r = write(d, pad); assert.equal(r.code, 0, r.err);
+  const s = state(d); assert.ok(!(s.parked || []).length, 'nothing parked'); assert.ok(!s.needYou);
+  const rec = s.loosened.find((x) => x.kind === 'test-changed');
+  assert.match(rec.detail, /1 tests and 2 checks now, 1 and 3 before/); unset();
 });
 test('a fix another rule blocks (a secret) records nothing; the guard run alone records at once', () => {
   const d = locked(); const key = '-----BEGIN ' + 'RSA PRIVATE KEY-----';

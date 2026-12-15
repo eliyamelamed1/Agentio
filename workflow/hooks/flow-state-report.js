@@ -1,6 +1,6 @@
 'use strict';
 // The verbs of flow-state.js that report on the project's records, with or without a flow open: stats [--rewrite | --value] [--json],
-// timeline --history [--json], mutate <file>, report [send]; and, of an open flow only: timeline [--json], hash, plan-diff. Moved here from
+// timeline --history [--json], mutate <file>, report [send]; and, of an open flow only: timeline [--json], hash, plan-diff, test-changes. Moved here from
 // flow-state.js, which calls run() and open() at the same points as before. c: flow-state.js's own values; c.out writes the answer and
 // c.exit ends the command (flow-state.js main: the process's own when run as a command).
 const L = require('./flow-lib'); const S = require('./flow-seal'); const T = require('./flow-timeline'); const ST = require('./flow-stats');
@@ -33,5 +33,7 @@ function open(c) {
   if (verb === 'hash') { out(where + 'plan ' + IND.hashOf(dir, 'plan') + '\n' + (state.type !== 'research' ? 'code ' : 'result ') + IND.hashOf(dir, 'code') + '\n' + (state.card ? 'page ' + IND.hashOf(dir, 'page') + '\n' : '')); exit(0); }
   // The critic of a changed plan gets what changed since the version a critic last signed; it still signs the whole plan's hash.
   if (verb === 'plan-diff') { out(where + IND.planDiff(dir).text + '\n'); exit(0); }
+  // The test lines this flow removed or changed, from git (flow-test-changes.js): what a reviewer must account for.
+  if (verb === 'test-changes') { out(where + require('./flow-test-changes').write(dir, state)); exit(0); }
 }
 module.exports = { run, open };

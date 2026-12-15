@@ -29,7 +29,9 @@ function read(dir, state) {
   if (!Array.isArray(tasks) || tasks.length === 0) return { error: '.flow/tasks.json is missing or empty. It must be a list of tasks: [{ "id": "T1", "title": "...", "files": ["src/a.ts"], "tests": ["src/_tests/a.test.ts"] }]' };
   for (const t of tasks) {
     if (!t || typeof t !== 'object' || !t.id || !t.title) return { error: 'every task in .flow/tasks.json needs an id and a title.' };
-    if (code && (!Array.isArray(t.files) || !t.files.length || !Array.isArray(t.tests) || !t.tests.length)) return { error: 'task ' + t.id + ' needs "files" and "tests" (lists of paths or globs). The guard hook allows edits only to these.' };
+    if (t.noTest !== undefined && !L.noTest(t)) return { error: 'task ' + t.id + ': "noTest" is the reason in words why the task has no test ("not tested: X because Y").' };
+    if (code && L.noTest(t) && Array.isArray(t.tests) && t.tests.length) return { error: 'task ' + t.id + ' has both "tests" and "noTest": give one.' };
+    if (code && (!Array.isArray(t.files) || !t.files.length || (!L.noTest(t) && (!Array.isArray(t.tests) || !t.tests.length)))) return { error: 'task ' + t.id + ' needs "files" and "tests" (lists of paths or globs), or "noTest": "<why no test>" in place of "tests". The guard hook allows edits only to these.' };
   }
   const plan = L.readJson(F + '/plan.json', null);
   if (plan && Array.isArray(plan.tasks)) {
@@ -40,10 +42,11 @@ function read(dir, state) {
       if (typeof p.estimate === 'number') t.estimate = p.estimate; // the planner's minutes, kept for the stats record (flow-stats.js)
       const shown = (p.files || []).map(n);
       const hidden = (t.files || []).concat(t.tests || []).filter((f) => !shown.includes(n(f)));
+      if (L.noTest(t) && p.noTest !== t.noTest) return { error: 'task ' + t.id + ': its "noTest" reason must be the same in plan.json, so the plan page shows it.' };
       if (hidden.length) return { error: 'task ' + t.id + ': ' + hidden.join(', ') + ' is in tasks.json but not in the "files" the plan page shows. List every file and test the task touches in plan.json too.' };
     }
   } else if (state.phases.includes('plan')) return { error: '.flow/plan.json is missing.' };
-  const clean = tasks.map((t) => { const c = Object.assign({}, t); for (const k of ENGINE) delete c[k]; return Object.assign({ redSeen: false, locked: false }, c); });
+  const clean = tasks.map((t) => { const c = Object.assign({}, t); for (const k of ENGINE) delete c[k]; return Object.assign({ redSeen: false, locked: false }, c, L.noTest(c) ? { tests: [] } : {}); });
   return { tasks: clean, plan };
 }
 

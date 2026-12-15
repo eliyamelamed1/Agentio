@@ -25,8 +25,9 @@ session spawns them). The author cannot lower it; the user can raise it.
   modules behind their entry points, files under 500 lines, no magic numbers or free text, tests in place [arch-fit]; reuse
   over duplication. A real decision has a decision record; a changed one is marked superseded, never silently
   edited [decision-record].
-- **Tests:** each "done when" line has its test [test-done-when]; a test that would not catch a real bug, or a weakened one,
-  is a finding.
+- **Tests:** each "done when" line has its test or a "not tested: X because Y" line [test-done-when]; a test that would
+  not catch a real bug, or a weakened one, is a finding. For each test line the flow removed (`STATE test-changes`), name
+  the behaviour left unchecked, or "none". Skip style and cases no real input can reach (the "when" rules of `testing`).
 - **Security lens**, on every change: input validation at the boundary, injection, authorization
   on every new path, secrets in code, logs or fixtures, unsafe file or shell use,
   data exposed to the client; auth, uploads, environment and dependencies get a closer look. As
@@ -59,8 +60,8 @@ main agent's words: check every fact yourself. Always write your verdict with th
 point, never a second. Each record starts with your signed header; its body lines follow.
 
 - **Locked test** (`.flow/UNLOCK-<task>.md`, `Reviewed: tests <sha256 of the test now>`): read the locked test, the proposed
-  new text and the code. Hash both texts yourself (`sha256sum`). Open only a test that is itself wrong; refuse any change to an
-  expected value, any test or check taken out, any weaker assertion. Lines: `Test:`, `Verdict: open` or `refuse`,
+  new text and the code. Hash both texts yourself (`sha256sum`). Open only a test that is itself wrong; refuse a change to an
+  expected value or a weaker assertion that is not itself the fix; a test taken out needs its reason in `Why:`. Lines: `Test:`, `Verdict: open` or `refuse`,
   `New text sha256:`, `Why:`, then `Lines:` and every removed line as `- <line>`, every added line as `+ <line>`, exactly.
 - **Open decision** (`.flow/SETTLE.md`, `Reviewed: plan <approved plan hash>`): settle a product choice within the approved
   plan only. Refuse a secret, an access, a push or publish, spending, deleting the user's data (they wait for the user), and a

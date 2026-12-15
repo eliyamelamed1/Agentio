@@ -52,7 +52,7 @@ const quote = (s) => JSON.stringify(String(s == null ? '' : s).replace(INVISIBLE
 /** The current task, as one line: its id, its title, and whether its test ran red. */
 function taskLine(state) {
   const t = L.currentTask(state); if (!t) return null;
-  return t.id + (t.title ? ' ' + quote(t.title) : '') + (state.type === 'research' ? '' : t.redSeen ? ' (its test ran red' + (t.locked ? ', locked' : '') + ')' : ' (its test has not run red yet)');
+  return t.id + (t.title ? ' ' + quote(t.title) : '') + (state.type === 'research' ? '' : L.noTest(t) ? ' (planned with no test: ' + t.noTest.trim() + ')' : t.redSeen ? ' (its test ran red' + (t.locked ? ', locked' : '') + ')' : ' (its test has not run red yet)');
 }
 /** The project a text is about, in a home: its name. */
 const nameOf = (ctx) => (ctx.home ? ctx.H.nameOf(ctx.home, ctx.dir) : path.basename(ctx.dir));
@@ -105,7 +105,7 @@ function text(event, input, ctx) {
 }
 /** The current task is green: not started yet (the last one done), or a green full run on this very tree. */
 function green(dir, state) {
-  const t = L.currentTask(state); if (!t || !t.redSeen) return true;
+  const t = L.currentTask(state); if (!t || !L.testFirst(t)) return true;
   return !!state.verified && !!state.verifiedTree && state.verifiedTree === L.treeHash(dir);
 }
 /** The line at a stop that waits for the user, naming a good moment to type /compact; null anywhere else. */

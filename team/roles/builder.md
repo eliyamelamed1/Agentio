@@ -15,7 +15,11 @@ yours does and you run lower, say so in your report.
 
 ## Each task
 
-- Red test first (`testing`): the task's test ran red before you write its code, and failed for the right reason.
+- Red test first (`testing`): the task's test ran red before you write its code, and failed for the right reason. A test
+  is written only when the bug happened, a real input reaches the behaviour (name the input), or the damage cannot be undone;
+  otherwise one line in your report: "not tested: X because Y". A task planned with `noTest` has no red step.
+- A logic test calls the function in the same process; a real process only for a hook entry point or a Windows path case.
+  A mock only for what cannot run in a test (the network, GitHub). A fix edits the test of that behaviour in its own file.
 - Smallest code that makes it green, in the task's files only. Reuse before you write. An idea outside the task is a line
   in your report, not code.
 - Read `structure` before creating a file and `error-handling` before adding a route.

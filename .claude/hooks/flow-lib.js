@@ -139,6 +139,10 @@ function globToRe(glob) {
 function matchAny(globs, relPath) { return (globs || []).some((g) => require('./flow-match').globMatch(g, relPath)); }
 const TEST_RE = /(^|\/)(_tests?|__tests__|__mocks__|__fixtures__|fixtures|tests?|e2e|spec)\/|\.(test|spec|journey|e2e)\.[cm]?[jt]sx?$|(^|\/)(test-?utils|setup-?tests)\.[cm]?[jt]sx?$/i;
 function isTestFile(relPath) { return TEST_RE.test(relPath); }
+/** A code task planned with no test: "noTest": "<why>" in tasks.json and plan.json (the plan page shows the reason). */
+const noTest = (t) => !!t && typeof t.noTest === 'string' && t.noTest.trim().length > 0;
+/** Is the task past "test first"? Its test ran red, or it was planned with no test. */
+const testFirst = (t) => !!t && (!!t.redSeen || noTest(t));
 function taskOf(state, relPath) { return (state.tasks || []).find((t) => matchAny(t.files, relPath) || matchAny(t.tests, relPath)); }
 function currentTask(state) { return (state.tasks || []).find((t) => t.id === state.current) || null; }
 
@@ -300,4 +304,4 @@ const PAGE_FILES = ['build-page.js', 'plan-page.js', 'modules-svg.js', 'page-tem
 function modulesRel(dir) { const p = ((readJson(dir + '/agentio.config.json', {}) || {}).paths || {}).modules; return lower(norm(typeof p === 'string' && p.trim() ? p.trim() : 'modules.json').replace(/^\.\//, '')); }
 function readStdin() { try { return JSON.parse(fs.readFileSync(0, 'utf8') || '{}'); } catch (e) { return {}; } }
 
-module.exports = { topDir, worktreeOf, PAGE_FILES, modulesRel, CLOSE_RULE, closeProblem, setting, switchesAt, factoryConfig, cardsDir, factory, APPROVAL_WORDS, APPROVAL_NAMED, wordsRe, guard, damaged, damagedLine, real, stateHome, mirrorPath, planHash, isType, walkFiles, TYPES, LABEL, PROOF_PHASES, quick, FIX_ROUNDS, REVIEW_ROUNDS, norm, lower, clean, projectDir, flowDir, statePath, readJson, readState, writeState, isOn, rel, globToRe, matchAny, isTestFile, taskOf, currentTask, readConfig, detectConfig, run, tail, runChecks, treeHash, writeVerify, stepList, waiting, stopWaiting, readStdin, nocase, keyLower, home: () => norm(os.homedir()) };
+module.exports = { topDir, worktreeOf, PAGE_FILES, modulesRel, CLOSE_RULE, closeProblem, setting, switchesAt, factoryConfig, cardsDir, factory, APPROVAL_WORDS, APPROVAL_NAMED, wordsRe, guard, damaged, damagedLine, real, stateHome, mirrorPath, planHash, isType, walkFiles, TYPES, LABEL, PROOF_PHASES, quick, FIX_ROUNDS, REVIEW_ROUNDS, norm, lower, clean, projectDir, flowDir, statePath, readJson, readState, writeState, isOn, rel, globToRe, matchAny, isTestFile, noTest, testFirst, taskOf, currentTask, readConfig, detectConfig, run, tail, runChecks, treeHash, writeVerify, stepList, waiting, stopWaiting, readStdin, nocase, keyLower, home: () => norm(os.homedir()) };
