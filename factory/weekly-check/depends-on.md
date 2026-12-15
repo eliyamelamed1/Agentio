@@ -7,8 +7,7 @@ What the kit's code reads from Claude Code. A change to any line is the first th
 
 - `UserPromptSubmit`: approvals, receipts, the per-turn text (its cap: `contextBudget.perTurnChars`).
 - `PreToolUse`: the guard and the rules; exit code 2 blocks; `hookSpecificOutput.additionalContext` adds text.
-- `Stop`: the proof (checks green before a turn ends), then the reply-style check, which reads the last reply from the
-  `transcript_path` JSONL; `systemMessage` reaches the user. A `Stop` that passes also starts the user's wait, marked with its step
+- `Stop`: the proof (checks green before a turn ends); `systemMessage` reaches the user. A `Stop` that passes also starts the user's wait, marked with its step
   and cause (a planned stop, a question, or the turn ended with nothing asked); the next `UserPromptSubmit` ends it. The flow
   record's unplanned stops count on `Stop` firing once each time the main agent's turn ends.
 - `SubagentStart`, `SubagentStop` (`session_id`, `agent_id`): the ledger of helper agents still at work; while one runs, a

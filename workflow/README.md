@@ -17,7 +17,7 @@ In between, the agent does not call you. A file the plan missed: it adds it with
 
 Every type starts by interviewing the user (questions, shown as `1 Interview`): at least one question, in plain words; each option lists its advantages and disadvantages, the agent marks its pick, nothing is pre-selected.
 
-**Reply check.** The Stop hook sends back a reply that breaks the ADHD rules (`hooks/flow-style.js`); a prompt asking for length ("in full", "walk me through", or a phrase listed in `agentio.config.json` under `style.longWords`, any language) skips it.
+**Reply style.** Every prompt carries one line that points to the ADHD rules; no hook checks the reply's format (decision 0028).
 
 **Status line.** `hooks/flow-statusline.js` keeps the phase list on screen (`1 Interview ✅ · [2 Plan] · 3 Tests first ...`). Turn it on in `~/.claude/settings.json`: `"statusLine": { "type": "command", "command": "node \"<repo>/.claude/hooks/flow-statusline.js\"" }`; `--then "<command>"` passes the same input to a status line you already have.
 

@@ -2,7 +2,7 @@
 // Review round 1 of the three-stops flow, install and page fixes: a hand edit of the live copy committed during the flow still fails
 // the install check; the questions page starts with nothing pressed (the read-back too), copies a note-only question as NOT ANSWERED,
 // keeps its answer bar on screen, leads with a numbered step line and folds "Not doing" on a phone; the builder refuses long titles
-// and labels and an option id used twice. The docs say which blocks still ask the user, and name the style.longWords key.
+// and labels and an option id used twice. The docs say which blocks still ask the user, and no reply-format check.
 const test = require('node:test'); const assert = require('node:assert');
 const fs = require('fs'); const path = require('path'); const cp = require('child_process'); const vm = require('vm');
 const TMP = require('./tmp.js'); const H = require('../workflow/hooks/test/helper');
@@ -144,4 +144,4 @@ test('the docs limit "no block sends the agent to the user" to the flow guard, a
     assert.match(t, /force-push/, f); assert.match(t, /rm-root/, f);
   }
 });
-test('workflow/README.md names the style.longWords key', () => assert.match(read('workflow/README.md'), /style\.longWords/));
+test('workflow/README.md says no hook checks the reply format', () => assert.match(read('workflow/README.md'), /no hook checks the reply's format/));

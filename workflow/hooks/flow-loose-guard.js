@@ -199,4 +199,4 @@ function outsideSeen(dir, state, files) {
   if (ok.length) persist(dir, state, (st) => { for (const f of ok) if (!(st.loosened || []).some((x) => (x.kind === 'outside-task' || x.kind === 'test-setting') && x.what === f)) { const s = setting(dir, st, f); LO.loosened(dir, st, { kind: s ? 'test-setting' : 'outside-task', what: f, detail: 'changed outside the task, seen after it ran (the scope seal)' + (s ? '; ' + s : '') }); } });
   return keep;
 }
-module.exports = { take, commit, ownTest, WHY, file, late, folder, blind, blindSeen, outsideSeen };
+module.exports = { take, commit, ownTest, WHY, file, late, folder, blind, blindSeen, outsideSeen, open, persist };

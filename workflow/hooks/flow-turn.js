@@ -23,8 +23,7 @@ class Said { constructor(parts) { this.parts = parts; } }
 /** The texts this hook adds to one prompt: [{ text, priority }] (input: the hook JSON). The launcher (guards/launch.js) calls it. */
 function parts(input) {
   let out; try { out = turn(input || {}); } catch (e) { if (e instanceof Said) out = e.parts; else throw e; }
-  const style = require('./flow-style').onPrompt(input); // a reply that went out unfixed after 2 send-backs (flow-style.js), named once
-  return style ? out.concat({ text: style, priority: ALARM }) : out;
+  return out;
 }
 /** The same as one text; run alone, the file prints it. */
 const run = (input) => parts(input).map((p) => p.text).join('\n') + '\n';

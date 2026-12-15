@@ -120,3 +120,14 @@ test('review 3: the rule\'s count reads the node:test, mocha and pytest skips; a
     'parse(s, { skipEmpty: true })', "const note = { title: 'todo: buy milk' };", 'list.skip(1)', 'assert.ok(!t.skipped)', 'assert.equal(r.todo, 1)', "const o = { skipped: 1, todos: [] };"])
     assert.equal(count(s), 0, 'counted: ' + s);
 });
+test('a locked test a command changed: the loose way records it and seals the new text; a delete, or the strict way, still breaks the seal', () => {
+  const d = locked(); const NEW = OLD.replace("'wrong'", "'ok'");
+  fs.writeFileSync(d + '/' + TEST, NEW); // what a command the guard let through (or another tool) wrote
+  assert.doesNotMatch(say(d, 'go on').out, /SEAL BROKEN/);
+  const rec = (state(d).loosened || []).filter((x) => x.kind === 'test-changed' && x.what === TEST);
+  assert.equal(rec.length, 1); assert.match(rec[0].detail, /changed by a command/);
+  assert.deepEqual(Array.from(S.check(d, state(d))), [], 'the new text is the seal');
+  fs.rmSync(d + '/' + TEST); assert.match(say(d, 'go on').out, /SEAL BROKEN/, 'a deleted locked test still stops'); unset();
+  const e = locked('strict'); fs.writeFileSync(e + '/' + TEST, NEW);
+  assert.match(say(e, 'go on').out, /SEAL BROKEN/, 'the strict way: as before'); assert.ok(!(state(e).loosened || []).length); unset();
+});

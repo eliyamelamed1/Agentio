@@ -40,8 +40,6 @@ then the generic rules (by name; flow-first after them, the pre-push gate last).
 - **One answer.** The first block wins: exit 2, one reason on stderr, starting with the rule's id (`[secrets] Blocked: ...`).
   A flow block names the way out (the Edit or Write tool, a `STATE` command) and says to note a wrong block in `.flow/LATER.md`;
   no flow-guard block sends the agent to the user. Two generic rules still do: `force-push` and `rm-root` say to ask the user.
-- **Reply check.** On `Stop`, flow open or not, a reply with over 12 lines of prose, a filler opener or closer, or steps without
-  numbers is sent back, twice at most.
   Every rule still runs once and is logged; the heavy one (the pre-push gate) is skipped once something blocked.
 - **Fails safe.** A rule that throws blocks a tool call; on a prompt or a stop it is skipped with one line.
 - **Time.** Under 150 ms per event with node start (tested); the pre-push gate adds the project's own checks (see below).

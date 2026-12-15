@@ -1,6 +1,6 @@
 'use strict';
 // Review round 1 of the three-stops flow, hook fixes: the commit a flow opened on is recorded; a replan never raises KIT CHANGED for a
-// file the approved plan named; extra "long answer" words come from agentio.config.json (style.longWords), none ship in the code; the
+// file the approved plan named; no reply-format check runs at Stop (it was removed); the
 // replan line needs an approved plan; the install line at close compares the content outside .claude/, not the diff against HEAD;
 // a read-back left NOT ANSWERED is not an answer.
 const test = require('node:test'); const assert = require('node:assert');
@@ -57,40 +57,19 @@ test('tamper check during a replan: a source the approved plan named changes wit
   assert.equal(kitRun(h), '../guards/other.js');
 });
 
-// ---- 3 and 4. extra "long answer" words from the project's config ----
+// ---- 3 and 4. the reply-format check is gone (plan pull request 6): a long reply with a filler closer ends the turn ----
 const prose = (n) => Array.from({ length: n }, (_, i) => 'The parser reads line ' + (i + 1) + ' of the input file.').join('\n');
 const BAD = prose(30) + '\nLet me know if you want more.';
-let made = 0;
 function transcript(d, reply) {
-  const f = d + '/session-' + (++made) + '.jsonl';
+  const f = d + '/session-1.jsonl';
   const lines = [{ type: 'user', message: { role: 'user', content: 'go' } }, { type: 'assistant', message: { id: 'm1', role: 'assistant', content: [{ type: 'text', text: reply }], stop_reason: 'end_turn' } }];
   fs.writeFileSync(f, lines.map((e) => JSON.stringify(e)).join('\n') + '\n'); return f;
 }
-const stop = (d, sid, tp) => hook('flow-proof.js', d, { hook_event_name: 'Stop', session_id: sid, transcript_path: tp, stop_hook_active: false });
-const prompt = (d, sid, text) => hook('flow-turn.js', d, { hook_event_name: 'UserPromptSubmit', session_id: sid, prompt: text });
-// Hebrew is kept as base64 in this file: no Hebrew letter sits in the kit's files (scripts/facts-scan.js). "in detail" and
-// "please explain in detail".
-const heb = (b64) => Buffer.from(b64, 'base64').toString('utf8');
-const IN_DETAIL = heb('15HXpNeZ16jXldeY'); const ASK = heb('15HXkden16nXlCDXlNeh15HXqCDXkdek15nXqNeV15g=');
-
-test('the hook ships no Hebrew word, not even encoded: only the English phrases are in its code', () => {
-  const code = fs.readFileSync(SRC + '/flow-style.js', 'utf8');
-  assert.doesNotMatch(code, /base64/);
-  assert.doesNotMatch(code, /\p{Script=Hebrew}/u);
-});
-test('style.longWords in agentio.config.json: a Hebrew "in detail" prompt skips the check; without the key the check runs', () => {
-  const d = project(); fs.writeFileSync(d + '/agentio.config.json', JSON.stringify({ style: { longWords: [IN_DETAIL] } }));
-  prompt(d, 's-he', ASK);
-  assert.equal(stop(d, 's-he', transcript(d, BAD)).code, 0, 'the project asked for length in its own words');
-  prompt(d, 's-he', 'thanks, now fix it');
-  assert.equal(stop(d, 's-he', transcript(d, BAD)).code, 2, 'the next turn is checked again');
-  const e = project(); prompt(e, 's-none', ASK);
-  assert.equal(stop(e, 's-none', transcript(e, BAD)).code, 2, 'no config key: the same prompt is checked');
-  const f = project(); fs.writeFileSync(f + '/agentio.config.json', JSON.stringify({ style: { longWords: IN_DETAIL } }));
-  prompt(f, 's-str', ASK);
-  assert.equal(stop(f, 's-str', transcript(f, BAD)).code, 2, 'not a list: ignored');
-  const g = project(); prompt(g, 's-en', 'walk me through the parser');
-  assert.equal(stop(g, 's-en', transcript(g, BAD)).code, 0, 'the English phrases need no config');
+test('a reply over 12 lines with a filler closer is not sent back: the Stop hook checks no reply format', () => {
+  const d = project();
+  const r = hook('flow-proof.js', d, { hook_event_name: 'Stop', session_id: 's1', transcript_path: transcript(d, BAD), stop_hook_active: false });
+  assert.equal(r.code, 0, r.err);
+  assert.equal(fs.existsSync(SRC + '/flow-style.js'), false);
 });
 
 // ---- 5. the replan line needs an approved plan ----

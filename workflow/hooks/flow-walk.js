@@ -151,14 +151,18 @@ function hookRun(ws, here, R) {
   if (HOOK_FILE.test(v) || LAUNCHER.test(ws[0] || '')) return v;
   if (/[\\/]|\.[cm]?js$/i.test(ws[0] || '')) { const c = hookCopy(ws[0], here, R); if (c) return c; }
   if (!JS_RUN.test(v)) return null;
-  let script = false; // the first plain word is the script (checked by its bytes too); every word is checked by its name
-  for (let i = 1; i < ws.length; i++) {
+  // Only what runs counts: the script (the first plain word, after deno's or bun's "run"; checked by its name and its bytes) and the
+  // code of -e, -p, -r, --import ... A hook path given to the script as an argument is the script's data, not a run of the hook.
+  let script = false;
+  for (let i = 1; i < ws.length && !script; i++) {
     const a = ws[i]; const val = a.includes('=') ? a.slice(a.indexOf('=') + 1) : a; const code = CODE_FLAG.test(ws[i - 1] || '') && !ws[i - 1].includes('=');
-    if (HOOK_FILE.test(base(val)) || LAUNCHER.test(val)) return base(val);
     const flag = code ? ws[i - 1] : CODE_FLAG.test(a) && a.includes('=') ? a : '';
+    if (flag && (HOOK_FILE.test(base(val)) || LAUNCHER.test(val))) return base(val);
     const loads = /^-[a-zA-Z]*r$|^--(require|import|loader|experimental-loader)/.test(flag) ? HOOK_TEXT : HOOK_LOAD;
     if (flag && loads.test(val)) return 'inline code that loads the hooks';
-    if (!script && !/^-/.test(a) && !code) { script = true; const c = hookCopy(a, here, R); if (c) return c; }
+    if (/^-/.test(a) || code || (i === 1 && /^(run|x)$/.test(a) && /^(deno|bun)/i.test(v))) continue;
+    script = true; if (HOOK_FILE.test(base(a)) || LAUNCHER.test(a)) return base(a);
+    const c = hookCopy(a, here, R); if (c) return c;
   }
   return null;
 }

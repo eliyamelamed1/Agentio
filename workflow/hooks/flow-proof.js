@@ -7,7 +7,6 @@
 // In a home (flow-home.js) every project with an open flow is checked, each in its own folder with its own commands.
 // While a helper agent of this session still works (flow-helpers.js), a stop that would run the checks runs none and counts no round,
 // on unless the owner sets flow.helperPause to false in agentio.config.json (then every red stop counts).
-// Then, flow or not, the reply itself is checked against the ADHD rules (flow-style.js).
 const L = require('./flow-lib');
 const H = require('./flow-home');
 const K = require('./flow-kit');
@@ -27,10 +26,7 @@ const stopRoom = Object.assign(() => Math.max(1, Math.floor(stopSec() - STOP_MAR
 function run(input) {
   if (process.env.FLOW_HOOK) return { code: 0, err: '' }; // we are inside a check this hook started
   const root = L.projectDir(input || {}); const home = H.isHome(root); const pause = HP.pauser(input || {});
-  let r = home ? homeProof(root, pause) : proof(root, root, require('path').basename(root), pause);
-  // The reply's ADHD check (flow-style.js), flow open or not: only once the checks let the stop through, so a red message always
-  // wins and a send-back never counts as a red round.
-  if (!r.code) r = require('./flow-style').onStop(input || {});
+  const r = home ? homeProof(root, pause) : proof(root, root, require('path').basename(root), pause);
   const bad = (home ? H.projects(root) : [root]).filter((d) => { const s = L.readState(d); return s && s.corrupt; });
   const notes = bad.map((d) => L.damagedLine(d, home ? H.nameOf(root, d) : require('path').basename(d), home));
   return Object.assign(r, { note: (pause.used() ? [HP.LINE] : []).concat(notes).join('\n') });
