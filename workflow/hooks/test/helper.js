@@ -1,5 +1,6 @@
 'use strict';
-const fs = require('fs'); const os = require('os'); const path = require('path'); const cp = require('child_process');
+const fs = require('fs'); const os = require('os'); const path = require('path');
+const P = require('../../../test/inproc.js'); // a hook or the state command of the sources runs inside this process (AGENTIO_TEST_SPAWN=1: a real process each)
 // AGENTIO_TEST_HOOKS: run the hooks of an installed kit (<target>/.claude/hooks) instead of the sources (test/installed/kit.test.js).
 const HOOKS = process.env.AGENTIO_TEST_HOOKS ? path.resolve(process.env.AGENTIO_TEST_HOOKS) : path.resolve(__dirname, '..');
 // A home of its own: the real state file lives in <home>/.claude/flow-state/.
@@ -22,12 +23,12 @@ function project(opts) {
 }
 function hook(name, dir, input) {
   const env = Object.assign({}, process.env, { CLAUDE_PROJECT_DIR: dir }); delete env.FLOW_HOOK;
-  const r = cp.spawnSync(process.execPath, [path.join(HOOKS, name)], { input: JSON.stringify(Object.assign({ cwd: dir }, input || {})), encoding: 'utf8', env });
+  const r = P.spawnSync(process.execPath, [path.join(HOOKS, name)], { input: JSON.stringify(Object.assign({ cwd: dir }, input || {})), encoding: 'utf8', env });
   return { code: r.status, out: r.stdout, err: r.stderr };
 }
 function cli(dir, ...args) {
   const env = Object.assign({}, process.env, { CLAUDE_PROJECT_DIR: dir }); delete env.FLOW_HOOK;
-  const r = cp.spawnSync(process.execPath, [path.join(HOOKS, 'flow-state.js'), ...args], { cwd: dir, encoding: 'utf8', env });
+  const r = P.spawnSync(process.execPath, [path.join(HOOKS, 'flow-state.js'), ...args], { cwd: dir, encoding: 'utf8', env });
   return { code: r.status, out: r.stdout, err: r.stderr };
 }
 const state = (dir) => JSON.parse(fs.readFileSync(L.statePath(dir), 'utf8'));
@@ -72,12 +73,12 @@ function homeRepo() {
 /** A hook called the way Claude Code calls it in a home: CLAUDE_PROJECT_DIR is the home, cwd is wherever the shell is. */
 function hhook(name, home, cwd, input) {
   const env = Object.assign({}, process.env, { CLAUDE_PROJECT_DIR: home }); delete env.FLOW_HOOK;
-  const r = cp.spawnSync(process.execPath, [path.join(HOOKS, name)], { input: JSON.stringify(Object.assign({ cwd }, input || {})), encoding: 'utf8', env });
+  const r = P.spawnSync(process.execPath, [path.join(HOOKS, name)], { input: JSON.stringify(Object.assign({ cwd }, input || {})), encoding: 'utf8', env });
   return { code: r.status, out: r.stdout, err: r.stderr };
 }
 function hcli(home, cwd, ...args) {
   const env = Object.assign({}, process.env, { CLAUDE_PROJECT_DIR: home }); delete env.FLOW_HOOK;
-  const r = cp.spawnSync(process.execPath, [path.join(HOOKS, 'flow-state.js'), ...args], { cwd, encoding: 'utf8', env });
+  const r = P.spawnSync(process.execPath, [path.join(HOOKS, 'flow-state.js'), ...args], { cwd, encoding: 'utf8', env });
   return { code: r.status, out: r.stdout, err: r.stderr };
 }
 const hedit = (home, cwd, file, tool) => hhook('flow-guard.js', home, cwd, { hook_event_name: 'PreToolUse', tool_name: tool || 'Edit', tool_input: { file_path: file } });

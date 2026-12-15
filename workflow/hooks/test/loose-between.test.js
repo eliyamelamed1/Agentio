@@ -16,7 +16,7 @@ function repo() {
 }
 function edit(d, rel) {
   const env = Object.assign({}, process.env, { CLAUDE_PROJECT_DIR: d }); delete env.FLOW_HOOK;
-  const r = cp.spawnSync(process.execPath, [LAUNCH, 'PreToolUse'], { input: JSON.stringify({ cwd: d, hook_event_name: 'PreToolUse', session_id: 's-between', tool_name: 'Edit', tool_input: { file_path: d + '/' + rel, old_string: '1', new_string: '2' } }), encoding: 'utf8', env });
+  const r = require('../../../test/inproc.js').spawnSync(process.execPath, [LAUNCH, 'PreToolUse'], { input: JSON.stringify({ cwd: d, hook_event_name: 'PreToolUse', session_id: 's-between', tool_name: 'Edit', tool_input: { file_path: d + '/' + rel, old_string: '1', new_string: '2' } }), encoding: 'utf8', env });
   return { code: r.status, out: r.stdout, err: r.stderr };
 }
 

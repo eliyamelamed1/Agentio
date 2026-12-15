@@ -8,6 +8,7 @@
 //    agentio.config.json. Texts are posted only when they are the texts of the final page; else numbers only, said in the local record.
 //  - The scrub refuses the bare name of a scoped package, and the names in the other manifests and the git remote.
 // The GitHub tool is a stand-in program put first on the PATH: nothing here reaches GitHub or the network.
+process.env.AGENTIO_TEST_SPAWN = '1'; // a real process per hook call (test/inproc.js): the final approvals here start the report sender, which must outlive its hook as an orphan
 const test = require('node:test'); const assert = require('node:assert');
 const H = require('./guards/helper');
 const { fs, path, cp, project, cli, say, setState, gitInit, tmp, ROOT, IDLE, L } = H;

@@ -8,6 +8,7 @@
 //  - A send that never finished (or failed) is named at the next prompt; STATE report send retries the last flow's copy.
 //  - None of the four messages is ever an approval, an answer or a reopen, at any stop.
 // The GitHub tool is a stand-in program put first on the PATH: nothing here reaches GitHub or the network.
+process.env.AGENTIO_TEST_SPAWN = '1'; // a real process per hook call (test/inproc.js): the hooks here start the report sender, which must outlive its hook as an orphan (a killed sender is told from a live one by its pid)
 const test = require('node:test'); const assert = require('node:assert');
 const H = require('./guards/helper');
 const { fs, path, project, cli, say, launch, transcript, state, setState, gitInit, tmp, ROOT, IDLE, L } = H;

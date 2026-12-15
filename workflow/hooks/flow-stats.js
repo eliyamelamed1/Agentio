@@ -122,16 +122,17 @@ function write(dir, root, state, now) {
   try { const lg = ledger(dir); lg[path.posix.basename(file)] = state.statsHash; fs.mkdirSync(L.stateHome(), { recursive: true }); fs.writeFileSync(ledgerPath(dir), JSON.stringify(lg)); } catch (e) { /* the record is still checked at close */ }
   return file;
 }
-/** write, with the engine's own write accepted by the seals (accept: flow-seal.js accept). The file, or null (said on stderr). */
-function writeKept(dir, root, state, accept) {
-  try { const sf = write(dir, root, state); accept(dir, [sf]); return sf; } catch (e) { process.stderr.write('[flow-state] the stats record could not be written: ' + String(e.message || e).split('\n')[0] + '\n'); return null; }
+/** write, with the engine's own write accepted by the seals (accept: flow-seal.js accept). The file, or null (said on stderr, or to
+ *  say(text): flow-state.js gives its own, so the line lands with the command's other output). */
+function writeKept(dir, root, state, accept, say) {
+  try { const sf = write(dir, root, state); accept(dir, [sf]); return sf; } catch (e) { (say || ((t) => process.stderr.write(t)))('[flow-state] the stats record could not be written: ' + String(e.message || e).split('\n')[0] + '\n'); return null; }
 }
 /** The record written at STATE decision names the pace as it was then; once the pace is set (pace --none, or PACE.md accepted at the
  *  retro gate) it is rewritten when its pace field differs, so the record is true. The file when rewritten, else null. */
-function syncPace(dir, root, state, accept) {
+function syncPace(dir, root, state, accept, say) {
   if (!state.statsFile) return null; const rec = L.readJson(path.join(dir, state.statsFile), null);
   const want = { none: !!(state.pace && state.pace.none), by: require('./flow-pace').writer(dir) };
-  return rec && JSON.stringify(rec.pace) === JSON.stringify(want) ? null : writeKept(dir, root, state, accept);
+  return rec && JSON.stringify(rec.pace) === JSON.stringify(want) ? null : writeKept(dir, root, state, accept, say);
 }
 const hashOf = (text) => crypto.createHash('sha1').update(String(text).replace(/\r\n/g, '\n')).digest('hex');
 /** Why the record on disk is not the one the engine wrote (hand-edited, deleted), or null. */

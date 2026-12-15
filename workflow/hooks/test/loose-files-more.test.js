@@ -13,7 +13,7 @@ const unset = () => fs.rmSync(LO.file(), { force: true });
 const git = (dir, ...a) => cp.execFileSync('git', ['-c', 'user.email=t@t', '-c', 'user.name=t', ...a], { cwd: dir, stdio: 'pipe' });
 function launch(root, cwd, tool, ti) {
   const env = Object.assign({}, process.env, { CLAUDE_PROJECT_DIR: root }); delete env.FLOW_HOOK;
-  const r = cp.spawnSync(process.execPath, [LAUNCH, 'PreToolUse'], { input: JSON.stringify({ cwd, hook_event_name: 'PreToolUse', session_id: 's-files', tool_name: tool, tool_input: ti }), encoding: 'utf8', env });
+  const r = require('../../../test/inproc.js').spawnSync(process.execPath, [LAUNCH, 'PreToolUse'], { input: JSON.stringify({ cwd, hook_event_name: 'PreToolUse', session_id: 's-files', tool_name: tool, tool_input: ti }), encoding: 'utf8', env });
   return { code: r.status, err: r.stderr };
 }
 const pre = (d, tool, ti) => launch(d, d, tool, ti);

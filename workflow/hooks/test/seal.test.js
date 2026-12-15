@@ -2,6 +2,7 @@
 // The result check (flow-seal.js): whatever command changes a sealed file (a locked test, any project file before the plan is
 // approved, the approved plan), the next prompt, the next stop and STATE next/red/verify say SEAL BROKEN and refuse,
 // until the file is back (it heals by itself) or the user's own prompt says "seal ok".
+process.env.AGENTIO_TEST_SPAWN = '1'; // a real process per hook call (test/inproc.js): this file holds the time budget of the whole flow-turn hook, measured with the node start
 const test = require('node:test'); const assert = require('node:assert');
 const cp = require('child_process');
 const { fs, L, project, at, state, say, bash, cli, hook, homeRepo, hsay, hcli } = require('./helper');

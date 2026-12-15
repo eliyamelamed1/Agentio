@@ -1,6 +1,7 @@
 'use strict';
 // guards/launch.js: one command per event runs the engine, the independence guard and the generic rules in one process,
 // in a fixed order, and gives one answer.
+process.env.AGENTIO_TEST_SPAWN = '1'; // a real process per hook call (test/inproc.js): this file holds the time budget per event, measured with the node start
 const test = require('node:test'); const assert = require('node:assert');
 const H = require('./helper');
 const { fs, path, project, config, launch, pre, bash, stop, say, cli, setState, firings, atPlan, installInto, tmp } = H;

@@ -15,7 +15,7 @@ const OLD = "const assert = require('assert');\ntest('login', () => {\n  assert.
 const unset = () => fs.rmSync(require('../flow-loose').file(), { force: true });
 function pre(d, tool, ti) {
   const env = Object.assign({}, process.env, { CLAUDE_PROJECT_DIR: d }); delete env.FLOW_HOOK;
-  const r = cp.spawnSync(process.execPath, [LAUNCH, 'PreToolUse'], { input: JSON.stringify({ cwd: d, hook_event_name: 'PreToolUse', session_id: 's-own', tool_name: tool, tool_input: ti }), encoding: 'utf8', env });
+  const r = require('../../../test/inproc.js').spawnSync(process.execPath, [LAUNCH, 'PreToolUse'], { input: JSON.stringify({ cwd: d, hook_event_name: 'PreToolUse', session_id: 's-own', tool_name: tool, tool_input: ti }), encoding: 'utf8', env });
   return { code: r.status, err: r.stderr };
 }
 /** A Write or Edit through the launcher; the file changes only when nothing blocked it. */
