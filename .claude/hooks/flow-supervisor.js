@@ -213,7 +213,7 @@ function replan(dir, state) {
   if (why.length < MIN_WHY || why.length > MAX_WHY) return { error: REPLAN_OK + ': its one "Why:" line needs ' + MIN_WHY + ' to ' + MAX_WHY + ' characters.' };
   const ask = asks.find((a) => a.sha === msgSha);
   if (!ask) return { error: REPLAN_OK + ': its "Message sha256:" names no message of the user kept since the last plan approval (one message backs one plan change).' };
-  const doubt = W.askProblem(state, ask, cleanAsk); if (doubt) return { error: 'the message ' + msgSha.slice(0, 12) + ' cannot back a plan change: ' + doubt + '. This plan change waits for the user: show .flow/plan.html and ask for one /flow ok.' };
+  const doubt = W.askProblem(state, ask, (t) => cleanAsk(require('./flow-said').said(t))); if (doubt) return { error: 'the message ' + msgSha.slice(0, 12) + ' cannot back a plan change: ' + doubt + '. This plan change waits for the user: show .flow/plan.html and ask for one /flow ok.' };
   if (quoteOf(text) !== ask.text) return { error: REPLAN_OK + ': it must quote the user\'s message word for word, each line after "> ".' };
   const got = (k) => { const v = field(text, k); return v === null ? null : /^none$/i.test(v) ? [] : v.split(/[\s,]+/).filter(Boolean).sort(); };
   for (const k of ['added', 'changed', 'dropped']) { const v = got(k[0].toUpperCase() + k.slice(1)); if (!v || JSON.stringify(v) !== JSON.stringify(c[k].slice().sort())) return { error: REPLAN_OK + ': its "' + k[0].toUpperCase() + k.slice(1) + ':" line must list the ' + k + ' tasks as the plan has them (' + (c[k].join(', ') || 'none') + ').' }; }

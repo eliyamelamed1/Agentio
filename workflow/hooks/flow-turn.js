@@ -35,7 +35,7 @@ function turn(input) {
   const root = L.projectDir(input);
   // In a home the turn is about one project (flow-home.js activeProject). When that cannot be told, say only that.
   const homeRepo = H.isHome(root) ? root : null;
-  const typed = String(input.prompt || '').trim();
+  const typed = require('./flow-said').said(input.prompt); // only the person's own words (a wake envelope or a notice: none)
   const got = []; // the answers to this message's approval-type words, receipts first (priority ANSWER)
   const label = (d) => 'project ' + (homeRepo ? H.nameOf(homeRepo, d) : require('path').basename(d));
   /** An accepted approval-type action: its receipt (out of the repo) and its one line in this turn's text. */
