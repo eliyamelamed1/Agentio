@@ -171,8 +171,8 @@ function authors(dir) {
 const WHY = ['timeout', 'test', 'setup']; const whyOf = (ok, why) => (!ok && WHY.includes(why) ? { why } : {});
 const run = (dir, what, cmd, ms, ok, why) => add(dir, Object.assign({ k: 'run', what, cmd: String(cmd || '').slice(0, CMD_MAX), ms, ok: !!ok }, whyOf(ok, why)));
 /** The cause of a failed run (a result of L.run): its time limit; a failing test in its output (a TAP "not ok" line, "# fail N" above 0,
- *  the kit runner's own line of a failed file); else setup: the command did not get as far as a test result. undefined: the run is green. */
-const cause = (r) => (r.ok ? undefined : r.timedOut ? 'timeout' : /^\s*not ok \d|^# fail [1-9]|^✗ /m.test(r.out || '') ? 'test' : 'setup');
+ *  the kit runner's own line of a failed file, another runner's "N failed" or "N failing"); else setup: the command did not get as far as a test result. undefined: the run is green. */
+const cause = (r) => (r.ok ? undefined : r.timedOut ? 'timeout' : /^\s*not ok \d|^# fail [1-9]|^✗ |(^|\s)[1-9]\d* (failed|failing)\b/m.test(r.out || '') ? 'test' : 'setup');
 
 /** Everything the pace agent, the explain page and the stats need, from the events alone. now: for a flow still open. */
 function summarize(events, now, writes) {

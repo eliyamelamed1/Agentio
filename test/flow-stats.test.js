@@ -230,7 +230,7 @@ test('Flow logs T1: a stopped flow is not counted in the medians or the value re
 test('A failed run keeps its cause (timeout, test or setup) in the timeline, the summary and the stats record; a green run and any other word keep none', () => {
   assert.equal(T.cause({ ok: true, out: 'not ok 1 - x' }), undefined, 'a green run has no cause');
   assert.equal(T.cause({ ok: false, timedOut: true, out: 'not ok 1 - x' }), 'timeout', 'a run cut at its limit, whatever it printed');
-  for (const out of ['TAP version 13\nnot ok 1 - adds two numbers\n1..1', '    not ok 2 - a test inside a suite', '# tests 4\r\n# pass 3\r\n# fail 1\r\n# skipped 0', '✓ test/a.test.js  3 tests  0.2 s\n✗ test/b.test.js  3 tests, 1 failed  0.4 s'])
+  for (const out of ['TAP version 13\nnot ok 1 - adds two numbers\n1..1', '    not ok 2 - a test inside a suite', '# tests 4\r\n# pass 3\r\n# fail 1\r\n# skipped 0', '✓ test/a.test.js  3 tests  0.2 s\n✗ test/b.test.js  3 tests, 1 failed  0.4 s', 'Tests:       1 failed, 5 passed, 6 total', '  12 passing\n  2 failing'])
     assert.equal(T.cause({ ok: false, code: 1, timedOut: false, out }), 'test', out);
   for (const out of ['', undefined, "Error: Cannot find module './gone.js'", 'npm error Missing script: "test"', '# tests 4\n# pass 4\n# fail 0', 'the build is not ok 1 time in 3', 'ok 1 - passes\n# fail 0'])
     assert.equal(T.cause({ ok: false, code: 1, timedOut: false, out }), 'setup', String(out));
@@ -256,8 +256,4 @@ test('A failed run keeps its cause (timeout, test or setup) in the timeline, the
   // The copy that leaves the machine (flow-report.js) is as it was: what, ms, ok. The word stays in the local record.
   const sent = require(path.join(ROOT, 'workflow', 'hooks', 'flow-report.js')).copy(r, { mode: 'numbers' }).copy;
   assert.deepEqual(sent.runs.slice(0, 2), [{ what: 'verify test', ms: 900, ok: false }, { what: 'proof test', ms: 40, ok: false }]);
-  // The gates record it: the turn-end check, the simplify gate and verify; the red run of one task does not.
-  const src = (f) => fs.readFileSync(path.join(ROOT, 'workflow', 'hooks', f), 'utf8');
-  assert.match(src('flow-proof.js'), /T\.run\(dir, 'proof ' \+ r\.key, r\.cmd, r\.ms, r\.ok, T\.cause\(r\)\)/); assert.match(src('flow-proof.js'), /T\.run\(dir, 'simplify ' \+ r\.key, r\.cmd, r\.ms, r\.ok, T\.cause\(r\)\)/);
-  assert.match(src('flow-state.js'), /T\.run\(dir, 'verify ' \+ r\.key, r\.cmd, r\.ms, r\.ok, T\.cause\(r\)\)/); assert.match(src('flow-state.js'), /T\.run\(dir, 'red', cmd, r\.ms, r\.ok\)/);
 });

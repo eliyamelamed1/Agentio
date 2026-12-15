@@ -168,7 +168,7 @@ function run(cmd, dir, timeoutSec) {
   const t0 = Date.now();
   const r = cp.spawnSync(cmd, { cwd: dir, shell: true, encoding: 'utf8', timeout: (timeoutSec || 240) * 1000, env, maxBuffer: 32 * 1024 * 1024, detached: process.platform !== 'win32' }); // detached: the shell leads its own process group
   const out = ((r.stdout || '') + (r.stderr || '')).trim();
-  const timedOut = !!(r.error && r.error.code === 'ETIMEDOUT'); if (timedOut) require('./flow-loose-checks').killTree(r.pid, t0); // the timeout killed only the shell
+  const timedOut = !!(r.error && r.error.code === 'ETIMEDOUT'); if (r.error) require('./flow-loose-checks').killTree(r.pid, t0); // cut (time, or too much output): only the shell was killed
   return { cmd, ok: r.status === 0 && !timedOut, code: r.status, timedOut, out, ms: Date.now() - t0 };
 }
 const tail = (text, lines) => String(text).split(/\r?\n/).slice(-lines).join('\n');
