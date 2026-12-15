@@ -73,19 +73,24 @@ function activeProject(home, cwd) {
 // The home's own flow builds the kit itself: a kit source its approved plan names may change. In tests and build only the current
 // task's (the guard's pass 2 then holds it to that task, its red test first); in verify and simplify those of any task (a test for a
 // surviving planted bug, dead code removed; pass 2 still wants a task whose test ran red, and no locked test). Review, retro and
-// explain lock them again in the strict way; the loose way keeps them open there (lateOpen). The live copy (.claude/), install.js and
-// agentio.config.json stay locked in every phase, named or not: sources reach the running hooks only through install.js, which cannot
-// run while a flow is open.
-/** The kit source `it` writes, relative to the home, when the home's flow `st` has an approved plan; else null. */
-function planSource(realHome, st, it) {
+// explain lock them again in the strict way; the loose way keeps them open there (lateOpen). The live copy (.claude/) and install.js
+// stay locked in every phase, named or not: sources reach the running hooks only through install.js, which cannot run while a flow is
+// open. The home's own agentio.config.json opens in tests and build for the current task that lists it (the user approved that plan);
+// in every other case it stays locked, and a project's config is never the home task's file.
+/** The kit source `it` writes, relative to the home, when the home's flow `st` has an approved plan; else null.
+ *  config: the home's own agentio.config.json counts too (the current task's only, homePlanFile). */
+function planSource(realHome, st, it, config) {
   if (!st || it.folder || it.glob || !(st.approvals && st.approvals.plan)) return null;
   const rs = L.rel(realHome, it.abs);
   // KIT_SOURCE lives in flow-guard.js (read lazily: the guard requires this file first).
-  return rs !== null && !/^install\.js$/i.test(rs) && require('./flow-guard').KIT_SOURCE.test(rs) ? rs : null;
+  return rs !== null && !/^install\.js$/i.test(rs) && (require('./flow-guard').KIT_SOURCE.test(rs) || (!!config && HOME_CONFIG.test(rs))) ? rs : null;
 }
+const HOME_CONFIG = /^agentio\.config\.json$/i;
+/** A file a task names that no plan opens: the installer and the live copy. A kit block does not list these as open. */
+const staysLocked = (glob) => /^(install\.js$|\.claude(\/|$))/i.test(L.norm(String(glob)).replace(/^\.\//, ''));
 /** Tests and build: true when the write `it` is a file of the current task. homeFlowState: the home's own open flow state, or null. */
 function homePlanFile(realHome, homeFlowState, it) {
-  const st = homeFlowState; const rs = planSource(realHome, st, it);
+  const st = homeFlowState; const rs = planSource(realHome, st, it, true);
   const cur = rs && ['tests', 'build'].includes(st.phase) ? L.currentTask(st) : null;
   return !!cur && L.matchAny([].concat(cur.files || [], cur.tests || []), rs);
 }
@@ -97,6 +102,37 @@ function homePlanFileLate(realHome, homeFlowState, it) {
   return !!rs && (['verify', 'simplify'].includes(st.phase) || lateOpen(st)) && !!L.taskOf(st, rs);
 }
 
+// ---- each worktree is its own project (docs/decisions/0021) ----
+// Claude Code names the main checkout as the project folder also for a session in a worktree of it (.claude/worktrees/<name>), so the
+// worktree is read from the cwd (flow-lib.js projectDir): its flow state and .flow/ are its own.
+/** The checkout a file sits in, when it is a git worktree of root's own repository (its .git file points into root/.git/worktrees/,
+ *  and the repository names it back); else null. A folder is asked with a name under it (dir + '/x'). */
+function worktreeOf(root, abs) {
+  const into = L.lower(L.real(root) + '/.git/worktrees/');
+  for (let d = L.norm(path.dirname(abs)); ;) {
+    let st = null; try { st = fs.statSync(d + '/.git'); } catch (e) { /* not this folder */ }
+    if (st) {
+      if (!st.isFile()) return null; // a repository of its own, not a worktree
+      let m = null; try { m = /^gitdir:\s*(.+?)\s*$/m.exec(fs.readFileSync(d + '/.git', 'utf8')); } catch (e) { return null; } if (!m) return null;
+      const gd = L.real(L.norm(path.resolve(d, m[1]))); if (!L.lower(gd + '/').startsWith(into)) return null;
+      // The back-link: root's repository names this checkout as its worktree (a .git file alone can be written by anyone).
+      let back = ''; try { back = fs.readFileSync(gd + '/gitdir', 'utf8').trim(); } catch (e) { return null; }
+      return L.lower(L.real(L.norm(path.resolve(gd, back)))) === L.lower(L.real(d + '/.git')) ? d : null;
+    }
+    const up = L.norm(path.dirname(d)); if (up === d) return null; d = up;
+  }
+}
+/** For the guard: the open flows of the worktree `abs` is in (in a home: each of its projects'), once per worktree (`seen`). They guard
+ *  the worktree's own files; the flows of the folder Claude Code opened leave those out. [{ dir, wt, name, state, corrupt? }] */
+function worktreeFlows(root, abs, seen) {
+  const wt = worktreeOf(root, abs + '/x'); if (!wt || seen.has(L.lower(wt))) return []; seen.add(L.lower(wt)); const out = [];
+  for (const dir of isHome(wt) ? projects(wt) : [wt]) {
+    const state = L.readState(dir); const name = path.basename(wt) + (same(dir, wt) ? '' : '/' + path.basename(dir));
+    if (state && state.corrupt) out.push({ dir, wt, name, corrupt: L.damaged(dir, name, false), state: { active: true, type: 'feature', phase: 'questions', approvals: {}, tasks: [] } });
+    else if (L.isOn(state)) out.push({ dir, wt, name, state });
+  }
+  return out;
+}
 /** The engine's own records in the repo: the decisions, the stats records and the guide page (left out of the loose way's verified tree too). */
 const records = (dir) => [require('./flow-decisions').relDir(dir), require('./flow-stats').relDir(dir), 'docs/guide.html'];
 /** The CONTENT of the files outside .claude/ (and .flow/, the decisions and stats records the flow writes, and the guide page the
@@ -123,4 +159,4 @@ function installLine(home, state) {
   return '[flow] Now run `node install.js --home`' + (was ? '' : ', if the tree is as verified') + ': .claude/ gets the files this flow changed.';
 }
 
-module.exports = { isOpen, isHome, validName, names, reserved, reservedNote, inReserved, projectOf, projects, nameOf, byName, openProjects, readPointer, writePointer, activeProject, same, homePlanFile, homePlanFileLate, lateOpen, installLine, outsideHash, records };
+module.exports = { isOpen, isHome, validName, names, reserved, reservedNote, inReserved, projectOf, projects, nameOf, byName, openProjects, readPointer, writePointer, activeProject, same, worktreeOf, worktreeFlows, staysLocked, homePlanFile, homePlanFileLate, lateOpen, installLine, outsideHash, records };

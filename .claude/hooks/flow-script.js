@@ -144,21 +144,7 @@ function kitSourceOk(root, abs, r) {
   return !FEEDS(lf(now).split('\n').filter((l) => !old.has(l)).join('\n'));
 }
 /** The checkout a file sits in, when it is a git worktree of root's own repository (its .git file points into root/.git/worktrees/). */
-function worktreeOf(root, abs) {
-  const into = L.lower(L.real(root) + '/.git/worktrees/'); const path = require('path');
-  for (let d = L.norm(path.dirname(abs)); ;) {
-    let st = null; try { st = fs.statSync(d + '/.git'); } catch (e) { /* not this folder */ }
-    if (st) {
-      if (!st.isFile()) return null; // a repository of its own, not a worktree
-      const m = /^gitdir:\s*(.+?)\s*$/m.exec(fs.readFileSync(d + '/.git', 'utf8')); if (!m) return null;
-      const gd = L.real(L.norm(path.resolve(d, m[1]))); if (!L.lower(gd + '/').startsWith(into)) return null;
-      // The back-link: root's repository names this checkout as its worktree (a .git file alone can be written by anyone).
-      let back = ''; try { back = fs.readFileSync(gd + '/gitdir', 'utf8').trim(); } catch (e) { return null; }
-      return L.lower(L.real(L.norm(path.resolve(gd, back)))) === L.lower(L.real(d + '/.git')) ? d : null;
-    }
-    const up = L.norm(path.dirname(d)); if (up === d) return null; d = up;
-  }
-}
+const worktreeOf = (root, abs) => L.worktreeOf(root, abs); // flow-lib.js: the project of a cwd is read with it too
 /** Each worktree is its own project (docs/decisions/0021). A kit script in a worktree of root's repository is trusted like root's own
  *  when that worktree has no open flow and the file is exactly as committed there: an edit, or a new file, is read like any script. */
 function worktreeKitScript(root, abs, isKit) {
