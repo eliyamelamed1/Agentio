@@ -215,11 +215,11 @@ function guardProject(f) {
             : ' It is not in the current task\'s files: work without it and note it in .flow/LATER.md, or record it with ' + STATE_CLI + ' extra ' + r + ' "<why>" and go on.');
         block(r + ' is not in task ' + cur.id + ' (its files: ' + cur.files.join(', ') + ').' + how);
       }
-      if (!cur.redSeen && held('tests-first', cur.id + ': written before its test ran red')) block('the test of ' + cur.id + ' has not run red yet. Write the test, then run: ' + STATE_CLI + ' red');
+      if (!L.testFirst(cur) && held('tests-first', cur.id + ': written before its test ran red')) block('the test of ' + cur.id + ' has not run red yet. Write the test, then run: ' + STATE_CLI + ' red');
     } else {
       const owner2 = (state.tasks || []).find((t) => L.matchAny(t.files, r));
       if (!owner2 && held('outside-task', 'in no task of the plan')) block(r + ' is not in any task of the approved plan: leave it and note it in .flow/LATER.md, or record it with ' + STATE_CLI + ' extra ' + r + ' "<why>" and go on.');
-      if (owner2 && !owner2.redSeen && held('tests-first', owner2.id + ': its test never ran red')) block('the test of ' + owner2.id + ' never ran red.');
+      if (owner2 && !L.testFirst(owner2) && held('tests-first', owner2.id + ': its test never ran red')) block('the test of ' + owner2.id + ' never ran red.');
     }
   }
   /** The extra reading of a backslash: a locked test, named or inside a folder it reaches, and a folder in a code flow. */

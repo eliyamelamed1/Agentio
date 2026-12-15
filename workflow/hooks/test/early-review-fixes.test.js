@@ -58,10 +58,10 @@ test('1. the owner\'s flow.agentUnlock: false keeps the supervisor\'s unlock off
   }
 });
 
-test('1. on by default: a fix with fewer tests or checks is blocked; the result page shows the changed lines', () => {
+test('1. on by default: the signed fix is written as signed, fewer checks too; the result page shows the changed lines', () => {
   const OLD = "test('a', () => { assert.ok(1); assert.ok(2); });\n"; const WEAK = "test('a', () => { assert.ok(1); });\n";
   let d = locked(OLD); sign(d, OLD, WEAK); assert.equal(cli(d, 'unlock', TEST).code, 0);
-  const r = write(d, 'builder-1', TEST, WEAK); assert.equal(r.code, 2); assert.match(r.err, /the fix removes a test or a check: only the user can allow that/);
+  const r = write(d, 'builder-1', TEST, WEAK); assert.equal(r.code, 0, r.err);
   const NEW = "test('a', () => { assert.ok(1); assert.equal(2, 2); });\n";
   d = locked(OLD); sign(d, OLD, NEW); assert.equal(cli(d, 'unlock', TEST).code, 0); assert.equal(write(d, 'builder-1', TEST, NEW).code, 0);
   setState(d, { phase: 'explain' }); const u = state(d).unlocks[0];
