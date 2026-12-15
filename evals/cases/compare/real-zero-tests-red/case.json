@@ -1,0 +1,2 @@
+{ "id": "real-zero-tests-red", "kind": "bug fix", "commit": "1a0c404d978a165954fc01c9b5e821fdf521444d", "fix": "e925f61d059bf19cf6a41bbe76613fe73768fb76",
+  "hidden": { "hidden/zero-tests.hidden.js": "test/hidden-zero-tests.test.js" }, "alsoRun": [] }
