@@ -100,7 +100,7 @@ node run-tests.js                           # optional: all tests
 New here? One-screen overview: [docs/overview.html](docs/overview.html).
 
 First time on a machine: the 5-minute check in a real Claude Code session, [docs/VERIFY.md](docs/VERIFY.md).
-The kit's tests: `node run-tests.js --only <file>` (one test file), `--changed` (only what the change touches) or `--quick` (no installed-kit layer, no evals Level 1) while building; the full `node run-tests.js` before a push and in verify.
+The kit's tests: `node run-tests.js --only <file>` (one test file), `--changed` (only what the change touches) or `--quick` (no installed-kit layer, no evals Level 1) while building; the full `node run-tests.js` before a push and in verify. The tests call the hooks and `flow-state.js` inside the test process (`test/inproc.js`); `AGENTIO_TEST_SPAWN=1 node run-tests.js` starts a node process for each call instead, as the installed-kit layer always does.
 
 Commit `.claude/` and `agentio.config.json` with your code; teammates get the kit on pull. Fill in `agentio.config.json` (test, typecheck, lint commands, branches, language). Restart Claude Code and describe a task.
 
