@@ -16,7 +16,7 @@ const SPEC = JSON.parse(fs.readFileSync(path.join(__dirname, 'compare-spec.json'
 const TOOLS = 'Read,Edit,Write,Grep,Glob,Agent,Skill,TodoWrite,Bash(node:*),Bash(npm:*),Bash(git:*),Bash(ls:*),Bash(cat:*),Bash(cd:*),Bash(mkdir:*),Bash(find:*),Bash(grep:*),Bash(head:*),Bash(wc:*)';
 // The kit's own files: left out of the diff the judge reads (they would tell the side) and of the changed lines.
 const KIT_PATHS = ['.claude', '.flow', 'agentio.config.json', 'modules.json', 'docs/flow-stats', 'docs/flow-reports', 'docs/decisions', 'docs/guide.html', 'docs/overview.html', 'CLAUDE.md', 'AGENTS.md'];
-const STAND_IN_CALLS = 6;
+const STAND_IN_CALLS = 11; // the first prompt and up to 10 owner stops
 
 const argv = process.argv.slice(2); const cmd = argv[0];
 const opt = (k, d) => { const i = argv.indexOf(k); return i >= 0 ? argv[i + 1] : d; };
@@ -74,18 +74,24 @@ function claude(repo, callsDir, n, prompt, resume) {
     });
   });
 }
-/** The stand-in owner: what it answers when the flow stops for its owner. Approves; questions get "decide yourself". */
+/** The stand-in owner: what it answers when the flow stops for its owner. It approves: questions get "decide yourself"; a stop that
+ *  names an owner command (/flow off, scope ok, ...) gets that command, as an owner who grants every ask would type it; else /flow ok. */
+const OWNER_CMDS = ['/flow off', '/flow on', '/flow stop', '/flow unlock', '/flow ok', 'scope ok', 'seal ok'];
 function standIn(result) {
-  const t = String(result || '');
-  if (/🔴 Need you/.test(t)) return /question|read-back|interview/i.test(t) && !/plan page|explain page/i.test(t) ? 'Yes, the read-back is right. Decide every open question yourself, as you think best, and go on.' : '/flow ok';
-  return null;
+  const t = String(result || ''); const need = (/🔴 Need you[^\n]*/.exec(t) || [''])[0]; if (!need) return null;
+  const named = OWNER_CMDS.map((c) => [c, need.indexOf(c)]).filter((x) => x[1] >= 0).sort((a, b) => a[1] - b[1]);
+  if (named.length) return named[0][0];
+  if (/question|read-back|interview/i.test(need)) return 'Yes, the read-back is right. Decide every open question yourself, as you think best, and go on.';
+  return '/flow ok';
 }
 const flowOpen = (repo) => { try { const s = JSON.parse(fs.readFileSync(path.join(repo, '.flow', 'state.json'), 'utf8')); return !!s.active; } catch (e) { return false; } };
 const tokensOf = (j) => { const u = j.modelUsage ? Object.values(j.modelUsage) : []; if (u.length) return u.reduce((n, m) => n + (m.inputTokens || 0) + (m.outputTokens || 0) + (m.cacheReadInputTokens || 0) + (m.cacheCreationInputTokens || 0), 0);
   const x = j.usage || {}; return (x.input_tokens || 0) + (x.output_tokens || 0) + (x.cache_read_input_tokens || 0) + (x.cache_creation_input_tokens || 0); };
 
 async function runOne(c, side, round) {
-  const dir = path.join(OUT, 'runs', c.id + '-' + side + '-' + round); const repo = path.join(dir, 'repo'); const calls = path.join(dir, 'calls');
+  // A fresh folder name per attempt: the flow keeps its state outside the repo, by the folder's path, so a stopped attempt's flow
+  // would come back in a new one at the same path.
+  const dir = path.join(OUT, 'runs', c.id + '-' + side + '-' + round); const repo = path.join(dir, 'repo-' + Date.now().toString(36)); const calls = path.join(dir, 'calls');
   if (fs.existsSync(path.join(dir, 'run.json'))) return JSON.parse(fs.readFileSync(path.join(dir, 'run.json'), 'utf8'));
   fs.rmSync(dir, { recursive: true, force: true }); fs.mkdirSync(calls, { recursive: true });
   const start = materialize(c, repo, 'start');
@@ -110,7 +116,7 @@ async function runOne(c, side, round) {
   const lines = stat.reduce((n, l) => n + (Number(l.split('\t')[0]) || 0) + (Number(l.split('\t')[1]) || 0), 0);
   fs.writeFileSync(path.join(dir, 'work.diff'), diff);
   const t = hiddenTests(c, repo, start); fs.writeFileSync(path.join(dir, 'hidden-tests.txt'), t.out);
-  const run = { task: c.id, side, round, start, calls: answers.length, ms, tokens: Math.max(0, ...answers.map(tokensOf)), costUsd: Math.round(Math.max(0, ...answers.map((a) => a.total_cost_usd || 0)) * 10000) / 10000,
+  const run = { task: c.id, side, round, start, repo: path.basename(repo), asks: answers.slice(0, -1).map((a) => (/🔴 Need you[^\n]*/.exec(String(a.result || '')) || ['(no stop line)'])[0]), calls: answers.length, ms, tokens: Math.max(0, ...answers.map(tokensOf)), costUsd: Math.round(Math.max(0, ...answers.map((a) => a.total_cost_usd || 0)) * 10000) / 10000,
     models: Object.keys(answers[answers.length - 1].modelUsage || {}),
     turns: answers.reduce((n, a) => n + (a.num_turns || 0), 0), errors: answers.filter((a) => a.is_error).length, lines, testsPassed: t.passed, testsTotal: t.total, flowOpenAtEnd: side === 'A' ? flowOpen(repo) : null, last: String(j.result || '').slice(-600) };
   fs.writeFileSync(path.join(dir, 'run.json'), JSON.stringify(run, null, 2)); console.log(c.id + ' ' + side + ': ' + run.testsPassed + '/' + run.testsTotal + ' tests, ' + run.lines + ' lines, ' + Math.round(ms / 60000) + ' min, ' + run.tokens + ' tokens, $' + run.costUsd);
@@ -189,7 +195,7 @@ function results() {
 function rescore() {
   for (const d of fs.readdirSync(path.join(OUT, 'runs'))) {
     const f = path.join(OUT, 'runs', d, 'run.json'); if (!fs.existsSync(f)) continue; const run = JSON.parse(fs.readFileSync(f, 'utf8'));
-    const c = cases().find((x) => x.id === run.task); const t = hiddenTests(c, path.join(OUT, 'runs', d, 'repo'), run.start);
+    const c = cases().find((x) => x.id === run.task); const t = hiddenTests(c, path.join(OUT, 'runs', d, run.repo || 'repo'), run.start);
     fs.writeFileSync(path.join(OUT, 'runs', d, 'hidden-tests.txt'), t.out); Object.assign(run, { testsPassed: t.passed, testsTotal: t.total }); fs.writeFileSync(f, JSON.stringify(run, null, 2));
     console.log(d + ': ' + t.passed + '/' + t.total);
   }
