@@ -1,0 +1,6 @@
+# 0027 The flow ships through one engine command; GitHub's required checks are the gate
+
+- **Decision:** After the final approval the agent runs `STATE ship` (workflow/hooks/flow-ship.js): it pushes the work branch, opens the pull request to the main branch and turns GitHub's auto-merge on. The required checks on the main branch are the gate; a green pull request merges by itself.; Auto-merge stays off when the branch changes what checks the work (run-tests.js, scripts/test-map.js, .github/: the owner merges that one), when the main branch has no required checks, and on a re-ship whose fix changes a test or a checker file.; A raw `gh pr merge` from an agent is blocked; a plain push to a shipped branch turns auto-merge off until the next `STATE ship`.; A failure of the GitHub tool is one line, never a stop.
+- **Why:** Locally only the flow's own tests run (0026), so the full suite on the pull request is the real check, and the flow ended before it: nothing pushed, nothing merged, the owner asked each time.
+- **Rejected:** Waiting for CI inside the flow: a STATE command has 570 s, the Windows run takes 12 to 18 minutes.; Prose rules for when auto-merge may be on: an agent applies them to itself.
+- **Date:** 2026-12-15
