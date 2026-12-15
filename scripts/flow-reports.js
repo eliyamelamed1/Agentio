@@ -2,6 +2,8 @@
 'use strict';
 // The owner's reader of the flow reports (T4 of the flow-logs plan): one table of numbers for the weekly report.
 //   node scripts/flow-reports.js [--repo owner/name] [--trusted file]
+//   node scripts/flow-reports.js --dir <folder>   the files users saved with "flow report file" and handed over (issue 36): the same
+//     parser and table; no trusted list, since the owner chose the files. Nothing is read from GitHub.
 // Users post one comment per flow in their own "Flow reports" issue (workflow/hooks/flow-report.js body()). Anyone can open an issue or
 // write a comment, so this reader counts only what a user on the trusted list wrote (docs/flow-reports/trusted.json, case-blind):
 //  - an issue titled "Flow reports" whose author is trusted, and in it only comments whose author is trusted;
@@ -33,10 +35,10 @@ const readJson = (f) => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); }
 const plural = (n, one, many) => n + ' ' + (n === 1 ? one : many);
 
 function options(argv) {
-  const o = { repo: null, trusted: path.join(KIT, 'docs', 'flow-reports', 'trusted.json') };
+  const o = { repo: null, dir: null, trusted: path.join(KIT, 'docs', 'flow-reports', 'trusted.json') };
   for (let i = 0; i < argv.length; i += 2) {
-    if (argv[i] === '--repo' && argv[i + 1]) o.repo = argv[i + 1]; else if (argv[i] === '--trusted' && argv[i + 1]) o.trusted = argv[i + 1];
-    else stop('Flow reports: usage: node scripts/flow-reports.js [--repo owner/name] [--trusted file]');
+    if (argv[i] === '--repo' && argv[i + 1]) o.repo = argv[i + 1]; else if (argv[i] === '--dir' && argv[i + 1]) o.dir = argv[i + 1]; else if (argv[i] === '--trusted' && argv[i + 1]) o.trusted = argv[i + 1];
+    else stop('Flow reports: usage: node scripts/flow-reports.js [--repo owner/name] [--trusted file] | --dir <folder>');
   }
   if (!o.repo) { const c = obj(readJson(path.join(process.cwd(), 'agentio.config.json'))); const v = c && obj(c.report) && c.report.repo; o.repo = typeof v === 'string' ? v.trim() : REPO; }
   if (!/^[\w.-]+\/[\w.-]+$/.test(o.repo)) o.repo = REPO;
@@ -134,17 +136,26 @@ function writeTexts(list) {
   fs.writeFileSync(f, head.concat(...list.map((t, i) => ['== report ' + (i + 1) + ' · ' + t.at + ' · ' + t.login + ' · ' + t.url + ' ==', t.texts, ''])).join('\n'), { mode: 0o600 });
 }
 
+/** The saved files of one folder ("flow report file"): one report each, counted as one user's. */
+function fromDir(dir, rows, texts) {
+  let names = []; try { names = fs.readdirSync(dir).filter((f) => f.endsWith('.md')).sort(); } catch (e) { stop('Flow reports: the folder cannot be read; no table.'); }
+  let skipped = 0;
+  for (const f of names) { let b = ''; try { b = fs.readFileSync(path.join(dir, f), 'utf8'); } catch (e) { /* unreadable */ } const p = parse(b); if (!p) { skipped++; continue; } rows.push(Object.assign(p.row, { login: 'file' })); if (p.texts) texts.push({ login: 'file', texts: p.texts, url: '', at: '' }); }
+  return skipped;
+}
 function main(argv) {
-  const o = options(argv); const trusted = trustedUsers(o.trusted); const until = Date.now() + TOTAL_MS;
-  const rows = []; const texts = []; let skipped = 0;
-  for (const n of issues(o.repo, trusted, until)) {
+  const o = options(argv); const rows = []; const texts = []; let skipped = 0;
+  if (o.dir) skipped = fromDir(o.dir, rows, texts);
+  const trusted = o.dir ? new Set() : trustedUsers(o.trusted); const until = Date.now() + TOTAL_MS;
+  for (const n of o.dir ? [] : issues(o.repo, trusted, until)) {
     for (const c of comments(o.repo, n, until)) {
       const p = trusted.has(c.login.toLowerCase()) ? parse(c.body) : null; if (!p) { skipped++; continue; }
       rows.push(Object.assign(p.row, { login: c.login.toLowerCase() })); if (p.texts) texts.push({ login: c.login, texts: p.texts, url: c.url, at: c.at });
     }
   }
   writeTexts(texts); const users = new Set(rows.map((r) => r.login)).size;
-  const out = ['Flow reports: trusted users only', 'Reports: ' + rows.length + ' from ' + plural(users, 'trusted user', 'trusted users'), 'Skipped: ' + plural(skipped, 'comment', 'comments')];
+  const out = o.dir ? ['Flow reports: saved files of one folder', 'Reports: ' + rows.length + ' from ' + plural(rows.length, 'file', 'files'), 'Skipped: ' + plural(skipped, 'file', 'files')]
+    : ['Flow reports: trusted users only', 'Reports: ' + rows.length + ' from ' + plural(users, 'trusted user', 'trusted users'), 'Skipped: ' + plural(skipped, 'comment', 'comments')];
   if (users < MIN_USERS) out.push('Under ' + MIN_USERS + ' trusted users: totals only, no medians, no conclusion.');
   return out.concat('', table(rows, users), '', 'Texts: ' + plural(texts.length, 'report', 'reports') + ', saved outside the repo for a person; no agent opens that file').join('\n') + '\n';
 }

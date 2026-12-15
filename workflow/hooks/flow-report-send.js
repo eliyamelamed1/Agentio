@@ -14,7 +14,7 @@ const PAGE_MARKS = T.MARKS;
 const fs = require('fs'); const path = require('path'); const cp = require('child_process');
 const REPO = 'eliyamelamed1/Agentio'; const TITLE = 'Flow reports'; const LIMIT_MS = 20000; const BODY_MAX = 65536; const ASK_MS = 120000;
 const MARK_URL = /^https:\/\/github\.com\/[\w./#-]+$/; // a sent mark's link: a GitHub page, nothing else
-const TYPED = /^\/?flow\s+report\s+(on|off|numbers|send)[\s.!]*$/i; // the whole message; its own pattern, so it never reaches the "off" that pauses a flow
+const TYPED = /^\/?flow\s+report\s+(on|off|numbers|send|file)[\s.!]*$/i; // the whole message; its own pattern, so it never reaches the "off" that pauses a flow
 // The user's mark of a page: "flow page [<project>] clear|long|unclear|missing[: words]". Any message of this form takes the path of the
 // four above in flow-turn.js (never an approval, an answer, a reopen or a plan change), a bad one too: it is refused, never read as words.
 const PAGE = /^\/?flow\s+page\b/i;
@@ -34,7 +34,9 @@ const ISSUE = 'Flow reports of one Agentio user: one comment per flow, posted by
 const settingFile = () => L.stateHome() + '/report.json';
 const raw = () => obj(L.readJson(settingFile(), null)) || {};
 /** The switch now: { mode: 'texts' | 'numbers' | 'off', at, older } (older: the user's last "flow report send", { at, dirs }). */
-function setting() { const j = raw(); return { mode: MODES.includes(j.mode) ? j.mode : 'off', at: j.at || null, older: obj(j.older) }; }
+function setting() { const j = raw(); return { mode: MODES.includes(j.mode) ? j.mode : 'off', at: j.at || null, older: obj(j.older), dest: j.dest === 'file' ? 'file' : 'github' }; }
+/** The folder a "flow report file" copy is saved in: out of the repo, beside the switch (issue 36). */
+const filesDir = () => L.stateHome() + '/flow-reports';
 function save(s) { fs.mkdirSync(L.stateHome(), { recursive: true }); const tmp = settingFile() + '.' + process.pid + '.tmp'; fs.writeFileSync(tmp, JSON.stringify(s)); fs.renameSync(tmp, settingFile()); }
 const modeName = (m) => (m === 'off' ? 'off' : m === 'numbers' ? 'on, numbers only' : 'on (numbers and texts)');
 const recsN = (n) => n + ' older unsent record' + (n === 1 ? '' : 's');
@@ -92,14 +94,15 @@ function gh(args, input, until, o) {
 /** The account the GitHub tool is signed in with: { login } or { why }. */
 function account() { const r = gh(['api', 'user', '--jq', '.login'], '', Date.now() + 10000); const login = r.ok ? r.out.trim().split('\n')[0] : ''; return /^[\w-]+$/.test(login) ? { login } : { why: r.why || 'no account name' }; }
 /** The sent mark of one record, beside the records; accepted by the seals of whatever flow is open at this moment. */
-function mark(dir, file, mode, url) {
+function mark(dir, file, mode, url, saved) {
   const rel = marksRel(dir); const p = path.join(dir, rel); const m = marks(dir);
-  m[file] = { at: new Date().toISOString(), mode, url: MARK_URL.test(url) ? url : null };
+  m[file] = Object.assign({ at: new Date().toISOString(), mode, url: MARK_URL.test(url) ? url : null }, saved ? { file: saved } : {});
   fs.mkdirSync(path.dirname(p), { recursive: true }); const tmp = p + '.' + process.pid + '.tmp'; fs.writeFileSync(tmp, JSON.stringify(m, null, 1) + '\n'); fs.renameSync(tmp, p);
   require('./flow-seal').accept(dir, [rel]);
 }
 /** Posts each item ({ file, copy }) as one comment in the user's own issue (made once), marking each one sent. { sent, error }. */
 function post(dir, items, until) {
+  if (setting().dest === 'file') return save2file(dir, items);
   const repo = repoOf(dir); const done = [];
   let r = gh(['issue', 'list', '--repo', repo, '--author', '@me', '--state', 'open', '--json', 'number,title', '--limit', '100'], '', until); if (!r.ok) return { sent: done, error: r.why };
   let n = (() => { try { const i = [].concat(JSON.parse(r.out)).find((x) => x && x.title === TITLE); return i && Number.isInteger(i.number) ? i.number : null; } catch (e) { return null; } })();
@@ -108,6 +111,18 @@ function post(dir, items, until) {
     const b = body(it.copy); if (!b) return { sent: done, error: 'a copy is over ' + BODY_MAX + ' characters' };
     r = gh(['issue', 'comment', String(n), '--repo', repo, '--body-file', '-'], b, until); if (!r.ok) return { sent: done, error: r.why };
     mark(dir, it.file, it.copy.texts ? 'texts' : 'numbers', r.out.trim().split('\n').pop()); done.push(it.file);
+  }
+  return { sent: done, error: null };
+}
+/** The user chose a local file ("flow report file"): each item's body, the same text a comment would hold, is written to
+ *  <state home>/flow-reports/<record>.md (mode 0600, out of the repo) and the record is marked sent. No GitHub call. { sent, error }. */
+function save2file(dir, items) {
+  const done = []; fs.mkdirSync(filesDir(), { recursive: true });
+  for (const it of items) {
+    const b = body(it.copy); if (!b) return { sent: done, error: 'a copy is over ' + BODY_MAX + ' characters' };
+    const name = path.basename(it.file).replace(/\.json$/, '') + '.md'; const f = path.join(filesDir(), name);
+    try { fs.writeFileSync(f, b, { mode: 0o600 }); } catch (e) { return { sent: done, error: 'the file could not be written: ' + String(e.message || e).split('\n')[0].slice(0, 120) }; }
+    mark(dir, it.file, it.copy.texts ? 'texts' : 'numbers', null, name); done.push(it.file);
   }
   return { sent: done, error: null };
 }
@@ -226,19 +241,21 @@ function typed(input, text, dirs, receipt) {
     return start(['--older']) ? '[flow] The user sends the ' + count + ' older record' + (count === 1 ? '' : 's') + ' to ' + repo + ': numbers only (nobody saw their texts on a final page), all of them, one comment each. A separate sender posts them; nothing waits for it. Say so in one line.'
       : '[flow] The sender could not be started: nothing was sent. Say so in one line.';
   }
-  const mode = verb === 'on' ? 'texts' : verb;
-  save(Object.assign({ mode, at: new Date().toISOString(), session: (input && input.session_id) || null, prompt: words }, raw().repo ? { repo: raw().repo } : {})); // a destination the user wrote here stays
-  receipt('reporting ' + modeName(mode) + ' (' + words + '), for every flow on this machine');
+  const mode = verb === 'on' || verb === 'file' ? 'texts' : verb;
+  save(Object.assign({ mode, at: new Date().toISOString(), session: (input && input.session_id) || null, prompt: words }, raw().repo ? { repo: raw().repo } : {}, verb === 'file' ? { dest: 'file' } : {})); // a destination the user wrote here stays
+  receipt('reporting ' + modeName(mode) + (verb === 'file' ? ', to a local file' : '') + ' (' + words + '), for every flow on this machine');
   if (mode === 'off') return '[flow] Reporting is off: nothing is sent from now on; the records stay in the project. Say so in one line.';
+  if (verb === 'file') return '[flow] Reporting is on, to a local file, for every flow on this machine: after each final approval the same copy the final page shows (numbers and scrubbed texts) is saved to ' + L.norm(filesDir()) + '/, one file per flow, out of the repo. Nothing goes to GitHub. "flow report on" sends to GitHub again; "flow report off" stops both. Say this to the user in short lines.';
   return '[flow] Reporting is ' + modeName(mode) + ', for every flow on this machine. After each final approval a separate sender posts one comment to ' + repo + ' (the user\'s own issue "' + TITLE + '"), under the account the GitHub tool (gh) is signed in with: STATE report shows it; Agentio stores no token. Sent: the numbers (times, stops and waits, blocks per check, reviews and findings, the project\'s kind, languages and size, the kit and the tier, the system, the Claude Code version and the checks, the page marks)'
     + (mode === 'texts' ? ' and the texts shown on the final page (task, plan summary, agreed lines, decision, advice, lessons, pace changes, the words of the page marks and the interview\'s unclear notes), each line scrubbed' : '; no texts') + '. Never: code, file names, the project\'s name. '
     + recsN(count) + (count ? ': they go numbers only, all or none, when the user types "flow report send"' : '') + '. Say this to the user in short lines.';
 }
 /** STATE report: the switch, the account, what is sent and what waits. */
 function status(dir) {
-  const s = setting(); const p = pending(dir); const who = s.mode === 'off' ? null : account();
+  const s = setting(); const p = pending(dir); const who = s.mode === 'off' || s.dest === 'file' ? null : account();
   return ['Reporting: ' + modeName(s.mode) + (s.at ? ' since ' + s.at.slice(0, 16).replace('T', ' ') : '') + ' (only the user switches it: flow report on, numbers, off, send)',
-    who ? 'Posts as: ' + (who.login || 'unknown (' + who.why + ')') + ', the GitHub tool\'s own sign-in (Agentio stores no token) · to ' + repoOf(dir) + ', issue "' + TITLE + '", one comment per flow' : null,
+    s.mode !== 'off' && s.dest === 'file' ? 'Saves to: ' + L.norm(filesDir()) + '/ (a local file per flow; nothing goes to GitHub)' : null,
+    s.mode !== 'off' && s.dest !== 'file' && who ? 'Posts as: ' + (who.login || 'unknown (' + who.why + ')') + ', the GitHub tool\'s own sign-in (Agentio stores no token) · to ' + repoOf(dir) + ', issue "' + TITLE + '", one comment per flow' : null,
     'Sent: ' + p.sent + ' · ' + (p.last ? 'the last flow\'s copy is not sent yet (retry: STATE report send) · ' : '') + recsN(p.older.length) + (p.older.length ? ' (numbers only, all or none: the user types "flow report send")' : ''),
     p.skipped.length ? 'Never sent (not written by this machine, or changed): ' + p.skipped.map((x) => x.file + ' (' + x.why + ')').join(', ') : null].filter(Boolean).join('\n');
 }

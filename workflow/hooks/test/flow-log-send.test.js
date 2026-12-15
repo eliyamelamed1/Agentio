@@ -142,6 +142,20 @@ test('Two senders for one record post one comment: STATE report send waits for t
   ctl('slow', null);
 });
 
+test('"flow report file": the copy is saved to a local file out of the repo, never posted; marked sent once; "flow report on" goes back to GitHub', () => {
+  const d = fresh(); const on = say(d, 'flow report file'); assert.equal(on.code, 0, on.err); assert.match(on.out, /to a local file/);
+  assert.match(cli(d, 'report').out, /Saves to: .*flow-reports\//);
+  atExplain(d); const n = calls().length; assert.equal(say(d, 'ok').code, 0); const file = recordOf(d);
+  assert.ok(waitFor(() => sent(d)[file]), 'marked sent');
+  assert.equal(calls().length, n, 'the GitHub tool is never called');
+  const dir = H.HOME + '/.claude/flow-state/flow-reports'; const saved = fs.readdirSync(dir).filter((f) => f.endsWith('.md'));
+  assert.deepEqual(saved, [file.replace(/\.json$/, '.md')]); assert.equal(sent(d)[file].file, saved[0]);
+  const text = fs.readFileSync(dir + '/' + saved[0], 'utf8'); assert.match(text, /^<!-- agentio flow report v1 -->\nNumbers:/); assert.equal(blocks(text)[1].texts.task, 'add login');
+  assert.match(cli(d, 'report', 'send').out, /Nothing to retry/i); assert.equal(fs.readdirSync(dir).length, 1, 'no second file');
+  assert.equal(say(d, 'flow report on').code, 0); assert.doesNotMatch(cli(d, 'report').out, /Saves to/, 'back to GitHub');
+  fs.rmSync(dir, { recursive: true, force: true });
+});
+
 test('A started mark that cannot be read yet is left alone: the send is judged once the mark is whole (a slow machine named a running send "never finished")', () => {
   const mf = H.HOME + '/.claude/flow-state/report-started-999999.json'; fs.mkdirSync(path.dirname(mf), { recursive: true });
   fs.writeFileSync(mf, ''); assert.deepEqual(R.unfinished(), [], 'half written: nothing is named'); assert.ok(fs.existsSync(mf), 'and the mark stays');
