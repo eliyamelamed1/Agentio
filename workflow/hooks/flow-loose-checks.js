@@ -132,7 +132,7 @@ function clearRed(state) {
 /** STATE verify: the rises said; the loose way counts a red full run at the gates, and at the fix limit keeps it for the end. Lines to say. */
 function gate(dir, state, checks) {
   const out = said(dir, state, checks); if (!LO.loose()) return out;
-  if (checks.green) { clearRed(state); return out; }
+  if (checks.green || checks.none) { clearRed(state); return out; } // none: no test file of the flow's own and nothing red (flow-own.js)
   if (!checks.results.length) { LO.loosened(dir, state, NO_TESTS); return out.concat('No test command: recorded, the result page leads with it; the flow goes on.'); }
   if (checks.results.some((r) => r.again)) return out.concat('A run timed out and this command had no time left to run it again with the raised limit: not counted. Run verify again.');
   const n = state.gateRounds = (state.gateRounds || 0) + 1;
@@ -157,4 +157,4 @@ function redCmd(dir, cfg, files) {
   if (/^node\s+(\.\/)?run-tests\.js\s*$/.test(String(cfg.test || '').trim()) && fs.existsSync(dir + '/run-tests.js')) return q.map((f) => 'node run-tests.js --only ' + f).join(' && ');
   return cfg.test;
 }
-module.exports = { engineSec, raised, limit, timed, killTree, after, said, stopFree, core, mark, sameTree, redOk, gate, greenClaims, redCmd, stateCommand };
+module.exports = { FLOOR, engineSec, raised, limit, timed, killTree, after, said, stopFree, core, mark, sameTree, redOk, gate, greenClaims, redCmd, stateCommand };

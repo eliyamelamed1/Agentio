@@ -40,6 +40,7 @@ function typed(input, text, receipt) {
 const KINDS = [
   ['tests-red', 'Tests fail: the last full run was red'],
   ['no-tests', 'No tests ran: no test command was found'],
+  ['not-local', 'Not verified locally: GitHub runs the full suite'],
   ['test-changed', 'Tests I changed'],
   ['test-setting', 'Test settings I edited'],
   ['after-review', 'Changes after the review'],

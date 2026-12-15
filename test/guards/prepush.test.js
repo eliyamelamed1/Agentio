@@ -26,6 +26,15 @@ test('No check configured: the push is allowed with a one-line note', () => {
   assert.equal(ctx.hookEventName, 'PreToolUse');
   assert.match(ctx.additionalContext, /^\[prepush\] No test, typecheck or lint command is set for .+: the push was not checked\.$/);
 });
+test('flow.localTests "own" with no flow open: the push runs no test command and says in one line that GitHub checks it; without the switch the test runs', () => {
+  const mark = "require('fs').appendFileSync('ran', 'x'); process.exit(1)";
+  const d = project({ commands: { test: 'node check.js' }, flow: { localTests: 'own' } }); fs.writeFileSync(d + '/check.js', mark);
+  const r = bash(d, 'git push origin feat', { env: lockEnv() }); assert.equal(r.code, 0, r.err);
+  assert.equal(JSON.parse(r.out).hookSpecificOutput.additionalContext, '[prepush] GitHub checks this change on its pull request.');
+  assert.ok(!fs.existsSync(d + '/ran'), 'no test command ran');
+  const off = project({ commands: { test: 'node check.js' } }); fs.writeFileSync(off + '/check.js', mark);
+  assert.equal(bash(off, 'git push origin feat', { env: lockEnv() }).code, 2, 'switch off: the red test refuses the push'); assert.ok(fs.existsSync(off + '/ran'));
+});
 test('A push from the home runs the home\'s checks; a push inside projects/<x> runs that project\'s', () => {
   const home = tmp('guardshome-'); config(home, { home: true, commands: { test: 'node -e "process.exit(1)"' } });
   const app = home + '/projects/app'; fs.mkdirSync(app, { recursive: true }); config(app, { commands: { test: 'node -e "process.exit(0)"' } });

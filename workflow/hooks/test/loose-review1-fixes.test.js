@@ -117,7 +117,7 @@ test('finding 5: the Stop hook gives its checks what is left of its own timeout,
   const left = room(); assert.ok(left <= U.HOOK_TIMEOUT.Stop - 30 - Math.floor(process.uptime()) + 1 && left > 0, String(left));
   const d = project(); const calls = []; const r = LC.timed(d, {}, 'x', (c, dir, sec) => { calls.push(sec); return { cmd: c, ok: false, timedOut: true, ms: 1 }; }, Object.assign(() => 100, { line: room.line }));
   assert.deepEqual(calls, [100], 'cut by the room'); assert.ok(r.timedOut && r.cut === 100 && !r.again); assert.match(r.notes[0], /Stop hook gives its checks at most 870 s/);
-  const src = fs.readFileSync(path.join(__dirname, '..', 'flow-proof.js'), 'utf8'); assert.match(src, /runChecks\(dir, \{ changed: L\.quick\(state\), room: stopRoom \}\)/);
+  const src = fs.readFileSync(path.join(__dirname, '..', 'flow-proof.js'), 'utf8'); assert.match(src, /runChecks\(dir, \{ changed: L\.quick\(state\), room: stopRoom\b/);
 });
 
 test('finding 6: the docs no longer pin 240 s, say the pages cut long text, and the hook comment names the shared room', () => {

@@ -177,14 +177,19 @@ const tail = (text, lines) => String(text).split(/\r?\n/).slice(-lines).join('\n
 function runChecks(dir, opts) {
   const cfg = readConfig(dir);
   // While building and simplifying (quick), a stop runs only the tests the change touches (testChanged); verify runs the full set.
-  const changedOnly = !!(opts && opts.changed && cfg.testChanged); if (changedOnly) cfg.test = cfg.testChanged;
+  // The owner's switch flow.localTests "own" (flow-own.js; opts.own: the flow's state): the flow's own tests instead of the test command.
+  const own = opts && opts.own ? require('./flow-own').plan(dir, cfg, opts.own) : null; const narrowed = !!own && !own.full;
+  const changedOnly = !narrowed && !!(opts && opts.changed && cfg.testChanged); if (changedOnly) cfg.test = cfg.testChanged;
+  if (own && own.cmd) cfg.test = own.cmd;
   const results = []; const notRun = [];
   for (const key of ['test', 'typecheck', 'lint', 'e2e']) {
+    if (key === 'test' && own && own.none) continue; // nothing to run: its own result (none below), not "no command"
     if (!cfg[key]) { notRun.push(key); continue; }
     results.push(Object.assign({ key }, require('./flow-loose-checks').timed(dir, cfg, cfg[key], null, opts && opts.room))); // the time limit, a timed-out run once more; room: the Stop hook's
   }
-  const green = results.length > 0 && results.every((r) => r.ok);
-  return { green, results, notRun, changedOnly, rises: require('./flow-loose-checks').after(dir, cfg, green && !changedOnly, results) };
+  const empty = !!own && !!own.none; const green = !empty && results.length > 0 && results.every((r) => r.ok);
+  // none: the flow has no test file of its own and nothing else is red. Not green, not red; the flow goes on (flow-own.js mark, noneOk).
+  return { green, none: empty && results.every((r) => r.ok), ownLine: own ? own.line : '', results, notRun, changedOnly, rises: require('./flow-loose-checks').after(dir, cfg, green && !changedOnly && !narrowed, results) };
 }
 function walkFiles(base, relDir, acc) {
   let entries = []; try { entries = fs.readdirSync(base + (relDir ? '/' + relDir : ''), { withFileTypes: true }); } catch (e) { return acc; }
@@ -199,7 +204,7 @@ function walkFiles(base, relDir, acc) {
  *  git setting of the agent's (external diff, textconv, assume-unchanged, skip-worktree, replace refs, fsmonitor) can hide a change. */
 function treeHash(dir, skip) { return require('./flow-tree').treeHash(dir, skip); }
 function writeVerify(dir, checks) {
-  const lines = ['# VERIFY', '', 'RESULT: ' + (checks.green ? 'GREEN' : 'RED'), 'When: ' + new Date().toISOString(), ''];
+  const lines = ['# VERIFY', '', 'RESULT: ' + (checks.green ? 'GREEN' : checks.none ? 'NOT VERIFIED LOCALLY' : 'RED'), 'When: ' + new Date().toISOString(), ''].concat(checks.ownLine ? [checks.ownLine, ''] : []);
   for (const r of checks.results) lines.push('## ' + r.key + ': ' + (r.ok ? 'pass' : r.timedOut ? 'TIMED OUT' : 'FAIL (exit ' + r.code + ')'), '`' + r.cmd + '`', '```', tail(r.out, 30), '```', '');
   // e2e not run is said in these words: the explain page must then name it under "not verified" (build-page.js).
   if (checks.notRun.length) lines.push('## Not run', checks.notRun.map((k) => (k === 'e2e' ? '- e2e: not run (no command). Set commands.e2e in agentio.config.json to check the real app' : '- ' + k + ': no command found. Set it in .flow/config.json')).join('\n'), '');

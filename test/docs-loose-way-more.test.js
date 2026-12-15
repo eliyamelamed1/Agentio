@@ -22,7 +22,7 @@ test('the flow skill tells the agent what to do in the loose way: act and go on,
 });
 test('README.md names every kind of record in plain words, the system-written list, the time limit, the rounds per way and the honest limits', () => {
   const t = read('README.md');
-  const WORDS = { 'tests-red': 'tests red at the end', 'no-tests': 'no test command', 'test-changed': 'a test the agent changed', 'test-setting': 'test settings edited', 'after-review': 'changes after the review',
+  const WORDS = { 'tests-red': 'tests red at the end', 'no-tests': 'no test command', 'not-local': 'no test file of the flow\'s own to run locally', 'test-changed': 'a test the agent changed', 'test-setting': 'test settings edited', 'after-review': 'changes after the review',
     unreadable: 'commands the system could not read', 'outside-task': 'files outside the task or the plan', 'tests-first': 'code written before its test failed', need: 'questions kept for the end', 'plan-change': 'plan changes from your words',
     'no-flow': 'edits with no flow open', 'review-open': 'a review still failing after its last round', cut: 'text cut to fit a page', pace: 'pace notes the agent wrote itself', 'time-limit': 'the time limit raised' };
   assert.deepEqual(LO.KINDS.map((k) => k[0]).filter((k) => !WORDS[k]), [], 'a new kind of record needs its plain words in the README');
