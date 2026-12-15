@@ -17,8 +17,18 @@ function line(input) {
   const i = s.phases.indexOf(s.phase);
   const steps = s.phases.map((p, k) => (k === i ? '[' + (k + 1) + ' ' + L.LABEL[p] + ']' : (k + 1) + ' ' + L.LABEL[p] + (k < i ? ' ✅' : ''))).join(' · ');
   const name = H.isHome(root) && !H.same(dir, root) ? H.nameOf(root, dir) + ' ' : '';
-  return 'Flow ' + name + (s.type || '') + (s.paused ? ' (paused)' : '') + ': ' + steps;
+  return 'Flow ' + name + (s.type || '') + (s.paused ? ' (paused)' : '') + ': ' + steps + compactHint(s);
 }
+/** The two cheap moments to cut the context, with no stop to say it at (issue 30): the phase right after the plan approval, and
+ *  retro, right after review passed. Shown here because it adds nothing to the agent's context. */
+function compactHint(s) {
+  const after = s.phases[s.phases.indexOf('plan') + 1];
+  if (s.approvals && s.approvals.plan && after && s.phase === after) return ' · good moment to /compact: plan saved';
+  if (s.phase === 'retro') return ' · good moment to /compact: review saved';
+  return '';
+}
+module.exports = { line };
+if (require.main !== module) return;
 
 let raw = ''; try { raw = require('fs').readFileSync(0, 'utf8'); } catch (e) {}
 const k = process.argv.indexOf('--then');
