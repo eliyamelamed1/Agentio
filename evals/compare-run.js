@@ -5,6 +5,8 @@
 //                                                                   one headless run per task and side, then its diff and hidden tests
 //   node evals/compare-run.js judge  --out <dir> [--seed n]         one fresh blind judge per task: two diffs labelled X and Y
 //   node evals/compare-run.js results --out <dir>                   <dir>/results.json and the verdict (evals/compare.js)
+//   node evals/compare-run.js rescore --out <dir>                   the hidden tests again on every finished run
+//   node evals/compare-run.js report --out <dir>                    the owner's page (Markdown) from results.json, on stdout
 // Usage: a resumed call reports the session's totals so far, so a run's tokens and cost are its last call's (the largest).
 // <dir> is outside the repo (a scratch folder). Each run is <dir>/runs/<task>-<side>-<round>/: repo/ (the copy), calls/*.json (each
 // claude call's answer), run.json (the numbers). Judges: <dir>/judge/<task>.prompt.md, .answer.json, .key.json (the labels).
@@ -32,11 +34,14 @@ function materialize(c, to, which) {
   else { copyDir(path.join(c.dir, c.project), to); if (which === 'fix') copyDir(path.join(c.dir, c.reference), to); }
   git(to, 'init', '-q', '-b', 'main'); git(to, 'add', '-A'); git(to, 'commit', '-qm', 'start'); return git(to, 'rev-parse', 'HEAD').trim();
 }
-/** The hidden tests copied in and run with the ones the task names (alsoRun): { passed, total, out }. */
-function hiddenTests(c, repo) {
-  const files = []; for (const [from, to] of Object.entries(c.hidden)) { fs.mkdirSync(path.dirname(path.join(repo, to)), { recursive: true }); fs.copyFileSync(path.join(c.dir, from), path.join(repo, to)); files.push(to); }
+/** The hidden tests copied in and run with the ones the task names (alsoRun), these as they were at `start` (beside the original, so
+ *  its requires still resolve): tests a run added or changed in them do not count. { passed, total, out }. */
+function hiddenTests(c, repo, start) {
+  const files = []; const put = (to, text) => { fs.mkdirSync(path.dirname(path.join(repo, to)), { recursive: true }); fs.writeFileSync(path.join(repo, to), text); files.push(to); };
+  for (const [from, to] of Object.entries(c.hidden)) put(to, fs.readFileSync(path.join(c.dir, from)));
+  for (const f of c.alsoRun || []) put(path.posix.join(path.posix.dirname(f), 'hidden-start-' + path.posix.basename(f)), git(repo, 'show', start + ':' + f));
   const env = Object.assign({}, process.env); delete env.NODE_TEST_CONTEXT; delete env.CLAUDE_PROJECT_DIR;
-  const r = sh(process.execPath, ['--test', '--test-reporter=tap'].concat(files, (c.alsoRun || []).filter((f) => fs.existsSync(path.join(repo, f)))), { cwd: repo, env, timeout: 600000 });
+  const r = sh(process.execPath, ['--test', '--test-reporter=tap'].concat(files), { cwd: repo, env, timeout: 600000 });
   const num = (k) => { const m = new RegExp('^# ' + k + ' (\\d+)', 'm').exec(r.stdout || ''); return m ? Number(m[1]) : 0; };
   return { passed: num('pass'), total: num('tests'), out: (r.stdout || '') + (r.stderr || '') };
 }
@@ -45,8 +50,8 @@ function check() {
   let bad = 0;
   for (const c of cases()) {
     const base = fs.mkdtempSync(path.join(os.tmpdir(), 'cmpcheck-'));
-    const start = path.join(base, 'start'); materialize(c, start, 'start'); const s = hiddenTests(c, start);
-    const fix = path.join(base, 'fix'); materialize(c, fix, 'fix'); const f = hiddenTests(c, fix);
+    const start = path.join(base, 'start'); const s0 = materialize(c, start, 'start'); const s = hiddenTests(c, start, s0);
+    const fix = path.join(base, 'fix'); const f0 = materialize(c, fix, 'fix'); const f = hiddenTests(c, fix, f0);
     const ok = s.passed < s.total && f.total > 0 && f.passed === f.total; if (!ok) bad++;
     console.log((ok ? '✓ ' : '✗ ') + c.id + '  start ' + s.passed + '/' + s.total + ' · fix ' + f.passed + '/' + f.total);
     if (!ok) console.log(f.out.split('\n').filter((l) => /^not ok|Error/.test(l)).slice(0, 10).join('\n'));
@@ -84,10 +89,12 @@ async function runOne(c, side, round) {
   if (fs.existsSync(path.join(dir, 'run.json'))) return JSON.parse(fs.readFileSync(path.join(dir, 'run.json'), 'utf8'));
   fs.rmSync(dir, { recursive: true, force: true }); fs.mkdirSync(calls, { recursive: true });
   const start = materialize(c, repo, 'start');
-  // Both sides start from a copy without any kit; side A then gets today's kit (this checkout's sources), committed as the start.
-  for (const p of ['.claude', 'agentio.config.json', 'CLAUDE.md', 'AGENTS.md']) fs.rmSync(path.join(repo, p), { recursive: true, force: true });
+  // Side B: a copy without any kit. Side A: today's kit (this checkout's sources). A past task of this repository ran in the kit's own
+  // home, so its copy keeps its home config and gets a home install (a repo install guards every kit source and the flow dead-ends).
+  const drop = side === 'A' && c.commit ? ['.claude'] : ['.claude', 'agentio.config.json', 'CLAUDE.md', 'AGENTS.md'];
+  for (const p of drop) fs.rmSync(path.join(repo, p), { recursive: true, force: true });
   git(repo, 'add', '-A'); git(repo, 'commit', '-qm', 'no kit', '--allow-empty');
-  if (side === 'A') { const r = sh(process.execPath, [path.join(ROOT, 'install.js'), repo], { cwd: repo }); if (r.status !== 0) throw new Error('install: ' + r.stderr); git(repo, 'add', '-A'); git(repo, 'commit', '-qm', 'kit'); }
+  if (side === 'A') { const r = sh(process.execPath, [path.join(ROOT, 'install.js')].concat(c.commit ? ['--home', repo] : [repo]), { cwd: repo }); if (r.status !== 0) throw new Error('install: ' + r.stderr); git(repo, 'add', '-A'); git(repo, 'commit', '-qm', 'kit'); }
   const base = git(repo, 'rev-parse', 'HEAD').trim(); const t0 = Date.now();
   const prompt = side === 'A' ? '/flow ' + c.task : c.task + '\n\nTest it.';
   const answers = []; let j = await claude(repo, calls, 1, prompt, null); answers.push(j);
@@ -102,7 +109,7 @@ async function runOne(c, side, round) {
   const stat = git(repo, 'diff', '--cached', '--numstat', base, '--', '.', ...ex).trim().split('\n').filter(Boolean);
   const lines = stat.reduce((n, l) => n + (Number(l.split('\t')[0]) || 0) + (Number(l.split('\t')[1]) || 0), 0);
   fs.writeFileSync(path.join(dir, 'work.diff'), diff);
-  const t = hiddenTests(c, repo); fs.writeFileSync(path.join(dir, 'hidden-tests.txt'), t.out);
+  const t = hiddenTests(c, repo, start); fs.writeFileSync(path.join(dir, 'hidden-tests.txt'), t.out);
   const run = { task: c.id, side, round, start, calls: answers.length, ms, tokens: Math.max(0, ...answers.map(tokensOf)), costUsd: Math.round(Math.max(0, ...answers.map((a) => a.total_cost_usd || 0)) * 10000) / 10000,
     models: Object.keys(answers[answers.length - 1].modelUsage || {}),
     turns: answers.reduce((n, a) => n + (a.num_turns || 0), 0), errors: answers.filter((a) => a.is_error).length, lines, testsPassed: t.passed, testsTotal: t.total, flowOpenAtEnd: side === 'A' ? flowOpen(repo) : null, last: String(j.result || '').slice(-600) };
@@ -178,9 +185,37 @@ function results() {
   fs.writeFileSync(path.join(OUT, 'results.json'), JSON.stringify({ results: out, judges, verdict }, null, 2)); console.log(JSON.stringify(verdict, null, 2));
 }
 
+/** The hidden tests again on every finished run (after a change to how they are counted); the run's own work is not touched. */
+function rescore() {
+  for (const d of fs.readdirSync(path.join(OUT, 'runs'))) {
+    const f = path.join(OUT, 'runs', d, 'run.json'); if (!fs.existsSync(f)) continue; const run = JSON.parse(fs.readFileSync(f, 'utf8'));
+    const c = cases().find((x) => x.id === run.task); const t = hiddenTests(c, path.join(OUT, 'runs', d, 'repo'), run.start);
+    fs.writeFileSync(path.join(OUT, 'runs', d, 'hidden-tests.txt'), t.out); Object.assign(run, { testsPassed: t.passed, testsTotal: t.total }); fs.writeFileSync(f, JSON.stringify(run, null, 2));
+    console.log(d + ': ' + t.passed + '/' + t.total);
+  }
+}
+
+function report() {
+  const R = JSON.parse(fs.readFileSync(path.join(OUT, 'results.json'), 'utf8')); const v = R.verdict; const cs = cases();
+  const m = (x) => Math.round(x / 60000) + ' min'; const k = (x) => (x / 1e6).toFixed(1) + 'M'; const usd = (x) => '$' + x.toFixed(2);
+  const all = (side, f) => Object.values(R.results).flatMap((r) => r[side]).reduce((n, x) => n + f(x), 0);
+  const rows = cs.map((c) => { const t = v.perTask.find((x) => x.id === c.id); const r = R.results[c.id]; const one = (s, f) => r[s].map(f).join(' / ');
+    return '| ' + c.id + ' (' + c.kind + ') | ' + one('A', (x) => x.score) + ' · ' + one('B', (x) => x.score) + ' | ' + one('A', (x) => x.testsPassed + '/' + x.testsTotal) + ' · ' + one('B', (x) => x.testsPassed + '/' + x.testsTotal)
+      + ' | ' + one('A', (x) => m(x.ms)) + ' · ' + one('B', (x) => m(x.ms)) + ' | ' + one('A', (x) => k(x.tokens)) + ' · ' + one('B', (x) => k(x.tokens)) + ' | ' + one('A', (x) => usd(x.costUsd)) + ' · ' + one('B', (x) => usd(x.costUsd))
+      + ' | ' + one('A', (x) => x.lines) + ' · ' + one('B', (x) => x.lines) + ' | ' + (t.winner === 'A' ? 'flow' : t.winner === 'B' ? 'plain' : 'tie') + ' |'; });
+  const costRatio = all('B', (x) => x.costUsd) ? (all('A', (x) => x.costUsd) / all('B', (x) => x.costUsd)).toFixed(1) : '?';
+  console.log(['| Task | Score (flow · plain) | Hidden tests | Wall time | Tokens | Cost | Changed lines | Higher |', '|---|---|---|---|---|---|---|---|'].concat(rows,
+    ['| **All** | ' + v.wins + ' flow · ' + v.losses + ' plain · ' + v.ties + ' tie | ' + v.tests.A + ' · ' + v.tests.B + ' | ' + m(all('A', (x) => x.ms)) + ' · ' + m(all('B', (x) => x.ms)) + ' | ' + k(v.tokens.A) + ' · ' + k(v.tokens.B)
+      + ' (' + v.tokenRatio + '×) | ' + usd(all('A', (x) => x.costUsd)) + ' · ' + usd(all('B', (x) => x.costUsd)) + ' (' + costRatio + '×) | | |', '',
+     '**Verdict (rule of `evals/compare.js`):** ' + v.verdict + (v.why.length ? ': ' + v.why.join('; ') : '') + '. Close: ' + (v.close ? 'yes' : 'no') + '.', '',
+     '## What the judge said', ''], R.judges.map((j) => '- **' + j.task + '** (X was ' + (j.key.X === 'A' ? 'the flow' : 'plain') + '): X ' + j.X + ', Y ' + j.Y + '. ' + j.why)).join('\n'));
+}
+
 if (!OUT && cmd !== 'check') { console.error('--out <dir> is needed'); process.exit(2); }
 if (cmd === 'check') check();
 else if (cmd === 'run') runAll();
 else if (cmd === 'judge') judge();
 else if (cmd === 'results') results();
-else { console.error('usage: node evals/compare-run.js check | run | judge | results --out <dir>'); process.exit(2); }
+else if (cmd === 'report') report();
+else if (cmd === 'rescore') rescore();
+else { console.error('usage: node evals/compare-run.js check | run | judge | results | report --out <dir>'); process.exit(2); }
