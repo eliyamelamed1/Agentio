@@ -4,8 +4,7 @@ const test = require('node:test'); const assert = require('node:assert');
 const fs = require('fs'); const os = require('os'); const path = require('path'); const cp = require('child_process');
 const ROOT = path.resolve(__dirname, '..');
 // Every temp folder this file makes (kit copies) is removed when it ends, also when run directly with node --test.
-const madeTmp = []; const mkTmp = fs.mkdtempSync; fs.mkdtempSync = (...a) => { const d = mkTmp.apply(fs, a); madeTmp.push(d); return d; };
-test.after(() => { for (const d of madeTmp) ((d) => { try { fs.rmSync(d, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); } catch (e) { process.stderr.write('# temp folder left (' + e.code + ', still in use on Windows): ' + d + '\n'); } })(d); });
+require('./tmp-record.js'); // and under run-tests.js the file fails if anything is left in its own temp dir
 const tmp = (p) => fs.mkdtempSync(path.join(os.tmpdir(), p)).replace(/\\/g, '/');
 function world() {
   const home = tmp('agentiohome-'), dir = tmp('agentiohomerepo-');

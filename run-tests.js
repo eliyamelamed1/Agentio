@@ -16,7 +16,7 @@
 // ran no test counts as failed ("0 tests ran").
 // Temp dirs: every test file runs with its own TMPDIR/TEMP/TMP (a fresh dir under the real temp dir), so every mkdtemp in the test, in its
 // helpers and in the scripts it spawns lands there; the dir is removed when the file ends. A failed file keeps it only with
-// AGENTIO_KEEP_TMP=1, and the kept path is printed. (`node --test <file>` alone does not go through here and still leaves its dirs.)
+// AGENTIO_KEEP_TMP=1, and the kept path is printed. AGENTIO_OWN_TMP names it, so a file can check what it left there (test/tmp-record.js). (`node --test <file>` alone does not go through here and still leaves its dirs.)
 //   node run-tests.js --part k/n  every n-th test file (k from 1): run the whole set in n parts, one at a time
 //   node run-tests.js --only <file> [<file> ...]  these test files (one, or several in one run), no extras, with its own temp dir like every file: the way to run one test file while
 //                                building (the guard blocks `node --test <file>` on a file that names a hook). Writes no times and marks nothing green.
@@ -126,7 +126,7 @@ function runOne(job) {
     const start = Date.now(); let out = '';
     // Lower-case name (not mkdtemp's mixed case): a test may lower-case its temp path (guard-probes, as Windows hashes it) and must find it.
     let tmp = null; try { tmp = path.join(os.tmpdir(), 'agentio-t-' + require('crypto').randomBytes(6).toString('hex')); fs.mkdirSync(tmp); } catch (e) { tmp = null; /* run without a private temp dir */ }
-    const jobEnv = Object.assign({}, env, tmp ? { TMPDIR: tmp, TEMP: tmp, TMP: tmp } : {}); if (job.serial && NCC) delete jobEnv.NODE_COMPILE_CACHE;
+    const jobEnv = Object.assign({}, env, tmp ? { TMPDIR: tmp, TEMP: tmp, TMP: tmp, AGENTIO_OWN_TMP: tmp } : {}); if (job.serial && NCC) delete jobEnv.NODE_COMPILE_CACHE;
     const child = cp.spawn(process.execPath, job.args, { cwd: ROOT, env: jobEnv });
     child.stdout.on('data', (d) => { out += d; }); child.stderr.on('data', (d) => { out += d; });
     child.on('close', (code) => {
