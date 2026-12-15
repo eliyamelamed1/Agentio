@@ -123,6 +123,18 @@ test('A test file that ran no test is red, in words ("0 tests ran"); a file with
   fs.rmSync(d, { recursive: true, force: true });
 });
 
+test('--only with several files runs each of them in one run; the one-file form works as before', () => {
+  const d = fs.mkdtempSync(path.join(os.tmpdir(), 'onlymany-')); const env = Object.assign({}, process.env); delete env.NODE_TEST_CONTEXT;
+  for (const n of ['a', 'b', 'c']) fs.writeFileSync(path.join(d, n + '.test.js'), "require('node:test')('" + n + "', () => {});\n");
+  const f = (n) => path.join(d, n + '.test.js'); const run = (...args) => cp.spawnSync(process.execPath, [path.join(ROOT, 'run-tests.js')].concat(args), { encoding: 'utf8', env });
+  for (const args of [['--only', f('a'), f('b')], ['--only', f('a'), '--only', f('b'), '--workers', '2']]) {
+    const r = run(...args); assert.equal(r.status, 0, r.stdout + r.stderr);
+    assert.match(r.stdout, /^✓ .*a\.test\.js  1 tests  /m); assert.match(r.stdout, /^✓ .*b\.test\.js  1 tests  /m); assert.doesNotMatch(r.stdout, /c\.test\.js/);
+    assert.match(r.stdout, /2 of 2 jobs ok · only/);
+  }
+  assert.match(run('--only', f('c')).stdout, /1 of 1 jobs ok · only/);
+  fs.rmSync(d, { recursive: true, force: true });
+});
 test('scripts/measure-machine.js --no-test: one table, then one JSON line with the numbers; it leaves nothing in the temp folder', () => {
   const base = fs.mkdtempSync(path.join(os.tmpdir(), 'measure-'));
   const r = cp.spawnSync(process.execPath, [path.join(ROOT, 'scripts', 'measure-machine.js'), '--no-test', '--tmp', base], { encoding: 'utf8' });
