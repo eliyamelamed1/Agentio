@@ -1,11 +1,11 @@
 #!/usr/bin/env node
 'use strict';
 // What loads on every turn, against contextBudget.* in agentio.config.json:
-//   node guards/context.js [dir]     a short table, biggest sources first; exit 1 over budget, naming the biggest sources and the
+//   node src/guards/context.js [dir]     a short table, biggest sources first; exit 1 over budget, naming the biggest sources and the
 //                                    one added last (by git)
-//   node guards/context.js [dir] --check   the same, named for CI: also one row per team role (role file + the guides it names + its
+//   node src/guards/context.js [dir] --check   the same, named for CI: also one row per team role (role file + the guides it names + its
 //                                    spawn prompt template) against contextBudget.roleChars.<role>; over it exits 1 too
-//   node guards/context.js --rules [--write]   the table of rules (guards/rules/) and the table of layers (guards/layers.json) for guards/README.md; --write puts both there
+//   node src/guards/context.js --rules [--write]   the table of rules (guards/rules/) and the table of layers (guards/layers.json) for guards/README.md; --write puts both there
 // Counted: the rule files Claude Code loads in every session (CLAUDE.md, CLAUDE.local.md, .claude/CLAUDE.md, AGENTS.md, the user's
 // ~/.claude/CLAUDE.md, and every file they @import), the name and description of every skill and agent (the repo's and the user's:
 // Claude Code lists them all, whatever the task), and the text the hooks add to a prompt, measured by running the launcher with no
@@ -53,7 +53,7 @@ function described(dir) {
   return out;
 }
 /** The launcher a target runs: its live copy, or the kit's sources. */
-function launcherOf(dir) { for (const f of ['.claude/guards/launch.js', 'guards/launch.js']) if (fs.existsSync(path.join(dir, f))) return path.join(dir, f); return null; }
+function launcherOf(dir) { for (const f of ['.claude/guards/launch.js', 'src/guards/launch.js']) if (fs.existsSync(path.join(dir, f))) return path.join(dir, f); return null; }
 /** What the target's hooks add to one prompt, in a throwaway project with an empty home: no flow, and a feature flow at its plan stop.
  *  The kit's own paths are left out (they differ per machine). */
 /** A key of the code the hooks run (every .js and .json file of the kit tree the launcher sits in): the hook text depends on nothing
@@ -93,14 +93,14 @@ const firstFile = (dir, rels) => { for (const r of rels) { const t = read(path.j
 function sectionOf(text, heading) { const m = new RegExp('^## ' + heading + '[^\\n]*\\n[\\s\\S]*?(?=^## |(?![\\s\\S]))', 'm').exec(text || ''); return m ? m[0].length : 0; }
 /** [{ name, file, guides: [names], roleChars, guideChars, promptChars, chars }] for the kit's roles (their frontmatter names what they write or review). */
 function roleContexts(dir) {
-  const base = fs.existsSync(path.join(dir, '.claude', 'agents')) ? path.join(dir, '.claude', 'agents') : path.join(dir, 'team', 'roles'); let names = [];
+  const base = fs.existsSync(path.join(dir, '.claude', 'agents')) ? path.join(dir, '.claude', 'agents') : path.join(dir, 'src', 'team', 'roles'); let names = [];
   try { names = fs.readdirSync(base).filter((f) => f.endsWith('.md')).sort(); } catch (e) { return []; }
-  const review = firstFile(dir, ['.claude/skills/flow/review.md', 'workflow/skills/flow/review.md']); const out = [];
+  const review = firstFile(dir, ['.claude/skills/flow/review.md', 'src/workflow/skills/flow/review.md']); const out = [];
   for (const f of names) {
     const text = read(path.join(base, f)); const m = meta(text); if (!m.writes && !m.reviews) continue; const name = f.replace(/\.md$/, '');
     const body = String(text).replace(/^---[\s\S]*?\r?\n---/, ''); const guides = []; let guideChars = 0;
     for (const g of Array.from(new Set((body.match(/`([a-z][a-z0-9-]+)`/g) || []).map((x) => x.slice(1, -1)))).sort()) {
-      const t = firstFile(dir, ['.claude/skills/' + g + '/SKILL.md', 'guides/' + g + '/SKILL.md']); if (t !== null) { guides.push(g); guideChars += t.length; }
+      const t = firstFile(dir, ['.claude/skills/' + g + '/SKILL.md', 'src/guides/' + g + '/SKILL.md']); if (t !== null) { guides.push(g); guideChars += t.length; }
     }
     const promptChars = (PROMPTS[name] || []).reduce((n, h) => n + sectionOf(review, h), 0);
     out.push({ name, file: norm(path.join(base, f)), guides, roleChars: text.length, guideChars, promptChars, chars: text.length + guideChars + promptChars });
@@ -179,8 +179,8 @@ const layers = () => JSON.parse(read(path.join(__dirname, 'layers.json'))).layer
 /** The layers table of guards/README.md, from layers.json (between the "layers" markers). */
 const layersTable = () => '| | What |\n|---|---|\n' + layers().map((l) => '| **' + l.label + '**' + (l.how ? ' (' + l.how + ')' : '') + ' | ' + l.what + ' |').join('\n') + '\n';
 const readmeCurrent = () => { const t = read(README) || ''; const m = MARK.exec(t); const l = LMARK.exec(t); return !!m && m[0] === m[1] + rulesTable() + m[2] && !!l && l[0] === l[1] + layersTable() + l[2]; };
-/** What `node guards/context.js` reads and holds to a limit (scripts/guide.js shows it as the form check of these paths). */
-const CHECKED = { cmd: 'node guards/context.js', reads: ['agentio.config.json', 'guards/README.md', 'guards/layers.json'] };
+/** What `node src/guards/context.js` reads and holds to a limit (scripts/guide.js shows it as the form check of these paths). */
+const CHECKED = { cmd: 'node src/guards/context.js', reads: ['agentio.config.json', 'src/guards/README.md', 'src/guards/layers.json'] };
 module.exports = { CHECKED, measure, ruleFiles, overText, table, guidesForFlow, hookText, rulesTable, layers, layersTable, readmeCurrent };
 
 if (require.main === module && process.argv.includes('--rules')) {

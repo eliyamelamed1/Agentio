@@ -123,10 +123,10 @@ let modeSaid = ''; // the independence mode, said once in the answer of the `nex
 // The factory add-on, loaded only for a flow that carries a card (factory/lib.js; off unless agentio.config.json enables it).
 const FAC = () => L.factory() || fail('this flow has a card, but this kit has no factory (factory/lib.js). Reinstall the kit.');
 const STATE_CMD = 'node "' + L.norm(__dirname) + '/flow-state.js"' + (homeRepo ? ' --project ' + projName : '');
-// The evals gate (evals/gate.js, docs/decisions/0013): only in a repo that has it, i.e. the kit itself. When the flow enters retro
+// The evals gate (src/evals/gate.js, docs/decisions/0013): only in a repo that has it, i.e. the kit itself. When the flow enters retro
 // the skill text is snapshot out of the repo; retro cannot be left while the gate finds that a retro rule made a Level 1 case worse
 // (the gate has then already put the skill text back and kept the rejected rule in .flow/rejected-rule.md).
-const GATE = dir + '/evals/gate.js';
+const GATE = dir + '/src/evals/gate.js';
 const retroBase = () => L.statePath(dir).replace(/\.json$/, '.retro-base.json');
 const gate = (args) => require('child_process').spawnSync(process.execPath, [GATE].concat(args), { cwd: dir, encoding: 'utf8', timeout: 280000 });
 function evalsGate() {

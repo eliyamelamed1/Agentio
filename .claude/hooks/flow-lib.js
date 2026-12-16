@@ -253,6 +253,8 @@ const APPROVAL_NAMED = ['ok', 'okay', 'yes', 'lgtm', 'approve', 'אוקיי', '�
 const wordsRe = (words) => words.map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, (c) => '\\' + c).replace(/ /g, '\\s+')).join('|');
 /** The one line every hook gives about a damaged state: the prompt's alarm, and the Stop's message to the user. */
 const damagedLine = (dir, name, inHome) => '[flow] The ' + damaged(dir, name, inHome).replace(/^the /, '') + ' Tell the user in one line.';
+/** The repo the running kit belongs to, from its hooks folder: <repo>/.claude/hooks installed, <repo>/src/workflow/hooks in the sources. */
+const kitRoot = (hooks) => path.resolve(hooks, ...(path.basename(path.dirname(hooks)) === 'workflow' ? ['..', '..', '..'] : ['..', '..']));
 /** A guard module: beside the hooks (.claude/hooks/independence.js) or in .claude/guards/ once installed, under guards/ in the
  *  kit's sources. */
 function guard(name) {
@@ -307,4 +309,4 @@ const PAGE_FILES = ['build-page.js', 'plan-page.js', 'modules-svg.js', 'page-tem
 function modulesRel(dir) { const p = ((readJson(dir + '/agentio.config.json', {}) || {}).paths || {}).modules; return lower(norm(typeof p === 'string' && p.trim() ? p.trim() : 'modules.json').replace(/^\.\//, '')); }
 function readStdin() { try { return JSON.parse(fs.readFileSync(0, 'utf8') || '{}'); } catch (e) { return {}; } }
 
-module.exports = { topDir, worktreeOf, PAGE_FILES, modulesRel, CLOSE_RULE, closeProblem, setting, switchesAt, factoryConfig, cardsDir, factory, APPROVAL_WORDS, APPROVAL_NAMED, wordsRe, guard, damaged, damagedLine, real, stateHome, mirrorPath, planHash, isType, walkFiles, TYPES, LABEL, PROOF_PHASES, quick, FIX_ROUNDS, REVIEW_ROUNDS, norm, lower, clean, projectDir, flowDir, statePath, readJson, readState, writeState, isOn, rel, globToRe, matchAny, isTestFile, noTest, testFirst, taskOf, currentTask, readConfig, detectConfig, run, tail, runChecks, treeHash, writeVerify, stepList, waiting, stopWaiting, readStdin, nocase, keyLower, home: () => norm(os.homedir()) };
+module.exports = { kitRoot, topDir, worktreeOf, PAGE_FILES, modulesRel, CLOSE_RULE, closeProblem, setting, switchesAt, factoryConfig, cardsDir, factory, APPROVAL_WORDS, APPROVAL_NAMED, wordsRe, guard, damaged, damagedLine, real, stateHome, mirrorPath, planHash, isType, walkFiles, TYPES, LABEL, PROOF_PHASES, quick, FIX_ROUNDS, REVIEW_ROUNDS, norm, lower, clean, projectDir, flowDir, statePath, readJson, readState, writeState, isOn, rel, globToRe, matchAny, isTestFile, noTest, testFirst, taskOf, currentTask, readConfig, detectConfig, run, tail, runChecks, treeHash, writeVerify, stepList, waiting, stopWaiting, readStdin, nocase, keyLower, home: () => norm(os.homedir()) };

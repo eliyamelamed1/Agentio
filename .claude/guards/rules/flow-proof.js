@@ -3,7 +3,7 @@
 // SubagentStart/SubagentStop keep its ledger of helper agents still at work (flow-helpers.js): recorded once no rule blocked, never a block.
 module.exports = {
   id: 'flow-proof',
-  covers: ['workflow/skills/flow', 'guides/testing'],
+  covers: ['src/workflow/skills/flow', 'src/guides/testing'],
   event: ['Stop', 'SubagentStart', 'SubagentStop'], applies: 'any task', defaultOn: true,
   what: 'No end of turn while the checks are red, a seal is broken or files changed outside the task',
   run(input, ctx) {

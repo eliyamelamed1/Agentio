@@ -40,7 +40,7 @@ function why(c) {
 }
 module.exports = {
   id: 'no-bypass', NO_VERIFY,
-  covers: ['guides/git'],
+  covers: ['src/guides/git'],
   event: 'PreToolUse', applies: 'any task', defaultOn: true,
   what: '--no-verify, git commit -n, HUSKY=0, core.hooksPath, gh pr merge --admin, a gh api write to branch protection or rulesets: skipping the checks. A raw gh pr merge (only STATE ship merges)',
   run(input) {

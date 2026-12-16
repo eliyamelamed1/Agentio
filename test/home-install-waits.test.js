@@ -5,7 +5,7 @@
 const test = require('node:test'); const assert = require('node:assert');
 const fs = require('fs'); const path = require('path'); const cp = require('child_process');
 const TMP = require('./tmp.js'); const ROOT = path.resolve(__dirname, '..');
-const LIB = path.join(ROOT, 'workflow', 'hooks', 'flow-lib.js'); const L = require(LIB);
+const LIB = path.join(ROOT, 'src', 'workflow', 'hooks', 'flow-lib.js'); const L = require(LIB);
 const tmp = (p) => TMP.make(p).replace(/\\/g, '/');
 const WAIT = (f) => new RegExp('waiting\\s+\\.claude/' + f.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ' \\(refreshed when the flow closes\\)');
 
@@ -14,7 +14,7 @@ const WAIT = (f) => new RegExp('waiting\\s+\\.claude/' + f.replace(/[.*+?^${}()|
 function homeKit() {
   const k = tmp('agentiokitwait-'); const home = tmp('agentiohomewait-'); const stateHome = tmp('agentiostatewait-');
   for (const f of ['install.js', 'agentio.config.example.json']) fs.copyFileSync(path.join(ROOT, f), path.join(k, f));
-  for (const d of ['workflow', 'vendor', 'guides', 'team', 'guards', 'scripts']) fs.cpSync(path.join(ROOT, d), path.join(k, d), { recursive: true });
+  for (const d of ['workflow', 'vendor', 'guides', 'team', 'guards', 'scripts']) fs.cpSync(path.join(ROOT, 'src', d), path.join(k, 'src', d), { recursive: true });
   const env = Object.assign({}, process.env, { HOME: home, USERPROFILE: home, AGENTIO_TEST: '1', AGENTIO_FLOW_STATE_HOME: stateHome });
   delete env.FLOW_HOOK; delete env.CLAUDE_PROJECT_DIR; delete env.NODE_TEST_CONTEXT;
   const node = (args, e) => cp.spawnSync(process.execPath, args, { encoding: 'utf8', env: e || env, maxBuffer: 64 * 1024 * 1024 });
@@ -25,7 +25,7 @@ function homeKit() {
   /** The flow state of `forDir` (default: this home), at the path flow-lib's statePath gives when the home folder is stateHome. */
   const flow = (patch, forDir) => {
     fs.mkdirSync(k + '/.flow', { recursive: true });
-    const tasks = (patch && patch.tasks) || [{ id: 'T1', title: 'change the hooks', files: ['workflow/hooks/**'], tests: ['workflow/hooks/test/x.test.js'] }];
+    const tasks = (patch && patch.tasks) || [{ id: 'T1', title: 'change the hooks', files: ['src/workflow/hooks/**'], tests: ['src/workflow/hooks/test/x.test.js'] }];
     fs.writeFileSync(k + '/.flow/tasks.json', JSON.stringify(tasks)); fs.writeFileSync(k + '/.flow/plan.json', JSON.stringify({ title: 'x', tasks }));
     const state = Object.assign({ project: forDir || k, active: true, paused: false, type: 'feature', task: 'change the hooks',
       phases: ['questions', 'plan', 'tests', 'build', 'verify', 'simplify', 'review', 'retro', 'explain'], phase: 'build',
@@ -42,7 +42,7 @@ function homeKit() {
 test('a source hook the plan names waits while the flow is open; a hand edit of its live copy then fails', { timeout: 300000 }, () => {
   const h = homeKit(); h.flow();
   assert.equal(h.check().code, 0, 'a fresh install with an open flow passes');
-  fs.appendFileSync(h.k + '/workflow/hooks/flow-turn.js', '\n// changed by the flow\n');
+  fs.appendFileSync(h.k + '/src/workflow/hooks/flow-turn.js', '\n// changed by the flow\n');
   let r = h.check();
   assert.equal(r.code, 0, 'the plan\'s own file waits:\n' + r.out);
   assert.match(r.out, WAIT('hooks/flow-turn.js'));
@@ -55,7 +55,7 @@ test('a source hook the plan names waits while the flow is open; a hand edit of 
 
 test('a live copy deleted by hand fails, even when its source is a plan file', { timeout: 300000 }, () => {
   const h = homeKit(); h.flow();
-  fs.appendFileSync(h.k + '/workflow/hooks/flow-turn.js', '\n// changed by the flow\n');
+  fs.appendFileSync(h.k + '/src/workflow/hooks/flow-turn.js', '\n// changed by the flow\n');
   fs.rmSync(h.k + '/.claude/hooks/flow-turn.js');
   const r = h.check();
   assert.equal(r.code, 1, 'HEAD has the live file, the tree does not: a hand change:\n' + r.out);
@@ -64,7 +64,7 @@ test('a live copy deleted by hand fails, even when its source is a plan file', {
 
 test('a source no task names fails while the flow is open (and its manifest line with it)', { timeout: 300000 }, () => {
   const h = homeKit(); h.flow();
-  fs.appendFileSync(h.k + '/guides/code-style/SKILL.md', '\nA line no task covers.\n');
+  fs.appendFileSync(h.k + '/src/guides/code-style/SKILL.md', '\nA line no task covers.\n');
   const r = h.check();
   assert.equal(r.code, 1, r.out);
   assert.match(r.out, /differs\s+\.claude\/skills\/code-style\/SKILL\.md/);
@@ -72,8 +72,8 @@ test('a source no task names fails while the flow is open (and its manifest line
 });
 
 test('a guide the plan names waits, and the manifest line it changes waits with it', { timeout: 300000 }, () => {
-  const h = homeKit(); h.flow({ tasks: [{ id: 'T1', title: 'change a guide', files: ['guides/**'], tests: ['guides/test/guides.test.js'] }] });
-  fs.appendFileSync(h.k + '/guides/code-style/SKILL.md', '\nA line the plan covers.\n');
+  const h = homeKit(); h.flow({ tasks: [{ id: 'T1', title: 'change a guide', files: ['src/guides/**'], tests: ['src/guides/test/guides.test.js'] }] });
+  fs.appendFileSync(h.k + '/src/guides/code-style/SKILL.md', '\nA line the plan covers.\n');
   const r = h.check();
   assert.equal(r.code, 0, r.out);
   assert.match(r.out, WAIT('skills/code-style/SKILL.md'));
@@ -82,7 +82,7 @@ test('a guide the plan names waits, and the manifest line it changes waits with 
 
 test('no flow open, an unapproved plan, a closed or paused flow, another folder\'s flow, or the override without AGENTIO_TEST: drift fails as today', { timeout: 300000 }, () => {
   const h = homeKit();
-  fs.appendFileSync(h.k + '/workflow/hooks/flow-turn.js', '\n// changed\n');
+  fs.appendFileSync(h.k + '/src/workflow/hooks/flow-turn.js', '\n// changed\n');
   let r = h.check(); assert.equal(r.code, 1, 'no flow state at all:\n' + r.out); assert.match(r.out, /differs\s+\.claude\/hooks\/flow-turn\.js/);
   const file = h.flow({ phase: 'plan', approvals: { plan: false, explain: false }, approvedPlan: undefined });
   r = h.check(); assert.equal(r.code, 1, 'the plan is not approved:\n' + r.out); assert.doesNotMatch(r.out, WAIT('hooks/flow-turn.js'));
@@ -98,12 +98,12 @@ test('no flow open, an unapproved plan, a closed or paused flow, another folder\
 test('a source added or deleted in a plan folder waits; a missing settings hook entry still fails', { timeout: 300000 }, () => {
   const h = homeKit();
   // A hook the installed copy has at HEAD; the flow deletes its source, so .claude/hooks/flow-gone.js is extra until the flow closes.
-  fs.writeFileSync(h.k + '/workflow/hooks/flow-gone.js', '// a hook this flow removes\n');
+  fs.writeFileSync(h.k + '/src/workflow/hooks/flow-gone.js', '// a hook this flow removes\n');
   assert.equal(cp.spawnSync(process.execPath, [h.k + '/install.js', '--home'], { encoding: 'utf8', env: h.env }).status, 0);
   h.git('add', '-A'); h.git('commit', '-q', '-m', 'with flow-gone');
   h.flow();
-  fs.rmSync(h.k + '/workflow/hooks/flow-gone.js');
-  fs.writeFileSync(h.k + '/workflow/hooks/flow-new.js', '// a hook this flow adds\n');
+  fs.rmSync(h.k + '/src/workflow/hooks/flow-gone.js');
+  fs.writeFileSync(h.k + '/src/workflow/hooks/flow-new.js', '// a hook this flow adds\n');
   let r = h.check();
   assert.equal(r.code, 0, 'a new and a removed plan file both wait:\n' + r.out);
   assert.match(r.out, WAIT('hooks/flow-new.js')); assert.match(r.out, WAIT('hooks/flow-gone.js'));

@@ -38,7 +38,7 @@ reviewer must write it again". The record is written with `Write` or `Edit`: a s
 
 A role's `reviews:` comes from the kit's `team/roles.json` (installed as `.claude/team/roles.json`, generated from the roles).
 A project's own agent file counts only when the installer put it there and the kit still has that role, or when it is a role of the user's own name that says
-`reviews:`. No role both writes and reviews a class (`node team/lib.js --check`).
+`reviews:`. No role both writes and reviews a class (`node src/team/lib.js --check`).
 
 **Strong mode** adds identity. flow-guard records, out of the repo (`~/.claude/flow-state/<project>.authors.jsonl`), who
 wrote each file during the flow: the hook input's `agent_id`, or `main` when there is none. A record is refused when one

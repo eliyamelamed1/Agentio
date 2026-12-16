@@ -35,7 +35,7 @@ test('A test-run firing (marker set) does not count; a real one does, per event 
   out = doctor().out;
   assert.match(line(out, 'hooks seen'), /^✓ hooks seen +prompt 2x, last 0m ago · tool 1x, last 0m ago · stop 1x, last 0m ago$/);
   assert.match(line(out, 'sub-agent ids'), /^✓ sub-agent ids +seen \(1, last 0m ago\): strong independence mode is available$/);
-  const seen = JSON.parse(fs.readFileSync(require(path.join(K.ROOT, 'guards', 'firings.js')).seenPath(KIT.root), 'utf8'));
+  const seen = JSON.parse(fs.readFileSync(require(path.join(K.ROOT, 'src', 'guards', 'firings.js')).seenPath(KIT.root), 'utf8'));
   assert.equal(seen.recent.length, 4); assert.deepEqual(Object.keys(seen.recent[3]).sort(), ['agent', 'at', 'event', 'hookEventName', 'session', 'transcript']);
   assert.ok(!JSON.stringify(seen).includes('again'), 'no prompt text is kept');
 });
@@ -64,7 +64,7 @@ test('Review fix 1: a payload naming a transcript that is not Claude Code\'s (mi
   const fake = K.tmp('notclaude-') + '/s.jsonl'; fs.writeFileSync(fake, '{}\n');
   const stale = K.HOME + '/.claude/projects/-old/s.jsonl'; fs.mkdirSync(path.dirname(stale), { recursive: true }); fs.writeFileSync(stale, '{}\n');
   const old = new Date(Date.now() - 3 * 86400000); fs.utimesSync(stale, old, old);
-  const F = require(path.join(K.ROOT, 'guards', 'firings.js')); const before = fs.existsSync(F.seenPath(KIT.root)) ? fs.readFileSync(F.seenPath(KIT.root), 'utf8') : null;
+  const F = require(path.join(K.ROOT, 'src', 'guards', 'firings.js')); const before = fs.existsSync(F.seenPath(KIT.root)) ? fs.readFileSync(F.seenPath(KIT.root), 'utf8') : null;
   for (const tp of [K.HOME + '/.claude/projects/-kit/missing.jsonl', fake, stale]) fire('UserPromptSubmit', { prompt: 'hi', transcript_path: tp, session_id: 'forged' }, true);
   const after = fs.existsSync(F.seenPath(KIT.root)) ? fs.readFileSync(F.seenPath(KIT.root), 'utf8') : null;
   assert.equal(after, before, 'none of the three counted');

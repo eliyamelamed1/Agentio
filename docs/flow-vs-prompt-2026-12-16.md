@@ -2,7 +2,7 @@
 
 **Verdict: the flow does not beat a plain prompt on these tasks.** It scored higher on 1 of 5 tasks, lower on 2, and tied on 2; both
 sides passed every hidden test. It cost **36× the money, 10× the tokens and 7× the wall time** (both rounds: $42.64 against $1.18,
-600 min against 81 min). Rule and protocol: [evals/compare.md](../evals/compare.md) (issue 35, decision 0038). The numbers: [flow-vs-prompt-2026-12-16.json](flow-vs-prompt-2026-12-16.json) (`node evals/compare.js` on it gives this verdict).
+600 min against 81 min). Rule and protocol: [evals/compare.md](../evals/compare.md) (issue 35, decision 0038). The numbers: [flow-vs-prompt-2026-12-16.json](flow-vs-prompt-2026-12-16.json) (`node src/evals/compare.js` on it gives this verdict).
 
 ## The numbers
 
@@ -59,7 +59,7 @@ On the two invented tasks (a plain project with the kit installed) the flow ran 
 
 - **Tasks:** 3 past tasks of this repository replayed from the commit before each landed (a bug fix, a small feature, a refactor), with
   the merged fix's own tests as hidden tests; 2 invented tasks with written hidden tests. Each task's hidden tests fail on its start and
-  pass on its fix (`node evals/compare-run.js check`).
+  pass on its fix (`node src/evals/compare-run.js check`).
 - **Sides:** the flow (`/flow <task>`, the loose way) and one plain prompt (the task and "Test it."), both `claude -p` on haiku, the same
   tool list, a fresh copy each. The flow on a past task ran with the kit as committed at that commit (the same day as this kit); on an
   invented task with this kit installed. The plain side had no kit and no user settings.

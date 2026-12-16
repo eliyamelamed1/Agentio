@@ -2,7 +2,7 @@
 // The workflow engine before a tool call (workflow/hooks/flow-guard.js): plan lock, test lock, task files, kit protection.
 module.exports = {
   id: 'flow-guard',
-  covers: ['workflow/skills/flow', 'workflow/hooks', 'guides/testing', 'docs/decisions/0002-two-layers-guard-before-seals-after.md'],
+  covers: ['src/workflow/skills/flow', 'src/workflow/hooks', 'src/guides/testing', 'docs/decisions/0002-two-layers-guard-before-seals-after.md'],
   event: 'PreToolUse', applies: 'any task', defaultOn: true,
   what: 'Plan lock, test lock, task files, the kit and Claude\'s transcripts; hooks or kit scripts run by hand',
   // The loose way's records (flow-loose-guard.js) are saved in the commit: only when no rule blocked the call.

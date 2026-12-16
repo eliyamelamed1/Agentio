@@ -4,7 +4,7 @@
 // these two events the launcher never blocks, caps the text at 10,000 characters and logs it.
 module.exports = {
   id: 'flow-compact',
-  covers: ['workflow/skills/flow'],
+  covers: ['src/workflow/skills/flow'],
   event: ['PreCompact', 'SessionStart'], applies: 'any task', defaultOn: true,
   what: 'At a compaction: tells the summary what to keep (step, task, decisions, notes) and gives the flow\'s state back after it; never blocks',
   run(input, ctx) { const t = ctx.engine('flow-compact').text(ctx.event, input, ctx); return t ? { context: t } : null; },

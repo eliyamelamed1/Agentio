@@ -14,9 +14,9 @@
 //   node install.js --print         print the hooks block
 //   node install.js --doctor [dir]  one line per check (installed, wired, same as the sources, runs here, seen in a real session)
 const fs = require('fs'); const path = require('path');
-const { fwd, die } = require('./scripts/install/util');
-const C = require('./scripts/install/copy'); const S = require('./scripts/install/settings');
-const P = require('./workflow/hooks/agentio-packs.js'); // project packs: projects/<name>/.claude skills, agents and hooks (decision 0017)
+const { fwd, die } = require('./src/scripts/install/util');
+const C = require('./src/scripts/install/copy'); const S = require('./src/scripts/install/settings');
+const P = require('./src/workflow/hooks/agentio-packs.js'); // project packs: projects/<name>/.claude skills, agents and hooks (decision 0017)
 const USAGE = `Agentio installer
 
   node install.js <repo>            install the kit into <repo>/.claude/ and its launcher (one command per event) into <repo>/.claude/settings.json
@@ -53,18 +53,18 @@ function installRepo(repo, cloud, home) {
   const { kept, removed, retired } = C.writeManaged(repo, outs);
   if (home) C.markHome(repo);
   // The review depth the kit came with (checklist ids per reviewer file), out of the repo: a flow may not close with fewer (flow-pace.js).
-  require('./workflow/hooks/flow-pace.js').writeBaseline(require('./workflow/hooks/flow-lib.js'), fwd(repo));
+  require('./src/workflow/hooks/flow-pace.js').writeBaseline(require('./src/workflow/hooks/flow-lib.js'), fwd(repo));
   const count = (set) => Array.from(new Set(Object.keys(outs[set]).map(C.SETS[set].name))).length - kept[set].length;
   const lines = kept.guides.map(C.SETS.guides.kept).concat(kept.vendor.map(C.SETS.vendor.kept), kept.agents.map(C.SETS.agents.kept), C.removedLines(removed), C.retiredLines(retired), ['Installed into ' + fwd(repo) + '/.claude/ (hooks, guards, skill, vendor, ' + count('guides') + ' guides as skills, ' + count('agents') + ' roles as agents' + (count('vendor') ? ', ' + count('vendor') + ' vendored skill' + (count('vendor') === 1 ? '' : 's') + ' you asked for' : '') + ').', madeConfig ? 'Created agentio.config.json: fill in your commands.' : 'Kept your agentio.config.json.']);
   if (home) lines.push('Home repo: open Claude Code in ' + fwd(repo) + ' and put projects in projects/<name>/ (git clone <url> projects/<name>).', ...P.install(repo, local), 'A project\'s rules always on: add the line @projects/<name>/AGENTS.md to the home\'s CLAUDE.md (optional; it loads on every turn).');
   if (cloud) lines.push(...S.cloudScript(repo, projects));
   else lines.push(...S.wire(repo, rs), 'Commit .claude/ and agentio.config.json with your code. Restart Claude Code.');
-  const budget = require('./scripts/install/check').budgetLine(repo); if (/^Warning/.test(budget)) lines.push(budget); // over budget: said at the end, where it is read
-  if (home) lines.push(...require('./scripts/install/check').packLines(repo).filter((l) => /^Warning/.test(l))); // kit + project packs over it too
+  const budget = require('./src/scripts/install/check').budgetLine(repo); if (/^Warning/.test(budget)) lines.push(budget); // over budget: said at the end, where it is read
+  if (home) lines.push(...require('./src/scripts/install/check').packLines(repo).filter((l) => /^Warning/.test(l))); // kit + project packs over it too
   console.log(lines.join('\n'));
 }
 function check(home, pos) {
-  const K = require('./scripts/install/check');
+  const K = require('./src/scripts/install/check');
   const dir = repoArg(home ? pos[0] || __dirname : pos[0]); const notes = [];
   // The wrong mode says so in one line instead of listing every file that differs.
   const mode = K.modeMismatch(dir, home); if (mode) die(mode);
@@ -87,8 +87,8 @@ if (modes.length > 1 || (modes.length && target.length && !(modes[0] === '--chec
   die('These options cannot be combined: ' + flags.join(' ') + '. Nothing was changed.\n\n' + USAGE);
 if (!args.length || flags.includes('--help')) console.log(USAGE);
 else if (flags.includes('--print')) console.log(S.printBlock());
-else if (flags.includes('--doctor')) { const lines = require('./scripts/install/doctor').run(repoArg(pos[0] || __dirname)); console.log(lines.join('\n')); process.exitCode = lines.some((l) => l.startsWith('✗')) ? 1 : 0; }
-else if (flags.includes('--chat')) require('./scripts/install/chat').buildChat(pos[0], USAGE);
+else if (flags.includes('--doctor')) { const lines = require('./src/scripts/install/doctor').run(repoArg(pos[0] || __dirname)); console.log(lines.join('\n')); process.exitCode = lines.some((l) => l.startsWith('✗')) ? 1 : 0; }
+else if (flags.includes('--chat')) require('./src/scripts/install/chat').buildChat(pos[0], USAGE);
 else if (flags.includes('--remove')) S.removeRepo(repoArg(pos[0]));
 else if (flags.includes('--git-hook')) S.gitHook(repoArg(pos[0]));
 else if (flags.includes('--check')) check(flags.includes('--home'), pos);

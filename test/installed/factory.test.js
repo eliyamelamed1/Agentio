@@ -4,7 +4,7 @@
 const test = require('node:test'); const assert = require('node:assert');
 const K = require('./helper');
 const { fs, path, cp } = K;
-const FX = path.join(K.ROOT, 'workflow', 'skills', 'flow', 'test', 'fixtures');
+const FX = path.join(K.ROOT, 'src', 'workflow', 'skills', 'flow', 'test', 'fixtures');
 const fx = (n) => JSON.parse(fs.readFileSync(path.join(FX, n + '.json'), 'utf8'));
 const BODY = {
   Problem: '- Anyone can try passwords on an account without limit.',
@@ -91,7 +91,7 @@ test('Installed kit, home mode: the same card in projects/app', () => { cardToDo
 
 test('Installed kit: with Jira in the config the card\'s ticket is created and moved (a local stand-in for Jira)', async () => {
   const calls = K.tmp('jiracalls-') + '/calls.jsonl'; fs.writeFileSync(calls, '');
-  const srv = cp.spawn(process.execPath, [path.join(K.ROOT, 'factory', 'test', 'fake-jira.js'), calls], { stdio: ['ignore', 'pipe', 'inherit'] });
+  const srv = cp.spawn(process.execPath, [path.join(K.ROOT, 'src', 'factory', 'test', 'fake-jira.js'), calls], { stdio: ['ignore', 'pipe', 'inherit'] });
   try {
     const port = await new Promise((res, rej) => { srv.stdout.on('data', (b) => { const m = /port (\d+)/.exec(String(b)); if (m) res(m[1]); }); srv.on('exit', rej); });
     const kit = K.install('repo'); const env = { T_USER: 'me@example.com', T_TOKEN: 'test-only' };
@@ -124,5 +124,5 @@ test('Installed kit: the weekly check adds nothing until due, then one line; the
   const e = K.pre(kit, 'Edit', { file_path: kit.claude + '/factory/lib.js', old_string: "'use strict';", new_string: "'use strict'; // x" });
   assert.equal(e.code, 2, 'the factory code is kit code: locked while a flow is open'); assert.match(e.err, /kit/);
   const env = K.cleanEnv(); env.HOME = K.tmp('ctxhome-'); env.USERPROFILE = env.HOME;
-  const c = cp.spawnSync(process.execPath, [path.join(K.ROOT, 'guards', 'context.js'), kit.root], { encoding: 'utf8', env }); assert.equal(c.status, 0, c.stdout + c.stderr);
+  const c = cp.spawnSync(process.execPath, [path.join(K.ROOT, 'src', 'guards', 'context.js'), kit.root], { encoding: 'utf8', env }); assert.equal(c.status, 0, c.stdout + c.stderr);
 });

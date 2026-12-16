@@ -28,14 +28,14 @@ flowchart LR
 | [`factory/`](factory/) | Opt-in cards on top of `/flow`: intake rounds, risk tiers, the three stops as gates, an optional tracker, and the weekly check | Ready |
 | [`evals/`](evals/) | Did a change to the kit help? Level 1 (coverage, mechanics, cost) on every change; Level 2 (blind full runs by fresh agents) before a release; the retro gate | Ready |
 
-Why the kit is built the way it is: the decision records in [docs/decisions/](docs/decisions/). What is in it, when each thing runs, on which model and what enforces it: one page built from the repo, [docs/guide.html](docs/guide.html) (`node scripts/guide.js`; `--check` runs with `node run-tests.js`).
+Why the kit is built the way it is: the decision records in [docs/decisions/](docs/decisions/). What is in it, when each thing runs, on which model and what enforces it: one page built from the repo, [docs/guide.html](docs/guide.html) (`node src/scripts/guide.js`; `--check` runs with `node run-tests.js`).
 
 ## guards in short
 
 - `settings.json` runs one command per event, `.claude/guards/launch.js`: the flow's rules first, then generic ones (secrets, force-push, `rm -r` on a root, a push to main the user did not ask for, a push while checks are red). One answer per event.
 - Musts are hooks, not advice ([0019](docs/decisions/0019-musts-are-enforced.md)): a spawn runs on the model `team/models.json` gives its role or task (`model ok` allows one other); with no flow open in a code repo a second or a new file is blocked (`flow off` allows the session; the loose way records it instead, and frees the files of the flow that just closed); UI work leaves verify only with a fresh desktop and phone screenshot.
 - Switch a generic rule off per project: `"rules": { "<id>": false }` in `agentio.config.json`. The list: [guards/README.md](guards/README.md).
-- `node guards/context.js` counts the text that loads on every turn against `contextBudget`; the hooks' own text per turn is capped.
+- `node src/guards/context.js` counts the text that loads on every turn against `contextBudget`; the hooks' own text per turn is capped.
 - An approval counts only when it is your whole message, and each one leaves a receipt: the same turn says what was approved, and `flow-state.js status` lists every approval with its time and message, so a forged one shows up in `status` (if you look; it is not refused).
 
 ## factory in short
@@ -48,8 +48,8 @@ Why the kit is built the way it is: the decision records in [docs/decisions/](do
 
 ## evals in short
 
-- `node evals/check.js --compare` (also run by `node run-tests.js`): mechanics cases through a really installed kit, coverage of planted-defect review cases, and the cost; better, same or worse per case against `evals/baseline.json`. Coverage means the reviewer is told to look, not that a model caught it.
-- `node evals/run.js plan|score-plan|report`: blind before/after runs by fresh agents; the kit writes the packets and the key, the orchestrating session spawns the agents. 3 runs per side, or it is noise.
+- `node src/evals/check.js --compare` (also run by `node run-tests.js`): mechanics cases through a really installed kit, coverage of planted-defect review cases, and the cost; better, same or worse per case against `evals/baseline.json`. Coverage means the reviewer is told to look, not that a model caught it.
+- `node src/evals/run.js plan|score-plan|report`: blind before/after runs by fresh agents; the kit writes the packets and the key, the orchestrating session spawns the agents. 3 runs per side, or it is noise.
 - In the kit's own repo a retro rule that makes any case worse is rolled back before the flow leaves retro. Details: [evals/README.md](evals/README.md).
 
 ## Two ways: the loose way and the strict way
@@ -178,32 +178,32 @@ Other people's skills live in [`vendor/`](vendor/), one folder per author with t
 <!-- vendor:start -->
 | skill | license | where | installs |
 |---|---|---|---|
-| i-have-adhd | MIT | vendor/ayghri/i-have-adhd | with the flow |
-| animation-vocabulary | MIT | vendor/emilkowalski/animation-vocabulary | opt-in |
-| apple-design | MIT | vendor/emilkowalski/apple-design | opt-in |
-| emil-design-eng | MIT | vendor/emilkowalski/emil-design-eng | opt-in |
-| find-animation-opportunities | MIT | vendor/emilkowalski/find-animation-opportunities | opt-in |
-| improve-animations | MIT | vendor/emilkowalski/improve-animations | opt-in |
-| pick-ui-library | MIT | vendor/emilkowalski/pick-ui-library | opt-in |
-| prototype | MIT | vendor/emilkowalski/prototype | opt-in |
-| review-animations | MIT | vendor/emilkowalski/review-animations | opt-in |
-| code-review | MIT | vendor/mattpocock/code-review | with the flow |
-| codebase-design | MIT | vendor/mattpocock/codebase-design | opt-in |
-| diagnosing-bugs | MIT | vendor/mattpocock/diagnosing-bugs | with the flow |
-| domain-modeling | MIT | vendor/mattpocock/domain-modeling | with the flow |
-| grill-me | MIT | vendor/mattpocock/grill-me | opt-in |
-| grill-with-docs | MIT | vendor/mattpocock/grill-with-docs | opt-in |
-| grilling | MIT | vendor/mattpocock/grilling | with the flow |
-| improve-codebase-architecture | MIT | vendor/mattpocock/improve-codebase-architecture | opt-in |
-| retro | MIT | vendor/mattpocock/retro | with the flow |
-| tdd | MIT | vendor/mattpocock/tdd | with the flow |
-| to-spec | MIT | vendor/mattpocock/to-spec | with the flow |
-| to-tickets | MIT | vendor/mattpocock/to-tickets | with the flow |
-| wayfinder | MIT | vendor/mattpocock/wayfinder | opt-in |
-| writing-for-agents | MIT | vendor/mattpocock/writing-for-agents | with the flow |
-| neon | Apache-2.0 | vendor/neondatabase/neon | opt-in |
-| neon-postgres | Apache-2.0 | vendor/neondatabase/neon-postgres | opt-in |
-| task-observer | CC-BY-4.0 | vendor/rebelytics/task-observer | opt-in |
+| i-have-adhd | MIT | src/vendor/ayghri/i-have-adhd | with the flow |
+| animation-vocabulary | MIT | src/vendor/emilkowalski/animation-vocabulary | opt-in |
+| apple-design | MIT | src/vendor/emilkowalski/apple-design | opt-in |
+| emil-design-eng | MIT | src/vendor/emilkowalski/emil-design-eng | opt-in |
+| find-animation-opportunities | MIT | src/vendor/emilkowalski/find-animation-opportunities | opt-in |
+| improve-animations | MIT | src/vendor/emilkowalski/improve-animations | opt-in |
+| pick-ui-library | MIT | src/vendor/emilkowalski/pick-ui-library | opt-in |
+| prototype | MIT | src/vendor/emilkowalski/prototype | opt-in |
+| review-animations | MIT | src/vendor/emilkowalski/review-animations | opt-in |
+| code-review | MIT | src/vendor/mattpocock/code-review | with the flow |
+| codebase-design | MIT | src/vendor/mattpocock/codebase-design | opt-in |
+| diagnosing-bugs | MIT | src/vendor/mattpocock/diagnosing-bugs | with the flow |
+| domain-modeling | MIT | src/vendor/mattpocock/domain-modeling | with the flow |
+| grill-me | MIT | src/vendor/mattpocock/grill-me | opt-in |
+| grill-with-docs | MIT | src/vendor/mattpocock/grill-with-docs | opt-in |
+| grilling | MIT | src/vendor/mattpocock/grilling | with the flow |
+| improve-codebase-architecture | MIT | src/vendor/mattpocock/improve-codebase-architecture | opt-in |
+| retro | MIT | src/vendor/mattpocock/retro | with the flow |
+| tdd | MIT | src/vendor/mattpocock/tdd | with the flow |
+| to-spec | MIT | src/vendor/mattpocock/to-spec | with the flow |
+| to-tickets | MIT | src/vendor/mattpocock/to-tickets | with the flow |
+| wayfinder | MIT | src/vendor/mattpocock/wayfinder | opt-in |
+| writing-for-agents | MIT | src/vendor/mattpocock/writing-for-agents | with the flow |
+| neon | Apache-2.0 | src/vendor/neondatabase/neon | opt-in |
+| neon-postgres | Apache-2.0 | src/vendor/neondatabase/neon-postgres | opt-in |
+| task-observer | CC-BY-4.0 | src/vendor/rebelytics/task-observer | opt-in |
 | impeccable | Apache-2.0 | https://github.com/pbakaus/impeccable/tree/fd00b34ef636a3b69b82e500b18370664dc9274e/.claude/skills/impeccable | link only |
 | neon-ai-gateway | Apache-2.0 | https://github.com/neondatabase/agent-skills/tree/main/skills/neon-ai-gateway | link only |
 | neon-auth | Apache-2.0 | https://github.com/neondatabase/agent-skills/tree/main/skills/neon-auth | link only |

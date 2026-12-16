@@ -135,7 +135,7 @@ test('--chat builds a valid .skill ZIP with flow-chat/ and the project rules tem
   const z = readZip(fs.readFileSync(file)); const names = Object.keys(z);
   assert.ok(names.every((n) => n.startsWith('flow-chat/') && !n.includes('\\')), names.join());
   for (const n of ['flow-chat/SKILL.md', 'flow-chat/PROJECT-RULES.template.md', 'flow-chat/build-page.js', 'flow-chat/checklists.md', 'flow-chat/pages.md', 'flow-chat/page-template.html']) assert.ok(names.includes(n), n);
-  assert.deepEqual(z['flow-chat/SKILL.md'], fs.readFileSync(path.join(ROOT, 'workflow/skills/flow-chat/SKILL.md')));
+  assert.deepEqual(z['flow-chat/SKILL.md'], fs.readFileSync(path.join(ROOT, 'src/workflow/skills/flow-chat/SKILL.md')));
   assert.deepEqual(z['flow-chat/PROJECT-RULES.template.md'], fs.readFileSync(out + '/PROJECT-RULES.template.md'));
   const t = read(out + '/PROJECT-RULES.template.md'); assert.ok(t.split('\n').length < 40, 'under 40 lines'); assert.match(t, /desktop/i); assert.match(t, /approve/i);
 });
@@ -160,9 +160,9 @@ test('after a repo install the hooks work from the repo copy', () => {
   assert.equal(sh.status, 2, sh.stderr);
 });
 test('The settings backup: a user repo keeps its first original once; the kit\'s own folder (settings.json in git) gets none', () => {
-  const U = require(path.join(__dirname, '..', 'workflow', 'hooks', 'agentio-user-hooks.js'));
+  const U = require(path.join(__dirname, '..', 'src', 'workflow', 'hooks', 'agentio-user-hooks.js'));
   const d = fs.mkdtempSync(path.join(os.tmpdir(), 'bak-')); const f = d + '/settings.json'; fs.writeFileSync(f, '{}');
   assert.equal(U.save(f, { a: 1 }, '{}', true), true); assert.equal(fs.existsSync(f + '.before-agentio'), false, 'no backup when asked');
   assert.equal(U.save(f, { a: 2 }, fs.readFileSync(f, 'utf8')), true); assert.equal(fs.existsSync(f + '.before-agentio'), true, 'a user repo keeps one');
-  assert.match(fs.readFileSync(path.join(__dirname, '..', 'scripts', 'install', 'settings.js'), 'utf8'), /U\.save\(rs\.file, rs\.s, rs\.raw, kitItself\)/);
+  assert.match(fs.readFileSync(path.join(__dirname, '..', 'src', 'scripts', 'install', 'settings.js'), 'utf8'), /U\.save\(rs\.file, rs\.s, rs\.raw, kitItself\)/);
 });

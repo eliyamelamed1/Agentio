@@ -42,7 +42,7 @@ const done = (src, at, from, to) => ({ text: src.slice(0, at) + to + src.slice(a
 
 const SRC = /\.[cm]?[jt]sx?$/; const SAFE = /^[\w.@+/-]+$/; const NOT_SOURCE = /^(\.flow|\.claude|\.git|node_modules)\//i;
 // The kit's hook and guard sources: flipped only when the approved plan of the open flow names the file (never the live .claude/ copy).
-const KIT_SRC = /^(guards|workflow\/hooks)\//i;
+const KIT_SRC = /^src\/(guards|workflow\/hooks)\//i;
 const planNames = (dir, rel) => { const st = L.readState(dir); return L.isOn(st) && !!(st.approvals && st.approvals.plan) && !!L.taskOf(st, rel); };
 const backupPath = (dir) => path.join(L.flowDir(dir), 'mutate-backup.json');
 const LIVE_MS = 3 * 3600 * 1000; // a backup older than this is a dead run's even if its process id was reused
@@ -57,7 +57,7 @@ function refusal(dir, file, back) {
   if (L.isTestFile(rel)) return rel + ' is a test file. Give the source file the tests should guard.';
   if (NOT_SOURCE.test(rel) || !SRC.test(rel)) return rel + ' is not project source code (JS or TS only; never .flow, .claude, .git or the kit itself).';
   // A backup (back) is put back whatever the plan says now: a flipped kit source is never left behind.
-  if (KIT_SRC.test(rel) && !back && !planNames(dir, rel)) return rel + ' is a kit source (guards/, workflow/hooks/): it is flipped only when the approved plan of the open flow names it; the live .claude/ copy never.';
+  if (KIT_SRC.test(rel) && !back && !planNames(dir, rel)) return rel + ' is a kit source (src/guards/, src/workflow/hooks/): it is flipped only when the approved plan of the open flow names it; the live .claude/ copy never.';
   return null;
 }
 /** Puts back the file a mutate run left flipped (killed hard). A line when it did, '' when nothing waited, null when that run is live.

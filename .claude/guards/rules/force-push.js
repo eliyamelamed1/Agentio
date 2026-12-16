@@ -3,7 +3,7 @@
 const C = require('../cmd');
 module.exports = {
   id: 'force-push',
-  covers: ['guides/git'],
+  covers: ['src/guides/git'],
   event: 'PreToolUse', applies: 'any task', defaultOn: true,
   what: 'git push --force, -f, --force-with-lease, +ref or --mirror',
   run(input) {

@@ -1,0 +1,33 @@
+{
+  "_help": "The kit's own generated-files map for the plan page (src/workflow/skills/flow/build-page.js, missedFiles): when a task lists a file matching `when`, each `then` file follows from it (rebuilt by a script, or kept in step by a test) and the page names it when no task lists it. A project puts the same list in agentio.config.json under flow.generated. Who writes each: docs/decisions/INDEX.md: node src/scripts/decisions.js --write; docs/guide.html and the counts of docs/overview.html: node src/scripts/guide.js (it reads the skills' and roles' frontmatter, the rules, the eval cases and baseline, the READMEs' tables, the scripts' header lines); src/guards/README.md: node src/guards/context.js --rules --write; src/guides/INDEX.md: node src/guides/lib.js --write; src/factory/README.md: node src/factory/contents.js --write; src/evals/UNCOVERED.md: every checklist id of the roles, the guides and review.md is used by an eval case or listed there (src/evals/lib.js idAudit); src/factory/weekly-check/depends-on.md: src/factory/test/weekly.test.js checks it names every hook event, input field and settings key the hooks, guards and factory code read.",
+  "generated": [
+    { "when": "docs/decisions/*.md", "then": ["docs/decisions/INDEX.md", "docs/guide.html", "docs/overview.html"] },
+    { "when": "src/workflow/skills/flow/review.md", "then": ["src/evals/UNCOVERED.md"] },
+    { "when": "src/team/roles/*.md", "then": ["src/evals/UNCOVERED.md", "docs/guide.html"] },
+    { "when": "src/guides/*/SKILL.md", "then": ["src/evals/UNCOVERED.md", "src/guides/INDEX.md", "docs/guide.html"] },
+    { "when": "src/factory/**", "then": ["src/factory/README.md"] },
+    { "when": "src/guards/rules/*.js", "then": ["src/guards/README.md", "docs/guide.html", "docs/overview.html", "src/factory/weekly-check/depends-on.md"] },
+    { "when": "src/guards/layers.json", "then": ["src/guards/README.md", "docs/guide.html"] },
+    { "when": "src/workflow/hooks/agentio-user-hooks.js", "then": ["src/factory/weekly-check/depends-on.md"] },
+    { "when": "src/workflow/hooks/*.js", "then": ["src/factory/weekly-check/depends-on.md"] },
+    { "when": "src/guards/*.js", "then": ["src/factory/weekly-check/depends-on.md"] },
+    { "when": "src/factory/**/*.js", "then": ["src/factory/weekly-check/depends-on.md"] },
+    { "when": "src/evals/cases/**", "then": ["docs/guide.html", "docs/overview.html"] },
+    { "when": "README.md", "then": ["docs/guide.html"] },
+    { "when": "src/workflow/README.md", "then": ["docs/guide.html"] },
+    { "when": "src/workflow/skills/*/SKILL.md", "then": ["docs/guide.html"] },
+    { "when": "src/team/models.json", "then": ["docs/guide.html"] },
+    { "when": "src/factory/README.md", "then": ["docs/guide.html"] },
+    { "when": "src/factory/**/SKILL.md", "then": ["docs/guide.html"] },
+    { "when": "src/factory/templates/risk-tiers.json", "then": ["docs/guide.html"] },
+    { "when": "src/evals/SKILL.md", "then": ["docs/guide.html"] },
+    { "when": "src/evals/UNCOVERED.md", "then": ["docs/guide.html"] },
+    { "when": "src/evals/baseline.json", "then": ["docs/guide.html"] },
+    { "when": "src/vendor/sources.json", "then": ["docs/guide.html"] },
+    { "when": "src/scripts/*.js", "then": ["docs/guide.html"] },
+    { "when": "src/scripts/guide-enforcement.json", "then": ["docs/guide.html"] },
+    { "when": "install.js", "then": ["docs/guide.html"] },
+    { "when": "run-tests.js", "then": ["docs/guide.html"] },
+    { "when": "agentio.config.example.json", "then": ["docs/guide.html"] }
+  ]
+}

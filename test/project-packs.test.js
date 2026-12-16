@@ -8,7 +8,7 @@ const fs = require('fs'); const os = require('os'); const path = require('path')
 const ROOT = path.resolve(__dirname, '..');
 // The shell Claude Code runs a hook command with: sh here, Git Bash on Windows (it has no /bin/sh).
 const SH = process.platform === 'win32' ? 'bash' : '/bin/sh';
-const P = require(path.join(ROOT, 'workflow', 'hooks', 'agentio-packs.js'));
+const P = require(path.join(ROOT, 'src', 'workflow', 'hooks', 'agentio-packs.js'));
 const made = []; // every temp folder (they hold installed kit copies): removed when the file is done
 const tmp = (p) => { const d = TMP.make(p).replace(/\\/g, '/'); made.push(d); return d; };
 test.after(() => { for (const d of made) ((d) => { try { fs.rmSync(d, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); } catch (e) { process.stderr.write('# temp folder left (' + e.code + ', still in use on Windows): ' + d + '\n'); } })(d); });
@@ -102,7 +102,7 @@ test('--remove takes out the packs, our hook entries and the exclude block; the 
 
 test('budget: pack descriptions are measured per project, outside the kit\'s totals; --home --check prints the number', () => {
   const w = world(); assert.equal(w.run('--home', w.dir).status, 0);
-  const X = require(path.join(ROOT, 'guards', 'context.js'));
+  const X = require(path.join(ROOT, 'src', 'guards', 'context.js'));
   const bare = tmp('agentiopk-bare-'); const r0 = cp.spawnSync(process.execPath, [path.join(ROOT, 'install.js'), '--home', bare], { encoding: 'utf8', env: w.env }); assert.equal(r0.status, 0);
   const m = X.measure(w.dir); const m0 = X.measure(bare);
   assert.equal(m.totals.skills, m0.totals.skills, 'the kit\'s skills total does not count project skills'); assert.equal(m.totals.agents, m0.totals.agents);
@@ -171,7 +171,7 @@ test('a project agent named like a kit role is an addendum beside it: <project>-
   assert.ok(json(w.dir + '/.claude/agentio-installed.json').agents.includes('codebase-owner'));
   assert.match(read(w.dir + '/.claude/agents/a-codebase-owner.md'), /^---\nname: a-codebase-owner\ndescription: "\[a\] a additions to codebase-owner; read the kit role first\. Also checks our migrations\."\n---\nExtra\.\n$/);
   assert.equal(json(w.dir + '/.claude/agentio-packs.json').projects.a.addenda['a-codebase-owner'], 'codebase-owner');
-  assert.equal(require(path.join(ROOT, 'workflow', 'hooks', 'agentio-packs.js')).addendumRole(w.dir + '/projects/a', 'a-codebase-owner'), 'codebase-owner');
+  assert.equal(require(path.join(ROOT, 'src', 'workflow', 'hooks', 'agentio-packs.js')).addendumRole(w.dir + '/projects/a', 'a-codebase-owner'), 'codebase-owner');
 });
 
 test('project config: each project\'s "vendor" list is installed too (union with the home\'s); a bad one stops the install', () => {
@@ -188,12 +188,12 @@ test('project config: each project\'s "vendor" list is installed too (union with
 test('project config: evals casesDirs of each project count when evals run with --project <home>', () => {
   const w = world(); assert.equal(w.run('--home', w.dir).status, 0);
   put(w.dir + '/projects/a/agentio.config.json', JSON.stringify({ evals: { casesDirs: ['evals-cases'] } }));
-  const E = require(path.join(ROOT, 'evals', 'lib.js')); const roots = E.caseRoots(w.dir);
+  const E = require(path.join(ROOT, 'src', 'evals', 'lib.js')); const roots = E.caseRoots(w.dir);
   assert.deepEqual(roots.slice(1).map((x) => [x.source, x.dir.replace(/\\/g, '/')]), [['project a', w.dir + '/projects/a/evals-cases']]);
   assert.equal(E.caseRoots(w.dir + '/projects/a')[1].source, 'project', 'a project on its own: as before');
 });
 
-const R = require(path.join(ROOT, 'workflow', 'hooks', 'agentio-packs-run.js'));
+const R = require(path.join(ROOT, 'src', 'workflow', 'hooks', 'agentio-packs-run.js'));
 test('scope: a merged project hook concerns its project only (tool paths, shell command, session cwd), with / and \\ paths', () => {
   const pre = (ti, cwd) => ({ hook_event_name: 'PreToolUse', tool_name: ti.command ? 'Bash' : 'Edit', tool_input: ti, cwd });
   for (const [home, sep] of [['/h', '/'], ['D:\\work\\h', '\\']]) {
@@ -224,15 +224,15 @@ test('scope: the home\'s active flow project counts for prompt and stop events',
   const w = world(); fs.mkdirSync(w.dir + '/projects/a', { recursive: true });
   const code = "const H=require(process.argv[1]+'/flow-home.js');H.writePointer(process.argv[2],'a');const R=require(process.argv[1]+'/agentio-packs-run.js');" +
     "console.log(JSON.stringify([R.inScope(process.argv[2],'a',{hook_event_name:'Stop',cwd:process.argv[2]}),R.inScope(process.argv[2],'b',{hook_event_name:'Stop',cwd:process.argv[2]})]))";
-  const r = cp.spawnSync(process.execPath, ['-e', code, path.join(ROOT, 'workflow', 'hooks'), w.dir], { encoding: 'utf8', env: w.env }); assert.equal(r.status, 0, r.stderr);
+  const r = cp.spawnSync(process.execPath, ['-e', code, path.join(ROOT, 'src', 'workflow', 'hooks'), w.dir], { encoding: 'utf8', env: w.env }); assert.equal(r.status, 0, r.stderr);
   assert.deepEqual(JSON.parse(r.stdout), [true, false]);
 });
 
 test('scope: several flows open and none picked: every project\'s prompt and stop hooks run (fail closed)', () => {
-  const w = world(); const st = path.join(ROOT, 'workflow', 'hooks', 'flow-state.js');
+  const w = world(); const st = path.join(ROOT, 'src', 'workflow', 'hooks', 'flow-state.js');
   for (const p of ['a', 'b']) { cp.spawnSync('git', ['init', '-q'], { cwd: w.dir + '/projects/' + p }); assert.equal(cp.spawnSync(process.execPath, [st, 'start', 'feature', 'x ' + p], { cwd: w.dir + '/projects/' + p, encoding: 'utf8', env: w.env }).status, 0); }
   const code = "const R=require(process.argv[1]+'/agentio-packs-run.js');const s={hook_event_name:'UserPromptSubmit',cwd:process.argv[2]};console.log(JSON.stringify([R.inScope(process.argv[2],'a',s),R.inScope(process.argv[2],'b',s),R.inScope(process.argv[2],'c',s)]))";
-  const r = cp.spawnSync(process.execPath, ['-e', code, path.join(ROOT, 'workflow', 'hooks'), w.dir], { encoding: 'utf8', env: w.env }); assert.equal(r.status, 0, r.stderr);
+  const r = cp.spawnSync(process.execPath, ['-e', code, path.join(ROOT, 'src', 'workflow', 'hooks'), w.dir], { encoding: 'utf8', env: w.env }); assert.equal(r.status, 0, r.stderr);
   assert.deepEqual(JSON.parse(r.stdout), [true, true, true]);
 });
 

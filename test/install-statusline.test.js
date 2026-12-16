@@ -3,7 +3,7 @@
 const test = require('node:test'); const assert = require('node:assert'); const fs = require('fs'); const path = require('path');
 const T = require('./tmp');
 const HOME = T.make('sl-home-'); process.env.HOME = HOME; process.env.USERPROFILE = HOME;
-const S = require('../scripts/install/settings.js');
+const S = require('../src/scripts/install/settings.js');
 const file = path.join(HOME, '.claude', 'settings.json');
 const put = (o) => { fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, JSON.stringify(o)); };
 

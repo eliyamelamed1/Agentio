@@ -22,7 +22,7 @@ const block = (why) => { throw new Blocked('[flow-guard] Blocked: ' + why + '\nW
 const record = (written, input) => { if (written && written.length) L.guard('independence').record(written, input); };
 // The evals' scripts and baseline are locked like them: the retro gate and the scores must not be edited to pass; the cases stay editable.
 // The kit's sources in a home: install.js copies them over the live hooks, so they are as live as the hooks (the independence guard and the model table too; the role .md files stay editable). guides/lib.js is loaded by install.js; the facts scan and its allowlist decide what may ship, so they are locked too; the guides' own .md text stays editable.
-const KIT_SOURCE = /^(workflow\/.+|vendor\/.+|factory\/(.+\.js|templates\/.+)|evals\/([^/]+\.js|baseline\.json)|install\.js|scripts\/install\/.+\.js|run-tests\.js|scripts\/guide(-html)?\.js|guides\/lib\.js|scripts\/facts-(scan\.js|allow\.json)|guards\/.+\.js|team\/(lib\.js|models\.json|roles\.json))$/;
+const KIT_SOURCE = /^(src\/(workflow\/.+|vendor\/.+|factory\/(.+\.js|templates\/.+)|evals\/([^/]+\.js|baseline\.json)|scripts\/install\/.+\.js|scripts\/guide(-html)?\.js|guides\/lib\.js|scripts\/facts-(scan\.js|allow\.json)|guards\/.+\.js|team\/(lib\.js|models\.json|roles\.json))|install\.js|run-tests\.js)$/;
 /** One PreToolUse call: { block: text } or { written } (the writes the independence guard records). Run alone, the file records them at
  *  once; the launcher (guards/launch.js) passes record: false and records them only after every rule let the call through.
  *  Fail closed: a guard that crashes blocks (Claude Code lets a call through on any exit but 2). */
@@ -43,13 +43,13 @@ const tool = input.tool_name || '';
 const ti = input.tool_input || {};
 const home = L.real(L.home());
 // The repo (or home) whose hooks are running: <kit>/.claude/hooks or <kit>/workflow/hooks. Its scripts are trusted and, while a flow is open, locked.
-const RUNNING_KIT = L.real(L.norm(path.resolve(__dirname, '..', '..')));
+const RUNNING_KIT = L.real(L.norm(L.kitRoot(__dirname)));
 const startDir = L.real(L.clean(path.resolve(root, L.norm(input.cwd || root))));
 // The kit inside a project (.claude/ and agentio.config.json). The agent never edits it while that project's flow is open.
 const KIT_IN_PROJECT = /^(\.claude\/hooks\/(flow-[^/]*\.js|agentio-(user-hooks|packs(-run|-lib)?)\.js|independence\.js)|\.claude\/guards\/.+\.js|\.claude\/factory\/.+|\.claude\/team\/(lib\.js|models\.json|roles\.json)|\.claude\/settings(\.local)?\.json|\.claude\/skills\/flow\/(build-page\.js|plan-page\.js|modules-svg\.js|page-template\.html|plan-template\.html|overview-template\.html)|agentio\.config\.json|\.claude\/agentio-cloud-setup\.sh|\.claude\/agents\/[^/]+\.md|\.claude\/agentio-installed\.json)$/; // agents: the supervisor's role (flow-supervisor.js)
 // KIT_SOURCE (the kit's sources in a home) is at the top of this file: flow-home.js reads it too.
 // The skill's own text (SKILL.md, LESSONS.md ...) stays editable in every phase: the retro improves it. Its source too.
-const SKILL_TEXT = /^(\.claude|workflow)\/skills\/flow\/[^/]+\.md$/i;
+const SKILL_TEXT = /^(\.claude|src\/workflow)\/skills\/flow\/[^/]+\.md$/i;
 // The real state is outside the repo; the message names it, and the one command only the user can type (flow-turn handles it).
 const CORRUPT = (dir, name) => L.damaged(dir, name, !!homeRepo);
 
@@ -75,11 +75,11 @@ if (WIT.SCHEDULE.test(tool)) { if (flows.length) block('this schedules a prompt 
 // ---- what this call writes ----
 // A command under a missing or unknown tool name is still read as a shell command (both readings in full): fail closed, never skipped.
 const shell = tool === 'Bash' || tool === 'PowerShell' || (typeof ti.command === 'string' && !ti.file_path && !ti.notebook_path);
-W.hookDirs.push(root + '/.claude/hooks', root + '/workflow/hooks', root + '/.claude/guards', root + '/guards');
+W.hookDirs.push(root + '/.claude/hooks', root + '/src/workflow/hooks', root + '/.claude/guards', root + '/src/guards');
 // A script file the guard reads before it runs (flow-walk scriptRun): the kit's own scripts are trusted, the rest are read.
 // Trusted where they live: under the project root, and under the kit these hooks run from. The session can start above the kit repo
 // (CLAUDE_PROJECT_DIR one folder above it), or in another repo with no kit of its own: the flow hook still prints this kit's flow-state.js.
-const kitTrust = (base, abs) => { const r = L.rel(L.real(base), abs); return r !== null && (KIT_IN_PROJECT.test(r) || (H.isHome(base) || fs.existsSync(base + '/workflow/hooks/flow-lib.js')) && KIT_SOURCE.test(r) && require('./flow-script').kitSourceOk(base, abs, r)); }; // a changed source that reaches the records is read
+const kitTrust = (base, abs) => { const r = L.rel(L.real(base), abs); return r !== null && (KIT_IN_PROJECT.test(r) || (H.isHome(base) || fs.existsSync(base + '/src/workflow/hooks/flow-lib.js')) && KIT_SOURCE.test(r) && require('./flow-script').kitSourceOk(base, abs, r)); }; // a changed source that reaches the records is read
 W.trusted.push((abs) => kitTrust(root, abs) || kitTrust(RUNNING_KIT, abs));
 W.trusted.push((abs) => require('./flow-script').worktreeKitScript(root, abs, (r) => KIT_IN_PROJECT.test(r) || KIT_SOURCE.test(r)), (abs, args) => require('./flow-script').kitScript(root, abs, args), (abs, args) => require('./flow-script').kitCloneScript(root, abs, args));
 let items;
@@ -124,7 +124,7 @@ items = items.filter((it) => !(it.viaTool && startProject && L.rel(L.real(startP
 // ---- pass 1: once for all flows ----
 // The loose way runs it and names what it changed after, but in a kit home for a project's flow (the kit's sources are live there).
 // The loose way lets it through only when it can carry nothing of the safety list (flow-loose-guard.js unsafe): else its reason.
-const blindOk = (it) => LG.blind(homeRepo && fs.existsSync(homeRepo + '/workflow/hooks/flow-lib.js') && flows.some((f) => !H.same(L.real(f.dir), L.real(homeRepo))) ? [] : flows, it, ti.command, startDir);
+const blindOk = (it) => LG.blind(homeRepo && fs.existsSync(homeRepo + '/src/workflow/hooks/flow-lib.js') && flows.some((f) => !H.same(L.real(f.dir), L.real(homeRepo))) ? [] : flows, it, ti.command, startDir);
 for (const it of items) {
   const b = it.kind === 'unsure' ? blindOk(it) : true;
   if (b !== true) block('the guard cannot tell which files this command changes (' + it.why + '), and ' + (b || 'files cannot be changed blind while a flow is open (' + openNames + ')') + '. Write each path out (no variables, globs or inline scripts), or use the Edit tool.');
@@ -140,7 +140,7 @@ function isKitFile(abs) {
   if (a.startsWith(h + '/hooks/flow-') || a.startsWith(h + '/flow-state/') || a === h + '/flow-state' || a === h + '/settings.json' || a === h + '/settings.local.json' || L.PAGE_FILES.some((f) => a === h + '/skills/flow/' + f) || RL.agentLock(abs)) return true; // agents: any .claude/agents, manifest, config dir (flow-roles.js)
   if (kitRoots.some((k) => { const r = L.rel(k, abs); return r !== null && KIT_IN_PROJECT.test(L.lower(r)); })) return true;
   // The running kit's sources (workflow/, install.js ...) when it is a kit repo: as live as its hooks, though no flow is open in it.
-  const rk = fs.existsSync(RUNNING_KIT + '/workflow/hooks/flow-lib.js') ? L.rel(RUNNING_KIT, abs) : null;
+  const rk = fs.existsSync(RUNNING_KIT + '/src/workflow/hooks/flow-lib.js') ? L.rel(RUNNING_KIT, abs) : null;
   if (rk !== null && KIT_SOURCE.test(rk) && !SKILL_TEXT.test(rk)) return true;
   const rs = realHome ? L.rel(realHome, abs) : null;
   if (rs !== null && packs && (packs.files.some((x) => L.lower(x) === L.lower(rs)) || packs.dirs.some((d) => L.lower(rs) === L.lower(d) || L.lower(rs).startsWith(L.lower(d) + '/')))) return true;
@@ -150,7 +150,7 @@ function isKitFile(abs) {
 const anchors = [home + '/.claude/hooks/flow-guard.js', home + '/.claude/flow-state', home + '/.claude/settings.json', home + '/.claude/skills/flow/build-page.js'].concat(RL.agentAnchors(kitRoots, home))
   // A project's own kit counts where it has one: a project without .claude/ is not "the kit" (that wording would mislead).
   .concat(...kitRoots.map((k) => (fs.existsSync(k + '/.claude') ? [k + '/.claude/hooks/flow-guard.js', k + '/.claude/guards/launch.js', k + '/.claude/settings.json', k + '/.claude/skills/flow/build-page.js', k + '/.claude/factory/lib.js'] : []).concat(fs.existsSync(k + '/agentio.config.json') ? [k + '/agentio.config.json'] : [])))
-  .concat(realHome ? ['workflow/hooks/flow-guard.js', 'workflow/skills/flow/build-page.js', 'vendor', 'install.js', 'scripts/install/copy.js', 'run-tests.js', 'guides/lib.js', 'scripts/facts-scan.js', 'guards/independence.js', 'guards/launch.js', 'team/lib.js', 'factory/lib.js'].map((f) => realHome + '/' + f) : [])
+  .concat(realHome ? ['src/workflow/hooks/flow-guard.js', 'src/workflow/skills/flow/build-page.js', 'src/vendor', 'install.js', 'src/scripts/install/copy.js', 'run-tests.js', 'src/guides/lib.js', 'src/scripts/facts-scan.js', 'src/guards/independence.js', 'src/guards/launch.js', 'src/team/lib.js', 'src/factory/lib.js'].map((f) => realHome + '/' + f) : [])
   .concat(packs ? packs.files.concat(packs.dirs.map((d) => d + '/x')).map((x) => realHome + '/' + x) : []);
 // A glob that can match a kit folder (.claude/hoo?s/x) writes into it; a project's or the home's own root is no kit folder.
 const kitFolders = [...new Set(anchors.map((a) => L.norm(path.dirname(a))))].filter((k) => !kitRoots.some((r) => H.same(r, k)) && k !== home);

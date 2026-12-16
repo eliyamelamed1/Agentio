@@ -21,11 +21,11 @@ const stdin = (text) => { try { return JSON.parse(text || '{}'); } catch (e) { r
 /** What each file does when it is run as a command (its own last lines), as (module, args, input text, io) => exit code;
  *  undefined: not something to run here. The keys are repo paths (scripts/test-map.js reads them as this file's modules). */
 const ENTRIES = {
-  'workflow/hooks/flow-guard.js': (m, args, input, io) => { const r = m.run(stdin(input)); if (r.block) { io.err(r.block); return 2; } return 0; },
-  'workflow/hooks/flow-turn.js': (m, args, input, io) => { io.out(m.run(stdin(input))); return 0; },
-  'workflow/hooks/flow-proof.js': (m, args, input, io) => { const r = m.run(stdin(input)); io.err(r.err); if (!r.code && r.note) io.out(JSON.stringify({ systemMessage: r.note })); return r.code; },
-  'workflow/hooks/flow-state.js': (m, args, input, io) => m.main(args, io) || 0,
-  'guards/launch.js': (m, args, input, io) => {
+  'src/workflow/hooks/flow-guard.js': (m, args, input, io) => { const r = m.run(stdin(input)); if (r.block) { io.err(r.block); return 2; } return 0; },
+  'src/workflow/hooks/flow-turn.js': (m, args, input, io) => { io.out(m.run(stdin(input))); return 0; },
+  'src/workflow/hooks/flow-proof.js': (m, args, input, io) => { const r = m.run(stdin(input)); io.err(r.err); if (!r.code && r.note) io.out(JSON.stringify({ systemMessage: r.note })); return r.code; },
+  'src/workflow/hooks/flow-state.js': (m, args, input, io) => m.main(args, io) || 0,
+  'src/guards/launch.js': (m, args, input, io) => {
     if (!m.EVENTS.includes(args[0])) return undefined; // no event name: the file's own usage line, from a real process
     const r = m.launch(args[0], stdin(input)); if (r.stdout) io.out(r.stdout); if (r.stderr) io.err(r.stderr); return r.code;
   },

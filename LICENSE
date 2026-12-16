@@ -22,46 +22,46 @@ SOFTWARE.
 
 Third-party skills
 ------------------
-Agentio copies the skills below, unedited, from their authors, each under its own license; the full license text of each is in vendor/<owner>/LICENSE.
-Generated from vendor/sources.json by node scripts/vendor.js --write.
+Agentio copies the skills below, unedited, from their authors, each under its own license; the full license text of each is in src/vendor/<owner>/LICENSE.
+Generated from src/vendor/sources.json by node src/scripts/vendor.js --write.
 
-github.com/ayghri/i-have-adhd · MIT · vendor/ayghri/LICENSE
+github.com/ayghri/i-have-adhd · MIT · src/vendor/ayghri/LICENSE
   Copyright (c) 2026 Ayoub Ghriss
-  i-have-adhd · MIT · vendor/ayghri/i-have-adhd
+  i-have-adhd · MIT · src/vendor/ayghri/i-have-adhd
 
-github.com/emilkowalski/skill · MIT · vendor/emilkowalski/LICENSE
+github.com/emilkowalski/skill · MIT · src/vendor/emilkowalski/LICENSE
   Copyright (c) 2026 Emil Kowalski
-  animation-vocabulary · MIT · vendor/emilkowalski/animation-vocabulary
-  apple-design · MIT · vendor/emilkowalski/apple-design
-  emil-design-eng · MIT · vendor/emilkowalski/emil-design-eng
-  find-animation-opportunities · MIT · vendor/emilkowalski/find-animation-opportunities
-  improve-animations · MIT · vendor/emilkowalski/improve-animations
-  pick-ui-library · MIT · vendor/emilkowalski/pick-ui-library
-  prototype · MIT · vendor/emilkowalski/prototype
-  review-animations · MIT · vendor/emilkowalski/review-animations
+  animation-vocabulary · MIT · src/vendor/emilkowalski/animation-vocabulary
+  apple-design · MIT · src/vendor/emilkowalski/apple-design
+  emil-design-eng · MIT · src/vendor/emilkowalski/emil-design-eng
+  find-animation-opportunities · MIT · src/vendor/emilkowalski/find-animation-opportunities
+  improve-animations · MIT · src/vendor/emilkowalski/improve-animations
+  pick-ui-library · MIT · src/vendor/emilkowalski/pick-ui-library
+  prototype · MIT · src/vendor/emilkowalski/prototype
+  review-animations · MIT · src/vendor/emilkowalski/review-animations
 
-github.com/mattpocock/skills · MIT · vendor/mattpocock/LICENSE
+github.com/mattpocock/skills · MIT · src/vendor/mattpocock/LICENSE
   Copyright (c) 2026 Matt Pocock
-  code-review · MIT · vendor/mattpocock/code-review
-  codebase-design · MIT · vendor/mattpocock/codebase-design
-  diagnosing-bugs · MIT · vendor/mattpocock/diagnosing-bugs
-  domain-modeling · MIT · vendor/mattpocock/domain-modeling
-  grill-me · MIT · vendor/mattpocock/grill-me
-  grill-with-docs · MIT · vendor/mattpocock/grill-with-docs
-  grilling · MIT · vendor/mattpocock/grilling
-  improve-codebase-architecture · MIT · vendor/mattpocock/improve-codebase-architecture
-  retro · MIT · vendor/mattpocock/retro
-  tdd · MIT · vendor/mattpocock/tdd
-  to-spec · MIT · vendor/mattpocock/to-spec
-  to-tickets · MIT · vendor/mattpocock/to-tickets
-  wayfinder · MIT · vendor/mattpocock/wayfinder
-  writing-for-agents · MIT · vendor/mattpocock/writing-for-agents
+  code-review · MIT · src/vendor/mattpocock/code-review
+  codebase-design · MIT · src/vendor/mattpocock/codebase-design
+  diagnosing-bugs · MIT · src/vendor/mattpocock/diagnosing-bugs
+  domain-modeling · MIT · src/vendor/mattpocock/domain-modeling
+  grill-me · MIT · src/vendor/mattpocock/grill-me
+  grill-with-docs · MIT · src/vendor/mattpocock/grill-with-docs
+  grilling · MIT · src/vendor/mattpocock/grilling
+  improve-codebase-architecture · MIT · src/vendor/mattpocock/improve-codebase-architecture
+  retro · MIT · src/vendor/mattpocock/retro
+  tdd · MIT · src/vendor/mattpocock/tdd
+  to-spec · MIT · src/vendor/mattpocock/to-spec
+  to-tickets · MIT · src/vendor/mattpocock/to-tickets
+  wayfinder · MIT · src/vendor/mattpocock/wayfinder
+  writing-for-agents · MIT · src/vendor/mattpocock/writing-for-agents
 
-github.com/neondatabase/agent-skills · Apache-2.0 · vendor/neondatabase/LICENSE
+github.com/neondatabase/agent-skills · Apache-2.0 · src/vendor/neondatabase/LICENSE
   no copyright holder stated upstream (the LICENSE is the unfilled Apache-2.0 appendix template)
-  neon · Apache-2.0 · vendor/neondatabase/neon
-  neon-postgres · Apache-2.0 · vendor/neondatabase/neon-postgres
+  neon · Apache-2.0 · src/vendor/neondatabase/neon
+  neon-postgres · Apache-2.0 · src/vendor/neondatabase/neon-postgres
 
-github.com/rebelytics/one-skill-to-rule-them-all · CC-BY-4.0 · vendor/rebelytics/LICENSE
+github.com/rebelytics/one-skill-to-rule-them-all · CC-BY-4.0 · src/vendor/rebelytics/LICENSE
   Copyright (c) 2026 Eoghan Henn / rebelytics.com (as stated in the upstream README)
-  task-observer · CC-BY-4.0 · vendor/rebelytics/task-observer
+  task-observer · CC-BY-4.0 · src/vendor/rebelytics/task-observer

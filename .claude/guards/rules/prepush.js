@@ -10,7 +10,7 @@ const C = require('../cmd'); const G = require('../prepush');
 const isDir = (d) => { try { return fs.statSync(d).isDirectory(); } catch (e) { return false; } };
 module.exports = {
   id: 'prepush',
-  covers: ['guides/git'],
+  covers: ['src/guides/git'],
   event: 'PreToolUse', applies: 'any task', defaultOn: true, heavy: true,
   what: 'A git push while a check (commands.test, typecheck, lint) of the pushed project is red',
   run(input, ctx) {

@@ -44,7 +44,7 @@ const escape = (s) => String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const named = (state, prompt) => (state.tasks || []).filter((t) => t && t.id && new RegExp('(^|[^\\w-])' + escape(t.id) + '($|[^\\w-])').test(prompt));
 module.exports = {
   id: 'agent-model',
-  covers: ['team/models.json', 'team/MODELS.md', 'team/roles/builder.md', 'docs/decisions/0019-musts-are-enforced.md'],
+  covers: ['src/team/models.json', 'src/team/MODELS.md', 'src/team/roles/builder.md', 'docs/decisions/0019-musts-are-enforced.md'],
   event: ['PreToolUse', 'UserPromptSubmit'], applies: 'any task', defaultOn: true,
   what: 'A spawn on another model than its role or task row in team/models.json ("model ok" allows one)',
   run(input, ctx) {
