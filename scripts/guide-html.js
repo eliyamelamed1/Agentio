@@ -239,7 +239,7 @@ function render(data, tokenFile) {
     + '<li><span class="mb fm">form checked</span> a --check script or test validates only its shape or sync (most rows: a lint reads every guide, decision and vendored skill).</li>'
     + '<li><span class="mb am">instruction only</span> none of the three: only the text asks for it.</li>'
     + '<li><span class="mb dim">implementation</span> code, hook rules and eval cases are the means, not instructions: counted nowhere.</li>'
-    + '<li><span class="mb dim">run by agents</span> the four full-run eval cases: blind runs by agents before a release, not checked on a change.</li>'
+    + '<li><span class="mb dim">run by agents</span> the four full-run eval cases and the five flow-against-a-plain-prompt tasks: blind runs by agents, not checked on a change.</li>'
     + '<li><span class="mb off">off by default</span> a rule that is off unless the user switches it on enforces nothing until then.</li>'
     + '</ul>\n'
     + '<nav role="tablist" aria-label="Parts of the kit">' + data.tabs.map((x) => '<button type="button" role="tab" id="t-' + x.id + '" data-tab="' + x.id + '" aria-controls="p-' + x.id + '" aria-selected="false">' + esc(x.title) + '<span class="n">' + x.items.length + '</span></button>').join('') + '</nav>\n</header>\n'
