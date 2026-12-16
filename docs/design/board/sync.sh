@@ -20,7 +20,7 @@ done=sorted([x for x in items if x["c"]=="Approved (Result)"],key=lambda x:-x["n
 keep={x["n"] for x in done}
 items=[x for x in items if x["c"]!="Approved (Result)" or x["n"] in keep]
 import os
-wait={int(x) for x in os.environ.get("WAIT","").split(",") if x}
+wait={int(k):v for k,v in (p.split("=",1) for p in os.environ.get("WAIT","").split(",") if "=" in p)}
 for x in items:
-    if x["n"] in wait: x["wait"]=True
+    if x["n"] in wait: x["wait"]=wait[x["n"]]
 print(json.dumps({"items":items,"updatedAt":int(time.time()*1000)}))'
