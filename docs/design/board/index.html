@@ -20,6 +20,8 @@ header{display:flex;align-items:center;gap:14px;padding:12px 20px;border-bottom:
 .col.over .cards{background:#eceefd;outline:2px dashed #b9bdf0;outline-offset:-2px}
 .card.drag{opacity:.45}.card[draggable=true]{cursor:grab}
 .tg{display:inline-block;margin:6px 4px 0 0;font-size:11.5px;color:#5b5d68;background:#f1f2f6;border-radius:5px;padding:0 6px}.tg.w{color:#9a3b2b;background:#fbe9e5;font-weight:600}
+.ty{font-weight:700;font-size:11px;letter-spacing:.04em;text-transform:uppercase}.card.wt{border-left:3px solid #c0392b}
+.fb{font:inherit;font-size:12px;border:1px solid var(--line);background:#fff;border-radius:14px;padding:2px 10px;cursor:pointer;color:var(--ink2)}.fb.on{background:var(--ink);color:#fff;border-color:var(--ink)}
 .pend{display:inline-block;margin-top:6px;font-size:11.5px;color:#8a5a1f;background:#fbf0de;border-radius:5px;padding:0 6px}
 .mvsel{font:inherit;padding:7px 10px;border:1px solid var(--line);border-radius:8px;background:#fff;margin:6px 0}
 .card{background:#fff;border:1px solid var(--line);border-radius:9px;padding:10px 11px;cursor:pointer;text-align:left;font:inherit;color:inherit}
@@ -32,7 +34,7 @@ header{display:flex;align-items:center;gap:14px;padding:12px 20px;border-bottom:
 .hint{color:var(--ink2);font-size:12.5px;margin-top:14px}
 @media(max-width:760px){.wrap{flex-direction:column;height:auto}.side{width:auto}}
 </style></head><body>
-<header><b>Agentio board</b><span id="sub"></span></header>
+<header><b>Agentio board</b><span id="sub"></span><span id="flt" style="margin-left:auto;display:flex;gap:6px;flex-wrap:wrap"></span></header>
 <div class="wrap"><div class="board" id="board"></div><aside class="side" id="side"></aside></div>
 <script>
 const D=__DATA__;
@@ -40,24 +42,26 @@ const CC={"Backlog":"#9a9ca6","Todo":"#4a4fd6","Task enrichment":"#1f7a70","Appr
 const MEANS={"Backlog":"An idea, not planned yet.","Todo":"Ready to be picked up.","Task enrichment":"Claude interviews you and writes the plan.","Approved (task)":"You approved the plan. Building can start.","In progress":"Being built.","Approved (Result)":"Built and checked. Waiting for release.","Staging":"In the develop branch.","Production":"Released on main."};
 const LINKS={88:{interview:["https://claude.ai/artifact/PEMzW4hUBKMqYv5SkgHTu4","3 questions, waiting for your answers"]},
 86:{interview:[null,"answered"],plan:["https://github.com/eliyamelamed1/Agentio/issues/86#issuecomment-7771246395","Enriched plan saved in the issue. Waiting for your approval"]}};
+const TC={Feature:'#4a4fd6',Bug:'#c0392b',Design:'#b0588c',Process:'#1f7a70',Docs:'#8a5a1f',Research:'#7a4b86',Setup:'#5b5d68'};
 const STAGES=[["interview","Interview"],["plan","Plan"],["result","Result"]];
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-let sel=null, over={}, db=null, updated=null;           // over[n] = {col, status}
+let filt=null, sel=null, over={}, db=null, updated=null;           // over[n] = {col, status}
 const colOf=x=>over[x.n]?over[x.n].col:x.c;
 const board=document.getElementById('board'), side=document.getElementById('side');
 function render(){
   const keepScroll=[...board.querySelectorAll('.cards')].map(c=>c.scrollTop), bx=board.scrollLeft;
   board.innerHTML='';
-  D.cols.forEach(c=>{const its=D.items.filter(x=>colOf(x)===c);const col=document.createElement('div');col.className='col';col.dataset.c=c;col.style.setProperty('--cc',CC[c]);
-    col.innerHTML=`<div class="ch">${esc(c)}<i>${its.length}</i></div><div class="cards">${its.map(x=>`<div class="card${sel===x.n?' sel':''}" draggable="true" tabindex="0" data-n="${x.n}"><small>#${x.n}</small>${esc(x.t)}${x.wait?'<span class="tg w">Waiting for you</span>':''}${(x.tags||[]).map(g=>'<span class="tg">'+esc(g)+'</span>').join('')}${over[x.n]&&over[x.n].status==='pending'?'<span class="pend">waiting for Claude</span>':''}</div>`).join('')||'<div class="empty" style="color:#9a9ca6;font-size:12.5px;padding:4px">Drop here</div>'}</div>`;
+  D.cols.forEach(c=>{const its=D.items.filter(x=>colOf(x)===c&&(!filt||x.type===filt||(filt==='_wait'&&x.wait)));const col=document.createElement('div');col.className='col';col.dataset.c=c;col.style.setProperty('--cc',CC[c]);
+    col.innerHTML=`<div class="ch">${esc(c)}<i>${its.length}</i></div><div class="cards">${its.map(x=>`<div class="card${sel===x.n?' sel':''}${x.wait?' wt':''}" draggable="true" tabindex="0" data-n="${x.n}"><small>#${x.n}${x.type?` <b class="ty" style="color:${TC[x.type]||'#5b5d68'}">· ${esc(x.type)}</b>`:''}</small>${esc(x.t)}${x.wait?'<span class="tg w">Waiting for you</span>':''}${(x.tags||[]).map(g=>'<span class="tg">'+esc(g)+'</span>').join('')}${over[x.n]&&over[x.n].status==='pending'?'<span class="pend">waiting for Claude</span>':''}</div>`).join('')||'<div class="empty" style="color:#9a9ca6;font-size:12.5px;padding:4px">Drop here</div>'}</div>`;
     board.appendChild(col)});
+  const f=document.getElementById('flt');f.innerHTML=['_wait',...Object.keys(TC)].map(k=>`<button class="fb${filt===k?' on':''}" data-f="${k}">${k==='_wait'?'Waiting for you':k}</button>`).join('');
   board.querySelectorAll('.cards').forEach((c,i)=>c.scrollTop=keepScroll[i]||0); board.scrollLeft=bx;
   document.getElementById('sub').textContent=D.items.length+' tasks · drag a card to another column, or click it'+(updated?' · updated '+new Date(updated).toLocaleString([], {day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}):'')+(db?'':' · offline: moves are not saved');
   if(sel!==null) panel();
 }
 function panel(){
   const x=D.items.find(i=>i.n===sel); if(!x)return; const c=colOf(x); side.classList.add('on');
-  side.innerHTML=`<small style="color:#5b5d68">#${x.n}</small><h2>${esc(x.t)}</h2><span class="st">${esc(c)}</span>${x.wait?' <span class="tg w">Waiting for you</span>':''}${(x.tags||[]).map(g=>' <span class="tg">'+esc(g)+'</span>').join('')}<p>${esc(MEANS[c])}</p>
+  side.innerHTML=`<small style="color:#5b5d68">#${x.n}${x.type?` <b class="ty" style="color:${TC[x.type]||'#5b5d68'}">· ${esc(x.type)}</b>`:''}</small><h2>${esc(x.t)}</h2><span class="st">${esc(c)}</span>${x.wait?' <span class="tg w">Waiting for you</span>':''}${(x.tags||[]).map(g=>' <span class="tg">'+esc(g)+'</span>').join('')}<p>${esc(MEANS[c])}</p>
 <div class="stg">${STAGES.map(([k,nm])=>{const L=(LINKS[x.n]||{})[k];const u=L&&L[0];return `<div class="sr"><span class="dot ${L?'on':''}"></span><span class="sn">${nm}<small>${esc(L?L[1]:'Not created yet')}</small></span>${u?`<a class="btn" href="${esc(u)}" target="_blank" rel="noopener">Open</a>`:''}</div>`}).join('')}</div>
 <label style="display:block;color:#5b5d68;font-size:12.5px">Move to<br><select class="mvsel" id="mv">${D.cols.map(k=>`<option${k===c?' selected':''}>${esc(k)}</option>`).join('')}</select></label>
 <a class="btn p" href="https://github.com/eliyamelamed1/Agentio/issues/${x.n}" target="_blank" rel="noopener">Open the issue on GitHub</a>
@@ -71,6 +75,7 @@ function move(x,to){
   over[x.n]={col:to,status:'pending'}; render();
   if(db) db.doc('cards/'+x.n).set({n:x.n,title:x.t,from,col:to,status:'pending',at:Date.now()}).catch(()=>{});
 }
+document.getElementById('flt').addEventListener('click',e=>{const b=e.target.closest('.fb');if(!b)return;filt=filt===b.dataset.f?null:b.dataset.f;render()});
 board.addEventListener('click',e=>{const b=e.target.closest('.card');if(!b)return;sel=+b.dataset.n;render()});
 board.addEventListener('keydown',e=>{if(e.key==='Enter'){const b=e.target.closest('.card');if(b){sel=+b.dataset.n;render()}}});
 let dragN=null;

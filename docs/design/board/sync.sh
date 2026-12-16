@@ -11,8 +11,9 @@ for i in d:
         if k in i["l"]: c=k;break
     if not c and any(l.startswith("Task enrichment") for l in i["l"]): c="Task enrichment"
     if not c or (i["s"]=="closed" and c!="Approved (Result)"): continue
-    tags=[l for l in i["l"] if l not in cols and not l.startswith("Task enrichment")]
-    items.append({"n":i["n"],"t":i["t"],"c":c,"tags":tags})
+    ty=next((l[6:] for l in i["l"] if l.startswith("type: ")),None)
+    tags=[l for l in i["l"] if l not in cols and not l.startswith("Task enrichment") and not l.startswith("type: ")]
+    items.append({"n":i["n"],"t":i["t"],"c":c,"type":ty,"tags":tags})
 done=sorted([x for x in items if x["c"]=="Approved (Result)"],key=lambda x:-x["n"])[:6]
 keep={x["n"] for x in done}
 items=[x for x in items if x["c"]!="Approved (Result)" or x["n"] in keep]
