@@ -15,4 +15,4 @@ function decide(spec, results) {
   else if (!(mean(cost.B) < mean(cost.A))) why.push('B is not cheaper');
   return { cut: why.length === 0, why };
 }
-module.exports = { decide };
+module.exports = { decide, mean, sum };

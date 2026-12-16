@@ -1,0 +1,21 @@
+{
+  "id": "flow-vs-plain-prompt",
+  "title": "Does the flow beat a plain prompt? Five tasks run both ways, judged blind",
+  "blind": true,
+  "runsPerSide": 1,
+  "sides": {
+    "A": { "name": "the flow", "kit": "installed in the task's copy (node install.js <copy>), loose way; the prompt is /flow <task>; the owner's stops are answered by a stand-in that approves" },
+    "B": { "name": "plain prompt", "kit": "none: the same copy without .claude/ and agentio.config.json, project and local settings only; the prompt is the task and 'test it'" }
+  },
+  "models": { "run": "haiku", "judge": "sonnet" },
+  "tasks": {
+    "real-zero-tests-red": { "kind": "bug fix", "from": "past commit" },
+    "real-only-many-files": { "kind": "small feature", "from": "past commit" },
+    "real-worktree-to-home": { "kind": "refactor", "from": "past commit" },
+    "inv-duration-parse": { "kind": "small feature", "from": "invented" },
+    "inv-csv-quoted-sum": { "kind": "bug fix", "from": "invented" }
+  },
+  "measure": ["score (the blind judge, 0 to 10)", "testsPassed and testsTotal (the hidden tests)", "ms (wall time)", "tokens (input, cache and output, every call of the run)", "costUsd", "lines (changed lines outside the kit's own files)"],
+  "rule": { "winsNeeded": 3, "text": "the flow wins if it scores higher on at least 3 of 5 tasks and passes at least as many hidden tests; the token ratio is stated either way" },
+  "secondRound": "only when the result is close (compare.js close: a task decided by a point or less would flip the verdict): one more run per side on every task, averaged"
+}

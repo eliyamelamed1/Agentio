@@ -1,0 +1,56 @@
+# Compare: does the flow beat a plain prompt?
+
+Nobody had measured whether the flow does better work than one plain prompt. Without that number every rule and step is argued,
+not measured. This eval runs five tasks both ways and lets a fresh, blind agent judge, plus hidden tests. It reuses the blind A/B
+design of [ablation.md](ablation.md); the sides and tasks are in [compare-spec.json](compare-spec.json).
+
+## The two sides
+
+- **A, the flow.** The kit installed in the task's copy (`node install.js <copy>`), the loose way. The prompt is `/flow <task>`.
+  The flow's owner stops (questions, plan page, result page) are answered by a stand-in owner that approves and answers
+  "decide yourself", so no person is needed.
+- **B, a plain prompt.** The same copy without `.claude/` and `agentio.config.json`, run with project and local settings only (no
+  user hooks or skills). The prompt is the task text and "Test it."
+
+Both run headless (`claude -p`), on the same model (`models.run`, the smallest that does the task), with the same tool list, in a
+fresh copy of their own. Neither sees the hidden tests or the rubric.
+
+## The tasks (`cases/compare/<id>/`)
+
+Three real past tasks of this repository, replayed from the commit before they landed (a bug fix, a small feature, a refactor),
+and two small invented ones. Each folder holds:
+
+| File | What |
+|---|---|
+| `task.md` | the task text both sides get, word for word |
+| `case.json` | the start: `{ "commit": "<sha>" }` (a real task) or `{ "project": "project" }` (an invented one, the folder beside it); `hidden`: the hidden test files and where they go |
+| `rubric.md` | what the judge scores, 0 to 10 |
+| `hidden/` | the hidden tests: they fail on the start and pass on the real merged fix (real tasks) or a reference fix (invented ones) |
+
+## One run, step by step
+
+1. Copy the start into a fresh folder and make it a git repository with one commit. Side A: install the kit and commit it.
+2. Run the side's prompt with `claude -p --output-format json`. While the flow waits for its owner, the stand-in answers in the same
+   session (`--resume`), at most 4 times. Every call's tokens and cost are summed.
+3. The work: `git diff` against the start, without the kit's own files (`.claude/`, `.flow/`, `agentio.config.json`, flow records).
+   `lines` is its changed lines.
+4. The hidden tests are copied in and run (`node --test`). `testsPassed` / `testsTotal`.
+
+## The blind judge
+
+A fresh agent (`models.judge`) per task gets the task text, the rubric and the two diffs, labelled X and Y in an order drawn at
+random. No side name, no kit file, no work log. It answers `{ "X": 0-10, "Y": 0-10, "why": "..." }`. The labels come back only after
+scoring. Its prompt is in the report.
+
+## The rule
+
+`node evals/compare.js <results.json>` gives the verdict and its reasons. **The flow wins if it scores higher on at least 3 of 5
+tasks and passes at least as many hidden tests.** It also states the token ratio (flow / plain), whatever the verdict. When the
+result is close (a task decided by a point or less would flip it), a second round runs one more time per side on every task; the
+runs are averaged.
+
+## What it cannot tell
+
+One run per side per task is a small sample: a model differs run to run, so a 3–2 result is a hint, not proof. The tasks are small
+(the flow is built for larger work, where its plan and review should matter more). The stand-in owner always approves: a real owner
+who sends a plan back is not measured. The judge sees only the diff, not how the work went.
