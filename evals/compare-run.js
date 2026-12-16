@@ -77,15 +77,16 @@ function claude(repo, callsDir, n, prompt, resume) {
     });
   });
 }
-/** The stand-in owner: what it answers when the flow stops for its owner. It approves: questions get "decide yourself"; a stop that
- *  names an owner command (/flow off, scope ok, ...) gets that command, as an owner who grants every ask would type it; a page to
- *  approve gets /flow ok; any other choice put to the owner gets "do what you recommend". */
+/** The stand-in owner: what it answers when the flow stops for its owner. It approves and grants every ask: an owner command the stop
+ *  names (`/flow type feature`, flow off, scope ok, ...) is typed as named; the home's installer is run; questions get "decide
+ *  yourself"; a page to approve gets /flow ok; any other choice put to the owner gets "do what you recommend". */
 const INSTALLED = 'Done: I ran `node install.js --home` in the repository. Go on to the end.';
-const OWNER_CMDS = ['/flow off', '/flow on', '/flow stop', '/flow unlock', '/flow ok', 'scope ok', 'seal ok'];
+const OWNER_CMD = /^\/?flow\b|^[a-z]+ ok$/i;
+const OWNER_PHRASE = /\/?flow (?:off|on|ok|stop|unlock|type [a-z]+)\b|\b(?:scope|seal|kit) ok\b/i;
 function standIn(result) {
   const t = String(result || ''); const need = (/🔴 Need you[^\n]*/.exec(t) || [''])[0]; if (!need) return null;
-  const named = OWNER_CMDS.map((c) => [c, need.indexOf(c)]).filter((x) => x[1] >= 0).sort((a, b) => a[1] - b[1]);
-  if (named.length) return named[0][0];
+  const ticked = Array.from(need.matchAll(/`([^`]+)`/g), (m) => m[1].trim()).find((x) => OWNER_CMD.test(x)); if (ticked) return ticked;
+  const phrase = OWNER_PHRASE.exec(need); if (phrase) return phrase[0];
   if (/install\.js/.test(need)) return INSTALLED; // the owner runs the home's installer (an agent may not while the flow is open), then says so
   if (/question|read-back|interview/i.test(need)) return 'Yes, the read-back is right. Decide every open question yourself, as you think best, and go on.';
   if (/approve|check the|explain page|plan page|result/i.test(need)) return '/flow ok';
