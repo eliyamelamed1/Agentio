@@ -75,14 +75,16 @@ function claude(repo, callsDir, n, prompt, resume) {
   });
 }
 /** The stand-in owner: what it answers when the flow stops for its owner. It approves: questions get "decide yourself"; a stop that
- *  names an owner command (/flow off, scope ok, ...) gets that command, as an owner who grants every ask would type it; else /flow ok. */
+ *  names an owner command (/flow off, scope ok, ...) gets that command, as an owner who grants every ask would type it; a page to
+ *  approve gets /flow ok; any other choice put to the owner gets "do what you recommend". */
 const OWNER_CMDS = ['/flow off', '/flow on', '/flow stop', '/flow unlock', '/flow ok', 'scope ok', 'seal ok'];
 function standIn(result) {
   const t = String(result || ''); const need = (/🔴 Need you[^\n]*/.exec(t) || [''])[0]; if (!need) return null;
   const named = OWNER_CMDS.map((c) => [c, need.indexOf(c)]).filter((x) => x[1] >= 0).sort((a, b) => a[1] - b[1]);
   if (named.length) return named[0][0];
   if (/question|read-back|interview/i.test(need)) return 'Yes, the read-back is right. Decide every open question yourself, as you think best, and go on.';
-  return '/flow ok';
+  if (/approve|check the|explain page|plan page|result/i.test(need)) return '/flow ok';
+  return 'Yes: do what you recommend, and go on to the end.'; // a choice the agent puts to its owner: the approving owner takes its pick
 }
 const flowOpen = (repo) => { try { const s = JSON.parse(fs.readFileSync(path.join(repo, '.flow', 'state.json'), 'utf8')); return !!s.active; } catch (e) { return false; } };
 const tokensOf = (j) => { const u = j.modelUsage ? Object.values(j.modelUsage) : []; if (u.length) return u.reduce((n, m) => n + (m.inputTokens || 0) + (m.outputTokens || 0) + (m.cacheReadInputTokens || 0) + (m.cacheCreationInputTokens || 0), 0);
