@@ -550,6 +550,12 @@ aside{order:-1}@media(min-width:861px){aside{border-left:0;border-right:1px soli
   button.achip{font:inherit;font-size:13px;line-height:1.5;cursor:pointer}
   button.achip.asked:hover{color:var(--ink);border-color:var(--ink-3)}
   button.achip.asked:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+  /* round 10: one scrollbar style on every page: thin, round, light, quiet until hover */
+  *{scrollbar-width:thin;scrollbar-color:#d6d7de transparent}
+  *::-webkit-scrollbar{width:8px;height:8px}
+  *::-webkit-scrollbar-track{background:transparent}
+  *::-webkit-scrollbar-thumb{background:#d6d7de;border-radius:8px;border:2px solid transparent;background-clip:content-box}
+  *::-webkit-scrollbar-thumb:hover{background:#a9abb6;background-clip:content-box}
 </style>
 </head>
 <body>

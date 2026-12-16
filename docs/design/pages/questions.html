@@ -591,6 +591,12 @@ aside{order:-1}@media(min-width:861px){aside{border-left:0;border-right:1px soli
   .chathead{margin:18px 0 0;padding-top:14px;border-top:1px solid var(--line-2);font-size:12px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--ink-3)}
   .thread:empty{display:block;min-height:0}
   .thread:empty::before{content:"Ask anything. You can keep answering meanwhile.";display:block;font-size:13px;color:var(--ink-3);margin-top:6px}
+  /* round 10: one scrollbar style on every page: thin, round, light, quiet until hover */
+  *{scrollbar-width:thin;scrollbar-color:#d6d7de transparent}
+  *::-webkit-scrollbar{width:8px;height:8px}
+  *::-webkit-scrollbar-track{background:transparent}
+  *::-webkit-scrollbar-thumb{background:#d6d7de;border-radius:8px;border:2px solid transparent;background-clip:content-box}
+  *::-webkit-scrollbar-thumb:hover{background:#a9abb6;background-clip:content-box}
 </style>
 </head>
 <body>

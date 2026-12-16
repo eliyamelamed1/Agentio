@@ -599,6 +599,12 @@ aside{order:-1}@media(min-width:861px){aside{border-left:0;border-right:1px soli
   .morebar[hidden]{display:none}
   .newmark{display:inline-block;margin-left:8px;font-size:11px;font-weight:600;color:var(--accent);background:var(--accent-soft);border-radius:4px;padding:0 6px;animation:fadeout 2s ease forwards;animation-delay:6s}
   @keyframes fadeout{to{opacity:0}}
+  /* round 10: one scrollbar style on every page: thin, round, light, quiet until hover */
+  *{scrollbar-width:thin;scrollbar-color:#d6d7de transparent}
+  *::-webkit-scrollbar{width:8px;height:8px}
+  *::-webkit-scrollbar-track{background:transparent}
+  *::-webkit-scrollbar-thumb{background:#d6d7de;border-radius:8px;border:2px solid transparent;background-clip:content-box}
+  *::-webkit-scrollbar-thumb:hover{background:#a9abb6;background-clip:content-box}
 </style>
 </head>
 <body>
