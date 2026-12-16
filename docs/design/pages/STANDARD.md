@@ -1,0 +1,42 @@
+# One voice for every page, every style
+
+Owner: "Approve, or tell me what to change. Nothing is built until you approve." is useless. Remove everything that is not a fact or a decision. Same words everywhere.
+
+## Remove (all pages, all styles)
+- Any instruction or reassurance sentence: "Approve, or tell me what to change", "Nothing is built until you approve", "Waiting on you", "Answer below", "Check before I start" subtitles, "Stage 2 of 4".
+- Status pills/badges ("Waiting for your approval", "Not approved yet", "Needs …").
+- Repeated task name / why on the same page. Why appears once, one short line.
+- Decorative labels ("The one thing to decide on:", "Focus here:", "proposed this plan", "finished the build"). The box just says Price (plan) or Try it (result).
+- Hints under options that repeat the option.
+
+## Voice
+Plain, present tense, sentence case, no full stops on labels, no filler (just, simply, please, note that). Lines ≤ 10 words. Numbers as digits. "I" is the agent, only where a sentence needs it.
+
+## Fixed words (use exactly these, same in every style)
+- Buttons: Approve · Change plan (plan). Approve · Not approved (result). Back · Use recommended · Start (interview).
+- Plan sections: Spec · Tickets · What changes · Not doing · Could break · Price
+- Interview: "1 of 4", Check, Answers, Change (link), Not doing
+- Result sections: Try it · Problems found · Proven · Not checked · Outside the plan · Promises
+- Tags: Fixed · Open · Recommended
+- Stages (only in the nav): Questions · Plan · Build · Result
+
+## One frame for every page (owner: interview, plan and result must look alike)
+Per style, all 5 pages share the SAME frame, copied identically:
+- Navbar: same height, same position, same markup/CSS on every page. Left: task name. Centre/left: stages Questions · Plan · Build · Result, current one marked, and Questions / Plan / Result are real links to the sibling page (eval- pages link to eval- pages; result has no eval version, leave it unlinked there). Right: the page's actions only (interview: Back · Use recommended; plan: Change plan · Approve; result: Not approved · Approve).
+- Below the navbar: the same title row (one why line), the same two-column body grid (left column / right column, same widths, same gap), the same card/box style, the same type scale, the same chips/tags.
+- Interview: question on the right like the plan's "What I'm doing", answers/progress on the left like Spec/Tickets. Result: Try it + Problems on the right, Proven/Not checked/Outside the plan on the left.
+- No page-specific chrome. If one page has a nicer detail, give it to all.
+
+## Round 3 (owner): columns swapped, task section = Why / What / Verification, question indicator
+- LEFT column = the explanation, RIGHT column = the checkable lists. Same on every page of the style.
+  - Plan: LEFT = Why (1 line) · What (headline + 3 "What changes" lines) · Verification (how we'll know it works: the tests/steps, 3 short lines) · Price box · Not doing · Could break. RIGHT = Spec · Tickets.
+  - Interview: LEFT = the current question with its options. RIGHT = the list of all questions ("1 of 4" style): each row number + short question + the answer picked so far; the current row is marked, answered rows show a check and a Change link. This is the indicator of which question you are on. Also show "Question 2 of 4" above the question title.
+  - Result: LEFT = Try it · Problems found. RIGHT = Proven · Not checked · Outside the plan · Promises.
+- Spec must be understandable at a glance: render it as a small table, columns "When" | "Then" | "Proof" (one short phrase per cell, e.g. Proof = "unit test", "real database test"). Each rule on one row. Drop the long proof paragraph; the popover keeps the details.
+- Keep no-scroll, same frame, same words.
+
+## Round 4 (owner) — only direction 1 (linear) continues; glance is dropped, github frozen
+- INTERVIEW ONLY: sides swap. LEFT = progress (compact stepper: number · short question · answer chip, current marked). RIGHT = the question (Question N of 4, title, options). Left and right must look clearly different (stepper vs big question card), not two lists.
+- Parallel tickets share the step number with a letter: T1-A and T1-B run in parallel, then T2, then T3. Show parallel ones as a visible group (shared bracket or same row band, label "parallel"). Eval feature: T1-A Record each run per step, T1-B Page reading log (local), T2 Release comparison, T3 Report. The lock example stays sequential T1, T2, T3.
+- Spec and Tickets look the SAME: one table component, same header row style, same row height, borders, type size, same chip style. Spec: When | Then | Proof. Tickets: Ticket | Size · Model | Needs. Detail in popovers.
+- LEFT column of plan/result: not a stack of paragraphs. Use a fixed-label list (label column + one line each), visibly different from the right-hand tables: Why · What · Verify · Price (highlighted) · Not doing · Risk. Every line one short fact; delete any sentence that is not a fact or a decision. No intro text, no explanations of the page itself.
