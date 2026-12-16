@@ -556,6 +556,13 @@ aside{order:-1}@media(min-width:861px){aside{border-left:0;border-right:1px soli
   *::-webkit-scrollbar-track{background:transparent}
   *::-webkit-scrollbar-thumb{background:#d6d7de;border-radius:8px;border:2px solid transparent;background-clip:content-box}
   *::-webkit-scrollbar-thumb:hover{background:#a9abb6;background-clip:content-box}
+  /* round 11: same spacing in every page; the divider belongs to the left column so its scrollbar sits on the line */
+  @media (min-width:861px){
+    .inner{padding:26px 48px 24px!important}
+    .cols2{column-gap:0!important}
+    .cols2 > .a{padding-right:48px;border-right:1px solid var(--line-2)}
+    .cols2 > .b{border-left:0!important;padding-left:48px!important}
+  }
 </style>
 </head>
 <body>
@@ -563,7 +570,7 @@ aside{order:-1}@media(min-width:861px){aside{border-left:0;border-right:1px soli
   <main>
     <nav class="topnav" aria-label="Task">
       <h1>Measure every kit version</h1>
-      <ol class="steps-nav" aria-label="Stages"><li class="done"><span class="ic"><svg viewBox="0 0 8 8" fill="none" aria-hidden="true"><path d="M1.5 4.2l1.7 1.6L6.5 2.4" stroke="#fff" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg></span><a href="eval-questions-linear.html">Questions</a></li><li class="cur"><span class="ic"></span><a href="eval-plan-linear.html" aria-current="page">Plan</a></li><li class=""><span class="ic"></span>Build</li><li class=""><span class="ic"></span>Result</li></ol>
+      <ol class="steps-nav" aria-label="Stages"><li class="done"><span class="ic"><svg viewBox="0 0 8 8" fill="none" aria-hidden="true"><path d="M1.5 4.2l1.7 1.6L6.5 2.4" stroke="#fff" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg></span><a href="eval-questions-linear.html">Interview</a></li><li class="cur"><span class="ic"></span><a href="eval-plan-linear.html" aria-current="page">Plan</a></li><li class=""><span class="ic"></span>Build</li><li class=""><span class="ic"></span>Result</li></ol>
       <div class="actions"><button class="btn btn-secondary" type="button">Change plan</button><button class="btn btn-primary" type="button">Approve</button></div>
     </nav>
     <div class="inner">
@@ -611,13 +618,17 @@ aside{order:-1}@media(min-width:861px){aside{border-left:0;border-right:1px soli
 (function(){var nav=document.querySelector('.steps-nav');nav.querySelectorAll('li').forEach(function(li){var t=li.textContent.trim().toLowerCase();li.className=(t.indexOf('question')===0||t.indexOf('plan')===0)?'done':t.indexOf('build')===0?'cur':''});
 document.title='Build: Measure every kit version';
 var rows=[["T1-A","Record time and cost per step","done","~20 min"],["T1-B","Log page reading, locally","done","~20 min"],["T2","Compare new, current and plain prompt","run","~40 min"],["T3","Report across all versions","todo","~20 min"]];
-var h='<div style="max-width:760px;margin:28px auto;padding:0 24px"><h2 style="margin:0 0 4px">Building</h2><p style="color:#5b5d68;margin:0 0 18px">Step 4 of 9: Build, T2</p>'+rows.map(function(r){var c=r[2]==='done'?'#2d8a5b':r[2]==='run'?'#8a5a1f':'#c9cad0';return '<div style="display:flex;gap:12px;align-items:center;padding:12px 14px;border:1px solid #e4e5ea;border-radius:10px;margin-bottom:8px;background:#fff"><span style="width:10px;height:10px;border-radius:50%;background:'+c+'"></span><b style="color:#4a4fd6;width:48px">'+r[0]+'</b><span style="flex:1">'+r[1]+'</span><span style="color:#5b5d68;font-size:13px">'+(r[2]==='run'?'running · ':r[2]==='done'?'done · ':'waiting · ')+r[3]+'</span></div>'}).join('')+'<p style="color:#5b5d68;font-size:13px">This screen is a sample of the Build stage.</p></div>';
+var left='<div class="a"><div class="fbg"><div class="fsec s1"><span class="sn">1</span>Building</div><div class="fb full"><div class="fbl">Now</div><div class="fbc"><span class="ln">Step 4 of 9: Build, T2</span></div></div><div class="fb full"><div class="fbl">Done</div><div class="fbc"><span class="ln">T1-A and T1-B are built and their tests pass.</span></div></div><div class="fb full"><div class="fbl">Next</div><div class="fbc"><span class="ln">T3, then verify and review. You approve at the end.</span></div></div></div></div>';
+var right='<div class="b"><div class="fbg"><div class="fsec s2"><span class="sn">2</span>Tickets</div></div>'+rows.map(function(r){var c=r[2]==='done'?'#2d8a5b':r[2]==='run'?'#8a5a1f':'#c9cad0';return '<div style="display:flex;gap:12px;align-items:center;padding:12px 14px;border:1px solid #e4e5ea;border-radius:10px;margin-bottom:8px;background:#fff"><span style="width:10px;height:10px;border-radius:50%;background:'+c+'"></span><b style="color:#4a4fd6;width:48px">'+r[0]+'</b><span style="flex:1">'+r[1]+'</span><span style="color:#5b5d68;font-size:13px">'+(r[2]==='run'?'running · ':r[2]==='done'?'done · ':'waiting · ')+r[3]+'</span></div>'}).join('')+'<p style="color:#5b5d68;font-size:13px">Sample of the Build stage.</p></div>';
+var h='<div class="cols2">'+left+right+'</div>';
 var m=document.querySelector('.cols2')||document.querySelector('main');var wrap=m.parentNode;wrap.innerHTML=h;
 document.querySelectorAll('.btn-primary,.btn-secondary,[id=approve],[id=change]').forEach(function(b){b.style.display='none'})})();</script>
 <script>/* stage nav: Questions / Plan / Build / Result are links (inside the board drawer they tell the board to switch page) */
 (function(){var nav=document.querySelector('.steps-nav');if(!nav)return;var f=location.pathname.split('/').pop();var pre=f.indexOf('eval-')===0?'eval-':'';
-nav.querySelectorAll('li').forEach(function(li){var t=li.textContent.trim().toLowerCase();var st=t.indexOf('question')===0?'questions':t.indexOf('plan')===0?'plan':t.indexOf('build')===0?'build':t.indexOf('result')===0?'result':null;if(!st)return;li.style.cursor='pointer';li.setAttribute('role','link');li.tabIndex=0;
+nav.querySelectorAll('li').forEach(function(li){var t=li.textContent.trim().toLowerCase();var st=(t.indexOf('question')===0||t.indexOf('interview')===0)?'questions':t.indexOf('plan')===0?'plan':t.indexOf('build')===0?'build':t.indexOf('result')===0?'result':null;if(!st)return;li.style.cursor='pointer';li.setAttribute('role','link');li.tabIndex=0;
 function go(e){e.preventDefault();if(parent!==window)parent.postMessage({flowGo:st},'*');else location.href=(st==='build'||st==='result'?'':pre)+st+'.html'}
 li.addEventListener('click',go);li.addEventListener('keydown',function(e){if(e.key==='Enter')go(e)});var a=li.querySelector('a');if(a)a.removeAttribute('href')})})();</script>
+<script>/* Esc closes the board's full window when the page is shown inside it */
+document.addEventListener('keydown',function(e){if(e.key==='Escape'&&parent!==window&&!document.querySelector('.pop:not([hidden]),[role=dialog]:not([hidden])'))parent.postMessage({flowClose:true},'*')});</script>
 </body>
 </html>

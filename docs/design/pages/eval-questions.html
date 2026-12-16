@@ -605,6 +605,13 @@ aside{order:-1}@media(min-width:861px){aside{border-left:0;border-right:1px soli
   *::-webkit-scrollbar-track{background:transparent}
   *::-webkit-scrollbar-thumb{background:#d6d7de;border-radius:8px;border:2px solid transparent;background-clip:content-box}
   *::-webkit-scrollbar-thumb:hover{background:#a9abb6;background-clip:content-box}
+  /* round 11: same spacing in every page; the divider belongs to the left column so its scrollbar sits on the line */
+  @media (min-width:861px){
+    .inner{padding:26px 48px 24px!important}
+    .cols2{column-gap:0!important}
+    .cols2 > .a{padding-right:48px;border-right:1px solid var(--line-2)}
+    .cols2 > .b{border-left:0!important;padding-left:48px!important}
+  }
 </style>
 </head>
 <body>
@@ -612,7 +619,7 @@ aside{order:-1}@media(min-width:861px){aside{border-left:0;border-right:1px soli
   <main>
     <nav class="topnav" aria-label="Task">
       <h1>Measure every kit version</h1>
-      <ol class="steps-nav" aria-label="Stages"><li class="cur"><span class="ic"></span><a href="eval-questions-linear.html" aria-current="page">Questions</a></li><li class=""><span class="ic"></span><a href="eval-plan-linear.html">Plan</a></li><li class=""><span class="ic"></span>Build</li><li class=""><span class="ic"></span>Result</li></ol>
+      <ol class="steps-nav" aria-label="Stages"><li class="cur"><span class="ic"></span><a href="eval-questions-linear.html" aria-current="page">Interview</a></li><li class=""><span class="ic"></span><a href="eval-plan-linear.html">Plan</a></li><li class=""><span class="ic"></span>Build</li><li class=""><span class="ic"></span>Result</li></ol>
       <div class="actions"><button class="btn btn-secondary" type="button" id="back">Back</button><button class="btn btn-secondary" type="button" id="unsure">Use recommended</button><button class="btn btn-primary" type="button" id="go" hidden>Start</button></div>
     </nav>
     <div class="inner">
@@ -991,8 +998,10 @@ render(false);
 </script>
 <script>/* stage nav: Questions / Plan / Build / Result are links (inside the board drawer they tell the board to switch page) */
 (function(){var nav=document.querySelector('.steps-nav');if(!nav)return;var f=location.pathname.split('/').pop();var pre=f.indexOf('eval-')===0?'eval-':'';
-nav.querySelectorAll('li').forEach(function(li){var t=li.textContent.trim().toLowerCase();var st=t.indexOf('question')===0?'questions':t.indexOf('plan')===0?'plan':t.indexOf('build')===0?'build':t.indexOf('result')===0?'result':null;if(!st)return;li.style.cursor='pointer';li.setAttribute('role','link');li.tabIndex=0;
+nav.querySelectorAll('li').forEach(function(li){var t=li.textContent.trim().toLowerCase();var st=(t.indexOf('question')===0||t.indexOf('interview')===0)?'questions':t.indexOf('plan')===0?'plan':t.indexOf('build')===0?'build':t.indexOf('result')===0?'result':null;if(!st)return;li.style.cursor='pointer';li.setAttribute('role','link');li.tabIndex=0;
 function go(e){e.preventDefault();if(parent!==window)parent.postMessage({flowGo:st},'*');else location.href=(st==='build'||st==='result'?'':pre)+st+'.html'}
 li.addEventListener('click',go);li.addEventListener('keydown',function(e){if(e.key==='Enter')go(e)});var a=li.querySelector('a');if(a)a.removeAttribute('href')})})();</script>
+<script>/* Esc closes the board's full window when the page is shown inside it */
+document.addEventListener('keydown',function(e){if(e.key==='Escape'&&parent!==window&&!document.querySelector('.pop:not([hidden]),[role=dialog]:not([hidden])'))parent.postMessage({flowClose:true},'*')});</script>
 </body>
 </html>
