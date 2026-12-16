@@ -13,6 +13,7 @@ What the owner wants long term. Every plan is checked against it; a plan that go
 - Small stacked pull requests; GitHub's required checks are the gate; merge when green (0027).
 - A task over 60 min or 400 changed lines splits into stacked pull requests.
 - Everything that explains a decision ends up in the repo: retros, the owner's answers, the plans (0033).
+- Every visual change is shown to the owner first: a before/after page (phone and desktop), several directions, published as an artifact, before it is built (0036).
 - Tests live per top folder; measure before deciding: a rule or test stays when its numbers help (0020, 0029).
 
 Source: the owner's answers in the comments of issues 29 to 42 (15 Dec), and this session's decisions.
@@ -29,6 +30,7 @@ Source: the owner's answers in the comments of issues 29 to 42 (15 Dec), and thi
 |---|---|
 | Decisions: one file each, `NNNN-name.md`, four lines (Decision, Why, Rejected, Date) | [docs/decisions/](decisions/README.md); the index is generated (`node scripts/decisions.js --write`) |
 | The flow: phases, rules, the two ways | [workflow/README.md](../workflow/README.md), `workflow/skills/flow/SKILL.md` |
+| Board tasks: the columns, the interview, the enriched plan, who takes the next one, stacked pull requests | [workflow/skills/flow/BOARD.md](../workflow/skills/flow/BOARD.md) (0036) |
 | Rules that block or record (guards) and how to switch one off | [guards/README.md](../guards/README.md) |
 | The agents and who may review what | [team/README.md](../team/README.md), [team/INDEPENDENCE.md](../team/INDEPENDENCE.md), [team/MODELS.md](../team/MODELS.md) |
 | How-to guides (testing, git, style ...) | [guides/INDEX.md](../guides/INDEX.md) |
@@ -60,6 +62,7 @@ Plans are not kept; decisions are (0006). A plan's reasons that matter go into i
 | Readable code, formatting | 0030 |
 | Plans: tasks in waves that run at the same time | 0031 |
 | Retro log, lessons to issues, the owner's answers kept, the weekly retro review | 0033, 0035 |
+| The board: columns, taking and moving tasks | 0036 |
 
 Not here? Search the decisions: `grep -ril "<word>" docs/decisions/`. A rule with no decision behind it: say so on the questions page, do not guess.
 

@@ -28,7 +28,7 @@ The user picks the way by typing the whole message `flow trust` (the loose way, 
 
 ## Start
 
-First read `LESSONS.md` in this skill's folder (`.claude/skills/flow/LESSONS.md`; `STATE start` names it) and apply every line. Then pick the type, say it in your first line, and run `STATE start <type> "<task in one line>"`.
+First read `LESSONS.md` in this skill's folder (`.claude/skills/flow/LESSONS.md`; `STATE start` names it) and apply every line. A task taken from the board (a GitHub issue): also read `BOARD.md` here and follow its columns and steps. Then pick the type, say it in your first line, and run `STATE start <type> "<task in one line>"`.
 
 | Type | Use for | Phases |
 |---|---|---|
