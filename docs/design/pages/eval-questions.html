@@ -774,19 +774,23 @@ function remember(){
   try { localStorage.setItem(LS, JSON.stringify({i, ans, drafts, n: N})); } catch (e) {}
 }
 const firstOpen = from => { for (let k = from; k < N; k++) if (ans[k] === null) return k; for (let k = 0; k < from && k < N; k++) if (ans[k] === null) return k; return N; };
+const GROUPS = ["Behavior", "Scope", "Verification", "Cost & limits"];
+const showOrder = () => Q.map((q, k) => k).sort((a, b) => GROUPS.indexOf(Q[a].sec) - GROUPS.indexOf(Q[b].sec) || a - b);
 function renderSteps(){
-  $("steps").innerHTML = Q.map((q, k) => {
+  const ord = showOrder(), pos = k => ord.indexOf(k);
+  $("steps").innerHTML = ord.map((k, p) => {
+    const q = Q[k];
     const a = ans[k], cur = k === i, done = a !== null && !cur;
     const st = cur ? "cur" : done ? "done" : "todo";
-    const mk = cur ? IC_DOT : done ? IC_CHECK : (k + 1);
+    const mk = cur ? IC_DOT : done ? IC_CHECK : (p + 1);
     const chip = a === null ? '<span class="achip empty">not answered</span>' : `<span class="achip" title="${esc(lab(k))}">${esc(lab(k))}</span>`;
     const th = TH[k] || [], rep = th.filter(m => m.who === "Claude").length, pend = th.length && th[th.length - 1].who === "You";
     const ak = (rep || pend) ? `<button type="button" class="achip asked" data-q="${k}" aria-label="Open question ${k + 1} thread">${[rep ? rep + (rep === 1 ? " reply" : " replies") : "", pend ? "Claude is answering" : ""].filter(Boolean).join(" · ")}</button>` : "";
     const nw = q.addedAt ? `<span class="newmark" style="animation-delay:${Math.max(0, 6 - (Date.now() - q.addedAt) / 1000)}s">new</span>` : "";
-    const head = (k === 0 || Q[k - 1].sec !== q.sec) ? `<li class="sechead" style="color:${({"Behavior":"#4a4fd6","Scope":"#1f7a70","Verification":"#7a4b86","Cost & limits":"#8a5a1f"})[q.sec]||"inherit"}">${esc(q.sec)}</li>` : "";
-    return head + `<li class="${st}"${cur ? ' aria-current="step"' : ""}><span class="mk">${mk}</span><span><span class="lbl">${k + 1} · ${esc(q.short)}${nw}</span>${chip}${ak}</span>${done ? `<button type="button" class="link" data-q="${k}" aria-label="Change answer ${k + 1}">Change</button>` : "<span></span>"}</li>`;
+    const head = (p === 0 || Q[ord[p - 1]].sec !== q.sec) ? `<li class="sechead" style="color:${({"Behavior":"#4a4fd6","Scope":"#1f7a70","Verification":"#7a4b86","Cost & limits":"#8a5a1f"})[q.sec]||"inherit"}">${esc(q.sec)}</li>` : "";
+    return head + `<li class="${st}"${cur ? ' aria-current="step"' : ""}><span class="mk">${mk}</span><span><span class="lbl">${p + 1} · ${esc(q.short)}${nw}</span>${chip}${ak}</span>${done ? `<button type="button" class="link" data-q="${k}" aria-label="Change answer ${k + 1}">Change</button>` : "<span></span>"}</li>`;
   }).join("");
-  $("qnum").textContent = i >= N ? "" : "Question " + (i + 1) + " of " + N + " · " + Q[i].sec;
+  $("qnum").textContent = i >= N ? "" : "Question " + (pos(i) + 1) + " of " + N + " · " + Q[i].sec;
   const open = ans.filter(a => a === null).length;
   $("more").hidden = !(i >= N && open);
   if (i >= N && open){ $("moretxt").textContent = open + (open === 1 ? " more question" : " more questions"); }
