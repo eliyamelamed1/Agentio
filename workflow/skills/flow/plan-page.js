@@ -19,7 +19,7 @@ const mins = (n) => (n < 60 ? Math.round(n) + ' min' : Math.floor(n / 60) + 'h' 
 /** The whole job's estimate: its own number, else the tasks added up; null when no task has one. */
 const jobEstimate = (d) => (typeof d.estimate === 'number' ? d.estimate : (d.tasks || []).every((t) => typeof t.estimate === 'number') && (d.tasks || []).length ? d.tasks.reduce((n, t) => n + t.estimate, 0) : null);
 /** The words a picture draws as arrows, not as parts. */
-/** The size gate (docs/decisions/0036): a plan over SIZE.min minutes of agent work or SIZE.lines changed lines splits into `parts`, each a
+/** The size gate (docs/decisions/0037): a plan over SIZE.min minutes of agent work or SIZE.lines changed lines splits into `parts`, each a
  *  stacked pull request of at most that size. `lines` is the planner's estimate of changed lines (optional, for the whole job and per part). */
 const SIZE = { min: 60, lines: 400 };
 const num = (x, hi) => typeof x === 'number' && Number.isFinite(x) && x >= 1 && x <= hi;
