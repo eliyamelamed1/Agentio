@@ -284,6 +284,12 @@ function evalsTab(cx) {
   for (const c of cx.cases.review) items.push(makeItem(cx, 'evals', { kind: 'case', name: c.id, desc: describe(c.title, true, 'evals/' + c.id, cx.problems), tag: ['code', 'tests', 'page'].includes(c.class) ? 'code only' : 'any task', facet: 'L1 ' + c.class + ' · ' + st(c.id), install: 'kit only', impl: true, path: c.file, group: 'Level 1: coverage (is the reviewer told to look)', detail: [['checklist ids', c.caught_by.join(', ')]] }));
   for (const c of cx.cases.full) items.push(makeItem(cx, 'evals', { kind: 'case', name: c.id, desc: describe(c.title, true, 'evals/' + c.id, cx.problems), tag: ['code', 'tests', 'page', 'build'].includes(c.class) ? 'code only' : 'any task', facet: 'L2 ' + c.class + ' · ' + (c.mechanical ? 'scored by the kit' : 'blind run'), install: 'kit only',
     impl: !!c.mechanical, agents: !c.mechanical, path: c.file, group: 'Level 2: blind full runs (before a release)', detail: [['rubric', String((c.rubric || []).length) + ' checks']] }));
+  const cmp = path.join(R, 'evals', 'cases', 'compare'); // the flow against a plain prompt (evals/compare.md): run by agents, judged blind
+  for (const id of (exists(cmp) ? fs.readdirSync(cmp) : []).filter((d) => exists(path.join(cmp, d, 'case.json'))).sort()) {
+    const c = JSON.parse(rd(path.join(cmp, id, 'case.json'))); const first = (nl(rd(path.join(cmp, id, 'task.md')) || '').split(/(?<=[.:])\s/)[0] || id).trim();
+    items.push(makeItem(cx, 'evals', { kind: 'case', name: id, desc: describe(first, true, 'evals/' + id, cx.problems), tag: 'code only', facet: 'compare · ' + c.kind, install: 'kit only', impl: false, agents: true,
+      path: 'evals/cases/compare/' + id, group: 'Flow against a plain prompt (evals/compare.md)', detail: [['start', c.commit ? 'a past commit' : 'an invented project'], ['hidden tests', String(Object.keys(c.hidden || {}).length) + ' file(s)']] }));
+  }
   const un = nl(rd(path.join(R, 'evals', 'UNCOVERED.md')) || ''); const worth = (un.split(/^## /m).find((s) => /^No case yet/.test(s)) || '');
   const unc = Array.from(worth.matchAll(/^- `([a-z0-9-]+)` — (.+)$/gm), (m) => [m[1], m[2]]);
   const by = base && base.coverage ? Object.entries(base.coverage.byClass).map(([k, v]) => [k, v.covered + ' / ' + v.total]) : [];

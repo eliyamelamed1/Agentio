@@ -54,7 +54,7 @@ test('The page has the nine tabs in order and every part of the kit on them', ()
   const T = data.kit.totals; const n = (id) => data.tabs.find((t) => t.id === id).items.length;
   assert.equal(n('team'), 6); assert.equal(T.agents, 6); assert.equal(n('guards'), T.rules); assert.equal(T.rules, require(path.join(ROOT, 'guards', 'launch.js')).listRules().length);
   assert.equal(n('guides'), require(path.join(ROOT, 'guides', 'lib.js')).listGuides().length); assert.equal(n('decisions'), require(path.join(ROOT, 'scripts', 'decisions.js')).list(path.join(ROOT, 'docs', 'decisions')).length);
-  assert.equal(T.evalCases, 48); assert.equal(T.items, data.tabs.reduce((s, t) => s + t.items.length, 0));
+  assert.equal(T.evalCases, 53); assert.equal(T.items, data.tabs.reduce((s, t) => s + t.items.length, 0));
   assert.equal(data.kit.stops.length, 3); assert.match(data.kit.sentence, /^A kit for working with coding agents/);
 });
 test('Header: the three stops, the totals and the always-loaded characters against the budget', () => {
@@ -223,7 +223,7 @@ test('R1 the counts: not enforced = instruction only + coverage only + form only
   const T = data.kit.totals; const c = (s) => all(data).filter((i) => i.state === s).length;
   for (const s of ['enforced', 'coverage', 'form', 'instruction', 'implementation']) assert.equal(T[s], c(s), s); assert.equal(T.runByAgents, c('agents'));
   assert.equal(T.notEnforced, T.instruction + T.coverage + T.form); assert.equal(T.items, T.enforced + T.notEnforced + T.implementation + T.runByAgents);
-  assert.equal(T.runByAgents, 4);
+  assert.equal(T.runByAgents, 9);
   const label = 'not enforced ' + T.notEnforced + ': ' + T.instruction + ' instruction only \u00b7 ' + T.coverage + ' coverage only \u00b7 ' + T.form + ' form only';
   assert.ok(html.includes(label), label); assert.equal((html.match(/not enforced \d+:/g) || []).length, 1, 'one source');
   assert.ok(!/show only: instruction only/.test(html));
