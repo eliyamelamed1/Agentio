@@ -4,7 +4,7 @@ Question it answers: where does work come from, and where does it go?
 
 An add-on on top of [`/flow`](../workflow/): a **card** (one task, one file in the project) goes in, the flow builds it, the
 user's three stops decide, a **decision record** stays. Off unless the project's `agentio.config.json` says
-`"factory": { "enabled": true }`; without it, plain `/flow` runs exactly as before. Why: [record 0009](../docs/decisions/0009-factory-is-opt-in-cards-are-files.md).
+`"factory": { "enabled": true }`; without it, plain `/flow` runs exactly as before. Why: [record 0009](../../docs/decisions/0009-factory-is-opt-in-cards-are-files.md).
 
 ```mermaid
 flowchart LR
@@ -19,7 +19,7 @@ flowchart LR
 | Gate A | plan stop | the plan page | `building` |
 | Gate B | explain stop | the explain page, with each acceptance line proven or not, the approvals' receipts, what was not verified | `done` |
 
-No fourth stop, and no auto-pass: the user always checks the result ([record 0011](../docs/decisions/0011-the-result-is-always-shown-to-the-user.md)).
+No fourth stop, and no auto-pass: the user always checks the result ([record 0011](../../docs/decisions/0011-the-result-is-always-shown-to-the-user.md)).
 Card statuses after `ready` are set by the engine only, on the user's approvals. Settings (`agentio.config.json`, `"factory"`):
 `enabled`, `cardsDir` (default `backlog`), `tiers` (each with its review `lenses`), `tracker` (`{ "type": "jira", ... }`, optional;
 https only), `weeklyCheck.everyDays` (default 7). `paths.decisions` (default `docs/decisions`) is where every flow, factory or not,
@@ -29,11 +29,11 @@ reaches a project: a project has the factory only with a `factory` of its own.
 Honest limits: `weekly-check done` is the agent's word that it ran the check; nothing proves it did. In weak mode (the hooks name
 no agent) the tier's lens records are checked by their headers and hashes only.
 
-**weekly-check** lives here too ([record 0010](../docs/decisions/0010-weekly-check-lives-in-the-kit.md)): once a week, with no
+**weekly-check** lives here too ([record 0010](../../docs/decisions/0010-weekly-check-lives-in-the-kit.md)): once a week, with no
 flow open, one line asks the agent to look at what is new for coding agents and report what the kit should change. Nothing is
 added to a turn when it is not due.
 
-**The flow reports table** (only in the Agentio repo, where `scripts/flow-reports.js` exists): users who switched reporting on
+**The flow reports table** (only in the Agentio repo, where `src/scripts/flow-reports.js` exists): users who switched reporting on
 post one comment per flow in their own "Flow reports" issue. `node src/scripts/flow-reports.js` reads the issues of the users in
 `docs/flow-reports/trusted.json` (only their own comments count), parses only each comment's number block, and prints one table by
 project kind: time, stops, unplanned stops, and blocks and verdicts per check. Under 4 trusted users it shows totals only and says so.

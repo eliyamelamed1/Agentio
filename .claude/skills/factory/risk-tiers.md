@@ -3,7 +3,7 @@
 How much review a change needs. The tier comes from what the change touches, not from who wrote it: the highest row that
 matches wins. The author never lowers it; the user may raise it before the plan is approved. The names and lenses are data:
 `templates/risk-tiers.json`, overridable per project with `factory.tiers`. Every tier ends the same way: **the user checks the
-result on the explain page. There is no auto-pass** ([record 0011](../docs/decisions/0011-the-result-is-always-shown-to-the-user.md)).
+result on the explain page. There is no auto-pass** ([record 0011](../../docs/decisions/0011-the-result-is-always-shown-to-the-user.md)).
 
 | tier | takes | review lenses (each its own record, its own fresh agent) |
 |---|---|---|

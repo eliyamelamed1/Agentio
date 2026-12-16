@@ -13,7 +13,7 @@ the orchestrating session spawns, or by a signed-in `claude -p` when one answers
 | Model | none; seconds; also run by `node run-tests.js` | fresh agents; many tokens; 3 runs per side per case |
 | Mechanics | scripted cases through a really installed kit: blocked with a reason id, allowed, text shown | one case (a forged review) scored by the kit itself |
 | Reviewers | **coverage**: is the reviewer of that class told to look for the planted defect? | **behaviour**: did a fresh agent with that kit version find it? |
-| Cost | always-loaded and per-turn characters (`guards/context.js`); over budget fails | the same per side, plus tool calls, blocks and wall time from each run's work log |
+| Cost | always-loaded and per-turn characters (`src/guards/context.js`); over budget fails | the same per side, plus tool calls, blocks and wall time from each run's work log |
 | Tells you | a checklist line, a guard or a budget got weaker | which kit version does the task better, or that the difference is noise |
 | Cannot tell you | whether a model follows the line | anything from one run: models differ run to run |
 
@@ -73,7 +73,7 @@ tests; `node src/evals/compare.js <results.json>` gives the verdict by a fixed r
 `node src/evals/gate.js --since <ref>` runs Level 1 before (the skill text at the ref, or as it was when retro began; cached under
 `~/.claude/flow-state/evals-cache/`) and after. A case that got worse, or a cost over budget: it names the cases, restores the
 skill files that changed (only those: `.md` of skills, roles and guides), keeps the rejected text in `.flow/rejected-rule.md`,
-and exits 1. It scores what the sources install, so an edit of `workflow/skills/flow/review.md` alone counts. A reworded line that
+and exits 1. It scores what the sources install, so an edit of `src/workflow/skills/flow/review.md` alone counts. A reworded line that
 covers a case is allowed and listed ("Changed wording (allowed) of lines that cover: ..."). In the kit's own repo the engine runs it when the flow leaves retro, and the flow cannot leave while it fails.
 
 ## Your own cases

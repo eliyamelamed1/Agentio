@@ -2,7 +2,7 @@
 
 **Verdict: the flow does not beat a plain prompt on these tasks.** It scored higher on 1 of 5 tasks, lower on 2, and tied on 2; both
 sides passed every hidden test. It cost **36× the money, 10× the tokens and 7× the wall time** (both rounds: $42.64 against $1.18,
-600 min against 81 min). Rule and protocol: [evals/compare.md](../evals/compare.md) (issue 35, decision 0038). The numbers: [flow-vs-prompt-2026-12-16.json](flow-vs-prompt-2026-12-16.json) (`node src/evals/compare.js` on it gives this verdict).
+600 min against 81 min). Rule and protocol: [src/evals/compare.md](../src/evals/compare.md) (issue 35, decision 0038). The numbers: [flow-vs-prompt-2026-12-16.json](flow-vs-prompt-2026-12-16.json) (`node src/evals/compare.js` on it gives this verdict).
 
 ## The numbers
 
@@ -18,11 +18,11 @@ round; "Higher" compares the two-round mean. Hidden tests in the totals row are 
 | real-zero-tests-red (bug fix) | 6 / 7 · 8 / 8 | 5/5 / 5/5 · 5/5 / 5/5 | 70 min / 46 min · 6 min / 21 min | 34.8M / 14.6M · 2.0M / 6.4M | $3.34 / $1.20 · $0.05 / $0.34 | 71 / 101 · 57 / 85 | plain |
 | **All runs** | 1 flow · 2 plain · 2 tie | 46 · 46 | 600 min · 81 min | 244.7M · 23.8M (10.3×) | $42.64 · $1.18 (36.1×) | | |
 
-**Verdict (rule of `evals/compare.js`):** flow does not win: the flow scores higher on 1 of 5 tasks (needs 3). Close: no.
+**Verdict (rule of `src/evals/compare.js`):** flow does not win: the flow scores higher on 1 of 5 tasks (needs 3). Close: no.
 
 ## What the flow cost to run
 
-- **Opus did most of it:** of the flow's $42.64, $29.22 (69%) was spent by roles pinned to opus in `team/models.json` (review,
+- **Opus did most of it:** of the flow's $42.64, $29.22 (69%) was spent by roles pinned to opus in `src/team/models.json` (review,
   coordinate, design), though the session ran on haiku. The plain prompt ran on haiku only.
 - **Owner stops:** the flow promises 3 stops. Its runs needed 2, 2, 4, 5 (invented tasks) and 6, 7, 7, 9, 10, 30 (this repo's own
   tasks). Of 10 flow runs, 5 closed through their result page; 2 ended in retro and 1 in verify without it, and 2 were
@@ -67,7 +67,7 @@ On the two invented tasks (a plain project with the kit installed) the flow ran 
   command the stop names, the approving reply it quotes, the home's installer when it asks for it, else "do what you recommend".
 - **Blind judge:** a fresh sonnet session with no tools and no project, given the task, the rubric and the two diffs (the kit's own files
   left out) as X and Y in random order; the labels came back only after scoring. Its prompt is `JUDGE` in
-  [evals/compare-run.js](../evals/compare-run.js).
+  [src/evals/compare-run.js](../src/evals/compare-run.js).
 
 ## What it cannot tell
 

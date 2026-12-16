@@ -5,7 +5,7 @@ Question it answers: what is blocked when a step is skipped?
 ## Two ways
 
 The user types the whole message `flow trust` (the loose way, the normal one) or `flow strict` (the strict way); the way is kept in
-`~/.claude/flow-state/way.json`, for every flow and project, with a receipt (`workflow/hooks/flow-loose.js`). No STATE verb sets it,
+`~/.claude/flow-state/way.json`, for every flow and project, with a receipt (`src/workflow/hooks/flow-loose.js`). No STATE verb sets it,
 and an agent write to the state home is blocked. In the loose way a block that only slows the work becomes a record: the hook lets
 the call through and writes it into the flow's record (`state.loosened`), and the result page lists every record first, grouped,
 riskiest first, or is refused. The safety list blocks in both ways: secrets and env files, a push to main, a force push, `rm -r` on
@@ -34,7 +34,7 @@ text check, not a sandbox: a script that hides its names well enough still runs.
 `flow.helperPause` to false in agentio.config.json; and the log of each supervisor run, for the result page), and `PreCompact` /
 `SessionStart` (matcher `compact`; 15 s each: text only, never a block, capped at 10,000 characters and logged: what a compaction's
 summary keeps, and the flow's state given back after it; nothing starts a compaction). In one node process it runs
-the rules of `guards/rules/` in a fixed order: the workflow engine (flow-turn, flow-guard, flow-proof), the independence guard,
+the rules of `src/guards/rules/` in a fixed order: the workflow engine (flow-turn, flow-guard, flow-proof), the independence guard,
 then the generic rules (by name; flow-first after them, the pre-push gate last).
 
 - **One answer.** The first block wins: exit 2, one reason on stderr, starting with the rule's id (`[secrets] Blocked: ...`).
@@ -53,7 +53,7 @@ then the generic rules (by name; flow-first after them, the pre-push gate last).
 
 ## What is caught, and when
 
-Generated from `guards/layers.json` (`node src/guards/context.js --rules --write`), which `docs/guide.html` reads too:
+Generated from `src/guards/layers.json` (`node src/guards/context.js --rules --write`), which `docs/guide.html` reads too:
 
 <!-- layers -->
 | | What |
@@ -66,7 +66,7 @@ Generated from `guards/layers.json` (`node src/guards/context.js --rules --write
 
 ### Known limits of the shell guard
 
-The shell guard reads command text; it is not a sandbox. `workflow/hooks/test/guard-probes.test.js` lists every bypass it closes. Known
+The shell guard reads command text; it is not a sandbox. `src/workflow/hooks/test/guard-probes.test.js` lists every bypass it closes. Known
 spellings it does not read, left to the seals and the result checks:
 
 - ANSI-C quoting in a path: `$'\x66low-state'`.
@@ -81,7 +81,7 @@ spellings it does not read, left to the seals and the result checks:
 
 ## The rules
 
-Generated from `guards/rules/` (`node src/guards/context.js --rules --write`):
+Generated from `src/guards/rules/` (`node src/guards/context.js --rules --write`):
 
 <!-- rules -->
 | id | event | applies | default | in agentio.config.json "rules" | what it blocks or says |
@@ -165,15 +165,15 @@ most 300 characters). Capped at 512 KB: past it the newest half is kept.
 
 `independence.js`: who wrote it does not review it. The rule and its two modes: [../team/INDEPENDENCE.md](../team/INDEPENDENCE.md).
 Installed as `.claude/hooks/independence.js`; the launcher records who writes what once every rule let the call through.
-The same records let the supervisor settle what would need the user mid-flow (`workflow/hooks/flow-supervisor.js`): one fix to a
+The same records let the supervisor settle what would need the user mid-flow (`src/workflow/hooks/flow-supervisor.js`): one fix to a
 wrong locked test (`.flow/UNLOCK-<task>.md`, then `STATE unlock <file>` opens the test for that text only), an open decision within
 the approved plan (`.flow/SETTLE.md`, then `STATE settle`), a plan change the user's own kept message asked for (`.flow/REPLAN-OK.md`,
 then `STATE replan --supervisor`). The signer is the supervisor: its agent type is exactly
 `codebase-owner`, it wrote nothing in the flow, and every codebase-owner definition Claude Code may load (every `.claude/agents/`
 from the project up to the file system's root, their subfolders, the user's, `$CLAUDE_CONFIG_DIR/agents`, the managed folder) is
 the one the kit installed, at a place the kit installs to, by the install manifest's hash; any `.claude/agents/` and
-`agentio-installed.json` is locked during a flow (`workflow/hooks/flow-roles.js`). The verdict also needs the supervisor's run as
-the hooks saw it (`workflow/hooks/flow-witness.js`): SubagentStart before its write and SubagentStop after, in one Claude Code
+`agentio-installed.json` is locked during a flow (`src/workflow/hooks/flow-roles.js`). The verdict also needs the supervisor's run as
+the hooks saw it (`src/workflow/hooks/flow-witness.js`): SubagentStart before its write and SubagentStop after, in one Claude Code
 session and, on Linux, one process, the role unchanged at both ends, and the run's own transcript holding the Write of exactly that text; the
 verdict's process must be, on Linux, the one of the user's plan approval (a resumed nested session shares the session id, not the process).
 The result page says for every verdict whether its run was seen. (No run is asked for only where no settings file wires our
