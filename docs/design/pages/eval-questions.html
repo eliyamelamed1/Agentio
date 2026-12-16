@@ -584,6 +584,13 @@ aside{order:-1}@media(min-width:861px){aside{border-left:0;border-right:1px soli
   button.achip{font:inherit;font-size:13px;line-height:1.5;cursor:pointer}
   button.achip.asked:hover{color:var(--ink);border-color:var(--ink-3)}
   button.achip.asked:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+  .opt.own{cursor:text;align-items:center;padding:8px 8px 8px 14px}
+  .opt.own .radio{margin-top:0}
+  .opt.own input{flex:1;min-width:0;font:inherit;font-size:15px;border:0;background:none;outline:none;color:var(--ink);padding:4px 0}
+  .opt.own .btn{padding:5px 12px}
+  .chathead{margin:18px 0 0;padding-top:14px;border-top:1px solid var(--line-2);font-size:12px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--ink-3)}
+  .thread:empty{display:block;min-height:0}
+  .thread:empty::before{content:"Ask anything. You can keep answering meanwhile.";display:block;font-size:13px;color:var(--ink-3);margin-top:6px}
 </style>
 </head>
 <body>
@@ -621,13 +628,14 @@ aside{order:-1}@media(min-width:861px){aside{border-left:0;border-right:1px soli
               </section>
               <p class="status-line" id="copied" role="status"></p>
             </div>
+            <p class="chathead">Chat with Claude</p>
+            <div class="thread" id="thread"></div>
+            <div class="pop thread-pop" id="earlier" popover></div>
             <div class="wbox">
               <textarea id="wtext" rows="1" placeholder="Write to Claude — ask or add anything" aria-label="Write to Claude"></textarea>
               <button class="sendbtn" type="button" id="wsend" aria-label="Send" title="Send"><svg class="i" viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 8l11-5.5-4 11-2-4.5z"/><path d="M7.5 9l6-6.5"/></svg></button>
             </div>
             <p class="wait" id="wwait" hidden>Claude is answering…</p>
-            <div class="thread" id="thread"></div>
-            <div class="pop thread-pop" id="earlier" popover></div>
           </div>
         </div>
       </div>
@@ -685,6 +693,8 @@ function buildLines(){
 
 function notDoing(){ const nd = []; if (ans[0] !== 1) nd.push(["Run it on every PR","too expensive"]); nd.push(["Outside analytics service","results stay in the repo"], ["Compare with other AI tools",""]); return nd; }
 
+const lab = k => typeof ans[k] === "string" ? ans[k] : Q[k].opts[ans[k]].t;
+function allLines(){ return buildLines().concat(ans.map((a, k) => typeof a === "string" ? Q[k].short + ": " + a : null).filter(Boolean)); }
 const N = Q.length, ans = Array(N).fill(null);
 const TH = Array.from({length: N + 1}, () => []);
 SAMPLE.forEach(m => TH[0].push(m));
@@ -702,13 +712,13 @@ function render(focus){
     const a = ans[k], cur = k === i, done = a !== null && !cur;
     const st = cur ? "cur" : done ? "done" : "todo";
     const mk = cur ? IC_DOT : done ? IC_CHECK : (k + 1);
-    const chip = a === null ? '<span class="achip empty">not answered</span>' : `<span class="achip" title="${esc(q.opts[a].t)}">${esc(q.opts[a].t)}</span>`;
+    const chip = a === null ? '<span class="achip empty">not answered</span>' : `<span class="achip" title="${esc(lab(k))}">${esc(lab(k))}</span>`;
     const th = TH[k], rep = th.filter(m => m.who === "Claude").length, pend = th.length && th[th.length - 1].who === "You";
     const ak = (rep || pend) ? `<button type="button" class="achip asked" data-q="${k}" aria-label="Open question ${k + 1} thread">${[rep ? rep + (rep === 1 ? " reply" : " replies") : "", pend ? "Claude is answering" : ""].filter(Boolean).join(" · ")}</button>` : "";
     return `<li class="${st}"${cur ? ' aria-current="step"' : ""}><span class="mk">${mk}</span><span><span class="lbl">${k + 1} · ${esc(q.short)}</span>${chip}${ak}</span>${done ? `<button type="button" class="link" data-q="${k}" aria-label="Change answer ${k + 1}">Change</button>` : "<span></span>"}</li>`;
   }).join("");
   if (checking){
-    $("build").innerHTML = buildLines().map(l => `<li>${esc(l)}</li>`).join("");
+    $("build").innerHTML = allLines().map(l => `<li>${esc(l)}</li>`).join("");
     $("notdoing").innerHTML = notDoing().map(l => `<li>${IC_X}<span>${esc(l[0])}${l[1] ? ' <span class="why2">— ' + esc(l[1]) + '</span>' : ""}</span></li>`).join("");
     $("copied").textContent = "";
     if (focus) $("go").focus();
@@ -722,7 +732,8 @@ function render(focus){
     `<button type="button" class="opt${ans[i] === k ? " sel" : ""}" data-k="${k}" aria-pressed="${ans[i] === k}">
       <span class="radio" aria-hidden="true"></span>
       <span><span class="t">${esc(o.t)}${o.rec ? '<span class="rec">Recommended</span>' : ""}</span><span class="d">${esc(o.d)}</span></span>
-    </button>`).join("");
+    </button>`).join("") +
+    `<div class="opt own${typeof ans[i] === "string" ? " sel" : ""}"><span class="radio" aria-hidden="true"></span><input id="own" type="text" placeholder="Write my own answer" aria-label="Write my own answer" value="${typeof ans[i] === "string" ? esc(ans[i]) : ""}"><button type="button" class="btn btn-secondary" id="ownok">Use</button></div>`;
   if (focus){ const b = $("opts").querySelector(".opt"); b && b.focus({preventScroll:true}); }
 }
 function msgs(list){ return list.map(m => `<div class="msg ${m.who === "You" ? "you" : "cl"}"><span class="who">${m.who}<time>${m.t}</time></span><p>${m.text.split(/\n+(?=- )/).map(x => `<span class="it">${esc(x)}</span>`).join("")}</p></div>`).join(""); }
@@ -745,7 +756,7 @@ Facts you may use:
 - Results are saved as docs in the repo: one page per version plus the raw JSON, so old versions are compared from saved numbers.
 - "Send data outside" meant: no outside analytics service; reading logs and ratings stay in the repo.
 - Everything is a proposal until the owner approves the plan.`;
-const qLabel = k => k < N ? "Question " + (k + 1) + ": " + Q[k].title + " Options: " + Q[k].opts.map(o => o.t).join(" / ") : "The check screen: " + buildLines().join("; ");
+const qLabel = k => k < N ? "Question " + (k + 1) + ": " + Q[k].title + " Options: " + Q[k].opts.map(o => o.t).join(" / ") : "The check screen: " + allLines().join("; ");
 function saveThread(k){ if (DB) DB.doc("threads/q" + k).set({msgs: TH[k]}).catch(() => {}); }
 async function answer(k){
   if (!ASK){ render(false); return; }
@@ -771,7 +782,7 @@ $("wsend").addEventListener("click", () => {
     if (DB) DB.doc("answers/main").onSnapshot(d => {
       const a = d.exists && d.data().ans;
       if (!Array.isArray(a) || a.length !== N) return;
-      a.forEach((v, k) => { if (Number.isInteger(v) && v >= 0 && v < Q[k].opts.length) ans[k] = v; });
+      a.forEach((v, k) => { if ((Number.isInteger(v) && v >= 0 && v < Q[k].opts.length) || (typeof v === "string" && v.trim())) ans[k] = v; });
       if (!loadedAns){ loadedAns = true; const f = ans.findIndex(v => v === null); i = f < 0 ? N : f; }
       render(false);
     }, () => {});
@@ -786,7 +797,11 @@ function choose(k){
   if (DB) DB.doc("answers/main").set({ans: ans.slice()}).catch(() => {});
   setTimeout(() => { i = returnTo !== null ? returnTo : i + 1; returnTo = null; render(true); }, 160);
 }
-$("opts").addEventListener("click", e => { const b = e.target.closest(".opt"); if (b) choose(+b.dataset.k); });
+$("opts").addEventListener("click", e => {
+  if (e.target.closest("#ownok")){ const v = $("own").value.trim(); if (v) choose(v); else $("own").focus(); return; }
+  const b = e.target.closest(".opt[data-k]"); if (b) choose(+b.dataset.k);
+});
+$("opts").addEventListener("keydown", e => { if (e.target.id === "own" && e.key === "Enter"){ const v = e.target.value.trim(); if (v) choose(v); } });
 $("unsure").addEventListener("click", () => choose(Q[i].opts.findIndex(o => o.rec)));
 $("back").addEventListener("click", () => { if (i > 0){ i = Math.min(i, N) - 1; returnTo = null; render(true); } });
 $("steps").addEventListener("click", e => {
@@ -794,8 +809,8 @@ $("steps").addEventListener("click", e => {
   returnTo = ans.every(a => a !== null) ? N : null; i = +b.dataset.q; render(true);
 });
 $("go").addEventListener("click", () => {
-  const text = [TITLE, "", ...Q.map((q, k) => `${k + 1}. ${q.title} ${q.opts[ans[k]].t}`), "",
-    "What changes:", ...buildLines().map(l => "- " + l),
+  const text = [TITLE, "", ...Q.map((q, k) => `${k + 1}. ${q.title} ${lab(k)}`), "",
+    "What changes:", ...allLines().map(l => "- " + l),
     ...TH.flatMap((t, q) => t.length ? ["", (q < N ? "Q" + (q + 1) : "Check") + " thread:", ...t.map(m => `${m.who} ${m.t}: ${m.text}`)] : [])].join("\n");
   if (DB) DB.doc("answers/main").set({ans: ans.slice(), submitted: new Date().toISOString()}).catch(() => {});
   const done = () => { $("copied").textContent = "Sent to Claude"; };

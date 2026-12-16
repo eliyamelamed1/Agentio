@@ -51,3 +51,5 @@ Per style, all 5 pages share the SAME frame, copied identically:
 - Claude answers inside the page (the `sample` capability), with the task's facts in the prompt; when it cannot, Claude answers from the session into the same thread.
 - Start saves the answers with a "submitted" time; Claude reads them from the page, the owner pastes nothing.
 - Whatever the owner writes on a page (answers, threads, notes) Claude reads by itself and folds into the plan; never asks the owner to paste, repeat or confirm it.
+- Every question ends with "Write my own answer" (an input + Use). A written answer counts like a picked one: it shows in the stepper and in Check.
+- Under the options: a "Chat with Claude" block, messages above the input like a chat, an empty-state line "Ask anything. You can keep answering meanwhile."
