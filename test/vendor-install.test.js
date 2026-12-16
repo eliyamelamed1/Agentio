@@ -6,13 +6,13 @@ const TMP = require('./tmp.js');
 const test = require('node:test'); const assert = require('node:assert');
 const fs = require('fs'); const os = require('os'); const path = require('path'); const cp = require('child_process');
 const ROOT = path.resolve(__dirname, '..');
-const V = require(path.join(ROOT, 'scripts', 'vendor.js'));
+const V = require(path.join(ROOT, 'src', 'scripts', 'vendor.js'));
 const tmp = (p) => TMP.make(p).replace(/\\/g, '/');
 function world() {
   const home = tmp('agentiohome-'), repo = tmp('agentiorepo-');
   const env = Object.assign({}, process.env, { HOME: home, USERPROFILE: home }); delete env.FLOW_HOOK; delete env.CLAUDE_PROJECT_DIR;
   const node = (script, ...a) => cp.spawnSync(process.execPath, [path.join(ROOT, script), ...a], { encoding: 'utf8', env });
-  return { home, repo, env, run: (...a) => node('install.js', ...a), context: (d) => node(path.join('guards', 'context.js'), d || repo) };
+  return { home, repo, env, run: (...a) => node('install.js', ...a), context: (d) => node(path.join('src', 'guards', 'context.js'), d || repo) };
 }
 const read = (f) => fs.readFileSync(f, 'utf8'); const json = (f) => JSON.parse(read(f));
 const config = (w, c) => fs.writeFileSync(w.repo + '/agentio.config.json', JSON.stringify(Object.assign(json(path.join(ROOT, 'agentio.config.example.json')), c), null, 2));
@@ -31,11 +31,11 @@ test('Default install: only the skills the flow itself calls are installed, insi
   assert.equal(fs.existsSync(flowVendor + '/emilkowalski'), false, 'an owner none of whose skills the flow calls is not installed by default');
   assert.ok(fs.existsSync(flowVendor + '/mattpocock/writing-for-agents/SKILL.md'), 'retro tells the agent to call writing-for-agents: a default-installed skill\'s dependency installs by default');
   const retro = read(flowVendor + '/mattpocock/retro/SKILL.md'); for (const n of vendored.map((s) => s.name).filter((n) => retro.includes('`' + n + '`'))) assert.ok(fs.existsSync(flowVendor + '/' + vendored.find((s) => s.name === n).owner + '/' + n + '/SKILL.md'), 'retro names ' + n + ': it must be installed');
-  for (const o of ['mattpocock', 'ayghri']) { const src = read(path.join(ROOT, 'vendor', o, 'SOURCE.md')); assert.equal(read(flowVendor + '/' + o + '/SOURCE.md'), src, o + ' SOURCE.md is installed next to its skills'); assert.match(src, /commit: [0-9a-f]{40}/); }  assert.deepEqual(json(w.repo + '/.claude/agentio-installed.json').vendor, []);
+  for (const o of ['mattpocock', 'ayghri']) { const src = read(path.join(ROOT, 'src', 'vendor', o, 'SOURCE.md')); assert.equal(read(flowVendor + '/' + o + '/SOURCE.md'), src, o + ' SOURCE.md is installed next to its skills'); assert.match(src, /commit: [0-9a-f]{40}/); }  assert.deepEqual(json(w.repo + '/.claude/agentio-installed.json').vendor, []);
   assert.match(read(w.repo + '/agentio.config.json'), /"vendor": \[\]/, 'the example config says how to opt in');
 });
 test('The skills the flow calls are exactly the vendored skills its text names, and each is installed where the text says (relative to the flow skill)', () => {
-  const text = fs.readdirSync(path.join(ROOT, 'workflow', 'skills', 'flow')).filter((f) => f.endsWith('.md')).map((f) => read(path.join(ROOT, 'workflow', 'skills', 'flow', f))).join('\n');
+  const text = fs.readdirSync(path.join(ROOT, 'src', 'workflow', 'skills', 'flow')).filter((f) => f.endsWith('.md')).map((f) => read(path.join(ROOT, 'src', 'workflow', 'skills', 'flow', f))).join('\n');
   const named = Array.from(new Set(Array.from(text.matchAll(/vendor\/([a-z0-9-]+)\/([a-z0-9-]+)\//g)).map((m) => m[1] + '/' + m[2]))).filter((n) => vendored.some((s) => s.owner + '/' + s.name === n)).sort();
   assert.deepEqual(named, FLOW);
   const w = world(); assert.equal(w.run(w.repo).status, 0);
@@ -44,11 +44,11 @@ test('The skills the flow calls are exactly the vendored skills its text names, 
 test('Default install: the always-loaded text does not grow, and a repo that opts in is told what they cost', () => {
   const w = world(); assert.equal(w.run(w.repo).status, 0);
   // Measured with the test's own home: the user's own skills and CLAUDE.md are not the kit's default.
-  const X = require(path.join(ROOT, 'guards', 'context.js')); const was = [process.env.HOME, process.env.USERPROFILE];
+  const X = require(path.join(ROOT, 'src', 'guards', 'context.js')); const was = [process.env.HOME, process.env.USERPROFILE];
   process.env.HOME = w.home; process.env.USERPROFILE = w.home; let m; try { m = X.measure(w.repo); } finally { process.env.HOME = was[0]; process.env.USERPROFILE = was[1]; }
   assert.ok(m.totals.total <= JSON.parse(read(path.join(ROOT, 'agentio.config.example.json'))).contextBudget.alwaysLoadedTotalChars, 'default total ' + m.totals.total);
   assert.equal(m.vendored.names.length, 0); assert.equal(m.vendored.chars, 0);
-  const a = skillsOf(w.repo); const guides = fs.readdirSync(path.join(ROOT, 'guides'), { withFileTypes: true }).filter((e) => e.isDirectory()).map((e) => e.name);
+  const a = skillsOf(w.repo); const guides = fs.readdirSync(path.join(ROOT, 'src', 'guides'), { withFileTypes: true }).filter((e) => e.isDirectory()).map((e) => e.name);
   assert.deepEqual(a.filter((n) => !guides.includes(n)).sort(), ['evals', 'factory', 'flow', 'weekly-check'], 'no other skill folder than the kit\'s own');
 });
 
@@ -56,10 +56,10 @@ test('Opt-in: "vendor": [...] installs each named skill as .claude/skills/<name>
   const w = world(); config(w, { vendor: ['apple-design', 'task-observer', 'neon'] });
   const r = w.run(w.repo); assert.equal(r.status, 0, r.stderr + r.stdout);
   for (const n of ['apple-design', 'task-observer', 'neon']) {
-    const s = vendored.find((x) => x.name === n); const src = path.join(ROOT, 'vendor', s.owner, n); const dst = w.repo + '/.claude/skills/' + n;
+    const s = vendored.find((x) => x.name === n); const src = path.join(ROOT, 'src', 'vendor', s.owner, n); const dst = w.repo + '/.claude/skills/' + n;
     for (const f of files(src)) assert.ok(read(path.join(src, f)) === read(path.join(dst, f)), n + '/' + f);
     assert.ok(fs.existsSync(dst + '/LICENSE'), n + ' ships its license'); assert.equal(read(dst + '/SKILL.md'), read(src + '/SKILL.md'));
-    assert.equal(read(dst + '/SOURCE.md'), read(path.join(ROOT, 'vendor', s.owner, 'SOURCE.md')), n + ': its SOURCE.md (commit, license, copyright) travels with it');
+    assert.equal(read(dst + '/SOURCE.md'), read(path.join(ROOT, 'src', 'vendor', s.owner, 'SOURCE.md')), n + ': its SOURCE.md (commit, license, copyright) travels with it');
     assert.match(read(dst + '/SOURCE.md'), new RegExp('commit: [0-9a-f]{40}[\\s\\S]*license: ' + s.license + '[\\s\\S]*copyright: '));
   }
   assert.deepEqual(json(w.repo + '/.claude/agentio-installed.json').vendor, ['apple-design', 'neon', 'task-observer']);
@@ -144,7 +144,7 @@ test('A home installs opted-in vendored skills the same way', () => {
 
 test('Budget: guards/context.js lists the vendored skills the project opted into and warns when they push it over budget', () => {
   const w = world(); config(w, { vendor: ['apple-design', 'neon'] }); assert.equal(w.run(w.repo).status, 0);
-  const X = require(path.join(ROOT, 'guards', 'context.js')); const m = X.measure(w.repo);
+  const X = require(path.join(ROOT, 'src', 'guards', 'context.js')); const m = X.measure(w.repo);
   assert.deepEqual(m.vendored.names.sort(), ['apple-design', 'neon']); assert.ok(m.vendored.chars > 200, String(m.vendored.chars));
   assert.ok(m.totals.skills >= m.vendored.chars, 'they are part of the skills total');
   assert.match(X.table(m), /vendored skills.*apple-design.*neon/is);

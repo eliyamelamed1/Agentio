@@ -27,14 +27,14 @@ function locked(ctx, file) {
 }
 module.exports = {
   id: 'no-skip-tests', count,
-  covers: ['guides/testing'],
+  covers: ['src/guides/testing'],
   event: 'PreToolUse', applies: 'code only', defaultOn: true,
   what: 'An edit that adds skip, only, todo, fixme or xit to a test that exists in git HEAD or is locked',
   run(input, ctx) {
     const ti = input.tool_input || {}; const file = ctx.L.norm(path.resolve(input.cwd || ctx.root, ti.file_path || ti.notebook_path || ''));
     if (!EDITS.includes(input.tool_name) || !ctx.L.isTestFile(file)) return null;
     // The kit's own rules and their tests hold these words as data.
-    const r = ctx.L.rel(ctx.root, file); if (r !== null && /^(guards|test\/guards)\//.test(r) && fs.existsSync(path.join(ctx.root, 'guards', 'launch.js'))) return null;
+    const r = ctx.L.rel(ctx.root, file); if (r !== null && /^(src\/guards|test\/guards)\//.test(r) && fs.existsSync(path.join(ctx.root, 'src', 'guards', 'launch.js'))) return null;
     const [before, after] = texts(input.tool_name, ti);
     if (count(after) <= count(before)) return null;
     const head = atHead(file); const old = head === null ? fs.existsSync(file) : head;

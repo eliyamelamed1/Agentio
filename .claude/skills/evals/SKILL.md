@@ -13,23 +13,23 @@ a model; you run the model steps with fresh agents. Details and limits: `evals/R
 
 | When | Run | Cost |
 |---|---|---|
-| Every change to the kit | `node evals/check.js --compare` (also run by `node run-tests.js`) | seconds, no model |
-| A retro edits skill text | nothing: the engine runs `node evals/gate.js` before the flow leaves retro | seconds, no model |
+| Every change to the kit | `node src/evals/check.js --compare` (also run by `node run-tests.js`) | seconds, no model |
+| A retro edits skill text | nothing: the engine runs `node src/evals/gate.js` before the flow leaves retro | seconds, no model |
 | Before a release, or to choose between two designs | Level 2 below | many tokens: 3 runs per side per case |
 
 `--compare` says better, same or worse per case against `evals/baseline.json`; a worse case fails. After a change is merged,
-outside any flow: `node evals/check.js --update-baseline`, and the diff goes in the pull request.
+outside any flow: `node src/evals/check.js --update-baseline`, and the diff goes in the pull request.
 
 ## Level 2, step by step (you are the orchestrating agent)
 
-1. `node evals/run.js plan --a <old ref> --b <new ref or .> --cases all --runs 3 --out <dir>`. It installs each side in its
+1. `node src/evals/run.js plan --a <old ref> --b <new ref or .> --cases all --runs 3 --out <dir>`. It installs each side in its
    own sandbox and writes one task packet per run in `<dir>/packets/`.
 2. Spawn one fresh agent per packet, in parallel (at most 5 at a time), and give it ONLY the text of its packet: no task
    summary of yours, no other packet, never `key.json`. Wait for all of them.
-3. `node evals/run.js score-plan --out <dir>`: one scoring packet per case and pair, the two results under blind labels. It points
+3. `node src/evals/run.js score-plan --out <dir>`: one scoring packet per case and pair, the two results under blind labels. It points
    the scorer only at neutral work copies (`<dir>/scoring/work/`), never at a sandbox; if it refuses, rename or remove what it names.
 4. Spawn ONE fresh scorer agent per scoring packet, again given only the packet. It writes the JSON answer the packet names.
-5. `node evals/run.js report --out <dir>`: two scores and a verdict per case, and the cost per side.
+5. `node src/evals/run.js report --out <dir>`: two scores and a verdict per case, and the cost per side.
 
 Fewer than 3 valid runs on a side is "not enough runs"; "better" or "worse" only when every valid run of one side scores strictly
 higher than every valid run of the other, else "same (within noise)". 3 runs per side can only show a large, consistent difference; complete separation of 3 vs 3 happens by chance about 1 time in 10 when there is no real difference — treat a single 'better' as a hint, and repeat before acting on a close call. Report the verdicts as they are, per case, and re-run

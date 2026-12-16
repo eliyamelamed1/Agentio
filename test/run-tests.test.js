@@ -3,25 +3,25 @@
 const test = require('node:test'); const assert = require('node:assert');
 const fs = require('fs'); const os = require('os'); const path = require('path'); const cp = require('child_process');
 const ROOT = path.resolve(__dirname, '..');
-const M = require(path.join(ROOT, 'scripts', 'test-map.js'));
+const M = require(path.join(ROOT, 'src', 'scripts', 'test-map.js'));
 const RT = require(path.join(ROOT, 'run-tests.js'));
 const pick = (files) => M.pick(ROOT, { files });
 
 test('A change to one rule picks only its tests, not the whole suite', () => {
-  const r = pick(['guards/rules/no-poll.js']);
+  const r = pick(['src/guards/rules/no-poll.js']);
   assert.equal(r.full, false, r.why.join('\n'));
-  assert.ok(r.tests.includes('guards/test/rules.test.js'), r.tests.join());
+  assert.ok(r.tests.includes('src/guards/test/rules.test.js'), r.tests.join());
   assert.ok(r.tests.length <= 6, 'its own tests (they import it or name it), not every launcher test: ' + r.tests.join());
-  assert.ok(!r.tests.some((t) => /^workflow\/hooks\/test\//.test(t)), r.tests.join());
-  assert.match(r.why[0], /^\[test-map\] guards\/rules\/no-poll\.js → \d+ test files? \(/);
+  assert.ok(!r.tests.some((t) => /^src\/workflow\/hooks\/test\//.test(t)), r.tests.join());
+  assert.match(r.why[0], /^\[test-map\] src\/guards\/rules\/no-poll\.js → \d+ test files? \(/);
 });
 
 test('A change to a shared library picks its dependants through the import map, transitively', () => {
-  const r = pick(['workflow/hooks/flow-seal.js']); assert.equal(r.full, false);
-  for (const t of ['workflow/hooks/test/seal.test.js', 'test/installed/kit.test.js', 'guards/test/launch.test.js']) assert.ok(r.tests.includes(t), t + ' reaches flow-seal.js: ' + r.tests.join());
-  const g = pick(['guards/test/helper.js']).tests; // shared by the guards tests, and through factory/test/helper.js by the factory tests
-  for (const t of ['guards/test/rules.test.js', 'factory/test/gates.test.js']) assert.ok(g.includes(t), t + ': ' + g.join());
-  assert.ok(!g.includes('workflow/hooks/test/state.test.js') && g.length < 30, g.join());
+  const r = pick(['src/workflow/hooks/flow-seal.js']); assert.equal(r.full, false);
+  for (const t of ['src/workflow/hooks/test/seal.test.js', 'test/installed/kit.test.js', 'src/guards/test/launch.test.js']) assert.ok(r.tests.includes(t), t + ' reaches flow-seal.js: ' + r.tests.join());
+  const g = pick(['src/guards/test/helper.js']).tests; // shared by the guards tests, and through factory/test/helper.js by the factory tests
+  for (const t of ['src/guards/test/rules.test.js', 'src/factory/test/gates.test.js']) assert.ok(g.includes(t), t + ': ' + g.join());
+  assert.ok(!g.includes('src/workflow/hooks/test/state.test.js') && g.length < 30, g.join());
   assert.ok(pick(['test/doctor.test.js']).tests.includes('test/doctor.test.js'), 'a changed test runs');
   const helper = pick(['test/installed/helper.js']).tests; assert.ok(helper.includes('test/installed/pace.test.js') && helper.includes('test/doctor.test.js'), helper.join());
 });
@@ -29,7 +29,7 @@ test('A change to a shared library picks its dependants through the import map, 
 test('An unmapped change falls back to the full run and says why; a skill .md adds the guide check', () => {
   const r = pick(['notes/some-new-file.txt']);
   assert.equal(r.full, true); assert.match(r.why[r.why.length - 1], /^\[test-map\] Full run: no test is known to cover notes\/some-new-file\.txt\.$/);
-  const md = pick(['workflow/skills/flow/pace.md']); assert.equal(md.full, false); assert.equal(md.guide, true, md.why.join('\n'));
+  const md = pick(['src/workflow/skills/flow/pace.md']); assert.equal(md.full, false); assert.equal(md.guide, true, md.why.join('\n'));
 });
 
 test('--changed with git: the files since a base, committed or not, and new untracked files', () => {
@@ -45,10 +45,10 @@ test('--changed with git: the files since a base, committed or not, and new untr
 test('The modes: --quick leaves out the installed-kit layer and evals Level 1; only the timing files run serially, with the reason', () => {
   const all = RT.allFiles().map((f) => path.relative(ROOT, f).replace(/\\/g, '/'));
   const out = all.filter((f) => RT.QUICK_OUT.some((re) => re.test(f)));
-  assert.deepEqual(out.sort(), ['evals/test/gate.test.js', 'evals/test/level1.test.js'].concat(all.filter((f) => f.startsWith('test/installed/'))).sort());
-  assert.ok(all.includes('test/run-tests.test.js') && all.includes('workflow/hooks/test/state.test.js'));
+  assert.deepEqual(out.sort(), ['src/evals/test/gate.test.js', 'src/evals/test/level1.test.js'].concat(all.filter((f) => f.startsWith('test/installed/'))).sort());
+  assert.ok(all.includes('test/run-tests.test.js') && all.includes('src/workflow/hooks/test/state.test.js'));
   // Serial only for time budgets: the timing files and their installed-tree run, after the pool (run-tests.js says why).
-  assert.deepEqual(RT.SERIAL, ['guards/test/launch.test.js', 'workflow/hooks/test/seal.test.js', 'test/installed/suites-timing.test.js']);
+  assert.deepEqual(RT.SERIAL, ['src/guards/test/launch.test.js', 'src/workflow/hooks/test/seal.test.js', 'test/installed/suites-timing.test.js']);
   assert.match(fs.readFileSync(path.join(ROOT, 'run-tests.js'), 'utf8'), /run one at a time AFTER the parallel pool/);
   const src = fs.readFileSync(path.join(ROOT, 'run-tests.js'), 'utf8');
   assert.match(src, /Math\.min\(4, cpus\)/, 'at most 4 workers');
@@ -66,7 +66,7 @@ const OS_SENSITIVE = /child_process|spawnSync|execSync|execFileSync|spawn\(|mkdt
 test('--set windows: every excluded file exists, is a test, and is not OS-sensitive; a new file stays in the set until listed', () => {
   const all = RT.allFiles().map((f) => path.relative(ROOT, f).replace(/\\/g, '/'));
   const names = Object.keys(RT.NOT_WINDOWS);
-  assert.ok(OS_SENSITIVE.test(fs.readFileSync(path.join(ROOT, 'evals/test/gate.test.js'), 'utf8')), 'the guard recognises a test that spawns and uses HOME');
+  assert.ok(OS_SENSITIVE.test(fs.readFileSync(path.join(ROOT, 'src/evals/test/gate.test.js'), 'utf8')), 'the guard recognises a test that spawns and uses HOME');
   for (const n of names) {
     assert.ok(all.includes(n), n + ' is listed in NOT_WINDOWS but is not a test file');
     assert.ok(RT.NOT_WINDOWS[n].length > 5, n + ' needs a reason');
@@ -77,7 +77,7 @@ test('--set windows: every excluded file exists, is a test, and is not OS-sensit
       assert.ok(!OS_SENSITIVE.test(fs.readFileSync(hp, 'utf8')), n + ' requires ' + hp + ', which touches processes, git, temp dirs or HOME');
     }
   }
-  for (const must of ['guards/test/', 'workflow/hooks/test/', 'test/installed/', 'test/doctor.test.js', 'scripts/test/chat-pack.test.js', 'test/home-install.test.js', 'workflow/hooks/test/independence.test.js', 'guards/test/prepush.test.js'])
+  for (const must of ['src/guards/test/', 'src/workflow/hooks/test/', 'test/installed/', 'test/doctor.test.js', 'src/scripts/test/chat-pack.test.js', 'test/home-install.test.js', 'src/workflow/hooks/test/independence.test.js', 'src/guards/test/prepush.test.js'])
     assert.ok(!names.some((n) => n.startsWith(must)), must + ' must stay in the windows set');
   const r = cp.spawnSync(process.execPath, [path.join(ROOT, 'run-tests.js'), '--set', 'bogus'], { encoding: 'utf8' });
   assert.equal(r.status, 2);
@@ -85,9 +85,9 @@ test('--set windows: every excluded file exists, is a test, and is not OS-sensit
 
 test('--set windows --changed: the intersection of the changed tests and the windows set; an unmapped change falls back to the full pick', () => {
   const inter = (files) => pick(files).tests.filter(RT.inWindowsSet);
-  assert.ok(inter(['guards/rules/no-poll.js']).includes('guards/test/rules.test.js'));
-  assert.deepEqual(inter(['factory/test/cards.test.js']), pick(['factory/test/cards.test.js']).tests, 'while NOT_WINDOWS is empty, the intersection is the whole pick');
-  assert.ok(RT.inWindowsSet('guards/test/rules.test.js'));
+  assert.ok(inter(['src/guards/rules/no-poll.js']).includes('src/guards/test/rules.test.js'));
+  assert.deepEqual(inter(['src/factory/test/cards.test.js']), pick(['src/factory/test/cards.test.js']).tests, 'while NOT_WINDOWS is empty, the intersection is the whole pick');
+  assert.ok(RT.inWindowsSet('src/guards/test/rules.test.js'));
   assert.ok(pick(['notes/some-new-file.txt']).full, 'unmapped: full, so the windows set runs whole');
 });
 
@@ -135,9 +135,9 @@ test('--only with several files runs each of them in one run; the one-file form 
   assert.match(run('--only', f('c')).stdout, /1 of 1 jobs ok · only/);
   fs.rmSync(d, { recursive: true, force: true });
 });
-test('scripts/measure-machine.js --no-test: one table, then one JSON line with the numbers; it leaves nothing in the temp folder', () => {
+test('src/scripts/measure-machine.js --no-test: one table, then one JSON line with the numbers; it leaves nothing in the temp folder', () => {
   const base = fs.mkdtempSync(path.join(os.tmpdir(), 'measure-'));
-  const r = cp.spawnSync(process.execPath, [path.join(ROOT, 'scripts', 'measure-machine.js'), '--no-test', '--tmp', base], { encoding: 'utf8' });
+  const r = cp.spawnSync(process.execPath, [path.join(ROOT, 'src', 'scripts', 'measure-machine.js'), '--no-test', '--tmp', base], { encoding: 'utf8' });
   assert.equal(r.status, 0, r.stdout + r.stderr);
   const out = JSON.parse(r.stdout.trim().split(/\r?\n/).pop());
   for (const k of ['nodeStartMs', 'gitStartMs', 'shellStartMs', 'create2000FilesMs', 'copy2000FilesMs', 'liveNodeProcesses']) assert.equal(typeof out[k], 'number', k + ': ' + JSON.stringify(out));

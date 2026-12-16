@@ -26,10 +26,10 @@ function snapshot(dir, rel, acc) {
 function kitCopy() {
   const k = tmp('agentiokit-');
   for (const f of ['install.js', 'agentio.config.example.json']) fs.copyFileSync(path.join(ROOT, f), path.join(k, f));
-  fs.cpSync(path.join(ROOT, 'workflow'), path.join(k, 'workflow'), { recursive: true });
-  fs.cpSync(path.join(ROOT, 'vendor'), path.join(k, 'vendor'), { recursive: true }); // the third-party skills the flow calls are installed from here
-  fs.cpSync(path.join(ROOT, 'guides'), path.join(k, 'guides'), { recursive: true }); // install.js loads guides/lib.js and installs the guides
-  for (const d of ['team', 'guards', 'scripts']) fs.cpSync(path.join(ROOT, d), path.join(k, d), { recursive: true }); // and the roles, the model table, the guards, the installer's parts
+  fs.cpSync(path.join(ROOT, 'src', 'workflow'), path.join(k, 'src', 'workflow'), { recursive: true });
+  fs.cpSync(path.join(ROOT, 'src', 'vendor'), path.join(k, 'src', 'vendor'), { recursive: true }); // the third-party skills the flow calls are installed from here
+  fs.cpSync(path.join(ROOT, 'src', 'guides'), path.join(k, 'src', 'guides'), { recursive: true }); // install.js loads guides/lib.js and installs the guides
+  for (const d of ['team', 'guards', 'scripts']) fs.cpSync(path.join(ROOT, 'src', d), path.join(k, 'src', d), { recursive: true }); // and the roles, the model table, the guards, the installer's parts
   return k;
 }
 
@@ -59,12 +59,12 @@ test('--home with no folder installs into the kit\'s own root; --check passes, t
   r = w.runAt(k + '/install.js', '--home', '--check'); assert.equal(r.status, 0, r.stderr + r.stdout);
   fs.appendFileSync(k + '/.claude/skills/flow/LESSONS.md', '- a lesson written in place\n');
   assert.equal(w.runAt(k + '/install.js', '--home', '--check').status, 0, 'LESSONS.md is edited in place: exempt');
-  fs.appendFileSync(k + '/workflow/hooks/flow-turn.js', '\n// changed\n');
+  fs.appendFileSync(k + '/src/workflow/hooks/flow-turn.js', '\n// changed\n');
   r = w.runAt(k + '/install.js', '--home', '--check'); assert.equal(r.status, 1);
   assert.match(r.stdout + r.stderr, /\.claude\/hooks\/flow-turn\.js/);
   assert.equal(w.runAt(k + '/install.js', '--home').status, 0);
   assert.equal(w.runAt(k + '/install.js', '--home', '--check').status, 0, 'reinstall fixes the drift');
-  fs.writeFileSync(k + '/vendor/mattpocock/tdd/NEW.md', 'x'); fs.writeFileSync(k + '/.claude/skills/flow/extra.md', 'x');
+  fs.writeFileSync(k + '/src/vendor/mattpocock/tdd/NEW.md', 'x'); fs.writeFileSync(k + '/.claude/skills/flow/extra.md', 'x');
   r = w.runAt(k + '/install.js', '--home', '--check'); assert.equal(r.status, 1);
   assert.match(r.stdout + r.stderr, /vendor\/mattpocock\/tdd\/NEW\.md/); assert.match(r.stdout + r.stderr, /skills\/flow\/extra\.md/);
 });

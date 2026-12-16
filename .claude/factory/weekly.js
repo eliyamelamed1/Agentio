@@ -71,9 +71,9 @@ function command(L, root, verb, cfg, now) {
  *  The skill's depends-on.md must name each (a test checks), so a platform change to one of them is looked for every week. */
 function dependsOn(kitRoot) {
   const js = []; const walk = (d) => { let es = []; try { es = fs.readdirSync(d, { withFileTypes: true }); } catch (e) { return; } for (const e of es) { if (e.isDirectory() && !['test', 'vendor', 'node_modules'].includes(e.name)) walk(path.join(d, e.name)); else if (e.name.endsWith('.js')) js.push(fs.readFileSync(path.join(d, e.name), 'utf8')); } };
-  for (const d of ['workflow/hooks', 'guards', 'factory']) walk(path.join(kitRoot, d));
+  for (const d of ['src/workflow/hooks', 'src/guards', 'src/factory']) walk(path.join(kitRoot, d));
   const all = js.join('\n'); const found = (re) => Array.from(new Set(Array.from(all.matchAll(re), (m) => m[1]))).sort();
-  const settings = fs.readFileSync(path.join(kitRoot, 'workflow', 'hooks', 'agentio-user-hooks.js'), 'utf8');
+  const settings = fs.readFileSync(path.join(kitRoot, 'src', 'workflow', 'hooks', 'agentio-user-hooks.js'), 'utf8');
   return {
     events: Array.from(/^const EVENTS = \[([^\]]*)\]/m.exec(settings)[1].matchAll(/'(\w+)'/g), (m) => m[1]).sort(),
     inputFields: found(/\binput\.([a-z]+_[a-z_]+|prompt|cwd)\b/g),

@@ -19,7 +19,7 @@ function modelOf(root, type) {
 /** The kit's version: its git sha when the kit is a git checkout here, and a short hash of the installed kit files (state.kitBase). */
 function kitVersion(root, state) {
   const g = cp.spawnSync('git', ['rev-parse', '--short=12', 'HEAD'], { cwd: root, encoding: 'utf8' });
-  const own = fs.existsSync(path.join(root, 'evals', 'gate.js')) && g.status === 0 ? g.stdout.trim() : null;
+  const own = fs.existsSync(path.join(root, 'src', 'evals', 'gate.js')) && g.status === 0 ? g.stdout.trim() : null;
   return { sha: own, files: crypto.createHash('sha1').update(JSON.stringify(state.kitBase || {})).digest('hex').slice(0, 12) };
 }
 /** True when a failing test run was recorded for the task (task.redAt, set by flow-state.js red) before the first write to one of its code files (the guard's authors log). */

@@ -66,7 +66,7 @@ jobs:
           git --version
           git config --get core.autocrlf || echo "core.autocrlf unset"
 
-      # run-tests.js = every *.test.js, then evals/check.js --compare, then scripts/guide.js --check.
+      # run-tests.js = every *.test.js, then src/evals/check.js --compare, then src/scripts/guide.js --check.
       # Pull requests on Windows: only the files where Windows behaves differently (run-tests.js NOT_WINDOWS lists the rest and why).
       # Linux always runs everything; Windows runs everything on main, the nightly run and manual runs.
       - name: Test suite (run-tests.js)
@@ -86,16 +86,16 @@ jobs:
         run: node install.js --home --check
 
       - name: Facts scan
-        run: node scripts/facts-scan.js
+        run: node src/scripts/facts-scan.js
 
-      - name: Team roster (team/lib.js --check)
-        run: node team/lib.js --check
+      - name: Team roster (src/team/lib.js --check)
+        run: node src/team/lib.js --check
 
-      - name: Decision records (scripts/decisions.js --check)
-        run: node scripts/decisions.js --check
+      - name: Decision records (src/scripts/decisions.js --check)
+        run: node src/scripts/decisions.js --check
 
-      - name: Vendored skills (scripts/vendor.js --check)
-        run: node scripts/vendor.js --check
+      - name: Vendored skills (src/scripts/vendor.js --check)
+        run: node src/scripts/vendor.js --check
 
-      - name: Always-loaded context budget (guards/context.js)
-        run: node guards/context.js
+      - name: Always-loaded context budget (src/guards/context.js)
+        run: node src/guards/context.js

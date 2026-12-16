@@ -19,11 +19,11 @@ const L = require('./flow-lib');
 const CHECK_SEC = 120; const PUSH_SEC = 240; const GH_SEC = 60; const OFF_SEC = 10; const START_SEC = 10;
 const CMD = 'node "' + L.norm(__dirname) + '/flow-state.js" ship';
 /** A file that decides what checks the work: a change to it is merged by the owner. */
-const CHECKER = (f) => f === 'run-tests.js' || f === 'scripts/test-map.js' || f.startsWith('.github/');
+const CHECKER = (f) => f === 'run-tests.js' || f === 'src/scripts/test-map.js' || f.startsWith('.github/');
 // The checks that would turn GitHub red at once, each run only where its files are (the kit's own repo).
 const CHEAP = [
-  { files: ['install.js', 'modules.json', 'workflow/hooks/flow-state.js'], args: ['install.js', '--home', '--check', '.'] },
-  { files: ['scripts/guide.js', 'docs/guide.html'], args: ['scripts/guide.js', '--check'] },
+  { files: ['install.js', 'modules.json', 'src/workflow/hooks/flow-state.js'], args: ['install.js', '--home', '--check', '.'] },
+  { files: ['src/scripts/guide.js', 'docs/guide.html'], args: ['src/scripts/guide.js', '--check'] },
 ];
 const RED = /^(FAILURE|TIMED_OUT|CANCELLED|ACTION_REQUIRED|STARTUP_FAILURE|ERROR)$/i;
 

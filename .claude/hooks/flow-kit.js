@@ -8,6 +8,8 @@ const fs = require('fs'); const path = require('path'); const crypto = require('
 const L = require('./flow-lib'); const U = require('./agentio-user-hooks'); const H = require('./flow-home');
 
 const KIT = path.resolve(__dirname, '..'); // .claude/ in an install, workflow/ in the sources: hooks/ and skills/flow/ sit under both
+// The kit's sources beside it: src/ holds workflow/, guards/, team/ ... (a home's own sources sit under <home>/src/, beside the installed copy).
+const SIB = path.basename(KIT) === 'workflow' ? path.join(KIT, '..') : H.isHome(path.join(KIT, '..')) ? path.join(KIT, '..', 'src') : path.join(KIT, '..');
 const sha = (x) => crypto.createHash('sha1').update(x).digest('hex').slice(0, 16);
 const label = (abs) => L.norm(path.relative(KIT, abs));
 
@@ -15,13 +17,13 @@ const label = (abs) => L.norm(path.relative(KIT, abs));
 function kitFiles() {
   let hooks = []; try { hooks = fs.readdirSync(__dirname).filter((f) => f.endsWith('.js')).sort(); } catch (e) { /* none */ }
   // The independence guard and the model table: installed under .claude/ (hooks/, team/); in the kit's sources (and a home) beside workflow/.
-  const more = ['team/lib.js', 'team/models.json', 'team/roles.json', '../guards/independence.js', '../team/lib.js', '../team/models.json', '../team/roles.json'].map((f) => path.join(KIT, f)).filter((f) => fs.existsSync(f));
+  const more = ['team/lib.js', 'team/models.json', 'team/roles.json'].map((f) => path.join(KIT, f)).concat(['guards/independence.js', 'team/lib.js', 'team/models.json', 'team/roles.json'].map((f) => path.join(SIB, f))).filter((f) => fs.existsSync(f));
   // The launcher, its rules and the guards it loads: .claude/guards/ installed, guards/ beside workflow/ in the sources.
-  const guards = [path.join(KIT, 'guards'), path.join(KIT, '..', 'guards')].flatMap((d) => jsUnder(d));
+  const guards = [path.join(KIT, 'guards'), path.join(SIB, 'guards')].flatMap((d) => jsUnder(d));
   // The factory's code (.claude/factory/ installed; factory/ beside workflow/ in the sources only: a project's own factory/ is not ours).
-  const fac = [path.join(KIT, 'factory')].concat(path.basename(KIT) === 'workflow' ? [path.join(KIT, '..', 'factory')] : []).flatMap((d) => jsUnder(d));
+  const fac = [path.join(KIT, 'factory')].concat(path.basename(KIT) === 'workflow' ? [path.join(SIB, 'factory')] : []).flatMap((d) => jsUnder(d));
   // The evals' scripts and baseline (evals/ beside workflow/ in the sources only): the retro gate runs them.
-  const ev = path.basename(KIT) === 'workflow' ? jsUnder(path.join(KIT, '..', 'evals')).concat([path.join(KIT, '..', 'evals', 'baseline.json')].filter((f) => fs.existsSync(f))) : [];
+  const ev = path.basename(KIT) === 'workflow' ? jsUnder(path.join(SIB, 'evals')).concat([path.join(SIB, 'evals', 'baseline.json')].filter((f) => fs.existsSync(f))) : [];
   // The installed roles and their manifest (.claude/agents/, .claude/agentio-installed.json): the supervisor's role is checked against them.
   let ag = []; try { ag = fs.readdirSync(path.join(KIT, 'agents')).filter((f) => f.endsWith('.md')).sort().map((f) => path.join(KIT, 'agents', f)); } catch (e) { /* none */ }
   ag = ag.concat([path.join(KIT, 'agentio-installed.json')].filter((f) => fs.existsSync(f)));
@@ -81,7 +83,7 @@ function planSources(root) {
     const approved = (st && st.approvals && st.approvals.plan === true) || !!(st && st.replan && typeof st.approvedPlan === 'string' && st.approvedPlan);
     if (!L.isOn(st) || !approved || !Array.isArray(st.tasks)) return none;
     const globs = st.tasks.flatMap((t) => [].concat(t.files || [], t.tests || []));
-    return (k) => /^\.\.\/(guards|team)\//.test(k) && L.matchAny(globs, k.slice(3));
+    return (k) => /^\.\.\/src\/(guards|team)\//.test(k) && L.matchAny(globs, k.slice(3));
   } catch (e) { return none; }
 }
 const loudLine = (what) => 'KIT CHANGED DURING A FLOW: ' + what + '. Approval and proof are void until the user says `kit ok`.';

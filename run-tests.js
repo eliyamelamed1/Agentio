@@ -20,7 +20,7 @@
 //   node run-tests.js --part k/n  every n-th test file (k from 1): run the whole set in n parts, one at a time
 //   node run-tests.js --only <file> [<file> ...]  these test files (one, or several in one run), no extras, with its own temp dir like every file: the way to run one test file while
 //                                building (the guard blocks `node --test <file>` on a file that names a hook). Writes no times and marks nothing green.
-// Each other run writes its times to os.tmpdir()/agentio-test-times.json (node scripts/test-times.js --last prints the slowest).
+// Each other run writes its times to os.tmpdir()/agentio-test-times.json (node src/scripts/test-times.js --last prints the slowest).
 // Hook calls: the tests call the hooks, the launcher and flow-state.js of the sources inside the test process (test/inproc.js), not in a
 // node process each. AGENTIO_TEST_SPAWN=1 node run-tests.js ... starts a real process for every one of them, as before; the installed-kit
 // layer (test/installed/) always does, and workflow/hooks/test/inproc.test.js runs each command both ways and compares the answers.
@@ -31,9 +31,9 @@ const SKIP = new Set(['node_modules', '.git', 'fixtures', 'vendor']);
 // TIMING holds the tests that check a product time budget (launch: ms per hook event; seal: the per-prompt check on 2,000 files).
 // The budgets are claims about the product, so they are never raised; instead those files (and their installed-tree run,
 // test/installed/suites-timing.test.js) run one at a time AFTER the parallel pool, on an otherwise idle machine.
-const TIMING = ['guards/test/launch.test.js', 'workflow/hooks/test/seal.test.js'];
+const TIMING = ['src/guards/test/launch.test.js', 'src/workflow/hooks/test/seal.test.js'];
 const SERIAL = TIMING.concat(['test/installed/suites-timing.test.js']);
-const QUICK_OUT = [/^test\/installed\//, /^evals\/test\/(level1|gate)\.test\.js$/]; // the installed-kit e2e layer, evals Level 1 mechanics
+const QUICK_OUT = [/^test\/installed\//, /^src\/evals\/test\/(level1|gate)\.test\.js$/]; // the installed-kit e2e layer, evals Level 1 mechanics
 // --set windows: the DEFAULT is to run a file; a file leaves the set only by being named here, with the reason it behaves the same on every OS
 // (no path, shell, line-ending or process behaviour is under test; the temp dirs and spawned node/git it uses are plumbing). test/run-tests.test.js
 // pins this list: every path exists, none mentions win32/platform, and a new test file is in the set until someone lists it here.
@@ -54,9 +54,9 @@ function find(dir, acc) {
   }
   return acc;
 }
-const allFiles = () => require('./scripts/test-map').TEST_DIRS.reduce((acc, d) => find(path.join(ROOT, d), acc), []).sort(); // each module's test/ folder
-const EVALS = { name: 'evals Level 1 (evals/check.js --compare)', args: [path.join(ROOT, 'evals', 'check.js'), '--compare', '--no-record'] };
-const GUIDE = { name: 'guide page (scripts/guide.js --check)', args: [path.join(ROOT, 'scripts', 'guide.js'), '--check'] };
+const allFiles = () => require('./src/scripts/test-map').TEST_DIRS.reduce((acc, d) => find(path.join(ROOT, d), acc), []).sort(); // each module's test/ folder
+const EVALS = { name: 'evals Level 1 (src/evals/check.js --compare)', args: [path.join(ROOT, 'src', 'evals', 'check.js'), '--compare', '--no-record'] };
+const GUIDE = { name: 'guide page (src/scripts/guide.js --check)', args: [path.join(ROOT, 'src', 'scripts', 'guide.js'), '--check'] };
 const inWindowsSet = (relPath) => !NOT_WINDOWS[relPath];
 module.exports = { inWindowsSet, NOT_WINDOWS, allFiles, QUICK_OUT, SERIAL, TIMING };
 if (require.main !== module) return;
@@ -76,7 +76,7 @@ let files = allFiles(); let extra = [EVALS, GUIDE];
 if (only.length) { files = Array.from(new Set(only)); extra = []; }
 if (mode === 'quick') { files = files.filter((f) => !QUICK_OUT.some((re) => re.test(rel(f)))); extra = [GUIDE]; }
 if (mode === 'changed') {
-  const pick = require('./scripts/test-map').pick(ROOT, { base: opt('--base') });
+  const pick = require('./src/scripts/test-map').pick(ROOT, { base: opt('--base') });
   for (const l of pick.why) console.log(l);
   if (!pick.full) { files = pick.tests.map((t) => path.join(ROOT, t)); extra = pick.guide ? [GUIDE] : []; }
   if (!files.length && !extra.length) { console.log('Nothing to run.'); process.exit(0); }

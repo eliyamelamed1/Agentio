@@ -28,7 +28,7 @@ Source: the owner's answers in the comments of issues 29 to 42 (15 Dec), and thi
 
 | What | Where |
 |---|---|
-| Decisions: one file each, `NNNN-name.md`, four lines (Decision, Why, Rejected, Date) | [docs/decisions/](decisions/README.md); the index is generated (`node scripts/decisions.js --write`) |
+| Decisions: one file each, `NNNN-name.md`, four lines (Decision, Why, Rejected, Date) | [docs/decisions/](decisions/README.md); the index is generated (`node src/scripts/decisions.js --write`) |
 | The flow: phases, rules, the two ways | [workflow/README.md](../workflow/README.md), `workflow/skills/flow/SKILL.md` |
 | Board tasks: the columns, the interview, the enriched plan, who takes the next one, stacked pull requests | [workflow/skills/flow/BOARD.md](../workflow/skills/flow/BOARD.md) (0036) |
 | Rules that block or record (guards) and how to switch one off | [guards/README.md](../guards/README.md) |
@@ -37,9 +37,9 @@ Source: the owner's answers in the comments of issues 29 to 42 (15 Dec), and thi
 | Factory (cards, risk tiers) | [factory/README.md](../factory/README.md) |
 | Evals (cases, how skill text is scored) | [evals/README.md](../evals/README.md), [evals/CASES.md](../evals/CASES.md) |
 | Third-party skills and their licenses | [vendor/README.md](../vendor/README.md) |
-| The guide page and overview (generated) | `docs/guide.html`, `docs/overview.html`: `node scripts/guide.js` |
-| Retro log: each flow's lessons, what it measured, what it left open; the owner's answers per issue | [docs/retro/](retro/INDEX.md), `docs/retro/issues/<n>.md` (`node scripts/issue-notes.js <n>` in the pull request that closes it) |
-| Weekly retro reviews: conclusions over the retro entries, lessons turned into issues | `docs/retro/reviews/<date>.md` (`node scripts/retro-review.js`, run by the weekly check) |
+| The guide page and overview (generated) | `docs/guide.html`, `docs/overview.html`: `node src/scripts/guide.js` |
+| Retro log: each flow's lessons, what it measured, what it left open; the owner's answers per issue | [docs/retro/](retro/INDEX.md), `docs/retro/issues/<n>.md` (`node src/scripts/issue-notes.js <n>` in the pull request that closes it) |
+| Weekly retro reviews: conclusions over the retro entries, lessons turned into issues | `docs/retro/reviews/<date>.md` (`node src/scripts/retro-review.js`, run by the weekly check) |
 | Flow stats and measurements | `docs/flow-stats/`, [hooks-effectiveness-2026-12-14.md](hooks-effectiveness-2026-12-14.md), [flow-vs-prompt-2026-12-16.md](flow-vs-prompt-2026-12-16.md) |
 | Checking the kit by hand in a real session | [VERIFY.md](VERIFY.md) |
 
@@ -90,7 +90,7 @@ Open questions, each with how it will be answered. An answered one moves to "Wha
 |---|---|
 | Does the flow beat a plain prompt on large tasks (hours of work, many files), where its plan and review should matter? | The same eval (`evals/compare.md`) with large past tasks |
 | Why does a flow in the kit's own home stop for its owner 6 to 30 times (3 promised)? | The stops listed in the flow-vs-prompt page, one fix each, then the eval again |
-| Why did no full local run finish inside 569 s on 14 Dec (3× slower than 12 Dec)? | `node scripts/measure-machine.js` and `node run-tests.js` on that machine |
+| Why did no full local run finish inside 569 s on 14 Dec (3× slower than 12 Dec)? | `node src/scripts/measure-machine.js` and `node run-tests.js` on that machine |
 | How often does a pull request go red on GitHub after a green local check (the price of 0026)? | Count over two weeks from GitHub checks |
 | What share of failed test runs were a real failing test, not a timeout or setup? | `STATE stats` prints "Failed runs by cause" (the word each failed run stores: `timeout`, `test`, `setup`); the flow reports carry it too. Read it after two weeks |
 | How many review findings were ever hit in real use? Is an edge-case test worth it? | Tag bugs that reached `main` with the finding that named them, two weeks |
@@ -101,4 +101,4 @@ Open questions, each with how it will be answered. An answered one moves to "Wha
 
 Every flow's retro is kept in [docs/retro/](retro/INDEX.md) by the engine (0033); read the newest entries when a task touches the same area. At retro, write new lines under "For the knowledge map" in `.flow/RETRO.md`: a new fact with its source, a new open question with how it will be answered, or a question now answered. After the user approves the result page, add them here (one file, no flow needed). Link to the source; never copy a doc here.
 
-The weekly check turns the flow numbers into proposals (`node scripts/proposals.js`, 0034): each opens one Backlog issue; the owner moves what they want to Todo. It also reviews the retro log every week (`docs/retro/reviews/`, 0035): a lesson good enough becomes a Todo issue the agent builds itself.
+The weekly check turns the flow numbers into proposals (`node src/scripts/proposals.js`, 0034): each opens one Backlog issue; the owner moves what they want to Todo. It also reviews the retro log every week (`docs/retro/reviews/`, 0035): a lesson good enough becomes a Todo issue the agent builds itself.

@@ -1,5 +1,5 @@
 {
-  "_help": "The four layers of what is caught, and when: the one source of the table in guards/README.md (node guards/context.js --rules --write) and of the guards tab of docs/guide.html (node scripts/guide.js). Edit here, then regenerate both.",
+  "_help": "The four layers of what is caught, and when: the one source of the table in guards/README.md (node src/guards/context.js --rules --write) and of the guards tab of docs/guide.html (node src/scripts/guide.js). Edit here, then regenerate both.",
   "layers": [
     {
       "id": "before",

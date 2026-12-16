@@ -34,7 +34,7 @@ function issueLines(text) {
 
 function indexText(entries) {
   return '# Retro log\n\nOne entry per flow: its lessons, what it measured and what it left open. Written by the flow (`flow-state.js decision`); '
-    + 'linked from the knowledge map (../README.md). A line `- Issue: <title>` is opened as a Backlog issue by `node scripts/retro-issues.js`.\n\n'
+    + 'linked from the knowledge map (../README.md). A line `- Issue: <title>` is opened as a Backlog issue by `node src/scripts/retro-issues.js`.\n\n'
     + '| Date | Flow | Issues not opened |\n|---|---|---|\n'
     + entries.map((e) => '| ' + e.date + ' | [' + e.title.replace(/\|/g, '\\|') + '](' + e.file + ') | ' + (e.open || '') + ' |').join('\n') + '\n';
 }

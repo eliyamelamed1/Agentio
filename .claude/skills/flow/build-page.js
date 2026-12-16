@@ -588,7 +588,7 @@ function globMatcher() {
 function generatedMap(dir) {
   const L = hooksModule('flow-lib.js'); let own;
   try { own = L ? L.setting(dir, 'flow.generated') : ((JSON.parse(fs.readFileSync(path.join(dir, 'agentio.config.json'), 'utf8')) || {}).flow || {}).generated; } catch (e) { own = null; }
-  let kit; try { kit = JSON.parse(fs.readFileSync(path.join(dir, 'scripts', 'plan-generated.json'), 'utf8')); kit = Array.isArray(kit) ? kit : kit && kit.generated; } catch (e) { kit = null; }
+  let kit; try { kit = JSON.parse(fs.readFileSync(path.join(dir, 'src', 'scripts', 'plan-generated.json'), 'utf8')); kit = Array.isArray(kit) ? kit : kit && kit.generated; } catch (e) { kit = null; }
   return [].concat(Array.isArray(own) ? own : [], Array.isArray(kit) ? kit : []).filter((g) => g && str(g.when) && Array.isArray(g.then)).map((g) => ({ when: g.when, then: g.then.filter(str) }));
 }
 /** What a plan's tasks may miss: for each file a task names literally (a folder or a glob is never expanded), the tests that cover it
@@ -604,10 +604,10 @@ function missedFiles(dir, plan) {
   const isDir = (f) => { try { return fs.statSync(path.join(dir, f)).isDirectory(); } catch (e) { return false; } };
   const literal = (f) => !/[*?[{]/.test(f) && !/\/$/.test(f) && !isDir(f);
   const failed = (e) => 'test map could not run (' + String((e && e.message) || e).split('\n')[0].slice(0, 80) + '): covering tests not checked';
-  let pick = null; const tm = path.join(dir, 'scripts', 'test-map.js');
+  let pick = null; const tm = path.join(dir, 'src', 'scripts', 'test-map.js');
   // Loading the map runs its code inside this page build: only the kit's own map, as committed (a project whose root holds the hooks'
   // workflow/hooks/flow-lib.js, and the file equal to its blob at HEAD: flow-script.js committed, the check the guard trusts a kit script by).
-  const kitMap = () => { const FS = hooksModule('flow-script.js'); try { return !!FS && typeof FS.committed === 'function' && fs.existsSync(path.join(dir, 'workflow', 'hooks', 'flow-lib.js')) && !fs.lstatSync(tm).isSymbolicLink() && FS.committed(dir, 'scripts/test-map.js', fs.readFileSync(tm, 'utf8')); } catch (e) { return false; } };
+  const kitMap = () => { const FS = hooksModule('flow-script.js'); try { return !!FS && typeof FS.committed === 'function' && fs.existsSync(path.join(dir, 'src', 'workflow', 'hooks', 'flow-lib.js')) && !fs.lstatSync(tm).isSymbolicLink() && FS.committed(dir, 'src/scripts/test-map.js', fs.readFileSync(tm, 'utf8')); } catch (e) { return false; } };
   if (!fs.existsSync(tm) || !kitMap()) notes.push(NO_TEST_MAP);
   else { try { const M = require(tm); if (!M || typeof M.pick !== 'function') throw new Error('it has no pick()'); pick = M.pick; } catch (e) { notes.push(failed(e)); } }
   const gen = generatedMap(dir);

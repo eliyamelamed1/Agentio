@@ -56,11 +56,11 @@ function roleProblem(dir, state) {
       if (!Array.isArray(mf.agents) || !mf.agents.includes(ROLE) || !mf.hashes || mf.hashes['agents/' + ROLE + '.md'] !== sha(bytes)) return where + ' is not the ' + ROLE + ' the kit installed there (changed since, or put there by hand): the supervisor counts only with its role unchanged. Reinstall the kit after the flow, or ask the user.';
     }
   }
-  const src = dir + '/team/roles/' + ROLE + '.md';
-  if (fs.existsSync(src) && fs.existsSync(dir + '/workflow/hooks/flow-lib.js')) {
-    const at = state && state.openedAt; const g = at ? require('./flow-tree').git(dir, ['cat-file', 'blob', at + ':team/roles/' + ROLE + '.md']) : null;
+  const src = dir + '/src/team/roles/' + ROLE + '.md';
+  if (fs.existsSync(src) && fs.existsSync(dir + '/src/workflow/hooks/flow-lib.js')) {
+    const at = state && state.openedAt; const g = at ? require('./flow-tree').git(dir, ['cat-file', 'blob', at + ':src/team/roles/' + ROLE + '.md']) : null;
     const lf = (s) => String(s).replace(/\r\n/g, '\n');
-    if (!g || g.status !== 0 || lf(g.stdout) !== lf(fs.readFileSync(src, 'utf8'))) return 'team/roles/' + ROLE + '.md differs from the text committed when this flow opened' + (at ? ' (' + at.slice(0, 12) + ')' : '') + ': in the kit\'s own sources the supervisor counts only with its role unchanged in this flow.';
+    if (!g || g.status !== 0 || lf(g.stdout) !== lf(fs.readFileSync(src, 'utf8'))) return 'src/team/roles/' + ROLE + '.md differs from the text committed when this flow opened' + (at ? ' (' + at.slice(0, 12) + ')' : '') + ': in the kit\'s own sources the supervisor counts only with its role unchanged in this flow.';
   }
   return null;
 }

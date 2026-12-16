@@ -46,8 +46,8 @@ const read = (dir) => { try { return fs.readFileSync(dir + '/.flow/PACE.md', 'ut
 /** Review depth, per file: the checklist ids ([sec-input]) each reviewer file holds: the flow skill's review.md (installed, and in the
  *  kit itself its source), the reviewers' agent files and the role sources. Compared per file, so an id moved or removed shows. */
 function depthMap(root) {
-  const path = require('path'); const files = ['.claude/skills/flow/review.md', 'workflow/skills/flow/review.md'];
-  for (const d of ['.claude/agents', 'team/roles']) { try { for (const n of fs.readdirSync(path.join(root, d))) if (n.endsWith('.md')) files.push(d + '/' + n); } catch (e) { /* none */ } }
+  const path = require('path'); const files = ['.claude/skills/flow/review.md', 'src/workflow/skills/flow/review.md'];
+  for (const d of ['.claude/agents', 'src/team/roles']) { try { for (const n of fs.readdirSync(path.join(root, d))) if (n.endsWith('.md')) files.push(d + '/' + n); } catch (e) { /* none */ } }
   const out = {}; for (const f of files) { let t; try { t = fs.readFileSync(path.join(root, f), 'utf8'); } catch (e) { continue; } out[f] = Array.from(new Set(Array.from(t.matchAll(/\[([a-z]+(?:-[a-z]+)+)\]/g)).map((m) => m[1]))).sort(); }
   return out;
 }

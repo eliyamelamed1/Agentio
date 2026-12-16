@@ -31,7 +31,7 @@ function gitSays(proj, rel) {
 }
 module.exports = {
   id: 'flow-first',
-  covers: ['workflow/skills/flow', 'docs/decisions/0019-musts-are-enforced.md'],
+  covers: ['src/workflow/skills/flow', 'docs/decisions/0019-musts-are-enforced.md'],
   event: ['PreToolUse', 'UserPromptSubmit'], applies: 'code only', defaultOn: true,
   late: true, // after the other rules: a secret or a skip is named by its own rule first
   what: 'With no flow open in a code repo, a second file or a new file edited in one session ("flow off" allows the session; the loose way records it instead and frees the files of the flow that just closed)',

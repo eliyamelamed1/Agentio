@@ -1,5 +1,5 @@
 {
- "note": "A = the flow, B = a plain prompt; node evals/compare.js docs/flow-vs-prompt-2026-12-16.json",
+ "note": "A = the flow, B = a plain prompt; node src/evals/compare.js docs/flow-vs-prompt-2026-12-16.json",
  "results": {
   "inv-csv-quoted-sum": {
    "A": [

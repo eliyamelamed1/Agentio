@@ -79,13 +79,13 @@ function scriptReach(word, here, R, args) {
 // and never when its text feeds a hook a prompt or reaches the live kit or the state folder. Any doubt: read like any other script.
 const REF = /^[\w./~^@{}][\w./~^@{}-]*$/;
 const KIT_SCRIPTS = {
-  'scripts/decisions.js': { flags: ['--write', '--check'] }, 'scripts/guide.js': { flags: ['--check', '--json'] },
-  'scripts/test-map.js': { flags: ['--json'], valued: { '--base': REF } }, 'scripts/test-times.js': { flags: ['--last'], valued: { '--top': /^\d{1,3}$/ } },
-  'scripts/facts-scan.js': { flags: [] }, 'scripts/vendor.js': { flags: ['--check'] }, 'factory/contents.js': { flags: ['--write', '--check'] },
-  'evals/check.js': { flags: ['--compare', '--no-record', '--json'] },
+  'src/scripts/decisions.js': { flags: ['--write', '--check'] }, 'src/scripts/guide.js': { flags: ['--check', '--json'] },
+  'src/scripts/test-map.js': { flags: ['--json'], valued: { '--base': REF } }, 'src/scripts/test-times.js': { flags: ['--last'], valued: { '--top': /^\d{1,3}$/ } },
+  'src/scripts/facts-scan.js': { flags: [] }, 'src/scripts/vendor.js': { flags: ['--check'] }, 'src/factory/contents.js': { flags: ['--write', '--check'] },
+  'src/evals/check.js': { flags: ['--compare', '--no-record', '--json'] },
   // The weekly check's own (0034, 0035): they read the flow records and the retro log and open GitHub issues; they feed no hook.
-  'scripts/proposals.js': { flags: ['--dry'] }, 'scripts/retro-issues.js': { flags: ['--dry'] },
-  'scripts/retro-review.js': { flags: ['--open', '--dry'], valued: { '--date': /^\d{4}-\d{2}-\d{2}$/ } },
+  'src/scripts/proposals.js': { flags: ['--dry'] }, 'src/scripts/retro-issues.js': { flags: ['--dry'] },
+  'src/scripts/retro-review.js': { flags: ['--open', '--dry'], valued: { '--date': /^\d{4}-\d{2}-\d{2}$/ } },
 };
 // Read on the text without its comments: a hook fed a prompt, the state folder, the settings, the records' guards (independence,
 // receipts) or Claude Code itself. Any of them, committed or not: never trusted.
@@ -101,7 +101,7 @@ const CHANGED = new Set(); const ONCE_COMMITTED = 'a kit script changed by this 
 const argsOk = (spec, a) => { for (let i = 0; i < a.length; i++) { if (spec.flags.includes(a[i])) continue; const v = spec.valued && spec.valued[a[i]]; if (v && v.test(a[i + 1] || '')) { i++; continue; } return false; } return true; };
 /** Is `abs`, run with `args`, one of the kit's trusted scripts in `root` (flow-guard passes the project root)? */
 function kitScript(root, abs, args) {
-  if (!root || !Array.isArray(args) || !fs.existsSync(root + '/workflow/hooks/flow-lib.js')) return false;
+  if (!root || !Array.isArray(args) || !fs.existsSync(root + '/src/workflow/hooks/flow-lib.js')) return false;
   const r = L.rel(L.real(root), L.real(abs)); const spec = r !== null && Object.prototype.hasOwnProperty.call(KIT_SCRIPTS, r) ? KIT_SCRIPTS[r] : null;
   if (!spec || !argsOk(spec, args)) return false;
   let now; try { if (fs.lstatSync(abs).isSymbolicLink()) return false; now = fs.readFileSync(abs, 'utf8'); } catch (e) { return false; }
@@ -113,7 +113,7 @@ function kitScript(root, abs, args) {
   return !!named;
 }
 // The kit these hooks run from (<kit>/.claude/hooks or <kit>/workflow/hooks): its committed scripts are the baseline a clone's are read against.
-const RUNNING_KIT = (() => { const p = require('path'); return L.real(L.norm(p.resolve(__dirname, '..', '..'))); })();
+const RUNNING_KIT = (() => { const p = require('path'); return L.real(L.norm(L.kitRoot(__dirname))); })();
 /** A kit script in a clone of the kit outside the project (a cloud session's project is the home folder; the clone sits in /tmp): its
  *  root, the script's folder or the one above, holds workflow/hooks/flow-lib.js and .git. Anyone can make such a folder and commit in it,
  *  so the clone's own HEAD proves nothing: the script is read against the RUNNING kit's committed copy of the same path. Trusted (its
@@ -124,9 +124,9 @@ const RUNNING_KIT = (() => { const p = require('path'); return L.real(L.norm(p.r
  *  its own clone (guards/, workflow/hooks/) are not read, as no file an ordinary script loads is. */
 function kitCloneScript(root, abs, args) {
   const path = require('path'); const lf = (s) => String(s).replace(/\r\n/g, '\n');
-  if (!Array.isArray(args) || !fs.existsSync(RUNNING_KIT + '/workflow/hooks/flow-lib.js')) return false;
-  for (let d = L.norm(path.dirname(abs)), i = 0; i < 2; i++, d = L.norm(path.dirname(d))) {
-    if (!fs.existsSync(d + '/workflow/hooks/flow-lib.js') || !fs.existsSync(d + '/.git')) continue;
+  if (!Array.isArray(args) || !fs.existsSync(RUNNING_KIT + '/src/workflow/hooks/flow-lib.js')) return false;
+  for (let d = L.norm(path.dirname(abs)), i = 0; i < 3; i++, d = L.norm(path.dirname(d))) {
+    if (!fs.existsSync(d + '/src/workflow/hooks/flow-lib.js') || !fs.existsSync(d + '/.git')) continue;
     if ((root && L.rel(L.real(root), L.real(d)) !== null) || L.rel(RUNNING_KIT, L.real(d)) !== null) return false;
     const r = L.rel(L.real(d), L.real(abs)); const spec = r !== null && Object.prototype.hasOwnProperty.call(KIT_SCRIPTS, r) ? KIT_SCRIPTS[r] : null;
     if (!spec || !argsOk(spec, args)) return false;

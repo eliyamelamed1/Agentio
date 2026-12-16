@@ -4,7 +4,7 @@
 const test = require('node:test'); const assert = require('node:assert');
 const fs = require('fs'); const os = require('os'); const path = require('path'); const cp = require('child_process');
 const TMP = require('./tmp.js'); const ROOT = path.resolve(__dirname, '..');
-const SAMPLES = ['scripts/test/vendor.test.js', 'scripts/test/decisions.test.js', 'workflow/hooks/test/flow-stats.test.js'];
+const SAMPLES = ['src/scripts/test/vendor.test.js', 'src/scripts/test/decisions.test.js', 'src/workflow/hooks/test/flow-stats.test.js'];
 const KEEP = new Set(['agentio-hooktext']); // the hook-text cache (guards/context.js), by design
 
 test('the shared helper makes a folder and removes it when the file is done', () => {
@@ -23,8 +23,8 @@ test('a direct node --test of three sample files leaves no temp folder behind', 
   assert.deepEqual(bad, []);
 });
 test('no test file outside the helpers calls fs.mkdtempSync itself (the 5 installer files use their own recorder, test/tmp-record.js, checked by test-cleanup)', () => {
-  const OWN = new Set(['test/tmp.js', 'test/tmp-leak.test.js', 'test/test-cleanup.test.js', 'test/run-tests.test.js', 'test/fixtures/tmp-leaker.js', 'test/tmp-record.js', 'test/fixtures/tmp-record-sample.js', 'test/install.test.js', 'test/home-install.test.js', 'guides/test/guides-install.test.js', 'team/test/team-install.test.js', 'scripts/test/chat-pack.test.js', 'guards/test/helper.js', 'workflow/hooks/test/helper.js']);
+  const OWN = new Set(['test/tmp.js', 'test/tmp-leak.test.js', 'test/test-cleanup.test.js', 'test/run-tests.test.js', 'test/fixtures/tmp-leaker.js', 'test/tmp-record.js', 'test/fixtures/tmp-record-sample.js', 'test/install.test.js', 'test/home-install.test.js', 'src/guides/test/guides-install.test.js', 'src/team/test/team-install.test.js', 'src/scripts/test/chat-pack.test.js', 'src/guards/test/helper.js', 'src/workflow/hooks/test/helper.js']);
   const found = []; const walk = (d) => { for (const e of fs.readdirSync(path.join(ROOT, d), { withFileTypes: true })) { const p = d + '/' + e.name; if (e.isDirectory()) walk(p); else if (e.name.endsWith('.js') && !OWN.has(p) && /mkdtempSync/.test(fs.readFileSync(path.join(ROOT, p), 'utf8'))) found.push(p); } };
-  for (const d of ['test', 'workflow/hooks/test', 'workflow/skills/flow/test']) walk(d);
+  for (const d of ['test', 'src/workflow/hooks/test', 'src/workflow/skills/flow/test']) walk(d);
   assert.deepEqual(found, []);
 });

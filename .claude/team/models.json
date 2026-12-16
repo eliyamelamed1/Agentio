@@ -16,6 +16,6 @@
     "critical": { "model": "fable", "effort": "xhigh", "when": "Rare and hard to undo: architecture that cannot be rolled back, a deep security review. Say why in the brief" }
   },
   "kinds": { "feature": "build", "bug": "debug", "refactor": "mechanical", "research": "research", "rename": "mechanical", "move": "mechanical", "docs": "research", "guard": "security", "installer": "security", "security": "security", "review": "review", "recheck": "recheck", "check": "lookup" },
-  "securityPaths": ["guards/**", "workflow/hooks/**", ".claude/guards/**", ".claude/hooks/**", "install.js", "scripts/install/**", "team/lib.js", "**/agentio-packs*"],
+  "securityPaths": ["src/guards/**", "src/workflow/hooks/**", ".claude/guards/**", ".claude/hooks/**", "install.js", "src/scripts/install/**", "src/team/lib.js", "**/agentio-packs*"],
   "sizes": { "XS": "mechanical", "S": "build", "M": "build", "L": "build", "XL": "build" }
 }

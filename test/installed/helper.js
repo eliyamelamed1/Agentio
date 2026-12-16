@@ -110,7 +110,7 @@ function planReady(kit, tasks, opts) {
 }
 /** The explain page built by the installed build-page.js from the kit's fixture. */
 function explainPage(kit, kitRoot) {
-  fs.copyFileSync(path.join(kitRoot || ROOT, 'workflow', 'skills', 'flow', 'test', 'fixtures', 'explain.json'), kit.proj + '/.flow/explain.json');
+  fs.copyFileSync(path.join(kitRoot || ROOT, 'src', 'workflow', 'skills', 'flow', 'test', 'fixtures', 'explain.json'), kit.proj + '/.flow/explain.json');
   const r = cp.spawnSync(process.execPath, [kit.claude + '/skills/flow/build-page.js', 'explain'], { cwd: kit.proj, encoding: 'utf8', env: cleanEnv({ CLAUDE_PROJECT_DIR: kit.root }) });
   return { code: r.status, out: r.stdout, err: r.stderr };
 }
@@ -137,7 +137,7 @@ function suites(list) {
 const TIMING = require(path.join(ROOT, 'run-tests.js')).TIMING;
 // Engine tests that moved into workflow/hooks/test from the root test/ folder (#42): they test the sources only (they call the code in
 // this process, or read source files), so the installed-tree suites leave them out, as before the move.
-const SOURCE_ONLY = new Set(["workflow/hooks/test/close-records.test.js", "workflow/hooks/test/flow-comfort.test.js", "workflow/hooks/test/flow-compact.test.js", "workflow/hooks/test/flow-log-payload.test.js", "workflow/hooks/test/flow-log-record.test.js", "workflow/hooks/test/flow-log-review.test.js", "workflow/hooks/test/flow-log-send.test.js", "workflow/hooks/test/flow-said.test.js", "workflow/hooks/test/flow-ship.test.js", "workflow/hooks/test/flow-stats.test.js", "workflow/hooks/test/flow-usage.test.js", "workflow/hooks/test/flow-value.test.js", "workflow/hooks/test/independence-record.test.js", "workflow/hooks/test/independence.test.js", "workflow/hooks/test/inproc.test.js", "workflow/hooks/test/project-dir.test.js"]);
+const SOURCE_ONLY = new Set(["src/workflow/hooks/test/close-records.test.js", "src/workflow/hooks/test/flow-comfort.test.js", "src/workflow/hooks/test/flow-compact.test.js", "src/workflow/hooks/test/flow-log-payload.test.js", "src/workflow/hooks/test/flow-log-record.test.js", "src/workflow/hooks/test/flow-log-review.test.js", "src/workflow/hooks/test/flow-log-send.test.js", "src/workflow/hooks/test/flow-said.test.js", "src/workflow/hooks/test/flow-ship.test.js", "src/workflow/hooks/test/flow-stats.test.js", "src/workflow/hooks/test/flow-usage.test.js", "src/workflow/hooks/test/flow-value.test.js", "src/workflow/hooks/test/independence-record.test.js", "src/workflow/hooks/test/independence.test.js", "src/workflow/hooks/test/inproc.test.js", "src/workflow/hooks/test/project-dir.test.js"]);
 const suiteFiles = (dir, half) => { if (dir === 'timing') return TIMING.slice(); const all = fs.readdirSync(path.join(ROOT, dir)).filter((f) => f.endsWith('.test.js')).sort().map((f) => dir + '/' + f).filter((f) => !TIMING.includes(f) && !SOURCE_ONLY.has(f)); const m = Math.ceil(all.length / 2); return half === 0 ? all.slice(0, m) : half === 1 ? all.slice(m) : all; };
 /** The installed-tree suites run in four files (suites-*.test.js); each asserts more tests than its floor. The old single test asked for
  *  more than 200 in all: kit.test.js asserts that the floors keep that. */

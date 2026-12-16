@@ -34,7 +34,7 @@ function mainOf(ctx, dir) {
 }
 module.exports = {
   id: 'push-main', targets, // targets: also read by the pre-push rule (rules/prepush.js)
-  covers: ['guides/git'],
+  covers: ['src/guides/git'],
   event: ['PreToolUse', 'UserPromptSubmit'], applies: 'any task', defaultOn: true,
   what: 'A push to branches.main that the user did not ask for ("push ok" allows one, for one project, for 10 minutes)',
   run(input, ctx) {

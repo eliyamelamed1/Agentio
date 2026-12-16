@@ -8,7 +8,7 @@ const fs = require('fs'); const os = require('os'); const path = require('path')
 const ROOT = path.resolve(__dirname, '..');
 // The shell Claude Code runs a hook command with: sh here, Git Bash on Windows (it has no /bin/sh).
 const SH = process.platform === 'win32' ? 'bash' : '/bin/sh';
-const RUN = path.join(ROOT, 'workflow', 'hooks', 'agentio-packs-run.js');
+const RUN = path.join(ROOT, 'src', 'workflow', 'hooks', 'agentio-packs-run.js');
 const R = require(RUN);
 const made = []; // every temp folder (installed kit copies): removed when the file is done
 const tmp = (p) => { const d = TMP.make(p).replace(/\\/g, '/'); made.push(d); return d; };
@@ -131,7 +131,7 @@ test('L2: only tags of a project the manifest knows are ours; other tagged entri
 });
 
 test('L3: the addendum lookup reads the home\'s manifest only, never one inside a project or a non-home folder', () => {
-  const P = require(path.join(ROOT, 'workflow', 'hooks', 'agentio-packs.js'));
+  const P = require(path.join(ROOT, 'src', 'workflow', 'hooks', 'agentio-packs.js'));
   const home = tmp('agentiopks-l3-'); put(home + '/agentio.config.json', '{"home": true}');
   const mf = JSON.stringify({ projects: { a: { skills: [], agents: ['a-codebase-owner'], addenda: { 'a-codebase-owner': 'codebase-owner' } } } });
   put(home + '/projects/a/.claude/agentio-packs.json', mf); assert.equal(P.addendumRole(home + '/projects/a', 'a-codebase-owner'), null, 'a manifest planted in a project');
@@ -142,7 +142,7 @@ test('L3: the addendum lookup reads the home\'s manifest only, never one inside 
 test('L5: kit + packs over the budget: install warns, --home --check exits 1 naming the packs', () => {
   const w = world(); assert.equal(w.run('--home', w.dir).status, 0);
   // Measured as the installer measures it: with the world's home, not the real user's own skills and CLAUDE.md.
-  const X = require(path.join(ROOT, 'guards', 'context.js')); const was = [process.env.HOME, process.env.USERPROFILE];
+  const X = require(path.join(ROOT, 'src', 'guards', 'context.js')); const was = [process.env.HOME, process.env.USERPROFILE];
   process.env.HOME = w.env.HOME; process.env.USERPROFILE = w.env.USERPROFILE; let kit; try { kit = X.measure(w.dir).totals.total; } finally { process.env.HOME = was[0]; process.env.USERPROFILE = was[1]; }
   const cfg = json(w.dir + '/agentio.config.json'); cfg.contextBudget = Object.assign({}, cfg.contextBudget, { alwaysLoadedTotalChars: kit + 5 }); fs.writeFileSync(w.dir + '/agentio.config.json', JSON.stringify(cfg, null, 2));
   let r = w.run('--home', w.dir); assert.equal(r.status, 0); assert.match(r.stdout, /Warning: Project packs: \d+ always-loaded characters/);

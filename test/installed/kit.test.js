@@ -5,7 +5,7 @@
 const test = require('node:test'); const assert = require('node:assert');
 const K = require('./helper');
 const { fs, path, cp } = K;
-const C = require(path.join(K.ROOT, 'scripts', 'install', 'copy.js'));
+const C = require(path.join(K.ROOT, 'src', 'scripts', 'install', 'copy.js'));
 const KEY = 'sk-' + 'ant-' + 'a1B2'.repeat(8); // built here so this file never holds a key-shaped string
 const REPO = K.install('repo'); const HOME_KIT = K.install('home');
 
@@ -19,7 +19,7 @@ test('Installed kit: every file the installer places is there, the rules folder 
   for (const kit of [REPO, HOME_KIT]) {
     for (const k of C.kitFiles()) assert.ok(fs.existsSync(kit.claude + '/' + k.dst), kit.mode + ': ' + k.dst);
     // Independent of kitFiles(): every rule file of the sources is a live rule of the install.
-    for (const f of fs.readdirSync(path.join(K.ROOT, 'guards', 'rules'))) assert.ok(fs.existsSync(kit.claude + '/guards/rules/' + f), kit.mode + ': guards/rules/' + f);
+    for (const f of fs.readdirSync(path.join(K.ROOT, 'src', 'guards', 'rules'))) assert.ok(fs.existsSync(kit.claude + '/guards/rules/' + f), kit.mode + ': guards/rules/' + f);
   }
   const repo = K.install('repo'); const gone = repo.claude + '/guards/rules/independence.js'; fs.rmSync(gone);
   const r = cp.spawnSync(process.execPath, [path.join(K.ROOT, 'install.js'), '--check', repo.root], { encoding: 'utf8', env: K.cleanEnv() });
