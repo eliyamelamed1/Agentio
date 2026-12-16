@@ -62,12 +62,23 @@ function vision(file) {
   const m = /^## Vision[^\n]*\n([\s\S]*?)(?=^## |(?![\s\S]))/m.exec(t); if (!m) return [];
   return m[1].split(/\r?\n/).filter((l) => /^- /.test(l)).slice(0, 8).map((l) => l.length > 200 ? l.slice(0, 199) + '…' : l);
 }
+/** The one lessons file is the project's .claude/skills/flow/LESSONS.md (retro writes it, the installer keeps it). One in the home
+ *  folder is named once per start so it gets merged, never read beside it in silence (issue 30). */
+const LESSONS = '.claude/skills/flow/LESSONS.md';
+function lessonsLines(projectDir) {
+  const out = []; const mine = path.join(projectDir, LESSONS);
+  if (fs.existsSync(mine)) out.push('Lessons: ' + LESSONS + '. Read it and apply every line; retro appends to it.');
+  const home = path.join(require('os').homedir(), LESSONS); let text = ''; try { text = fs.readFileSync(home, 'utf8').trim(); } catch (e) { /* none */ }
+  if (text && path.resolve(home) !== path.resolve(mine)) out.push('Lessons also found in the home folder (~/' + LESSONS + '): merge its lines into ' + LESSONS + ', then delete that file. Until then read both.');
+  return out;
+}
 /** What the start of a flow says about the docs map and the decisions so far, or null when the project has neither. */
 function startLine(projectDir) {
   const out = [];
   const map = path.join(projectDir, 'docs', 'README.md');
   if (fs.existsSync(map)) { out.push('Knowledge map: docs/README.md. Read it first: what is decided, what we know, what is still open.'); const v = vision(map); if (v.length) out.push('Vision (a plan that goes against a line says so in spec.against):\n' + v.join('\n')); }
   const rel = relDir(projectDir);
+  out.push(...lessonsLines(projectDir));
   if (fs.existsSync(path.join(projectDir, rel, 'INDEX.md'))) out.push('Decisions: ' + rel + '/INDEX.md (' + list(path.join(projectDir, rel)).length + '). Read it before asking: never ask what is decided, never propose what was rejected.');
   return out.length ? out.join('\n') : null;
 }

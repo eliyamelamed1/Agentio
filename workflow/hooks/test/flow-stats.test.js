@@ -77,6 +77,19 @@ test('Escapes are counted from independent sources and shown next to findings pe
   assert.match(ST.text(a), /^Findings per review hour: 4 · real 2 of 4 fail-round findings · escapes 2 \(later bug flows on the same files 1\)$/m);
 });
 
+test('STATE stats sums tokens, why failed runs failed (not the red step), what was let through and the page marks; an older record adds nothing', () => {
+  const a = ST.aggregate([
+    Object.assign(rec('feature', null, 10 * M, false, {}, {}, 0), { usage: { total: { input: 100, output: 50, cacheRead: 1000, cacheWrite: 10 } },
+      runs: [{ what: 'red', ok: false }, { what: 'verify test', ok: false, why: 'timeout' }, { what: 'verify test', ok: false, why: 'test' }, { what: 'verify test', ok: true }],
+      loosened: [{ kind: 'outside-task' }, { kind: 'outside-task' }, { kind: 'tests-red' }], comfort: { pages: { plan: { mark: 'long' }, result: {} } } }),
+    Object.assign(rec('bug', null, 5 * M, false, {}, {}, 0), { runs: [{ what: 'proof test', ok: false }] })]);
+  assert.deepEqual(a.tokens, { flows: 1, input: 100, output: 50, cacheRead: 1000, cacheWrite: 10 });
+  assert.deepEqual(a.causes, { timeout: 1, test: 1, setup: 0, none: 1 }, 'the red step fails by design and is not counted');
+  assert.deepEqual(a.letThrough, { 'outside-task': 2, 'tests-red': 1 }); assert.deepEqual(a.pages, { plan: { long: 1 }, result: { 'not marked': 1 } });
+  assert.match(ST.text(a), /^Failed runs by cause: timeout 1 · test 1 · setup 0 · not known 1$/m);
+  assert.match(ST.text(a), /^Tokens: 150 input\+output, 1010 cache, in 1 flow$/m);
+});
+
 test('A finding is real only by evidence tied to it: a write to a file it names, or a test of that file; another file\'s test does not count', () => {
   const at = (s) => new Date(Date.UTC(2026, 0, 1, 0, 0, s)).toISOString();
   const ev = [{ t: at(0), k: 'start', type: 'feature', phase: 'review' },
@@ -253,7 +266,7 @@ test('A failed run keeps its cause (timeout, test or setup) in the timeline, the
   const r = ST.build(d, root, { type: 'feature', task: 'x', started: new Date().toISOString(), tasks: [] }, Date.now());
   assert.deepEqual(r.runs, [{ what: 'verify test', ms: 900, ok: false, why: 'timeout' }, { what: 'proof test', ms: 40, ok: false, why: 'test' }, { what: 'simplify lint', ms: 30, ok: false, why: 'setup' },
     { what: 'verify test', ms: 20, ok: true }, { what: 'verify test', ms: 10, ok: false }, { what: 'red', ms: 5, ok: false }, { what: 'verify test', ms: 1, ok: false }]);
-  // The copy that leaves the machine (flow-report.js) is as it was: what, ms, ok. The word stays in the local record.
+  // The copy that leaves the machine (flow-report.js) carries the word too (issue 29): one of the three, never free text.
   const sent = require(path.join(ROOT, 'workflow', 'hooks', 'flow-report.js')).copy(r, { mode: 'numbers' }).copy;
-  assert.deepEqual(sent.runs.slice(0, 2), [{ what: 'verify test', ms: 900, ok: false }, { what: 'proof test', ms: 40, ok: false }]);
+  assert.deepEqual(sent.runs.slice(0, 2), [{ what: 'verify test', ms: 900, ok: false, why: 'timeout' }, { what: 'proof test', ms: 40, ok: false, why: 'test' }]);
 });

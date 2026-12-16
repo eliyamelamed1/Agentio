@@ -20,9 +20,10 @@ const MODES = ['texts', 'numbers'];
 const TEXTS = ['task', 'plan', 'agreed', 'decision', 'advice', 'lessons', 'pace', 'marks', 'unclear'];
 const FIELDS = ['v', 'date', 'type', 'card', 'closed', 'way', 'project', 'workMs', 'waitMs', 'totalMs', 'stops', 'unplanned', 'phases', 'reviews',
   'findingCategories', 'findings', 'escapes', 'laterBugs', 'estimate', 'runs', 'testMs', 'agents', 'pace', 'retro', 'sealBreaks', 'blocks', 'hooks',
-  'letThrough', 'cost', 'kit', 'usage', 'value', 'comfort', 'setup', 'texts'];
+  'letThrough', 'cost', 'kit', 'usage', 'value', 'comfort', 'setup', 'notes', 'texts'];
 // The names the kit owns. Anything else is sent as "other".
 const PHASES = Object.keys(L.LABEL); const TYPES = Object.keys(L.TYPES); const LET = LO.KINDS.map((k) => k[0]);
+const RUN_WHY = ['timeout', 'test', 'setup']; // flow-timeline.js cause(): why a gate run failed
 const CAUSES = ['questions page', 'plan page', 'changed plan', 'result page', 'agent asked', 'hook asked', 'turn ended']; // flow-timeline.js causeOf
 const KINDS = ['game', 'web app', 'mobile app', 'tool', 'library', 'other']; // flow-stats.js projectOf
 const LANGS = ['JavaScript', 'TypeScript', 'Python', 'Ruby', 'Go', 'Rust', 'Java', 'Kotlin', 'Swift', 'C', 'C++', 'C#', 'PHP', 'Dart', 'Lua', 'GDScript', 'Scala', 'Elixir', 'Shell', 'PowerShell', 'Vue', 'Svelte', 'HTML', 'CSS', 'SQL'];
@@ -145,12 +146,14 @@ function scrub(line, names) {
 }
 /** The texts that pass the scrub, each capped at LINE_MAX; each refused line goes to `dropped`. The whole line is scrubbed before the
  *  cap, so a cut never hides half a secret. */
+/** "@name" written "@ name": GitHub links (and notifies) no one, and the line is kept. An email keeps its @ (and is still dropped). */
+const unmention = (l) => l.replace(/(^|[^\w.+-])@(?=[A-Za-z\d])/g, '$1@ ');
 function textsOf(t, names, dropped) {
   const out = {};
   for (const f of TEXTS) {
     const one = f === 'task'; const kept = [];
     (one ? [t[f]] : [].concat(t[f] || []).slice(0, LINES_MAX)).forEach((x, i) => {
-      const s = String(x == null ? '' : x).replace(/\s+/g, ' ').trim(); if (!s) return;
+      const s = unmention(String(x == null ? '' : x).replace(/\s+/g, ' ').trim()); if (!s) return;
       const why = scrub(s, names); if (why) dropped.push({ field: f, line: i + 1, why, text: s.slice(0, LINE_MAX) }); else kept.push(s.slice(0, LINE_MAX));
     });
     out[f] = one ? (kept[0] || null) : kept;
@@ -175,7 +178,7 @@ function copy(rec, opts) {
     findings: fi ? Object.assign(nums(fi, ['total', 'real', 'judged']), { severity: sevs(obj(fi.severity)), perReviewHour: num(fi.perReviewHour) }) : null,
     escapes: obj(r.escapes) ? nums(r.escapes, ['lensFailAfterPass', 'reopened', 'total']) : null, laterBugs: laterBugs(r, o.records),
     estimate: es ? Object.assign(nums(es, ['totalMin', 'actualMin', 'missing']), { tasks: [].concat(es.tasks || []).slice(0, TASKS_MAX).map((t) => ({ id: /^T\d{1,3}$/.test(obj(t) && t.id) ? t.id : OTHER, estimateMin: num(obj(t) && t.estimateMin), actualMin: num(obj(t) && t.actualMin), redFirst: obj(t) && typeof t.redFirst === 'boolean' ? t.redFirst : null })) }) : null,
-    runs: Array.isArray(r.runs) ? r.runs.slice(0, RUNS_MAX).map((x) => ({ what: runWhat(obj(x) && x.what), ms: num(obj(x) && x.ms), ok: !!(obj(x) && x.ok) })) : null, testMs: num(r.testMs),
+    runs: Array.isArray(r.runs) ? r.runs.slice(0, RUNS_MAX).map((x) => ({ what: runWhat(obj(x) && x.what), ms: num(obj(x) && x.ms), ok: !!(obj(x) && x.ok), why: pick(obj(x) && x.why, RUN_WHY) })) : null, testMs: num(r.testMs),
     agents: ag ? { count: num(ag.count), models: obj(ag.models) ? Object.entries(ag.models).reduce((m, [k, v]) => { const key = agentKey(k); m[key] = (m[key] || 0) + count(v); return m; }, {}) : null } : null,
     pace: obj(r.pace) ? { none: !!r.pace.none, by: pick(r.pace.by, ['main', 'sub-agent']) } : null, retro: obj(r.retro) ? nums(r.retro, ['kept', 'rolledBack']) : null,
     sealBreaks: num(r.sealBreaks), blocks: byName(r.blocks, RULES, count, plus), hooks: byName(r.hooks, RULES, verdictOf, addAll),
@@ -183,6 +186,7 @@ function copy(rec, opts) {
     cost: obj(r.cost) ? nums(r.cost, ['alwaysLoaded', 'perTurn']) : null,
     kit: obj(r.kit) ? Object.fromEntries(['sha', 'files'].map((k) => [k, /^[0-9a-f]{6,40}$/.test(r.kit[k]) ? r.kit[k] : null])) : null,
     usage: usageOf(r.usage), value: valueOf(r.value), comfort: comfortOf(r.comfort), setup: setupOf(obj(r.setup) || {}),
+    notes: obj(r.notes) ? { of: num(r.notes.of), written: count(r.notes.written), missing: Array.isArray(r.notes.missing) ? r.notes.missing.length : count(r.notes.missing) } : null, // task ids are never sent
   };
   if (o.mode === 'texts' && obj(r.texts)) c.texts = textsOf(r.texts, o.names, dropped);
   return { copy: c, dropped };
