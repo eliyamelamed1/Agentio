@@ -1,0 +1,33 @@
+name: release
+
+# develop is where work lands; main is what is released. After each push to develop this keeps one pull request open from
+# develop to main, its body the comparison of the two branches: the pull requests merged into develop since main.
+# Merging that pull request is the release. The owner merges it; agents do not.
+on:
+  push:
+    branches: [develop]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pull-requests: write
+
+concurrency:
+  group: release
+
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Open or update the develop → main pull request
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          ahead=$(gh api "repos/$REPO/compare/main...develop" --jq .ahead_by)
+          if [ "$ahead" = "0" ]; then echo "develop is not ahead of main: nothing to release."; exit 0; fi
+          list=$(gh api "repos/$REPO/compare/main...develop" --jq '[.commits[].commit.message | split("\n")[0] | select(startswith("Merge pull request #")) | sub("Merge pull request (?<n>#[0-9]+) from .*"; "- \(.n)")] | unique | join("\n")')
+          body=$(printf 'develop is %s commits ahead of main.\n\nPull requests in this release:\n%s\n\nMerging this pull request releases them to main.\n' "$ahead" "${list:-none}")
+          pr=$(gh pr list -R "$REPO" --head develop --base main --state open --json number --jq '.[0].number')
+          if [ -n "$pr" ]; then gh pr edit "$pr" -R "$REPO" --body "$body"; else gh pr create -R "$REPO" --head develop --base main --title "Release: develop → main" --body "$body"; fi

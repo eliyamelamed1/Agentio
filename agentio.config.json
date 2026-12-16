@@ -19,7 +19,7 @@
   },
   "branches": {
     "main": "main",
-    "develop": "main"
+    "develop": "develop"
   },
   "language": "English",
   "tracker": null,
