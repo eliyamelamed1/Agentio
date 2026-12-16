@@ -58,3 +58,9 @@ Per style, all 5 pages share the SAME frame, copied identically:
 - The interview grills from the start: every open decision in round 1 (up to 12), edge cases told as a real example, vague words pinned down. A later round only for what an answer opened.
 - Questions are grouped Important · Medium · Less important; the stepper shows the section headings, the card "Question N of M · Important".
 - Check is the read-back: "When X → Y" lines the owner confirms.
+
+## Round 7 (owner, 16 Dec): the owner never waits
+- Answers save as he goes. Claude (the page itself, and the session) reads them in the background and adds a follow-up question as soon as an answer opens one. The total grows (11 → 13); never a "new round" to send and wait for.
+- The page picks up new questions by itself (live, plus a check every 5 s) and merges them quietly: no reload, no jump, nothing typed is lost, the current question stays. New ones go to the end of the list under their section, with a "new" mark that fades; "N of M" updates quietly.
+- A refresh or a new version restores everything: answers, drafts in both write boxes, the current question, its thread. No flash, no visible reset.
+- Check appears only when every question, new ones included, is answered. A question added while he is on Check shows a quiet line at its top, "1 more question · Go to it", never a popup.
