@@ -23,10 +23,11 @@ header{display:flex;align-items:center;gap:14px;padding:12px 20px;border-bottom:
 .tg.w{color:#9a3b2b;background:#fbe9e5;font-weight:600}
 .ty{font-weight:700;font-size:11px;letter-spacing:.04em;text-transform:uppercase}.card.wt{box-shadow:inset 3px 0 0 #c0392b}
 .fb{font:inherit;font-size:12px;border:1px solid var(--line);background:#fff;border-radius:14px;padding:2px 10px;cursor:pointer;color:var(--ink2)}.fb.on{background:var(--ink);color:#fff;border-color:var(--ink)}
-.dr{position:fixed;top:0;right:0;bottom:0;width:calc(100vw - 56px);background:#fff;box-shadow:-10px 0 34px rgba(0,0,0,.16);border-left:1px solid var(--line);transform:translateX(105%);transition:transform .22s ease;z-index:20;display:flex;flex-direction:column}.dr.on{transform:none}
+.dr{position:fixed;top:0;right:0;bottom:0;width:100vw;background:#fff;box-shadow:-10px 0 34px rgba(0,0,0,.16);border-left:1px solid var(--line);transform:translateX(105%);transition:transform .22s ease;z-index:20;display:flex;flex-direction:column}.dr.on{transform:none}
 .drh{display:flex;align-items:center;gap:14px;padding:10px 16px;border-bottom:1px solid var(--line)}.drh b{flex:1;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.drtabs{display:flex;gap:4px}.drtab{padding:5px 12px;border-radius:8px;cursor:pointer;color:var(--ink2);border:0;background:none;font:inherit}.drtab.on{background:#eceefd;color:var(--ind);font-weight:600}.drtab[disabled]{opacity:.4;cursor:default}
 .dr iframe{flex:1;border:0;width:100%}.x{border:1px solid var(--line);background:#fff;border-radius:8px;padding:4px 11px;font:inherit;cursor:pointer}
 .run{display:flex;align-items:center;gap:7px;margin-top:8px;font-size:12px;color:#8a5a1f}.dots i{display:inline-block;width:5px;height:5px;border-radius:50%;background:#8a5a1f;margin-right:3px;animation:bl 1s infinite}.dots i:nth-child(2){animation-delay:.2s}.dots i:nth-child(3){animation-delay:.4s}@keyframes bl{50%{opacity:.2}}
+.xi{display:inline-grid;place-items:center;width:34px;height:34px;border:1px solid var(--line);background:#fff;border-radius:50%;cursor:pointer;color:var(--ink2);flex:none;transition:background .12s,color .12s}.xi:hover{background:var(--ink);color:#fff;border-color:var(--ink)}
 .pend{display:inline-block;margin-top:6px;font-size:11.5px;color:#8a5a1f;background:#fbf0de;border-radius:5px;padding:0 6px}
 .mvsel{font:inherit;padding:7px 10px;border:1px solid var(--line);border-radius:8px;background:#fff;margin:6px 0}
 .card{background:#fff;border:1px solid var(--line);border-radius:9px;padding:10px 11px;cursor:pointer;text-align:left;font:inherit;color:inherit}
@@ -40,7 +41,7 @@ header{display:flex;align-items:center;gap:14px;padding:12px 20px;border-bottom:
 @media(max-width:760px){.wrap{flex-direction:column;height:auto}.side{width:auto}}
 </style></head><body>
 <header><b>Agentio board</b><span id="sub"></span><span id="flt" style="margin-left:auto;display:flex;gap:6px;flex-wrap:wrap"></span></header>
-<div class="dr" id="dr"><div class="drh"><b id="drt"></b><span class="drtabs" id="drtabs"></span><button class="x" id="drx">Close</button></div><iframe id="drf" title="Page"></iframe></div>
+<div class="dr" id="dr"><div class="drh"><b id="drt"></b><span class="drtabs" id="drtabs"></span><span id="dra" style="display:flex;gap:8px;align-items:center"></span><button class="xi" id="drx" aria-label="Close" title="Close (Esc)"><svg viewBox="0 0 14 14" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M2 2l10 10M12 2L2 12"/></svg></button></div><iframe id="drf" title="Page"></iframe></div>
 <div class="wrap"><div class="board" id="board"></div><aside class="side" id="side"></aside></div>
 <script>
 const D=__DATA__;
@@ -50,6 +51,7 @@ const LINKS={88:{interview:["https://claude.ai/artifact/PEMzW4hUBKMqYv5SkgHTu4",
 86:{interview:["pages/eval-questions.html","Answered (11 questions)"],plan:["pages/eval-plan.html","Plan saved in the issue. Waiting for your approval"],build:["pages/build.html","Step 4 of 9: Build, T2 (sample)"],result:["pages/result.html","Sample result page"]}};
 const FLAG='<svg viewBox="0 0 12 12" width="10" height="10" fill="currentColor" aria-hidden="true" style="vertical-align:-1px"><path d="M2 1v10M2 1.5h7l-1.6 2.2L9 6H2" stroke="currentColor" stroke-width="1.2" fill="currentColor" stroke-linecap="round"/></svg>';
 const TC={Feature:'#4a4fd6',Bug:'#c0392b',Design:'#b0588c',Process:'#1f7a70',Docs:'#8a5a1f',Research:'#7a4b86',Setup:'#5b5d68'};
+const CURRENT={86:'plan'};
 const STAGES=[["interview","Interview"],["plan","Plan"],["build","Build"],["result","Result"]];
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 let flags={}, drOpen=false, filt=null, sel=null, over={}, db=null, updated=null;           // over[n] = {col, status}
@@ -68,7 +70,7 @@ function render(){
 }
 function panel(){
   const x=D.items.find(i=>i.n===sel); if(!x)return; const c=colOf(x); side.classList.add('on');
-  side.innerHTML=`<button class="x" id="cl" style="float:right;border:1px solid var(--line);background:#fff;border-radius:8px;padding:3px 10px;font:inherit;cursor:pointer">Close</button><small style="color:#5b5d68">#${x.n}${x.type?` <b class="ty" style="color:${TC[x.type]||'#5b5d68'}">· ${esc(x.type)}</b>`:''}</small><h2>${esc(x.t)}</h2><span class="st">${esc(c)}</span>${x.wait?' <span class="tg w">Waiting for you</span>':''}${(x.tags||[]).map(g=>' <span class="tg">'+esc(g)+'</span>').join('')}<p>${esc(MEANS[c])}</p>
+  side.innerHTML=`<button class="xi" id="cl" aria-label="Close" title="Close (Esc)" style="float:right"><svg viewBox="0 0 14 14" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M2 2l10 10M12 2L2 12"/></svg></button><small style="color:#5b5d68">#${x.n}${x.type?` <b class="ty" style="color:${TC[x.type]||'#5b5d68'}">· ${esc(x.type)}</b>`:''}</small><h2>${esc(x.t)}</h2><span class="st">${esc(c)}</span>${x.wait?' <span class="tg w">Waiting for you</span>':''}${(x.tags||[]).map(g=>' <span class="tg">'+esc(g)+'</span>').join('')}<p>${esc(MEANS[c])}</p>
 <div class="stg">${STAGES.map(([k,nm])=>{const L=(LINKS[x.n]||{})[k];const u=L&&L[0];return `<div class="sr"><span class="dot ${L?'on':''}"></span><span class="sn">${nm}<small>${esc(L?L[1]:'Not created yet')}</small></span>${u?(u.startsWith('http')?`<a class="btn" href="${esc(u)}" target="_blank" rel="noopener">Open</a>`:`<button class="btn" data-open="${esc(k)}">Open</button>`):''}</div>`}).join('')}</div>
 <a class="btn p" href="https://github.com/eliyamelamed1/Agentio/issues/${x.n}" target="_blank" rel="noopener">Open the issue on GitHub</a>
 <button class="btn" id="fl">${FLAG} ${flags[x.n]?'Remove the flag':'Flag: do not work on this now'}</button>
@@ -80,6 +82,7 @@ function panel(){
 }
 function openDr(n,k){const x=D.items.find(i=>i.n===n),L=LINKS[n]||{};const dr=document.getElementById('dr');drOpen=true;
   document.getElementById('drt').textContent='#'+n+' · '+x.t;
+  document.getElementById('dra').innerHTML=`<button class="btn" id="dfl" style="margin:0">${FLAG} ${flags[n]?'Remove the flag':'Flag: not now'}</button><a class="btn" style="margin:0" href="https://github.com/eliyamelamed1/Agentio/issues/${n}" target="_blank" rel="noopener">GitHub</a>`;document.getElementById('dfl').onclick=()=>{toggleFlag(x);openDr(n,k)};
   document.getElementById('drtabs').innerHTML=STAGES.map(([kk,nm])=>{const u=L[kk]&&L[kk][0];const loc=u&&!u.startsWith('http');return `<button class="drtab${kk===k?' on':''}" data-k="${kk}" ${loc?'':'disabled'}>${nm}</button>`}).join('');
   const f=document.getElementById('drf');const u=L[k][0];if(f.dataset.src!==u){f.src=u;f.dataset.src=u}dr.classList.add('on')}
 function closeDr(){drOpen=false;document.getElementById('dr').classList.remove('on')}
@@ -95,7 +98,7 @@ function move(x,to){
   if(db) db.doc('cards/'+x.n).set({n:x.n,title:x.t,from,col:to,status:'pending',at:Date.now()}).catch(()=>{});
 }
 document.getElementById('flt').addEventListener('click',e=>{const b=e.target.closest('.fb');if(!b)return;filt=filt===b.dataset.f?null:b.dataset.f;render()});
-board.addEventListener('click',e=>{const b=e.target.closest('.card');if(!b){if(sel!==null&&!e.target.closest('.ch')){sel=null;side.classList.remove('on');render()}return}sel=+b.dataset.n;render()});
+board.addEventListener('click',e=>{const b=e.target.closest('.card');if(!b){if(sel!==null&&!e.target.closest('.ch')){sel=null;side.classList.remove('on');render()}return}sel=+b.dataset.n;render();const L=LINKS[sel]||{};const lat=CURRENT[sel]||['result','build','plan','interview'].find(k=>L[k]&&L[k][0]&&!L[k][0].startsWith('http'));if(lat)openDr(sel,lat);else drOpen&&closeDr()});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&drOpen){closeDr();return}if(e.key==='Escape'&&sel!==null){sel=null;side.classList.remove('on');render()}});
 board.addEventListener('keydown',e=>{if(e.key==='Enter'){const b=e.target.closest('.card');if(b){sel=+b.dataset.n;render()}}});
 let dragN=null;
