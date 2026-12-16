@@ -613,6 +613,9 @@ aside{order:-1}@media(min-width:861px){aside{border-left:0;border-right:1px soli
     .cols2 > .a{padding-right:48px;border-right:1px solid var(--line-2)}
     .cols2 > .b{border-left:0!important;padding-left:48px!important}
   }
+  .foot{flex:none;display:flex;justify-content:flex-end;padding:12px 32px;border-top:1px solid var(--line);background:var(--surface)}
+  .foot .actions{padding:0;margin:0;display:flex;gap:10px;align-items:center}
+  @media (max-width:720px){.foot{padding:10px 18px}.foot .actions{width:100%}.foot .actions .btn{flex:1 1 0}}
 </style>
 </head>
 <body>
@@ -621,7 +624,6 @@ aside{order:-1}@media(min-width:861px){aside{border-left:0;border-right:1px soli
     <nav class="topnav" aria-label="Task">
       <h1>Redesign the settings page</h1>
       <ol class="steps-nav" aria-label="Stages"><li class="cur"><span class="ic"></span><a href="eval-questions-linear.html" aria-current="page">Interview</a></li><li class=""><span class="ic"></span><a href="eval-plan-linear.html">Plan</a></li><li class=""><span class="ic"></span>Build</li><li class=""><span class="ic"></span>Result</li></ol>
-      <div class="actions"><button class="btn btn-secondary" type="button" id="back">Back</button><button class="btn btn-secondary" type="button" id="unsure">Use recommended</button><button class="btn btn-primary" type="button" id="go" hidden>Start</button></div>
     </nav>
     <div class="inner">
       <div class="cols2">
@@ -663,6 +665,7 @@ aside{order:-1}@media(min-width:861px){aside{border-left:0;border-right:1px soli
         </div>
       </div>
     </div>
+    <div class="foot"><div class="actions"><button class="btn btn-secondary" type="button" id="back">Back</button><button class="btn btn-secondary" type="button" id="unsure">Use recommended</button><button class="btn btn-primary" type="button" id="go" hidden>Start</button></div></div>
   </main>
 </div>
 <script>

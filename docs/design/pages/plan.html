@@ -563,6 +563,9 @@ aside{order:-1}@media(min-width:861px){aside{border-left:0;border-right:1px soli
     .cols2 > .a{padding-right:48px;border-right:1px solid var(--line-2)}
     .cols2 > .b{border-left:0!important;padding-left:48px!important}
   }
+  .foot{flex:none;display:flex;justify-content:flex-end;padding:12px 32px;border-top:1px solid var(--line);background:var(--surface)}
+  .foot .actions{padding:0}
+  @media (max-width:720px){.foot{padding:10px 18px}.foot .actions{width:100%}}
 </style>
 </head>
 <body>
@@ -571,7 +574,6 @@ aside{order:-1}@media(min-width:861px){aside{border-left:0;border-right:1px soli
     <nav class="topnav" aria-label="Task">
       <h1>Lock an account after failed logins</h1>
       <ol class="steps-nav" aria-label="Stages"><li class="done"><span class="ic"><svg viewBox="0 0 8 8" fill="none" aria-hidden="true"><path d="M1.5 4.2l1.7 1.6L6.5 2.4" stroke="#fff" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg></span><a href="questions-linear.html">Interview</a></li><li class="cur"><span class="ic"></span><a href="plan-linear.html" aria-current="page">Plan</a></li><li class=""><span class="ic"></span>Build</li><li class=""><span class="ic"></span><a href="result-linear.html">Result</a></li></ol>
-      <div class="actions"><button class="btn btn-secondary" type="button">Change plan</button><button class="btn btn-primary" type="button">Approve</button></div>
     </nav>
     <div class="inner">
       <div class="cols2">
@@ -595,6 +597,7 @@ aside{order:-1}@media(min-width:861px){aside{border-left:0;border-right:1px soli
         </div>
       </div>
     </div>
+    <div class="foot"><div class="actions"><button class="btn btn-secondary" type="button">Change plan</button><button class="btn btn-primary" type="button">Approve</button></div></div>
   </main>
 </div>
 <script>
