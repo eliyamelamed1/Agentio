@@ -145,6 +145,7 @@
   .opt.sel{border-color:var(--accent);background:var(--accent-soft)}
   .opt.sel .radio{border-color:var(--accent);background:radial-gradient(circle,var(--accent) 0 4px,transparent 4.5px)}
   .opt .t{display:flex;flex-wrap:wrap;align-items:center;gap:2px 8px;font-weight:500}
+  .opt .im{flex:none;margin-left:auto;width:216px;height:144px;border:1px solid var(--line);border-radius:8px;background:#fff;overflow:hidden}.opt .im svg{display:block;width:100%;height:100%}
   .opt .d{display:block;color:var(--ink-2);font-size:14px;margin-top:2px}
   .rec{display:inline-block;font-size:12px;font-weight:500;color:var(--accent);background:var(--accent-soft);
     border-radius:4px;padding:0 6px;margin-left:0;vertical-align:1px}
@@ -728,6 +729,29 @@ const Q = [
     {t:"A switch to turn it off at once", d:"Safe, quick to undo. A bit of extra work to build.", rec:true},
     {t:"Fix forward, no switch", d:"Simpler. Customers wait for the fix."}]}
 ];
+
+/* wireframe thumbnails for the options (inline SVG, grey boxes + accent) */
+const W = (b) => `<svg viewBox="0 0 132 88" xmlns="http://www.w3.org/2000/svg"><rect width="132" height="88" fill="#fff"/>${b}</svg>`;
+const bar = (x,y,w,c="#E3E4E8",h=5) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="2" fill="${c}"/>`;
+const A = "#4B57C8", D = "#1F2128";
+const IMG = {
+  "Left menu with sections": W(`<rect x="0" y="0" width="34" height="88" fill="#F1F2F6"/>${bar(6,10,22,A)}${bar(6,22,22)}${bar(6,34,22)}${bar(6,46,22)}${bar(42,10,50,"#C9CAD0",6)}${bar(42,24,80)}${bar(42,34,70)}${bar(42,44,76)}${bar(42,58,40,"#C9CAD0",6)}${bar(42,70,70)}`),
+  "Tabs across the top": W(`<rect x="0" y="0" width="132" height="16" fill="#F1F2F6"/>${bar(6,5,18,A,6)}${bar(30,5,18)}${bar(54,5,18)}${bar(78,5,18)}${bar(10,28,60,"#C9CAD0",6)}${bar(10,42,110)}${bar(10,52,96)}${bar(10,62,104)}${bar(10,72,70)}`),
+  "One long page with a search box": W(`<rect x="10" y="8" width="112" height="12" rx="6" fill="#fff" stroke="#C9CAD0"/>${bar(18,12,40)}${bar(10,30,50,"#C9CAD0",6)}${bar(10,42,110)}${bar(10,52,96)}${bar(10,64,50,"#C9CAD0",6)}${bar(10,76,110)}`),
+  "Saved as you go, with Undo": W(`${bar(10,12,50,"#C9CAD0",6)}<rect x="10" y="26" width="30" height="14" rx="7" fill="${A}"/><circle cx="33" cy="33" r="5" fill="#fff"/>${bar(48,31,40)}<rect x="22" y="62" width="88" height="18" rx="9" fill="${D}"/>${bar(32,69,40,"#fff")}<text x="88" y="74" font-size="9" fill="#9AA2FF" font-family="sans-serif">Undo</text>`),
+  "Save button per section": W(`${bar(10,10,40,"#C9CAD0",6)}${bar(10,22,90)}<rect x="88" y="30" width="34" height="12" rx="4" fill="${A}"/>${bar(10,52,40,"#C9CAD0",6)}${bar(10,64,90)}<rect x="88" y="72" width="34" height="12" rx="4" fill="${A}"/>`),
+  "One Save for the whole page": W(`${bar(10,10,40,"#C9CAD0",6)}${bar(10,22,100)}${bar(10,32,90)}${bar(10,46,40,"#C9CAD0",6)}${bar(10,58,100)}<rect x="88" y="72" width="34" height="12" rx="4" fill="${A}"/>`),
+  "Follow the device, with a switch to override": W(`<rect x="0" y="0" width="66" height="88" fill="#fff"/><rect x="66" y="0" width="66" height="88" fill="${D}"/>${bar(8,14,40,"#C9CAD0",6)}${bar(8,28,48)}${bar(8,38,40)}${bar(74,14,40,"#5A5C66",6)}${bar(74,28,48,"#3A3C46")}${bar(74,38,40,"#3A3C46")}<rect x="48" y="62" width="36" height="16" rx="8" fill="${A}"/><circle cx="76" cy="70" r="6" fill="#fff"/>`),
+  "A switch only, light by default": W(`${bar(10,14,40,"#C9CAD0",6)}${bar(10,28,90)}${bar(10,38,70)}<rect x="10" y="56" width="36" height="16" rx="8" fill="#C9CAD0"/><circle cx="18" cy="64" r="6" fill="#fff"/>`),
+  "Only the settings page": W(`<rect x="10" y="10" width="34" height="24" rx="3" fill="#E4E7FA" stroke="#4B57C8"/><rect x="50" y="10" width="34" height="24" rx="3" fill="#F1F2F6" stroke="#D5D6DC"/><rect x="90" y="10" width="34" height="24" rx="3" fill="#F1F2F6" stroke="#D5D6DC"/><rect x="10" y="40" width="34" height="24" rx="3" fill="#F1F2F6" stroke="#D5D6DC"/><rect x="50" y="40" width="34" height="24" rx="3" fill="#F1F2F6" stroke="#D5D6DC"/><rect x="90" y="40" width="34" height="24" rx="3" fill="#F1F2F6" stroke="#D5D6DC"/>`),
+  "Settings plus the profile page": W(`<rect x="10" y="10" width="34" height="24" rx="3" fill="#E4E7FA" stroke="#4B57C8"/><rect x="50" y="10" width="34" height="24" rx="3" fill="#E4E7FA" stroke="#4B57C8"/><rect x="90" y="10" width="34" height="24" rx="3" fill="#F1F2F6" stroke="#D5D6DC"/><rect x="10" y="40" width="34" height="24" rx="3" fill="#F1F2F6" stroke="#D5D6DC"/><rect x="50" y="40" width="34" height="24" rx="3" fill="#F1F2F6" stroke="#D5D6DC"/><rect x="90" y="40" width="34" height="24" rx="3" fill="#F1F2F6" stroke="#D5D6DC"/>`),
+  "Every page that uses the old style": W(`<rect x="10" y="10" width="34" height="24" rx="3" fill="#E4E7FA" stroke="#4B57C8"/><rect x="50" y="10" width="34" height="24" rx="3" fill="#E4E7FA" stroke="#4B57C8"/><rect x="90" y="10" width="34" height="24" rx="3" fill="#E4E7FA" stroke="#4B57C8"/><rect x="10" y="40" width="34" height="24" rx="3" fill="#E4E7FA" stroke="#4B57C8"/><rect x="50" y="40" width="34" height="24" rx="3" fill="#E4E7FA" stroke="#4B57C8"/><rect x="90" y="40" width="34" height="24" rx="3" fill="#E4E7FA" stroke="#4B57C8"/>`),
+  "No, redirect the old address": W(`${bar(10,14,50,"#C9CAD0",6)}<text x="10" y="44" font-size="9" fill="#9A9CA6" font-family="sans-serif">/settings-old</text><path d="M62 40h28m-6-5 6 5-6 5" stroke="#4B57C8" stroke-width="2" fill="none"/><rect x="96" y="30" width="28" height="20" rx="3" fill="#E4E7FA" stroke="#4B57C8"/>`),
+  "Yes, for 30 days behind a link": W(`<rect x="10" y="12" width="50" height="40" rx="3" fill="#F1F2F6" stroke="#D5D6DC"/><rect x="72" y="12" width="50" height="40" rx="3" fill="#E4E7FA" stroke="#4B57C8"/><text x="14" y="70" font-size="9" fill="#9A9CA6" font-family="sans-serif">old, 30 days</text><text x="78" y="70" font-size="9" fill="#4B57C8" font-family="sans-serif">new</text>`),
+  "Yes, designed for the phone too": W(`<rect x="8" y="8" width="70" height="72" rx="4" fill="#F1F2F6"/>${bar(14,16,18,A)}${bar(40,16,30,"#C9CAD0")}${bar(14,30,58)}${bar(14,40,48)}<rect x="90" y="8" width="32" height="72" rx="6" fill="#fff" stroke="#9A9CA6" stroke-width="2"/>${bar(95,18,22,A)}${bar(95,30,22)}${bar(95,40,18)}${bar(95,52,22)}`),
+  "Desktop first, phone later": W(`<rect x="8" y="8" width="70" height="72" rx="4" fill="#F1F2F6"/>${bar(14,16,18,A)}${bar(40,16,30,"#C9CAD0")}${bar(14,30,58)}${bar(14,40,48)}<rect x="90" y="8" width="32" height="72" rx="6" fill="#fff" stroke="#C9CAD0" stroke-width="2" stroke-dasharray="3 3"/><text x="94" y="48" font-size="8" fill="#9A9CA6" font-family="sans-serif">later</text>`),
+};
+Q.forEach(q => q.opts.forEach(o => { if (IMG[o.t]) o.img = IMG[o.t]; }));
 function buildLines(){ return Q.map((q, k) => typeof ans[k] === "number" ? q.short + ": " + q.opts[ans[k]].t : null).filter(Boolean); }
 function notDoing(){ return [["Redesign other pages","only settings unless you chose more"],["New settings options","same options, new layout"]]; }
 
@@ -798,7 +822,7 @@ function render(focus){
   $("opts").innerHTML = q.opts.map((o, k) =>
     `<button type="button" class="opt${ans[i] === k ? " sel" : ""}" data-k="${k}" aria-pressed="${ans[i] === k}">
       <span class="radio" aria-hidden="true"></span>
-      <span><span class="t">${esc(o.t)}${o.rec ? '<span class="rec">Recommended</span>' : ""}</span><span class="d">${esc(o.d || "")}</span></span>
+      <span><span class="t">${esc(o.t)}${o.rec ? '<span class="rec">Recommended</span>' : ""}</span><span class="d">${esc(o.d || "")}</span></span>${o.img ? `<span class="im" aria-hidden="true">${o.img}</span>` : ""}
     </button>`).join("") +
     `<div class="opt own${typeof ans[i] === "string" ? " sel" : ""}"><span class="radio" aria-hidden="true"></span><input id="own" type="text" placeholder="Write my own answer" aria-label="Write my own answer" value="${esc(own)}"><button type="button" class="btn btn-secondary" id="ownok">Use</button></div>`;
   const w = drafts["w" + tk(i)] || "";
