@@ -11,7 +11,7 @@ What the owner wants long term. Every plan is checked against it; a plan that go
 - Agents interview the owner first, then work alone to the end (0022).
 - A product question mid-work: the agent decides from this map and the vision, and writes it in the pull request.
 - Small stacked pull requests; GitHub's required checks are the gate; merge when green (0027).
-- A task over 60 min or 400 changed lines splits into stacked pull requests.
+- A task over 60 min or 400 changed lines splits into stacked pull requests (0037).
 - Everything that explains a decision ends up in the repo: retros, the owner's answers, the plans (0033).
 - Every visual change is shown to the owner first: a before/after page (phone and desktop), several directions, published as an artifact, before it is built (0036).
 - Tests live per top folder; measure before deciding: a rule or test stays when its numbers help (0020, 0029).
@@ -60,7 +60,7 @@ Plans are not kept; decisions are (0006). A plan's reasons that matter go into i
 | Pace retro, stats, flow reports | 0016, 0025 |
 | Tests and shipping (local vs GitHub, ship, test rules) | 0026, 0027, 0029 |
 | Readable code, formatting | 0030 |
-| Plans: tasks in waves that run at the same time | 0031 |
+| Plans: tasks in waves that run at the same time; size and parts | 0031, 0037 |
 | Retro log, lessons to issues, the owner's answers kept, the weekly retro review | 0033, 0035 |
 | The board: columns, taking and moving tasks | 0036 |
 
