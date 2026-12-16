@@ -107,6 +107,27 @@ test('The reader parses exactly what the sender writes: numbers-only comments, e
   assert.match(r.out, /^Texts: 3 reports, saved outside the repo/m, 'only the three texts-mode comments have texts');
 });
 
+test('By setup and tokens: reports from two systems get their own rows; tokens per flow and the rework share in the kind table', () => {
+  const withSetup = (system, claude, tokens, share) => { const rec = record(); rec.setup = { system, claude, checks: ['test', 'lint'] }; rec.usage = { total: { input: tokens, output: 0, cacheRead: 10, cacheWrite: 0 } }; rec.value = { rework: { ms: 1, share } };
+    return R.body(R.copy(rec, { mode: 'numbers', records: [], names: [] }).copy); };
+  const list = [withSetup('windows', '2.1.40', 1000, 0.5), withSetup('linux', '2.1.41', 3000, 0.1), withSetup('linux', '2.1.7', 2000, 0)].map((body) => ({ login: 'alice', body }));
+  const r = read(world([{ number: 1, title: 'Flow reports', author: 'alice' }], { 1: list }), ['alice']); assert.equal(r.code, 0, r.err);
+  assert.deepEqual(cells(row(r.out, 'By setup', 'linux')).slice(0, 4), ['linux', '2.1', 'lint+test', '2'], 'one row per system, minor version and checks');
+  assert.deepEqual(cells(row(r.out, 'By setup', 'windows')).slice(0, 4), ['windows', '2.1', 'lint+test', '1']);
+  const all = cells(row(r.out, KIND_HEAD, 'all')); assert.deepEqual(all.slice(8, 11), ['2000', '10', '20%'], 'tokens per flow, cache tokens per flow, rework share');
+});
+
+test('--dir: files saved with "flow report file" give the same table as the same reports posted as comments, with no GitHub call', () => {
+  const bodies = [report({ kind: 'tool', work: 12, stops: 2 }), report({ kind: 'tool', work: 8, stops: 1 }, 'numbers')];
+  const gh = world([{ number: 1, title: 'Flow reports', author: 'alice' }], { 1: bodies.map((body) => ({ login: 'alice', body })) });
+  const posted = read(gh, ['alice']); assert.equal(posted.code, 0, posted.err);
+  const dir = TMP.make('readfiles-'); bodies.forEach((b, i) => fs.writeFileSync(path.join(dir, 'r' + i + '.md'), b)); fs.writeFileSync(path.join(dir, 'notes.md'), 'not a report');
+  const empty = world([], {}); const saved = read(empty, ['alice'], ['--dir', dir]); assert.equal(saved.code, 0, saved.err);
+  assert.deepEqual(cells(row(saved.out, KIND_HEAD, 'tool')).filter((x, i) => i !== 2), cells(row(posted.out, KIND_HEAD, 'tool')).filter((x, i) => i !== 2), 'same numbers (the users column counts files, not logins)');
+  assert.match(saved.out, /^Reports: 2 from 2 files$/m); assert.match(saved.out, /^Skipped: 1 file$/m);
+  assert.deepEqual(calls(empty), [], 'nothing read from GitHub');
+});
+
 test('T9 by page: the marks of each page, the changes asked there and the wait, from the number block; a hard page shows up; an unknown mark is "other"', () => {
   const pg = (mark, waitMin, changes) => ({ mark, size: { items: 3, words: 300 }, waitMs: waitMin * M, changes });
   const marked = (q, p, r) => { const rec = record(); rec.comfort = { pages: { questions: pg(q, 1, 1), plan: pg(p, 2, 2), result: pg(r, 0, 0) }, rounds: 1, unclear: 0 }; return R.body(R.copy(rec, { mode: 'numbers', records: [], names: [] }).copy); };

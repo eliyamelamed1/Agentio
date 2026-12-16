@@ -25,7 +25,7 @@ const FACET = { workflow: '', team: 'model · effort', guides: '', guards: 'even
 const CLAIMS = {
   workflow: [{ p: 'workflow', tree: true }], team: [{ p: 'team', tree: true }], guides: [{ p: 'guides', tree: true }], guards: [{ p: 'guards', tree: true }],
   factory: [{ p: 'factory', tree: true }], evals: [{ p: 'evals', tree: true }], vendor: [{ p: 'vendor', tree: true }], decisions: [{ p: 'docs/decisions', tree: true }],
-  repo: [{ p: 'scripts', tree: true }, { p: 'test', tree: true }, { p: 'chat-pack', tree: true }, { p: 'projects', tree: true }, { p: '.claude', tree: true }, { p: '.github', tree: true }, { p: 'docs' }, { p: 'docs/flow-stats', tree: true }, { p: 'docs/flow-reports', tree: true }],
+  repo: [{ p: 'scripts', tree: true }, { p: 'test', tree: true }, { p: 'chat-pack', tree: true }, { p: 'projects', tree: true }, { p: '.claude', tree: true }, { p: '.github', tree: true }, { p: 'docs' }, { p: 'docs/flow-stats', tree: true }, { p: 'docs/flow-reports', tree: true }, { p: 'docs/retro', tree: true }],
 };
 /** The folders that are not a part: one line each (a small mapping, as the ticket allows). A folder missing here fails the build. */
 const OTHER = {
@@ -284,12 +284,9 @@ function evalsTab(cx) {
   for (const c of cx.cases.review) items.push(makeItem(cx, 'evals', { kind: 'case', name: c.id, desc: describe(c.title, true, 'evals/' + c.id, cx.problems), tag: ['code', 'tests', 'page'].includes(c.class) ? 'code only' : 'any task', facet: 'L1 ' + c.class + ' · ' + st(c.id), install: 'kit only', impl: true, path: c.file, group: 'Level 1: coverage (is the reviewer told to look)', detail: [['checklist ids', c.caught_by.join(', ')]] }));
   for (const c of cx.cases.full) items.push(makeItem(cx, 'evals', { kind: 'case', name: c.id, desc: describe(c.title, true, 'evals/' + c.id, cx.problems), tag: ['code', 'tests', 'page', 'build'].includes(c.class) ? 'code only' : 'any task', facet: 'L2 ' + c.class + ' · ' + (c.mechanical ? 'scored by the kit' : 'blind run'), install: 'kit only',
     impl: !!c.mechanical, agents: !c.mechanical, path: c.file, group: 'Level 2: blind full runs (before a release)', detail: [['rubric', String((c.rubric || []).length) + ' checks']] }));
-  const cmp = path.join(R, 'evals', 'cases', 'compare'); // the flow against a plain prompt (evals/compare.md): run by agents, judged blind
-  for (const id of (exists(cmp) ? fs.readdirSync(cmp) : []).filter((d) => exists(path.join(cmp, d, 'case.json'))).sort()) {
-    const c = JSON.parse(rd(path.join(cmp, id, 'case.json'))); const first = (nl(rd(path.join(cmp, id, 'task.md')) || '').split(/(?<=[.:])\s/)[0] || id).trim();
-    items.push(makeItem(cx, 'evals', { kind: 'case', name: id, desc: describe(first, true, 'evals/' + id, cx.problems), tag: 'code only', facet: 'compare · ' + c.kind, install: 'kit only', impl: false, agents: true,
-      path: 'evals/cases/compare/' + id, group: 'Flow against a plain prompt (evals/compare.md)', detail: [['start', c.commit ? 'a past commit' : 'an invented project'], ['hidden tests', String(Object.keys(c.hidden || {}).length) + ' file(s)']] }));
-  }
+  const cmp = path.join(R, 'evals', 'cases', 'compare'); // the flow against a plain prompt (evals/compare.md): one item for its task set, run by agents
+  const cmpN = exists(cmp) ? fs.readdirSync(cmp).filter((d) => exists(path.join(cmp, d, 'case.json'))).length : 0;
+  if (cmpN) items.push(makeItem(cx, 'evals', { kind: 'case', name: 'flow-vs-plain-prompt', desc: describe(cmpN + ' tasks run with the flow and with a plain prompt, judged blind.', true, 'evals/flow-vs-plain-prompt', cx.problems), tag: 'code only', facet: 'compare', install: 'kit only', impl: false, agents: true, path: 'evals/cases/compare', group: 'Level 2: blind full runs (before a release)' }));
   const un = nl(rd(path.join(R, 'evals', 'UNCOVERED.md')) || ''); const worth = (un.split(/^## /m).find((s) => /^No case yet/.test(s)) || '');
   const unc = Array.from(worth.matchAll(/^- `([a-z0-9-]+)` — (.+)$/gm), (m) => [m[1], m[2]]);
   const by = base && base.coverage ? Object.entries(base.coverage.byClass).map(([k, v]) => [k, v.covered + ' / ' + v.total]) : [];

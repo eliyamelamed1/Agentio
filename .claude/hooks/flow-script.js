@@ -83,6 +83,9 @@ const KIT_SCRIPTS = {
   'scripts/test-map.js': { flags: ['--json'], valued: { '--base': REF } }, 'scripts/test-times.js': { flags: ['--last'], valued: { '--top': /^\d{1,3}$/ } },
   'scripts/facts-scan.js': { flags: [] }, 'scripts/vendor.js': { flags: ['--check'] }, 'factory/contents.js': { flags: ['--write', '--check'] },
   'evals/check.js': { flags: ['--compare', '--no-record', '--json'] },
+  // The weekly check's own (0034, 0035): they read the flow records and the retro log and open GitHub issues; they feed no hook.
+  'scripts/proposals.js': { flags: ['--dry'] }, 'scripts/retro-issues.js': { flags: ['--dry'] },
+  'scripts/retro-review.js': { flags: ['--open', '--dry'], valued: { '--date': /^\d{4}-\d{2}-\d{2}$/ } },
 };
 // Read on the text without its comments: a hook fed a prompt, the state folder, the settings, the records' guards (independence,
 // receipts) or Claude Code itself. Any of them, committed or not: never trusted.
