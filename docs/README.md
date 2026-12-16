@@ -28,15 +28,16 @@ Source: the owner's answers in the comments of issues 29 to 42 (15 Dec), and thi
 
 | What | Where |
 |---|---|
+| The repo's layout: all kit code under `src/` (one folder per part, each with its own `test/`); the root keeps the config, `README.md`, `LICENSE`, `docs/`, the shared `test/`, `projects/`, `install.js` and `run-tests.js` (0039) | [README.md](../README.md), `src/`, `modules.json` |
 | Decisions: one file each, `NNNN-name.md`, four lines (Decision, Why, Rejected, Date) | [docs/decisions/](decisions/README.md); the index is generated (`node src/scripts/decisions.js --write`) |
-| The flow: phases, rules, the two ways | [workflow/README.md](../workflow/README.md), `workflow/skills/flow/SKILL.md` |
-| Board tasks: the columns, the interview, the enriched plan, who takes the next one, stacked pull requests | [workflow/skills/flow/BOARD.md](../workflow/skills/flow/BOARD.md) (0036) |
-| Rules that block or record (guards) and how to switch one off | [guards/README.md](../guards/README.md) |
-| The agents and who may review what | [team/README.md](../team/README.md), [team/INDEPENDENCE.md](../team/INDEPENDENCE.md), [team/MODELS.md](../team/MODELS.md) |
-| How-to guides (testing, git, style ...) | [guides/INDEX.md](../guides/INDEX.md) |
-| Factory (cards, risk tiers) | [factory/README.md](../factory/README.md) |
-| Evals (cases, how skill text is scored) | [evals/README.md](../evals/README.md), [evals/CASES.md](../evals/CASES.md) |
-| Third-party skills and their licenses | [vendor/README.md](../vendor/README.md) |
+| The flow: phases, rules, the two ways | [src/workflow/README.md](../src/workflow/README.md), `src/workflow/skills/flow/SKILL.md` |
+| Board tasks: the columns, the interview, the enriched plan, who takes the next one, stacked pull requests | [src/workflow/skills/flow/BOARD.md](../src/workflow/skills/flow/BOARD.md) (0036) |
+| Rules that block or record (guards) and how to switch one off | [src/guards/README.md](../src/guards/README.md) |
+| The agents and who may review what | [src/team/README.md](../src/team/README.md), [src/team/INDEPENDENCE.md](../src/team/INDEPENDENCE.md), [src/team/MODELS.md](../src/team/MODELS.md) |
+| How-to guides (testing, git, style ...) | [src/guides/INDEX.md](../src/guides/INDEX.md) |
+| Factory (cards, risk tiers) | [src/factory/README.md](../src/factory/README.md) |
+| Evals (cases, how skill text is scored) | [src/evals/README.md](../src/evals/README.md), [src/evals/CASES.md](../src/evals/CASES.md) |
+| Third-party skills and their licenses | [src/vendor/README.md](../src/vendor/README.md) |
 | The guide page and overview (generated) | `docs/guide.html`, `docs/overview.html`: `node src/scripts/guide.js` |
 | Retro log: each flow's lessons, what it measured, what it left open; the owner's answers per issue | [docs/retro/](retro/INDEX.md), `docs/retro/issues/<n>.md` (`node src/scripts/issue-notes.js <n>` in the pull request that closes it) |
 | Weekly retro reviews: conclusions over the retro entries, lessons turned into issues | `docs/retro/reviews/<date>.md` (`node src/scripts/retro-review.js`, run by the weekly check) |
@@ -49,7 +50,7 @@ Plans are not kept; decisions are (0006). A plan's reasons that matter go into i
 
 | Area | Decisions |
 |---|---|
-| Home repo, projects, worktrees | 0001, 0017, 0021 |
+| Home repo, projects, worktrees, the repo layout (src/) | 0001, 0017, 0021, 0039 |
 | Hooks: what blocks, what only records | 0002, 0018, 0019, 0004, 0028 |
 | When the user is called; approvals | 0003, 0011, 0022, 0023, 0024 |
 | Review independence, the team, models | 0005, 0015, 0020 |
@@ -80,7 +81,7 @@ Measured facts and lessons, each with its source. Newest first within a topic.
 | Full suite in the cloud: 259 s → 238 s; quick suite 348 s → 115 s | pull requests 47, 51 |
 | Picking tests from a map of changed files picked 149 of 156 files | 0026 |
 | Test files grew from 94 (8 Dec) to about 160 (15 Dec) while every rule added tests | 0029 |
-| Lessons the flow learned (one line each) | `workflow/skills/flow/LESSONS.md` |
+| Lessons the flow learned (one line each) | `src/workflow/skills/flow/LESSONS.md` |
 
 ## What we want to know
 
@@ -88,7 +89,7 @@ Open questions, each with how it will be answered. An answered one moves to "Wha
 
 | Question | How we will know |
 |---|---|
-| Does the flow beat a plain prompt on large tasks (hours of work, many files), where its plan and review should matter? | The same eval (`evals/compare.md`) with large past tasks |
+| Does the flow beat a plain prompt on large tasks (hours of work, many files), where its plan and review should matter? | The same eval (`src/evals/compare.md`) with large past tasks |
 | Why does a flow in the kit's own home stop for its owner 6 to 30 times (3 promised)? | The stops listed in the flow-vs-prompt page, one fix each, then the eval again |
 | Why did no full local run finish inside 569 s on 14 Dec (3× slower than 12 Dec)? | `node src/scripts/measure-machine.js` and `node run-tests.js` on that machine |
 | How often does a pull request go red on GitHub after a green local check (the price of 0026)? | Count over two weeks from GitHub checks |

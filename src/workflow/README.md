@@ -32,4 +32,4 @@ A plan names what else the change can break and how we will notice (`spec.canBre
 | `skills/flow-chat/` | The same flow for Claude app chats (no hooks there) |
 | `INSTALL.md` | Install, commands, protection, limits |
 
-The method skills the flow calls come from the top-level [`vendor/`](../vendor/) (other people's skills, with their licenses). Installed into a target these become `.claude/hooks/flow-*.js` and `.claude/skills/flow/`. Engine tests sit beside their code (`hooks/test/`, `skills/flow/test/`); tests for the move and the plan page are in `test/workflow/`; `node run-tests.js` at the repo root runs all of them.
+The method skills the flow calls come from [`src/vendor/`](../vendor/) (other people's skills, with their licenses). Installed into a target these become `.claude/hooks/flow-*.js` and `.claude/skills/flow/`. Engine tests sit beside their code (`hooks/test/`, `skills/flow/test/`); tests for the move and the plan page are in `test/workflow/`; `node run-tests.js` at the repo root runs all of them.
