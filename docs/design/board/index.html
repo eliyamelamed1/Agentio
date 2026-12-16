@@ -43,7 +43,7 @@ header{display:flex;align-items:center;gap:14px;padding:12px 20px;border-bottom:
 @media(max-width:760px){.wrap{flex-direction:column;height:auto}.side{width:auto}}
 </style></head><body>
 <header><b>Agentio board</b><span id="sub"></span><span id="flt" style="margin-left:auto;display:flex;gap:6px;flex-wrap:wrap"></span></header>
-<div class="dr" id="dr"><div class="drh"><b id="drt"></b><span class="drtabs" id="drtabs"></span><span id="dra" style="display:flex;gap:8px;align-items:center"></span><button class="xi" id="drx" aria-label="Close" title="Close (Esc)"><svg viewBox="0 0 14 14" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M2 2l10 10M12 2L2 12"/></svg></button></div><iframe id="drf" title="Page"></iframe></div>
+<div class="dr" id="dr"><div class="drh"><b id="drt"></b><span id="dra" style="display:flex;gap:8px;align-items:center"></span><button class="xi" id="drx" aria-label="Close" title="Close (Esc)"><svg viewBox="0 0 14 14" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M2 2l10 10M12 2L2 12"/></svg></button></div><iframe id="drf" title="Page"></iframe></div>
 <div class="wrap"><div class="board" id="board"></div><aside class="side" id="side"></aside></div>
 <script>
 const D=__DATA__;
@@ -86,11 +86,9 @@ function panel(){
 function openDr(n,k){const x=D.items.find(i=>i.n===n),L=LINKS[n]||{};const dr=document.getElementById('dr');drOpen=true;
   document.getElementById('drt').textContent='#'+n+' · '+x.t;
   document.getElementById('dra').innerHTML=`<button class="btn" id="dfl" style="margin:0">${FLAG} ${flags[n]?'Remove the flag':'Flag: not now'}</button><a class="btn" style="margin:0" href="https://github.com/eliyamelamed1/Agentio/issues/${n}" target="_blank" rel="noopener">GitHub</a>`;document.getElementById('dfl').onclick=()=>{toggleFlag(x);openDr(n,k)};
-  document.getElementById('drtabs').innerHTML=STAGES.map(([kk,nm])=>{const u=L[kk]&&L[kk][0];const loc=u&&!u.startsWith('http');return `<button class="drtab${kk===k?' on':''}" data-k="${kk}" ${loc?'':'disabled'}>${nm}</button>`}).join('');
   const f=document.getElementById('drf');const u=L[k][0];if(f.dataset.src!==u){f.src=u;f.dataset.src=u}dr.classList.add('on')}
 function closeDr(){drOpen=false;document.getElementById('dr').classList.remove('on')}
 document.getElementById('drx').onclick=closeDr;
-document.getElementById('drtabs').addEventListener('click',e=>{const b=e.target.closest('.drtab');if(b&&!b.disabled)openDr(sel,b.dataset.k)});
 side.addEventListener('click',e=>{const b=e.target.closest('[data-open]');if(b)openDr(sel,b.dataset.open)});
 document.addEventListener('click',e=>{if(drOpen&&!e.target.closest('#dr,[data-open]')){closeDr()}},true);
 function toggleFlag(x){const on=!flags[x.n];if(on)flags[x.n]={hold:true};else delete flags[x.n];render();if(db){if(on)db.doc('flags/'+x.n).set({n:x.n,title:x.t,hold:true,at:Date.now()}).catch(()=>{});else db.doc('flags/'+x.n).delete().catch(()=>{})}}
