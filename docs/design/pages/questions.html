@@ -518,6 +518,44 @@ aside{order:-1}@media(min-width:861px){aside{border-left:0;border-right:1px soli
   .stats{margin:0 0 3px}
   .fb{padding:5px 0 6px}
   .fb.price{padding:5px 0 6px}
+  .opt.ask{margin-top:10px}
+  .opt.ask .aic{flex:none;width:16px;height:16px;margin-top:3px;color:var(--ink-2);display:grid;place-items:center}
+  .opt.ask .aic .i{color:currentColor}
+  .opt.ask.sel{border-color:var(--ink-2);background:var(--surface)}
+  .askbox{margin-top:10px;border:1px solid var(--line);border-radius:var(--radius);padding:10px 12px;background:var(--bg)}
+  .askbox label{display:block;font-size:14px;color:var(--ink-2);margin:0 0 6px}
+  .askbox textarea{display:block;width:100%;font:inherit;font-size:14px;border:1px solid var(--line);border-radius:7px;padding:8px 10px;background:var(--surface);resize:vertical;min-height:56px}
+  .askbox textarea:focus{outline:2px solid var(--accent);outline-offset:0;border-color:transparent}
+  .askfoot{display:flex;align-items:center;gap:12px;margin-top:8px}
+  .askfoot .status-line{margin:0}
+  .stepper .achip.asked{color:var(--ink-3);background:none;border-color:var(--line);margin-left:6px}
+  /* write to Claude */
+  .wbox{display:flex;align-items:flex-end;gap:8px;margin-top:14px;border:1px solid var(--line);border-radius:10px;background:var(--bg);padding:6px 6px 6px 12px}
+  .wbox:focus-within{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+  .wbox textarea{flex:1;border:0;background:none;font:inherit;font-size:14px;line-height:1.45;resize:none;padding:5px 0;min-height:30px;max-height:76px;color:var(--ink);outline:none}
+  .sendbtn{flex:none;width:32px;height:32px;border-radius:8px;border:0;background:var(--accent);color:#fff;display:grid;place-items:center;cursor:pointer}
+  .sendbtn:hover{background:#3F4AB5}
+  .sendbtn:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+  .sendbtn .i{color:#fff}
+  .wait{margin:6px 0 0;font-size:13px;color:var(--ink-3)}
+  .thread{margin-top:10px;display:flex;flex-direction:column;gap:8px}
+  .thread:empty{display:none}
+  .msg{max-width:88%;font-size:14px;line-height:1.45}
+  .msg p{margin:2px 0 0;padding:7px 11px;border-radius:10px}
+  .msg .who{font-size:12px;font-weight:600;color:var(--ink-3);display:flex;gap:6px}
+  .msg time{font-weight:400}
+  .msg.you{align-self:flex-end;text-align:left}
+  .msg.you .who{justify-content:flex-end}
+  .msg.you p{background:var(--accent-soft);color:var(--ink)}
+  .msg.cl p{background:var(--line-2);color:var(--ink)}
+  .tgroup{display:flex;flex-direction:column;gap:6px}
+  .tgroup .tq{font-size:12px;font-weight:600;color:var(--ink-3);text-transform:uppercase;letter-spacing:.04em}
+  .wbox textarea{margin:0;width:auto;min-height:30px;height:30px;display:block;border-radius:0}
+  .wbox textarea:focus{outline:none;border:0}
+  .thread > .popbtn{align-self:center;font-size:13px}
+  .thread-pop{width:420px;display:none}
+  .thread-pop:popover-open{display:flex;flex-direction:column;gap:8px}
+  .thread-pop .msg{max-width:100%}
 
   .opt .t{font-weight:500}
   #check-view .dots{margin:0 0 6px}
@@ -563,10 +601,15 @@ aside{order:-1}@media(min-width:861px){aside{border-left:0;border-right:1px soli
                 <h2><svg class="i" viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="8" r="6"/><path d="M5.8 5.8l4.4 4.4M10.2 5.8l-4.4 4.4"/></svg>Not doing</h2>
                 <ul class="nd" id="notdoing"></ul>
               </section>
-              <div class="sec-foot"><button class="popbtn quiet" type="button" popovertarget="tell" aria-expanded="false">Something else</button></div>
-              <div class="pop tell" id="tell" popover><label for="extra">Something else</label><textarea id="extra"></textarea></div>
               <p class="status-line" id="copied" role="status"></p>
             </div>
+            <div class="wbox">
+              <textarea id="wtext" rows="1" placeholder="Write to Claude — ask or add anything" aria-label="Write to Claude"></textarea>
+              <button class="sendbtn" type="button" id="wsend" aria-label="Send" title="Send"><svg class="i" viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 8l11-5.5-4 11-2-4.5z"/><path d="M7.5 9l6-6.5"/></svg></button>
+            </div>
+            <p class="wait" id="wwait" hidden>Claude will answer here</p>
+            <div class="thread" id="thread"></div>
+            <div class="pop thread-pop" id="earlier" popover></div>
           </div>
         </div>
       </div>
@@ -575,6 +618,7 @@ aside{order:-1}@media(min-width:861px){aside{border-left:0;border-right:1px soli
 </div>
 <script>
 const TITLE = 'Lock an account after failed logins';
+const SAMPLE = [{who:"You",t:"09:12",text:"Why 15 minutes and not longer?"},{who:"Claude",t:"09:13",text:"15 minutes slows a script to about 20 guesses an hour, while a real user who forgot their password waits only a short time."}];
 const IC_CHECK = '<svg class="i" viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 8.3l2.8 2.8 6.2-6.4"/></svg>';
 const IC_DOT = '<svg class="i" viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="8" r="2.6" fill="currentColor" stroke="none"/></svg>';
 const IC_X = '<svg class="i" viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 4.5l7 7M11.5 4.5l-7 7"/></svg>';
@@ -609,11 +653,14 @@ function buildLines(){
 function notDoing(){ const nd = [["Reset link by email","later"]]; if (ans[2] !== 1) nd.push(["Limits by address","only per account now"]); return nd; }
 
 const N = Q.length, ans = Array(N).fill(null);
+const TH = Array.from({length: N + 1}, () => []);
+SAMPLE.forEach(m => TH[0].push(m));
 let i = 0, returnTo = null;
 const $ = id => document.getElementById(id);
 const esc = s => s.replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 function render(focus){
   const checking = i >= N;
+  setTimeout(renderThread);
   $("ask-view").hidden = checking; $("check-view").hidden = !checking;
   $("unsure").hidden = checking; $("go").hidden = !checking;
   $("back").disabled = i === 0;
@@ -623,7 +670,9 @@ function render(focus){
     const st = cur ? "cur" : done ? "done" : "todo";
     const mk = cur ? IC_DOT : done ? IC_CHECK : (k + 1);
     const chip = a === null ? '<span class="achip empty">not answered</span>' : `<span class="achip" title="${esc(q.opts[a].t)}">${esc(q.opts[a].t)}</span>`;
-    return `<li class="${st}"${cur ? ' aria-current="step"' : ""}><span class="mk">${mk}</span><span><span class="lbl">${k + 1} · ${esc(q.short)}</span>${chip}</span>${done ? `<button type="button" class="link" data-q="${k}" aria-label="Change answer ${k + 1}">Change</button>` : "<span></span>"}</li>`;
+    const th = TH[k], rep = th.filter(m => m.who === "Claude").length, pend = th.length && th[th.length - 1].who === "You";
+    const ak = (rep || pend) ? `<span class="achip asked">${[rep ? rep + (rep === 1 ? " reply" : " replies") : "", pend ? "sent" : ""].filter(Boolean).join(" · ")}</span>` : "";
+    return `<li class="${st}"${cur ? ' aria-current="step"' : ""}><span class="mk">${mk}</span><span><span class="lbl">${k + 1} · ${esc(q.short)}</span>${chip}${ak}</span>${done ? `<button type="button" class="link" data-q="${k}" aria-label="Change answer ${k + 1}">Change</button>` : "<span></span>"}</li>`;
   }).join("");
   if (checking){
     $("build").innerHTML = buildLines().map(l => `<li>${esc(l)}</li>`).join("");
@@ -643,6 +692,22 @@ function render(focus){
     </button>`).join("");
   if (focus){ const b = $("opts").querySelector(".opt"); b && b.focus({preventScroll:true}); }
 }
+function msgs(list){ return list.map(m => `<div class="msg ${m.who === "You" ? "you" : "cl"}"><span class="who">${m.who}<time>${m.t}</time></span><p>${esc(m.text)}</p></div>`).join(""); }
+function renderThread(){
+  const k = Math.min(i, N), th = TH[k];
+  const MAX = 2, old = th.length - MAX;
+  $("earlier").innerHTML = "<h3>Earlier</h3>" + msgs(th.slice(0, Math.max(old, 0)));
+  if (i < N) $("thread").innerHTML = (old > 0 ? `<button class="popbtn quiet" type="button" popovertarget="earlier" aria-expanded="false">${old} earlier</button>` : "") + msgs(th.slice(-MAX));
+  else $("thread").innerHTML = TH.map((t, q) => t.length ? `<div class="tgroup"><span class="tq">${q < N ? (q + 1) + " · " + esc(Q[q].short) : "Check"}</span>${msgs(t.slice(-MAX))}</div>` : "").join("");
+  $("wwait").hidden = !(th.length && th[th.length - 1].who === "You");
+}
+const now = () => new Date().toTimeString().slice(0, 5);
+$("wtext").addEventListener("input", e => { const t = e.target; t.style.height = "auto"; t.style.height = Math.min(t.scrollHeight, 76) + "px"; });
+$("wsend").addEventListener("click", () => {
+  const v = $("wtext").value.trim(); if (!v){ $("wtext").focus(); return; }
+  TH[Math.min(i, N)].push({who: "You", text: v, t: now()});
+  $("wtext").value = ""; $("wtext").style.height = ""; render(false);
+});
 function choose(k){
   ans[i] = k; render(false);
   setTimeout(() => { i = returnTo !== null ? returnTo : i + 1; returnTo = null; render(true); }, 160);
@@ -657,7 +722,7 @@ $("steps").addEventListener("click", e => {
 $("go").addEventListener("click", () => {
   const text = [TITLE, "", ...Q.map((q, k) => `${k + 1}. ${q.title} ${q.opts[ans[k]].t}`), "",
     "What changes:", ...buildLines().map(l => "- " + l),
-    ...($("extra").value.trim() ? ["", "Something else: " + $("extra").value.trim()] : [])].join("\n");
+    ...TH.flatMap((t, q) => t.length ? ["", (q < N ? "Q" + (q + 1) : "Check") + " thread:", ...t.map(m => `${m.who} ${m.t}: ${m.text}`)] : [])].join("\n");
   const done = () => { $("copied").textContent = "Copied"; };
   if (navigator.clipboard) navigator.clipboard.writeText(text).then(done, done); else done();
 });
