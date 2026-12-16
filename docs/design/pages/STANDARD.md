@@ -49,3 +49,4 @@ Per style, all 5 pages share the SAME frame, copied identically:
 - Asking never blocks: after writing to Claude, the owner can still pick an answer and go on. The reply lands in that question's thread; the stepper shows "Claude is answering" / "1 reply", and clicking it opens that question.
 - Answers and threads are saved (the page's database), never only in memory: a refresh or a new version keeps them.
 - Claude answers inside the page (the `sample` capability), with the task's facts in the prompt; when it cannot, Claude answers from the session into the same thread.
+- Start saves the answers with a "submitted" time; Claude reads them from the page, the owner pastes nothing.

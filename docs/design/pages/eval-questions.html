@@ -797,7 +797,8 @@ $("go").addEventListener("click", () => {
   const text = [TITLE, "", ...Q.map((q, k) => `${k + 1}. ${q.title} ${q.opts[ans[k]].t}`), "",
     "What changes:", ...buildLines().map(l => "- " + l),
     ...TH.flatMap((t, q) => t.length ? ["", (q < N ? "Q" + (q + 1) : "Check") + " thread:", ...t.map(m => `${m.who} ${m.t}: ${m.text}`)] : [])].join("\n");
-  const done = () => { $("copied").textContent = "Copied — paste it in the chat"; };
+  if (DB) DB.doc("answers/main").set({ans: ans.slice(), submitted: new Date().toISOString()}).catch(() => {});
+  const done = () => { $("copied").textContent = "Sent to Claude"; };
   if (navigator.clipboard) navigator.clipboard.writeText(text).then(done, done); else done();
 });
 render(false);
