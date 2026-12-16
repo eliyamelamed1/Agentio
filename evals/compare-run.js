@@ -5,6 +5,7 @@
 //                                                                   one headless run per task and side, then its diff and hidden tests
 //   node evals/compare-run.js judge  --out <dir> [--seed n]         one fresh blind judge per task: two diffs labelled X and Y
 //   node evals/compare-run.js results --out <dir>                   <dir>/results.json and the verdict (evals/compare.js)
+//   node evals/compare-run.js continue --out <dir>                  a flow run that ended open goes on in its session (up to 10 more stops)
 //   node evals/compare-run.js rescore --out <dir>                   the hidden tests again on every finished run
 //   node evals/compare-run.js report --out <dir>                    the owner's page (Markdown) from results.json, on stdout
 // Usage: a resumed call reports the session's totals so far, so a run's tokens and cost are its last call's (the largest).
@@ -77,11 +78,13 @@ function claude(repo, callsDir, n, prompt, resume) {
 /** The stand-in owner: what it answers when the flow stops for its owner. It approves: questions get "decide yourself"; a stop that
  *  names an owner command (/flow off, scope ok, ...) gets that command, as an owner who grants every ask would type it; a page to
  *  approve gets /flow ok; any other choice put to the owner gets "do what you recommend". */
+const INSTALLED = 'Done: I ran `node install.js --home` in the repository. Go on to the end.';
 const OWNER_CMDS = ['/flow off', '/flow on', '/flow stop', '/flow unlock', '/flow ok', 'scope ok', 'seal ok'];
 function standIn(result) {
   const t = String(result || ''); const need = (/🔴 Need you[^\n]*/.exec(t) || [''])[0]; if (!need) return null;
   const named = OWNER_CMDS.map((c) => [c, need.indexOf(c)]).filter((x) => x[1] >= 0).sort((a, b) => a[1] - b[1]);
   if (named.length) return named[0][0];
+  if (/install\.js/.test(need)) return INSTALLED; // the owner runs the home's installer (an agent may not while the flow is open), then says so
   if (/question|read-back|interview/i.test(need)) return 'Yes, the read-back is right. Decide every open question yourself, as you think best, and go on.';
   if (/approve|check the|explain page|plan page|result/i.test(need)) return '/flow ok';
   return 'Yes: do what you recommend, and go on to the end.'; // a choice the agent puts to its owner: the approving owner takes its pick
@@ -105,24 +108,44 @@ async function runOne(c, side, round) {
   if (side === 'A') { const r = sh(process.execPath, [path.join(ROOT, 'install.js')].concat(c.commit ? ['--home', repo] : [repo]), { cwd: repo }); if (r.status !== 0) throw new Error('install: ' + r.stderr); git(repo, 'add', '-A'); git(repo, 'commit', '-qm', 'kit'); }
   const base = git(repo, 'rev-parse', 'HEAD').trim(); const t0 = Date.now();
   const prompt = side === 'A' ? '/flow ' + c.task : c.task + '\n\nTest it.';
-  const answers = []; let j = await claude(repo, calls, 1, prompt, null); answers.push(j);
-  for (let n = 2; side === 'A' && n <= STAND_IN_CALLS && j.session_id; n++) {
-    if (!flowOpen(repo)) break; // closed: the owner's last ok was given (a "Need you" after it asks only to commit or push)
+  const answers = [await claude(repo, calls, 1, prompt, null)];
+  if (side === 'A') await standInLoop(repo, calls, answers, STAND_IN_CALLS);
+  return finish(c, { dir, repo, start, base, side, round, answers, ms: Date.now() - t0 });
+}
+/** The stand-in answers the flow's stops in the same session until the flow closes or `upTo` calls are made in all. */
+async function standInLoop(repo, calls, answers, upTo) {
+  for (let n = answers.length + 1; n <= upTo; n++) {
+    const j = answers[answers.length - 1]; if (!j.session_id || !flowOpen(repo)) break; // closed: the owner's last ok was given
     const say = standIn(j.result) || 'Go on to the end.';
-    j = await claude(repo, calls, n, say, j.session_id); answers.push(j);
+    if (say === INSTALLED) sh(process.execPath, ['install.js', '--home'], { cwd: repo });
+    answers.push(await claude(repo, calls, n, say, j.session_id));
   }
-  const ms = Date.now() - t0;
+}
+/** A run's numbers: its diff without the kit's files, the hidden tests, the usage of its last call (the session's totals). */
+function finish(c, r) {
+  const { dir, repo, start, base, side, round, answers, ms } = r; const j = answers[answers.length - 1];
   git(repo, 'add', '-A'); const ex = KIT_PATHS.map((p) => ':!' + p);
   const diff = git(repo, 'diff', '--cached', base, '--', '.', ...ex);
   const stat = git(repo, 'diff', '--cached', '--numstat', base, '--', '.', ...ex).trim().split('\n').filter(Boolean);
   const lines = stat.reduce((n, l) => n + (Number(l.split('\t')[0]) || 0) + (Number(l.split('\t')[1]) || 0), 0);
   fs.writeFileSync(path.join(dir, 'work.diff'), diff);
   const t = hiddenTests(c, repo, start); fs.writeFileSync(path.join(dir, 'hidden-tests.txt'), t.out);
-  const run = { task: c.id, side, round, start, repo: path.basename(repo), asks: answers.slice(0, -1).map((a) => (/🔴 Need you[^\n]*/.exec(String(a.result || '')) || ['(no stop line)'])[0]), calls: answers.length, ms, tokens: Math.max(0, ...answers.map(tokensOf)), costUsd: Math.round(Math.max(0, ...answers.map((a) => a.total_cost_usd || 0)) * 10000) / 10000,
-    models: Object.keys(answers[answers.length - 1].modelUsage || {}),
+  const run = { task: c.id, side, round, start, base, repo: path.basename(repo), asks: answers.slice(0, -1).map((a) => (/🔴 Need you[^\n]*/.exec(String(a.result || '')) || ['(no stop line)'])[0]), calls: answers.length, ms, tokens: Math.max(0, ...answers.map(tokensOf)), costUsd: Math.round(Math.max(0, ...answers.map((a) => a.total_cost_usd || 0)) * 10000) / 10000,
+    models: Object.keys(j.modelUsage || {}),
     turns: answers.reduce((n, a) => n + (a.num_turns || 0), 0), errors: answers.filter((a) => a.is_error).length, lines, testsPassed: t.passed, testsTotal: t.total, flowOpenAtEnd: side === 'A' ? flowOpen(repo) : null, last: String(j.result || '').slice(-600) };
   fs.writeFileSync(path.join(dir, 'run.json'), JSON.stringify(run, null, 2)); console.log(c.id + ' ' + side + ': ' + run.testsPassed + '/' + run.testsTotal + ' tests, ' + run.lines + ' lines, ' + Math.round(ms / 60000) + ' min, ' + run.tokens + ' tokens, $' + run.costUsd);
   return run;
+}
+/** A flow run that ended open (its stops ran out, or the stand-in could not answer one): the same session goes on, up to 10 more stops. */
+async function continueOpen() {
+  for (const d of fs.readdirSync(path.join(OUT, 'runs')).filter((x) => /-A-\d+$/.test(x))) {
+    const dir = path.join(OUT, 'runs', d); const f = path.join(dir, 'run.json'); if (!fs.existsSync(f)) continue; const run = JSON.parse(fs.readFileSync(f, 'utf8')); if (!run.flowOpenAtEnd) continue;
+    const c = cases().find((x) => x.id === run.task); const repo = path.join(dir, run.repo); const calls = path.join(dir, 'calls');
+    const answers = fs.readdirSync(calls).sort((a, b) => parseInt(a, 10) - parseInt(b, 10)).map((x) => JSON.parse(fs.readFileSync(path.join(calls, x), 'utf8')));
+    const base = run.base || git(repo, 'log', '--format=%H %s').split('\n').map((l) => l.split(' ')).filter((x) => x[1] === 'kit').map((x) => x[0]).pop();
+    const t0 = Date.now(); await standInLoop(repo, calls, answers, answers.length + 10);
+    finish(c, { dir, repo, start: run.start, base, side: run.side, round: run.round, answers, ms: run.ms + (Date.now() - t0) });
+  }
 }
 async function runAll() {
   const want = opt('--tasks') ? opt('--tasks').split(',') : null; const sides = (opt('--sides') || 'A,B').split(','); const round = Number(opt('--round') || 1);
@@ -226,4 +249,5 @@ else if (cmd === 'judge') judge();
 else if (cmd === 'results') results();
 else if (cmd === 'report') report();
 else if (cmd === 'rescore') rescore();
+else if (cmd === 'continue') continueOpen();
 else { console.error('usage: node evals/compare-run.js check | run | judge | results | report --out <dir>'); process.exit(2); }
