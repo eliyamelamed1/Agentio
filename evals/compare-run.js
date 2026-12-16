@@ -146,11 +146,17 @@ function finish(c, r) {
 /** A flow run that ended open (its stops ran out, or the stand-in could not answer one): the same session goes on, up to 10 more stops. */
 async function continueOpen() {
   for (const d of fs.readdirSync(path.join(OUT, 'runs')).filter((x) => /-A-\d+$/.test(x))) {
-    const dir = path.join(OUT, 'runs', d); const f = path.join(dir, 'run.json'); if (!fs.existsSync(f)) continue; const run = JSON.parse(fs.readFileSync(f, 'utf8')); if (!run.flowOpenAtEnd) continue;
+    const dir = path.join(OUT, 'runs', d); const f = path.join(dir, 'run.json'); const m = /^(.+)-A-(\d+)$/.exec(d);
+    const repoDir = fs.readdirSync(dir).find((x) => x.startsWith('repo')); if (!repoDir) continue;
+    const firstOf = (subject) => git(path.join(dir, repoDir), 'log', '--format=%H %s').split('\n').map((l) => l.split(' ')).filter((x) => x[1] === subject).map((x) => x[0]).pop();
+    // A run whose driver was stopped has calls but no record: rebuilt from its repo and the calls' own durations.
+    const run = fs.existsSync(f) ? JSON.parse(fs.readFileSync(f, 'utf8')) : { task: m[1], side: 'A', round: Number(m[2]), repo: repoDir, start: firstOf('start'), flowOpenAtEnd: true,
+      ms: fs.readdirSync(path.join(dir, 'calls')).reduce((n, x) => n + (JSON.parse(fs.readFileSync(path.join(dir, 'calls', x), 'utf8')).duration_ms || 0), 0) };
+    if (!run.flowOpenAtEnd) continue;
     if (opt('--tasks') && !opt('--tasks').split(',').includes(run.task)) continue;
     const c = cases().find((x) => x.id === run.task); const repo = path.join(dir, run.repo); const calls = path.join(dir, 'calls');
     const answers = fs.readdirSync(calls).sort((a, b) => parseInt(a, 10) - parseInt(b, 10)).map((x) => JSON.parse(fs.readFileSync(path.join(calls, x), 'utf8')));
-    const base = run.base || git(repo, 'log', '--format=%H %s').split('\n').map((l) => l.split(' ')).filter((x) => x[1] === 'kit').map((x) => x[0]).pop();
+    const base = run.base || firstOf('kit');
     const t0 = Date.now(); await standInLoop(repo, calls, answers, answers.length + 10);
     finish(c, { dir, repo, start: run.start, base, side: run.side, round: run.round, answers, ms: run.ms + (Date.now() - t0) });
   }
