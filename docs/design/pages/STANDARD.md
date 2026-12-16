@@ -50,3 +50,4 @@ Per style, all 5 pages share the SAME frame, copied identically:
 - Answers and threads are saved (the page's database), never only in memory: a refresh or a new version keeps them.
 - Claude answers inside the page (the `sample` capability), with the task's facts in the prompt; when it cannot, Claude answers from the session into the same thread.
 - Start saves the answers with a "submitted" time; Claude reads them from the page, the owner pastes nothing.
+- Whatever the owner writes on a page (answers, threads, notes) Claude reads by itself and folds into the plan; never asks the owner to paste, repeat or confirm it.
