@@ -566,6 +566,39 @@ aside{order:-1}@media(min-width:861px){aside{border-left:0;border-right:1px soli
   .ansrow .link{flex:none}
 
   .cols2{grid-template-columns:minmax(0,.85fr) minmax(0,1.15fr)!important}
+  @media (min-width:861px){
+    html,body{overflow:hidden}
+    .cols2 > .a,.cols2 > .b{min-height:0;overflow-y:auto}
+    .cols2 > .b{display:flex;flex-direction:column}
+    .qcard{flex:0 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain}
+  }
+  .msg p{white-space:pre-line}
+  .msg .it{display:block}
+  .msg .it + .it{margin-top:8px}
+  .qcard,.cols2 > .a,.cols2 > .b{scrollbar-width:thin;scrollbar-color:var(--line) transparent}
+  .qcard::-webkit-scrollbar,.cols2 > .a::-webkit-scrollbar,.cols2 > .b::-webkit-scrollbar{width:6px}
+  .qcard::-webkit-scrollbar-track,.cols2 > .a::-webkit-scrollbar-track,.cols2 > .b::-webkit-scrollbar-track{background:transparent}
+  .qcard::-webkit-scrollbar-thumb,.cols2 > .a::-webkit-scrollbar-thumb,.cols2 > .b::-webkit-scrollbar-thumb{background:#D6D7DC;border-radius:3px}
+  .qcard::-webkit-scrollbar-thumb:hover{background:var(--ink-3)}
+  .qcard{scrollbar-gutter:stable}
+  button.achip{font:inherit;font-size:13px;line-height:1.5;cursor:pointer}
+  button.achip.asked:hover{color:var(--ink);border-color:var(--ink-3)}
+  button.achip.asked:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+  .opt.own{cursor:text;align-items:center;padding:8px 8px 8px 14px}
+  .opt.own .radio{margin-top:0}
+  .opt.own input{flex:1;min-width:0;font:inherit;font-size:15px;border:0;background:none;outline:none;color:var(--ink);padding:4px 0}
+  .opt.own .btn{padding:5px 12px}
+  .chathead{margin:18px 0 0;padding-top:14px;border-top:1px solid var(--line-2);font-size:12px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--ink-3)}
+  .thread:empty{display:block;min-height:0}
+  .thread:empty::before{content:"Ask anything. You can keep answering meanwhile.";display:block;font-size:13px;color:var(--ink-3);margin-top:6px}
+  .stepper li.sechead{display:block;padding:4px 0 8px;font-size:11.5px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--ink-3)}
+  .stepper li.sechead::after{display:none}
+  .stepper li.sechead ~ li.sechead{padding-top:6px}
+  .stepper li{padding-bottom:12px}
+  .morebar{display:flex;gap:12px;align-items:center;margin:0 0 14px;padding:8px 12px;border-radius:8px;background:var(--accent-soft);font-size:14px;color:var(--ink-2)}
+  .morebar[hidden]{display:none}
+  .newmark{display:inline-block;margin-left:8px;font-size:11px;font-weight:600;color:var(--accent);background:var(--accent-soft);border-radius:4px;padding:0 6px;animation:fadeout 2s ease forwards;animation-delay:6s}
+  @keyframes fadeout{to{opacity:0}}
 </style>
 </head>
 <body>
@@ -593,6 +626,7 @@ aside{order:-1}@media(min-width:861px){aside{border-left:0;border-right:1px soli
               <div class="opts" id="opts" role="group" aria-labelledby="qtitle"></div>
             </div>
             <div id="check-view" hidden>
+              <p class="morebar" id="more" hidden><span id="moretxt"></span><button type="button" class="link" id="morego">Go to it</button></p>
               <section>
                 <h2><svg class="i" viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 1.8l5 2v3.8c0 3-2.2 5.3-5 6.6-2.8-1.3-5-3.6-5-6.6V3.8z"/><path d="M5.8 8l1.6 1.6 3-3.2"/></svg>Check</h2>
                 <ul class="dots" id="build"></ul>
@@ -603,13 +637,14 @@ aside{order:-1}@media(min-width:861px){aside{border-left:0;border-right:1px soli
               </section>
               <p class="status-line" id="copied" role="status"></p>
             </div>
+            <p class="chathead">Chat with Claude</p>
+            <div class="thread" id="thread"></div>
+            <div class="pop thread-pop" id="earlier" popover></div>
             <div class="wbox">
               <textarea id="wtext" rows="1" placeholder="Write to Claude — ask or add anything" aria-label="Write to Claude"></textarea>
               <button class="sendbtn" type="button" id="wsend" aria-label="Send" title="Send"><svg class="i" viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 8l11-5.5-4 11-2-4.5z"/><path d="M7.5 9l6-6.5"/></svg></button>
             </div>
-            <p class="wait" id="wwait" hidden>Claude will answer here</p>
-            <div class="thread" id="thread"></div>
-            <div class="pop thread-pop" id="earlier" popover></div>
+            <p class="wait" id="wwait" hidden>Claude is answering…</p>
           </div>
         </div>
       </div>
@@ -618,69 +653,154 @@ aside{order:-1}@media(min-width:861px){aside{border-left:0;border-right:1px soli
 </div>
 <script>
 const TITLE = 'Measure every kit version';
-const SAMPLE = [{who:"You",t:"09:12",text:"Why only on release, not every PR?"},{who:"Claude",t:"09:13",text:"Every PR would cost about 10× the tokens and most PRs change nothing measurable; a release is where a version number needs to be compared."}];
+const SAMPLE = [];
 const IC_CHECK = '<svg class="i" viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 8.3l2.8 2.8 6.2-6.4"/></svg>';
 const IC_DOT = '<svg class="i" viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="8" r="2.6" fill="currentColor" stroke="none"/></svg>';
 const IC_X = '<svg class="i" viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 4.5l7 7M11.5 4.5l-7 7"/></svg>';
 const Q = [
-  {tag:null, title:"When should the full comparison run?",
-   hint:"Last week a release went out and nobody knew if it was faster or slower than the one before.",
+  {sec:"Important", tag:null, title:"When should the full comparison run?",
+   hint:"Today nobody knows if a new version is better, worse or slower.",
    short:"Runs",
    opts:[
-    {t:"On every release, develop → main", d:"One number per version, the cost lands once per release. Fewer data points.", rec:true},
-    {t:"On every merged PR", d:"Catches a bad change at once. About 10× the tokens; most PRs change nothing measurable."}]},
-  {tag:null, title:"Compare the new version against what?",
+    {t:"On every release, develop → main", d:"One number per version, cost once per release. Bad change found late.", rec:true},
+    {t:"On every merged PR", d:"Catches a bad change at once. About 10× the tokens; most PRs change nothing."},
+    {t:"Every release, plus a PR when I add a label", d:"You pick the risky PRs. One more label to remember."}]},
+  {sec:"Important", tag:null, title:"A release is worse, or costs 2× more. What happens?",
+   hint:"Example: same score as production, but $90 instead of $45 per run.", short:"Worse or costlier",
+   opts:[
+    {t:"The report warns; you decide", d:"Nothing blocks you. You must read the report.", rec:true},
+    {t:"The release is blocked", d:"Safe. A noisy run can block a good release."},
+    {t:"Blocked only over +50% cost or a clear drop", d:"Middle ground. One more threshold to tune."}]},
+  {sec:"Important", tag:null, title:"What does “better” mean?",
+   hint:"", short:"Better means",
+   opts:[
+    {t:"Higher quality at the same or lower cost", d:"Guards cost. A big win that costs more reads as “mixed”.", rec:true},
+    {t:"Higher quality, whatever the cost", d:"Simple. Cost can creep up."},
+    {t:"Same quality, lower cost", d:"Saves money. Quality gains don't count."}]},
+  {sec:"Important", tag:null, title:"Compare the new version against what?",
    hint:"", short:"Compare against",
    opts:[
-    {t:"Production + a plain prompt each time; older versions from their saved numbers", d:"Cheap, and the history grows by itself. Old numbers were measured with the model of their day.", rec:true},
+    {t:"Production + a plain prompt each time; older versions from saved numbers", d:"Cheap, history grows by itself. Old numbers used the model of their day.", rec:true},
     {t:"Re-run every old version each time", d:"Fair, same model for all. Cost grows with each release."}]},
-  {tag:null, title:"Model and effort per step?",
-   hint:"", short:"Model and effort",
+  {sec:"Medium", tag:null, title:"Costly experiments: who starts them?",
+   hint:"A cheaper model per step, one part switched off, the kit improving its own text. Each costs tokens.",
+   short:"Experiments",
    opts:[
-    {t:"Keep the kit's own choice per step and record it; once a month try one cheaper model per step", d:"Shows where a cheaper model is enough. The monthly try costs extra.", rec:true},
-    {t:"The same model and effort for every step", d:"Clean comparison. Doesn't tell you where to save."}]},
-  {tag:["undo","Hard to undo: new data is kept"], title:"Measure how you read the pages?",
-   hint:"Time on page, which parts you opened, the “unclear” box.", short:"Reading the pages",
+    {t:"The release report suggests them; I start them", d:"You control the cost. Data comes slowly.", rec:true},
+    {t:"Run them on every release", d:"Steady data on what each part is worth. Many tokens every release."},
+    {t:"Once a month, by themselves", d:"Middle cost. One more schedule to run."}]},
+  {sec:"Medium", tag:null, title:"Hidden tests and the judge disagree. Who wins?",
+   hint:"Example: both pass all tests, but the judge prefers the old version.", short:"Tests vs judge",
    opts:[
-    {t:"Yes, kept only on this machine", d:"Shows which part of a page nobody reads. Another small log file.", rec:true},
-    {t:"No", d:"Nothing new is kept. We keep guessing which design works."}]}
+    {t:"Show both; the verdict says “mixed”", d:"Honest. You read one more line.", rec:true},
+    {t:"Hidden tests win", d:"Hard facts. Misses quality the tests don't cover."},
+    {t:"The judge wins", d:"Sees quality. Can be wrong or biased."}]},
+  {sec:"Medium", tag:null, title:"Which tasks are the test cases?",
+   hint:"", short:"Test cases",
+   opts:[
+    {t:"The 5 from #35 + real tasks from the last 10 merged issues", d:"Real use, grows over time. More cost per run.", rec:true},
+    {t:"Only the 5 from #35", d:"Cheap, stable. Small tasks only."},
+    {t:"Hand-picked again each release", d:"Fits the release. Not comparable over time."}]},
+  {sec:"Medium", tag:null, title:"One step's text changed in a PR. Run its small test?",
+   hint:"About $5–15 per run.", short:"Small test on PR",
+   opts:[
+    {t:"Yes, by itself on that PR", d:"Catches a bad change early. Costs on every such PR.", rec:true},
+    {t:"Only when you ask", d:"No surprise cost. Easy to forget."}]},
+  {sec:"Less important", tag:["undo","Hard to undo: new data is kept"], title:"Measure how you read and rate the pages?",
+   hint:"Time on page, parts opened, the “unclear” box, one tap useful / not useful per part.", short:"Reading and rating",
+   opts:[
+    {t:"Yes, kept only on this machine", d:"Shows what nobody reads and what you value. Another small log file.", rec:true},
+    {t:"Only the one-tap rating", d:"Smallest change. No reading times."},
+    {t:"No", d:"Nothing new kept. We keep guessing."}]},
+  {sec:"Less important", tag:null, title:"What is one “step” when we time it?",
+   hint:"", short:"What is a step",
+   opts:[
+    {t:"A flow phase: interview, plan, build, review, retro", d:"Few numbers, easy to read. Hides which agent was slow.", rec:true},
+    {t:"Every agent call", d:"Shows the slow agent. Many rows."},
+    {t:"Every tool call", d:"Most detail. Hard to read, large logs."}]},
+  {sec:"Less important", tag:null, title:"When do you check the judge?",
+   hint:"A judge can be wrong. You read graded runs to trust it.", short:"Check the judge",
+   opts:[
+    {t:"Once: 3 graded runs before first use", d:"One-time effort. Drift later goes unseen.", rec:true},
+    {t:"1 graded run every release", d:"Catches drift. A few minutes each release."},
+    {t:"Never; trust the judge", d:"No effort. Errors go unseen."}]}
 ];
 function buildLines(){
   const l = [
-    (ans[0] === 1 ? "Every merged PR" : "Every release") + ": new kit vs production vs plain prompt on 5 fixed tasks",
-    ans[1] === 1 ? "Every old version is re-run each time and compared" : "Each version's numbers are saved and compared with all older ones",
-    "Per step: time, tokens, model, effort"
+    (ans[0] === 1 ? "Every merged PR" : ans[0] === 2 ? "Every release and labelled PRs" : "Every release") + ": new kit vs production vs plain prompt",
+    ans[3] === 1 ? "Every old version is re-run each time" : "Each version's numbers saved; compared with all older ones",
+    "Per step: time, tokens, model, effort",
+    "3 test sizes, picked by changed files: quick, one step, full",
+    "Each run: hidden tests, typecheck, lint, blind judge (X/Y)",
+    "Blog method: real past tasks, 4 health checks, train/test split",
+    "Results saved as docs in the repo, one page per version",
+    ans[4] === 1 ? "Cheaper model, parts off, self-improving: every release" : ans[4] === 2 ? "Cheaper model, parts off, self-improving: monthly" : "Report suggests experiments; you start them"
   ];
-  if (ans[3] !== 1) l.push("How pages are read, kept locally");
+  if (ans[8] === 0) l.push("Page reading and one-tap rating, kept locally");
+  const pick = (k, lines) => typeof ans[k] === "number" ? lines[ans[k]] : null;
+  [pick(1, ["When worse or 2× cost → the report warns, you decide", "When worse or 2× cost → the release is blocked", "When over +50% cost or a clear drop → blocked"]),
+   pick(5, ["When tests and judge disagree → verdict “mixed”", "When tests and judge disagree → tests win", "When tests and judge disagree → the judge wins"]),
+   pick(9, ["A step = a flow phase", "A step = an agent call", "A step = a tool call"]),
+   pick(6, ["Cases: the 5 from #35 + last 10 merged issues", "Cases: the 5 from #35 only", "Cases: hand-picked each release"]),
+   pick(2, ["Better = higher quality at same or lower cost", "Better = higher quality, any cost", "Better = same quality, lower cost"]),
+   pick(10, ["You check 3 graded runs once", "You check 1 graded run every release", "The judge is not checked"]),
+   pick(7, ["When a step's text changes in a PR → its small test runs", "Small tests run only when you ask"])
+  ].forEach(x => x && l.push(x));
+  if (ans[8] === 1) l.push("One-tap rating per part, kept locally");
   return l;
 }
 
-function notDoing(){ const nd = []; if (ans[0] !== 1) nd.push(["Run it on every PR","too expensive, only on release"]); nd.push(["Send data outside","stays on this machine"], ["Compare with other AI tools",""]); return nd; }
+function notDoing(){ const nd = []; if (ans[0] !== 1) nd.push(["Run it on every PR","too expensive"]); nd.push(["Outside analytics service","results stay in the repo"], ["Compare with other AI tools",""]); return nd; }
 
-const N = Q.length, ans = Array(N).fill(null);
-const TH = Array.from({length: N + 1}, () => []);
+const lab = k => typeof ans[k] === "string" ? ans[k] : Q[k].opts[ans[k]].t;
+function allLines(){ return buildLines().concat(ans.map((a, k) => typeof a === "string" ? Q[k].short + ": " + a : null).filter(Boolean)); }
+let N = Q.length;
+const ans = Array(N).fill(null);
+const TH = {c: []};
+for (let k = 0; k < N; k++) TH[k] = [];
 SAMPLE.forEach(m => TH[0].push(m));
-let i = 0, returnTo = null;
+const tk = k => k >= N ? "c" : k;
+const LS = "iv86";
+let i = 0, returnTo = null, saved = null;
+try { saved = JSON.parse(localStorage.getItem(LS) || "null"); } catch (e) {}
 const $ = id => document.getElementById(id);
-const esc = s => s.replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const esc = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const drafts = (saved && saved.drafts) || {};
+let savedAns = (saved && Array.isArray(saved.ans)) ? saved.ans : [];
+function applyAns(a){
+  a.forEach((v, k) => { if (k < N && ((Number.isInteger(v) && v >= 0 && v < Q[k].opts.length) || (typeof v === "string" && v.trim()))) ans[k] = v; });
+}
+function remember(){
+  try { localStorage.setItem(LS, JSON.stringify({i, ans, drafts, n: N})); } catch (e) {}
+}
+const firstOpen = from => { for (let k = from; k < N; k++) if (ans[k] === null) return k; for (let k = 0; k < from && k < N; k++) if (ans[k] === null) return k; return N; };
+function renderSteps(){
+  $("steps").innerHTML = Q.map((q, k) => {
+    const a = ans[k], cur = k === i, done = a !== null && !cur;
+    const st = cur ? "cur" : done ? "done" : "todo";
+    const mk = cur ? IC_DOT : done ? IC_CHECK : (k + 1);
+    const chip = a === null ? '<span class="achip empty">not answered</span>' : `<span class="achip" title="${esc(lab(k))}">${esc(lab(k))}</span>`;
+    const th = TH[k] || [], rep = th.filter(m => m.who === "Claude").length, pend = th.length && th[th.length - 1].who === "You";
+    const ak = (rep || pend) ? `<button type="button" class="achip asked" data-q="${k}" aria-label="Open question ${k + 1} thread">${[rep ? rep + (rep === 1 ? " reply" : " replies") : "", pend ? "Claude is answering" : ""].filter(Boolean).join(" · ")}</button>` : "";
+    const nw = q.addedAt ? `<span class="newmark" style="animation-delay:${Math.max(0, 6 - (Date.now() - q.addedAt) / 1000)}s">new</span>` : "";
+    const head = (k === 0 || Q[k - 1].sec !== q.sec) ? `<li class="sechead">${esc(q.sec)}</li>` : "";
+    return head + `<li class="${st}"${cur ? ' aria-current="step"' : ""}><span class="mk">${mk}</span><span><span class="lbl">${k + 1} · ${esc(q.short)}${nw}</span>${chip}${ak}</span>${done ? `<button type="button" class="link" data-q="${k}" aria-label="Change answer ${k + 1}">Change</button>` : "<span></span>"}</li>`;
+  }).join("");
+  $("qnum").textContent = i >= N ? "" : "Question " + (i + 1) + " of " + N + " · " + Q[i].sec;
+  const open = ans.filter(a => a === null).length;
+  $("more").hidden = !(i >= N && open);
+  if (i >= N && open){ $("moretxt").textContent = open + (open === 1 ? " more question" : " more questions"); }
+}
 function render(focus){
   const checking = i >= N;
   setTimeout(renderThread);
   $("ask-view").hidden = checking; $("check-view").hidden = !checking;
   $("unsure").hidden = checking; $("go").hidden = !checking;
   $("back").disabled = i === 0;
-  $("qnum").textContent = checking ? "" : "Question " + (i + 1) + " of " + N;
-  $("steps").innerHTML = Q.map((q, k) => {
-    const a = ans[k], cur = k === i, done = a !== null && !cur;
-    const st = cur ? "cur" : done ? "done" : "todo";
-    const mk = cur ? IC_DOT : done ? IC_CHECK : (k + 1);
-    const chip = a === null ? '<span class="achip empty">not answered</span>' : `<span class="achip" title="${esc(q.opts[a].t)}">${esc(q.opts[a].t)}</span>`;
-    const th = TH[k], rep = th.filter(m => m.who === "Claude").length, pend = th.length && th[th.length - 1].who === "You";
-    const ak = (rep || pend) ? `<span class="achip asked">${[rep ? rep + (rep === 1 ? " reply" : " replies") : "", pend ? "sent" : ""].filter(Boolean).join(" · ")}</span>` : "";
-    return `<li class="${st}"${cur ? ' aria-current="step"' : ""}><span class="mk">${mk}</span><span><span class="lbl">${k + 1} · ${esc(q.short)}</span>${chip}${ak}</span>${done ? `<button type="button" class="link" data-q="${k}" aria-label="Change answer ${k + 1}">Change</button>` : "<span></span>"}</li>`;
-  }).join("");
+  renderSteps();
+  remember();
   if (checking){
-    $("build").innerHTML = buildLines().map(l => `<li>${esc(l)}</li>`).join("");
+    $("build").innerHTML = allLines().map(l => `<li>${esc(l)}</li>`).join("");
     $("notdoing").innerHTML = notDoing().map(l => `<li>${IC_X}<span>${esc(l[0])}${l[1] ? ' <span class="why2">— ' + esc(l[1]) + '</span>' : ""}</span></li>`).join("");
     $("copied").textContent = "";
     if (focus) $("go").focus();
@@ -689,48 +809,142 @@ function render(focus){
   const q = Q[i], tag = $("qtag");
   if (q.tag){ tag.hidden = false; tag.textContent = q.tag[1]; } else tag.hidden = true;
   $("qtitle").textContent = q.title;
-  $("qhint").textContent = q.hint; $("qhint").hidden = !q.hint;
+  $("qhint").textContent = q.hint || ""; $("qhint").hidden = !q.hint;
+  const own = typeof ans[i] === "string" ? ans[i] : (drafts["o" + i] || "");
   $("opts").innerHTML = q.opts.map((o, k) =>
     `<button type="button" class="opt${ans[i] === k ? " sel" : ""}" data-k="${k}" aria-pressed="${ans[i] === k}">
       <span class="radio" aria-hidden="true"></span>
-      <span><span class="t">${esc(o.t)}${o.rec ? '<span class="rec">Recommended</span>' : ""}</span><span class="d">${esc(o.d)}</span></span>
-    </button>`).join("");
+      <span><span class="t">${esc(o.t)}${o.rec ? '<span class="rec">Recommended</span>' : ""}</span><span class="d">${esc(o.d || "")}</span></span>
+    </button>`).join("") +
+    `<div class="opt own${typeof ans[i] === "string" ? " sel" : ""}"><span class="radio" aria-hidden="true"></span><input id="own" type="text" placeholder="Write my own answer" aria-label="Write my own answer" value="${esc(own)}"><button type="button" class="btn btn-secondary" id="ownok">Use</button></div>`;
+  const w = drafts["w" + tk(i)] || "";
+  if (document.activeElement !== $("wtext")) $("wtext").value = w;
   if (focus){ const b = $("opts").querySelector(".opt"); b && b.focus({preventScroll:true}); }
 }
-function msgs(list){ return list.map(m => `<div class="msg ${m.who === "You" ? "you" : "cl"}"><span class="who">${m.who}<time>${m.t}</time></span><p>${esc(m.text)}</p></div>`).join(""); }
+function msgs(list){ return list.map(m => `<div class="msg ${m.who === "You" ? "you" : "cl"}"><span class="who">${m.who}<time>${esc(m.t)}</time></span><p>${m.text.split(/\n+(?=- )/).map(x => `<span class="it">${esc(x)}</span>`).join("")}</p></div>`).join(""); }
 function renderThread(){
-  const k = Math.min(i, N), th = TH[k];
+  const th = TH[tk(i)] || [];
   const MAX = 2, old = th.length - MAX;
   $("earlier").innerHTML = "<h3>Earlier</h3>" + msgs(th.slice(0, Math.max(old, 0)));
   if (i < N) $("thread").innerHTML = (old > 0 ? `<button class="popbtn quiet" type="button" popovertarget="earlier" aria-expanded="false">${old} earlier</button>` : "") + msgs(th.slice(-MAX));
-  else $("thread").innerHTML = TH.map((t, q) => t.length ? `<div class="tgroup"><span class="tq">${q < N ? (q + 1) + " · " + esc(Q[q].short) : "Check"}</span>${msgs(t.slice(-MAX))}</div>` : "").join("");
+  else $("thread").innerHTML = [...Q.map((_, q) => q), "c"].map(q => { const t = TH[q] || []; return t.length ? `<div class="tgroup"><span class="tq">${q !== "c" ? (q + 1) + " · " + esc(Q[q].short) : "Check"}</span>${msgs(t.slice(-MAX))}</div>` : ""; }).join("");
   $("wwait").hidden = !(th.length && th[th.length - 1].who === "You");
 }
 const now = () => new Date().toTimeString().slice(0, 5);
-$("wtext").addEventListener("input", e => { const t = e.target; t.style.height = "auto"; t.style.height = Math.min(t.scrollHeight, 76) + "px"; });
+$("wtext").addEventListener("input", e => { const t = e.target; t.style.height = "auto"; t.style.height = Math.min(t.scrollHeight, 76) + "px"; drafts["w" + tk(i)] = t.value; remember(); });
+$("opts").addEventListener("input", e => { if (e.target.id === "own"){ drafts["o" + i] = e.target.value; remember(); } });
+let DB = null, ASK = null, loadedAns = false;
+const CTX = `You answer the owner of "Agentio", a kit of skills, agent roles and hooks for Claude Code, inside the interview page of GitHub issue #86 "Measure every kit version". Very short and to the point: at most 40 words, 2-4 dash lines, plain words, no jargon, no intro, no markdown headings. Answer in the language the owner wrote in.
+Facts you may use:
+- Today: Level 1 (src/evals/check.js) runs on every change, in seconds, no model: scripted rule checks, whether each reviewer is told to look for planted defects, and text cost. Level 2 (src/evals/run.js) runs whole tasks blind before a release: fresh agents, 3 runs per side, a blind judge with labels X/Y, "better" only when every run of one side beats every run of the other. compare.js (#35): flow vs a plain prompt on 5 tasks with hidden tests; the flow cost 36x and won 1 of 5.
+- Plan for #86: three sizes of test. Every change: Level 1. A change to the text one step reads (a skill, a role, a review prompt): a small run of only the cases that exercise that step, 3 runs per side. A release: the full set, new version vs production vs plain prompt, per-step time, tokens, model, effort. Which size is picked from the changed files, like the test map.
+- From the claude.dev blog "Automating eval design and hillclimbing": cases from real past tasks first, then hand-written, then generated; hard cases plus should-not-fire cases; graders: hidden tests, typecheck, lint, plus a blind judge with yes/no checks, never the model under test; four health checks every run (a stronger model scores higher, room below 100%, low run-to-run spread, no case fails every run); the owner reads a few graded runs before trusting the judge; for self-improvement: train/test split, one change per round, kept only if both rise, a gain inside the noise counts as no change.
+- Results are saved as docs in the repo: one page per version plus the raw JSON, so old versions are compared from saved numbers.
+- "Send data outside" meant: no outside analytics service; reading logs and ratings stay in the repo.
+- Everything is a proposal until the owner approves the plan.`;
+const qLabel = k => k !== "c" ? "Question " + (k + 1) + ": " + Q[k].title + " Options: " + Q[k].opts.map(o => o.t).join(" / ") : "The check screen: " + allLines().join("; ");
+function saveThread(k){ if (DB) DB.doc("threads/q" + k).set({msgs: TH[k]}).catch(() => {}); }
+async function answer(k){
+  if (!ASK){ renderSteps(); renderThread(); return; }
+  const prompt = CTX + "\n\nThe owner is on: " + qLabel(k) + "\nConversation so far:\n" + TH[k].map(m => m.who + ": " + m.text).join("\n") + "\n\nWrite Claude's next reply only.";
+  try {
+    const r = await ASK(prompt, {cache: false});
+    TH[k].push({who: "Claude", text: r.text.trim(), t: now()});
+    saveThread(k);
+  } catch (e) { /* stays pending; Claude answers from the session */ }
+  renderSteps(); renderThread();
+}
 $("wsend").addEventListener("click", () => {
   const v = $("wtext").value.trim(); if (!v){ $("wtext").focus(); return; }
-  TH[Math.min(i, N)].push({who: "You", text: v, t: now()});
-  $("wtext").value = ""; $("wtext").style.height = ""; render(false);
+  const k = tk(i);
+  TH[k].push({who: "You", text: v, t: now()});
+  $("wtext").value = ""; $("wtext").style.height = ""; drafts["w" + k] = ""; remember();
+  renderSteps(); renderThread();
+  saveThread(k); answer(k);
+  followUp(k);
 });
-function choose(k){
-  ans[i] = k; render(false);
-  setTimeout(() => { i = returnTo !== null ? returnTo : i + 1; returnTo = null; render(true); }, 160);
+/* follow-up questions: added while the owner keeps answering, never a new round */
+const seenExtra = new Set();
+function addExtra(id, x){
+  if (seenExtra.has(id) || !x || typeof x.title !== "string" || !Array.isArray(x.opts) || x.opts.length < 2) return false;
+  const opts = x.opts.slice(0, 4).filter(o => o && typeof o.t === "string").map(o => ({t: o.t, d: String(o.d || ""), rec: !!o.rec}));
+  if (opts.length < 2) return false;
+  seenExtra.add(id);
+  const wasCheck = i >= N;
+  Q.push({sec: ["Important", "Medium", "Less important"].includes(x.sec) ? x.sec : "Follow-up", tag: null, title: x.title, hint: String(x.hint || ""), short: String(x.short || x.title).slice(0, 40), opts, addedAt: loadedAns ? Date.now() : 0});
+  ans.push(null); TH[N] = TH[N] || []; N++;
+  if (wasCheck) i = N;
+  return true;
 }
-$("opts").addEventListener("click", e => { const b = e.target.closest(".opt"); if (b) choose(+b.dataset.k); });
+function takeExtras(docs){
+  const list = docs.map(d => ({id: d.id, x: d.data()})).sort((a, b) => (a.x.order || 0) - (b.x.order || 0) || (a.id < b.id ? -1 : 1));
+  let added = false;
+  list.forEach(e => { if (addExtra(e.id, e.x)) added = true; });
+  if (added){ applyAns(savedAns); renderSteps(); if (i >= N) render(false); remember(); }
+}
+async function followUp(k){
+  if (!ASK || !DB || seenExtra.size >= 6) return;
+  const asked = Q.map(q => "- " + q.title).join("\n");
+  const said = k === "c" ? (TH.c[TH.c.length - 1] || {}).text : (typeof ans[k] === "string" ? ans[k] : (TH[k] && TH[k].length ? TH[k][TH[k].length - 1].text : Q[k].opts[ans[k]].t));
+  const prompt = CTX + "\n\nQuestions already on the page:\n" + asked + "\n\nThe owner just answered or wrote, on \"" + (k === "c" ? "the check screen" : Q[k].title) + "\": " + said +
+    "\n\nDoes this open ONE new decision that none of the questions above covers? If not, return {\"q\": null}. If yes, return {\"q\": {\"sec\": \"Important\"|\"Medium\"|\"Less important\", \"title\": short question, \"hint\": one short line or \"\", \"short\": 2-3 words, \"opts\": [2-3 options {\"t\": short, \"d\": \"pro. con.\", \"rec\": true on exactly one}]}}. Plain words, no jargon.";
+  try {
+    const r = await ASK.json(prompt, {cache: false});
+    if (r && r.q && r.q.title) DB.collection("extra").add(Object.assign({}, r.q, {order: Date.now(), by: "page"})).catch(() => {});
+  } catch (e) {}
+}
+(async () => {
+  try { ASK = await window.claude?.use?.("sample") || null; } catch (e) {}
+  try {
+    DB = await window.claude?.use?.("db") || null;
+    if (!DB) return;
+    DB.collection("extra").onSnapshot(snap => takeExtras(snap.docs), () => {});
+    setInterval(() => { DB.collection("extra").get().then(snap => takeExtras(snap.docs)).catch(() => {}); }, 5000);
+    DB.doc("answers/main").onSnapshot(d => {
+      const a = d.exists && d.data().ans;
+      if (!Array.isArray(a)){ loadedAns = true; return; }
+      savedAns = a; applyAns(a);
+      if (!loadedAns){ loadedAns = true; if (!saved) { i = firstOpen(0); render(false); return; } }
+      renderSteps(); remember();
+    }, () => {});
+    DB.collection("threads").onSnapshot(snap => {
+      snap.docs.forEach(d => {
+        const id = d.id.slice(1), k = id === "c" ? "c" : +id, m = d.data().msgs;
+        if ((k === "c" || (k >= 0 && Number.isInteger(k))) && Array.isArray(m) && m.length >= (TH[k] || []).length) TH[k] = m.map(x => ({who: x.who === "Claude" ? "Claude" : "You", text: String(x.text || ""), t: String(x.t || "")}));
+      });
+      renderSteps(); renderThread();
+    }, () => {});
+  } catch (e) {}
+})();
+function choose(k){
+  const from = i;
+  loadedAns = true;
+  ans[i] = k; savedAns = ans.slice(); delete drafts["o" + i]; render(false);
+  if (DB) DB.doc("answers/main").set({ans: ans.slice()}).catch(() => {});
+  followUp(from);
+  setTimeout(() => { i = returnTo !== null && returnTo < N && ans[returnTo] === null ? returnTo : firstOpen(from + 1); returnTo = null; render(true); }, 160);
+}
+$("opts").addEventListener("click", e => {
+  if (e.target.closest("#ownok")){ const v = $("own").value.trim(); if (v) choose(v); else $("own").focus(); return; }
+  const b = e.target.closest(".opt[data-k]"); if (b) choose(+b.dataset.k);
+});
+$("opts").addEventListener("keydown", e => { if (e.target.id === "own" && e.key === "Enter"){ const v = e.target.value.trim(); if (v) choose(v); } });
 $("unsure").addEventListener("click", () => choose(Q[i].opts.findIndex(o => o.rec)));
 $("back").addEventListener("click", () => { if (i > 0){ i = Math.min(i, N) - 1; returnTo = null; render(true); } });
 $("steps").addEventListener("click", e => {
   const b = e.target.closest("[data-q]"); if (!b) return;
-  returnTo = ans.every(a => a !== null) ? N : null; i = +b.dataset.q; render(true);
+  returnTo = null; i = +b.dataset.q; render(true);
 });
+$("morego").addEventListener("click", () => { i = firstOpen(0); render(true); });
 $("go").addEventListener("click", () => {
-  const text = [TITLE, "", ...Q.map((q, k) => `${k + 1}. ${q.title} ${q.opts[ans[k]].t}`), "",
-    "What changes:", ...buildLines().map(l => "- " + l),
-    ...TH.flatMap((t, q) => t.length ? ["", (q < N ? "Q" + (q + 1) : "Check") + " thread:", ...t.map(m => `${m.who} ${m.t}: ${m.text}`)] : [])].join("\n");
-  const done = () => { $("copied").textContent = "Copied"; };
+  const text = [TITLE, "", ...Q.map((q, k) => `${k + 1}. ${q.title} ${lab(k)}`), "",
+    "What changes:", ...allLines().map(l => "- " + l),
+    ...[...Q.map((_, q) => q), "c"].flatMap(q => { const t = TH[q] || []; return t.length ? ["", (q !== "c" ? "Q" + (q + 1) : "Check") + " thread:", ...t.map(m => `${m.who} ${m.t}: ${m.text}`)] : []; })].join("\n");
+  if (DB) DB.doc("answers/main").set({ans: ans.slice(), submitted: new Date().toISOString()}).catch(() => {});
+  const done = () => { $("copied").textContent = "Sent to Claude"; };
   if (navigator.clipboard) navigator.clipboard.writeText(text).then(done, done); else done();
 });
+if (saved){ applyAns(savedAns); i = Number.isInteger(saved.i) && saved.i >= 0 && saved.i <= N ? saved.i : firstOpen(0); }
 render(false);
 </script>
 <script>

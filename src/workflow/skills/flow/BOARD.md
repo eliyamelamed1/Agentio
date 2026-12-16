@@ -29,8 +29,9 @@ Every visual change is shown to the owner **before** it is built: one page, publ
 
 ## In progress
 
-- **Start:** set the label `In progress`, branch from the latest `main`.
+- **Start:** set the label `In progress`, branch from the latest `develop`.
 - **Alone to the end.** A product question mid-work is decided from `docs/README.md` (vision, decisions) and written in the pull request with its why; the owner is not asked.
-- **Stacked pull requests**, each small: the first into `main`, each next one on the one before. The body says what changed, the choices made, and `Closes #<issue>` on the last one.
-- **Never** push to `main`, force-push or skip a check; GitHub's required checks are the gate (0027).
+- **Stacked pull requests**, each small: the first into `develop`, each next one on the one before. The body says what changed, the choices made, and `Closes #<issue>` on the last one.
+- **Release:** `develop` is where work lands, `main` is what is released. One pull request from `develop` to `main` stays open (`.github/workflows/release.yml`), listing the pull requests since the last release; the owner merges it.
+- **Never** push to `main` or `develop`, force-push or skip a check; GitHub's required checks are the gate (0027).
 - **Green:** merged bottom of the stack first; a red one is fixed, never merged. The last merge closes the issue.

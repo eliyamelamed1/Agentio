@@ -566,6 +566,31 @@ aside{order:-1}@media(min-width:861px){aside{border-left:0;border-right:1px soli
   .ansrow .link{flex:none}
 
   .cols2{grid-template-columns:minmax(0,.85fr) minmax(0,1.15fr)!important}
+  @media (min-width:861px){
+    html,body{overflow:hidden}
+    .cols2 > .a,.cols2 > .b{min-height:0;overflow-y:auto}
+    .cols2 > .b{display:flex;flex-direction:column}
+    .qcard{flex:0 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain}
+  }
+  .msg p{white-space:pre-line}
+  .msg .it{display:block}
+  .msg .it + .it{margin-top:8px}
+  .qcard,.cols2 > .a,.cols2 > .b{scrollbar-width:thin;scrollbar-color:var(--line) transparent}
+  .qcard::-webkit-scrollbar,.cols2 > .a::-webkit-scrollbar,.cols2 > .b::-webkit-scrollbar{width:6px}
+  .qcard::-webkit-scrollbar-track,.cols2 > .a::-webkit-scrollbar-track,.cols2 > .b::-webkit-scrollbar-track{background:transparent}
+  .qcard::-webkit-scrollbar-thumb,.cols2 > .a::-webkit-scrollbar-thumb,.cols2 > .b::-webkit-scrollbar-thumb{background:#D6D7DC;border-radius:3px}
+  .qcard::-webkit-scrollbar-thumb:hover{background:var(--ink-3)}
+  .qcard{scrollbar-gutter:stable}
+  button.achip{font:inherit;font-size:13px;line-height:1.5;cursor:pointer}
+  button.achip.asked:hover{color:var(--ink);border-color:var(--ink-3)}
+  button.achip.asked:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+  .opt.own{cursor:text;align-items:center;padding:8px 8px 8px 14px}
+  .opt.own .radio{margin-top:0}
+  .opt.own input{flex:1;min-width:0;font:inherit;font-size:15px;border:0;background:none;outline:none;color:var(--ink);padding:4px 0}
+  .opt.own .btn{padding:5px 12px}
+  .chathead{margin:18px 0 0;padding-top:14px;border-top:1px solid var(--line-2);font-size:12px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--ink-3)}
+  .thread:empty{display:block;min-height:0}
+  .thread:empty::before{content:"Ask anything. You can keep answering meanwhile.";display:block;font-size:13px;color:var(--ink-3);margin-top:6px}
 </style>
 </head>
 <body>
@@ -603,13 +628,14 @@ aside{order:-1}@media(min-width:861px){aside{border-left:0;border-right:1px soli
               </section>
               <p class="status-line" id="copied" role="status"></p>
             </div>
+            <p class="chathead">Chat with Claude</p>
+            <div class="thread" id="thread"></div>
+            <div class="pop thread-pop" id="earlier" popover></div>
             <div class="wbox">
               <textarea id="wtext" rows="1" placeholder="Write to Claude — ask or add anything" aria-label="Write to Claude"></textarea>
               <button class="sendbtn" type="button" id="wsend" aria-label="Send" title="Send"><svg class="i" viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 8l11-5.5-4 11-2-4.5z"/><path d="M7.5 9l6-6.5"/></svg></button>
             </div>
-            <p class="wait" id="wwait" hidden>Claude will answer here</p>
-            <div class="thread" id="thread"></div>
-            <div class="pop thread-pop" id="earlier" popover></div>
+            <p class="wait" id="wwait" hidden>Claude is answering…</p>
           </div>
         </div>
       </div>
@@ -652,6 +678,8 @@ function buildLines(){
 
 function notDoing(){ const nd = [["Reset link by email","later"]]; if (ans[2] !== 1) nd.push(["Limits by address","only per account now"]); return nd; }
 
+const lab = k => typeof ans[k] === "string" ? ans[k] : Q[k].opts[ans[k]].t;
+function allLines(){ return buildLines().concat(ans.map((a, k) => typeof a === "string" ? Q[k].short + ": " + a : null).filter(Boolean)); }
 const N = Q.length, ans = Array(N).fill(null);
 const TH = Array.from({length: N + 1}, () => []);
 SAMPLE.forEach(m => TH[0].push(m));
@@ -669,13 +697,13 @@ function render(focus){
     const a = ans[k], cur = k === i, done = a !== null && !cur;
     const st = cur ? "cur" : done ? "done" : "todo";
     const mk = cur ? IC_DOT : done ? IC_CHECK : (k + 1);
-    const chip = a === null ? '<span class="achip empty">not answered</span>' : `<span class="achip" title="${esc(q.opts[a].t)}">${esc(q.opts[a].t)}</span>`;
+    const chip = a === null ? '<span class="achip empty">not answered</span>' : `<span class="achip" title="${esc(lab(k))}">${esc(lab(k))}</span>`;
     const th = TH[k], rep = th.filter(m => m.who === "Claude").length, pend = th.length && th[th.length - 1].who === "You";
-    const ak = (rep || pend) ? `<span class="achip asked">${[rep ? rep + (rep === 1 ? " reply" : " replies") : "", pend ? "sent" : ""].filter(Boolean).join(" · ")}</span>` : "";
+    const ak = (rep || pend) ? `<button type="button" class="achip asked" data-q="${k}" aria-label="Open question ${k + 1} thread">${[rep ? rep + (rep === 1 ? " reply" : " replies") : "", pend ? "Claude is answering" : ""].filter(Boolean).join(" · ")}</button>` : "";
     return `<li class="${st}"${cur ? ' aria-current="step"' : ""}><span class="mk">${mk}</span><span><span class="lbl">${k + 1} · ${esc(q.short)}</span>${chip}${ak}</span>${done ? `<button type="button" class="link" data-q="${k}" aria-label="Change answer ${k + 1}">Change</button>` : "<span></span>"}</li>`;
   }).join("");
   if (checking){
-    $("build").innerHTML = buildLines().map(l => `<li>${esc(l)}</li>`).join("");
+    $("build").innerHTML = allLines().map(l => `<li>${esc(l)}</li>`).join("");
     $("notdoing").innerHTML = notDoing().map(l => `<li>${IC_X}<span>${esc(l[0])}${l[1] ? ' <span class="why2">— ' + esc(l[1]) + '</span>' : ""}</span></li>`).join("");
     $("copied").textContent = "";
     if (focus) $("go").focus();
@@ -689,10 +717,11 @@ function render(focus){
     `<button type="button" class="opt${ans[i] === k ? " sel" : ""}" data-k="${k}" aria-pressed="${ans[i] === k}">
       <span class="radio" aria-hidden="true"></span>
       <span><span class="t">${esc(o.t)}${o.rec ? '<span class="rec">Recommended</span>' : ""}</span><span class="d">${esc(o.d)}</span></span>
-    </button>`).join("");
+    </button>`).join("") +
+    `<div class="opt own${typeof ans[i] === "string" ? " sel" : ""}"><span class="radio" aria-hidden="true"></span><input id="own" type="text" placeholder="Write my own answer" aria-label="Write my own answer" value="${typeof ans[i] === "string" ? esc(ans[i]) : ""}"><button type="button" class="btn btn-secondary" id="ownok">Use</button></div>`;
   if (focus){ const b = $("opts").querySelector(".opt"); b && b.focus({preventScroll:true}); }
 }
-function msgs(list){ return list.map(m => `<div class="msg ${m.who === "You" ? "you" : "cl"}"><span class="who">${m.who}<time>${m.t}</time></span><p>${esc(m.text)}</p></div>`).join(""); }
+function msgs(list){ return list.map(m => `<div class="msg ${m.who === "You" ? "you" : "cl"}"><span class="who">${m.who}<time>${m.t}</time></span><p>${m.text.split(/\n+(?=- )/).map(x => `<span class="it">${esc(x)}</span>`).join("")}</p></div>`).join(""); }
 function renderThread(){
   const k = Math.min(i, N), th = TH[k];
   const MAX = 2, old = th.length - MAX;
@@ -703,16 +732,54 @@ function renderThread(){
 }
 const now = () => new Date().toTimeString().slice(0, 5);
 $("wtext").addEventListener("input", e => { const t = e.target; t.style.height = "auto"; t.style.height = Math.min(t.scrollHeight, 76) + "px"; });
+let DB = null, ASK = null, loadedAns = false;
+const CTX = `You answer the owner inside the interview page of the task "${TITLE}". Very short and to the point: at most 40 words, 2-4 dash lines, plain words, no jargon, no intro, no markdown headings. Answer in the language the owner wrote in. Use only what this page says; if you do not know, say Claude will answer from the session.`;
+const qLabel = k => k < N ? "Question " + (k + 1) + ": " + Q[k].title + " Options: " + Q[k].opts.map(o => o.t).join(" / ") : "The check screen: " + allLines().join("; ");
+function saveThread(k){ if (DB) DB.doc("threads/q" + k).set({msgs: TH[k]}).catch(() => {}); }
+async function answer(k){
+  if (!ASK){ render(false); return; }
+  const prompt = CTX + "\n\nThe owner is on: " + qLabel(k) + "\nConversation so far:\n" + TH[k].map(m => m.who + ": " + m.text).join("\n") + "\n\nWrite Claude's next reply only.";
+  try {
+    const r = await ASK(prompt, {cache: false});
+    TH[k].push({who: "Claude", text: r.text.trim(), t: now()});
+    saveThread(k);
+  } catch (e) { /* stays pending; Claude answers from the session */ }
+  render(false);
+}
 $("wsend").addEventListener("click", () => {
   const v = $("wtext").value.trim(); if (!v){ $("wtext").focus(); return; }
-  TH[Math.min(i, N)].push({who: "You", text: v, t: now()});
+  const k = Math.min(i, N);
+  TH[k].push({who: "You", text: v, t: now()});
   $("wtext").value = ""; $("wtext").style.height = ""; render(false);
+  saveThread(k); answer(k);
 });
+(async () => {
+  try { ASK = await window.claude?.use?.("sample") || null; } catch (e) {}
+  try {
+    DB = await window.claude?.use?.("db") || null;
+    if (DB) DB.doc("answers/main").onSnapshot(d => {
+      const a = d.exists && d.data().ans;
+      if (!Array.isArray(a) || a.length !== N) return;
+      a.forEach((v, k) => { if ((Number.isInteger(v) && v >= 0 && v < Q[k].opts.length) || (typeof v === "string" && v.trim())) ans[k] = v; });
+      if (!loadedAns){ loadedAns = true; const f = ans.findIndex(v => v === null); i = f < 0 ? N : f; }
+      render(false);
+    }, () => {});
+    if (DB) DB.collection("threads").onSnapshot(snap => {
+      snap.docs.forEach(d => { const k = +d.id.slice(1); const m = d.data().msgs; if (k >= 0 && k <= N && Array.isArray(m) && m.length >= TH[k].length) TH[k] = m.map(x => ({who: x.who === "Claude" ? "Claude" : "You", text: String(x.text || ""), t: String(x.t || "")})); });
+      render(false);
+    }, () => {});
+  } catch (e) {}
+})();
 function choose(k){
   ans[i] = k; render(false);
+  if (DB) DB.doc("answers/main").set({ans: ans.slice()}).catch(() => {});
   setTimeout(() => { i = returnTo !== null ? returnTo : i + 1; returnTo = null; render(true); }, 160);
 }
-$("opts").addEventListener("click", e => { const b = e.target.closest(".opt"); if (b) choose(+b.dataset.k); });
+$("opts").addEventListener("click", e => {
+  if (e.target.closest("#ownok")){ const v = $("own").value.trim(); if (v) choose(v); else $("own").focus(); return; }
+  const b = e.target.closest(".opt[data-k]"); if (b) choose(+b.dataset.k);
+});
+$("opts").addEventListener("keydown", e => { if (e.target.id === "own" && e.key === "Enter"){ const v = e.target.value.trim(); if (v) choose(v); } });
 $("unsure").addEventListener("click", () => choose(Q[i].opts.findIndex(o => o.rec)));
 $("back").addEventListener("click", () => { if (i > 0){ i = Math.min(i, N) - 1; returnTo = null; render(true); } });
 $("steps").addEventListener("click", e => {
@@ -720,10 +787,11 @@ $("steps").addEventListener("click", e => {
   returnTo = ans.every(a => a !== null) ? N : null; i = +b.dataset.q; render(true);
 });
 $("go").addEventListener("click", () => {
-  const text = [TITLE, "", ...Q.map((q, k) => `${k + 1}. ${q.title} ${q.opts[ans[k]].t}`), "",
-    "What changes:", ...buildLines().map(l => "- " + l),
+  const text = [TITLE, "", ...Q.map((q, k) => `${k + 1}. ${q.title} ${lab(k)}`), "",
+    "What changes:", ...allLines().map(l => "- " + l),
     ...TH.flatMap((t, q) => t.length ? ["", (q < N ? "Q" + (q + 1) : "Check") + " thread:", ...t.map(m => `${m.who} ${m.t}: ${m.text}`)] : [])].join("\n");
-  const done = () => { $("copied").textContent = "Copied"; };
+  if (DB) DB.doc("answers/main").set({ans: ans.slice(), submitted: new Date().toISOString()}).catch(() => {});
+  const done = () => { $("copied").textContent = "Sent to Claude"; };
   if (navigator.clipboard) navigator.clipboard.writeText(text).then(done, done); else done();
 });
 render(false);
