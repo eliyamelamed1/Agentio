@@ -776,7 +776,7 @@ $("go").addEventListener("click", () => {
     "What changes:", ...buildLines().map(l => "- " + l),
     ...TH.flatMap((t, q) => t.length ? ["", (q < N ? "Q" + (q + 1) : "Check") + " thread:", ...t.map(m => `${m.who} ${m.t}: ${m.text}`)] : [])].join("\n");
   if (DB) DB.doc("answers/main").set({ans: ans.slice(), submitted: new Date().toISOString()}).catch(() => {});
-  const done = () => { $("copied").textContent = "Copied"; };
+  const done = () => { $("copied").textContent = "Sent to Claude"; };
   if (navigator.clipboard) navigator.clipboard.writeText(text).then(done, done); else done();
 });
 render(false);
