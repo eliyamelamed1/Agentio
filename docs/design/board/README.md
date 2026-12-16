@@ -14,3 +14,4 @@
 - Who owns a card (owner, 16 Dec): **Waiting for you** = the owner must act (red edge). **On hold** (the flag) = Claude does not take it. Every other task is Claude's to work on. The board shows the one Claude works on right now in a bar under the header ("Claude is working on #N") and a Step text on the card; Claude writes `run: {name}` (or `{step, of, name}` during a flow) into `board/data` and removes it when done.
 - The right-click menu has no "Move to": cards move by drag only.
 - No side panel (owner, 16 Dec): a click always opens the full window. A task with pages opens its current stage; a task without pages opens `task.html` (title, description, state). Right-click menu: Flag, Open in GitHub, one Copy (number, title, description, link).
+- "Waiting for you" shows only in Task enrichment, Approved (Result) and Staging. Todo is Claude's to take, so a card there is never waiting for the owner.
