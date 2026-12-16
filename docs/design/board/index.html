@@ -63,11 +63,9 @@ function panel(){
   const x=D.items.find(i=>i.n===sel); if(!x)return; const c=colOf(x); side.classList.add('on');
   side.innerHTML=`<small style="color:#5b5d68">#${x.n}${x.type?` <b class="ty" style="color:${TC[x.type]||'#5b5d68'}">· ${esc(x.type)}</b>`:''}</small><h2>${esc(x.t)}</h2><span class="st">${esc(c)}</span>${x.wait?' <span class="tg w">Waiting for you</span>':''}${(x.tags||[]).map(g=>' <span class="tg">'+esc(g)+'</span>').join('')}<p>${esc(MEANS[c])}</p>
 <div class="stg">${STAGES.map(([k,nm])=>{const L=(LINKS[x.n]||{})[k];const u=L&&L[0];return `<div class="sr"><span class="dot ${L?'on':''}"></span><span class="sn">${nm}<small>${esc(L?L[1]:'Not created yet')}</small></span>${u?`<a class="btn" href="${esc(u)}" target="_blank" rel="noopener">Open</a>`:''}</div>`}).join('')}</div>
-<label style="display:block;color:#5b5d68;font-size:12.5px">Move to<br><select class="mvsel" id="mv">${D.cols.map(k=>`<option${k===c?' selected':''}>${esc(k)}</option>`).join('')}</select></label>
 <a class="btn p" href="https://github.com/eliyamelamed1/Agentio/issues/${x.n}" target="_blank" rel="noopener">Open the issue on GitHub</a>
 <button class="btn" id="cp">Copy: "Work on #${x.n}"</button>
-<div class="hint" id="h">A move is saved here and Claude applies it to the GitHub issue (the card says "waiting for Claude" until then).</div>`;
-  document.getElementById('mv').onchange=e=>move(x,e.target.value);
+<div class="hint" id="h">Drag the card to another column to move it. Claude applies it to the GitHub issue (the card says "waiting for Claude" until then).</div>`;
   document.getElementById('cp').onclick=async()=>{try{await navigator.clipboard.writeText('Work on #'+x.n);document.getElementById('h').textContent='Copied. Paste it to Claude.'}catch(e){document.getElementById('h').textContent='Copy failed. Type: Work on #'+x.n}};
 }
 function move(x,to){
