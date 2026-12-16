@@ -38,11 +38,13 @@ function materialize(c, to, which) {
 /** The hidden tests copied in and run with the ones the task names (alsoRun), these as they were at `start` (beside the original, so
  *  its requires still resolve): tests a run added or changed in them do not count. { passed, total, out }. */
 function hiddenTests(c, repo, start) {
-  const files = []; const put = (to, text) => { fs.mkdirSync(path.dirname(path.join(repo, to)), { recursive: true }); fs.writeFileSync(path.join(repo, to), text); files.push(to); };
+  // In a copy of the work, never in the run's own repo: a session that goes on must not see them.
+  const cut = fs.mkdtempSync(path.join(os.tmpdir(), 'cmphidden-')); fs.cpSync(repo, cut, { recursive: true, filter: (f) => path.basename(f) !== '.git' });
+  const files = []; const put = (to, text) => { fs.mkdirSync(path.dirname(path.join(cut, to)), { recursive: true }); fs.writeFileSync(path.join(cut, to), text); files.push(to); };
   for (const [from, to] of Object.entries(c.hidden)) put(to, fs.readFileSync(path.join(c.dir, from)));
   for (const f of c.alsoRun || []) put(path.posix.join(path.posix.dirname(f), 'hidden-start-' + path.posix.basename(f)), git(repo, 'show', start + ':' + f));
   const env = Object.assign({}, process.env); delete env.NODE_TEST_CONTEXT; delete env.CLAUDE_PROJECT_DIR;
-  const r = sh(process.execPath, ['--test', '--test-reporter=tap'].concat(files), { cwd: repo, env, timeout: 600000 });
+  const r = sh(process.execPath, ['--test', '--test-reporter=tap'].concat(files), { cwd: cut, env, timeout: 600000 }); fs.rmSync(cut, { recursive: true, force: true });
   const num = (k) => { const m = new RegExp('^# ' + k + ' (\\d+)', 'm').exec(r.stdout || ''); return m ? Number(m[1]) : 0; };
   return { passed: num('pass'), total: num('tests'), out: (r.stdout || '') + (r.stderr || '') };
 }
@@ -100,12 +102,13 @@ async function runOne(c, side, round) {
   if (fs.existsSync(path.join(dir, 'run.json'))) return JSON.parse(fs.readFileSync(path.join(dir, 'run.json'), 'utf8'));
   fs.rmSync(dir, { recursive: true, force: true }); fs.mkdirSync(calls, { recursive: true });
   const start = materialize(c, repo, 'start');
-  // Side B: a copy without any kit. Side A: today's kit (this checkout's sources). A past task of this repository ran in the kit's own
-  // home, so its copy keeps its home config and gets a home install (a repo install guards every kit source and the flow dead-ends).
-  const drop = side === 'A' && c.commit ? ['.claude'] : ['.claude', 'agentio.config.json', 'CLAUDE.md', 'AGENTS.md'];
-  for (const p of drop) fs.rmSync(path.join(repo, p), { recursive: true, force: true });
+  // Side B: a copy without any kit. Side A, an invented task: today's kit (this checkout's sources), installed. Side A, a past task of
+  // this repository: the kit as committed at that commit, untouched. That task ran in the kit's own home, where the installed copy is
+  // built from the repo's sources: today's kit over older sources leaves files the home's installer calls stale, and the flow stops.
+  if (!(side === 'A' && c.commit)) for (const p of ['.claude', 'agentio.config.json', 'CLAUDE.md', 'AGENTS.md']) fs.rmSync(path.join(repo, p), { recursive: true, force: true });
   git(repo, 'add', '-A'); git(repo, 'commit', '-qm', 'no kit', '--allow-empty');
-  if (side === 'A') { const r = sh(process.execPath, [path.join(ROOT, 'install.js')].concat(c.commit ? ['--home', repo] : [repo]), { cwd: repo }); if (r.status !== 0) throw new Error('install: ' + r.stderr); git(repo, 'add', '-A'); git(repo, 'commit', '-qm', 'kit'); }
+  if (side === 'A' && !c.commit) { const r = sh(process.execPath, [path.join(ROOT, 'install.js'), repo], { cwd: repo }); if (r.status !== 0) throw new Error('install: ' + r.stderr); }
+  if (side === 'A') { git(repo, 'add', '-A'); git(repo, 'commit', '-qm', 'kit', '--allow-empty'); }
   const base = git(repo, 'rev-parse', 'HEAD').trim(); const t0 = Date.now();
   const prompt = side === 'A' ? '/flow ' + c.task : c.task + '\n\nTest it.';
   const answers = [await claude(repo, calls, 1, prompt, null)];
