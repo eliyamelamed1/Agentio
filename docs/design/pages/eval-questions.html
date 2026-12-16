@@ -591,6 +591,10 @@ aside{order:-1}@media(min-width:861px){aside{border-left:0;border-right:1px soli
   .chathead{margin:18px 0 0;padding-top:14px;border-top:1px solid var(--line-2);font-size:12px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--ink-3)}
   .thread:empty{display:block;min-height:0}
   .thread:empty::before{content:"Ask anything. You can keep answering meanwhile.";display:block;font-size:13px;color:var(--ink-3);margin-top:6px}
+  .stepper li.sechead{display:block;padding:4px 0 8px;font-size:11.5px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--ink-3)}
+  .stepper li.sechead::after{display:none}
+  .stepper li.sechead ~ li.sechead{padding-top:6px}
+  .stepper li{padding-bottom:12px}
 </style>
 </head>
 <body>
@@ -649,45 +653,95 @@ const IC_CHECK = '<svg class="i" viewBox="0 0 16 16" width="16" height="16" fill
 const IC_DOT = '<svg class="i" viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="8" r="2.6" fill="currentColor" stroke="none"/></svg>';
 const IC_X = '<svg class="i" viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 4.5l7 7M11.5 4.5l-7 7"/></svg>';
 const Q = [
-  {tag:null, title:"When should the full comparison run?",
+  {sec:"Important", tag:null, title:"When should the full comparison run?",
    hint:"Today nobody knows if a new version is better, worse or slower.",
    short:"Runs",
    opts:[
     {t:"On every release, develop → main", d:"One number per version, cost once per release. Bad change found late.", rec:true},
     {t:"On every merged PR", d:"Catches a bad change at once. About 10× the tokens; most PRs change nothing."},
     {t:"Every release, plus a PR when I add a label", d:"You pick the risky PRs. One more label to remember."}]},
-  {tag:null, title:"Compare the new version against what?",
+  {sec:"Important", tag:null, title:"A release is worse, or costs 2× more. What happens?",
+   hint:"Example: same score as production, but $90 instead of $45 per run.", short:"Worse or costlier",
+   opts:[
+    {t:"The report warns; you decide", d:"Nothing blocks you. You must read the report.", rec:true},
+    {t:"The release is blocked", d:"Safe. A noisy run can block a good release."},
+    {t:"Blocked only over +50% cost or a clear drop", d:"Middle ground. One more threshold to tune."}]},
+  {sec:"Important", tag:null, title:"What does “better” mean?",
+   hint:"", short:"Better means",
+   opts:[
+    {t:"Higher quality at the same or lower cost", d:"Guards cost. A big win that costs more reads as “mixed”.", rec:true},
+    {t:"Higher quality, whatever the cost", d:"Simple. Cost can creep up."},
+    {t:"Same quality, lower cost", d:"Saves money. Quality gains don't count."}]},
+  {sec:"Important", tag:null, title:"Compare the new version against what?",
    hint:"", short:"Compare against",
    opts:[
     {t:"Production + a plain prompt each time; older versions from saved numbers", d:"Cheap, history grows by itself. Old numbers used the model of their day.", rec:true},
     {t:"Re-run every old version each time", d:"Fair, same model for all. Cost grows with each release."}]},
-  {tag:null, title:"Costly experiments: who starts them?",
+  {sec:"Medium", tag:null, title:"Costly experiments: who starts them?",
    hint:"A cheaper model per step, one part switched off, the kit improving its own text. Each costs tokens.",
    short:"Experiments",
    opts:[
     {t:"The release report suggests them; I start them", d:"You control the cost. Data comes slowly.", rec:true},
     {t:"Run them on every release", d:"Steady data on what each part is worth. Many tokens every release."},
     {t:"Once a month, by themselves", d:"Middle cost. One more schedule to run."}]},
-  {tag:["undo","Hard to undo: new data is kept"], title:"Measure how you read and rate the pages?",
+  {sec:"Medium", tag:null, title:"Hidden tests and the judge disagree. Who wins?",
+   hint:"Example: both pass all tests, but the judge prefers the old version.", short:"Tests vs judge",
+   opts:[
+    {t:"Show both; the verdict says “mixed”", d:"Honest. You read one more line.", rec:true},
+    {t:"Hidden tests win", d:"Hard facts. Misses quality the tests don't cover."},
+    {t:"The judge wins", d:"Sees quality. Can be wrong or biased."}]},
+  {sec:"Medium", tag:null, title:"Which tasks are the test cases?",
+   hint:"", short:"Test cases",
+   opts:[
+    {t:"The 5 from #35 + real tasks from the last 10 merged issues", d:"Real use, grows over time. More cost per run.", rec:true},
+    {t:"Only the 5 from #35", d:"Cheap, stable. Small tasks only."},
+    {t:"Hand-picked again each release", d:"Fits the release. Not comparable over time."}]},
+  {sec:"Medium", tag:null, title:"One step's text changed in a PR. Run its small test?",
+   hint:"About $5–15 per run.", short:"Small test on PR",
+   opts:[
+    {t:"Yes, by itself on that PR", d:"Catches a bad change early. Costs on every such PR.", rec:true},
+    {t:"Only when you ask", d:"No surprise cost. Easy to forget."}]},
+  {sec:"Less important", tag:["undo","Hard to undo: new data is kept"], title:"Measure how you read and rate the pages?",
    hint:"Time on page, parts opened, the “unclear” box, one tap useful / not useful per part.", short:"Reading and rating",
    opts:[
     {t:"Yes, kept only on this machine", d:"Shows what nobody reads and what you value. Another small log file.", rec:true},
     {t:"Only the one-tap rating", d:"Smallest change. No reading times."},
-    {t:"No", d:"Nothing new kept. We keep guessing."}]}
+    {t:"No", d:"Nothing new kept. We keep guessing."}]},
+  {sec:"Less important", tag:null, title:"What is one “step” when we time it?",
+   hint:"", short:"What is a step",
+   opts:[
+    {t:"A flow phase: interview, plan, build, review, retro", d:"Few numbers, easy to read. Hides which agent was slow.", rec:true},
+    {t:"Every agent call", d:"Shows the slow agent. Many rows."},
+    {t:"Every tool call", d:"Most detail. Hard to read, large logs."}]},
+  {sec:"Less important", tag:null, title:"When do you check the judge?",
+   hint:"A judge can be wrong. You read graded runs to trust it.", short:"Check the judge",
+   opts:[
+    {t:"Once: 3 graded runs before first use", d:"One-time effort. Drift later goes unseen.", rec:true},
+    {t:"1 graded run every release", d:"Catches drift. A few minutes each release."},
+    {t:"Never; trust the judge", d:"No effort. Errors go unseen."}]}
 ];
 function buildLines(){
   const l = [
     (ans[0] === 1 ? "Every merged PR" : ans[0] === 2 ? "Every release and labelled PRs" : "Every release") + ": new kit vs production vs plain prompt",
-    ans[1] === 1 ? "Every old version is re-run each time" : "Each version's numbers saved; compared with all older ones",
+    ans[3] === 1 ? "Every old version is re-run each time" : "Each version's numbers saved; compared with all older ones",
     "Per step: time, tokens, model, effort",
     "3 test sizes, picked by changed files: quick, one step, full",
     "Each run: hidden tests, typecheck, lint, blind judge (X/Y)",
     "Blog method: real past tasks, 4 health checks, train/test split",
     "Results saved as docs in the repo, one page per version",
-    ans[2] === 1 ? "Cheaper model, parts off, self-improving: every release" : ans[2] === 2 ? "Cheaper model, parts off, self-improving: monthly" : "Report suggests experiments; you start them"
+    ans[4] === 1 ? "Cheaper model, parts off, self-improving: every release" : ans[4] === 2 ? "Cheaper model, parts off, self-improving: monthly" : "Report suggests experiments; you start them"
   ];
-  if (ans[3] === 0) l.push("Page reading and one-tap rating, kept locally");
-  if (ans[3] === 1) l.push("One-tap rating per part, kept locally");
+  if (ans[8] === 0) l.push("Page reading and one-tap rating, kept locally");
+  const pick = (k, lines) => typeof ans[k] === "number" ? lines[ans[k]] : null;
+  [pick(1, ["When worse or 2× cost → the report warns, you decide", "When worse or 2× cost → the release is blocked", "When over +50% cost or a clear drop → blocked"]),
+   pick(5, ["When tests and judge disagree → verdict “mixed”", "When tests and judge disagree → tests win", "When tests and judge disagree → the judge wins"]),
+   pick(9, ["A step = a flow phase", "A step = an agent call", "A step = a tool call"]),
+   pick(6, ["Cases: the 5 from #35 + last 10 merged issues", "Cases: the 5 from #35 only", "Cases: hand-picked each release"]),
+   pick(2, ["Better = higher quality at same or lower cost", "Better = higher quality, any cost", "Better = same quality, lower cost"]),
+   pick(10, ["You check 3 graded runs once", "You check 1 graded run every release", "The judge is not checked"]),
+   pick(7, ["When a step's text changes in a PR → its small test runs", "Small tests run only when you ask"])
+  ].forEach(x => x && l.push(x));
+  if (ans[8] === 1) l.push("One-tap rating per part, kept locally");
   return l;
 }
 
@@ -707,7 +761,7 @@ function render(focus){
   $("ask-view").hidden = checking; $("check-view").hidden = !checking;
   $("unsure").hidden = checking; $("go").hidden = !checking;
   $("back").disabled = i === 0;
-  $("qnum").textContent = checking ? "" : "Question " + (i + 1) + " of " + N;
+  $("qnum").textContent = checking ? "" : "Question " + (i + 1) + " of " + N + " · " + Q[i].sec;
   $("steps").innerHTML = Q.map((q, k) => {
     const a = ans[k], cur = k === i, done = a !== null && !cur;
     const st = cur ? "cur" : done ? "done" : "todo";
@@ -715,7 +769,8 @@ function render(focus){
     const chip = a === null ? '<span class="achip empty">not answered</span>' : `<span class="achip" title="${esc(lab(k))}">${esc(lab(k))}</span>`;
     const th = TH[k], rep = th.filter(m => m.who === "Claude").length, pend = th.length && th[th.length - 1].who === "You";
     const ak = (rep || pend) ? `<button type="button" class="achip asked" data-q="${k}" aria-label="Open question ${k + 1} thread">${[rep ? rep + (rep === 1 ? " reply" : " replies") : "", pend ? "Claude is answering" : ""].filter(Boolean).join(" · ")}</button>` : "";
-    return `<li class="${st}"${cur ? ' aria-current="step"' : ""}><span class="mk">${mk}</span><span><span class="lbl">${k + 1} · ${esc(q.short)}</span>${chip}${ak}</span>${done ? `<button type="button" class="link" data-q="${k}" aria-label="Change answer ${k + 1}">Change</button>` : "<span></span>"}</li>`;
+    const head = (k === 0 || Q[k - 1].sec !== q.sec) ? `<li class="sechead">${esc(q.sec)}</li>` : "";
+    return head + `<li class="${st}"${cur ? ' aria-current="step"' : ""}><span class="mk">${mk}</span><span><span class="lbl">${k + 1} · ${esc(q.short)}</span>${chip}${ak}</span>${done ? `<button type="button" class="link" data-q="${k}" aria-label="Change answer ${k + 1}">Change</button>` : "<span></span>"}</li>`;
   }).join("");
   if (checking){
     $("build").innerHTML = allLines().map(l => `<li>${esc(l)}</li>`).join("");
@@ -781,8 +836,8 @@ $("wsend").addEventListener("click", () => {
     DB = await window.claude?.use?.("db") || null;
     if (DB) DB.doc("answers/main").onSnapshot(d => {
       const a = d.exists && d.data().ans;
-      if (!Array.isArray(a) || a.length !== N) return;
-      a.forEach((v, k) => { if ((Number.isInteger(v) && v >= 0 && v < Q[k].opts.length) || (typeof v === "string" && v.trim())) ans[k] = v; });
+      if (!Array.isArray(a)) return;
+      a.forEach((v, k) => { if (k < N && ((Number.isInteger(v) && v >= 0 && v < Q[k].opts.length) || (typeof v === "string" && v.trim()))) ans[k] = v; });
       if (!loadedAns){ loadedAns = true; const f = ans.findIndex(v => v === null); i = f < 0 ? N : f; }
       render(false);
     }, () => {});
