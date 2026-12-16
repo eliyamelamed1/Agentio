@@ -286,7 +286,7 @@ function evalsTab(cx) {
     impl: !!c.mechanical, agents: !c.mechanical, path: c.file, group: 'Level 2: blind full runs (before a release)', detail: [['rubric', String((c.rubric || []).length) + ' checks']] }));
   const cmp = path.join(R, 'evals', 'cases', 'compare'); // the flow against a plain prompt (evals/compare.md): one item for its task set, run by agents
   const cmpN = exists(cmp) ? fs.readdirSync(cmp).filter((d) => exists(path.join(cmp, d, 'case.json'))).length : 0;
-  if (cmpN) items.push(makeItem(cx, 'evals', { kind: 'case', name: 'flow-vs-plain-prompt', desc: describe(cmpN + ' tasks run with the flow and with a plain prompt, judged blind.', true, 'evals/flow-vs-plain-prompt', cx.problems), tag: 'code only', facet: 'compare', install: 'kit only', impl: false, agents: true, path: 'evals/cases/compare', group: 'Level 2: blind full runs (before a release)' }));
+  if (cmpN) items.push(makeItem(cx, 'evals', { kind: 'case', name: 'compare-plain-prompt', desc: describe(cmpN + ' tasks run with the flow and with a plain prompt, judged blind.', true, 'evals/compare-plain-prompt', cx.problems), tag: 'code only', facet: 'compare', install: 'kit only', impl: false, agents: true, path: 'evals/cases/compare', group: 'Level 2: blind full runs (before a release)' }));
   const un = nl(rd(path.join(R, 'evals', 'UNCOVERED.md')) || ''); const worth = (un.split(/^## /m).find((s) => /^No case yet/.test(s)) || '');
   const unc = Array.from(worth.matchAll(/^- `([a-z0-9-]+)` — (.+)$/gm), (m) => [m[1], m[2]]);
   const by = base && base.coverage ? Object.entries(base.coverage.byClass).map(([k, v]) => [k, v.covered + ' / ' + v.total]) : [];
