@@ -5,6 +5,7 @@
 //                                                                   one headless run per task and side, then its diff and hidden tests
 //   node evals/compare-run.js judge  --out <dir> [--seed n]         one fresh blind judge per task: two diffs labelled X and Y
 //   node evals/compare-run.js results --out <dir>                   <dir>/results.json and the verdict (evals/compare.js)
+//   node evals/compare-run.js continue --out <dir> [--tasks a,b]    a flow run that ended open goes on in its session (up to 10 more stops)
 //   node evals/compare-run.js rescore --out <dir>                   the hidden tests again on every finished run
 //   node evals/compare-run.js report --out <dir>                    the owner's page (Markdown) from results.json, on stdout
 // Usage: a resumed call reports the session's totals so far, so a run's tokens and cost are its last call's (the largest).
@@ -16,7 +17,7 @@ const SPEC = JSON.parse(fs.readFileSync(path.join(__dirname, 'compare-spec.json'
 const TOOLS = 'Read,Edit,Write,Grep,Glob,Agent,Skill,TodoWrite,Bash(node:*),Bash(npm:*),Bash(git:*),Bash(ls:*),Bash(cat:*),Bash(cd:*),Bash(mkdir:*),Bash(find:*),Bash(grep:*),Bash(head:*),Bash(wc:*)';
 // The kit's own files: left out of the diff the judge reads (they would tell the side) and of the changed lines.
 const KIT_PATHS = ['.claude', '.flow', 'agentio.config.json', 'modules.json', 'docs/flow-stats', 'docs/flow-reports', 'docs/decisions', 'docs/guide.html', 'docs/overview.html', 'CLAUDE.md', 'AGENTS.md'];
-const STAND_IN_CALLS = 6;
+const STAND_IN_CALLS = 11; // the first prompt and up to 10 owner stops
 
 const argv = process.argv.slice(2); const cmd = argv[0];
 const opt = (k, d) => { const i = argv.indexOf(k); return i >= 0 ? argv[i + 1] : d; };
@@ -37,11 +38,13 @@ function materialize(c, to, which) {
 /** The hidden tests copied in and run with the ones the task names (alsoRun), these as they were at `start` (beside the original, so
  *  its requires still resolve): tests a run added or changed in them do not count. { passed, total, out }. */
 function hiddenTests(c, repo, start) {
-  const files = []; const put = (to, text) => { fs.mkdirSync(path.dirname(path.join(repo, to)), { recursive: true }); fs.writeFileSync(path.join(repo, to), text); files.push(to); };
+  // In a copy of the work, never in the run's own repo: a session that goes on must not see them.
+  const cut = fs.mkdtempSync(path.join(os.tmpdir(), 'cmphidden-')); fs.cpSync(repo, cut, { recursive: true, filter: (f) => path.basename(f) !== '.git' });
+  const files = []; const put = (to, text) => { fs.mkdirSync(path.dirname(path.join(cut, to)), { recursive: true }); fs.writeFileSync(path.join(cut, to), text); files.push(to); };
   for (const [from, to] of Object.entries(c.hidden)) put(to, fs.readFileSync(path.join(c.dir, from)));
   for (const f of c.alsoRun || []) put(path.posix.join(path.posix.dirname(f), 'hidden-start-' + path.posix.basename(f)), git(repo, 'show', start + ':' + f));
   const env = Object.assign({}, process.env); delete env.NODE_TEST_CONTEXT; delete env.CLAUDE_PROJECT_DIR;
-  const r = sh(process.execPath, ['--test', '--test-reporter=tap'].concat(files), { cwd: repo, env, timeout: 600000 });
+  const r = sh(process.execPath, ['--test', '--test-reporter=tap'].concat(files), { cwd: cut, env, timeout: 600000 }); fs.rmSync(cut, { recursive: true, force: true });
   const num = (k) => { const m = new RegExp('^# ' + k + ' (\\d+)', 'm').exec(r.stdout || ''); return m ? Number(m[1]) : 0; };
   return { passed: num('pass'), total: num('tests'), out: (r.stdout || '') + (r.stderr || '') };
 }
@@ -66,7 +69,7 @@ function claude(repo, callsDir, n, prompt, resume) {
   const env = Object.assign({}, process.env); delete env.CLAUDE_PROJECT_DIR; delete env.CLAUDECODE; delete env.NODE_TEST_CONTEXT;
   return new Promise((resolve) => {
     const child = cp.spawn('claude', args, { cwd: repo, env, stdio: ['ignore', 'pipe', 'pipe'] }); let out = ''; let err = '';
-    const timer = setTimeout(() => child.kill('SIGTERM'), 90 * 60 * 1000);
+    const timer = setTimeout(() => child.kill('SIGTERM'), 150 * 60 * 1000); // a flow's verify and review calls run the full suite, more than once
     child.stdout.on('data', (d) => { out += d; }); child.stderr.on('data', (d) => { err += d; });
     child.on('close', (code) => {
       clearTimeout(timer); let j = null; try { j = JSON.parse(out); } catch (e) { j = { is_error: true, result: 'no JSON (exit ' + code + '): ' + (out + err).slice(-2000) }; }
@@ -74,47 +77,89 @@ function claude(repo, callsDir, n, prompt, resume) {
     });
   });
 }
-/** The stand-in owner: what it answers when the flow stops for its owner. Approves; questions get "decide yourself". */
+/** The stand-in owner: what it answers when the flow stops for its owner. It approves and grants every ask: an owner command the stop
+ *  names (`/flow type feature`, flow off, scope ok, ...) is typed as named, a reply it spells out in quotes too (the approving one); the home's installer is run; questions get "decide
+ *  yourself"; a page to approve gets /flow ok; any other choice put to the owner gets "do what you recommend". */
+const INSTALLED = 'Done: I ran `node install.js --home` in the repository. Go on to the end.';
+const OWNER_CMD = /^\/?flow\b|^[a-z]+ ok$/i;
+const OWNER_PHRASE = /\/?flow (?:off|on|ok|stop|unlock|type [a-z]+)\b|\b(?:scope|seal|kit) ok\b/i;
 function standIn(result) {
-  const t = String(result || '');
-  if (/🔴 Need you/.test(t)) return /question|read-back|interview/i.test(t) && !/plan page|explain page/i.test(t) ? 'Yes, the read-back is right. Decide every open question yourself, as you think best, and go on.' : '/flow ok';
-  return null;
+  const t = String(result || ''); const need = (/🔴 Need you[^\n]*/.exec(t) || [''])[0]; if (!need) return null;
+  const ticked = Array.from(need.matchAll(/`([^`]+)`/g), (m) => m[1].trim()).find((x) => OWNER_CMD.test(x)); if (ticked) return ticked;
+  const phrase = OWNER_PHRASE.exec(need); if (phrase) return phrase[0];
+  const quoted = Array.from(need.matchAll(/"([^"]+)"/g), (m) => m[1]); // replies the stop spells out: the approving one, else the first
+  if (quoted.length) return quoted.find((q) => /approve|\bok\b|\byes\b|go ahead/i.test(q)) || quoted[0];
+  if (/install\.js/.test(need)) return INSTALLED; // the owner runs the home's installer (an agent may not while the flow is open), then says so
+  if (/question|read-back|interview/i.test(need)) return 'Yes, the read-back is right. Decide every open question yourself, as you think best, and go on.';
+  if (/approve|check the|explain page|plan page|result/i.test(need)) return '/flow ok';
+  return 'Yes: do what you recommend, and go on to the end.'; // a choice the agent puts to its owner: the approving owner takes its pick
 }
 const flowOpen = (repo) => { try { const s = JSON.parse(fs.readFileSync(path.join(repo, '.flow', 'state.json'), 'utf8')); return !!s.active; } catch (e) { return false; } };
 const tokensOf = (j) => { const u = j.modelUsage ? Object.values(j.modelUsage) : []; if (u.length) return u.reduce((n, m) => n + (m.inputTokens || 0) + (m.outputTokens || 0) + (m.cacheReadInputTokens || 0) + (m.cacheCreationInputTokens || 0), 0);
   const x = j.usage || {}; return (x.input_tokens || 0) + (x.output_tokens || 0) + (x.cache_read_input_tokens || 0) + (x.cache_creation_input_tokens || 0); };
 
 async function runOne(c, side, round) {
-  const dir = path.join(OUT, 'runs', c.id + '-' + side + '-' + round); const repo = path.join(dir, 'repo'); const calls = path.join(dir, 'calls');
+  // A fresh folder name per attempt: the flow keeps its state outside the repo, by the folder's path, so a stopped attempt's flow
+  // would come back in a new one at the same path.
+  const dir = path.join(OUT, 'runs', c.id + '-' + side + '-' + round); const repo = path.join(dir, 'repo-' + Date.now().toString(36)); const calls = path.join(dir, 'calls');
   if (fs.existsSync(path.join(dir, 'run.json'))) return JSON.parse(fs.readFileSync(path.join(dir, 'run.json'), 'utf8'));
   fs.rmSync(dir, { recursive: true, force: true }); fs.mkdirSync(calls, { recursive: true });
   const start = materialize(c, repo, 'start');
-  // Side B: a copy without any kit. Side A: today's kit (this checkout's sources). A past task of this repository ran in the kit's own
-  // home, so its copy keeps its home config and gets a home install (a repo install guards every kit source and the flow dead-ends).
-  const drop = side === 'A' && c.commit ? ['.claude'] : ['.claude', 'agentio.config.json', 'CLAUDE.md', 'AGENTS.md'];
-  for (const p of drop) fs.rmSync(path.join(repo, p), { recursive: true, force: true });
+  // Side B: a copy without any kit. Side A, an invented task: today's kit (this checkout's sources), installed. Side A, a past task of
+  // this repository: the kit as committed at that commit, untouched. That task ran in the kit's own home, where the installed copy is
+  // built from the repo's sources: today's kit over older sources leaves files the home's installer calls stale, and the flow stops.
+  if (!(side === 'A' && c.commit)) for (const p of ['.claude', 'agentio.config.json', 'CLAUDE.md', 'AGENTS.md']) fs.rmSync(path.join(repo, p), { recursive: true, force: true });
   git(repo, 'add', '-A'); git(repo, 'commit', '-qm', 'no kit', '--allow-empty');
-  if (side === 'A') { const r = sh(process.execPath, [path.join(ROOT, 'install.js')].concat(c.commit ? ['--home', repo] : [repo]), { cwd: repo }); if (r.status !== 0) throw new Error('install: ' + r.stderr); git(repo, 'add', '-A'); git(repo, 'commit', '-qm', 'kit'); }
+  if (side === 'A' && !c.commit) { const r = sh(process.execPath, [path.join(ROOT, 'install.js'), repo], { cwd: repo }); if (r.status !== 0) throw new Error('install: ' + r.stderr); }
+  if (side === 'A') { git(repo, 'add', '-A'); git(repo, 'commit', '-qm', 'kit', '--allow-empty'); }
   const base = git(repo, 'rev-parse', 'HEAD').trim(); const t0 = Date.now();
   const prompt = side === 'A' ? '/flow ' + c.task : c.task + '\n\nTest it.';
-  const answers = []; let j = await claude(repo, calls, 1, prompt, null); answers.push(j);
-  for (let n = 2; side === 'A' && n <= STAND_IN_CALLS && j.session_id; n++) {
-    if (!flowOpen(repo)) break; // closed: the owner's last ok was given (a "Need you" after it asks only to commit or push)
-    const say = standIn(j.result) || 'Go on to the end.';
-    j = await claude(repo, calls, n, say, j.session_id); answers.push(j);
+  const answers = [await claude(repo, calls, 1, prompt, null)];
+  if (side === 'A') await standInLoop(repo, calls, answers, STAND_IN_CALLS);
+  return finish(c, { dir, repo, start, base, side, round, answers, ms: Date.now() - t0 });
+}
+/** The stand-in answers the flow's stops in the same session until the flow closes or `upTo` calls are made in all. */
+async function standInLoop(repo, calls, answers, upTo) {
+  for (let n = answers.length + 1; n <= upTo; n++) {
+    const j = answers[answers.length - 1]; const sid = (answers.slice().reverse().find((a) => a.session_id) || {}).session_id;
+    if (!sid || !flowOpen(repo)) break; // closed: the owner's last ok was given
+    const say = j.session_id ? standIn(j.result) || 'Go on to the end.' : 'Go on to the end.'; // a call cut by the time limit has no answer
+    if (say === INSTALLED) sh(process.execPath, ['install.js', '--home'], { cwd: repo });
+    answers.push(await claude(repo, calls, n, say, sid));
   }
-  const ms = Date.now() - t0;
+}
+/** A run's numbers: its diff without the kit's files, the hidden tests, the usage of its last call (the session's totals). */
+function finish(c, r) {
+  const { dir, repo, start, base, side, round, answers, ms } = r; const j = answers[answers.length - 1];
   git(repo, 'add', '-A'); const ex = KIT_PATHS.map((p) => ':!' + p);
   const diff = git(repo, 'diff', '--cached', base, '--', '.', ...ex);
   const stat = git(repo, 'diff', '--cached', '--numstat', base, '--', '.', ...ex).trim().split('\n').filter(Boolean);
   const lines = stat.reduce((n, l) => n + (Number(l.split('\t')[0]) || 0) + (Number(l.split('\t')[1]) || 0), 0);
   fs.writeFileSync(path.join(dir, 'work.diff'), diff);
   const t = hiddenTests(c, repo, start); fs.writeFileSync(path.join(dir, 'hidden-tests.txt'), t.out);
-  const run = { task: c.id, side, round, start, calls: answers.length, ms, tokens: Math.max(0, ...answers.map(tokensOf)), costUsd: Math.round(Math.max(0, ...answers.map((a) => a.total_cost_usd || 0)) * 10000) / 10000,
-    models: Object.keys(answers[answers.length - 1].modelUsage || {}),
+  const run = { task: c.id, side, round, start, base, repo: path.basename(repo), asks: answers.slice(0, -1).map((a) => (/🔴 Need you[^\n]*/.exec(String(a.result || '')) || ['(no stop line)'])[0]), calls: answers.length, ms, tokens: Math.max(0, ...answers.map(tokensOf)), costUsd: Math.round(Math.max(0, ...answers.map((a) => a.total_cost_usd || 0)) * 10000) / 10000,
+    models: Array.from(new Set(answers.flatMap((a) => Object.keys(a.modelUsage || {})))),
     turns: answers.reduce((n, a) => n + (a.num_turns || 0), 0), errors: answers.filter((a) => a.is_error).length, lines, testsPassed: t.passed, testsTotal: t.total, flowOpenAtEnd: side === 'A' ? flowOpen(repo) : null, last: String(j.result || '').slice(-600) };
   fs.writeFileSync(path.join(dir, 'run.json'), JSON.stringify(run, null, 2)); console.log(c.id + ' ' + side + ': ' + run.testsPassed + '/' + run.testsTotal + ' tests, ' + run.lines + ' lines, ' + Math.round(ms / 60000) + ' min, ' + run.tokens + ' tokens, $' + run.costUsd);
   return run;
+}
+/** A flow run that ended open (its stops ran out, or the stand-in could not answer one): the same session goes on, up to 10 more stops. */
+async function continueOpen() {
+  for (const d of fs.readdirSync(path.join(OUT, 'runs')).filter((x) => /-A-\d+$/.test(x))) {
+    const dir = path.join(OUT, 'runs', d); const f = path.join(dir, 'run.json'); const m = /^(.+)-A-(\d+)$/.exec(d);
+    const repoDir = fs.readdirSync(dir).find((x) => x.startsWith('repo')); if (!repoDir) continue;
+    const firstOf = (subject) => git(path.join(dir, repoDir), 'log', '--format=%H %s').split('\n').map((l) => l.split(' ')).filter((x) => x[1] === subject).map((x) => x[0]).pop();
+    // A run whose driver was stopped has calls but no record: rebuilt from its repo and the calls' own durations.
+    const run = fs.existsSync(f) ? JSON.parse(fs.readFileSync(f, 'utf8')) : { task: m[1], side: 'A', round: Number(m[2]), repo: repoDir, start: firstOf('start'), flowOpenAtEnd: true,
+      ms: fs.readdirSync(path.join(dir, 'calls')).reduce((n, x) => n + (JSON.parse(fs.readFileSync(path.join(dir, 'calls', x), 'utf8')).duration_ms || 0), 0) };
+    if (!run.flowOpenAtEnd) continue;
+    if (opt('--tasks') && !opt('--tasks').split(',').includes(run.task)) continue;
+    const c = cases().find((x) => x.id === run.task); const repo = path.join(dir, run.repo); const calls = path.join(dir, 'calls');
+    const answers = fs.readdirSync(calls).sort((a, b) => parseInt(a, 10) - parseInt(b, 10)).map((x) => JSON.parse(fs.readFileSync(path.join(calls, x), 'utf8')));
+    const base = run.base || firstOf('kit');
+    const t0 = Date.now(); await standInLoop(repo, calls, answers, answers.length + 10);
+    finish(c, { dir, repo, start: run.start, base, side: run.side, round: run.round, answers, ms: run.ms + (Date.now() - t0) });
+  }
 }
 async function runAll() {
   const want = opt('--tasks') ? opt('--tasks').split(',') : null; const sides = (opt('--sides') || 'A,B').split(','); const round = Number(opt('--round') || 1);
@@ -161,7 +206,8 @@ function judge() {
     const env = Object.assign({}, process.env); delete env.CLAUDE_PROJECT_DIR; delete env.CLAUDECODE;
     const res = sh('claude', ['-p', '--model', SPEC.models.judge, '--output-format', 'json', '--tools', '', '--setting-sources', '', '--strict-mcp-config'], { cwd: empty, env, input: prompt, timeout: 900000 });
     let j = null; try { j = JSON.parse(res.stdout); } catch (e) { console.log(c.id + ': judge gave no JSON ' + res.stderr); continue; }
-    const m = /\{[\s\S]*\}/.exec(String(j.result || '')); let a = null; try { a = JSON.parse(m[0]); } catch (e) { /* below */ }
+    const txt = String(j.result || ''); const at = txt.lastIndexOf('{"X"'); let a = null; // the answer is the last object; reasoning may come first
+    try { a = JSON.parse(txt.slice(at, txt.lastIndexOf('}') + 1)); } catch (e) { /* below */ }
     if (!a || typeof a.X !== 'number' || typeof a.Y !== 'number') { console.log(c.id + ': unreadable answer: ' + j.result); continue; }
     fs.writeFileSync(path.join(jd, name + '.answer.json'), JSON.stringify(Object.assign(a, { tokens: tokensOf(j), costUsd: j.total_cost_usd }), null, 2));
     console.log(c.id + ': X ' + a.X + ', Y ' + a.Y);
@@ -189,7 +235,7 @@ function results() {
 function rescore() {
   for (const d of fs.readdirSync(path.join(OUT, 'runs'))) {
     const f = path.join(OUT, 'runs', d, 'run.json'); if (!fs.existsSync(f)) continue; const run = JSON.parse(fs.readFileSync(f, 'utf8'));
-    const c = cases().find((x) => x.id === run.task); const t = hiddenTests(c, path.join(OUT, 'runs', d, 'repo'), run.start);
+    const c = cases().find((x) => x.id === run.task); const t = hiddenTests(c, path.join(OUT, 'runs', d, run.repo || 'repo'), run.start);
     fs.writeFileSync(path.join(OUT, 'runs', d, 'hidden-tests.txt'), t.out); Object.assign(run, { testsPassed: t.passed, testsTotal: t.total }); fs.writeFileSync(f, JSON.stringify(run, null, 2));
     console.log(d + ': ' + t.passed + '/' + t.total);
   }
@@ -204,11 +250,11 @@ function report() {
       + ' | ' + one('A', (x) => m(x.ms)) + ' · ' + one('B', (x) => m(x.ms)) + ' | ' + one('A', (x) => k(x.tokens)) + ' · ' + one('B', (x) => k(x.tokens)) + ' | ' + one('A', (x) => usd(x.costUsd)) + ' · ' + one('B', (x) => usd(x.costUsd))
       + ' | ' + one('A', (x) => x.lines) + ' · ' + one('B', (x) => x.lines) + ' | ' + (t.winner === 'A' ? 'flow' : t.winner === 'B' ? 'plain' : 'tie') + ' |'; });
   const costRatio = all('B', (x) => x.costUsd) ? (all('A', (x) => x.costUsd) / all('B', (x) => x.costUsd)).toFixed(1) : '?';
-  console.log(['| Task | Score (flow · plain) | Hidden tests | Wall time | Tokens | Cost | Changed lines | Higher |', '|---|---|---|---|---|---|---|---|'].concat(rows,
-    ['| **All** | ' + v.wins + ' flow · ' + v.losses + ' plain · ' + v.ties + ' tie | ' + v.tests.A + ' · ' + v.tests.B + ' | ' + m(all('A', (x) => x.ms)) + ' · ' + m(all('B', (x) => x.ms)) + ' | ' + k(v.tokens.A) + ' · ' + k(v.tokens.B)
-      + ' (' + v.tokenRatio + '×) | ' + usd(all('A', (x) => x.costUsd)) + ' · ' + usd(all('B', (x) => x.costUsd)) + ' (' + costRatio + '×) | | |', '',
+  console.log(['| Task | Score (flow · plain; one value per round) | Hidden tests | Wall time | Tokens | Cost | Changed lines | Higher |', '|---|---|---|---|---|---|---|---|'].concat(rows,
+    ['| **All runs** | ' + v.wins + ' flow · ' + v.losses + ' plain · ' + v.ties + ' tie | ' + v.tests.A + ' · ' + v.tests.B + ' | ' + m(all('A', (x) => x.ms)) + ' · ' + m(all('B', (x) => x.ms)) + ' | ' + k(all('A', (x) => x.tokens)) + ' · ' + k(all('B', (x) => x.tokens))
+      + ' (' + (all('A', (x) => x.tokens) / all('B', (x) => x.tokens)).toFixed(1) + '×) | ' + usd(all('A', (x) => x.costUsd)) + ' · ' + usd(all('B', (x) => x.costUsd)) + ' (' + costRatio + '×) | | |', '',
      '**Verdict (rule of `evals/compare.js`):** ' + v.verdict + (v.why.length ? ': ' + v.why.join('; ') : '') + '. Close: ' + (v.close ? 'yes' : 'no') + '.', '',
-     '## What the judge said', ''], R.judges.map((j) => '- **' + j.task + '** (X was ' + (j.key.X === 'A' ? 'the flow' : 'plain') + '): X ' + j.X + ', Y ' + j.Y + '. ' + j.why)).join('\n'));
+     '## What the judge said', ''], R.judges.map((j) => '- **' + j.task + '**, round ' + j.round + ' (X was ' + (j.key.X === 'A' ? 'the flow' : 'plain') + '): X ' + j.X + ', Y ' + j.Y + '. ' + j.why)).join('\n'));
 }
 
 if (!OUT && cmd !== 'check') { console.error('--out <dir> is needed'); process.exit(2); }
@@ -218,4 +264,5 @@ else if (cmd === 'judge') judge();
 else if (cmd === 'results') results();
 else if (cmd === 'report') report();
 else if (cmd === 'rescore') rescore();
+else if (cmd === 'continue') continueOpen();
 else { console.error('usage: node evals/compare-run.js check | run | judge | results | report --out <dir>'); process.exit(2); }

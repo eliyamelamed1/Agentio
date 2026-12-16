@@ -1,0 +1,275 @@
+{
+ "note": "A = the flow, B = a plain prompt; node evals/compare.js docs/flow-vs-prompt-2026-12-16.json",
+ "results": {
+  "inv-csv-quoted-sum": {
+   "A": [
+    {
+     "score": 6,
+     "testsPassed": 8,
+     "testsTotal": 8,
+     "tokens": 8724717,
+     "costUsd": 2.1054,
+     "ms": 1624875,
+     "lines": 51,
+     "calls": 3,
+     "round": 1,
+     "flowOpenAtEnd": false
+    },
+    {
+     "score": 8,
+     "testsPassed": 8,
+     "testsTotal": 8,
+     "tokens": 10772628,
+     "costUsd": 4.6464,
+     "ms": 1026732,
+     "lines": 74,
+     "calls": 3,
+     "round": 2,
+     "flowOpenAtEnd": false
+    }
+   ],
+   "B": [
+    {
+     "score": 9,
+     "testsPassed": 8,
+     "testsTotal": 8,
+     "tokens": 618901,
+     "costUsd": 0.0201,
+     "ms": 36204,
+     "lines": 107,
+     "calls": 1,
+     "round": 1,
+     "flowOpenAtEnd": null
+    },
+    {
+     "score": 9,
+     "testsPassed": 8,
+     "testsTotal": 8,
+     "tokens": 768124,
+     "costUsd": 0.0171,
+     "ms": 43013,
+     "lines": 108,
+     "calls": 1,
+     "round": 2,
+     "flowOpenAtEnd": null
+    }
+   ]
+  },
+  "inv-duration-parse": {
+   "A": [
+    {
+     "score": 9,
+     "testsPassed": 7,
+     "testsTotal": 7,
+     "tokens": 29051355,
+     "costUsd": 7.0535,
+     "ms": 1938313,
+     "lines": 133,
+     "calls": 5,
+     "round": 1,
+     "flowOpenAtEnd": false
+    },
+    {
+     "score": 8,
+     "testsPassed": 7,
+     "testsTotal": 7,
+     "tokens": 31691137,
+     "costUsd": 7.1784,
+     "ms": 1629239,
+     "lines": 54,
+     "calls": 6,
+     "round": 2,
+     "flowOpenAtEnd": false
+    }
+   ],
+   "B": [
+    {
+     "score": 8,
+     "testsPassed": 7,
+     "testsTotal": 7,
+     "tokens": 387569,
+     "costUsd": 0.0111,
+     "ms": 36607,
+     "lines": 149,
+     "calls": 1,
+     "round": 1,
+     "flowOpenAtEnd": null
+    },
+    {
+     "score": 9,
+     "testsPassed": 7,
+     "testsTotal": 7,
+     "tokens": 436723,
+     "costUsd": 0.0116,
+     "ms": 35463,
+     "lines": 159,
+     "calls": 1,
+     "round": 2,
+     "flowOpenAtEnd": null
+    }
+   ]
+  },
+  "real-only-many-files": {
+   "A": [
+    {
+     "score": 9,
+     "testsPassed": 3,
+     "testsTotal": 3,
+     "tokens": 37262917,
+     "costUsd": 5.5333,
+     "ms": 6978006,
+     "lines": 237,
+     "calls": 8,
+     "round": 1,
+     "flowOpenAtEnd": false
+    },
+    {
+     "score": 7,
+     "testsPassed": 3,
+     "testsTotal": 3,
+     "tokens": 32899517,
+     "costUsd": 4.7295,
+     "ms": 6712281,
+     "lines": 121,
+     "calls": 7,
+     "round": 2,
+     "flowOpenAtEnd": false
+    }
+   ],
+   "B": [
+    {
+     "score": 7,
+     "testsPassed": 3,
+     "testsTotal": 3,
+     "tokens": 655289,
+     "costUsd": 0.0165,
+     "ms": 41432,
+     "lines": 22,
+     "calls": 1,
+     "round": 1,
+     "flowOpenAtEnd": null
+    },
+    {
+     "score": 9,
+     "testsPassed": 3,
+     "testsTotal": 3,
+     "tokens": 857910,
+     "costUsd": 0.0211,
+     "ms": 55826,
+     "lines": 32,
+     "calls": 1,
+     "round": 2,
+     "flowOpenAtEnd": null
+    }
+   ]
+  },
+  "real-worktree-to-home": {
+   "A": [
+    {
+     "score": 8,
+     "testsPassed": 23,
+     "testsTotal": 23,
+     "tokens": 27822617,
+     "costUsd": 4.5557,
+     "ms": 5441435,
+     "lines": 176,
+     "calls": 8,
+     "round": 1,
+     "flowOpenAtEnd": false
+    },
+    {
+     "score": 8,
+     "testsPassed": 23,
+     "testsTotal": 23,
+     "tokens": 17056709,
+     "costUsd": 2.2977,
+     "ms": 3679534,
+     "lines": 172,
+     "calls": 10,
+     "round": 2,
+     "flowOpenAtEnd": false
+    }
+   ],
+   "B": [
+    {
+     "score": 6,
+     "testsPassed": 23,
+     "testsTotal": 23,
+     "tokens": 3722118,
+     "costUsd": 0.172,
+     "ms": 866078,
+     "lines": 96,
+     "calls": 1,
+     "round": 1,
+     "flowOpenAtEnd": null
+    },
+    {
+     "score": 7,
+     "testsPassed": 23,
+     "testsTotal": 23,
+     "tokens": 8038886,
+     "costUsd": 0.5286,
+     "ms": 2137215,
+     "lines": 100,
+     "calls": 1,
+     "round": 2,
+     "flowOpenAtEnd": null
+    }
+   ]
+  },
+  "real-zero-tests-red": {
+   "A": [
+    {
+     "score": 6,
+     "testsPassed": 5,
+     "testsTotal": 5,
+     "tokens": 34753652,
+     "costUsd": 3.3379,
+     "ms": 4199537,
+     "lines": 71,
+     "calls": 31,
+     "round": 1,
+     "flowOpenAtEnd": true
+    },
+    {
+     "score": 7,
+     "testsPassed": 5,
+     "testsTotal": 5,
+     "tokens": 14619726,
+     "costUsd": 1.1998,
+     "ms": 2758568,
+     "lines": 101,
+     "calls": 11,
+     "round": 2,
+     "flowOpenAtEnd": true
+    }
+   ],
+   "B": [
+    {
+     "score": 8,
+     "testsPassed": 5,
+     "testsTotal": 5,
+     "tokens": 1962337,
+     "costUsd": 0.048,
+     "ms": 331955,
+     "lines": 57,
+     "calls": 1,
+     "round": 1,
+     "flowOpenAtEnd": null
+    },
+    {
+     "score": 8,
+     "testsPassed": 5,
+     "testsTotal": 5,
+     "tokens": 6372200,
+     "costUsd": 0.3355,
+     "ms": 1285941,
+     "lines": 85,
+     "calls": 1,
+     "round": 2,
+     "flowOpenAtEnd": null
+    }
+   ]
+  }
+ }
+}

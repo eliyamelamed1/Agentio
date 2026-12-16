@@ -40,7 +40,7 @@ Source: the owner's answers in the comments of issues 29 to 42 (15 Dec), and thi
 | The guide page and overview (generated) | `docs/guide.html`, `docs/overview.html`: `node scripts/guide.js` |
 | Retro log: each flow's lessons, what it measured, what it left open; the owner's answers per issue | [docs/retro/](retro/INDEX.md), `docs/retro/issues/<n>.md` (`node scripts/issue-notes.js <n>` in the pull request that closes it) |
 | Weekly retro reviews: conclusions over the retro entries, lessons turned into issues | `docs/retro/reviews/<date>.md` (`node scripts/retro-review.js`, run by the weekly check) |
-| Flow stats and measurements | `docs/flow-stats/`, [hooks-effectiveness-2026-12-14.md](hooks-effectiveness-2026-12-14.md) |
+| Flow stats and measurements | `docs/flow-stats/`, [hooks-effectiveness-2026-12-14.md](hooks-effectiveness-2026-12-14.md), [flow-vs-prompt-2026-12-16.md](flow-vs-prompt-2026-12-16.md) |
 | Checking the kit by hand in a real session | [VERIFY.md](VERIFY.md) |
 
 Plans are not kept; decisions are (0006). A plan's reasons that matter go into its decision record at retro.
@@ -72,6 +72,7 @@ Measured facts and lessons, each with its source. Newest first within a topic.
 
 | Fact | Source |
 |---|---|
+| On 5 small tasks, 2 runs each, the flow did not beat one plain prompt: higher on 1, lower on 2, tied on 2 (blind judge); equal hidden tests; 36× the cost, 10× the tokens, 7× the time; 69% of its cost was the opus-pinned roles | [flow-vs-prompt-2026-12-16.md](flow-vs-prompt-2026-12-16.md), issue 35 |
 | Of 216 hook blocks, 7 (3%) stopped a real mistake; 155 were friction, 54 dead ends (about 6.9 h lost) | [hooks-effectiveness-2026-12-14.md](hooks-effectiveness-2026-12-14.md) |
 | Tests caught at least 4 real bugs, all Windows path handling, all on GitHub CI; rules caught 0 code bugs; review agents found the security holes | 0029; pull requests 45 to 51 |
 | Full local test runs took 28.5% of working time (453 of 1,588 min, 4 flows); 197 to 224 s on 8 to 12 Dec | `docs/flow-stats/`, 0026 |
@@ -87,7 +88,8 @@ Open questions, each with how it will be answered. An answered one moves to "Wha
 
 | Question | How we will know |
 |---|---|
-| Does the flow do better work than one plain prompt, and at what token cost? | [evals/compare.md](../evals/compare.md): 5 tasks both ways, blind judge plus hidden tests (issue 35) |
+| Does the flow beat a plain prompt on large tasks (hours of work, many files), where its plan and review should matter? | The same eval (`evals/compare.md`) with large past tasks |
+| Why does a flow in the kit's own home stop for its owner 6 to 30 times (3 promised)? | The stops listed in the flow-vs-prompt page, one fix each, then the eval again |
 | Why did no full local run finish inside 569 s on 14 Dec (3× slower than 12 Dec)? | `node scripts/measure-machine.js` and `node run-tests.js` on that machine |
 | How often does a pull request go red on GitHub after a green local check (the price of 0026)? | Count over two weeks from GitHub checks |
 | What share of failed test runs were a real failing test, not a timeout or setup? | `STATE stats` prints "Failed runs by cause" (the word each failed run stores: `timeout`, `test`, `setup`); the flow reports carry it too. Read it after two weeks |
