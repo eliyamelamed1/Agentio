@@ -69,7 +69,7 @@ function claude(repo, callsDir, n, prompt, resume) {
   const env = Object.assign({}, process.env); delete env.CLAUDE_PROJECT_DIR; delete env.CLAUDECODE; delete env.NODE_TEST_CONTEXT;
   return new Promise((resolve) => {
     const child = cp.spawn('claude', args, { cwd: repo, env, stdio: ['ignore', 'pipe', 'pipe'] }); let out = ''; let err = '';
-    const timer = setTimeout(() => child.kill('SIGTERM'), 90 * 60 * 1000);
+    const timer = setTimeout(() => child.kill('SIGTERM'), 150 * 60 * 1000); // a flow's verify and review calls run the full suite, more than once
     child.stdout.on('data', (d) => { out += d; }); child.stderr.on('data', (d) => { err += d; });
     child.on('close', (code) => {
       clearTimeout(timer); let j = null; try { j = JSON.parse(out); } catch (e) { j = { is_error: true, result: 'no JSON (exit ' + code + '): ' + (out + err).slice(-2000) }; }
@@ -121,10 +121,11 @@ async function runOne(c, side, round) {
 /** The stand-in answers the flow's stops in the same session until the flow closes or `upTo` calls are made in all. */
 async function standInLoop(repo, calls, answers, upTo) {
   for (let n = answers.length + 1; n <= upTo; n++) {
-    const j = answers[answers.length - 1]; if (!j.session_id || !flowOpen(repo)) break; // closed: the owner's last ok was given
-    const say = standIn(j.result) || 'Go on to the end.';
+    const j = answers[answers.length - 1]; const sid = (answers.slice().reverse().find((a) => a.session_id) || {}).session_id;
+    if (!sid || !flowOpen(repo)) break; // closed: the owner's last ok was given
+    const say = j.session_id ? standIn(j.result) || 'Go on to the end.' : 'Go on to the end.'; // a call cut by the time limit has no answer
     if (say === INSTALLED) sh(process.execPath, ['install.js', '--home'], { cwd: repo });
-    answers.push(await claude(repo, calls, n, say, j.session_id));
+    answers.push(await claude(repo, calls, n, say, sid));
   }
 }
 /** A run's numbers: its diff without the kit's files, the hidden tests, the usage of its last call (the session's totals). */
@@ -137,7 +138,7 @@ function finish(c, r) {
   fs.writeFileSync(path.join(dir, 'work.diff'), diff);
   const t = hiddenTests(c, repo, start); fs.writeFileSync(path.join(dir, 'hidden-tests.txt'), t.out);
   const run = { task: c.id, side, round, start, base, repo: path.basename(repo), asks: answers.slice(0, -1).map((a) => (/🔴 Need you[^\n]*/.exec(String(a.result || '')) || ['(no stop line)'])[0]), calls: answers.length, ms, tokens: Math.max(0, ...answers.map(tokensOf)), costUsd: Math.round(Math.max(0, ...answers.map((a) => a.total_cost_usd || 0)) * 10000) / 10000,
-    models: Object.keys(j.modelUsage || {}),
+    models: Array.from(new Set(answers.flatMap((a) => Object.keys(a.modelUsage || {})))),
     turns: answers.reduce((n, a) => n + (a.num_turns || 0), 0), errors: answers.filter((a) => a.is_error).length, lines, testsPassed: t.passed, testsTotal: t.total, flowOpenAtEnd: side === 'A' ? flowOpen(repo) : null, last: String(j.result || '').slice(-600) };
   fs.writeFileSync(path.join(dir, 'run.json'), JSON.stringify(run, null, 2)); console.log(c.id + ' ' + side + ': ' + run.testsPassed + '/' + run.testsTotal + ' tests, ' + run.lines + ' lines, ' + Math.round(ms / 60000) + ' min, ' + run.tokens + ' tokens, $' + run.costUsd);
   return run;
