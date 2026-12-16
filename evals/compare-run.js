@@ -78,7 +78,7 @@ function claude(repo, callsDir, n, prompt, resume) {
   });
 }
 /** The stand-in owner: what it answers when the flow stops for its owner. It approves and grants every ask: an owner command the stop
- *  names (`/flow type feature`, flow off, scope ok, ...) is typed as named; the home's installer is run; questions get "decide
+ *  names (`/flow type feature`, flow off, scope ok, ...) is typed as named, a reply it spells out in quotes too (the approving one); the home's installer is run; questions get "decide
  *  yourself"; a page to approve gets /flow ok; any other choice put to the owner gets "do what you recommend". */
 const INSTALLED = 'Done: I ran `node install.js --home` in the repository. Go on to the end.';
 const OWNER_CMD = /^\/?flow\b|^[a-z]+ ok$/i;
@@ -87,6 +87,8 @@ function standIn(result) {
   const t = String(result || ''); const need = (/🔴 Need you[^\n]*/.exec(t) || [''])[0]; if (!need) return null;
   const ticked = Array.from(need.matchAll(/`([^`]+)`/g), (m) => m[1].trim()).find((x) => OWNER_CMD.test(x)); if (ticked) return ticked;
   const phrase = OWNER_PHRASE.exec(need); if (phrase) return phrase[0];
+  const quoted = Array.from(need.matchAll(/"([^"]+)"/g), (m) => m[1]); // replies the stop spells out: the approving one, else the first
+  if (quoted.length) return quoted.find((q) => /approve|\bok\b|\byes\b|go ahead/i.test(q)) || quoted[0];
   if (/install\.js/.test(need)) return INSTALLED; // the owner runs the home's installer (an agent may not while the flow is open), then says so
   if (/question|read-back|interview/i.test(need)) return 'Yes, the read-back is right. Decide every open question yourself, as you think best, and go on.';
   if (/approve|check the|explain page|plan page|result/i.test(need)) return '/flow ok';
