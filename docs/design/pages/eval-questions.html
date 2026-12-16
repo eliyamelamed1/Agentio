@@ -774,6 +774,7 @@ function remember(){
   try { localStorage.setItem(LS, JSON.stringify({i, ans, drafts, n: N})); } catch (e) {}
 }
 const firstOpen = from => { for (let k = from; k < N; k++) if (ans[k] === null) return k; for (let k = 0; k < from && k < N; k++) if (ans[k] === null) return k; return N; };
+const nextOpen = from => { const o = showOrder(), p = o.indexOf(from); for (let n = 1; n <= o.length; n++){ const k = o[(p + n) % o.length]; if (ans[k] === null) return k; } return N; };
 const GROUPS = ["Behavior", "Scope", "Verification", "Cost & limits"];
 const showOrder = () => Q.map((q, k) => k).sort((a, b) => GROUPS.indexOf(Q[a].sec) - GROUPS.indexOf(Q[b].sec) || a - b);
 function renderSteps(){
@@ -886,15 +887,24 @@ function takeExtras(docs){
   list.forEach(e => { if (addExtra(e.id, e.x)) added = true; });
   if (added){ applyAns(savedAns); renderSteps(); if (i >= N) render(false); remember(); }
 }
+/* Claude keeps asking until it is sure enough to plan (CERT_GOAL %), or MAX_EXTRA follow-ups */
+const CERT_GOAL = 90, MAX_EXTRA = 12;
+function setCert(n){
+  if (typeof n !== "number") return;
+  let el = $("cert");
+  if (!el){ el = document.createElement("span"); el.id = "cert"; el.style.cssText = "margin-left:10px;font-size:12.5px;color:var(--ink-3)"; $("qnum").after(el); }
+  el.textContent = n >= CERT_GOAL ? "· Enough to plan" : "· Claude is " + Math.round(n) + "% sure it understands";
+}
 async function followUp(k){
-  if (!ASK || !DB || seenExtra.size >= 6) return null;
+  if (!ASK || !DB || seenExtra.size >= MAX_EXTRA) return null;
   const asked = Q.map(q => "- " + q.title).join("\n");
   const said = k === "c" ? (TH.c[TH.c.length - 1] || {}).text : (typeof ans[k] === "string" ? ans[k] : (TH[k] && TH[k].length ? TH[k][TH[k].length - 1].text : Q[k].opts[ans[k]].t));
   const prompt = CTX + "\n\nQuestions already on the page:\n" + asked + "\n\nThe owner just answered or wrote, on \"" + (k === "c" ? "the check screen" : Q[k].title) + "\": " + said +
-    "\n\nDoes this open ONE new decision that none of the questions above covers? If not, return {\"q\": null}. If yes, return {\"q\": {\"sec\": \"Behavior\"|\"Scope\"|\"Verification\"|\"Cost & limits\", \"title\": short question, \"hint\": one short line or \"\", \"short\": 2-3 words, \"opts\": [2-3 options {\"t\": short, \"d\": \"pro. con.\", \"rec\": true on exactly one}]}}. Plain words, no jargon.";
+    "\n\nFirst say how sure you are (0-100) that you understand the task well enough to plan it, given every answer so far. At " + CERT_GOAL + " or more, ask nothing more. Below that, does ONE new decision that none of the questions above covers raise your certainty most? If not, return {\"sure\": n, \"q\": null}. If yes, return {\"sure\": n, \"q\": {\"sec\": \"Behavior\"|\"Scope\"|\"Verification\"|\"Cost & limits\", \"title\": short question, \"hint\": one short line or \"\", \"short\": 2-3 words, \"opts\": [2-3 options {\"t\": short, \"d\": \"pro. con.\", \"rec\": true on exactly one}]}}. Plain words, no jargon.";
   try {
     const r = await ASK.json(prompt, {cache: false});
-    if (r && r.q && r.q.title){
+    if (r) setCert(+r.sure);
+    if (r && r.q && r.q.title && !(+r.sure >= CERT_GOAL)){
       const doc = Object.assign({}, r.q, {order: Date.now(), by: "page"});
       const ref = await DB.collection("extra").add(doc);
       const before = N; takeExtras([{id: ref.id, data: () => doc}]);
@@ -931,13 +941,8 @@ function choose(k){
   loadedAns = true;
   ans[i] = k; savedAns = ans.slice(); delete drafts["o" + i]; render(false);
   if (DB) DB.doc("answers/main").set({ans: ans.slice()}).catch(() => {});
-  /* stay on this question until Claude has looked at the answer (max 6 s); a follow-up it opens is the next question, never a jump past it */
-  const next = Promise.race([followUp(from), new Promise(r => setTimeout(() => r(null), 6000))]);
-  Promise.all([next, new Promise(r => setTimeout(r, 160))]).then(([nq]) => {
-    if (i !== from) return;
-    i = nq !== null ? nq : returnTo !== null && returnTo < N && ans[returnTo] === null ? returnTo : firstOpen(from + 1); returnTo = null; render(true);
-  });
-}
+  followUp(from);
+  setTimeout(() => { i = returnTo !== null && returnTo < N && ans[returnTo] === null ? returnTo : nextOpen(from); returnTo = null; render(true); }, 160);}
 $("opts").addEventListener("click", e => {
   if (e.target.closest("#ownok")){ const v = $("own").value.trim(); if (v) choose(v); else $("own").focus(); return; }
   const b = e.target.closest(".opt[data-k]"); if (b) choose(+b.dataset.k);
