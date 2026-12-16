@@ -63,6 +63,7 @@ Per style, all 5 pages share the SAME frame, copied identically:
 - Questions are grouped by topic, the same four for every task type (feature, bug, refactor, research): Behavior · Scope · Verification · Cost & limits. Replaces Important · Medium · Less important (round 6).
 - Behavior: what it does or should do. Scope: what is in and out. Verification: how we know it works. Cost & limits: time, money, tokens, risk.
 - A question that fits two groups goes where the owner's answer changes the work most. A follow-up added live joins its topic group, never a new one. An empty group is not shown.
+- After an answer the page stays on that question until Claude has checked it (6 s at most). If the answer opened a follow-up, the owner goes straight to it, never past it; otherwise to the next open question.
 - Card label: "Question N of M · Behavior". Stepper headers carry the group colour.
 
 ## Round 7 (owner, 16 Dec): the owner never waits

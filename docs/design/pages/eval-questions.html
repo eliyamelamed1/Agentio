@@ -887,15 +887,21 @@ function takeExtras(docs){
   if (added){ applyAns(savedAns); renderSteps(); if (i >= N) render(false); remember(); }
 }
 async function followUp(k){
-  if (!ASK || !DB || seenExtra.size >= 6) return;
+  if (!ASK || !DB || seenExtra.size >= 6) return null;
   const asked = Q.map(q => "- " + q.title).join("\n");
   const said = k === "c" ? (TH.c[TH.c.length - 1] || {}).text : (typeof ans[k] === "string" ? ans[k] : (TH[k] && TH[k].length ? TH[k][TH[k].length - 1].text : Q[k].opts[ans[k]].t));
   const prompt = CTX + "\n\nQuestions already on the page:\n" + asked + "\n\nThe owner just answered or wrote, on \"" + (k === "c" ? "the check screen" : Q[k].title) + "\": " + said +
     "\n\nDoes this open ONE new decision that none of the questions above covers? If not, return {\"q\": null}. If yes, return {\"q\": {\"sec\": \"Behavior\"|\"Scope\"|\"Verification\"|\"Cost & limits\", \"title\": short question, \"hint\": one short line or \"\", \"short\": 2-3 words, \"opts\": [2-3 options {\"t\": short, \"d\": \"pro. con.\", \"rec\": true on exactly one}]}}. Plain words, no jargon.";
   try {
     const r = await ASK.json(prompt, {cache: false});
-    if (r && r.q && r.q.title) DB.collection("extra").add(Object.assign({}, r.q, {order: Date.now(), by: "page"})).catch(() => {});
+    if (r && r.q && r.q.title){
+      const doc = Object.assign({}, r.q, {order: Date.now(), by: "page"});
+      const ref = await DB.collection("extra").add(doc);
+      const before = N; takeExtras([{id: ref.id, data: () => doc}]);
+      if (N > before) return N - 1;
+    }
   } catch (e) {}
+  return null;
 }
 (async () => {
   try { ASK = await window.claude?.use?.("sample") || null; } catch (e) {}
@@ -925,8 +931,12 @@ function choose(k){
   loadedAns = true;
   ans[i] = k; savedAns = ans.slice(); delete drafts["o" + i]; render(false);
   if (DB) DB.doc("answers/main").set({ans: ans.slice()}).catch(() => {});
-  followUp(from);
-  setTimeout(() => { i = returnTo !== null && returnTo < N && ans[returnTo] === null ? returnTo : firstOpen(from + 1); returnTo = null; render(true); }, 160);
+  /* stay on this question until Claude has looked at the answer (max 6 s); a follow-up it opens is the next question, never a jump past it */
+  const next = Promise.race([followUp(from), new Promise(r => setTimeout(() => r(null), 6000))]);
+  Promise.all([next, new Promise(r => setTimeout(r, 160))]).then(([nq]) => {
+    if (i !== from) return;
+    i = nq !== null ? nq : returnTo !== null && returnTo < N && ans[returnTo] === null ? returnTo : firstOpen(from + 1); returnTo = null; render(true);
+  });
 }
 $("opts").addEventListener("click", e => {
   if (e.target.closest("#ownok")){ const v = $("own").value.trim(); if (v) choose(v); else $("own").focus(); return; }
