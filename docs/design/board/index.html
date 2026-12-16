@@ -61,11 +61,12 @@ function render(){
 }
 function panel(){
   const x=D.items.find(i=>i.n===sel); if(!x)return; const c=colOf(x); side.classList.add('on');
-  side.innerHTML=`<small style="color:#5b5d68">#${x.n}${x.type?` <b class="ty" style="color:${TC[x.type]||'#5b5d68'}">· ${esc(x.type)}</b>`:''}</small><h2>${esc(x.t)}</h2><span class="st">${esc(c)}</span>${x.wait?' <span class="tg w">Waiting for you</span>':''}${(x.tags||[]).map(g=>' <span class="tg">'+esc(g)+'</span>').join('')}<p>${esc(MEANS[c])}</p>
+  side.innerHTML=`<button class="x" id="cl" style="float:right;border:1px solid var(--line);background:#fff;border-radius:8px;padding:3px 10px;font:inherit;cursor:pointer">Close</button><small style="color:#5b5d68">#${x.n}${x.type?` <b class="ty" style="color:${TC[x.type]||'#5b5d68'}">· ${esc(x.type)}</b>`:''}</small><h2>${esc(x.t)}</h2><span class="st">${esc(c)}</span>${x.wait?' <span class="tg w">Waiting for you</span>':''}${(x.tags||[]).map(g=>' <span class="tg">'+esc(g)+'</span>').join('')}<p>${esc(MEANS[c])}</p>
 <div class="stg">${STAGES.map(([k,nm])=>{const L=(LINKS[x.n]||{})[k];const u=L&&L[0];return `<div class="sr"><span class="dot ${L?'on':''}"></span><span class="sn">${nm}<small>${esc(L?L[1]:'Not created yet')}</small></span>${u?`<a class="btn" href="${esc(u)}" target="_blank" rel="noopener">Open</a>`:''}</div>`}).join('')}</div>
 <a class="btn p" href="https://github.com/eliyamelamed1/Agentio/issues/${x.n}" target="_blank" rel="noopener">Open the issue on GitHub</a>
 <button class="btn" id="cp">Copy: "Work on #${x.n}"</button>
 <div class="hint" id="h">Drag the card to another column to move it. Claude applies it to the GitHub issue (the card says "Move queued" until then).</div>`;
+  document.getElementById('cl').onclick=()=>{sel=null;side.classList.remove('on');render()};
   document.getElementById('cp').onclick=async()=>{try{await navigator.clipboard.writeText('Work on #'+x.n);document.getElementById('h').textContent='Copied. Paste it to Claude.'}catch(e){document.getElementById('h').textContent='Copy failed. Type: Work on #'+x.n}};
 }
 function move(x,to){
@@ -74,7 +75,8 @@ function move(x,to){
   if(db) db.doc('cards/'+x.n).set({n:x.n,title:x.t,from,col:to,status:'pending',at:Date.now()}).catch(()=>{});
 }
 document.getElementById('flt').addEventListener('click',e=>{const b=e.target.closest('.fb');if(!b)return;filt=filt===b.dataset.f?null:b.dataset.f;render()});
-board.addEventListener('click',e=>{const b=e.target.closest('.card');if(!b)return;sel=+b.dataset.n;render()});
+board.addEventListener('click',e=>{const b=e.target.closest('.card');if(!b){if(sel!==null&&!e.target.closest('.ch')){sel=null;side.classList.remove('on');render()}return}sel=+b.dataset.n;render()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&sel!==null){sel=null;side.classList.remove('on');render()}});
 board.addEventListener('keydown',e=>{if(e.key==='Enter'){const b=e.target.closest('.card');if(b){sel=+b.dataset.n;render()}}});
 let dragN=null;
 board.addEventListener('dragstart',e=>{const b=e.target.closest('.card');if(!b)return;dragN=+b.dataset.n;b.classList.add('drag');e.dataTransfer.effectAllowed='move';try{e.dataTransfer.setData('text/plain',String(dragN))}catch(_){}});

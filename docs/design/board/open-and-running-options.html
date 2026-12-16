@@ -1,0 +1,83 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Board: open a plan in place, and show running tasks</title>
+<meta name="claude:search" content="Mockup of a kanban board where a task's plan opens in a drawer, modal, popover or split view, and where running tasks show a loading state in four styles. Pick an open style and a running style.">
+<style>
+:root{--ink:#1c1d22;--ink2:#5b5d68;--line:#e4e5ea;--bg:#fafaf8;--ind:#4a4fd6}
+*{box-sizing:border-box}body{margin:0;font:14px/1.45 Inter,system-ui,sans-serif;color:var(--ink);background:var(--bg);overflow:hidden}
+header{background:#16140f;color:#fff;padding:9px 16px;display:flex;gap:6px;flex-wrap:wrap;align-items:center}header b{margin:0 6px 0 0}header .g{display:flex;gap:6px;align-items:center;margin-right:18px}
+button.t{font:inherit;font-size:13px;color:#fff;background:transparent;border:1px solid #666;border-radius:8px;padding:4px 11px;cursor:pointer}button.t[aria-pressed=true]{background:#fff;color:#16140f}
+.note{padding:8px 16px;background:#fff;border-bottom:1px solid var(--line);color:var(--ink2);font-size:13px}.note b{color:var(--ink)}
+#stage{position:relative;height:calc(100vh - 92px);display:flex}
+.board{flex:1;display:flex;gap:10px;padding:14px;overflow:auto;transition:margin .2s}
+.col{flex:0 0 220px}.ch{font-size:11.5px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:var(--ink2);padding:8px 4px;border-top:3px solid var(--cc)}
+.card{position:relative;background:#fff;border:1px solid var(--line);border-radius:9px;padding:10px 11px;margin-bottom:8px;cursor:pointer;overflow:hidden;transition:box-shadow .12s,border-color .12s}
+.card:hover{border-color:#b9bbc6;box-shadow:0 2px 10px rgba(28,29,34,.08)}.card.sel{border-color:var(--ind);box-shadow:0 0 0 2px #eceefd}
+.card small{color:var(--ink2);display:block;margin-bottom:3px}.ty{font-weight:700;font-size:11px;text-transform:uppercase;letter-spacing:.04em}
+.plan{display:inline-block;margin-top:6px;font-size:12px;color:var(--ind);font-weight:600}
+/* running styles */
+.run{display:none;margin-top:8px;font-size:12px;color:#8a5a1f;align-items:center;gap:7px}
+body[data-r=ring] .card.on .run.ring{display:flex}body[data-r=bar] .card.on .run.bar{display:flex}body[data-r=step] .card.on .run.step{display:flex}body[data-r=shimmer] .card.on{background:linear-gradient(100deg,#fff 30%,#f3efe6 50%,#fff 70%);background-size:300% 100%;animation:sh 1.8s linear infinite}
+body[data-r=shimmer] .card.on .run.shim{display:flex}
+.spin{width:14px;height:14px;border:2px solid #e6d9bf;border-top-color:#8a5a1f;border-radius:50%;animation:rot .8s linear infinite}
+.bar2{position:absolute;left:0;bottom:0;height:3px;width:100%;background:#f1e7d2;display:none}body[data-r=bar] .card.on .bar2{display:block}.bar2 i{display:block;height:100%;width:45%;background:#8a5a1f;animation:mv 1.6s ease-in-out infinite}
+.dots i{display:inline-block;width:5px;height:5px;border-radius:50%;background:#8a5a1f;margin-right:3px;animation:bl 1s infinite}.dots i:nth-child(2){animation-delay:.2s}.dots i:nth-child(3){animation-delay:.4s}
+@keyframes rot{to{transform:rotate(360deg)}}@keyframes sh{to{background-position:-300% 0}}@keyframes mv{0%{margin-left:-45%}100%{margin-left:100%}}@keyframes bl{50%{opacity:.2}}
+.steps{display:flex;gap:3px;margin-top:6px}.steps i{flex:1;height:4px;border-radius:2px;background:#eee}.steps i.d{background:#2d8a5b}.steps i.c{background:#8a5a1f}
+/* viewer */
+.view{background:#fff;overflow:auto}
+.v-head{display:flex;align-items:center;gap:10px;padding:14px 20px;border-bottom:1px solid var(--line);position:sticky;top:0;background:#fff}.v-head h2{margin:0;font-size:17px;flex:1}.x{border:1px solid var(--line);background:#fff;border-radius:8px;padding:4px 10px;cursor:pointer;font:inherit}
+.tabs{display:flex;gap:4px;padding:8px 20px 0;border-bottom:1px solid var(--line)}.tab{padding:7px 12px;border-bottom:2px solid transparent;color:var(--ink2);cursor:pointer}.tab.on{color:var(--ink);border-color:var(--ind);font-weight:600}
+.v-body{padding:18px 20px;display:grid;grid-template-columns:1fr 1fr;gap:22px}.v-body h4{margin:0 0 4px;font-size:11.5px;letter-spacing:.07em;text-transform:uppercase;color:var(--ind)}.v-body p{margin:0 0 14px;color:#3a3b44}
+.tk{border:1px solid var(--line);border-radius:8px;padding:8px 10px;margin-bottom:7px}.tk b{color:var(--ind)}
+.v-foot{padding:12px 20px;border-top:1px solid var(--line);display:flex;gap:8px;position:sticky;bottom:0;background:#fff}.p{background:var(--ind);color:#fff;border:0;border-radius:8px;padding:8px 14px;font:inherit;cursor:pointer}
+/* drawer */
+.drawer{position:absolute;top:0;right:0;bottom:0;width:min(620px,88vw);box-shadow:-8px 0 30px rgba(0,0,0,.12);transform:translateX(105%);transition:transform .22s ease;border-left:1px solid var(--line)}.drawer.on{transform:none}
+.v-body.one{grid-template-columns:1fr}
+/* modal */
+.scrim{position:absolute;inset:0;background:rgba(20,20,30,.35);display:none;align-items:center;justify-content:center}.scrim.on{display:flex}.modal{width:min(900px,92vw);max-height:86%;border-radius:14px;box-shadow:0 20px 60px rgba(0,0,0,.25);display:flex;flex-direction:column}
+.modal .v-body{overflow:auto}
+/* popover */
+.pop{position:absolute;width:340px;max-height:60%;border:1px solid var(--line);border-radius:12px;box-shadow:0 12px 34px rgba(0,0,0,.18);display:none;flex-direction:column}.pop.on{display:flex}
+.pop .v-body{grid-template-columns:1fr;overflow:auto;padding:12px 16px}.pop .v-head{padding:10px 14px}
+/* split */
+.split{width:0;overflow:hidden;transition:width .22s;border-left:1px solid var(--line)}.split.on{width:min(620px,52vw)}
+.why{padding:10px 16px;border-top:1px solid var(--line);background:#fff;font-size:13px;color:var(--ink2);position:fixed;left:0;right:0;bottom:0}
+</style></head><body data-o="drawer" data-r="ring">
+<header><b>Board</b>
+<span class="g"><b style="font-weight:600">Open plan as:</b><button class="t" data-o="drawer" aria-pressed="true">Drawer</button><button class="t" data-o="modal" aria-pressed="false">Modal</button><button class="t" data-o="pop" aria-pressed="false">Popover</button><button class="t" data-o="split" aria-pressed="false">Split</button></span>
+<span class="g"><b style="font-weight:600">Running as:</b><button class="t" data-r="ring" aria-pressed="true">Spinner</button><button class="t" data-r="bar" aria-pressed="false">Progress bar</button><button class="t" data-r="step" aria-pressed="false">Step text</button><button class="t" data-r="shimmer" aria-pressed="false">Shimmer</button></span></header>
+<div class="note" id="note"></div>
+<div id="stage"><div class="board" id="board"></div>
+<div class="view split" id="split"></div>
+<div class="view drawer" id="drawer"></div>
+<div class="scrim" id="scrim"><div class="view modal" id="modal"></div></div>
+<div class="view pop" id="pop"></div></div>
+<div class="why" id="why"></div>
+<script>
+const COLS=[["Todo","#4a4fd6"],["Task enrichment","#1f7a70"],["Approved (task)","#2d8a5b"],["In progress","#8a5a1f"],["Staging","#b0588c"]];
+const CARDS=[{n:95,c:0,t:"Make develop the default branch and protect it",ty:"Setup",tc:"#5b5d68"},{n:104,c:0,t:"Board page: open interview, plan and result from its card",ty:"Feature",tc:"#4a4fd6"},
+{n:86,c:1,t:"Evaluation: measure every kit version",ty:"Feature",tc:"#4a4fd6",plan:1},{n:88,c:1,t:"Save the session's decisions in the repo",ty:"Process",tc:"#1f7a70",plan:1},
+{n:60,c:2,t:"Interview page: grill with docs",ty:"Design",tc:"#b0588c",plan:1},
+{n:41,c:3,t:"Plan tasks so they can run in parallel",ty:"Feature",tc:"#4a4fd6",plan:1,run:{step:4,of:9,name:"Build, T2"}},{n:43,c:3,t:"Tests next to their module",ty:"Process",tc:"#1f7a70",plan:1,run:{step:2,of:9,name:"Writing tests"}}];
+const PLAN=`<div><h4>Task</h4><p>Measure every new release of the kit against production and a plain prompt, so we know before it ships if it is better, worse or slower.</p><h4>Today</h4><p>Nobody can tell if a new version is better.</p><h4>After</h4><p>One table per release: quality, time and cost per step.</p><h4>Not doing</h4><p>✕ Run on every PR: too expensive.</p></div>
+<div><h4>Work breakdown</h4><div class="tk"><b>T1-A</b> Record each run per step · 25 min</div><div class="tk"><b>T1-B</b> Page reading log · 20 min</div><div class="tk"><b>T2</b> Release comparison · 40 min</div><div class="tk"><b>T3</b> Report on the release page · 30 min</div><h4 style="margin-top:12px">Price</h4><p>≈ 2 h, ≈ $4 in tokens</p></div>`;
+const viewHtml=c=>`<div class="v-head"><h2>#${c.n} · ${c.t}</h2><button class="x" data-x>Close</button></div><div class="tabs"><span class="tab">Interview</span><span class="tab on">Plan</span><span class="tab">Result</span></div><div class="v-body ${'POPONE'}">${PLAN}</div><div class="v-foot"><button class="p">Approve the plan</button><button class="x">Ask Claude</button></div>`;
+const board=document.getElementById('board');
+COLS.forEach(([n,col],i)=>{const d=document.createElement('div');d.className='col';d.style.setProperty('--cc',col);d.innerHTML=`<div class="ch">${n}</div>`+CARDS.filter(c=>c.c===i).map(c=>`<div class="card${c.run?' on':''}" data-n="${c.n}"><small>#${c.n} <b class="ty" style="color:${c.tc}">· ${c.ty}</b></small>${c.t}${c.plan?'<br><span class="plan">Open plan →</span>':''}${c.run?`<div class="run ring"><span class="spin"></span>Running · ${c.run.name}</div><div class="run bar">Running · step ${c.run.step} of ${c.run.of}</div><div class="run step"><span class="dots"><i></i><i></i><i></i></span>Step ${c.run.step} of ${c.run.of}: ${c.run.name}<div></div></div><div class="run shim"><span class="dots"><i></i><i></i><i></i></span>Working</div><div class="bar2"><i></i></div>`:''}</div>`).join('');board.appendChild(d)});
+let cur=null;
+const S={drawer:document.getElementById('drawer'),modal:document.getElementById('modal'),pop:document.getElementById('pop'),split:document.getElementById('split')};
+function closeAll(){S.drawer.classList.remove('on');document.getElementById('scrim').classList.remove('on');S.pop.classList.remove('on');S.split.classList.remove('on');document.querySelectorAll('.card.sel').forEach(x=>x.classList.remove('sel'));cur=null}
+function open(card){const o=document.body.dataset.o;const c=CARDS.find(x=>x.n==card.dataset.n);closeAll();cur=c;card.classList.add('sel');
+ const h=viewHtml(c).replace('POPONE',o==='pop'?'one':'');
+ if(o==='drawer'){S.drawer.innerHTML=h;S.drawer.classList.add('on')}
+ if(o==='modal'){S.modal.innerHTML=h;document.getElementById('scrim').classList.add('on')}
+ if(o==='split'){S.split.innerHTML=h;S.split.classList.add('on')}
+ if(o==='pop'){S.pop.innerHTML=h;S.pop.classList.add('on');const r=card.getBoundingClientRect(),st=document.getElementById('stage').getBoundingClientRect();S.pop.style.left=Math.min(r.right-st.left+8,st.width-350)+'px';S.pop.style.top=Math.max(0,Math.min(r.top-st.top,st.height-420))+'px'}}
+board.addEventListener('click',e=>{const k=e.target.closest('.card');if(k)open(k)});
+document.addEventListener('click',e=>{if(e.target.closest('[data-x]'))return closeAll();if(e.target.id==='scrim')return closeAll();if(cur&&!e.target.closest('.view,.card,header,.why'))closeAll()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')closeAll()});
+const W={drawer:["Drawer","Best for a plan. Wide enough for both columns, the board stays visible and keeps its place, Esc closes. Recommended."],modal:["Modal","Focused and big, but it hides the board and feels like a new page. Good for reading, worse for hopping between tasks."],pop:["Popover","Too small: the plan has two columns. Fine for a quick peek, not for approving a plan."],split:["Split","Like the drawer but the board shrinks. Good on wide screens, cramped on laptops."]};
+const R={ring:["Spinner","Small and calm. Says 'running' but not how far."],bar:["Progress bar","A thin line at the bottom of the card, plus 'step 4 of 9'. Honest about progress, quiet."],step:["Step text","'Step 4 of 9: Build, T2' with pulsing dots. Most useful: you see what it is doing. Recommended."],shimmer:["Shimmer","The card softly shines. Looks alive, tells nothing."]};
+function note(){const o=document.body.dataset.o,r=document.body.dataset.r;document.getElementById('note').innerHTML=`<b>Click a card with “Open plan”.</b> Click outside it, press Esc or Close to leave. The two cards in “In progress” are running.`;document.getElementById('why').innerHTML=`<b>${W[o][0]}:</b> ${W[o][1]} &nbsp;·&nbsp; <b>${R[r][0]}:</b> ${R[r][1]}`}
+document.querySelectorAll('button.t').forEach(b=>b.onclick=()=>{const k=b.dataset.o?'o':'r';document.body.dataset[k]=b.dataset[k];document.querySelectorAll('button.t[data-'+k+']').forEach(x=>x.setAttribute('aria-pressed',x===b));if(k==='o')closeAll();note()});
+note();
+</script></body></html>
