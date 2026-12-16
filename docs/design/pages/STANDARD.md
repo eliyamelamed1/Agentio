@@ -41,3 +41,11 @@ Per style, all 5 pages share the SAME frame, copied identically:
 - Parallel tickets share the step number with a letter: T1-A and T1-B run in parallel, then T2, then T3. Show parallel ones as a visible group (shared bracket or same row band, label "parallel"). Eval feature: T1-A Record each run per step, T1-B Page reading log (local), T2 Release comparison, T3 Report. The lock example stays sequential T1, T2, T3.
 - Spec and Tickets look the SAME: one table component, same header row style, same row height, borders, type size, same chip style. Spec: When | Then | Proof. Tickets: Ticket | Size · Model | Needs. Detail in popovers.
 - LEFT column of plan/result: not a stack of paragraphs. Use a fixed-label list (label column + one line each), visibly different from the right-hand tables: Why · What · Verify · Price (highlighted) · Not doing · Risk. Every line one short fact; delete any sentence that is not a fact or a decision. No intro text, no explanations of the page itself.
+
+## Round 5 (owner, 16 Dec): scroll, replies, keep answers
+- No page scroll on desktop. Only the question card (or a column) scrolls inside itself.
+- Scrollbar: thin (6px), light grey like the page lines, no track.
+- Claude's replies: short, at most 40 words, 2-4 dash lines, a gap between lines. Never a wall of text.
+- Asking never blocks: after writing to Claude, the owner can still pick an answer and go on. The reply lands in that question's thread; the stepper shows "Claude is answering" / "1 reply", and clicking it opens that question.
+- Answers and threads are saved (the page's database), never only in memory: a refresh or a new version keeps them.
+- Claude answers inside the page (the `sample` capability), with the task's facts in the prompt; when it cannot, Claude answers from the session into the same thread.

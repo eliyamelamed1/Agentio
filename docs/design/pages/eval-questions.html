@@ -566,6 +566,24 @@ aside{order:-1}@media(min-width:861px){aside{border-left:0;border-right:1px soli
   .ansrow .link{flex:none}
 
   .cols2{grid-template-columns:minmax(0,.85fr) minmax(0,1.15fr)!important}
+  @media (min-width:861px){
+    html,body{overflow:hidden}
+    .cols2 > .a,.cols2 > .b{min-height:0;overflow-y:auto}
+    .cols2 > .b{display:flex;flex-direction:column}
+    .qcard{flex:0 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain}
+  }
+  .msg p{white-space:pre-line}
+  .msg .it{display:block}
+  .msg .it + .it{margin-top:8px}
+  .qcard,.cols2 > .a,.cols2 > .b{scrollbar-width:thin;scrollbar-color:var(--line) transparent}
+  .qcard::-webkit-scrollbar,.cols2 > .a::-webkit-scrollbar,.cols2 > .b::-webkit-scrollbar{width:6px}
+  .qcard::-webkit-scrollbar-track,.cols2 > .a::-webkit-scrollbar-track,.cols2 > .b::-webkit-scrollbar-track{background:transparent}
+  .qcard::-webkit-scrollbar-thumb,.cols2 > .a::-webkit-scrollbar-thumb,.cols2 > .b::-webkit-scrollbar-thumb{background:#D6D7DC;border-radius:3px}
+  .qcard::-webkit-scrollbar-thumb:hover{background:var(--ink-3)}
+  .qcard{scrollbar-gutter:stable}
+  button.achip{font:inherit;font-size:13px;line-height:1.5;cursor:pointer}
+  button.achip.asked:hover{color:var(--ink);border-color:var(--ink-3)}
+  button.achip.asked:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
 </style>
 </head>
 <body>
@@ -607,7 +625,7 @@ aside{order:-1}@media(min-width:861px){aside{border-left:0;border-right:1px soli
               <textarea id="wtext" rows="1" placeholder="Write to Claude — ask or add anything" aria-label="Write to Claude"></textarea>
               <button class="sendbtn" type="button" id="wsend" aria-label="Send" title="Send"><svg class="i" viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 8l11-5.5-4 11-2-4.5z"/><path d="M7.5 9l6-6.5"/></svg></button>
             </div>
-            <p class="wait" id="wwait" hidden>Claude will answer here</p>
+            <p class="wait" id="wwait" hidden>Claude is answering…</p>
             <div class="thread" id="thread"></div>
             <div class="pop thread-pop" id="earlier" popover></div>
           </div>
@@ -618,44 +636,54 @@ aside{order:-1}@media(min-width:861px){aside{border-left:0;border-right:1px soli
 </div>
 <script>
 const TITLE = 'Measure every kit version';
-const SAMPLE = [{who:"You",t:"09:12",text:"Why only on release, not every PR?"},{who:"Claude",t:"09:13",text:"Every PR would cost about 10× the tokens and most PRs change nothing measurable; a release is where a version number needs to be compared."}];
+const SAMPLE = [];
 const IC_CHECK = '<svg class="i" viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 8.3l2.8 2.8 6.2-6.4"/></svg>';
 const IC_DOT = '<svg class="i" viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="8" r="2.6" fill="currentColor" stroke="none"/></svg>';
 const IC_X = '<svg class="i" viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 4.5l7 7M11.5 4.5l-7 7"/></svg>';
 const Q = [
   {tag:null, title:"When should the full comparison run?",
-   hint:"Last week a release went out and nobody knew if it was faster or slower than the one before.",
+   hint:"Today nobody knows if a new version is better, worse or slower.",
    short:"Runs",
    opts:[
-    {t:"On every release, develop → main", d:"One number per version, the cost lands once per release. Fewer data points.", rec:true},
-    {t:"On every merged PR", d:"Catches a bad change at once. About 10× the tokens; most PRs change nothing measurable."}]},
+    {t:"On every release, develop → main", d:"One number per version, cost once per release. Bad change found late.", rec:true},
+    {t:"On every merged PR", d:"Catches a bad change at once. About 10× the tokens; most PRs change nothing."},
+    {t:"Every release, plus a PR when I add a label", d:"You pick the risky PRs. One more label to remember."}]},
   {tag:null, title:"Compare the new version against what?",
    hint:"", short:"Compare against",
    opts:[
-    {t:"Production + a plain prompt each time; older versions from their saved numbers", d:"Cheap, and the history grows by itself. Old numbers were measured with the model of their day.", rec:true},
+    {t:"Production + a plain prompt each time; older versions from saved numbers", d:"Cheap, history grows by itself. Old numbers used the model of their day.", rec:true},
     {t:"Re-run every old version each time", d:"Fair, same model for all. Cost grows with each release."}]},
-  {tag:null, title:"Model and effort per step?",
-   hint:"", short:"Model and effort",
+  {tag:null, title:"Costly experiments: who starts them?",
+   hint:"A cheaper model per step, one part switched off, the kit improving its own text. Each costs tokens.",
+   short:"Experiments",
    opts:[
-    {t:"Keep the kit's own choice per step and record it; once a month try one cheaper model per step", d:"Shows where a cheaper model is enough. The monthly try costs extra.", rec:true},
-    {t:"The same model and effort for every step", d:"Clean comparison. Doesn't tell you where to save."}]},
-  {tag:["undo","Hard to undo: new data is kept"], title:"Measure how you read the pages?",
-   hint:"Time on page, which parts you opened, the “unclear” box.", short:"Reading the pages",
+    {t:"The release report suggests them; I start them", d:"You control the cost. Data comes slowly.", rec:true},
+    {t:"Run them on every release", d:"Steady data on what each part is worth. Many tokens every release."},
+    {t:"Once a month, by themselves", d:"Middle cost. One more schedule to run."}]},
+  {tag:["undo","Hard to undo: new data is kept"], title:"Measure how you read and rate the pages?",
+   hint:"Time on page, parts opened, the “unclear” box, one tap useful / not useful per part.", short:"Reading and rating",
    opts:[
-    {t:"Yes, kept only on this machine", d:"Shows which part of a page nobody reads. Another small log file.", rec:true},
-    {t:"No", d:"Nothing new is kept. We keep guessing which design works."}]}
+    {t:"Yes, kept only on this machine", d:"Shows what nobody reads and what you value. Another small log file.", rec:true},
+    {t:"Only the one-tap rating", d:"Smallest change. No reading times."},
+    {t:"No", d:"Nothing new kept. We keep guessing."}]}
 ];
 function buildLines(){
   const l = [
-    (ans[0] === 1 ? "Every merged PR" : "Every release") + ": new kit vs production vs plain prompt on 5 fixed tasks",
-    ans[1] === 1 ? "Every old version is re-run each time and compared" : "Each version's numbers are saved and compared with all older ones",
-    "Per step: time, tokens, model, effort"
+    (ans[0] === 1 ? "Every merged PR" : ans[0] === 2 ? "Every release and labelled PRs" : "Every release") + ": new kit vs production vs plain prompt",
+    ans[1] === 1 ? "Every old version is re-run each time" : "Each version's numbers saved; compared with all older ones",
+    "Per step: time, tokens, model, effort",
+    "3 test sizes, picked by changed files: quick, one step, full",
+    "Each run: hidden tests, typecheck, lint, blind judge (X/Y)",
+    "Blog method: real past tasks, 4 health checks, train/test split",
+    "Results saved as docs in the repo, one page per version",
+    ans[2] === 1 ? "Cheaper model, parts off, self-improving: every release" : ans[2] === 2 ? "Cheaper model, parts off, self-improving: monthly" : "Report suggests experiments; you start them"
   ];
-  if (ans[3] !== 1) l.push("How pages are read, kept locally");
+  if (ans[3] === 0) l.push("Page reading and one-tap rating, kept locally");
+  if (ans[3] === 1) l.push("One-tap rating per part, kept locally");
   return l;
 }
 
-function notDoing(){ const nd = []; if (ans[0] !== 1) nd.push(["Run it on every PR","too expensive, only on release"]); nd.push(["Send data outside","stays on this machine"], ["Compare with other AI tools",""]); return nd; }
+function notDoing(){ const nd = []; if (ans[0] !== 1) nd.push(["Run it on every PR","too expensive"]); nd.push(["Outside analytics service","results stay in the repo"], ["Compare with other AI tools",""]); return nd; }
 
 const N = Q.length, ans = Array(N).fill(null);
 const TH = Array.from({length: N + 1}, () => []);
@@ -676,7 +704,7 @@ function render(focus){
     const mk = cur ? IC_DOT : done ? IC_CHECK : (k + 1);
     const chip = a === null ? '<span class="achip empty">not answered</span>' : `<span class="achip" title="${esc(q.opts[a].t)}">${esc(q.opts[a].t)}</span>`;
     const th = TH[k], rep = th.filter(m => m.who === "Claude").length, pend = th.length && th[th.length - 1].who === "You";
-    const ak = (rep || pend) ? `<span class="achip asked">${[rep ? rep + (rep === 1 ? " reply" : " replies") : "", pend ? "sent" : ""].filter(Boolean).join(" · ")}</span>` : "";
+    const ak = (rep || pend) ? `<button type="button" class="achip asked" data-q="${k}" aria-label="Open question ${k + 1} thread">${[rep ? rep + (rep === 1 ? " reply" : " replies") : "", pend ? "Claude is answering" : ""].filter(Boolean).join(" · ")}</button>` : "";
     return `<li class="${st}"${cur ? ' aria-current="step"' : ""}><span class="mk">${mk}</span><span><span class="lbl">${k + 1} · ${esc(q.short)}</span>${chip}${ak}</span>${done ? `<button type="button" class="link" data-q="${k}" aria-label="Change answer ${k + 1}">Change</button>` : "<span></span>"}</li>`;
   }).join("");
   if (checking){
@@ -697,7 +725,7 @@ function render(focus){
     </button>`).join("");
   if (focus){ const b = $("opts").querySelector(".opt"); b && b.focus({preventScroll:true}); }
 }
-function msgs(list){ return list.map(m => `<div class="msg ${m.who === "You" ? "you" : "cl"}"><span class="who">${m.who}<time>${m.t}</time></span><p>${esc(m.text)}</p></div>`).join(""); }
+function msgs(list){ return list.map(m => `<div class="msg ${m.who === "You" ? "you" : "cl"}"><span class="who">${m.who}<time>${m.t}</time></span><p>${m.text.split(/\n+(?=- )/).map(x => `<span class="it">${esc(x)}</span>`).join("")}</p></div>`).join(""); }
 function renderThread(){
   const k = Math.min(i, N), th = TH[k];
   const MAX = 2, old = th.length - MAX;
@@ -708,13 +736,54 @@ function renderThread(){
 }
 const now = () => new Date().toTimeString().slice(0, 5);
 $("wtext").addEventListener("input", e => { const t = e.target; t.style.height = "auto"; t.style.height = Math.min(t.scrollHeight, 76) + "px"; });
+let DB = null, ASK = null, loadedAns = false;
+const CTX = `You answer the owner of "Agentio", a kit of skills, agent roles and hooks for Claude Code, inside the interview page of GitHub issue #86 "Measure every kit version". Very short and to the point: at most 40 words, 2-4 dash lines, plain words, no jargon, no intro, no markdown headings. Answer in the language the owner wrote in.
+Facts you may use:
+- Today: Level 1 (src/evals/check.js) runs on every change, in seconds, no model: scripted rule checks, whether each reviewer is told to look for planted defects, and text cost. Level 2 (src/evals/run.js) runs whole tasks blind before a release: fresh agents, 3 runs per side, a blind judge with labels X/Y, "better" only when every run of one side beats every run of the other. compare.js (#35): flow vs a plain prompt on 5 tasks with hidden tests; the flow cost 36x and won 1 of 5.
+- Plan for #86: three sizes of test. Every change: Level 1. A change to the text one step reads (a skill, a role, a review prompt): a small run of only the cases that exercise that step, 3 runs per side. A release: the full set, new version vs production vs plain prompt, per-step time, tokens, model, effort. Which size is picked from the changed files, like the test map.
+- From the claude.dev blog "Automating eval design and hillclimbing": cases from real past tasks first, then hand-written, then generated; hard cases plus should-not-fire cases; graders: hidden tests, typecheck, lint, plus a blind judge with yes/no checks, never the model under test; four health checks every run (a stronger model scores higher, room below 100%, low run-to-run spread, no case fails every run); the owner reads a few graded runs before trusting the judge; for self-improvement: train/test split, one change per round, kept only if both rise, a gain inside the noise counts as no change.
+- Results are saved as docs in the repo: one page per version plus the raw JSON, so old versions are compared from saved numbers.
+- "Send data outside" meant: no outside analytics service; reading logs and ratings stay in the repo.
+- Everything is a proposal until the owner approves the plan.`;
+const qLabel = k => k < N ? "Question " + (k + 1) + ": " + Q[k].title + " Options: " + Q[k].opts.map(o => o.t).join(" / ") : "The check screen: " + buildLines().join("; ");
+function saveThread(k){ if (DB) DB.doc("threads/q" + k).set({msgs: TH[k]}).catch(() => {}); }
+async function answer(k){
+  if (!ASK){ render(false); return; }
+  const prompt = CTX + "\n\nThe owner is on: " + qLabel(k) + "\nConversation so far:\n" + TH[k].map(m => m.who + ": " + m.text).join("\n") + "\n\nWrite Claude's next reply only.";
+  try {
+    const r = await ASK(prompt, {cache: false});
+    TH[k].push({who: "Claude", text: r.text.trim(), t: now()});
+    saveThread(k);
+  } catch (e) { /* stays pending; Claude answers from the session */ }
+  render(false);
+}
 $("wsend").addEventListener("click", () => {
   const v = $("wtext").value.trim(); if (!v){ $("wtext").focus(); return; }
-  TH[Math.min(i, N)].push({who: "You", text: v, t: now()});
+  const k = Math.min(i, N);
+  TH[k].push({who: "You", text: v, t: now()});
   $("wtext").value = ""; $("wtext").style.height = ""; render(false);
+  saveThread(k); answer(k);
 });
+(async () => {
+  try { ASK = await window.claude?.use?.("sample") || null; } catch (e) {}
+  try {
+    DB = await window.claude?.use?.("db") || null;
+    if (DB) DB.doc("answers/main").onSnapshot(d => {
+      const a = d.exists && d.data().ans;
+      if (!Array.isArray(a) || a.length !== N) return;
+      a.forEach((v, k) => { if (Number.isInteger(v) && v >= 0 && v < Q[k].opts.length) ans[k] = v; });
+      if (!loadedAns){ loadedAns = true; const f = ans.findIndex(v => v === null); i = f < 0 ? N : f; }
+      render(false);
+    }, () => {});
+    if (DB) DB.collection("threads").onSnapshot(snap => {
+      snap.docs.forEach(d => { const k = +d.id.slice(1); const m = d.data().msgs; if (k >= 0 && k <= N && Array.isArray(m) && m.length >= TH[k].length) TH[k] = m.map(x => ({who: x.who === "Claude" ? "Claude" : "You", text: String(x.text || ""), t: String(x.t || "")})); });
+      render(false);
+    }, () => {});
+  } catch (e) {}
+})();
 function choose(k){
   ans[i] = k; render(false);
+  if (DB) DB.doc("answers/main").set({ans: ans.slice()}).catch(() => {});
   setTimeout(() => { i = returnTo !== null ? returnTo : i + 1; returnTo = null; render(true); }, 160);
 }
 $("opts").addEventListener("click", e => { const b = e.target.closest(".opt"); if (b) choose(+b.dataset.k); });
@@ -728,7 +797,7 @@ $("go").addEventListener("click", () => {
   const text = [TITLE, "", ...Q.map((q, k) => `${k + 1}. ${q.title} ${q.opts[ans[k]].t}`), "",
     "What changes:", ...buildLines().map(l => "- " + l),
     ...TH.flatMap((t, q) => t.length ? ["", (q < N ? "Q" + (q + 1) : "Check") + " thread:", ...t.map(m => `${m.who} ${m.t}: ${m.text}`)] : [])].join("\n");
-  const done = () => { $("copied").textContent = "Copied"; };
+  const done = () => { $("copied").textContent = "Copied — paste it in the chat"; };
   if (navigator.clipboard) navigator.clipboard.writeText(text).then(done, done); else done();
 });
 render(false);

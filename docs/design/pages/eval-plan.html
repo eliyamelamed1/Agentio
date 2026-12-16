@@ -532,7 +532,25 @@ aside{order:-1}@media(min-width:861px){aside{border-left:0;border-right:1px soli
   .thread-pop .msg{max-width:100%}
 
   @media (min-width:861px){.cols2{grid-template-columns:minmax(0,1.42fr) minmax(0,1fr)}.cols2 > .b{padding-left:28px}.cols2{gap:0 28px}.inner{padding:16px 32px 6px}}
-@media(min-width:861px) and (max-height:800px){.fb{padding:4px 0 5px}.fsec{padding-top:6px}}</style>
+@media(min-width:861px) and (max-height:800px){.fb{padding:4px 0 5px}.fsec{padding-top:6px}}  @media (min-width:861px){
+    html,body{overflow:hidden}
+    .cols2 > .a,.cols2 > .b{min-height:0;overflow-y:auto}
+    .cols2 > .b{display:flex;flex-direction:column}
+    .qcard{flex:0 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain}
+  }
+  .msg p{white-space:pre-line}
+  .msg .it{display:block}
+  .msg .it + .it{margin-top:8px}
+  .qcard,.cols2 > .a,.cols2 > .b{scrollbar-width:thin;scrollbar-color:var(--line) transparent}
+  .qcard::-webkit-scrollbar,.cols2 > .a::-webkit-scrollbar,.cols2 > .b::-webkit-scrollbar{width:6px}
+  .qcard::-webkit-scrollbar-track,.cols2 > .a::-webkit-scrollbar-track,.cols2 > .b::-webkit-scrollbar-track{background:transparent}
+  .qcard::-webkit-scrollbar-thumb,.cols2 > .a::-webkit-scrollbar-thumb,.cols2 > .b::-webkit-scrollbar-thumb{background:#D6D7DC;border-radius:3px}
+  .qcard::-webkit-scrollbar-thumb:hover{background:var(--ink-3)}
+  .qcard{scrollbar-gutter:stable}
+  button.achip{font:inherit;font-size:13px;line-height:1.5;cursor:pointer}
+  button.achip.asked:hover{color:var(--ink);border-color:var(--ink-3)}
+  button.achip.asked:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+</style>
 </head>
 <body>
 <div class="page">
