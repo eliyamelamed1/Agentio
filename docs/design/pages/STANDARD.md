@@ -53,3 +53,8 @@ Per style, all 5 pages share the SAME frame, copied identically:
 - Whatever the owner writes on a page (answers, threads, notes) Claude reads by itself and folds into the plan; never asks the owner to paste, repeat or confirm it.
 - Every question ends with "Write my own answer" (an input + Use). A written answer counts like a picked one: it shows in the stepper and in Check.
 - Under the options: a "Chat with Claude" block, messages above the input like a chat, an empty-state line "Ask anything. You can keep answering meanwhile."
+
+## Round 6 (owner, 16 Dec): grill with docs, sections by importance
+- The interview grills from the start: every open decision in round 1 (up to 12), edge cases told as a real example, vague words pinned down. A later round only for what an answer opened.
+- Questions are grouped Important · Medium · Less important; the stepper shows the section headings, the card "Question N of M · Important".
+- Check is the read-back: "When X → Y" lines the owner confirms.
