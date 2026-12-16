@@ -16,6 +16,7 @@ Plain, present tense, sentence case, no full stops on labels, no filler (just, s
 - Buttons: Approve · Change plan (plan). Approve · Not approved (result). Back · Use recommended · Start (interview).
 - Plan sections: Spec · Tickets · What changes · Not doing · Could break · Price
 - Interview: "1 of 4", Check, Answers, Change (link), Not doing
+- Every question has a write-to-Claude box under the options; Claude answers there.
 - Result sections: Try it · Problems found · Proven · Not checked · Outside the plan · Promises
 - Tags: Fixed · Open · Recommended
 - Stages (only in the nav): Questions · Plan · Build · Result

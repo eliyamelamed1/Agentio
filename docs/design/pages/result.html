@@ -509,6 +509,44 @@ aside{order:-1}@media(min-width:861px){aside{border-left:0;border-right:1px soli
   .stats{margin:0 0 3px}
   .fb{padding:5px 0 6px}
   .fb.price{padding:5px 0 6px}
+  .opt.ask{margin-top:10px}
+  .opt.ask .aic{flex:none;width:16px;height:16px;margin-top:3px;color:var(--ink-2);display:grid;place-items:center}
+  .opt.ask .aic .i{color:currentColor}
+  .opt.ask.sel{border-color:var(--ink-2);background:var(--surface)}
+  .askbox{margin-top:10px;border:1px solid var(--line);border-radius:var(--radius);padding:10px 12px;background:var(--bg)}
+  .askbox label{display:block;font-size:14px;color:var(--ink-2);margin:0 0 6px}
+  .askbox textarea{display:block;width:100%;font:inherit;font-size:14px;border:1px solid var(--line);border-radius:7px;padding:8px 10px;background:var(--surface);resize:vertical;min-height:56px}
+  .askbox textarea:focus{outline:2px solid var(--accent);outline-offset:0;border-color:transparent}
+  .askfoot{display:flex;align-items:center;gap:12px;margin-top:8px}
+  .askfoot .status-line{margin:0}
+  .stepper .achip.asked{color:var(--ink-3);background:none;border-color:var(--line);margin-left:6px}
+  /* write to Claude */
+  .wbox{display:flex;align-items:flex-end;gap:8px;margin-top:14px;border:1px solid var(--line);border-radius:10px;background:var(--bg);padding:6px 6px 6px 12px}
+  .wbox:focus-within{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+  .wbox textarea{flex:1;border:0;background:none;font:inherit;font-size:14px;line-height:1.45;resize:none;padding:5px 0;min-height:30px;max-height:76px;color:var(--ink);outline:none}
+  .sendbtn{flex:none;width:32px;height:32px;border-radius:8px;border:0;background:var(--accent);color:#fff;display:grid;place-items:center;cursor:pointer}
+  .sendbtn:hover{background:#3F4AB5}
+  .sendbtn:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+  .sendbtn .i{color:#fff}
+  .wait{margin:6px 0 0;font-size:13px;color:var(--ink-3)}
+  .thread{margin-top:10px;display:flex;flex-direction:column;gap:8px}
+  .thread:empty{display:none}
+  .msg{max-width:88%;font-size:14px;line-height:1.45}
+  .msg p{margin:2px 0 0;padding:7px 11px;border-radius:10px}
+  .msg .who{font-size:12px;font-weight:600;color:var(--ink-3);display:flex;gap:6px}
+  .msg time{font-weight:400}
+  .msg.you{align-self:flex-end;text-align:left}
+  .msg.you .who{justify-content:flex-end}
+  .msg.you p{background:var(--accent-soft);color:var(--ink)}
+  .msg.cl p{background:var(--line-2);color:var(--ink)}
+  .tgroup{display:flex;flex-direction:column;gap:6px}
+  .tgroup .tq{font-size:12px;font-weight:600;color:var(--ink-3);text-transform:uppercase;letter-spacing:.04em}
+  .wbox textarea{margin:0;width:auto;min-height:30px;height:30px;display:block;border-radius:0}
+  .wbox textarea:focus{outline:none;border:0}
+  .thread > .popbtn{align-self:center;font-size:13px}
+  .thread-pop{width:420px;display:none}
+  .thread-pop:popover-open{display:flex;flex-direction:column;gap:8px}
+  .thread-pop .msg{max-width:100%}
 
   .choices{margin:0}
   .box .choice{background:var(--surface)}
