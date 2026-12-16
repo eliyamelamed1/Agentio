@@ -1,83 +1,139 @@
-<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Board: open a plan in place, and show running tasks</title>
-<meta name="claude:search" content="Mockup of a kanban board where a task's plan opens in a drawer, modal, popover or split view, and where running tasks show a loading state in four styles. Pick an open style and a running style.">
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Agentio board</title>
+<meta name="claude:search" content="A kanban board of the Agentio project tasks by column (Backlog, Todo, Task enrichment, Approved, In progress, Result, Staging, Production). Click a card to see its details and open the GitHub issue.">
 <style>
 :root{--ink:#1c1d22;--ink2:#5b5d68;--line:#e4e5ea;--bg:#fafaf8;--ind:#4a4fd6}
-*{box-sizing:border-box}body{margin:0;font:14px/1.45 Inter,system-ui,sans-serif;color:var(--ink);background:var(--bg);overflow:hidden}
-header{background:#16140f;color:#fff;padding:9px 16px;display:flex;gap:6px;flex-wrap:wrap;align-items:center}header b{margin:0 6px 0 0}header .g{display:flex;gap:6px;align-items:center;margin-right:18px}
-button.t{font:inherit;font-size:13px;color:#fff;background:transparent;border:1px solid #666;border-radius:8px;padding:4px 11px;cursor:pointer}button.t[aria-pressed=true]{background:#fff;color:#16140f}
-.note{padding:8px 16px;background:#fff;border-bottom:1px solid var(--line);color:var(--ink2);font-size:13px}.note b{color:var(--ink)}
-#stage{position:relative;height:calc(100vh - 92px);display:flex}
-.board{flex:1;display:flex;gap:10px;padding:14px;overflow:auto;transition:margin .2s}
-.col{flex:0 0 220px}.ch{font-size:11.5px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:var(--ink2);padding:8px 4px;border-top:3px solid var(--cc)}
-.card{position:relative;background:#fff;border:1px solid var(--line);border-radius:9px;padding:10px 11px;margin-bottom:8px;cursor:pointer;overflow:hidden;transition:box-shadow .12s,border-color .12s}
-.card:hover{border-color:#b9bbc6;box-shadow:0 2px 10px rgba(28,29,34,.08)}.card.sel{border-color:var(--ind);box-shadow:0 0 0 2px #eceefd}
-.card small{color:var(--ink2);display:block;margin-bottom:3px}.ty{font-weight:700;font-size:11px;text-transform:uppercase;letter-spacing:.04em}
-.plan{display:inline-block;margin-top:6px;font-size:12px;color:var(--ind);font-weight:600}
-/* running styles */
-.run{display:none;margin-top:8px;font-size:12px;color:#8a5a1f;align-items:center;gap:7px}
-body[data-r=ring] .card.on .run.ring{display:flex}body[data-r=bar] .card.on .run.bar{display:flex}body[data-r=step] .card.on .run.step{display:flex}body[data-r=shimmer] .card.on{background:linear-gradient(100deg,#fff 30%,#f3efe6 50%,#fff 70%);background-size:300% 100%;animation:sh 1.8s linear infinite}
-body[data-r=shimmer] .card.on .run.shim{display:flex}
-.spin{width:14px;height:14px;border:2px solid #e6d9bf;border-top-color:#8a5a1f;border-radius:50%;animation:rot .8s linear infinite}
-.bar2{position:absolute;left:0;bottom:0;height:3px;width:100%;background:#f1e7d2;display:none}body[data-r=bar] .card.on .bar2{display:block}.bar2 i{display:block;height:100%;width:45%;background:#8a5a1f;animation:mv 1.6s ease-in-out infinite}
-.dots i{display:inline-block;width:5px;height:5px;border-radius:50%;background:#8a5a1f;margin-right:3px;animation:bl 1s infinite}.dots i:nth-child(2){animation-delay:.2s}.dots i:nth-child(3){animation-delay:.4s}
-@keyframes rot{to{transform:rotate(360deg)}}@keyframes sh{to{background-position:-300% 0}}@keyframes mv{0%{margin-left:-45%}100%{margin-left:100%}}@keyframes bl{50%{opacity:.2}}
-.steps{display:flex;gap:3px;margin-top:6px}.steps i{flex:1;height:4px;border-radius:2px;background:#eee}.steps i.d{background:#2d8a5b}.steps i.c{background:#8a5a1f}
-/* viewer */
-.view{background:#fff;overflow:auto}
-.v-head{display:flex;align-items:center;gap:10px;padding:14px 20px;border-bottom:1px solid var(--line);position:sticky;top:0;background:#fff}.v-head h2{margin:0;font-size:17px;flex:1}.x{border:1px solid var(--line);background:#fff;border-radius:8px;padding:4px 10px;cursor:pointer;font:inherit}
-.tabs{display:flex;gap:4px;padding:8px 20px 0;border-bottom:1px solid var(--line)}.tab{padding:7px 12px;border-bottom:2px solid transparent;color:var(--ink2);cursor:pointer}.tab.on{color:var(--ink);border-color:var(--ind);font-weight:600}
-.v-body{padding:18px 20px;display:grid;grid-template-columns:1fr 1fr;gap:22px}.v-body h4{margin:0 0 4px;font-size:11.5px;letter-spacing:.07em;text-transform:uppercase;color:var(--ind)}.v-body p{margin:0 0 14px;color:#3a3b44}
-.tk{border:1px solid var(--line);border-radius:8px;padding:8px 10px;margin-bottom:7px}.tk b{color:var(--ind)}
-.v-foot{padding:12px 20px;border-top:1px solid var(--line);display:flex;gap:8px;position:sticky;bottom:0;background:#fff}.p{background:var(--ind);color:#fff;border:0;border-radius:8px;padding:8px 14px;font:inherit;cursor:pointer}
-/* drawer */
-.drawer{position:absolute;top:0;right:0;bottom:0;width:min(620px,88vw);box-shadow:-8px 0 30px rgba(0,0,0,.12);transform:translateX(105%);transition:transform .22s ease;border-left:1px solid var(--line)}.drawer.on{transform:none}
-.v-body.one{grid-template-columns:1fr}
-/* modal */
-.scrim{position:absolute;inset:0;background:rgba(20,20,30,.35);display:none;align-items:center;justify-content:center}.scrim.on{display:flex}.modal{width:min(900px,92vw);max-height:86%;border-radius:14px;box-shadow:0 20px 60px rgba(0,0,0,.25);display:flex;flex-direction:column}
-.modal .v-body{overflow:auto}
-/* popover */
-.pop{position:absolute;width:340px;max-height:60%;border:1px solid var(--line);border-radius:12px;box-shadow:0 12px 34px rgba(0,0,0,.18);display:none;flex-direction:column}.pop.on{display:flex}
-.pop .v-body{grid-template-columns:1fr;overflow:auto;padding:12px 16px}.pop .v-head{padding:10px 14px}
-/* split */
-.split{width:0;overflow:hidden;transition:width .22s;border-left:1px solid var(--line)}.split.on{width:min(620px,52vw)}
-.why{padding:10px 16px;border-top:1px solid var(--line);background:#fff;font-size:13px;color:var(--ink2);position:fixed;left:0;right:0;bottom:0}
-</style></head><body data-o="drawer" data-r="ring">
-<header><b>Board</b>
-<span class="g"><b style="font-weight:600">Open plan as:</b><button class="t" data-o="drawer" aria-pressed="true">Drawer</button><button class="t" data-o="modal" aria-pressed="false">Modal</button><button class="t" data-o="pop" aria-pressed="false">Popover</button><button class="t" data-o="split" aria-pressed="false">Split</button></span>
-<span class="g"><b style="font-weight:600">Running as:</b><button class="t" data-r="ring" aria-pressed="true">Spinner</button><button class="t" data-r="bar" aria-pressed="false">Progress bar</button><button class="t" data-r="step" aria-pressed="false">Step text</button><button class="t" data-r="shimmer" aria-pressed="false">Shimmer</button></span></header>
-<div class="note" id="note"></div>
-<div id="stage"><div class="board" id="board"></div>
-<div class="view split" id="split"></div>
-<div class="view drawer" id="drawer"></div>
-<div class="scrim" id="scrim"><div class="view modal" id="modal"></div></div>
-<div class="view pop" id="pop"></div></div>
-<div class="why" id="why"></div>
+*{box-sizing:border-box}body{margin:0;font:14px/1.4 Inter,system-ui,sans-serif;color:var(--ink);background:var(--bg)}
+header{display:flex;align-items:center;gap:14px;padding:12px 20px;border-bottom:1px solid var(--line);background:#fff}header b{font-size:16px}header span{color:var(--ink2)}
+.wrap{display:flex;height:calc(100vh - 50px)}
+.board{flex:1;display:flex;gap:10px;padding:14px;overflow:auto}
+.col{flex:0 0 208px;display:flex;flex-direction:column;min-height:0}
+.ch{font-size:11.5px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:var(--ink2);padding:2px 4px 8px;display:flex;gap:6px;border-top:3px solid var(--cc);padding-top:8px}.ch i{margin-left:auto;font-style:normal;font-weight:600}
+.cards{display:flex;flex-direction:column;gap:8px;overflow-y:auto;overflow-x:hidden;padding:2px 6px 14px 2px;margin-right:-6px;min-height:60px;flex:1;border-radius:8px;scrollbar-width:thin;scrollbar-color:transparent transparent}
+.cards:hover{scrollbar-color:#cfd0d8 transparent}
+.cards::-webkit-scrollbar,.board::-webkit-scrollbar,.side::-webkit-scrollbar{width:8px;height:8px}
+.cards::-webkit-scrollbar-track,.board::-webkit-scrollbar-track,.side::-webkit-scrollbar-track{background:transparent}
+.cards::-webkit-scrollbar-thumb{background:transparent;border-radius:8px;border:2px solid transparent;background-clip:content-box}
+.cards:hover::-webkit-scrollbar-thumb{background:#cfd0d8;background-clip:content-box}
+.cards::-webkit-scrollbar-thumb:hover,.board::-webkit-scrollbar-thumb:hover{background:#a9abb6;background-clip:content-box}
+.board::-webkit-scrollbar-thumb,.side::-webkit-scrollbar-thumb{background:#d6d7de;border-radius:8px;border:2px solid var(--bg);background-clip:padding-box}
+.board{scrollbar-width:thin;scrollbar-color:#d6d7de transparent}
+.col.over .cards{background:#eceefd;outline:2px dashed #b9bdf0;outline-offset:-2px}
+.card.drag{opacity:.45}.card[draggable=true]{cursor:grab}
+.tg{display:inline-block;margin:6px 4px 0 0;font-size:11.5px;color:#5b5d68;background:#f1f2f6;border-radius:5px;padding:0 6px}.tg.h{color:#5b5d68;background:#e9eaef;font-weight:600}.card.hold{opacity:.62;background:#f6f6f8}.card.hold:hover{opacity:1}
+.tg.w{color:#9a3b2b;background:#fbe9e5;font-weight:600}
+.ty{font-weight:700;font-size:11px;letter-spacing:.04em;text-transform:uppercase}.card.wt{box-shadow:inset 3px 0 0 #c0392b}
+.fb{font:inherit;font-size:12px;border:1px solid var(--line);background:#fff;border-radius:14px;padding:2px 10px;cursor:pointer;color:var(--ink2)}.fb.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+.dr{position:fixed;top:0;right:0;bottom:0;width:calc(100vw - 56px);background:#fff;box-shadow:-10px 0 34px rgba(0,0,0,.16);border-left:1px solid var(--line);transform:translateX(105%);transition:transform .22s ease;z-index:20;display:flex;flex-direction:column}.dr.on{transform:none}
+.drh{display:flex;align-items:center;gap:14px;padding:10px 16px;border-bottom:1px solid var(--line)}.drh b{flex:1;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.drtabs{display:flex;gap:4px}.drtab{padding:5px 12px;border-radius:8px;cursor:pointer;color:var(--ink2);border:0;background:none;font:inherit}.drtab.on{background:#eceefd;color:var(--ind);font-weight:600}.drtab[disabled]{opacity:.4;cursor:default}
+.dr iframe{flex:1;border:0;width:100%}.x{border:1px solid var(--line);background:#fff;border-radius:8px;padding:4px 11px;font:inherit;cursor:pointer}
+.run{display:flex;align-items:center;gap:7px;margin-top:8px;font-size:12px;color:#8a5a1f}.dots i{display:inline-block;width:5px;height:5px;border-radius:50%;background:#8a5a1f;margin-right:3px;animation:bl 1s infinite}.dots i:nth-child(2){animation-delay:.2s}.dots i:nth-child(3){animation-delay:.4s}@keyframes bl{50%{opacity:.2}}
+
+body[data-m=half] .dr{width:min(720px,60vw)}
+body[data-m=full] .dr{width:100vw}
+body[data-m=modal] .dr{top:4vh;bottom:56px;left:5vw;right:5vw;width:auto;border-radius:14px;border:1px solid var(--line);box-shadow:0 24px 70px rgba(0,0,0,.3);transform:scale(.97);opacity:0;pointer-events:none;transition:opacity .18s,transform .18s}
+body[data-m=modal] .dr.on{transform:none;opacity:1;pointer-events:auto}
+.scrim{position:fixed;inset:0;background:rgba(20,20,30,.35);display:none;z-index:19}body[data-m=modal] .scrim.on{display:block}
+body[data-m=split] .dr{position:static;transform:none;box-shadow:none;width:0;overflow:hidden;transition:width .22s;z-index:auto}
+body[data-m=split] .dr.on{width:min(760px,56vw)}
+body[data-m=split] .wrap{display:flex;height:calc(100vh - 100px)}
+body{padding-bottom:50px}.dr{bottom:50px}body[data-m=full] .dr{bottom:50px}
+.xp{border:1px solid var(--line);background:#fff;border-radius:8px;padding:4px 11px;font:inherit;cursor:pointer;display:none}body[data-m=half] .xp{display:inline-block}
+.mb{font:inherit;font-size:12.5px;border:1px solid var(--line);background:#fff;border-radius:14px;padding:3px 11px;cursor:pointer;color:var(--ink2)}.mb.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+.tip{position:fixed;left:0;right:0;bottom:0;height:50px;display:flex;align-items:center;gap:8px;flex-wrap:nowrap;overflow:auto;background:#fff;border-top:1px solid var(--line);padding:0 16px;font-size:13px;color:var(--ink2);z-index:30}.tip .why{margin-left:12px;white-space:nowrap}
+.pend{display:inline-block;margin-top:6px;font-size:11.5px;color:#8a5a1f;background:#fbf0de;border-radius:5px;padding:0 6px}
+.mvsel{font:inherit;padding:7px 10px;border:1px solid var(--line);border-radius:8px;background:#fff;margin:6px 0}
+.card{background:#fff;border:1px solid var(--line);border-radius:9px;padding:10px 11px;cursor:pointer;text-align:left;font:inherit;color:inherit}
+.card{transition:box-shadow .12s ease,border-color .12s ease,background .12s ease}.card:hover{border-color:#b9bbc6;background:#fcfcfe;box-shadow:0 2px 10px rgba(28,29,34,.08)}.card.wt:hover{box-shadow:inset 3px 0 0 #c0392b,0 2px 10px rgba(28,29,34,.08)}.card.sel{border-color:var(--ind);box-shadow:0 0 0 2px #eceefd}.card.wt.sel{box-shadow:inset 3px 0 0 #c0392b,0 0 0 2px #eceefd}
+.card small{color:var(--ink2);display:block;margin-bottom:3px}
+.side{width:340px;border-left:1px solid var(--line);background:#fff;padding:18px 20px;display:none;overflow:auto}.side.on{display:block}
+.side h2{font-size:18px;margin:4px 0 8px}.side .st{display:inline-block;border-radius:5px;background:#eceefd;color:var(--ind);font-weight:600;font-size:12px;padding:1px 8px}
+.side p{color:var(--ink2)}.btn{display:inline-block;margin:6px 8px 0 0;border:1px solid var(--line);background:#fff;border-radius:8px;padding:7px 12px;font:inherit;cursor:pointer;color:var(--ink);text-decoration:none}.btn.p{background:var(--ind);border-color:var(--ind);color:#fff}
+.stg{margin:14px 0 8px}.sr{display:flex;align-items:center;gap:10px;padding:9px 0;border-top:1px solid var(--line)}.sr:last-child{border-bottom:1px solid var(--line)}.sr .sn{flex:1;font-weight:600}.sr small{display:block;font-weight:400;color:var(--ink2);font-size:12.5px}.dot{width:10px;height:10px;border-radius:50%;border:2px solid #c9cad0;flex:none}.dot.on{background:#2d8a5b;border-color:#2d8a5b}.sr .btn{margin:0}
+.hint{color:var(--ink2);font-size:12.5px;margin-top:14px}
+@media(max-width:760px){.wrap{flex-direction:column;height:auto}.side{width:auto}}
+</style></head><body>
+<header><b>Agentio board</b><span id="sub"></span><span id="flt" style="margin-left:auto;display:flex;gap:6px;flex-wrap:wrap"></span></header>
+<div class="scrim" id="scrim"></div><div class="dr" id="dr"><div class="drh"><b id="drt"></b><span class="drtabs" id="drtabs"></span><button class="xp" id="xp">Expand</button><button class="x" id="drx">Close</button></div><iframe id="drf" title="Page"></iframe></div>
+<div class="wrap" id="wrap"><div class="board" id="board"></div><aside class="side" id="side"></aside></div>
+<div class="tip" id="tip"><b style="color:var(--ink)">Open as:</b><span id="modes" style="display:flex;gap:6px"></span><span class="why" id="why"></span></div>
 <script>
-const COLS=[["Todo","#4a4fd6"],["Task enrichment","#1f7a70"],["Approved (task)","#2d8a5b"],["In progress","#8a5a1f"],["Staging","#b0588c"]];
-const CARDS=[{n:95,c:0,t:"Make develop the default branch and protect it",ty:"Setup",tc:"#5b5d68"},{n:104,c:0,t:"Board page: open interview, plan and result from its card",ty:"Feature",tc:"#4a4fd6"},
-{n:86,c:1,t:"Evaluation: measure every kit version",ty:"Feature",tc:"#4a4fd6",plan:1},{n:88,c:1,t:"Save the session's decisions in the repo",ty:"Process",tc:"#1f7a70",plan:1},
-{n:60,c:2,t:"Interview page: grill with docs",ty:"Design",tc:"#b0588c",plan:1},
-{n:41,c:3,t:"Plan tasks so they can run in parallel",ty:"Feature",tc:"#4a4fd6",plan:1,run:{step:4,of:9,name:"Build, T2"}},{n:43,c:3,t:"Tests next to their module",ty:"Process",tc:"#1f7a70",plan:1,run:{step:2,of:9,name:"Writing tests"}}];
-const PLAN=`<div><h4>Task</h4><p>Measure every new release of the kit against production and a plain prompt, so we know before it ships if it is better, worse or slower.</p><h4>Today</h4><p>Nobody can tell if a new version is better.</p><h4>After</h4><p>One table per release: quality, time and cost per step.</p><h4>Not doing</h4><p>✕ Run on every PR: too expensive.</p></div>
-<div><h4>Work breakdown</h4><div class="tk"><b>T1-A</b> Record each run per step · 25 min</div><div class="tk"><b>T1-B</b> Page reading log · 20 min</div><div class="tk"><b>T2</b> Release comparison · 40 min</div><div class="tk"><b>T3</b> Report on the release page · 30 min</div><h4 style="margin-top:12px">Price</h4><p>≈ 2 h, ≈ $4 in tokens</p></div>`;
-const viewHtml=c=>`<div class="v-head"><h2>#${c.n} · ${c.t}</h2><button class="x" data-x>Close</button></div><div class="tabs"><span class="tab">Interview</span><span class="tab on">Plan</span><span class="tab">Result</span></div><div class="v-body ${'POPONE'}">${PLAN}</div><div class="v-foot"><button class="p">Approve the plan</button><button class="x">Ask Claude</button></div>`;
-const board=document.getElementById('board');
-COLS.forEach(([n,col],i)=>{const d=document.createElement('div');d.className='col';d.style.setProperty('--cc',col);d.innerHTML=`<div class="ch">${n}</div>`+CARDS.filter(c=>c.c===i).map(c=>`<div class="card${c.run?' on':''}" data-n="${c.n}"><small>#${c.n} <b class="ty" style="color:${c.tc}">· ${c.ty}</b></small>${c.t}${c.plan?'<br><span class="plan">Open plan →</span>':''}${c.run?`<div class="run ring"><span class="spin"></span>Running · ${c.run.name}</div><div class="run bar">Running · step ${c.run.step} of ${c.run.of}</div><div class="run step"><span class="dots"><i></i><i></i><i></i></span>Step ${c.run.step} of ${c.run.of}: ${c.run.name}<div></div></div><div class="run shim"><span class="dots"><i></i><i></i><i></i></span>Working</div><div class="bar2"><i></i></div>`:''}</div>`).join('');board.appendChild(d)});
-let cur=null;
-const S={drawer:document.getElementById('drawer'),modal:document.getElementById('modal'),pop:document.getElementById('pop'),split:document.getElementById('split')};
-function closeAll(){S.drawer.classList.remove('on');document.getElementById('scrim').classList.remove('on');S.pop.classList.remove('on');S.split.classList.remove('on');document.querySelectorAll('.card.sel').forEach(x=>x.classList.remove('sel'));cur=null}
-function open(card){const o=document.body.dataset.o;const c=CARDS.find(x=>x.n==card.dataset.n);closeAll();cur=c;card.classList.add('sel');
- const h=viewHtml(c).replace('POPONE',o==='pop'?'one':'');
- if(o==='drawer'){S.drawer.innerHTML=h;S.drawer.classList.add('on')}
- if(o==='modal'){S.modal.innerHTML=h;document.getElementById('scrim').classList.add('on')}
- if(o==='split'){S.split.innerHTML=h;S.split.classList.add('on')}
- if(o==='pop'){S.pop.innerHTML=h;S.pop.classList.add('on');const r=card.getBoundingClientRect(),st=document.getElementById('stage').getBoundingClientRect();S.pop.style.left=Math.min(r.right-st.left+8,st.width-350)+'px';S.pop.style.top=Math.max(0,Math.min(r.top-st.top,st.height-420))+'px'}}
-board.addEventListener('click',e=>{const k=e.target.closest('.card');if(k)open(k)});
-document.addEventListener('click',e=>{if(e.target.closest('[data-x]'))return closeAll();if(e.target.id==='scrim')return closeAll();if(cur&&!e.target.closest('.view,.card,header,.why'))closeAll()});
-document.addEventListener('keydown',e=>{if(e.key==='Escape')closeAll()});
-const W={drawer:["Drawer","Best for a plan. Wide enough for both columns, the board stays visible and keeps its place, Esc closes. Recommended."],modal:["Modal","Focused and big, but it hides the board and feels like a new page. Good for reading, worse for hopping between tasks."],pop:["Popover","Too small: the plan has two columns. Fine for a quick peek, not for approving a plan."],split:["Split","Like the drawer but the board shrinks. Good on wide screens, cramped on laptops."]};
-const R={ring:["Spinner","Small and calm. Says 'running' but not how far."],bar:["Progress bar","A thin line at the bottom of the card, plus 'step 4 of 9'. Honest about progress, quiet."],step:["Step text","'Step 4 of 9: Build, T2' with pulsing dots. Most useful: you see what it is doing. Recommended."],shimmer:["Shimmer","The card softly shines. Looks alive, tells nothing."]};
-function note(){const o=document.body.dataset.o,r=document.body.dataset.r;document.getElementById('note').innerHTML=`<b>Click a card with “Open plan”.</b> Click outside it, press Esc or Close to leave. The two cards in “In progress” are running.`;document.getElementById('why').innerHTML=`<b>${W[o][0]}:</b> ${W[o][1]} &nbsp;·&nbsp; <b>${R[r][0]}:</b> ${R[r][1]}`}
-document.querySelectorAll('button.t').forEach(b=>b.onclick=()=>{const k=b.dataset.o?'o':'r';document.body.dataset[k]=b.dataset[k];document.querySelectorAll('button.t[data-'+k+']').forEach(x=>x.setAttribute('aria-pressed',x===b));if(k==='o')closeAll();note()});
-note();
+const D={"cols": ["Backlog", "Todo", "Task enrichment", "Approved (task)", "In progress", "Approved (Result)", "Staging", "Production"], "items": [{"n": 105, "t": "Board order: Staging first, then Approved (Result), then Production", "c": "Todo", "type": "Process", "tags": []}, {"n": 104, "t": "Board page: open a task's interview, plan and result from its card", "c": "Todo", "type": "Feature", "tags": []}, {"n": 102, "t": "Interview page: grill with docs, sections by importance, own answer, chat, saved answers", "c": "Todo", "type": "Design", "tags": []}, {"n": 99, "t": "Pages in the owner's language (Hebrew, right to left)", "c": "Backlog", "type": "Design", "tags": []}, {"n": 98, "t": "Automatic page comprehension check (agents answer a quiz from the page)", "c": "Backlog", "type": "Feature", "tags": []}, {"n": 97, "t": "Fix the false 'unpushed commits' Stop-hook warning at its source", "c": "Backlog", "type": "Bug", "tags": []}, {"n": 96, "t": "Auto-merge green PRs with a GitHub Action", "c": "Backlog", "type": "Process", "tags": []}, {"n": 95, "t": "Make develop the default branch and protect it (browser handoff)", "c": "Todo", "type": "Setup", "tags": [], "wait": true}, {"n": 94, "t": "STATE ship should ship to develop, not main", "c": "Backlog", "type": "Process", "tags": []}, {"n": 93, "t": "Self-improving kit: every project reports telemetry, the kit learns and proposes its own improvements", "c": "Backlog", "type": "Feature", "tags": []}, {"n": 92, "t": "Continuous improvement agent: scheduled search, verify and save new findings on working with coding agents", "c": "Backlog", "type": "Research", "tags": []}, {"n": 91, "t": "Research library: save every research in the repo, with an index, and backfill past sessions", "c": "Task enrichment", "type": "Feature", "tags": [], "wait": true}, {"n": 90, "t": "Add GLOSSARY.md: the project's words, one line each", "c": "Backlog", "type": "Docs", "tags": []}, {"n": 89, "t": "Write the project vision (docs/VISION.md)", "c": "Backlog", "type": "Docs", "tags": []}, {"n": 88, "t": "Save the session's decisions in the repo at the end of every conversation", "c": "Task enrichment", "type": "Process", "tags": [], "wait": true}, {"n": 86, "t": "Evaluation: measure every kit version (quality, time per step, model/effort, vs production, older versions, plain prompt)", "c": "Task enrichment", "type": "Feature", "tags": [], "wait": true}, {"n": 75, "t": "Size gate \u00b7 part 2 of 2: an issue per part, stacked ship (#32)", "c": "Approved (Result)", "type": "Feature", "tags": ["feature: size-gate"]}, {"n": 74, "t": "Size gate \u00b7 part 1 of 2: the size rule, parts in the plan, the stack on the plan page (#32)", "c": "Approved (Result)", "type": "Feature", "tags": ["feature: size-gate"]}, {"n": 68, "t": "Repo layout: kit code under src/, projects under projects/, root only for config", "c": "Approved (Result)", "type": "Process", "tags": []}, {"n": 64, "t": "Split the doc-wording asserts out of team.test.js, guide.test.js and guides.test.js", "c": "Approved (Result)", "type": "Process", "tags": []}, {"n": 63, "t": "Show review findings as found / fixed / left numbers on the result page", "c": "Backlog", "type": "Design", "tags": []}, {"n": 61, "t": "Retro to project: lessons committed, issues opened, weekly conclusions", "c": "Approved (Result)", "type": "Process", "tags": []}, {"n": 60, "t": "How the agent takes and moves board tasks", "c": "Approved (Result)", "type": "Process", "tags": []}, {"n": 31, "t": "Better pages: interview, plan, result", "c": "Task enrichment", "type": "Design", "tags": []}]};
+const CC={"Backlog":"#9a9ca6","Todo":"#4a4fd6","Task enrichment":"#1f7a70","Approved (task)":"#2d8a5b","In progress":"#8a5a1f","Approved (Result)":"#7a4b86","Staging":"#b0588c","Production":"#1c1d22"};
+const MEANS={"Backlog":"An idea, not planned yet.","Todo":"Ready to be picked up.","Task enrichment":"Claude interviews you and writes the plan.","Approved (task)":"You approved the plan. Building can start.","In progress":"Being built.","Approved (Result)":"Built and checked. Waiting for release.","Staging":"In the develop branch.","Production":"Released on main."};
+const LINKS={88:{interview:["https://claude.ai/artifact/PEMzW4hUBKMqYv5SkgHTu4","3 questions, waiting for your answers"]},
+86:{interview:["pages/eval-questions.html","Answered (11 questions)"],plan:["pages/eval-plan.html","Plan saved in the issue. Waiting for your approval"],build:["pages/build.html","Step 4 of 9: Build, T2 (sample)"],result:["pages/result.html","Sample result page"]}};
+const FLAG='<svg viewBox="0 0 12 12" width="10" height="10" fill="currentColor" aria-hidden="true" style="vertical-align:-1px"><path d="M2 1v10M2 1.5h7l-1.6 2.2L9 6H2" stroke="currentColor" stroke-width="1.2" fill="currentColor" stroke-linecap="round"/></svg>';
+const TC={Feature:'#4a4fd6',Bug:'#c0392b',Design:'#b0588c',Process:'#1f7a70',Docs:'#8a5a1f',Research:'#7a4b86',Setup:'#5b5d68'};
+const STAGES=[["interview","Interview"],["plan","Plan"],["build","Build"],["result","Result"]];
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+let flags={}, drOpen=false, filt=null, sel=null, over={}, db=null, updated=null;           // over[n] = {col, status}
+const colOf=x=>over[x.n]?over[x.n].col:x.c;
+const board=document.getElementById('board'), side=document.getElementById('side');
+function render(){
+  const keepScroll=[...board.querySelectorAll('.cards')].map(c=>c.scrollTop), bx=board.scrollLeft;
+  board.innerHTML='';
+  D.cols.forEach(c=>{const its=D.items.filter(x=>colOf(x)===c&&(!filt||x.type===filt||(filt==='_wait'&&x.wait&&!flags[x.n])||(filt==='_hold'&&flags[x.n])));const col=document.createElement('div');col.className='col';col.dataset.c=c;col.style.setProperty('--cc',CC[c]);
+    col.innerHTML=`<div class="ch">${esc(c)}<i>${its.length}</i></div><div class="cards">${its.map(x=>`<div class="card${sel===x.n?' sel':''}${x.wait&&!flags[x.n]?' wt':''}${flags[x.n]?' hold':''}" draggable="true" tabindex="0" data-n="${x.n}"><small>#${x.n}${x.type?` <b class="ty" style="color:${TC[x.type]||'#5b5d68'}">· ${esc(x.type)}</b>`:''}</small>${esc(x.t)}${x.run?`<div class="run"><span class="dots"><i></i><i></i><i></i></span>Step ${x.run.step} of ${x.run.of}: ${esc(x.run.name)}</div>`:''}${over[x.n]&&over[x.n].status==='pending'?'<span class="pend">Move queued · Claude applies it</span>':(flags[x.n]?'<span class="tg h">'+FLAG+' On hold</span>':(x.wait?'<span class="tg w">Waiting for you</span>':''))}${(x.tags||[]).map(g=>'<span class="tg">'+esc(g)+'</span>').join('')}</div>`).join('')||'<div class="empty" style="color:#9a9ca6;font-size:12.5px;padding:4px">Drop here</div>'}</div>`;
+    board.appendChild(col)});
+  const f=document.getElementById('flt');f.innerHTML=['_wait','_hold',...Object.keys(TC)].map(k=>`<button class="fb${filt===k?' on':''}" data-f="${k}">${k==='_wait'?'Waiting for you':k==='_hold'?'On hold':k}</button>`).join('');
+  board.querySelectorAll('.cards').forEach((c,i)=>c.scrollTop=keepScroll[i]||0); board.scrollLeft=bx;
+  document.getElementById('sub').textContent=D.items.length+' tasks · drag a card to another column, or click it'+(updated?' · updated '+new Date(updated).toLocaleString([], {day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}):'')+(db?'':' · offline: moves are not saved');
+  if(sel!==null) panel();
+}
+function panel(){
+  const x=D.items.find(i=>i.n===sel); if(!x)return; const c=colOf(x); side.classList.add('on');
+  side.innerHTML=`<button class="x" id="cl" style="float:right;border:1px solid var(--line);background:#fff;border-radius:8px;padding:3px 10px;font:inherit;cursor:pointer">Close</button><small style="color:#5b5d68">#${x.n}${x.type?` <b class="ty" style="color:${TC[x.type]||'#5b5d68'}">· ${esc(x.type)}</b>`:''}</small><h2>${esc(x.t)}</h2><span class="st">${esc(c)}</span>${x.wait?' <span class="tg w">Waiting for you</span>':''}${(x.tags||[]).map(g=>' <span class="tg">'+esc(g)+'</span>').join('')}<p>${esc(MEANS[c])}</p>
+<div class="stg">${STAGES.map(([k,nm])=>{const L=(LINKS[x.n]||{})[k];const u=L&&L[0];return `<div class="sr"><span class="dot ${L?'on':''}"></span><span class="sn">${nm}<small>${esc(L?L[1]:'Not created yet')}</small></span>${u?(u.startsWith('http')?`<a class="btn" href="${esc(u)}" target="_blank" rel="noopener">Open</a>`:`<button class="btn" data-open="${esc(k)}">Open</button>`):''}</div>`}).join('')}</div>
+<a class="btn p" href="https://github.com/eliyamelamed1/Agentio/issues/${x.n}" target="_blank" rel="noopener">Open the issue on GitHub</a>
+<button class="btn" id="fl">${FLAG} ${flags[x.n]?'Remove the flag':'Flag: do not work on this now'}</button>
+<button class="btn" id="cp">Copy: "Work on #${x.n}"</button>
+<div class="hint" id="h">Drag the card to another column to move it. Claude applies it to the GitHub issue (the card says "Move queued" until then).</div>`;
+  document.getElementById('fl').onclick=()=>toggleFlag(x);
+  document.getElementById('cl').onclick=()=>{sel=null;side.classList.remove('on');render()};
+  document.getElementById('cp').onclick=async()=>{try{await navigator.clipboard.writeText('Work on #'+x.n);document.getElementById('h').textContent='Copied. Paste it to Claude.'}catch(e){document.getElementById('h').textContent='Copy failed. Type: Work on #'+x.n}};
+}
+var openDr=function(n,k){const x=D.items.find(i=>i.n===n),L=LINKS[n]||{};const dr=document.getElementById('dr');drOpen=true;
+  document.getElementById('drt').textContent='#'+n+' · '+x.t;
+  document.getElementById('drtabs').innerHTML=STAGES.map(([kk,nm])=>{const u=L[kk]&&L[kk][0];const loc=u&&!u.startsWith('http');return `<button class="drtab${kk===k?' on':''}" data-k="${kk}" ${loc?'':'disabled'}>${nm}</button>`}).join('');
+  const f=document.getElementById('drf');const u=L[k][0];if(f.dataset.src!==u){f.src=u;f.dataset.src=u}dr.classList.add('on')};
+var closeDr=function(){drOpen=false;document.getElementById('dr').classList.remove('on')};
+document.getElementById('drx').onclick=closeDr;
+document.getElementById('drtabs').addEventListener('click',e=>{const b=e.target.closest('.drtab');if(b&&!b.disabled)openDr(sel,b.dataset.k)});
+side.addEventListener('click',e=>{const b=e.target.closest('[data-open]');if(b)openDr(sel,b.dataset.open)});
+document.addEventListener('click',e=>{if(drOpen&&!e.target.closest('#dr,[data-open],.tip')){closeDr()}},true);
+function toggleFlag(x){const on=!flags[x.n];if(on)flags[x.n]={hold:true};else delete flags[x.n];render();if(db){if(on)db.doc('flags/'+x.n).set({n:x.n,title:x.t,hold:true,at:Date.now()}).catch(()=>{});else db.doc('flags/'+x.n).delete().catch(()=>{})}}
+window.addEventListener('message',e=>{const f=document.getElementById('drf');if(!f||e.source!==f.contentWindow||!e.data||!e.data.flowGo||sel===null)return;const k=e.data.flowGo==='questions'?'interview':e.data.flowGo;const L=(LINKS[sel]||{})[k];if(L&&L[0]&&!L[0].startsWith('http'))openDr(sel,k)});
+function move(x,to){
+  const from=colOf(x); if(to===from)return;
+  over[x.n]={col:to,status:'pending'}; render();
+  if(db) db.doc('cards/'+x.n).set({n:x.n,title:x.t,from,col:to,status:'pending',at:Date.now()}).catch(()=>{});
+}
+document.getElementById('flt').addEventListener('click',e=>{const b=e.target.closest('.fb');if(!b)return;filt=filt===b.dataset.f?null:b.dataset.f;render()});
+board.addEventListener('click',e=>{const b=e.target.closest('.card');if(!b){if(sel!==null&&!e.target.closest('.ch')){sel=null;side.classList.remove('on');render()}return}sel=+b.dataset.n;render()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&drOpen){closeDr();return}if(e.key==='Escape'&&sel!==null){sel=null;side.classList.remove('on');render()}});
+board.addEventListener('keydown',e=>{if(e.key==='Enter'){const b=e.target.closest('.card');if(b){sel=+b.dataset.n;render()}}});
+let dragN=null;
+board.addEventListener('dragstart',e=>{const b=e.target.closest('.card');if(!b)return;dragN=+b.dataset.n;b.classList.add('drag');e.dataTransfer.effectAllowed='move';try{e.dataTransfer.setData('text/plain',String(dragN))}catch(_){}});
+board.addEventListener('dragend',()=>{dragN=null;board.querySelectorAll('.drag,.over').forEach(x=>x.classList.remove('drag','over'))});
+board.addEventListener('dragover',e=>{const c=e.target.closest('.col');if(!c||dragN===null)return;e.preventDefault();board.querySelectorAll('.col.over').forEach(x=>x!==c&&x.classList.remove('over'));c.classList.add('over')});
+board.addEventListener('drop',e=>{const c=e.target.closest('.col');if(!c||dragN===null)return;e.preventDefault();const x=D.items.find(i=>i.n===dragN);dragN=null;if(x)move(x,c.dataset.c)});
+render();
+(async()=>{try{db=await window.claude?.use?.('db')||null}catch(e){db=null}
+  if(!db){render();return}
+  db.doc('board/data').onSnapshot(s=>{const v=s.exists&&s.data();if(v&&Array.isArray(v.items)){D.items=v.items;updated=v.updatedAt||null;if(v.links)Object.assign(LINKS,v.links);render()}},()=>{});
+  db.collection('flags').onSnapshot(s=>{const f={};s.docs.forEach(d=>{const v=d.data();if(v&&v.hold)f[v.n]=v});flags=f;render()},()=>{});
+  db.collection('cards').onSnapshot(s=>{const o={};s.docs.forEach(d=>{const v=d.data();if(v&&D.cols.includes(v.col))o[v.n]={col:v.col,status:v.status}});over=o;render()},()=>{});
+})();
+
+const MODES={drawer:["Wide drawer","Almost full width, a strip of the board stays. Best for reading and answering. Recommended."],half:["Half drawer + Expand","Half width so the board stays useful; Expand goes full."],modal:["Big window","Centered, dimmed board. Focused, but hides the board."],full:["Full screen","Like a new page with Close. Most room, no board."],split:["Split view","Board left, page right, both usable. Cramped on laptops."]};
+function setMode(m){document.body.dataset.m=m;document.querySelectorAll('.mb').forEach(b=>b.classList.toggle('on',b.dataset.m===m));document.getElementById('why').textContent=MODES[m][1];if(drOpen)closeDr();
+ const dr=document.getElementById('dr'),wrap=document.getElementById('wrap');if(m==='split')wrap.prepend(dr);else document.body.appendChild(dr)}
+document.getElementById('modes').innerHTML=Object.keys(MODES).map(k=>`<button class="mb" data-m="${k}">${MODES[k][0]}</button>`).join('');
+document.getElementById('modes').addEventListener('click',e=>{const b=e.target.closest('.mb');if(b)setMode(b.dataset.m)});
+document.getElementById('xp').onclick=()=>{document.body.dataset.m='full'};
+document.getElementById('scrim').onclick=()=>closeDr();
+const _o=openDr;openDr=function(n,k){_o(n,k);document.getElementById('scrim').classList.add('on')};
+const _c=closeDr;closeDr=function(){_c();document.getElementById('scrim').classList.remove('on')};
+document.getElementById('drx').onclick=closeDr;
+setMode('drawer');
 </script></body></html>

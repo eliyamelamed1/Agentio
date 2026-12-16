@@ -19,7 +19,8 @@ header{display:flex;align-items:center;gap:14px;padding:12px 20px;border-bottom:
 .board{scrollbar-width:thin;scrollbar-color:#d6d7de transparent}
 .col.over .cards{background:#eceefd;outline:2px dashed #b9bdf0;outline-offset:-2px}
 .card.drag{opacity:.45}.card[draggable=true]{cursor:grab}
-.tg{display:inline-block;margin:6px 4px 0 0;font-size:11.5px;color:#5b5d68;background:#f1f2f6;border-radius:5px;padding:0 6px}.tg.w{color:#9a3b2b;background:#fbe9e5;font-weight:600}
+.tg{display:inline-block;margin:6px 4px 0 0;font-size:11.5px;color:#5b5d68;background:#f1f2f6;border-radius:5px;padding:0 6px}.tg.h{color:#5b5d68;background:#e9eaef;font-weight:600}.card.hold{opacity:.62;background:#f6f6f8}.card.hold:hover{opacity:1}
+.tg.w{color:#9a3b2b;background:#fbe9e5;font-weight:600}
 .ty{font-weight:700;font-size:11px;letter-spacing:.04em;text-transform:uppercase}.card.wt{box-shadow:inset 3px 0 0 #c0392b}
 .fb{font:inherit;font-size:12px;border:1px solid var(--line);background:#fff;border-radius:14px;padding:2px 10px;cursor:pointer;color:var(--ink2)}.fb.on{background:var(--ink);color:#fff;border-color:var(--ink)}
 .dr{position:fixed;top:0;right:0;bottom:0;width:calc(100vw - 56px);background:#fff;box-shadow:-10px 0 34px rgba(0,0,0,.16);border-left:1px solid var(--line);transform:translateX(105%);transition:transform .22s ease;z-index:20;display:flex;flex-direction:column}.dr.on{transform:none}
@@ -46,20 +47,21 @@ const D=__DATA__;
 const CC={"Backlog":"#9a9ca6","Todo":"#4a4fd6","Task enrichment":"#1f7a70","Approved (task)":"#2d8a5b","In progress":"#8a5a1f","Approved (Result)":"#7a4b86","Staging":"#b0588c","Production":"#1c1d22"};
 const MEANS={"Backlog":"An idea, not planned yet.","Todo":"Ready to be picked up.","Task enrichment":"Claude interviews you and writes the plan.","Approved (task)":"You approved the plan. Building can start.","In progress":"Being built.","Approved (Result)":"Built and checked. Waiting for release.","Staging":"In the develop branch.","Production":"Released on main."};
 const LINKS={88:{interview:["https://claude.ai/artifact/PEMzW4hUBKMqYv5SkgHTu4","3 questions, waiting for your answers"]},
-86:{interview:["pages/eval-questions.html","Answered (11 questions)"],plan:["pages/eval-plan.html","Plan saved in the issue. Waiting for your approval"],result:["pages/result.html","Sample result page"]}};
+86:{interview:["pages/eval-questions.html","Answered (11 questions)"],plan:["pages/eval-plan.html","Plan saved in the issue. Waiting for your approval"],build:["pages/build.html","Step 4 of 9: Build, T2 (sample)"],result:["pages/result.html","Sample result page"]}};
+const FLAG='<svg viewBox="0 0 12 12" width="10" height="10" fill="currentColor" aria-hidden="true" style="vertical-align:-1px"><path d="M2 1v10M2 1.5h7l-1.6 2.2L9 6H2" stroke="currentColor" stroke-width="1.2" fill="currentColor" stroke-linecap="round"/></svg>';
 const TC={Feature:'#4a4fd6',Bug:'#c0392b',Design:'#b0588c',Process:'#1f7a70',Docs:'#8a5a1f',Research:'#7a4b86',Setup:'#5b5d68'};
-const STAGES=[["interview","Interview"],["plan","Plan"],["result","Result"]];
+const STAGES=[["interview","Interview"],["plan","Plan"],["build","Build"],["result","Result"]];
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-let drOpen=false, filt=null, sel=null, over={}, db=null, updated=null;           // over[n] = {col, status}
+let flags={}, drOpen=false, filt=null, sel=null, over={}, db=null, updated=null;           // over[n] = {col, status}
 const colOf=x=>over[x.n]?over[x.n].col:x.c;
 const board=document.getElementById('board'), side=document.getElementById('side');
 function render(){
   const keepScroll=[...board.querySelectorAll('.cards')].map(c=>c.scrollTop), bx=board.scrollLeft;
   board.innerHTML='';
-  D.cols.forEach(c=>{const its=D.items.filter(x=>colOf(x)===c&&(!filt||x.type===filt||(filt==='_wait'&&x.wait)));const col=document.createElement('div');col.className='col';col.dataset.c=c;col.style.setProperty('--cc',CC[c]);
-    col.innerHTML=`<div class="ch">${esc(c)}<i>${its.length}</i></div><div class="cards">${its.map(x=>`<div class="card${sel===x.n?' sel':''}${x.wait?' wt':''}" draggable="true" tabindex="0" data-n="${x.n}"><small>#${x.n}${x.type?` <b class="ty" style="color:${TC[x.type]||'#5b5d68'}">· ${esc(x.type)}</b>`:''}</small>${esc(x.t)}${x.run?`<div class="run"><span class="dots"><i></i><i></i><i></i></span>Step ${x.run.step} of ${x.run.of}: ${esc(x.run.name)}</div>`:''}${over[x.n]&&over[x.n].status==='pending'?'<span class="pend">Move queued · Claude applies it</span>':(x.wait?'<span class="tg w">Waiting for you</span>':'')}${(x.tags||[]).map(g=>'<span class="tg">'+esc(g)+'</span>').join('')}</div>`).join('')||'<div class="empty" style="color:#9a9ca6;font-size:12.5px;padding:4px">Drop here</div>'}</div>`;
+  D.cols.forEach(c=>{const its=D.items.filter(x=>colOf(x)===c&&(!filt||x.type===filt||(filt==='_wait'&&x.wait&&!flags[x.n])||(filt==='_hold'&&flags[x.n])));const col=document.createElement('div');col.className='col';col.dataset.c=c;col.style.setProperty('--cc',CC[c]);
+    col.innerHTML=`<div class="ch">${esc(c)}<i>${its.length}</i></div><div class="cards">${its.map(x=>`<div class="card${sel===x.n?' sel':''}${x.wait&&!flags[x.n]?' wt':''}${flags[x.n]?' hold':''}" draggable="true" tabindex="0" data-n="${x.n}"><small>#${x.n}${x.type?` <b class="ty" style="color:${TC[x.type]||'#5b5d68'}">· ${esc(x.type)}</b>`:''}</small>${esc(x.t)}${x.run?`<div class="run"><span class="dots"><i></i><i></i><i></i></span>Step ${x.run.step} of ${x.run.of}: ${esc(x.run.name)}</div>`:''}${over[x.n]&&over[x.n].status==='pending'?'<span class="pend">Move queued · Claude applies it</span>':(flags[x.n]?'<span class="tg h">'+FLAG+' On hold</span>':(x.wait?'<span class="tg w">Waiting for you</span>':''))}${(x.tags||[]).map(g=>'<span class="tg">'+esc(g)+'</span>').join('')}</div>`).join('')||'<div class="empty" style="color:#9a9ca6;font-size:12.5px;padding:4px">Drop here</div>'}</div>`;
     board.appendChild(col)});
-  const f=document.getElementById('flt');f.innerHTML=['_wait',...Object.keys(TC)].map(k=>`<button class="fb${filt===k?' on':''}" data-f="${k}">${k==='_wait'?'Waiting for you':k}</button>`).join('');
+  const f=document.getElementById('flt');f.innerHTML=['_wait','_hold',...Object.keys(TC)].map(k=>`<button class="fb${filt===k?' on':''}" data-f="${k}">${k==='_wait'?'Waiting for you':k==='_hold'?'On hold':k}</button>`).join('');
   board.querySelectorAll('.cards').forEach((c,i)=>c.scrollTop=keepScroll[i]||0); board.scrollLeft=bx;
   document.getElementById('sub').textContent=D.items.length+' tasks · drag a card to another column, or click it'+(updated?' · updated '+new Date(updated).toLocaleString([], {day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}):'')+(db?'':' · offline: moves are not saved');
   if(sel!==null) panel();
@@ -69,8 +71,10 @@ function panel(){
   side.innerHTML=`<button class="x" id="cl" style="float:right;border:1px solid var(--line);background:#fff;border-radius:8px;padding:3px 10px;font:inherit;cursor:pointer">Close</button><small style="color:#5b5d68">#${x.n}${x.type?` <b class="ty" style="color:${TC[x.type]||'#5b5d68'}">· ${esc(x.type)}</b>`:''}</small><h2>${esc(x.t)}</h2><span class="st">${esc(c)}</span>${x.wait?' <span class="tg w">Waiting for you</span>':''}${(x.tags||[]).map(g=>' <span class="tg">'+esc(g)+'</span>').join('')}<p>${esc(MEANS[c])}</p>
 <div class="stg">${STAGES.map(([k,nm])=>{const L=(LINKS[x.n]||{})[k];const u=L&&L[0];return `<div class="sr"><span class="dot ${L?'on':''}"></span><span class="sn">${nm}<small>${esc(L?L[1]:'Not created yet')}</small></span>${u?(u.startsWith('http')?`<a class="btn" href="${esc(u)}" target="_blank" rel="noopener">Open</a>`:`<button class="btn" data-open="${esc(k)}">Open</button>`):''}</div>`}).join('')}</div>
 <a class="btn p" href="https://github.com/eliyamelamed1/Agentio/issues/${x.n}" target="_blank" rel="noopener">Open the issue on GitHub</a>
+<button class="btn" id="fl">${FLAG} ${flags[x.n]?'Remove the flag':'Flag: do not work on this now'}</button>
 <button class="btn" id="cp">Copy: "Work on #${x.n}"</button>
 <div class="hint" id="h">Drag the card to another column to move it. Claude applies it to the GitHub issue (the card says "Move queued" until then).</div>`;
+  document.getElementById('fl').onclick=()=>toggleFlag(x);
   document.getElementById('cl').onclick=()=>{sel=null;side.classList.remove('on');render()};
   document.getElementById('cp').onclick=async()=>{try{await navigator.clipboard.writeText('Work on #'+x.n);document.getElementById('h').textContent='Copied. Paste it to Claude.'}catch(e){document.getElementById('h').textContent='Copy failed. Type: Work on #'+x.n}};
 }
@@ -83,6 +87,8 @@ document.getElementById('drx').onclick=closeDr;
 document.getElementById('drtabs').addEventListener('click',e=>{const b=e.target.closest('.drtab');if(b&&!b.disabled)openDr(sel,b.dataset.k)});
 side.addEventListener('click',e=>{const b=e.target.closest('[data-open]');if(b)openDr(sel,b.dataset.open)});
 document.addEventListener('click',e=>{if(drOpen&&!e.target.closest('#dr,[data-open]')){closeDr()}},true);
+function toggleFlag(x){const on=!flags[x.n];if(on)flags[x.n]={hold:true};else delete flags[x.n];render();if(db){if(on)db.doc('flags/'+x.n).set({n:x.n,title:x.t,hold:true,at:Date.now()}).catch(()=>{});else db.doc('flags/'+x.n).delete().catch(()=>{})}}
+window.addEventListener('message',e=>{const f=document.getElementById('drf');if(!f||e.source!==f.contentWindow||!e.data||!e.data.flowGo||sel===null)return;const k=e.data.flowGo==='questions'?'interview':e.data.flowGo;const L=(LINKS[sel]||{})[k];if(L&&L[0]&&!L[0].startsWith('http'))openDr(sel,k)});
 function move(x,to){
   const from=colOf(x); if(to===from)return;
   over[x.n]={col:to,status:'pending'}; render();
@@ -101,6 +107,7 @@ render();
 (async()=>{try{db=await window.claude?.use?.('db')||null}catch(e){db=null}
   if(!db){render();return}
   db.doc('board/data').onSnapshot(s=>{const v=s.exists&&s.data();if(v&&Array.isArray(v.items)){D.items=v.items;updated=v.updatedAt||null;if(v.links)Object.assign(LINKS,v.links);render()}},()=>{});
+  db.collection('flags').onSnapshot(s=>{const f={};s.docs.forEach(d=>{const v=d.data();if(v&&v.hold)f[v.n]=v});flags=f;render()},()=>{});
   db.collection('cards').onSnapshot(s=>{const o={};s.docs.forEach(d=>{const v=d.data();if(v&&D.cols.includes(v.col))o[v.n]={col:v.col,status:v.status}});over=o;render()},()=>{});
 })();
 </script></body></html>

@@ -989,5 +989,10 @@ render(false);
   }));
 })();
 </script>
+<script>/* stage nav: Questions / Plan / Build / Result are links (inside the board drawer they tell the board to switch page) */
+(function(){var nav=document.querySelector('.steps-nav');if(!nav)return;var f=location.pathname.split('/').pop();var pre=f.indexOf('eval-')===0?'eval-':'';
+nav.querySelectorAll('li').forEach(function(li){var t=li.textContent.trim().toLowerCase();var st=t.indexOf('question')===0?'questions':t.indexOf('plan')===0?'plan':t.indexOf('build')===0?'build':t.indexOf('result')===0?'result':null;if(!st)return;li.style.cursor='pointer';li.setAttribute('role','link');li.tabIndex=0;
+function go(e){e.preventDefault();if(parent!==window)parent.postMessage({flowGo:st},'*');else location.href=(st==='build'||st==='result'?'':pre)+st+'.html'}
+li.addEventListener('click',go);li.addEventListener('keydown',function(e){if(e.key==='Enter')go(e)});var a=li.querySelector('a');if(a)a.removeAttribute('href')})})();</script>
 </body>
 </html>

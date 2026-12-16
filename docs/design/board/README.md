@@ -8,3 +8,5 @@
 
 - Running tasks: a card with `run: {step, of, name}` in `board/data` shows "Step 4 of 9: Build, T2" with pulsing dots (owner's pick, 16 Dec). Claude writes `run` while a flow runs and removes it when it ends.
 - A card opens the task's Interview / Plan / Result pages in a drawer (the real pages, loaded as the artifact's own files under `pages/`). Click outside, Esc or Close leaves.
+- Stage nav: Questions · Plan · Build · Result in every page are links. In the drawer they tell the board (postMessage `flowGo`) to switch page; on their own they open the sibling file. `pages/build.html` is the Build stage sample.
+- Flag (owner, 16 Dec): the owner can flag a task "do not work on this now". The page writes db doc `flags/<n>`; the card shows "On hold" (dimmed, one chip only). Claude reads `flags` before taking a task and skips flagged ones; unflagging puts it back. Open options page: `open-and-running-options.html`.
