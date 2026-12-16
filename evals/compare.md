@@ -29,6 +29,10 @@ and two small invented ones. Each folder holds:
 
 ## One run, step by step
 
+`node evals/compare-run.js check` proves each task's hidden tests fail on its start and pass on its fix; `run`, `judge` and
+`results` (all with `--out <scratch dir>`) do the steps below and write `results.json` with the verdict. They call a signed-in
+`claude -p`, so no test runs them.
+
 1. Copy the start into a fresh folder and make it a git repository with one commit. Side A: install the kit and commit it.
 2. Run the side's prompt with `claude -p --output-format json`. While the flow waits for its owner, the stand-in answers in the same
    session (`--resume`), at most 4 times. Every call's tokens and cost are summed.

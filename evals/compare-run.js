@@ -1,0 +1,221 @@
+'use strict';
+// The runs of the flow-against-a-plain-prompt eval (evals/compare.md). It calls a signed-in `claude -p`; nothing here runs in the tests.
+//   node evals/compare-run.js check  --out <dir>                    each task's hidden tests fail on its start and pass on its fix
+//   node evals/compare-run.js run    --out <dir> [--tasks a,b] [--sides A,B] [--round 1] [--jobs 5]
+//                                                                   one headless run per task and side, then its diff and hidden tests
+//   node evals/compare-run.js judge  --out <dir> [--seed n]         one fresh blind judge per task: two diffs labelled X and Y
+//   node evals/compare-run.js results --out <dir>                   <dir>/results.json and the verdict (evals/compare.js)
+//   node evals/compare-run.js rescore --out <dir>                   the hidden tests again on every finished run
+//   node evals/compare-run.js report --out <dir>                    the owner's page (Markdown) from results.json, on stdout
+// Usage: a resumed call reports the session's totals so far, so a run's tokens and cost are its last call's (the largest).
+// <dir> is outside the repo (a scratch folder). Each run is <dir>/runs/<task>-<side>-<round>/: repo/ (the copy), calls/*.json (each
+// claude call's answer), run.json (the numbers). Judges: <dir>/judge/<task>.prompt.md, .answer.json, .key.json (the labels).
+const fs = require('fs'); const os = require('os'); const path = require('path'); const cp = require('child_process');
+const ROOT = path.resolve(__dirname, '..'); const CASES = path.join(__dirname, 'cases', 'compare');
+const SPEC = JSON.parse(fs.readFileSync(path.join(__dirname, 'compare-spec.json'), 'utf8'));
+const TOOLS = 'Read,Edit,Write,Grep,Glob,Agent,Skill,TodoWrite,Bash(node:*),Bash(npm:*),Bash(git:*),Bash(ls:*),Bash(cat:*),Bash(cd:*),Bash(mkdir:*),Bash(find:*),Bash(grep:*),Bash(head:*),Bash(wc:*)';
+// The kit's own files: left out of the diff the judge reads (they would tell the side) and of the changed lines.
+const KIT_PATHS = ['.claude', '.flow', 'agentio.config.json', 'modules.json', 'docs/flow-stats', 'docs/flow-reports', 'docs/decisions', 'docs/guide.html', 'docs/overview.html', 'CLAUDE.md', 'AGENTS.md'];
+const STAND_IN_CALLS = 6;
+
+const argv = process.argv.slice(2); const cmd = argv[0];
+const opt = (k, d) => { const i = argv.indexOf(k); return i >= 0 ? argv[i + 1] : d; };
+const OUT = opt('--out') && path.resolve(opt('--out'));
+const sh = (file, args, o) => cp.spawnSync(file, args, Object.assign({ encoding: 'utf8', maxBuffer: 256 * 1024 * 1024 }, o));
+const git = (cwd, ...a) => { const r = sh('git', ['-c', 'user.email=eval@example.com', '-c', 'user.name=eval'].concat(a), { cwd }); if (r.status !== 0) throw new Error('git ' + a.join(' ') + ': ' + r.stderr); return r.stdout; };
+const cases = () => fs.readdirSync(CASES).filter((d) => fs.existsSync(path.join(CASES, d, 'case.json'))).sort()
+  .map((id) => Object.assign(JSON.parse(fs.readFileSync(path.join(CASES, id, 'case.json'), 'utf8')), { dir: path.join(CASES, id), task: fs.readFileSync(path.join(CASES, id, 'task.md'), 'utf8').trim() }));
+const copyDir = (from, to) => fs.cpSync(from, to, { recursive: true });
+
+/** A fresh git repository at `to` holding the task's start (or its fix: the merged commit, or the reference files over the start). */
+function materialize(c, to, which) {
+  fs.mkdirSync(to, { recursive: true });
+  if (c.commit) { const r = sh('sh', ['-c', 'git archive "$1" | tar -x -C "$2"', 'x', which === 'fix' ? c.fix : c.commit, to], { cwd: ROOT }); if (r.status !== 0) throw new Error(r.stderr); }
+  else { copyDir(path.join(c.dir, c.project), to); if (which === 'fix') copyDir(path.join(c.dir, c.reference), to); }
+  git(to, 'init', '-q', '-b', 'main'); git(to, 'add', '-A'); git(to, 'commit', '-qm', 'start'); return git(to, 'rev-parse', 'HEAD').trim();
+}
+/** The hidden tests copied in and run with the ones the task names (alsoRun), these as they were at `start` (beside the original, so
+ *  its requires still resolve): tests a run added or changed in them do not count. { passed, total, out }. */
+function hiddenTests(c, repo, start) {
+  const files = []; const put = (to, text) => { fs.mkdirSync(path.dirname(path.join(repo, to)), { recursive: true }); fs.writeFileSync(path.join(repo, to), text); files.push(to); };
+  for (const [from, to] of Object.entries(c.hidden)) put(to, fs.readFileSync(path.join(c.dir, from)));
+  for (const f of c.alsoRun || []) put(path.posix.join(path.posix.dirname(f), 'hidden-start-' + path.posix.basename(f)), git(repo, 'show', start + ':' + f));
+  const env = Object.assign({}, process.env); delete env.NODE_TEST_CONTEXT; delete env.CLAUDE_PROJECT_DIR;
+  const r = sh(process.execPath, ['--test', '--test-reporter=tap'].concat(files), { cwd: repo, env, timeout: 600000 });
+  const num = (k) => { const m = new RegExp('^# ' + k + ' (\\d+)', 'm').exec(r.stdout || ''); return m ? Number(m[1]) : 0; };
+  return { passed: num('pass'), total: num('tests'), out: (r.stdout || '') + (r.stderr || '') };
+}
+
+function check() {
+  let bad = 0;
+  for (const c of cases()) {
+    const base = fs.mkdtempSync(path.join(os.tmpdir(), 'cmpcheck-'));
+    const start = path.join(base, 'start'); const s0 = materialize(c, start, 'start'); const s = hiddenTests(c, start, s0);
+    const fix = path.join(base, 'fix'); const f0 = materialize(c, fix, 'fix'); const f = hiddenTests(c, fix, f0);
+    const ok = s.passed < s.total && f.total > 0 && f.passed === f.total; if (!ok) bad++;
+    console.log((ok ? '✓ ' : '✗ ') + c.id + '  start ' + s.passed + '/' + s.total + ' · fix ' + f.passed + '/' + f.total);
+    if (!ok) console.log(f.out.split('\n').filter((l) => /^not ok|Error/.test(l)).slice(0, 10).join('\n'));
+    fs.rmSync(base, { recursive: true, force: true });
+  }
+  process.exit(bad ? 1 : 0);
+}
+
+/** One claude -p call in `repo`, its JSON answer kept as calls/<n>.json; a promise of the answer. */
+function claude(repo, callsDir, n, prompt, resume) {
+  const args = ['-p', prompt, '--model', SPEC.models.run, '--output-format', 'json', '--allowedTools', TOOLS, '--setting-sources', 'project,local', '--strict-mcp-config', '--max-turns', '200'].concat(resume ? ['--resume', resume] : []);
+  const env = Object.assign({}, process.env); delete env.CLAUDE_PROJECT_DIR; delete env.CLAUDECODE; delete env.NODE_TEST_CONTEXT;
+  return new Promise((resolve) => {
+    const child = cp.spawn('claude', args, { cwd: repo, env, stdio: ['ignore', 'pipe', 'pipe'] }); let out = ''; let err = '';
+    const timer = setTimeout(() => child.kill('SIGTERM'), 90 * 60 * 1000);
+    child.stdout.on('data', (d) => { out += d; }); child.stderr.on('data', (d) => { err += d; });
+    child.on('close', (code) => {
+      clearTimeout(timer); let j = null; try { j = JSON.parse(out); } catch (e) { j = { is_error: true, result: 'no JSON (exit ' + code + '): ' + (out + err).slice(-2000) }; }
+      fs.writeFileSync(path.join(callsDir, n + '.json'), JSON.stringify(j, null, 2)); resolve(j);
+    });
+  });
+}
+/** The stand-in owner: what it answers when the flow stops for its owner. Approves; questions get "decide yourself". */
+function standIn(result) {
+  const t = String(result || '');
+  if (/🔴 Need you/.test(t)) return /question|read-back|interview/i.test(t) && !/plan page|explain page/i.test(t) ? 'Yes, the read-back is right. Decide every open question yourself, as you think best, and go on.' : '/flow ok';
+  return null;
+}
+const flowOpen = (repo) => { try { const s = JSON.parse(fs.readFileSync(path.join(repo, '.flow', 'state.json'), 'utf8')); return !!s.active; } catch (e) { return false; } };
+const tokensOf = (j) => { const u = j.modelUsage ? Object.values(j.modelUsage) : []; if (u.length) return u.reduce((n, m) => n + (m.inputTokens || 0) + (m.outputTokens || 0) + (m.cacheReadInputTokens || 0) + (m.cacheCreationInputTokens || 0), 0);
+  const x = j.usage || {}; return (x.input_tokens || 0) + (x.output_tokens || 0) + (x.cache_read_input_tokens || 0) + (x.cache_creation_input_tokens || 0); };
+
+async function runOne(c, side, round) {
+  const dir = path.join(OUT, 'runs', c.id + '-' + side + '-' + round); const repo = path.join(dir, 'repo'); const calls = path.join(dir, 'calls');
+  if (fs.existsSync(path.join(dir, 'run.json'))) return JSON.parse(fs.readFileSync(path.join(dir, 'run.json'), 'utf8'));
+  fs.rmSync(dir, { recursive: true, force: true }); fs.mkdirSync(calls, { recursive: true });
+  const start = materialize(c, repo, 'start');
+  // Side B: a copy without any kit. Side A: today's kit (this checkout's sources). A past task of this repository ran in the kit's own
+  // home, so its copy keeps its home config and gets a home install (a repo install guards every kit source and the flow dead-ends).
+  const drop = side === 'A' && c.commit ? ['.claude'] : ['.claude', 'agentio.config.json', 'CLAUDE.md', 'AGENTS.md'];
+  for (const p of drop) fs.rmSync(path.join(repo, p), { recursive: true, force: true });
+  git(repo, 'add', '-A'); git(repo, 'commit', '-qm', 'no kit', '--allow-empty');
+  if (side === 'A') { const r = sh(process.execPath, [path.join(ROOT, 'install.js')].concat(c.commit ? ['--home', repo] : [repo]), { cwd: repo }); if (r.status !== 0) throw new Error('install: ' + r.stderr); git(repo, 'add', '-A'); git(repo, 'commit', '-qm', 'kit'); }
+  const base = git(repo, 'rev-parse', 'HEAD').trim(); const t0 = Date.now();
+  const prompt = side === 'A' ? '/flow ' + c.task : c.task + '\n\nTest it.';
+  const answers = []; let j = await claude(repo, calls, 1, prompt, null); answers.push(j);
+  for (let n = 2; side === 'A' && n <= STAND_IN_CALLS && j.session_id; n++) {
+    if (!flowOpen(repo)) break; // closed: the owner's last ok was given (a "Need you" after it asks only to commit or push)
+    const say = standIn(j.result) || 'Go on to the end.';
+    j = await claude(repo, calls, n, say, j.session_id); answers.push(j);
+  }
+  const ms = Date.now() - t0;
+  git(repo, 'add', '-A'); const ex = KIT_PATHS.map((p) => ':!' + p);
+  const diff = git(repo, 'diff', '--cached', base, '--', '.', ...ex);
+  const stat = git(repo, 'diff', '--cached', '--numstat', base, '--', '.', ...ex).trim().split('\n').filter(Boolean);
+  const lines = stat.reduce((n, l) => n + (Number(l.split('\t')[0]) || 0) + (Number(l.split('\t')[1]) || 0), 0);
+  fs.writeFileSync(path.join(dir, 'work.diff'), diff);
+  const t = hiddenTests(c, repo, start); fs.writeFileSync(path.join(dir, 'hidden-tests.txt'), t.out);
+  const run = { task: c.id, side, round, start, calls: answers.length, ms, tokens: Math.max(0, ...answers.map(tokensOf)), costUsd: Math.round(Math.max(0, ...answers.map((a) => a.total_cost_usd || 0)) * 10000) / 10000,
+    models: Object.keys(answers[answers.length - 1].modelUsage || {}),
+    turns: answers.reduce((n, a) => n + (a.num_turns || 0), 0), errors: answers.filter((a) => a.is_error).length, lines, testsPassed: t.passed, testsTotal: t.total, flowOpenAtEnd: side === 'A' ? flowOpen(repo) : null, last: String(j.result || '').slice(-600) };
+  fs.writeFileSync(path.join(dir, 'run.json'), JSON.stringify(run, null, 2)); console.log(c.id + ' ' + side + ': ' + run.testsPassed + '/' + run.testsTotal + ' tests, ' + run.lines + ' lines, ' + Math.round(ms / 60000) + ' min, ' + run.tokens + ' tokens, $' + run.costUsd);
+  return run;
+}
+async function runAll() {
+  const want = opt('--tasks') ? opt('--tasks').split(',') : null; const sides = (opt('--sides') || 'A,B').split(','); const round = Number(opt('--round') || 1);
+  const jobs = []; for (const c of cases().filter((x) => !want || want.includes(x.id))) for (const s of sides) jobs.push([c, s]);
+  let i = 0; const worker = async () => { while (i < jobs.length) { const [c, s] = jobs[i++]; try { await runOne(c, s, round); } catch (e) { console.log(c.id + ' ' + s + ': FAILED ' + e.message); } } };
+  await Promise.all(Array.from({ length: Number(opt('--jobs') || 5) }, worker));
+}
+
+const JUDGE = (c, X, Y) => `You are judging two attempts at the same programming task. You did not write either. Score each from 0 to 10 against the rubric.
+Judge only the change itself (the diff). Do not guess how either was made, and do not reward length.
+
+## The task, as both attempts were given it
+
+${c.task}
+
+## The rubric
+
+${fs.readFileSync(path.join(c.dir, 'rubric.md'), 'utf8').trim()}
+
+## Attempt X (diff against the start)
+
+\`\`\`diff
+${X || '(no change)'}
+\`\`\`
+
+## Attempt Y (diff against the start)
+
+\`\`\`diff
+${Y || '(no change)'}
+\`\`\`
+
+Answer with ONE JSON object and nothing else: {"X": <0-10>, "Y": <0-10>, "why": "<two or three sentences: what decided each score>"}`;
+const rnd = (seed) => () => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648; };
+
+function judge() {
+  const round = Number(opt('--round') || 1); const r = rnd(Number(opt('--seed') || Date.now() % 100000)); const jd = path.join(OUT, 'judge'); fs.mkdirSync(jd, { recursive: true });
+  const empty = fs.mkdtempSync(path.join(os.tmpdir(), 'cmpjudge-')); // a folder with no project and no kit: the judge reads only its prompt
+  for (const c of cases()) {
+    const diff = (s) => { const f = path.join(OUT, 'runs', c.id + '-' + s + '-' + round, 'work.diff'); return fs.existsSync(f) ? fs.readFileSync(f, 'utf8') : null; };
+    if (diff('A') === null || diff('B') === null) { console.log(c.id + ': runs missing'); continue; }
+    const name = c.id + '-' + round; if (fs.existsSync(path.join(jd, name + '.answer.json'))) continue;
+    const key = r() < 0.5 ? { X: 'A', Y: 'B' } : { X: 'B', Y: 'A' }; const prompt = JUDGE(c, diff(key.X), diff(key.Y));
+    fs.writeFileSync(path.join(jd, name + '.prompt.md'), prompt); fs.writeFileSync(path.join(jd, name + '.key.json'), JSON.stringify(key));
+    const env = Object.assign({}, process.env); delete env.CLAUDE_PROJECT_DIR; delete env.CLAUDECODE;
+    const res = sh('claude', ['-p', '--model', SPEC.models.judge, '--output-format', 'json', '--tools', '', '--setting-sources', '', '--strict-mcp-config'], { cwd: empty, env, input: prompt, timeout: 900000 });
+    let j = null; try { j = JSON.parse(res.stdout); } catch (e) { console.log(c.id + ': judge gave no JSON ' + res.stderr); continue; }
+    const m = /\{[\s\S]*\}/.exec(String(j.result || '')); let a = null; try { a = JSON.parse(m[0]); } catch (e) { /* below */ }
+    if (!a || typeof a.X !== 'number' || typeof a.Y !== 'number') { console.log(c.id + ': unreadable answer: ' + j.result); continue; }
+    fs.writeFileSync(path.join(jd, name + '.answer.json'), JSON.stringify(Object.assign(a, { tokens: tokensOf(j), costUsd: j.total_cost_usd }), null, 2));
+    console.log(c.id + ': X ' + a.X + ', Y ' + a.Y);
+  }
+  fs.rmSync(empty, { recursive: true, force: true });
+}
+
+function results() {
+  const out = {}; const judges = [];
+  for (const c of cases()) {
+    out[c.id] = { A: [], B: [] };
+    for (const d of fs.readdirSync(path.join(OUT, 'runs')).filter((x) => x.startsWith(c.id + '-'))) {
+      const run = JSON.parse(fs.readFileSync(path.join(OUT, 'runs', d, 'run.json'), 'utf8')); const name = c.id + '-' + run.round;
+      const ans = path.join(OUT, 'judge', name + '.answer.json'); if (!fs.existsSync(ans)) continue;
+      const a = JSON.parse(fs.readFileSync(ans, 'utf8')); const key = JSON.parse(fs.readFileSync(path.join(OUT, 'judge', name + '.key.json'), 'utf8'));
+      const label = key.X === run.side ? 'X' : 'Y'; out[c.id][run.side].push(Object.assign({ score: a[label] }, run));
+      if (run.side === 'A') judges.push({ task: c.id, round: run.round, key, X: a.X, Y: a.Y, why: a.why, tokens: a.tokens, costUsd: a.costUsd });
+    }
+  }
+  const verdict = require('./compare.js').decide(SPEC, out);
+  fs.writeFileSync(path.join(OUT, 'results.json'), JSON.stringify({ results: out, judges, verdict }, null, 2)); console.log(JSON.stringify(verdict, null, 2));
+}
+
+/** The hidden tests again on every finished run (after a change to how they are counted); the run's own work is not touched. */
+function rescore() {
+  for (const d of fs.readdirSync(path.join(OUT, 'runs'))) {
+    const f = path.join(OUT, 'runs', d, 'run.json'); if (!fs.existsSync(f)) continue; const run = JSON.parse(fs.readFileSync(f, 'utf8'));
+    const c = cases().find((x) => x.id === run.task); const t = hiddenTests(c, path.join(OUT, 'runs', d, 'repo'), run.start);
+    fs.writeFileSync(path.join(OUT, 'runs', d, 'hidden-tests.txt'), t.out); Object.assign(run, { testsPassed: t.passed, testsTotal: t.total }); fs.writeFileSync(f, JSON.stringify(run, null, 2));
+    console.log(d + ': ' + t.passed + '/' + t.total);
+  }
+}
+
+function report() {
+  const R = JSON.parse(fs.readFileSync(path.join(OUT, 'results.json'), 'utf8')); const v = R.verdict; const cs = cases();
+  const m = (x) => Math.round(x / 60000) + ' min'; const k = (x) => (x / 1e6).toFixed(1) + 'M'; const usd = (x) => '$' + x.toFixed(2);
+  const all = (side, f) => Object.values(R.results).flatMap((r) => r[side]).reduce((n, x) => n + f(x), 0);
+  const rows = cs.map((c) => { const t = v.perTask.find((x) => x.id === c.id); const r = R.results[c.id]; const one = (s, f) => r[s].map(f).join(' / ');
+    return '| ' + c.id + ' (' + c.kind + ') | ' + one('A', (x) => x.score) + ' · ' + one('B', (x) => x.score) + ' | ' + one('A', (x) => x.testsPassed + '/' + x.testsTotal) + ' · ' + one('B', (x) => x.testsPassed + '/' + x.testsTotal)
+      + ' | ' + one('A', (x) => m(x.ms)) + ' · ' + one('B', (x) => m(x.ms)) + ' | ' + one('A', (x) => k(x.tokens)) + ' · ' + one('B', (x) => k(x.tokens)) + ' | ' + one('A', (x) => usd(x.costUsd)) + ' · ' + one('B', (x) => usd(x.costUsd))
+      + ' | ' + one('A', (x) => x.lines) + ' · ' + one('B', (x) => x.lines) + ' | ' + (t.winner === 'A' ? 'flow' : t.winner === 'B' ? 'plain' : 'tie') + ' |'; });
+  const costRatio = all('B', (x) => x.costUsd) ? (all('A', (x) => x.costUsd) / all('B', (x) => x.costUsd)).toFixed(1) : '?';
+  console.log(['| Task | Score (flow · plain) | Hidden tests | Wall time | Tokens | Cost | Changed lines | Higher |', '|---|---|---|---|---|---|---|---|'].concat(rows,
+    ['| **All** | ' + v.wins + ' flow · ' + v.losses + ' plain · ' + v.ties + ' tie | ' + v.tests.A + ' · ' + v.tests.B + ' | ' + m(all('A', (x) => x.ms)) + ' · ' + m(all('B', (x) => x.ms)) + ' | ' + k(v.tokens.A) + ' · ' + k(v.tokens.B)
+      + ' (' + v.tokenRatio + '×) | ' + usd(all('A', (x) => x.costUsd)) + ' · ' + usd(all('B', (x) => x.costUsd)) + ' (' + costRatio + '×) | | |', '',
+     '**Verdict (rule of `evals/compare.js`):** ' + v.verdict + (v.why.length ? ': ' + v.why.join('; ') : '') + '. Close: ' + (v.close ? 'yes' : 'no') + '.', '',
+     '## What the judge said', ''], R.judges.map((j) => '- **' + j.task + '** (X was ' + (j.key.X === 'A' ? 'the flow' : 'plain') + '): X ' + j.X + ', Y ' + j.Y + '. ' + j.why)).join('\n'));
+}
+
+if (!OUT && cmd !== 'check') { console.error('--out <dir> is needed'); process.exit(2); }
+if (cmd === 'check') check();
+else if (cmd === 'run') runAll();
+else if (cmd === 'judge') judge();
+else if (cmd === 'results') results();
+else if (cmd === 'report') report();
+else if (cmd === 'rescore') rescore();
+else { console.error('usage: node evals/compare-run.js check | run | judge | results | report --out <dir>'); process.exit(2); }

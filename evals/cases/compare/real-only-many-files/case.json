@@ -1,0 +1,2 @@
+{ "id": "real-only-many-files", "kind": "small feature", "commit": "ee41fd21be2cc4e579a60c7c63329480238c6c97", "fix": "6f1fbafe1ae6a8c1df60413a855f06bd0cc4ec9a",
+  "hidden": { "hidden/only-many.hidden.js": "test/hidden-only-many.test.js" }, "alsoRun": [] }

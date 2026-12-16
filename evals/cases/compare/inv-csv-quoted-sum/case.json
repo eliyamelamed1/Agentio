@@ -1,0 +1,2 @@
+{ "id": "inv-csv-quoted-sum", "kind": "bug fix", "project": "project", "reference": "reference",
+  "hidden": { "hidden/sum.hidden.js": "test/hidden-sum.test.js" }, "alsoRun": ["test/sum.test.js"] }

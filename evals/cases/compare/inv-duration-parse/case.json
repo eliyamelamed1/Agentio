@@ -1,0 +1,2 @@
+{ "id": "inv-duration-parse", "kind": "small feature", "project": "project", "reference": "reference",
+  "hidden": { "hidden/duration.hidden.js": "test/hidden-duration.test.js" }, "alsoRun": ["test/duration.test.js"] }
