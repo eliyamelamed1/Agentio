@@ -5,7 +5,7 @@
 //                                                                   one headless run per task and side, then its diff and hidden tests
 //   node evals/compare-run.js judge  --out <dir> [--seed n]         one fresh blind judge per task: two diffs labelled X and Y
 //   node evals/compare-run.js results --out <dir>                   <dir>/results.json and the verdict (evals/compare.js)
-//   node evals/compare-run.js continue --out <dir>                  a flow run that ended open goes on in its session (up to 10 more stops)
+//   node evals/compare-run.js continue --out <dir> [--tasks a,b]    a flow run that ended open goes on in its session (up to 10 more stops)
 //   node evals/compare-run.js rescore --out <dir>                   the hidden tests again on every finished run
 //   node evals/compare-run.js report --out <dir>                    the owner's page (Markdown) from results.json, on stdout
 // Usage: a resumed call reports the session's totals so far, so a run's tokens and cost are its last call's (the largest).
@@ -147,6 +147,7 @@ function finish(c, r) {
 async function continueOpen() {
   for (const d of fs.readdirSync(path.join(OUT, 'runs')).filter((x) => /-A-\d+$/.test(x))) {
     const dir = path.join(OUT, 'runs', d); const f = path.join(dir, 'run.json'); if (!fs.existsSync(f)) continue; const run = JSON.parse(fs.readFileSync(f, 'utf8')); if (!run.flowOpenAtEnd) continue;
+    if (opt('--tasks') && !opt('--tasks').split(',').includes(run.task)) continue;
     const c = cases().find((x) => x.id === run.task); const repo = path.join(dir, run.repo); const calls = path.join(dir, 'calls');
     const answers = fs.readdirSync(calls).sort((a, b) => parseInt(a, 10) - parseInt(b, 10)).map((x) => JSON.parse(fs.readFileSync(path.join(calls, x), 'utf8')));
     const base = run.base || git(repo, 'log', '--format=%H %s').split('\n').map((l) => l.split(' ')).filter((x) => x[1] === 'kit').map((x) => x[0]).pop();
