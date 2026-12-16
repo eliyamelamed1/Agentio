@@ -4,12 +4,5 @@ One line per lesson: date · repo · the rule. Read at the start of every flow. 
 - 2026-12-04 · Agentio · A plan promised six parts and one had no task; a critic missed it because it was asked to find problems in the text, not to check that every promise has a task. Coverage is checked by the build (delivers ↔ covers) and is the critic's first step.
 - 2026-12-04 · Agentio · Renaming or merging a task can hide what it used to cover. After any rename, rerun the coverage check.
 - 2026-12-04 · Agentio · The author writes the reviewer's brief, so the reviewer inherits the author's blind spots. A review brief starts from the user's words, and names what to count, not only "find problems".
-- 2026-12-08 · throne-game · A request to see a look or a style gets at most 2 questions; build the real options instead of asking about them.
-- 2026-12-08 · throne-game · Small non-blocking plan-critic notes go into the work, not another critic round.
-- 2026-12-09 · Agentio · A plan task lists every file its change touches, also the registries and generated files that change with it (an id list, a "depends on" list, a generated page); else the user is called mid-flow to add a file.
-- 2026-12-09 · Agentio · A test that gets locked pins only its own task's rule: read the later tasks of the plan first and do not pin what they will change.
-- 2026-12-09 · Agentio · While checks are red and a fix is running, do not end the turn: wait for the builder in the foreground; each stop runs the full suite and counts a red round.
-- 2026-12-11 · Agentio · A power that removes a call to the user is the user's choice, asked as its own plain question; never list it under decided.
-- 2026-12-11 · Agentio · A security fix is done only when the honest path still works: add must-pass probes for ordinary project files beside the must-block ones.
-- 2026-12-13 · Agentio · Give the supervisor the builder's exact proposed text, never a shortened version of your own.
-- 2026-12-13 · Agentio · A rule that reads text is fixed with the exact pattern and a must-pass list of ordinary code in the same change.
+- 2026-12-16 · Agentio · When a problem shows up, find and fix the root cause, not a small patch that works around it. A workaround hides the problem and it comes back; if the root cause is out of reach (a blocked setting, someone else's code), say so and open an issue for it.
+- 2026-12-16 · Agentio · The owner wants the least effort: when something cannot be done from the session (a repo setting, a browser step, someone else's system), never hand them a to-do. Write a self-contained handoff prompt for Claude in the browser (Claude in Chrome or Claude on the web) that does every step itself and asks the owner only for the final confirm click, and put it in the task. Try every way to do it from here first.
