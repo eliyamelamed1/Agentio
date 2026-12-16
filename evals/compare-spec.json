@@ -4,7 +4,7 @@
   "blind": true,
   "runsPerSide": 1,
   "sides": {
-    "A": { "name": "the flow", "kit": "installed in the task's copy (node install.js <copy>), loose way; the prompt is /flow <task>; the owner's stops are answered by a stand-in that approves" },
+    "A": { "name": "the flow", "kit": "an invented task: installed in the copy (node install.js <copy>); a past task: as committed at that commit (the kit's own home); loose way; the prompt is /flow <task>; every owner stop is answered by a stand-in that approves (evals/compare.md)" },
     "B": { "name": "plain prompt", "kit": "none: the same copy without .claude/ and agentio.config.json, project and local settings only; the prompt is the task and 'test it'" }
   },
   "models": { "run": "haiku", "judge": "sonnet" },

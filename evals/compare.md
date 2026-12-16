@@ -6,9 +6,12 @@ design of [ablation.md](ablation.md); the sides and tasks are in [compare-spec.j
 
 ## The two sides
 
-- **A, the flow.** The kit installed in the task's copy (`node install.js <copy>`), the loose way. The prompt is `/flow <task>`.
-  The flow's owner stops (questions, plan page, result page) are answered by a stand-in owner that approves and answers
-  "decide yourself", so no person is needed.
+- **A, the flow.** The loose way; the prompt is `/flow <task>`. An invented task: the kit installed in the task's copy
+  (`node install.js <copy>`). A past task of this repository: the kit as committed at that commit, untouched (that task ran in the
+  kit's own home, where the installed copy is built from the repo's sources; today's kit over older sources breaks the home).
+  Every `🔴 Need you` stop is answered by a stand-in owner that approves and grants every ask, so no person is needed: `/flow ok` on a
+  page, "decide yourself" on questions, the owner command or quoted reply the stop names (the approving one), the home's installer
+  when it asks the owner to run it, else "do what you recommend". At most 10 stops; then the run ends where it is.
 - **B, a plain prompt.** The same copy without `.claude/` and `agentio.config.json`, run with project and local settings only (no
   user hooks or skills). The prompt is the task text and "Test it."
 
@@ -35,10 +38,12 @@ and two small invented ones. Each folder holds:
 
 1. Copy the start into a fresh folder and make it a git repository with one commit. Side A: install the kit and commit it.
 2. Run the side's prompt with `claude -p --output-format json`. While the flow waits for its owner, the stand-in answers in the same
-   session (`--resume`), at most 4 times. Every call's tokens and cost are summed.
+   session (`--resume`). A resumed call reports the session's totals, so the run's tokens and cost are its last call's. Each run gets
+   a fresh folder name: the flow keeps its state outside the repo, by path.
 3. The work: `git diff` against the start, without the kit's own files (`.claude/`, `.flow/`, `agentio.config.json`, flow records).
    `lines` is its changed lines.
-4. The hidden tests are copied in and run (`node --test`). `testsPassed` / `testsTotal`.
+4. The hidden tests, and the start's own versions of the test files a task names, run in a copy of the work (never in the run's
+   repo, which a resumed session could read). `testsPassed` / `testsTotal`.
 
 ## The blind judge
 
@@ -55,6 +60,6 @@ runs are averaged.
 
 ## What it cannot tell
 
-One run per side per task is a small sample: a model differs run to run, so a 3–2 result is a hint, not proof. The tasks are small
+One or two runs per side per task is a small sample: a model differs run to run, so a 3–2 result is a hint, not proof. The tasks are small
 (the flow is built for larger work, where its plan and review should matter more). The stand-in owner always approves: a real owner
-who sends a plan back is not measured. The judge sees only the diff, not how the work went.
+who sends a plan back is not measured. The first result: [docs/flow-vs-prompt-2026-12-16.md](../docs/flow-vs-prompt-2026-12-16.md). The judge sees only the diff, not how the work went.

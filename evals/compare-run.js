@@ -206,7 +206,8 @@ function judge() {
     const env = Object.assign({}, process.env); delete env.CLAUDE_PROJECT_DIR; delete env.CLAUDECODE;
     const res = sh('claude', ['-p', '--model', SPEC.models.judge, '--output-format', 'json', '--tools', '', '--setting-sources', '', '--strict-mcp-config'], { cwd: empty, env, input: prompt, timeout: 900000 });
     let j = null; try { j = JSON.parse(res.stdout); } catch (e) { console.log(c.id + ': judge gave no JSON ' + res.stderr); continue; }
-    const m = /\{[\s\S]*\}/.exec(String(j.result || '')); let a = null; try { a = JSON.parse(m[0]); } catch (e) { /* below */ }
+    const txt = String(j.result || ''); const at = txt.lastIndexOf('{"X"'); let a = null; // the answer is the last object; reasoning may come first
+    try { a = JSON.parse(txt.slice(at, txt.lastIndexOf('}') + 1)); } catch (e) { /* below */ }
     if (!a || typeof a.X !== 'number' || typeof a.Y !== 'number') { console.log(c.id + ': unreadable answer: ' + j.result); continue; }
     fs.writeFileSync(path.join(jd, name + '.answer.json'), JSON.stringify(Object.assign(a, { tokens: tokensOf(j), costUsd: j.total_cost_usd }), null, 2));
     console.log(c.id + ': X ' + a.X + ', Y ' + a.Y);
@@ -249,11 +250,11 @@ function report() {
       + ' | ' + one('A', (x) => m(x.ms)) + ' · ' + one('B', (x) => m(x.ms)) + ' | ' + one('A', (x) => k(x.tokens)) + ' · ' + one('B', (x) => k(x.tokens)) + ' | ' + one('A', (x) => usd(x.costUsd)) + ' · ' + one('B', (x) => usd(x.costUsd))
       + ' | ' + one('A', (x) => x.lines) + ' · ' + one('B', (x) => x.lines) + ' | ' + (t.winner === 'A' ? 'flow' : t.winner === 'B' ? 'plain' : 'tie') + ' |'; });
   const costRatio = all('B', (x) => x.costUsd) ? (all('A', (x) => x.costUsd) / all('B', (x) => x.costUsd)).toFixed(1) : '?';
-  console.log(['| Task | Score (flow · plain) | Hidden tests | Wall time | Tokens | Cost | Changed lines | Higher |', '|---|---|---|---|---|---|---|---|'].concat(rows,
-    ['| **All** | ' + v.wins + ' flow · ' + v.losses + ' plain · ' + v.ties + ' tie | ' + v.tests.A + ' · ' + v.tests.B + ' | ' + m(all('A', (x) => x.ms)) + ' · ' + m(all('B', (x) => x.ms)) + ' | ' + k(v.tokens.A) + ' · ' + k(v.tokens.B)
-      + ' (' + v.tokenRatio + '×) | ' + usd(all('A', (x) => x.costUsd)) + ' · ' + usd(all('B', (x) => x.costUsd)) + ' (' + costRatio + '×) | | |', '',
+  console.log(['| Task | Score (flow · plain; one value per round) | Hidden tests | Wall time | Tokens | Cost | Changed lines | Higher |', '|---|---|---|---|---|---|---|---|'].concat(rows,
+    ['| **All runs** | ' + v.wins + ' flow · ' + v.losses + ' plain · ' + v.ties + ' tie | ' + v.tests.A + ' · ' + v.tests.B + ' | ' + m(all('A', (x) => x.ms)) + ' · ' + m(all('B', (x) => x.ms)) + ' | ' + k(all('A', (x) => x.tokens)) + ' · ' + k(all('B', (x) => x.tokens))
+      + ' (' + (all('A', (x) => x.tokens) / all('B', (x) => x.tokens)).toFixed(1) + '×) | ' + usd(all('A', (x) => x.costUsd)) + ' · ' + usd(all('B', (x) => x.costUsd)) + ' (' + costRatio + '×) | | |', '',
      '**Verdict (rule of `evals/compare.js`):** ' + v.verdict + (v.why.length ? ': ' + v.why.join('; ') : '') + '. Close: ' + (v.close ? 'yes' : 'no') + '.', '',
-     '## What the judge said', ''], R.judges.map((j) => '- **' + j.task + '** (X was ' + (j.key.X === 'A' ? 'the flow' : 'plain') + '): X ' + j.X + ', Y ' + j.Y + '. ' + j.why)).join('\n'));
+     '## What the judge said', ''], R.judges.map((j) => '- **' + j.task + '**, round ' + j.round + ' (X was ' + (j.key.X === 'A' ? 'the flow' : 'plain') + '): X ' + j.X + ', Y ' + j.Y + '. ' + j.why)).join('\n'));
 }
 
 if (!OUT && cmd !== 'check') { console.error('--out <dir> is needed'); process.exit(2); }
