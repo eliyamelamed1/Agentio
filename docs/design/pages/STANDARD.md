@@ -67,6 +67,12 @@ Per style, all 5 pages share the SAME frame, copied identically:
 - Follow-ups keep coming until Claude is sure enough to plan: after each answer Claude rates its certainty (0-100) and asks one more question only below 90 (max 12). The page shows "Claude is N% sure it understands", then "Enough to plan".
 - Card label: "Question N of M · Behavior". Stepper headers carry the group colour.
 
+## Round 9 (owner, 16 Dec): pictures in the options
+- For a visual task (design, layout, colour) each option shows a picture next to its text, on the right, about 216×144. The owner must see what he is choosing.
+- A picture is an option field `img` holding inline SVG (a simple wireframe: grey boxes, the accent colour for what changes). Options with nothing to show (checks, cost) have none.
+- Reference: `design-questions.html` (settings page redesign): the `IMG` table and the `.opt .im` style show how to build it.
+- The same groups, order, follow-ups and certainty rules apply as for any interview.
+
 ## Round 7 (owner, 16 Dec): the owner never waits
 - Answers save as he goes. Claude (the page itself, and the session) reads them in the background and adds a follow-up question as soon as an answer opens one. The total grows (11 → 13); never a "new round" to send and wait for.
 - The page picks up new questions by itself (live, plus a check every 5 s) and merges them quietly: no reload, no jump, nothing typed is lost, the current question stays. New ones go to the end of the list under their section, with a "new" mark that fades; "N of M" updates quietly.
