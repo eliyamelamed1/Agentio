@@ -2,7 +2,7 @@
 
 **Verdict: the flow does not beat a plain prompt on these tasks.** It scored higher on 1 of 5 tasks, lower on 2, and tied on 2; both
 sides passed every hidden test. It cost **36× the money, 10× the tokens and 7× the wall time** (both rounds: $42.64 against $1.18,
-600 min against 81 min). Rule and protocol: [evals/compare.md](../evals/compare.md) (issue 35, decision 0033). The numbers: [flow-vs-prompt-2026-12-16.json](flow-vs-prompt-2026-12-16.json) (`node evals/compare.js` on it gives this verdict).
+600 min against 81 min). Rule and protocol: [evals/compare.md](../evals/compare.md) (issue 35, decision 0038). The numbers: [flow-vs-prompt-2026-12-16.json](flow-vs-prompt-2026-12-16.json) (`node evals/compare.js` on it gives this verdict).
 
 ## The numbers
 

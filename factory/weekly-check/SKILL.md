@@ -10,7 +10,7 @@ Once a week: what changed for coding-agent work, and what it means for THIS kit 
 (`[weekly-check] Weekly check is due`); run it in the background (a `researcher` agent is a good fit), then report. Run it any time
 the user asks.
 
-**REPORT ONLY.** Never edit code, config or skills, never open a PR or an issue. The user decides what to take.
+**REPORT ONLY.** Never edit code, config or skills. It opens only: Backlog issues from `scripts/proposals.js` (0034), the owner moves what they want to Todo; and the retro review's issues and its one docs-only pull request (0035).
 
 ## Steps
 
@@ -18,6 +18,8 @@ the user asks.
    rejected option unless new evidence says otherwise; then name the record and say what changed.
 2. Read the sources in `sources.json`, in order (primary sources first). Look at what is new in the last 7 to 14 days.
 3. Read the pace of the last flows: `.flow/history/*/PACE.md` (newest 5) and `STATE stats` of each project. A time sink that repeats across flows may become one kit-wide proposal (a self-check line, a test split); never one that drops a review, a test or a user stop.
+   Then run `node scripts/proposals.js` where it exists (the Agentio repo): fixed rules over these numbers open one Backlog issue per proposal, once (a marker in the body). Put its lines in the report; when it could not open issues, the lines are the proposals.
+   Then the retro review (0035), where `scripts/retro-review.js` exists: run it; it writes `docs/retro/reviews/<date>.md` listing the retro entries no review read yet (none: it says so, skip the rest). Read those entries and fill its Conclusions (patterns: a lesson in two entries or more; improve; drop; still open). Under "Lessons to act on", a lesson good enough to do now is a `- Build: <title>` line (a Todo issue: the agent builds it through the board path, interview only if needed); one for the owner to weigh is `- Issue: <title>` (Backlog). A fact or rule goes into the knowledge map (`docs/README.md`). Run `node scripts/retro-review.js --open`, then commit the summary and the map lines on a branch and open one docs-only pull request into main. Put the conclusions in the report.
    Then the value of the reviews: `STATE stats --value` of each project (the engine computes the per-lens table from `docs/flow-stats`; you never type a number). Put its proposals in the report in one line each. It may propose adding depth (the evals gate decides) or lowering it; you never apply a lowering, and a lowering is the owner's call. It never proposes dropping a lens with a critical escape in the last 20 flows, and gives no conclusion under 8 flows per change type: do not draw one yourself.
 4. Run this step only where `scripts/flow-reports.js` exists (the Agentio repo; in any other project skip it, say nothing). Run
    `node scripts/flow-reports.js` (needs the GitHub tool, `gh`, signed in) and put its table in the report as it is: one table of

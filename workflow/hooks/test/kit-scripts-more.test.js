@@ -10,7 +10,8 @@ const ROOT = path.resolve(__dirname, '../../..');
 const MENTION = "// reads workflow/hooks/flow-decisions.js\nrequire('../workflow/hooks/flow-decisions.js');\n";
 // Each trusted script with one argument it allows.
 const TRUSTED = { 'scripts/decisions.js': '--write', 'scripts/guide.js': '--check', 'scripts/test-map.js': '--json', 'scripts/test-times.js': '--last',
-  'scripts/facts-scan.js': '', 'scripts/vendor.js': '--check', 'factory/contents.js': '--write', 'evals/check.js': '--compare' };
+  'scripts/facts-scan.js': '', 'scripts/vendor.js': '--check', 'factory/contents.js': '--write', 'evals/check.js': '--compare',
+  'scripts/proposals.js': '--dry', 'scripts/retro-issues.js': '--dry', 'scripts/retro-review.js': '--open' };
 const FEED = "require('child_process').spawnSync('node', ['.claude/hooks/flow-turn.js'], { input: JSON.stringify({ hook_event_name: 'UserPromptSubmit', session_id: 's', prompt: 'ok' }) });\n";
 const STATE_WRITE = "require('fs').writeFileSync(require('os').homedir() + '/.claude/flow-state/x.json', '{}');\n";
 
@@ -38,6 +39,7 @@ test('each trusted script runs with a flow open: by its exact path, as written, 
   ok(hbash(h, h + '/scripts', 'node decisions.js'), 'from its own folder');
   ok(hbash(h, h, 'node scripts/test-map.js --base main --json'), 'test-map with a base');
   ok(hbash(h, h, 'node scripts/test-times.js --top 5 --last'), 'test-times --top');
+  ok(hbash(h, h, 'node scripts/retro-review.js --date 2026-12-15'), 'retro-review with a date');
 });
 
 test('the same file elsewhere, or with arguments off its list, stays blocked', () => {
@@ -50,6 +52,7 @@ test('the same file elsewhere, or with arguments off its list, stays blocked', (
   blocked(hbash(h, h, 'node scripts/vendor.js --seal someone'), 'vendor --seal rewrites a vendored hash list');
   blocked(hbash(h, h, 'node scripts/vendor.js --write'), 'vendor --write writes vendor/ files');
   blocked(hbash(h, h, 'node --inspect scripts/decisions.js --write'), 'a runtime flag before the script');
+  blocked(hbash(h, h, 'node scripts/retro-review.js --date ../x'), 'retro-review with a date that is not one');
 });
 
 // REVIEW-2: a script trusted only because the task names it (changed since HEAD) may load nothing of the kit (no hook module, no guard).

@@ -50,6 +50,26 @@ test('a folder with dated records (or none) keeps the dated name of today', () =
   const e = atRetro(); assert.equal(cli(e, 'decision').code, 0); assert.ok(fs.existsSync(e + '/' + rel), 'an empty project: dated');
 });
 
+test('the retro is kept in the project beside the decisions, with its index; .flow/RETRO.md alone would be lost', () => {
+  const d = atRetro(); fs.writeFileSync(d + '/.flow/RETRO.md', '# Retro\n\n- A rule a future agent follows.\n- Issue: Make X faster\n');
+  const r = cli(d, 'decision'); assert.equal(r.code, 0, r.err);
+  const rel = 'docs/retro/' + today() + '-' + state(d).task.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') + '.md';
+  assert.match(r.out, new RegExp('Retro kept: ' + rel.replace(/\./g, '\\.')));
+  const text = read(d + '/' + rel); assert.match(text, /^- A rule a future agent follows\.$/m); assert.match(text, /\*\*Decision:\*\* \[\d{4}-\d{2}-\d{2}-lock-accounts/);
+  assert.doesNotMatch(text, /^# Retro$/m, 'the RETRO.md heading gives way to the flow\'s task');
+  assert.match(read(d + '/docs/retro/INDEX.md'), /\| 1 \|$/m, 'the index counts the Issue line not opened yet');
+  const e = atRetro(); assert.equal(cli(e, 'decision', '--none', 'nothing decided').code, 0);
+  assert.match(read(e + '/' + rel), /\*\*Decision:\*\* none \(nothing decided\)/, 'a flow with no decision keeps its retro too');
+});
+
+test('a flow start names the one lessons file, and a lessons file left in the home folder once so it gets merged', () => {
+  const d = project(); fs.mkdirSync(d + '/.claude/skills/flow', { recursive: true }); fs.writeFileSync(d + '/.claude/skills/flow/LESSONS.md', '- a lesson\n');
+  let r = cli(d, 'start', 'feature', 'x'); assert.match(r.out, /^Lessons: \.claude\/skills\/flow\/LESSONS\.md\. Read it/m); assert.doesNotMatch(r.out, /home folder/);
+  const home = require('os').homedir() + '/.claude/skills/flow'; fs.mkdirSync(home, { recursive: true }); fs.writeFileSync(home + '/LESSONS.md', '- written where no flow read it\n');
+  try { const e = project(); r = cli(e, 'start', 'feature', 'y'); assert.match(r.out, /Lessons also found in the home folder .*merge its lines into \.claude\/skills\/flow\/LESSONS\.md/); }
+  finally { fs.rmSync(home + '/LESSONS.md', { force: true }); }
+});
+
 test('the records are written in retro; leaving retro needs a green full run after them, so a record that breaks a test is caught', () => {
   const d = atRetro(); assert.equal(cli(d, 'verify').code, 0, 'green before the records');
   const r = cli(d, 'decision'); assert.equal(r.code, 0, r.err);

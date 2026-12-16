@@ -58,6 +58,7 @@ git fetch origin && git log --oneline HEAD..origin/<integration-branch>
   `{{config.branches.main}}` and turns auto-merge on behind GitHub's required checks. A PR that changes the checks
   themselves is merged by the owner. Never a raw `gh pr merge`; a plain push to a shipped branch turns auto-merge
   off until the next `STATE ship`.
+- **A split plan** ships part by part, each from its own branch stacked on the one before: `STATE ship --part N`.
 
 ## Before committing
 
