@@ -41,6 +41,8 @@ function plan(dir, state, by, ctx) {
   // Auto mode has no such ok, so its plan is always signed, the loose way too.
   const ind = by === 'user' && RP.unsigned(state) ? { ok: true, mode: null } : IND.check(dir, state, 'critic');
   if (!ind.ok) return no('Nothing was approved: ' + ind.why);
+  // Auto mode has no user ok behind it: a critic the hooks could not see as a separate agent (weak mode) may be the main agent itself.
+  if (by === 'auto' && ind.mode !== 'strong') return no('Nothing was approved: auto mode needs a critic the hooks saw as a separate agent (strong mode), and none was. Spawn a fresh critic agent that writes .flow/PLAN-CRITIC.md with the Write tool, then run STATE auto-ok again. ' + IND.RULE + '.');
   const re = state.replan ? RP.apply(dir, state) : null;
   if (re && re.error) return no('Nothing was approved: ' + re.error);
   state.approvals.plan = true;
@@ -83,9 +85,12 @@ function resultFirst(root, dir, state, cli) {
 /** Auto mode's own checks past the user's: a GREEN last run of the code as it is (green: the flow's verify-ran check), the review passed,
  *  nothing parked that only the user can give (flow-supervisor.js USER_ONLY: a secret, an access, a push or publish, spending, deleting
  *  data). Why not, or null. */
-function autoWhy(state, green) {
+function autoWhy(dir, state, green) {
   if (!green) return 'the last full run is not GREEN for the code as it is (.flow/VERIFY.md). Run STATE verify until it is.';
   if (state.reviewOpen) return 'the review did not pass (still failing after ' + (state.reviewRounds || 0) + ' rounds' + (state.reviewFindings ? ', ' + state.reviewFindings : '') + '). Auto mode never ships a problem.';
+  const ind = IND.check(dir, state, 'review'); // the same check as the review gate (flow-state.js), and strong mode only
+  if (!ind.ok) return ind.why;
+  if (ind.mode !== 'strong') return 'the review was not seen as written by a separate agent (weak mode: the hooks named no agent in this flow). Spawn the reviewer as a fresh agent that writes .flow/REVIEW.md with the Write tool. ' + IND.RULE + '.';
   const SUP = require('./flow-supervisor');
   const hit = (state.parked || []).map((p) => [p, SUP.userOnly(p.what + ' ' + p.why)]).find((x) => x[1]);
   return hit ? 'a parked point only the user can give (' + hit[1] + '): "' + hit[0].what + '".' : null;
@@ -103,7 +108,7 @@ function result(dir, state, by, ctx) {
   if (state.reviewOpen && !read().includes('Review: still failing after')) return no('Nothing was approved: the explain page must lead with "Review: still failing after ' + state.reviewRounds + ' rounds" and the open findings' + (state.reviewFindings ? ' of ' + state.reviewFindings : '') + '. Rebuild it (PAGE explain), ' + say.again + '.');
   // Decisions are kept, plans are not: a flow closes only with its decision record or an explicit "none" (flow-state.js decision).
   if (!state.decision) return no('Nothing was approved: this flow has no decision record yet. Run: ' + ctx.cli + ' decision (from .flow/decision.json), or ' + ctx.cli + ' decision --none "<reason>"; rebuild the explain page, ' + say.again + '.');
-  const why = by === 'auto' ? autoWhy(state, ctx.green) : null;
+  const why = by === 'auto' ? autoWhy(dir, state, ctx.green) : null;
   if (why) return no('Nothing was approved: ' + why + AGAIN(ctx.cli));
   state.approvals.explain = true;
   state.active = false;

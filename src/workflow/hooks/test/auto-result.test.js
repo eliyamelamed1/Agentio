@@ -5,14 +5,24 @@
 const test = require('node:test'); const assert = require('node:assert'); const fs = require('fs');
 const HH = require('./helper');
 
-/** A feature flow at the explain stop in the mode the user typed (picked before the plan ok), its page built, green when `green`. */
-function atResult(mode, green) {
-  const d = HH.project(); HH.at(d, 'plan'); if (mode) HH.say(d, 'flow ' + mode);
+/** A record written the way a separate agent writes it: the hooks see its agent id and type (strong mode). */
+const agentWrite = (dir, rel, text, type) => {
+  HH.L.guard('independence').record([{ dir, rel }], { tool_name: 'Write', agent_id: 'agent-' + type + '-1', agent_type: type, tool_input: { content: text } });
+  fs.writeFileSync(dir + '/' + rel, text);
+};
+const strongCritic = (dir) => agentWrite(dir, '.flow/PLAN-CRITIC.md', 'Reviewer: definition-checker\nModel: test\nI did not write this.\nReviewed: plan ' + HH.L.planHash(dir) + '\n- no finding\n', 'definition-checker');
+const strongReview = (dir) => agentWrite(dir, '.flow/REVIEW.md', 'Reviewer: codebase-owner\nModel: test\nI did not write this.\nReviewed: code ' + HH.L.treeHash(dir) + '\nRESULT: PASS\n', 'codebase-owner');
+
+/** A feature flow at the explain stop in the mode the user typed (picked before the plan ok), its page built, green when `green`.
+ *  Its critic and review are written by separate agents (strong mode), or by the main agent when `weak`. */
+function atResult(mode, green, weak) {
+  const d = HH.project(); HH.at(d, 'plan'); if (!weak) strongCritic(d); if (mode) HH.say(d, 'flow ' + mode);
   if (green !== false) fs.writeFileSync(d + '/green', '');
   fs.writeFileSync(d + '/.flow/explain.html', '<html>');
   HH.setState(d, { phase: 'explain', approvals: { plan: true, explain: false }, approvedPlan: HH.L.planHash(d), decision: { none: 'set by the test' } });
   require('../flow-seal').sealPlan(d, HH.state(d));
   HH.cli(d, 'verify');
+  if (weak) HH.signedReview(d, 'RESULT: PASS\n'); else strongReview(d);
   return d;
 }
 
@@ -24,6 +34,11 @@ test('auto-result: auto mode, green, review passed, decision kept -> STATE auto-
   const s = HH.state(d);
   assert.equal(s.approvals.explain, true); assert.equal(s.active, false); assert.ok(s.done);
   assert.ok(s.receipts.explain && s.receipts.explain.by === 'auto', 'the explain receipt is kept, marked auto');
+});
+
+test('auto-result: a review the hooks saw with no agent id (weak mode) -> auto-ok refused', () => {
+  const d = atResult('auto', true, true);
+  const r = HH.cli(d, 'auto-ok'); assert.equal(r.code, 1); assert.match(r.err, /weak mode|separate agent/); assert.equal(HH.state(d).approvals.explain, false);
 });
 
 test('auto-result: an open review -> refused with the reason and the way on (fix, or auto-stop)', () => {

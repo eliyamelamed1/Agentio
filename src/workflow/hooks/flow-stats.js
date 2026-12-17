@@ -90,7 +90,7 @@ function build(dir, root, state, now) {
   const LO = require('./flow-loose'); const LET = LO.KINDS.map((k) => k[0]);
   const rec = {
     v: VERSION, date: (state.started || new Date().toISOString()).slice(0, 10), type: state.type, card: state.card ? { id: state.card.id, tier: state.card.tier } : null,
-    closed: state.done ? 'done' : state.stopped ? 'stopped' : 'open', way: LO.way(), project: projectOf(dir),
+    mode: require('./flow-mode').mode(state), closed: state.done ? 'done' : state.stopped ? 'stopped' : 'open', way: LO.way(), project: projectOf(dir),
     workMs: s.workMs, waitMs: s.waitMs, totalMs: s.totalMs, stops: s.stops, unplanned: s.unplanned, // [{ step, cause, ms }]; null: a wait with no cause (unknown)
     phases: Object.fromEntries(Object.entries(s.phases).map(([p, v]) => [p, { workMs: v.workMs, waitMs: v.waitMs, visits: v.visits, agents: v.agents }])),
     reviews: { rounds: s.rounds, failRounds: s.failRounds, byLens: lens }, findingCategories: cats,

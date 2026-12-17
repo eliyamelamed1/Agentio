@@ -6,6 +6,13 @@
 // The GitHub tool is a stand-in program first on the PATH that logs its calls; origin is a bare repo in a temp folder. No network.
 const test = require('node:test'); const assert = require('node:assert'); const fs = require('fs'); const path = require('path');
 const HH = require('./helper');
+/** A record written the way a separate agent writes it: the hooks see its agent id and type (strong mode). */
+const agentWrite = (dir, rel, text, type) => {
+  HH.L.guard('independence').record([{ dir, rel }], { tool_name: 'Write', agent_id: 'agent-' + type + '-1', agent_type: type, tool_input: { content: text } });
+  fs.writeFileSync(dir + '/' + rel, text);
+};
+const strongCritic = (dir) => agentWrite(dir, '.flow/PLAN-CRITIC.md', 'Reviewer: definition-checker\nModel: test\nI did not write this.\nReviewed: plan ' + HH.L.planHash(dir) + '\n- no finding\n', 'definition-checker');
+const strongReview = (dir) => agentWrite(dir, '.flow/REVIEW.md', 'Reviewer: codebase-owner\nModel: test\nI did not write this.\nReviewed: code ' + HH.L.treeHash(dir) + '\nRESULT: PASS\n', 'codebase-owner');
 const { git } = require('../../../../test/git-words.js');
 
 const tmp = (p) => require('../../../../test/tmp').make(p).replace(/\\/g, '/'); // removed when the file is done (test/tmp.js)
@@ -46,12 +53,13 @@ function repo(opts) {
 }
 /** A flow in the mode the user typed, at the result stop: its work (`file`) committed, explain page built, green and verified. */
 function atResult(d, mode, file, patch) {
-  HH.at(d, 'plan'); HH.say(d, 'flow ' + mode);
+  HH.at(d, 'plan'); strongCritic(d); HH.say(d, 'flow ' + mode);
   commit(d, file || 'src/login.js', 'module.exports = 1;\n');
   fs.writeFileSync(d + '/.flow/explain.html', '<html>the result of add login</html>');
   HH.setState(d, Object.assign({ phase: 'explain', approvals: { plan: true, explain: false }, approvedPlan: HH.L.planHash(d), decision: { none: 'set by the test' } }, patch || {}));
   require('../flow-seal').sealPlan(d, HH.state(d));
   assert.equal(HH.cli(d, 'verify').code, 0);
+  strongReview(d);
 }
 /** An auto flow closed by STATE auto-ok, its result folder committed. */
 function autoClosed(d, file, patch) {
