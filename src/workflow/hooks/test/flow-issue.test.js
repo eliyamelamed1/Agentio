@@ -37,6 +37,11 @@ test('render: the mode, each approval with its time, and the owner\'s answers', 
   assert.match(t, /2\. Claim → free after 3 hours\./);
 });
 
+test('sections: list lines before any heading are decisions, never the owner\'s answers', () => {
+  const s = I.sections('- Early call\n## Owner answers\n1. Yes\n## My calls\n- Later call\n');
+  assert.deepEqual(s.answers, ['1. Yes']); assert.deepEqual(s.other, ['- Early call', '- Later call']);
+});
+
 test('render: decisions are a short list, at most 15 lines of at most 160 characters', () => {
   const t = I.render(state(), { decisions: DECISIONS, now: NOW });
   const calls = t.split('\n').filter((l) => /Call \d+/.test(l));
