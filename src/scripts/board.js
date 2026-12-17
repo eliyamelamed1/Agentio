@@ -11,8 +11,8 @@ const fs = require('fs'); const path = require('path'); const cp = require('chil
 
 const COLS = ['Backlog', 'Todo', 'Task enrichment', 'Approved (task)', 'In progress', 'Approved (Result)', 'Staging', 'Production'];
 const TYPES = ['Bug', 'Design', 'Docs', 'Feature', 'Process', 'Research', 'Setup'];
-const WAITS = ['answer interview', 'approve plan', 'approve result', 'browser handoff'];
-const WAIT_COLS = ['Task enrichment', 'Approved (Result)', 'Staging'];
+const WAITS = ['answer interview', 'approve plan', 'approve look', 'approve result', 'browser handoff'];
+const WAIT_COLS = ['Task enrichment', 'In progress', 'Approved (Result)', 'Staging'];   // In progress: a build that stopped for the owner (a look to approve, words to give)
 const NEW_COLS = ['Backlog', 'Todo'];   // a new task starts here; the owner alone approves into 'Approved (task)'
 const PAGES = path.join(__dirname, '..', '..', 'docs', 'design', 'pages'); const STAGE_PAGES = ['eval-questions.html', 'eval-plan.html', 'result.html', 'build.html'];
 const TEMPLATE = path.join(__dirname, '..', '..', 'docs', 'design', 'board', 'index.html');
@@ -29,7 +29,8 @@ function stageOf(comments) {
 }
 const STAGE_WAIT = { plan: 'approve plan', interview: 'answer interview' };   // in Task enrichment the owner acts on the newest stage
 
-function stripAttribution(s) { return String(s || '').replace(/\r/g, '').replace(/\n?\s*(🤖 Generated with.*|https:\/\/claude\.ai\/code\/\S+)\s*$/g, '').trim(); }
+// The pointers block on top of a board issue (<!-- task-links --> ... <!-- /task-links -->, or to its </details>) is for agents, never card text.
+function stripAttribution(s) { return String(s || '').replace(/\r/g, '').replace(/<!-- task-links -->[\s\S]*?<!-- \/task-links -->\s*|<!-- task-links -->[\s\S]*?<\/details>\s*/, '').replace(/\n?\s*(🤖 Generated with.*|https:\/\/claude\.ai\/code\/\S+)\s*$/g, '').trim(); }
 
 /** The cards from GitHub issues ({number, title, state, body, labels[]}). One column from the labels, one type, the rest are tags. */
 function deriveItems(issues, state = {}, comments = {}) {
