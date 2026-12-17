@@ -42,7 +42,7 @@ function itemsOf(d, opts) {
     const open = !!(st && st.reviewOpen);
     const rvNote = open ? 'Review: still failing after ' + (st.reviewRounds || 4) + ' rounds. Its open findings come first' + (typeof st.reviewFindings === 'string' ? ' (all of them: ' + st.reviewFindings + ').' : '.') : '';
     if (open) v.NOTE = rvNote;
-    const rev = { id: 'rev', map: 'Review', tag: 'REVIEW', special: 'rev', title: (open ? 'Review still failing: ' : 'Review: ') + d.review.fixed.length + ' fixed' + (d.review.left.length ? ', ' + d.review.left.length + (open ? ' open' : ' left out') : ''), fixed: d.review.fixed.map((r) => [r.finding, r.fix]), left: d.review.left.map((r) => [r.finding, r.why]) };
+    const rev = { id: 'rev', map: 'Review', tag: 'REVIEW', special: 'rev', open, title: (open ? 'Review still failing: ' : 'Review: ') + d.review.fixed.length + ' fixed' + (d.review.left.length ? ', ' + d.review.left.length + (open ? ' open' : ' left out') : ''), fixed: d.review.fixed.map((r) => [r.finding, r.fix]), left: d.review.left.map((r) => [r.finding, r.why]) };
     // What only the user can settle (STATE park) comes before everything else; its task is not finished. The record has the task.
     const pk = Array.isArray(d.parked) && d.parked.length ? d.parked : null;
     const rec = st && Array.isArray(st.parked) ? st.parked : [];

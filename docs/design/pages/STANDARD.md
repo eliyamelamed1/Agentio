@@ -19,6 +19,7 @@ Plain, present tense, sentence case, no full stops on labels, no filler (just, s
 - Every question has a write-to-Claude box under the options; Claude answers there.
 - Result sections: Try it · Problems found · Proven · Not checked · Outside the plan · Promises
 - Tags: Fixed · Open · Recommended
+- Problems found figures: Found · Fixed · Left (Left is the emphasised one); nothing found: "No problems found"
 - Stages (only in the nav): Questions · Plan · Build · Result
 
 ## One frame for every page (owner: interview, plan and result must look alike)
