@@ -13,7 +13,8 @@ fs.writeFileSync(GH + '/gh-fake.js', `'use strict';
 const fs = require('fs'); const D = ${JSON.stringify(GH)};
 const a = process.argv.slice(2).join(' ');
 const read = (f, d) => (fs.existsSync(D + '/' + f) ? JSON.parse(fs.readFileSync(D + '/' + f, 'utf8')) : d);
-const save = (f, v) => fs.writeFileSync(D + '/' + f, JSON.stringify(v));
+// Written whole or not at all: the test reads these files while a detached writer is still running.
+const save = (f, v) => { const t = D + '/' + f + '.' + process.pid + '.tmp'; fs.writeFileSync(t, JSON.stringify(v)); fs.renameSync(t, D + '/' + f); };
 const stdin = () => { try { return JSON.parse(fs.readFileSync(0, 'utf8')); } catch (e) { return {}; } };
 fs.appendFileSync(D + '/log.jsonl', JSON.stringify(a) + '\\n');
 let m;
@@ -31,8 +32,10 @@ else { fs.writeFileSync(GH + '/gh', '#!/bin/sh\nexec "' + process.execPath + '" 
 process.env.PATH = GH + path.delimiter + process.env.PATH;
 
 const reset = () => { for (const f of ['comments', 'labels', 'log.jsonl']) fs.rmSync(GH + '/' + f, { force: true }); };
-const comments = () => (fs.existsSync(GH + '/comments') ? JSON.parse(fs.readFileSync(GH + '/comments', 'utf8')) : []);
-const labels = () => (fs.existsSync(GH + '/labels') ? JSON.parse(fs.readFileSync(GH + '/labels', 'utf8')) : []);
+// A file caught mid-write or mid-rename reads as nothing yet: every caller polls (until) or reads after the writer ended.
+const readJson = (f) => { try { return JSON.parse(fs.readFileSync(GH + '/' + f, 'utf8')); } catch (e) { return []; } };
+const comments = () => readJson('comments');
+const labels = () => readJson('labels');
 const repo = () => { const d = gitInit(H.project()); git(d, 'remote add origin https://github.com/o/r.git'); return d; };
 /** Waits for the detached writer: until check() holds, at most 15 s. */
 async function until(check) { const end = Date.now() + 15000; while (Date.now() < end) { if (check()) return true; await new Promise((r) => setTimeout(r, 100)); } return check(); }
