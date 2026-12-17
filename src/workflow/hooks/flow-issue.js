@@ -186,11 +186,11 @@ function claim(dir, state) {
   return c;
 }
 /** A flow started with no --issue opens its own: the task line as title, in the Task enrichment column. Changes state.issue and
- *  state.issueWanted only. GitHub down: one line, and the next change tries again. No GitHub origin: one line, never tried again. */
+ *  state.issueWanted only. GitHub down: one line, and the next change tries again. No GitHub origin: nothing, never tried again. */
 function open(dir, state) {
   if (!state || !state.issueWanted || state.issue || process.env.AGENTIO_ISSUE_OPEN === '0' || process.env.AGENTIO_ISSUE_MIRROR === '0') return {};
   const repo = repoOf(dir);
-  if (!repo) { state.issueWanted = false; return { line: '[flow-issue] No GitHub origin: this flow has no issue, so no board shows it.' }; }
+  if (!repo) { state.issueWanted = false; return {}; } // not on GitHub: no board shows it, and a line on every start would be noise
   const r = api(['-X', 'POST', `repos/${repo}/issues`, '--input', '-'], { title: cut(String(state.task || 'Flow'), LINE_MAX), labels: [COLUMNS[1]], body: 'Opened by the flow for a task started with no issue. Its Flow state comment follows the work.' }, Date.now() + CHECK_S * 1000);
   const n = r.ok && r.json && r.json.number;
   if (!(n >= 1)) return { line: '[flow-issue] Could not open an issue for this flow (' + (r.why || 'no issue number came back') + '). The next change tries again.' };

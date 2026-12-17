@@ -67,12 +67,12 @@ test('open issue: GitHub down → the flow opens with one line; the next change 
   assert.equal(read('issues').length, 1); assert.equal(state(d).issue, read('issues')[0].number);
 });
 
-test('open issue: a project with no GitHub origin opens none and says so once', () => {
+test('open issue: a project with no GitHub origin opens none, silently, and never tries again', () => {
   reset(); const d = gitInit(H.project());
   const r = cli(d, 'start', 'feature', 'add login form'); assert.equal(r.code, 0, r.err);
-  assert.match(r.err, /no GitHub/i); assert.equal(read('issues').length, 0);
+  assert.equal(r.err, ''); assert.equal(read('issues').length, 0); assert.ok(!state(d).issueWanted);
   setState(d, { phase: 'tests', approvals: { plan: true, explain: false }, tasks: [{ id: 'T1', title: 'x', files: [], tests: [] }], current: null });
-  assert.doesNotMatch(cli(d, 'task', 'T1').err, /no GitHub/i);
+  assert.equal(cli(d, 'task', 'T1').err, ''); assert.equal(read('issues').length, 0);
 });
 
 test('open issue: AGENTIO_ISSUE_OPEN=0 opens none', () => {
