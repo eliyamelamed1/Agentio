@@ -52,3 +52,16 @@ test('board data: a finished or stopped Flow state is not "working", and its cla
   const c = build([issue(6, ['Staging'], BLOCK)], { 6: [{ body: done }] }, NOW).cards[0];
   assert.equal(c.flow.status, 'Finished 2026-12-17 13:00 UTC'); assert.equal(c.flow.claimedBy, null); assert.equal(c.working, false);
 });
+
+test('board data: a stranger\'s issue gets no page link and asks nothing; a stranger\'s Flow state comment is not read', () => {
+  const c = build([issue(7, [], UNANSWERED, { author_association: 'NONE' })], { 7: [{ body: FLOW, author_association: 'NONE' }] }, NOW).cards[0];
+  assert.deepEqual(c.links, {}); assert.equal(c.action, null); assert.equal(c.waiting, false); assert.equal(c.flow, null);
+  const mine = build([issue(8, [], UNANSWERED, { author_association: 'OWNER' })], { 8: [{ body: FLOW, author_association: 'OWNER' }] }, NOW).cards[0];
+  assert.equal(mine.action.label, 'Questions for you'); assert.equal(mine.flow.claimedBy, 'sess-abc');
+});
+
+test('board data: a running flow in Approved (task) that nobody claimed is on hold, not "working"', () => {
+  const unclaimed = MARKER + '\n## Flow state · Running\n\n- **Step:** Plan (2 of 9)\n';
+  const data = build([issue(9, ['Approved (task)'], BLOCK)], { 9: [{ body: unclaimed }] }, NOW);
+  assert.equal(data.cards[0].working, false); assert.deepEqual(data.counts, { open: 1, waiting: 0, working: 0, onHold: 1 });
+});

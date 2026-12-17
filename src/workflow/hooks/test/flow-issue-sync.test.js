@@ -23,6 +23,8 @@ if ((m = /^api -X PATCH repos\\/o\\/r\\/issues\\/comments\\/(\\d+) --input -$/.e
 if (a === 'api repos/o/r/issues/5/labels') { process.stdout.write(JSON.stringify(read('labels', []).map((name) => ({ name })))); process.exit(0); }
 if ((m = /^api -X DELETE repos\\/o\\/r\\/issues\\/5\\/labels\\/(.+)$/.exec(a))) { save('labels', read('labels', []).filter((l) => l !== decodeURIComponent(m[1]))); process.stdout.write('[]'); process.exit(0); }
 if (a === 'api -X POST repos/o/r/issues/5/labels --input -') { save('labels', read('labels', []).concat(stdin().labels)); process.stdout.write('[]'); process.exit(0); }
+if (a === 'api user') { process.stdout.write(JSON.stringify({ login: 'bot' })); process.exit(0); }
+if (a === 'api repos/o/r') { process.stdout.write(JSON.stringify({ permissions: { push: !fs.existsSync(D + '/nopush') } })); process.exit(0); }
 process.stderr.write('unknown gh call: ' + a + '\\n'); process.exit(2);
 `);
 if (process.platform === 'win32') fs.writeFileSync(GH + '/gh.cmd', '@"' + process.execPath + '" "%~dp0gh-fake.js" %*\r\n');
@@ -83,4 +85,33 @@ test('lock: one writer at a time; a dead or old lock is taken over', () => {
   fs.writeFileSync(d + '/.flow/issue.lock', JSON.stringify({ pid: process.pid, at: new Date(Date.now() - 3 * 60000).toISOString() }));
   assert.equal(I.lock(d), true, 'over 2 minutes old');
   I.unlock(d);
+});
+
+test('sync: a marked comment by another GitHub user is ignored: the flow posts its own and never edits theirs', () => {
+  reset([{ id: 1, body: I.MARKER + '\n## Flow state · Running\n- **Claimed by:** x since y', user: { login: 'stranger' } }]); const d = repo();
+  assert.equal(I.sync(d, st(), {}).ok, true);
+  const all = comments(); assert.equal(all.length, 2); assert.match(all[0].body, /Claimed by:\*\* x/);
+  assert.equal(I.claimCheck(d, 5).refuse, undefined, 'a stranger\'s claim never refuses');
+});
+
+test('sync: an account that cannot push to the repo writes nothing, says so once, and the writer stops asking', () => {
+  reset(); fs.writeFileSync(GH + '/nopush', ''); const d = repo();
+  try {
+    const r = I.sync(d, st(), {}); assert.equal(r.skipped, true); assert.equal(r.noPush, true); assert.match(r.line, /cannot push/);
+    assert.equal(comments().length, 0);
+  } finally { fs.rmSync(GH + '/nopush'); }
+});
+
+test('sync: an origin that only holds "github.com/x/y" in its path is not GitHub; the owner\'s config switch turns it all off', () => {
+  reset(); const mirror = gitInit(tmp('mirror-')); git(mirror, 'remote add origin https://git.corp.example/mirror/github.com/o/r.git');
+  assert.equal(I.repoOf(mirror), null); assert.equal(I.sync(mirror, st(), {}).skipped, true);
+  const d = repo(); fs.writeFileSync(d + '/agentio.config.json', JSON.stringify({ flow: { issueMirror: false } }));
+  assert.equal(I.sync(d, st(), {}).skipped, true); assert.deepEqual(I.claimCheck(d, 5), {});
+  assert.equal(fs.existsSync(GH + '/log.jsonl'), false, 'no GitHub call');
+});
+
+test('render: a secret or an email in a line is left out; an @name is written so nobody is notified', () => {
+  const fake = 'ghp' + '_' + 'x'.repeat(36); // a placeholder of the token shape
+  const t = I.render(st({ task: 'ping @alice about it' }), { decisions: '## Owner answers\n1. token ' + fake + '\n2. mail me at a@b.co\n## My calls\n- ask @bob first\n' });
+  assert.doesNotMatch(t, /ghp_|a@b\.co/); assert.match(t, /a line left out/); assert.match(t, /@ alice/); assert.match(t, /@ bob/); assert.doesNotMatch(t, /(^|\s)@(alice|bob)/m);
 });

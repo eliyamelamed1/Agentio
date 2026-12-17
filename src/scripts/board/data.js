@@ -4,10 +4,10 @@
 // and publishes board.json next to the page docs/board.html on GitHub Pages. The page reads only that file from its own site: no token,
 // no GitHub API limit in the browser, and nothing to sync by hand. A card is an open issue: its column label, its type label, the
 // claude.ai links of its task-links block (interview, plan) and its Flow state comment (step, claim, mode, last seen).
-const { COLUMNS, MARKER, all, ghGet } = require('./drift');
+const { COLUMNS, MARKER, all, ghGet, trusted } = require('./drift');
 
 const BOARD = COLUMNS.slice(1); // Todo is no column of the board: an issue there waits in Task enrichment
-const [ENRICH, APPROVED, BUILDING, RESULT] = BOARD;
+const [ENRICH, APPROVED, , RESULT] = BOARD;
 
 /** The claude.ai links of the issue body's task-links block, and whether the interview is answered. */
 function links(body) {
@@ -21,7 +21,7 @@ function links(body) {
 }
 /** The Flow state comment of an issue's comments, read: { status, step, claimedBy, mode, lastSeen } or null. */
 function flowOf(comments) {
-  const c = (comments || []).find((x) => String(x.body || '').startsWith(MARKER));
+  const c = (comments || []).find((x) => String(x.body || '').startsWith(MARKER) && trusted(x));
   if (!c) return null;
   const line = (k) => ((new RegExp('^- \\*\\*' + k + ':\\*\\* (.+)$', 'm').exec(c.body) || [])[1] || null);
   const status = (/^## Flow state · (.+)$/m.exec(c.body) || [])[1] || null;
@@ -35,9 +35,9 @@ function card(i, comments) {
   const column = names.find((n) => BOARD.includes(n)) || ENRICH;
   const type = ((names.find((n) => /^type: /.test(n)) || '').slice('type: '.length)) || null;
   const feature = ((names.find((n) => /^feature: /.test(n)) || '').slice('feature: '.length)) || null; // feature: one stack of parts
-  const l = links(i.body);
+  const l = trusted(i) ? links(i.body) : {}; // a stranger's issue gets no page link and asks nothing of the owner
   const flow = flowOf(comments);
-  const working = !!flow && flow.status === 'Running' && column !== ENRICH;
+  const working = !!flow && !!flow.claimedBy; // claimed = an agent is building it
   let action = null;
   if (column === ENRICH && l.interview && !l.answered) action = { label: 'Questions for you', href: l.interview };
   else if (column === RESULT) action = { label: 'Check the result', href: l.result || i.html_url };

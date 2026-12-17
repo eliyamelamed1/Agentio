@@ -7,6 +7,9 @@
 const cp = require('child_process');
 
 const MARKER = '<!-- agentio-flow-state -->';
+// On a public repo anyone can open an issue or post a comment: only the owner's side counts (GitHub names each author's role).
+const TRUSTED = ['OWNER', 'MEMBER', 'COLLABORATOR'];
+const trusted = (x) => !x.author_association || TRUSTED.includes(x.author_association);
 const SETTLE_MS = 15 * 60000;
 const PAGE_SIZE = 100;
 const LIMIT_MS = 30000;
@@ -42,7 +45,7 @@ function all(get, p) {
 /** Reads the repo's open issues and their Flow state comment through get(path) → JSON; { code, out }. */
 function check(repo, get, now) {
   const issues = all(get, `repos/${repo}/issues?state=open`).filter((i) => !i.pull_request).map((i) => {
-    const c = all(get, `repos/${repo}/issues/${i.number}/comments`).find((x) => String(x.body || '').startsWith(MARKER));
+    const c = all(get, `repos/${repo}/issues/${i.number}/comments`).find((x) => String(x.body || '').startsWith(MARKER) && trusted(x));
     return { number: i.number, title: i.title, labels: (i.labels || []).map((l) => (typeof l === 'string' ? l : l.name)), flow: c ? { body: c.body, updated_at: c.updated_at } : null };
   });
   const bad = drift(issues, now);
@@ -56,7 +59,7 @@ function ghGet(p) {
   return JSON.parse(r.stdout || '[]');
 }
 
-module.exports = { drift, expected, check, COLUMNS, MARKER, all, ghGet };
+module.exports = { drift, expected, check, trusted, COLUMNS, MARKER, all, ghGet };
 
 if (require.main === module) {
   const repo = process.argv[2] || process.env.GITHUB_REPOSITORY;

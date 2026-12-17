@@ -9,6 +9,11 @@ const DECISIONS_MAX = 15;
 const LINE_MAX = 160;
 const ANSWERS = /^#+\s*Owner answers\b/i;
 
+// The repo may be public: a line that holds a secret or an email is left out, and "@name" is written "@ name" so nobody is notified.
+const LEFT_OUT = '(a line left out: it held a secret or an email)';
+const SECRET = L.guard('secrets').SECRET;
+const risky = (l) => SECRET.test(l) || /\b(?:pass(?:word)?|passwd|pwd|secret|token|api[_-]?key)\s*[:=]\s*\S/i.test(l) || /[\w.+-]+@[\w-]+(?:\.[\w-]+)+/.test(l);
+const clean = (l) => (risky(String(l)) ? LEFT_OUT : String(l).replace(/(^|[^\w.+-])@(?=[A-Za-z\d])/g, '$1@ '));
 const when = (iso) => (iso ? String(iso).slice(0, 16).replace('T', ' ') + ' UTC' : '');
 const cut = (s, n) => (s.length > n ? s.slice(0, n - 1) + '…' : s);
 
@@ -23,7 +28,7 @@ function sections(text) {
     if (!/^(?:[-*]|\d+\.)\s+\S/.test(line)) continue;
     (inAnswers ? answers : other).push(cut(line, LINE_MAX));
   }
-  return { answers, other: other.slice(0, DECISIONS_MAX) };
+  return { answers: answers.map(clean), other: other.slice(0, DECISIONS_MAX).map(clean) };
 }
 
 function status(state) {
@@ -35,7 +40,7 @@ function status(state) {
 function taskLines(state) {
   const tasks = state.tasks || [];
   if (!tasks.length) return ['_(no tasks yet)_'];
-  return tasks.map((t) => '- [' + (t.doneAt ? 'x' : ' ') + '] ' + t.id + ' ' + String(t.title || '').trim() + (t.id === state.current && !t.doneAt ? ' (current)' : ''));
+  return tasks.map((t) => '- [' + (t.doneAt ? 'x' : ' ') + '] ' + t.id + ' ' + clean(String(t.title || '').trim()) + (t.id === state.current && !t.doneAt ? ' (current)' : ''));
 }
 
 /** The comment text. info: { decisions (DECISIONS.md text), branch, pr (url), now (ISO) }. */
@@ -50,7 +55,7 @@ function render(state, info) {
   const out = [MARKER, '## Flow state · ' + status(s), ''];
   if (s.active && s.claim && s.claim.session) out.push('- **Claimed by:** ' + s.claim.session + ' since ' + when(s.claim.at));
   out.push('- **Step:** ' + (L.LABEL[s.phase] || s.phase || '?') + (n >= 0 ? ' (' + (n + 1) + ' of ' + phases.length + ')' : ''));
-  out.push('- **Task:** ' + cut(String(s.task || ''), LINE_MAX) + (s.type ? ' (' + s.type + ')' : ''));
+  out.push('- **Task:** ' + cut(clean(String(s.task || '')), LINE_MAX) + (s.type ? ' (' + s.type + ')' : ''));
   if (o.branch) out.push('- **Branch:** `' + o.branch + '`');
   if (o.pr) out.push('- **Pull request:** ' + o.pr);
   if (s.mode) out.push('- **Mode:** ' + s.mode.charAt(0).toUpperCase() + s.mode.slice(1));
@@ -72,12 +77,30 @@ const PAGE_SIZE = 100;
 const LIMIT_S = 20;
 const LOCK_OLD_MS = 2 * 60000;
 
-/** owner/name of a github.com origin, or null. */
+/** owner/name of a github.com origin, or null. The host is anchored: a mirror whose path holds "github.com/x/y" is not GitHub. */
 function repoOf(dir) {
   const r = cp.spawnSync('git', ['remote', 'get-url', 'origin'], { cwd: dir, encoding: 'utf8' });
-  const m = /github\.com[/:]([\w.-]+\/[\w.-]+?)(?:\.git)?\/?$/.exec(String(r.stdout || '').trim());
+  const m = /^(?:https:\/\/(?:[^@/]+@)?github\.com\/|git@github\.com:|ssh:\/\/git@github\.com\/)([\w.-]+\/[\w.-]+?)(?:\.git)?\/?$/.exec(String(r.stdout || '').trim());
   return m ? m[1] : null;
 }
+/** The owner's off switch: AGENTIO_ISSUE_MIRROR=0, or "flow": { "issueMirror": false } in agentio.config.json. Nothing then reaches GitHub. */
+const off = (dir) => process.env.AGENTIO_ISSUE_MIRROR === '0' || ((L.readJson(path.join(dir, 'agentio.config.json'), null) || {}).flow || {}).issueMirror === false;
+/** Where the flow may write: { ok, repo, login }; { skip, line } when off, not on GitHub, or this account cannot push to the repo
+ *  (a clone of someone else's public project must never get the owner's task and answers); { ok: false, why } when GitHub fails. */
+function target(dir, until) {
+  if (off(dir)) return { skip: true };
+  const repo = repoOf(dir);
+  if (!repo) return { skip: true };
+  const u = api(['user'], null, until);
+  if (!u.ok) return u;
+  const r = api([`repos/${repo}`], null, until);
+  if (!r.ok) return r;
+  if (r.json && r.json.permissions && r.json.permissions.push === false) return { skip: true, noPush: true, line: '[flow-issue] Nothing written to ' + repo + ': this GitHub account cannot push there (a clone of someone else\'s project?). This flow will not try again.' };
+  return { ok: true, repo, login: u.json && u.json.login };
+}
+// Only the flow's own account writes the Flow state: on a public repo anyone can post a comment that starts with the marker. GitHub
+// always names a comment's author; a stand-in with no author is read as the flow's own.
+const own = (c, login) => !c.user || (!!login && c.user.login === login);
 function api(args, input, until) {
   const r = require('./flow-report-send').gh(['api'].concat(args), input ? JSON.stringify(input) : '', until, { limit: LIMIT_S });
   if (!r.ok) return r;
@@ -86,12 +109,12 @@ function api(args, input, until) {
 const fail = (why) => ({ ok: false, line: '[flow-issue] Flow state not written to the issue: ' + why + '. The next change writes it again.' });
 
 /** The marked comment of the issue, paged 100 at a time: { ok, comment } (comment null when there is none). */
-function findComment(repo, n, until) {
+function findComment(repo, n, until, login) {
   for (let page = 1; ; page++) {
     const r = api([`repos/${repo}/issues/${n}/comments?per_page=${PAGE_SIZE}&page=${page}`], null, until);
     if (!r.ok) return r;
     const list = Array.isArray(r.json) ? r.json : [];
-    const hit = list.find((c) => String(c.body || '').startsWith(MARKER));
+    const hit = list.find((c) => String(c.body || '').startsWith(MARKER) && own(c, login));
     if (hit) return { ok: true, comment: hit };
     if (list.length < PAGE_SIZE) return { ok: true, comment: null };
   }
@@ -116,10 +139,12 @@ function sync(dir, state, info) {
   const o = info || {};
   const n = state && state.issue;
   if (!Number.isInteger(n) || n < 1) return { skipped: true };
-  const repo = repoOf(dir);
-  if (!repo) return { skipped: true };
   const until = Date.now() + LIMIT_S * 1000;
-  const found = findComment(repo, n, until);
+  const t = target(dir, until);
+  if (t.skip) return { skipped: true, noPush: !!t.noPush, line: t.line || null };
+  if (!t.ok) return fail(t.why);
+  const repo = t.repo;
+  const found = findComment(repo, n, until, t.login);
   if (!found.ok) return fail(found.why);
   const body = { body: render(state, o) };
   const w = found.comment ? api(['-X', 'PATCH', `repos/${repo}/issues/comments/${found.comment.id}`, '--input', '-'], body, until)
@@ -158,7 +183,9 @@ function columnFor(state) {
 function infoOf(dir, state) {
   const read = (f) => { try { return fs.readFileSync(path.join(dir, '.flow', f), 'utf8'); } catch (e) { return ''; } };
   const b = cp.spawnSync('git', ['rev-parse', '--abbrev-ref', 'HEAD'], { cwd: dir, encoding: 'utf8' });
-  return { decisions: read('DECISIONS.md'), branch: String(b.stdout || '').trim() || null, pr: state.pr || null, column: columnFor(state), now: new Date().toISOString() };
+  const branch = String(b.stdout || '').trim() || null;
+  const shipped = branch ? require('./flow-ship').records(dir)[branch] : null; // STATE ship keeps the pull request per branch
+  return { decisions: read('DECISIONS.md'), branch, pr: state.pr || (shipped && shipped.url) || null, column: columnFor(state), now: new Date().toISOString() };
 }
 const resultFile = (dir) => path.join(dir, '.flow', 'issue.json');
 /** The writer's run: one at a time; a write asked for while one runs is done right after it, with the state as it is then. */
@@ -171,13 +198,14 @@ function run(dir) {
       const state = L.readState(dir);
       if (!state || !state.issue) break;
       const r = sync(dir, state, infoOf(dir, state));
-      fs.writeFileSync(resultFile(dir), JSON.stringify({ at: new Date().toISOString(), ok: !!r.ok, line: r.line || null, id: r.id || null }));
+      fs.writeFileSync(resultFile(dir), JSON.stringify({ at: new Date().toISOString(), ok: !!r.ok, line: r.line || null, id: r.id || null, noPush: !!r.noPush }));
     } while (fs.existsSync(pending));
   } finally { unlock(dir); }
 }
 /** Asks for a write without waiting: a detached child does it after the state is saved (hooks have a 15 s limit). */
 function write(dir, state) {
-  if (!state || !state.issue || process.env.AGENTIO_ISSUE_MIRROR === '0') return;
+  if (!state || !state.issue || off(dir)) return;
+  try { if (JSON.parse(fs.readFileSync(resultFile(dir), 'utf8')).noPush) return; } catch (e) { /* no write yet */ } // this account cannot push there
   try { cp.spawn(process.execPath, [__filename, '--write', dir], { detached: true, stdio: 'ignore', windowsHide: true }).unref(); } catch (e) { /* a write that cannot start is retried at the next change */ }
 }
 /** The last write's failure line, once (the next turn says it), or null. */
@@ -197,9 +225,11 @@ const BEFORE_BUILD = ['questions', 'plan', 'reproduce'];
 const me = () => process.env.CLAUDE_CODE_SESSION_ID || process.env.AGENTIO_SESSION_ID || 'pid-' + process.ppid;
 /** Another session's claim on issue n, changed under 3 hours ago: { refuse }. GitHub unreachable: { line } (the flow goes on). Else {}. */
 function claimCheck(dir, n) {
-  const repo = repoOf(dir);
-  if (!repo || !(n >= 1)) return {};
-  const found = findComment(repo, n, Date.now() + CHECK_S * 1000);
+  if (!(n >= 1)) return {};
+  const until = Date.now() + CHECK_S * 1000;
+  const t = target(dir, until);
+  if (t.skip) return t.line ? { line: t.line } : {};
+  const found = t.ok ? findComment(t.repo, n, until, t.login) : t;
   if (!found.ok) return { line: '[flow-issue] Could not read the claim on issue #' + n + ' (' + found.why + '). Going on.' };
   const body = found.comment ? String(found.comment.body || '') : undefined;
   const m = /\*\*Claimed by:\*\* (\S+)/.exec(body || '');
@@ -218,10 +248,12 @@ function claim(dir, state) {
 /** A flow started with no --issue opens its own: the task line as title, in the Task enrichment column. Changes state.issue and
  *  state.issueWanted only. GitHub down: one line, and the next change tries again. No GitHub origin: nothing, never tried again. */
 function open(dir, state) {
-  if (!state || !state.issueWanted || state.issue || process.env.AGENTIO_ISSUE_OPEN === '0' || process.env.AGENTIO_ISSUE_MIRROR === '0') return {};
-  const repo = repoOf(dir);
-  if (!repo) { state.issueWanted = false; return {}; } // not on GitHub: no board shows it, and a line on every start would be noise
-  const r = api(['-X', 'POST', `repos/${repo}/issues`, '--input', '-'], { title: cut(String(state.task || 'Flow'), LINE_MAX), labels: [COLUMNS[1]], body: 'Opened by the flow for a task started with no issue. Its Flow state comment follows the work.' }, Date.now() + CHECK_S * 1000);
+  if (!state || !state.issueWanted || state.issue || process.env.AGENTIO_ISSUE_OPEN === '0') return {};
+  const until = Date.now() + CHECK_S * 1000;
+  const t = target(dir, until);
+  if (t.skip) { state.issueWanted = false; return t.line ? { line: t.line } : {}; } // off, not on GitHub (a line on every start would be noise), or no push
+  if (!t.ok) return { line: '[flow-issue] Could not open an issue for this flow (' + t.why + '). The next change tries again.' };
+  const r = api(['-X', 'POST', `repos/${t.repo}/issues`, '--input', '-'], { title: cut(clean(String(state.task || 'Flow')), LINE_MAX), labels: [COLUMNS[1]], body: 'Opened by the flow for a task started with no issue. Its Flow state comment follows the work.' }, until);
   const n = r.ok && r.json && r.json.number;
   if (!(n >= 1)) return { line: '[flow-issue] Could not open an issue for this flow (' + (r.why || 'no issue number came back') + '). The next change tries again.' };
   state.issue = n;
@@ -243,7 +275,7 @@ function resume(dir, body) {
 const BEAT_MS = 3600e3;
 const mtime = (f) => { try { return fs.statSync(f).mtimeMs; } catch (e) { return 0; } };
 function beat(dir, state) {
-  if (!state || !state.issue || !state.active) return;
+  if (!state || !state.issue || !state.active || off(dir)) return;
   const f = path.join(dir, '.flow', 'issue.beat');
   let at = 0;
   try { at = Date.parse(JSON.parse(fs.readFileSync(resultFile(dir), 'utf8')).at) || 0; } catch (e) { /* never written */ }

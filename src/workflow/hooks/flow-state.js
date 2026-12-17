@@ -35,7 +35,9 @@ const pi = argv.indexOf('--project'); const pick = pi >= 0 ? argv.splice(pi, 2)[
 const ci = argv.indexOf('--card');
 const cardId = ci >= 0 ? argv.splice(ci, 2)[1] || '' : null;
 const ii = argv.indexOf('--issue');
-const issueNo = ii >= 0 ? parseInt(argv.splice(ii, 2)[1], 10) || null : null;
+const issueArg = ii >= 0 ? String(argv.splice(ii, 2)[1] || '') : null; // "#5" or "5"; anything else would open a new public issue
+if (issueArg !== null && !/^#?[1-9]\d*$/.test(issueArg.trim())) fail('--issue takes the issue number, like --issue 108 or --issue "#108" (got "' + issueArg.slice(0, 40) + '").');
+const issueNo = issueArg === null ? null : Number(issueArg.trim().replace(/^#/, ''));
 const DEC = require('./flow-decisions');
 const T = require('./flow-timeline'); const P = require('./flow-pace'); const ST = require('./flow-stats'); const LO = require('./flow-loose'); const LC = require('./flow-loose-checks'); const LR = require('./flow-loose-review'); // the loose way: its records; checks at the gates, the time limit; the review loop
 LC.stateCommand(); // a run's time limit counts from this command's start (flow-loose-checks.js left)

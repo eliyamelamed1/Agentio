@@ -72,3 +72,22 @@ test('wiring: a flow with no issue writes nothing to GitHub', async () => {
   await new Promise((r) => setTimeout(r, 800));
   assert.equal(marked().length, 0);
 });
+
+test('wiring: --issue takes "#5" or "5"; anything else is refused before anything opens', () => {
+  reset(); const d = repo();
+  assert.equal(cli(d, 'start', 'feature', 'add login', '--issue', '#5').code, 0); assert.equal(state(d).issue, 5);
+  for (const bad of ['5a', '0', '-3', '']) {
+    const e = repo(); const r = cli(e, 'start', 'feature', 'add login', '--issue', bad);
+    assert.equal(r.code, 1, bad); assert.match(r.err, /--issue takes the issue number/, bad);
+  }
+});
+
+test('wiring: the pull request STATE ship opened shows in the Flow state', () => {
+  reset(); const d = repo(); process.env.AGENTIO_ISSUE_MIRROR = '0'; // only the text is checked here
+  try { cli(d, 'start', 'feature', 'add login', '--issue', '5'); } finally { delete process.env.AGENTIO_ISSUE_MIRROR; }
+  const branch = require('child_process').execFileSync('git', ['rev-parse', '--abbrev-ref', 'HEAD'], { cwd: d, encoding: 'utf8' }).trim();
+  const ship = require('../flow-lib').statePath(d).replace(/\.json$/, '.ship.json');
+  fs.writeFileSync(ship, JSON.stringify({ [branch]: { pr: 12, url: 'https://github.com/o/r/pull/12' } }));
+  const info = I.infoOf(d, state(d)); assert.equal(info.pr, 'https://github.com/o/r/pull/12');
+  assert.match(I.render(state(d), info), /Pull request:\*\* https:\/\/github\.com\/o\/r\/pull\/12/);
+});

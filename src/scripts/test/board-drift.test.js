@@ -45,3 +45,11 @@ test('drift: the check reads open issues (not pull requests) and their marked co
   const ok = check('o/r', (p) => (p.includes('/comments') ? [] : gets[p] || []), NOW);
   assert.equal(ok.code, 0); assert.match(ok.out, /no drift/i);
 });
+
+test('drift: a stranger\'s marked comment is not read', () => {
+  const gets = {
+    'repos/o/r/issues?state=open&per_page=100&page=1': [{ number: 7, title: 'A', labels: [{ name: 'Approved (task)' }] }],
+    'repos/o/r/issues/7/comments?per_page=100&page=1': [{ id: 2, body: flow('Running', 'Build (4 of 9)'), updated_at: '2026-12-17T13:00:00Z', author_association: 'NONE' }],
+  };
+  assert.equal(check('o/r', (p) => gets[p] || [], NOW).code, 0);
+});
