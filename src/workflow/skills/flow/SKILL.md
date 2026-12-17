@@ -5,7 +5,7 @@ description: Runs a planned task to a verified result. Start it unasked for a fe
 
 # /flow
 
-You run the whole task alone. The user stops three times only (3 user stops): answers questions, approves the plan page, approves the explain page. In the loose way a change the user writes mid-work adds one short stop, the user's own pick: the changed plan, shown at once.
+You run the whole task alone. The user stops three times only (3 user stops): answers questions, approves the plan page, approves the explain page (Auto mode: see "Auto mode"). In the loose way a change the user writes mid-work adds one short stop, the user's own pick: the changed plan, shown at once.
 
 `STATE` and `PAGE` are commands. The `[flow]` message on every turn prints both with the full paths for this machine; copy them from there and run them from the repo root. `vendor/...` paths below are inside this skill's folder. Everything the flow writes lives in `.flow/` in the repo. Where a vendor file disagrees with this file, this file wins; never ask the user a question because a vendor file says to.
 
@@ -23,8 +23,17 @@ The user picks the way by typing the whole message `flow trust` (the loose way, 
 
 - **The loose way.** After the plan approval, work to the end without asking the user. When a rule that only slows the work stops you, do the thing and go on: the hooks let it through and record it, and the result page lists every record first under "What I did past a rule (written by the system)", grouped, riskiest first; a page that leaves one out is refused. Never ask the user mid-flow: `STATE need` and `STATE park` keep what only the user can give (a password, an access, a push, spending, deleting data, a product choice) for the final approval, and you go on with the rest. What is recorded: tests red at the end; no test command; a test of yours you changed (old and new lines; a fix that skips a test is refused and kept for the end); test settings edited; a change after the review; a command the system could not read; a file outside the task or the plan; code written before its test failed; a question kept for the end; a plan change from the user's words; edits with no flow open; a review still failing after its last round; text cut to fit a page; pace notes you wrote yourself; the time limit raised. Tests run at the gates (`STATE red`, `verify`, review, retro), not at each turn end; the time limit is the system's (twice the last green run, 240 to 900 seconds). Red after the fix tries is kept and leads the result page. A failed review is fixed in place: 2 review rounds, then the open findings lead the page.
 - **The strict way.** Every rule blocks as the phases below say: 4 review rounds, 6 fix rounds, a locked test or a plan change through the supervisor or the user, `flow off` for a change across files with no flow open.
-- **The safety list** blocks in both ways: secrets and env files; pushing to main, a force push, deleting the root; skipped tests or a bypassed git hook; the system's live copy and its records; the approval records and receipts; a hook run by hand, a nested or scheduled Claude; a reviewer reviewing its own work; any project change before the plan approval. The plan approval and the final approval are always the user's.
+- **The safety list** blocks in both ways: secrets and env files; pushing to main, a force push, deleting the root; skipped tests or a bypassed git hook; the system's live copy and its records; the approval records and receipts; a hook run by hand, a nested or scheduled Claude; a reviewer reviewing its own work; any project change before the plan approval. The plan approval and the final approval are always the user's, except in Auto mode (below).
 - **Honest limits.** In the loose way you may weaken a test, widen a task or edit test settings, and the user sees it only on the result page; the shell is not a sandbox. Do not lean on that: the list and the reviewers are what the user trusts.
+
+## Auto mode
+
+Every task needs a mode pick, no default: Plan or Auto. Only the user's own typed words count (never a relayed message): the interview page's pasted answer ends with the line `Mode: auto` or `Mode: plan`, or the user types the whole message `flow auto` / `flow plan` before the plan ok. `STATE status` shows the mode. Plan mode is unchanged: the user's `/flow ok` on the plan and on the result.
+
+- Auto runs every step (plan, fresh critic, tests, build, simplify, verify, review, retro, explain page); never skip the critic or tests.
+- After the critic signs, run `STATE auto-ok` at the plan stop. At the result stop, `STATE auto-ok` closes the flow only if the last verify is GREEN for the current tree, the review passed, and no parked point is on the safety list (user-only items, push and publish included). Any other parked point you decide yourself; the PR body lists it. It writes `docs/flow-runs/<id>/` (result.html, log.jsonl): commit it with the work, `STATE ship` refuses otherwise.
+- A problem: fix and re-check up to 2 retries, then try another way. Still stuck, or a safety item: `STATE auto-stop "<why>"` closes the flow and prints `CRITICAL for the user: …`; post that line in the chat so the user notices. Then `STATE ship` pushes the branch only (no PR, no merge). Never ship a problem.
+- Ship: PR to `develop` (`branches.develop`), auto-merge on when develop has required checks; split plans stack on develop; a change to the kit's own checks waits for the owner's merge. The owner alone releases develop to main.
 
 ## Start
 
