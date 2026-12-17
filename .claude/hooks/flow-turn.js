@@ -50,6 +50,15 @@ function turn(input) {
   // both fields. What stands behind it: flow-guard blocks a hand run of a hook, and every accepted approval leaves a receipt.
   if (input.hook_event_name !== 'UserPromptSubmit' || typeof input.session_id !== 'string' || !input.session_id)
     say('[flow] Ignored: this is not a prompt from Claude Code (no UserPromptSubmit event or session id). Nothing was approved or changed.');
+  /** Several `/flow add <file>` lines as the whole message (blank lines allowed): one add command with every file. A line that is
+   *  anything else makes the message plain words. */
+  const adds = (t) => {
+    const lines = String(t).split(/\r?\n/).map((x) => x.trim()).filter(Boolean);
+    if (lines.length < 2) return null;
+    const got = lines.map((x) => /^\/?flow\s+add\s+(\S+)$/i.exec(x));
+    if (!got.every(Boolean)) return null;
+    return Object.assign(['', 'add', got[0][1]], { files: got.map((m) => m[1]) });
+  };
   /** What the words of a prompt would do: approve, a command, reset, accept a changed kit, seal or scope. */
   const words = (t) => {
     // A plain yes while something waits: one of L.APPROVAL_WORDS ("ok", "OK.", "yes", "lgtm", the Hebrew ones) as the whole message. Not "ok?", not "ok but ...".
@@ -59,7 +68,7 @@ function turn(input) {
       // In a home a yes may name its project: "ok a", "OK A", "ok, a", "ok a.", "lgtm a", "approve a", "/flow ok a". Case and punctuation do not count.
       named: homeRepo && !plainOk ? new RegExp('^\\/?(?:flow\\s+)?(?:' + L.wordsRe(L.APPROVAL_NAMED) + ')[\\s,:;-]+([^\\s,.!?]+)[\\s.!]*$', 'i').exec(t) : null,
       // A command is the whole message: "/flow ok", "flow off", "/flow type bug", "/flow add src/x.ts". "/flow ok?" or "flow off the rails" is not one.
-      cmd: /^\/?flow\s+(ok|off|on|unlock|stop|strict|trust|auto|plan)[\s.!]*$/i.exec(t) || /^mode:\s*(auto|plan)[\s.!]*$/i.exec(t) || /^\/?flow\s+(type|add)\s+(\S+)\s*$/i.exec(t),
+      cmd: /^\/?flow\s+(ok|off|on|unlock|stop|strict|trust|auto|plan)[\s.!]*$/i.exec(t) || /^mode:\s*(auto|plan)[\s.!]*$/i.exec(t) || /^\/?flow\s+(type|add|drop)\s+(\S+)\s*$/i.exec(t) || adds(t),
       reset: /^\/?flow\s+reset(?:\s+([^\s.!]+))?[\s.!]*$/i.exec(t),
       kitOk: /^\/?(?:flow\s+)?kit\s+ok[\s.!]*$/i.test(t),
       sealOk: /^\/?(?:flow\s+)?seal\s+ok(?:\s+([^\s.!]+))?[\s.!]*$/i.exec(t),
@@ -222,7 +231,20 @@ function turn(input) {
       if (t) { t.locked = false; receipt(dir, 'unlocking the tests of ' + t.id); out.push('The user unlocked the tests of ' + t.id + ' for one fix. Fix the wrong test only; it locks again on the next ' + STATE_CLI + ' red.'); }
     } else if (verb === 'add') {
       const t = L.currentTask(state);
-      if (t) { t.files = (t.files || []).concat(cmd[2]); receipt(dir, 'adding ' + cmd[2] + ' to task ' + t.id); out.push('The user added ' + cmd[2] + ' to task ' + t.id + '.'); }
+      if (t) for (const file of cmd.files || [cmd[2]]) {
+        const kept = L.needAdd(state).includes(file); // read before the add: a file in a task is no longer waiting
+        if (!(t.files || []).includes(file)) t.files = (t.files || []).concat(file);
+        if (kept) { // a kept file: the result ok waits until it changed after this add
+          state.needAdd = L.needAdd(state).filter((x) => x !== file);
+          state.toFinish = L.toFinish(state).filter((x) => x.file !== file).concat({ file, at: new Date().toISOString() });
+        }
+        receipt(dir, 'adding ' + file + ' to task ' + t.id);
+        out.push('The user added ' + file + ' to task ' + t.id + '.');
+      }
+      if (t && L.needAdd(state).length) out.push('Still to add before the ok: ' + L.addLines(state).join(' · ') + ' (or /flow drop <file>).');
+    } else if (verb === 'drop') {
+      if (!L.needAdd(state).includes(cmd[2]) && !L.toFinish(state).some((x) => x.file === cmd[2])) out.push(cmd[2] + ' is not waiting to be added or finished. Waiting: ' + (L.addLines(state).concat(L.toFinish(state).map((x) => x.file)).join(' · ') || 'nothing') + '.');
+      else { state.needAdd = L.needAdd(state).filter((x) => x !== cmd[2]); state.toFinish = L.toFinish(state).filter((x) => x.file !== cmd[2]); receipt(dir, 'dropping ' + cmd[2] + ' from the files to add'); out.push('The user dropped ' + cmd[2] + ': it stays out of this flow. Name it on the result page as not done.'); }
     } else if (plainOk && !answerOnly && L.stopWaiting(state, true)) { // a bare ok is the approval of the STOP, never the answer to a question that waits beside it (the user's own ok: auto mode too)
       approve(); okUsed = true;
       if (asked && state.needYou) out.push('Still open for the user: "' + asked + '". The ok approved the stop; it did not answer this.');
@@ -233,8 +255,14 @@ function turn(input) {
     if (prompt && RP.fromUser(prompt) && !plainOk && !cmd && !approveNamed && !answerOnly && !asked && !state.paused && (state.phase === 'plan' || RP.ready(state)) && !state.approvals.plan && !kitOk && !sealOk && !scopeOk && !depthOk && !report && !compact) T.add(dir, { k: 'ask', page: 'plan' });
     // The page's last part " · Unclear: <text>" (its "What was unclear" box; build-page.js refuses "·" and "unclear:" in labels and
     // titles) is never an answer: cut at its LAST occurrence.
-    let cut = null; for (const m of prompt.matchAll(/(?:^|\s+·\s+)Unclear:\s*/g)) if (/\S/.test(prompt.slice(m.index + m[0].length))) cut = m;
-    const unclear = cut ? [cut[0], prompt.slice(cut.index + cut[0].length)] : null; const said = cut ? prompt.slice(0, cut.index).trim() : prompt;
+    // The interview page's Plan / Auto mode buttons send their answer as an artifact comment (#111): that text is read here, as the
+    // questions page's answer only. Everything else above and below reads `prompt`, the typed words, so a comment approves nothing.
+    const heard = prompt ? null : require('./flow-said').saidFrom(input.prompt);
+    const page = prompt || (heard && heard.via === 'comment' ? heard.text : '');
+    let cut = null;
+    for (const m of page.matchAll(/(?:^|\s+·\s+)Unclear:\s*/g)) if (/\S/.test(page.slice(m.index + m[0].length))) cut = m;
+    const unclear = cut ? [cut[0], page.slice(cut.index + cut[0].length)] : null;
+    const said = cut ? page.slice(0, cut.index).trim() : page;
     const answers = asText && !approveNamed && !kitOk && !sealOk && !scopeOk && !depthOk && !report && !compact && said && !state.paused && state.phase === 'questions' && state.asked && !state.answered;
     // One reply to the questions page is one round of the interview: a fix to the read-back is a change asked; its unclear note is kept.
     if (answers) T.add(dir, { k: 'interview', fix: /Read-back:\s*fix\b/i.test(said), unclear: unclear ? unclear[1].replace(/\s+/g, ' ').trim().slice(0, T.WORDS_MAX) : null });

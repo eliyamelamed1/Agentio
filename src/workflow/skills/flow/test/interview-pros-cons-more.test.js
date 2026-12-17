@@ -3,11 +3,10 @@
 // of pros and cons, the older gives/costs shape, kit words refused in plain-word fields (and flow.plainWords), the "What was unclear"
 // box at the end of the page and its part of the copied line, and how the turn hook passes that part to the agent.
 const test = require('node:test'); const assert = require('node:assert');
-const fs = require('fs'); const path = require('path'); const cp = require('child_process'); const vm = require('vm');
+const fs = require('fs'); const path = require('path'); const cp = require('child_process');
 const H = require('../../../hooks/test/helper');
 const ROOT = path.resolve(__dirname, '..', '..', '..', '..', '..');
 const BUILD = path.join(ROOT, 'src', 'workflow', 'skills', 'flow', 'build-page.js'); const B = require(BUILD);
-const TPL = fs.readFileSync(path.join(ROOT, 'src', 'workflow', 'skills', 'flow', 'page-template.html'), 'utf8');
 const read = (f) => fs.readFileSync(path.join(ROOT, f), 'utf8');
 
 const EXAMPLE = 'Yesterday a user typed a wrong password 6 times and was locked out for an hour.';
@@ -31,41 +30,24 @@ function build(data, config) {
   return { code: r.status, err: r.stderr, html: fs.existsSync(f) ? fs.readFileSync(f, 'utf8') : '' };
 }
 const refused = (r, ...want) => { assert.equal(r.code, 1, 'built, but should be refused'); assert.equal(r.html, '', 'no page'); for (const w of want) assert.match(r.err, w); };
-/** Runs the page's script against a small stand-in DOM (as workflow/skills/flow/test/review-fixes.test.js does): { ctx, el(id) }. */
-function open(html) {
-  const script = /<script>([\s\S]*)<\/script>/.exec(html)[1];
-  const els = {};
-  const el = (id) => els[id] || (els[id] = { id, textContent: '', innerHTML: '', className: '', value: '', style: { display: '', setProperty() {} }, dataset: {}, attrs: {}, listeners: {},
-    addEventListener(t, f) { (this.listeners[t] = this.listeners[t] || []).push(f); }, setAttribute(k, v) { this.attrs[k] = String(v); }, getAttribute(k) { return this.attrs[k]; },
-    querySelectorAll() { return []; }, querySelector() { return null; }, focus() {} });
-  const document = { getElementById: el, querySelector: () => null, querySelectorAll: () => [], addEventListener() {}, documentElement: { getAttribute: () => null, style: { setProperty() {} } } };
-  const ctx = { document, window: { innerWidth: 390 }, localStorage: { getItem: () => null, setItem() {} }, MutationObserver: class { observe() {} }, navigator: {} };
-  vm.createContext(ctx); vm.runInContext(script, ctx);
-  return { ctx, el };
-}
+/** The page's own data (the `const D = {...}` of its script), and the page's first question as drawn on the server (the current one). */
+const dataOf = (html) => { const at = html.indexOf('const D = ') + 'const D = '.length; return JSON.parse(html.slice(at, html.indexOf(';\n', at)).replace(/\\u003c/g, '<')); };
 
-// ---- the page ----
-test('a question with an example shows it under "What happened", above the question', () => {
+// ---- the page (T7: the new look; the page's data holds each question and option as the page's script draws them) ----
+test('a question with an example shows it under the question, in its hint line; only the question that has one', () => {
   const r = build(page()); assert.equal(r.code, 0, r.err);
-  const qs = open(r.html).el('qs').innerHTML;
-  const at = qs.indexOf('What happened'); assert.ok(at >= 0, 'the label');
-  assert.ok(qs.indexOf(EXAMPLE) > at, 'the example after its label'); assert.ok(qs.indexOf('Next time that happens') > qs.indexOf(EXAMPLE), 'the question after the example');
-  assert.equal((qs.match(/What happened/g) || []).length, 1, 'only the question that has one');
+  const D = dataOf(r.html); assert.equal(D.q[0].hint, EXAMPLE); assert.equal(D.q[1].hint, '', 'the question without an example has no hint');
+  const hint = r.html.indexOf('id="qhint"'); assert.ok(hint > r.html.indexOf('id="qtitle"') && r.html.indexOf(EXAMPLE, hint) > hint && r.html.indexOf(EXAMPLE, hint) < r.html.indexOf('id="opts"'), 'the example sits between the question and its options');
+  assert.equal(D.q.filter((q) => q.hint).length, 1);
 });
-test('the two shapes on one page: pros/cons as two lists, gives/costs as today', () => {
+test('the two shapes on one page: pros/cons and gives/costs both read "+ ... − ...", the pick is Recommended with its reason', () => {
   const r = build(page()); assert.equal(r.code, 0, r.err);
-  const qs = open(r.html).el('qs').innerHTML;
-  const q1 = qs.slice(0, qs.indexOf('What does a locked user see?')); const q2 = qs.slice(qs.indexOf('What does a locked user see?'));
-  assert.match(q1, /Advantages/); assert.match(q1, /Disadvantages/); assert.doesNotMatch(q1, /Gives you|Costs you/);
-  for (const w of ['Few real users locked out', 'Easy to explain', 'A script gets 5 guesses']) assert.match(q1, new RegExp('>' + w + '<'), 'one line each: ' + w);
-  assert.match(q2, /Gives you:/); assert.match(q2, /Costs you:/); assert.doesNotMatch(q2, /Advantages|Disadvantages/);
-  assert.match(qs, /My pick/);
-});
-test('the lists use the green and red tokens of DESIGN.md, never a literal colour', () => {
-  assert.match(TPL, /\.pl\.ok[^{]*\{[^}]*var\(--ok\)/); assert.match(TPL, /\.pl\.no[^{]*\{[^}]*var\(--no\)/);
-  const design = read('src/workflow/skills/flow/DESIGN.md'); const tokens = new Set([...design.matchAll(/"(#[0-9a-fA-F]{6})"/g)].map((m) => m[1].toLowerCase()));
-  const hex = (TPL.match(/#[0-9a-fA-F]{6}\b/g) || []).map((h) => h.toLowerCase());
-  assert.deepEqual([...new Set(hex.filter((h) => !tokens.has(h)))], []);
+  const D = dataOf(r.html); const [five, three] = D.q[0].opts; const [minutes, generic] = D.q[1].opts;
+  assert.equal(five.d, '+ Few real users locked out; Easy to explain. − A script gets 5 guesses. Rarely hit by a typo.', 'pros and cons, one line each, then why it is the pick');
+  assert.equal(three.d, '+ Fewer guesses for a script. − More real users locked out.');
+  assert.equal(minutes.d, '+ The user knows when to come back. − Says the account exists. Clear.', 'the older gives/costs read the same way');
+  assert.equal(generic.d, '+ Hides the lock. − The user keeps trying.');
+  assert.deepEqual([five.rec, three.rec, minutes.rec, generic.rec], [true, false, true, false], 'the pick is marked'); assert.match(r.html, /<span class="rec">Recommended<\/span>/);
 });
 
 // ---- the builder ----
@@ -116,26 +98,18 @@ test('a project adds its own words with flow.plainWords', () => {
   assert.equal(build(d).code, 0, 'a plain word without the setting');
   refused(build(d, { flow: { plainWords: ['sprint'] } }), /question 1, option "three": pros uses "sprint": say it in plain words/);
 });
-test('the page\'s own words are plain: the read-back block is "What I understood" with Right and Fix it', () => {
-  const r = build(page()); const rb = open(r.html).el('rb').innerHTML;
-  assert.match(rb, /<h2>What I understood<\/h2>/); assert.match(rb, /<b>Right<\/b>/); assert.match(rb, /<b>Fix it<\/b>/);
-  assert.doesNotMatch(TPL, /This is what I understood/);
-  const ans = /var ANS=(.*);\n/.exec(r.html)[1]; assert.doesNotMatch(ans, /read-back/i, 'the line under the title');
+test('the page\'s own words are plain: the left column is "Understand" with the Who line, and the page never says "read-back"', () => {
+  const r = build(page()); assert.equal(r.code, 0, r.err);
+  assert.match(r.html, />Understand</); assert.ok(r.html.includes('People who log in'), 'the who line');
+  const visible = r.html.replace(/<style>[\s\S]*?<\/style>/g, '').replace(/<script>[\s\S]*?<\/script>/g, '').replace(/<[^>]+>/g, ' ');
+  assert.doesNotMatch(visible, /read-back|readback|This is what I understood/i, 'the words the user did not understand stay off the page');
 });
 
-// ---- the "What was unclear" box ----
-test('every questions page ends with the "What was unclear" box, before the answer bar', () => {
+// ---- the "What was unclear" box: replaced by the page marks (flow page unclear: ...), which the same hook path keeps ----
+test('every questions page carries the marks, with the "unclear:" line to copy, above the buttons that send the answer', () => {
   const r = build(page()); assert.equal(r.code, 0, r.err);
-  assert.match(r.html, /<label for="unclear">What was unclear on this page\? \(optional\)<\/label>/);
-  assert.match(r.html, /<textarea[^>]*id="unclear"/);
-  assert.ok(TPL.indexOf('<div id="qs"></div>') < TPL.indexOf('id="unclear"') && TPL.indexOf('id="unclear"') < TPL.indexOf('<div class="out">'), 'after the last question, above the bar');
-});
-test('its text is the last part of the copied line, " · Unclear: ...", on one line; empty, there is no part', () => {
-  const p = open(build(page()).html); const box = p.el('unclear'); const type = (v) => { box.value = v; box.listeners.input.forEach((f) => f.call(box)); return p.el('ans').textContent; };
-  assert.doesNotMatch(p.el('ans').textContent, /Unclear/);
-  assert.match(type('The "steps" line\nwas · too long'), / · Unclear: The 'steps' line was, too long$/);
-  assert.match(p.el('ans').textContent, /^Read-back: NOT ANSWERED · Limit: NOT ANSWERED · Message: NOT ANSWERED · Unclear: /);
-  assert.doesNotMatch(type('   \n '), /Unclear/, 'blank: no part');
+  assert.match(r.html, /<code>flow page unclear:<\/code>/); assert.ok(r.html.indexOf('id="marks"') < r.html.indexOf('id="auto"'));
+  assert.doesNotMatch(r.html, /id="unclear"/, 'the old box is gone: one way to say what was unclear');
 });
 
 // ---- the turn hook ----

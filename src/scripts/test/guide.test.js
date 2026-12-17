@@ -112,7 +112,7 @@ test('The page works with the network off: no URL, no external file, all data in
 test('The page wears the kit\'s look: its colour tokens are the plan page\'s, light and dark, and it adapts to a phone', () => {
   const tk = H.tokens(); assert.ok(html.includes(tk.light) && html.includes(tk.dark));
   assert.match(html, /prefers-color-scheme:dark/); assert.match(html, /data-theme="dark"/); assert.match(html, /@media \(max-width:760px\)/); assert.match(html, /name="viewport"/);
-  assert.match(rd(path.join(ROOT, 'src', 'workflow', 'skills', 'flow', 'plan-template.html')), /--acc:#2f5a5c/);
+  assert.match(tk.light, /--acc:#2f5a5c/); // the plan template is gone (T7): the guide's tokens are its own (guide-html.js), the colours it always had
 });
 
 test('Each item shows its tag and what enforces it: no row has an empty tag or an empty enforcement cell', () => {

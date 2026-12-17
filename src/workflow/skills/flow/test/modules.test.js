@@ -95,18 +95,14 @@ test('overview command line: a new folder without a box, or no modules.json, fai
 test('plan page: "What we change" marks the touched boxes ~ (exists) or + (new folder), the rest stay plain', () => {
   const dir = project(); const d = fx('plan'); d.tasks[0].files.push('tools/gen.js', 'README.md');
   const html = B.render('plan', d, { modules: { m: MODS(), dir } });
-  const i = html.indexOf('id="change"'); assert.ok(i > html.indexOf('id="fix"') && i < html.indexOf('id="tickets"'), 'after the fix, before the tickets');
-  assert.match(html, /role="tab"[^>]*>Plan<\/button><button[^>]*role="tab"[^>]*aria-controls="rv">Repo overview</, 'a Repo overview tab beside the plan');
-  assert.match(html, /<main id="rv"[^>]*hidden><iframe src="overview\.html"/, 'it shows the overview written with the plan');
-  const listed = fx('plan'); listed.spec.page = { change: [{ area: 'Auth', items: [{ name: 'Login', kind: '~', what: 'refuses while locked' }] }] };
-  const own = B.render('plan', listed, { modules: { m: MODS(), dir } }); assert.match(own, /<mark>~ Login<\/mark>/); assert.doesNotMatch(own, /data-what-we-change/, 'the planner\'s own list wins over the module picture');
+  const i = html.indexOf('id="wchange"'); assert.ok(i > html.indexOf('data-ticket='), 'in the right column, after the tickets'); assert.ok(i < html.indexOf('id="marks"'), 'before the marks');
   const fig = html.slice(i, html.indexOf('</section>', i));
   assert.match(fig, /What we change/);
   assert.match(fig, /data-mx="src" data-mark="~"/, 'src/ exists: changed');
   assert.match(fig, /data-mark="\+"[^>]*>[\s\S]*?\+ tools\//, 'tools/ is new: added');
   assert.match(fig, /data-mx="docs"(?! data-mark)/, 'docs is not touched: no mark');
   assert.match(fig, /Also at the root: README\.md/);
-  assert.doesNotMatch(B.render('plan', fx('plan')), /id="change"/, 'no modules: the page is unchanged');
+  assert.doesNotMatch(B.render('plan', fx('plan')), /id="wchange"/, 'no modules: the page is unchanged');
 });
 test('plan page: no modules.json says so in one line and still builds; the overview is written with the plan', () => {
   const plan = { '.flow/plan.json': fx('plan') };
@@ -119,10 +115,11 @@ test('plan page: no modules.json says so in one line and still builds; the overv
 });
 test('explain page: the same picture, from the changes\' files, and the overview again', () => {
   const dir = project({ '.flow/explain.json': fx('explain') }); const r = run('explain', dir); assert.equal(r.code, 0, r.err);
-  const html = read(dir + '/.flow/explain.html'); const wc = html.slice(html.indexOf('<div id="wc">'), html.indexOf('<div class="tmap">'));
-  assert.match(wc, /What we changed/); assert.match(wc, /data-mark="~"/); assert.doesNotMatch(html, /FLOW_WC/);
+  const html = read(dir + '/.flow/explain.html'); const at = html.indexOf('id="wchange"'); assert.ok(at > 0, 'the picture is on the result page');
+  const wc = html.slice(at, html.indexOf('</section>', at));
+  assert.match(wc, /What we change/); assert.match(wc, /data-mark="~"/); assert.doesNotMatch(html, /FLOW_WC/);
   assert.ok(read(dir + '/.flow/overview.html'));
-  assert.match(B.render('explain', fx('explain')), /<div id="wc"><\/div>/, 'no modules: an empty slot');
+  assert.doesNotMatch(B.render('explain', fx('explain')), /id="wchange"/, 'no modules given: no picture');
 });
 test('this repo\'s modules.json draws: every box and step has its popover texts', () => {
   const m = JSON.parse(fs.readFileSync(path.join(SK, '..', '..', '..', '..', 'modules.json'), 'utf8'));
@@ -132,13 +129,13 @@ test('this repo\'s modules.json draws: every box and step has its popover texts'
 });
 
 // ---- DESIGN.md: every colour a page uses is one of its tokens ----
-test('every colour in the page templates and the module pictures comes from DESIGN.md', () => {
+test('every colour in the overview template and the module pictures comes from DESIGN.md (the stage pages wear parts/look.css, the approved look with its own palette)', () => {
   const design = fs.readFileSync(path.join(SK, 'DESIGN.md'), 'utf8');
   const block = /\ncolors:\r?\n((?: {2}[a-z-]+: "#[0-9a-fA-F]{6}"\r?\n)+)/.exec(design); assert.ok(block, 'DESIGN.md lists its colours');
   const long = (h) => (h.length === 4 ? '#' + h[1] + h[1] + h[2] + h[2] + h[3] + h[3] : h).toLowerCase();
   const tokens = new Set([...block[1].matchAll(/"(#[0-9a-fA-F]{6})"/g)].map((x) => long(x[1])));
   assert.ok(tokens.size >= 20, 'light and dark tokens: ' + tokens.size);
-  for (const f of ['page-template.html', 'plan-template.html', 'overview-template.html', 'modules-svg.js']) {
+  for (const f of ['overview-template.html', 'modules-svg.js']) {
     const t = fs.readFileSync(path.join(SK, f), 'utf8');
     const hex = [...t.matchAll(/#([0-9a-fA-F]{6}|[0-9a-fA-F]{3})\b/g)].map((x) => long(x[0]));
     assert.ok(hex.length || f === 'modules-svg.js', f + ' has its colours');

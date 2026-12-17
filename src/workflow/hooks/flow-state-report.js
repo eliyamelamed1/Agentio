@@ -33,10 +33,10 @@ function open(c) {
   if (verb === 'hash') { out(where + 'plan ' + IND.hashOf(dir, 'plan') + '\n' + (state.type !== 'research' ? 'code ' : 'result ') + IND.hashOf(dir, 'code') + '\n' + (state.card ? 'page ' + IND.hashOf(dir, 'page') + '\n' : '')); exit(0); }
   // The critic of a changed plan gets what changed since the version a critic last signed; it still signs the whole plan's hash.
   if (verb === 'plan-diff') { out(where + IND.planDiff(dir).text + '\n'); exit(0); }
-  // The waves of the approved plan (plan-page.js waves): which tasks the lead builds side by side, one builder and worktree each.
+  // The waves of the approved plan (parts/plan-rules.js waves): which tasks the lead builds side by side, one builder and worktree each.
   if (verb === 'waves') {
     let plan; try { plan = JSON.parse(require('fs').readFileSync(dir + '/.flow/plan.json', 'utf8')); } catch (e) { out(where + '.flow/plan.json is missing or not JSON: no waves.\n'); exit(1); }
-    const w = require(require('path').join(__dirname, '..', 'skills', 'flow', 'plan-page.js')).waves(plan.tasks);
+    const w = require(require('path').join(__dirname, '..', 'skills', 'flow', 'parts', 'plan-rules.js')).waves(plan.tasks);
     if (w.problems.length) { out(where + 'No waves: ' + w.problems.join('; ') + '\n'); exit(1); }
     out(where + w.waves.map((x, i) => 'Wave ' + (i + 1) + ': ' + x.join(', ') + (x.length > 1 ? ' (side by side: one builder and worktree each)' : '')).join('\n') + '\nThen: STATE verify, one check of all the pieces together.\n'); exit(0);
   }

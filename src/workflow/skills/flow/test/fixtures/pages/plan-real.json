@@ -1,0 +1,567 @@
+{
+ "title": "Stage pages made by code from one set of parts",
+ "type": "feature",
+ "estimate": 350,
+ "lines": 2330,
+ "spec": {
+  "title": "Stage pages built by code from one parts library, in the approved compact look",
+  "against": [
+   "0040: stage Questions is named Interview (its section header stays Questions), as the handoff and STANDARD rounds 8-11 say.",
+   "0040: buttons move from the top bar to a bottom-right bar; the right column holds a pinned chat that scrolls inside: owner asked today.",
+   "0014: the guide page takes its colours from the parts CSS instead of the deleted plan template."
+  ],
+  "agreed": [
+   "When an AI gives the page data as JSON → code builds the page from one set of parts; same data in any key order gives the same bytes.",
+   "When the data has a field or kind the parts do not know → the page is not built and the error names the field.",
+   "When you open an interview → questions sit in 4 groups (Behavior, Scope, Verification, Cost & limits) with a stepper on the left.",
+   "When Claude adds a follow-up → it joins the end of its group; the page shows 'Claude is N% sure' and 'Enough to plan' from 90.",
+   "When a task is visual → each option can show a small drawing (about 216x144) of the layout.",
+   "When you click a stage or press Esc → the board window moves or closes; buttons sit bottom right; a new Build page shows Step N of 9."
+  ],
+  "why": "Each stage page is written by hand by an AI, so pages drift from the approved design and the old builder still makes the old look you rejected.",
+  "how": "One parts library (nav, header, stepper, question, option, chip, certainty, spec table, ticket row, footer, shell) with one CSS and one script. The builder only composes parts from JSON and refuses unknown fields.",
+  "proof": [
+   "Same data in another key order builds identical bytes (test)",
+   "One golden test per page kind: interview, plan, build, result",
+   "Unknown field or kind is refused with its name (test)",
+   "Enter sends in chat, Esc closes, stage click moves; full run green on both OS; screenshots"
+  ],
+  "today": ["Pages written by hand from samples", "The flow's builder makes the old look"],
+  "todayEnd": "Drift and the old look",
+  "after": ["Every stage page from one parts library", "Approved compact A look, Enter sends"],
+  "afterEnd": "One look, same bytes",
+  "check": "Open the rebuilt #86 interview: your old answers are still there, in the compact A look with the white right side.",
+  "watch": [
+   "Old flows already open still have their pages in the old look until rebuilt.",
+   "Golden files must change on purpose only: a look change updates them in the same PR."
+  ],
+  "tail": "Not in this task: the board look, the overview page (stays as is), new page designs, moving cards on the board. T3 to T6 run one after another: they share the parts folder.",
+  "delivers": [
+   "PR 103 green",
+   "parts library",
+   "interview page",
+   "plan page",
+   "build page",
+   "result page",
+   "old builder replaced",
+   "#86 and #102 pages",
+   "Plan and Auto mode buttons"
+  ],
+  "canBreak": [
+   "Page build and the parts the hooks read (marks, report hash, result stamp) → build-page, flow-turn and explain tests fail",
+   "Installer, kit file lists and kit hash naming the deleted templates → flow-lib, flow-kit, install, chat-pack and guard tests fail; open flows flag kit drift",
+   "guide-html.js reads the template colours and throws → guide.test.js and a stale docs/guide.html fail",
+   "plan-page.js waves() used by the state report → flow-state-report tests fail",
+   "Answers saved on #86 and #102 → the rebuild compares the answers count before and after"
+  ],
+  "page": {
+   "today": "An AI writes each Interview, Plan and Result page by hand, copying a sample. The builder in the flow still makes the older look you rejected today. PR 103 is red on the full test run.",
+   "problem": "Pages drift from the design you approved, every AI makes a slightly different page, and the red check blocks the work above it.",
+   "fix": "One parts library makes every stage page from data. The look is the approved compact A with the white right side, Enter sends in the chat, and a result shows before and after pictures.",
+   "change": [
+    {
+     "area": "PR 103",
+     "items": [
+      {
+       "name": "Full test run",
+       "kind": "~",
+       "what": "remove owner name and private links from the board page so the private-facts scan passes"
+      }
+     ]
+    },
+    {
+     "area": "Flow pages",
+     "items": [
+      {
+       "name": "Parts library",
+       "kind": "+",
+       "what": "nav, header, stepper, question, option, chip, certainty, spec table, ticket row, footer, shell; one CSS, one script"
+      },
+      {
+       "name": "Interview page",
+       "kind": "+",
+       "what": "4 groups, follow-ups at the end of their group, 'Claude is N% sure', option pictures"
+      },
+      {
+       "name": "Plan page",
+       "kind": "+",
+       "what": "spec table and tickets from plan.json"
+      },
+      {
+       "name": "Build page",
+       "kind": "+",
+       "what": "Step N of 9, tickets, the current ticket"
+      },
+      {
+       "name": "Result page",
+       "kind": "+",
+       "what": "checks, problems, before → after pictures on desktop and phone"
+      },
+      {
+       "name": "Old builder templates",
+       "kind": "-",
+       "what": "deleted; the flow builds every page from the parts"
+      }
+     ]
+    },
+    {
+     "area": "Live pages",
+     "items": [
+      {
+       "name": "#86 and #102 interviews",
+       "kind": "~",
+       "what": "rebuilt from the parts, same links, answers kept"
+      }
+     ]
+    }
+   ],
+   "spec": "Stage pages from one parts library, compact A look, data only, same bytes every time."
+  }
+ },
+ "parts": [
+  {
+   "title": "PR 103 green",
+   "tasks": [
+    "T1"
+   ],
+   "estimate": 25,
+   "lines": 60
+  },
+  {
+   "title": "Parts library",
+   "tasks": [
+    "T2"
+   ],
+   "estimate": 60,
+   "lines": 400
+  },
+  {
+   "title": "Interview page",
+   "tasks": [
+    "T3"
+   ],
+   "estimate": 60,
+   "lines": 400
+  },
+  {
+   "title": "Plan and Build pages",
+   "tasks": [
+    "T4",
+    "T5"
+   ],
+   "estimate": 60,
+   "lines": 400
+  },
+  {
+   "title": "Result page",
+   "tasks": [
+    "T6"
+   ],
+   "estimate": 45,
+   "lines": 330
+  },
+  {
+   "title": "Switch the flow to the parts",
+   "tasks": [
+    "T7"
+   ],
+   "estimate": 60,
+   "lines": 400
+  },
+  {
+   "title": "#86 and #102 pages",
+   "tasks": [
+    "T8"
+   ],
+   "estimate": 25,
+   "lines": 260
+  },
+  {
+   "title": "Plan and Auto mode buttons",
+   "tasks": [
+    "T9"
+   ],
+   "estimate": 20,
+   "lines": 80
+  }
+ ],
+ "tasks": [
+  {
+   "id": "T1",
+   "title": "Make PR 103's full test run green",
+   "covers": [
+    "PR 103 green"
+   ],
+   "estimate": 25,
+   "model": "Sonnet · high",
+   "does": "Run facts.test.js on PR 103 and name the flagged lines; port board-skill's source fix (fc15337: no owner name, no private links).",
+   "why": "facts.test.js fails 2 tests on both OS on PR 103; board-skill fixed it in fc15337; checked: PR 103 head ae8f947 does not contain fc15337.",
+   "files": [
+    "src/scripts/board.js",
+    "docs/design/board/index.html",
+    "docs/design/board/open-and-running-options.html",
+    "src/scripts/test/board.test.js",
+    "src/scripts/test/facts.test.js",
+    "src/scripts/test/board-look.test.js"
+   ],
+   "tests": [
+    "src/scripts/test/board.test.js",
+    "src/scripts/test/facts.test.js",
+    "src/scripts/test/board-look.test.js"
+   ],
+   "map": "Board scan fix",
+   "today": [
+    "Board data carries the owner name and private links"
+   ],
+   "todayEnd": "Scan red",
+   "after": [
+    "Board data has neither; scan passes"
+   ],
+   "afterEnd": "Scan green",
+   "how": "Port fc15337's source change to the PR 103 branch, rebuild the board page, run facts, board and board-look tests",
+   "watch": [
+    "A board link the owner uses could go missing"
+   ],
+   "proof": [
+    "board.test.js pins: no owner name, no private link in the built page"
+   ]
+  },
+  {
+   "id": "T2",
+   "title": "Parts library: shell, nav, header, footer, CSS, script, validator",
+   "covers": [
+    "parts library"
+   ],
+   "estimate": 60,
+   "model": "Opus · high",
+   "needs": [
+    "T1"
+   ],
+   "does": "Parts render from data; one CSS = approved look (compact, A, white right, pinned chat); one script: nav posts, Esc, Enter sends.",
+   "why": "Without one source every page copies its own markup and drifts.",
+   "files": [
+    "src/workflow/skills/flow/parts/**",
+    "src/workflow/skills/flow/test/parts.test.js",
+    "docs/design/pages/STANDARD.md"
+   ],
+   "tests": [
+    "src/workflow/skills/flow/test/parts.test.js"
+   ],
+   "map": "Parts",
+   "today": [
+    "Each page copies its own markup and CSS"
+   ],
+   "todayEnd": "Drift",
+   "after": [
+    "One module, one CSS, one script; pages only compose parts"
+   ],
+   "afterEnd": "One source",
+   "how": "Write the parts; the approved look CSS goes into parts (STANDARD.md round 12); strict validator that every current fixture still passes",
+   "watch": [
+    "Look CSS must be copied from /mnt/project-files/agentio-pages-flow/approved-look.css into parts/look.css, not re-typed"
+   ],
+   "proof": [
+    "parts.test.js: key order, unknown field named, every current fixture still validates, Enter sends",
+    "parts.test.js: chat has no heading, no fold, grey scrolling panel, answering pill inside the input bar"
+   ]
+  },
+  {
+   "id": "T3",
+   "title": "Interview page from the parts",
+   "covers": [
+    "interview page"
+   ],
+   "estimate": 60,
+   "model": "Opus · high",
+   "needs": [
+    "T2"
+   ],
+   "does": "Groups, stepper, follow-ups at their group end, {sure, q} prompt (goal 90, max 12), certainty line, option pictures.",
+   "why": "The interview is the page you open most; it must match the approved look exactly.",
+   "files": [
+    "src/workflow/skills/flow/parts/**",
+    "src/workflow/skills/flow/test/parts-interview.test.js",
+    "src/workflow/skills/flow/test/fixtures/pages/**"
+   ],
+   "tests": [
+    "src/workflow/skills/flow/test/parts-interview.test.js"
+   ],
+   "map": "Interview",
+   "today": [
+    "Interview written by hand from a sample"
+   ],
+   "todayEnd": "Hand-made",
+   "after": [
+    "Interview composed from parts with groups, certainty and pictures"
+   ],
+   "afterEnd": "From data",
+   "how": "Compose the interview from parts; follow-ups join their group end; the {sure, q} follow-up prompt lives in parts/interview.js, and the page itself sends it to Claude in the artifact (window.claude sample), so no skill file reads it",
+   "watch": [
+    "Old data without group stops building"
+   ],
+   "proof": [
+    "parts-interview.test.js golden + old fixture without group",
+    "parts-interview.test.js: 'Enough to plan' at sure >= 90, no follow-up past 12"
+   ]
+  },
+  {
+   "id": "T4",
+   "title": "Plan page from the parts",
+   "covers": [
+    "plan page"
+   ],
+   "estimate": 30,
+   "model": "Sonnet · high",
+   "needs": [
+    "T3"
+   ],
+   "does": "Understand / Check / Cost sections, waves (0031), spec table and tickets from plan.json; Approve and Change plan bottom right.",
+   "why": "The plan page you approve must be the same look as the interview.",
+   "files": [
+    "src/workflow/skills/flow/parts/**",
+    "src/workflow/skills/flow/test/parts-plan.test.js",
+    "src/workflow/skills/flow/test/fixtures/pages/**"
+   ],
+   "tests": [
+    "src/workflow/skills/flow/test/parts-plan.test.js"
+   ],
+   "map": "Plan",
+   "today": [
+    "Plan page in the old look"
+   ],
+   "todayEnd": "Old look",
+   "after": [
+    "Plan page from parts in the approved look"
+   ],
+   "afterEnd": "New look",
+   "how": "Compose plan from plan.json: sections, spec table, tickets",
+   "watch": [
+    "A plan field not shown any more"
+   ],
+   "proof": [
+    "parts-plan.test.js golden"
+   ]
+  },
+  {
+   "id": "T5",
+   "title": "Build page from the parts",
+   "covers": [
+    "build page"
+   ],
+   "estimate": 30,
+   "model": "Sonnet · high",
+   "needs": [
+    "T4"
+   ],
+   "does": "Step N of 9, tickets with state, current ticket; each ticket shows its role, the skills it used and any rule that stopped it.",
+   "why": "Today there is no page while Claude builds; the board card has nothing to open.",
+   "files": [
+    "src/workflow/skills/flow/parts/**",
+    "src/workflow/skills/flow/test/parts-build.test.js",
+    "src/workflow/skills/flow/test/fixtures/pages/**",
+    "src/scripts/board.js",
+    "src/scripts/test/board.test.js"
+   ],
+   "tests": [
+    "src/workflow/skills/flow/test/parts-build.test.js",
+    "src/scripts/test/board.test.js"
+   ],
+   "map": "Build",
+   "today": [
+    "No page while Claude builds"
+   ],
+   "todayEnd": "Nothing to open",
+   "after": [
+    "Build page: Step N of 9, tickets, current ticket"
+   ],
+   "afterEnd": "Live step",
+   "how": "New page kind from parts; the board card in In progress opens the build page",
+   "watch": [
+    "Board card still opens the plan while building"
+   ],
+   "proof": [
+    "parts-build.test.js golden",
+    "board.test.js: an In progress card links to its build page"
+   ]
+  },
+  {
+   "id": "T6",
+   "title": "Result page with before → after pictures",
+   "covers": [
+    "result page"
+   ],
+   "estimate": 45,
+   "model": "Opus · high",
+   "needs": [
+    "T5"
+   ],
+   "does": "Keeps every part the system checks (marks, report and hash, stamp, extras, unlocks, parked, supervisor); adds before → after pictures.",
+   "why": "You asked to see before and after on the result.",
+   "files": [
+    "src/workflow/skills/flow/parts/**",
+    "src/workflow/skills/flow/test/parts-result.test.js",
+    "src/workflow/skills/flow/test/fixtures/pages/**"
+   ],
+   "tests": [
+    "src/workflow/skills/flow/test/parts-result.test.js"
+   ],
+   "map": "Result",
+   "today": [
+    "Result page in the old look, no pictures"
+   ],
+   "todayEnd": "No pictures",
+   "after": [
+    "Result from parts with before → after on desktop and phone"
+   ],
+   "afterEnd": "Before → after",
+   "how": "Compose result from explain.json and screens.json",
+   "watch": [
+    "A part the system checks dropped from the page → explain tests and the result stamp check fail"
+   ],
+   "proof": [
+    "parts-result.test.js golden, with and without pictures"
+   ]
+  },
+  {
+   "id": "T7",
+   "title": "The flow builds every page from the parts; old templates deleted",
+   "covers": [
+    "old builder replaced"
+   ],
+   "estimate": 55,
+   "model": "Opus · high",
+   "needs": [
+    "T6"
+   ],
+   "does": "build-page.js composes parts for every kind incl. build; templates deleted; every list and doc naming them updated; guides rebuilt.",
+   "why": "Until the flow uses the parts, every new task still gets the old look.",
+   "files": [
+    "src/workflow/skills/flow/build-page.js",
+    "src/workflow/skills/flow/plan-page.js",
+    "src/workflow/skills/flow/page-template.html",
+    "src/workflow/skills/flow/plan-template.html",
+    "src/workflow/skills/flow/pages.md",
+    "src/workflow/skills/flow/test/**",
+    "docs/guide.html",
+    "src/guides/**",
+    "src/workflow/hooks/flow-lib.js",
+    "src/workflow/hooks/flow-guard.js",
+    "src/workflow/hooks/flow-state-report.js",
+    "src/scripts/install/chat.js",
+    "src/scripts/guide-html.js",
+    "README.md",
+    "src/workflow/INSTALL.md",
+    "src/workflow/skills/flow/DESIGN.md",
+    "modules.json",
+    "src/workflow/hooks/test/**",
+    "src/scripts/test/**",
+    "src/factory/test/**",
+    "src/workflow/skills/flow/test/build-page.test.js",
+    "src/workflow/skills/flow/test/plan-page.test.js",
+    "src/workflow/hooks/flow-kit.js",
+    "src/factory/weekly-check/depends-on.md",
+    "test/install.test.js"
+   ],
+   "tests": [
+    "src/workflow/skills/flow/test/build-page.test.js",
+    "src/workflow/skills/flow/test/plan-page.test.js"
+   ],
+   "map": "Switch",
+   "today": [
+    "The flow builds the old look"
+   ],
+   "todayEnd": "Old look",
+   "after": [
+    "The flow builds every page from parts; old templates gone"
+   ],
+   "afterEnd": "One look",
+   "how": "build-page.js composes parts; delete templates; PAGE_FILES lists 'parts/<file>' and the test copy loops create the parts folder; chat.js CHAT_SHARED ships parts/* and drops the templates; regenerate guides and depends-on.md",
+   "watch": [
+    "Flows open when the installer runs see kit drift (flow-kit.js hashes PAGE_FILES); accept re-bases them",
+    "The running copy in .claude/ changes only when the installer runs after merge; open flows keep the old look until then"
+   ],
+   "proof": [
+    "build-page.test.js: PAGE output equals the parts output per kind; changed expectations each say why",
+    "chat-pack.test.js: a page builds from the unzipped chat pack",
+    "Merge gate: desktop and phone screenshots of each page kind, side by side with the approved samples"
+   ]
+  },
+  {
+   "id": "T8",
+   "title": "Rebuild the #86 and #102 interview pages",
+   "covers": [
+    "#86 and #102 pages"
+   ],
+   "estimate": 25,
+   "model": "Sonnet · high",
+   "needs": [
+    "T7"
+   ],
+   "does": "Script reads page data and links from a project file (never committed), builds parts pages, republishes same links; db answers kept.",
+   "why": "Those two are live and open from the board; they must show the new look without losing answers.",
+   "files": [
+    "src/scripts/rebuild-interviews.js",
+    "src/scripts/test/rebuild-interviews.test.js"
+   ],
+   "tests": [
+    "src/scripts/test/rebuild-interviews.test.js"
+   ],
+   "map": "Live pages",
+   "today": [
+    "#86 and #102 in the hand-made look"
+   ],
+   "todayEnd": "Hand-made",
+   "after": [
+    "Both rebuilt from parts at the same links, answers kept"
+   ],
+   "afterEnd": "Same links",
+   "how": "Script reads /mnt/project-files/agentio-board/ivmap.json, builds each page from parts; I republish the same artifact links; answers stay in each artifact's db (answers/main, threads, extra)",
+   "watch": [
+    "Saved answers lost"
+   ],
+   "proof": [
+    "rebuild-interviews.test.js: answers count before = after"
+   ]
+  },
+  {
+   "id": "T9",
+   "title": "Interview ends with Plan and Auto mode buttons",
+   "covers": [
+    "Plan and Auto mode buttons"
+   ],
+   "estimate": 20,
+   "model": "Sonnet · high",
+   "needs": [
+    "T3"
+   ],
+   "does": "The interview foot shows Back · Use recommended · Plan · Auto mode. Both save and copy the answers; Auto mode also saves mode auto.",
+   "why": "You asked for a way to let Claude approve its own plan and run every step to Staging.",
+   "files": [
+    "src/workflow/skills/flow/parts/**",
+    "src/workflow/skills/flow/test/parts-interview-mode.test.js",
+    "src/workflow/skills/flow/test/fixtures/pages/**",
+    "docs/design/pages/STANDARD.md"
+   ],
+   "tests": [
+    "src/workflow/skills/flow/test/parts-interview-mode.test.js"
+   ],
+   "map": "Auto mode",
+   "today": [
+    "The interview ends with one Start button"
+   ],
+   "todayEnd": "Always waits for plan approval",
+   "after": [
+    "Plan: you approve the plan, as today",
+    "Auto mode: Claude approves its own plan and runs to Staging"
+   ],
+   "afterEnd": "You pick per task",
+   "how": "Two buttons in the foot; db answers/main gets mode plan or auto; the copied text ends with 'Mode: auto'. The flow logic is built in the Auto mode thread.",
+   "watch": [
+    "The flow side reads the same signal: agreed with the Auto mode thread"
+   ],
+   "proof": [
+    "parts-interview-mode.test.js: both buttons in the foot, mode saved, 'Mode: auto' line only for Auto mode"
+   ]
+  }
+ ]
+}

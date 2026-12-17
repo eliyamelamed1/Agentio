@@ -19,7 +19,7 @@
     { "id": "workflow", "name": "workflow/", "folder": "src/workflow", "sub": "flow engine + pages", "x": 580, "y": 40,
       "what": "The flow engine and the flow skill: runs one task step by step and builds your pages.",
       "when": "From your task until you approve the result.",
-      "inside": [["the step engine", "the steps, their gates, the task state outside the repo"], ["the file guard", "only the plan's files can change"], ["skills/flow/", "the flow skill and build-page.js: questions, plan, result and overview pages"]] },
+      "inside": [["the step engine", "the steps, their gates, the task state outside the repo"], ["the file guard", "only the plan's files can change"], ["skills/flow/", "the flow skill, build-page.js and parts/ (the pages' code, look and font): questions, plan, build, result and overview pages"]] },
     { "id": "install", "name": "install.js", "sub": "makes .claude/", "x": 220, "y": 150,
       "what": "Copies the kit's source (guards, workflow, team, guides, factory) into .claude/ so Claude Code runs it.",
       "when": "node install.js --home after the source changes. Or into one repo: node install.js <repo>.",

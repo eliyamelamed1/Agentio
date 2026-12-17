@@ -1,4 +1,4 @@
-# 0042 A flow mirrors its state, answers and claim into one public comment on its GitHub issue
+# 0043 A flow mirrors its state, answers and claim into one public comment on its GitHub issue
 
 - **Decision:** Each flow keeps one marked 'Flow state' comment on its issue: step, PR, mode, approvals, answers, decision summary; a new flow on that issue reads it into RESUME.md and reuses it.; Claim (Claimed by + assignee) only while building, freed on finish/stop or after 3 h unchanged; label follows the step; hourly drift check; board on GitHub Pages from an Action.; Exception to 0025: on by default. Off with flow.issueMirror false (project or home) or AGENTIO_ISSUE_MIRROR=0; github.com origin with push only; lines scrubbed; own comments trusted only.
 - **Why:** If an agent stops, any other agent must continue from the issue alone; the owner answers once and sees every task's step on the board without asking.

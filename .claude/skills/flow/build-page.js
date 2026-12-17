@@ -1,9 +1,12 @@
 #!/usr/bin/env node
 'use strict';
-// Builds the three pages the user sees: questions, plan, explain; and the repo overview.
-//   node build-page.js <questions|plan|explain|overview> [--dir <project>] [--reply <word>]
-// The plan and explain pages draw the modules of modules.json (modules-svg.js) with the boxes they touch marked, and write
-// .flow/overview.html with them; `overview` alone builds only that page, by hand.
+// Builds the pages the user sees: questions, plan, build, explain; and the repo overview.
+//   node build-page.js <questions|plan|build|explain|overview> [--dir <project>] [--reply <word>]
+// Every stage page is composed from the parts (parts/<kind>.js through parts/index.js) and nothing else: this file checks the data
+// (validate),
+// reads what the system records (flowContext, the hooks) and hands both to the parts. The plan and explain pages draw the modules of
+// modules.json (modules-svg.js) with the boxes they touch marked, and write .flow/overview.html with them; `overview` alone builds only
+// that page, by hand. The build page reads .flow/build.json (the tickets and the step), the explain page .flow/screens.json (the pictures).
 // --reply: what the page tells the user to answer (default "/flow ok"; the chat skill passes "ok").
 // Reads .flow/<kind>.json, writes .flow/<kind>.html (one offline file). Exits 1 and lists every problem when
 // a required part is missing or an item is too long to fit one screen. Length is checked by character and
@@ -120,7 +123,7 @@ function checkShort(sh, problems, cut) {
   if (!sh || typeof sh !== 'object') return problems.push('spec: short must be {"problem", "fix", "first"}');
   for (const k of ['problem', 'fix', 'first']) { if (!str(sh[k])) problems.push('spec: short.' + k + ' is missing'); else if (!fits(sh, k, LIM.short, 'spec short.' + k, cut)) problems.push('spec: short.' + k + ' is too long (' + sh[k].length + ' characters, limit ' + LIM.short + ')'); }
 }
-/** spec.page (optional): the short plan page's own words and pictures. Missing parts fall back to the spec (plan-page.js). */
+/** spec.page (optional): the short plan page's own words and pictures. Missing parts fall back to the spec (parts/plan.js). */
 const MARKS = ['+', '~', '-'];
 function checkPic(p, where, problems) {
   const bad = (m) => problems.push('spec: page.' + where + ' ' + m);
@@ -229,7 +232,6 @@ function checkExtras(list, rec, problems) {
   for (const e of rec) if (!have.some((x) => same(x, e))) problems.push('extras: ' + e.file + ' is missing, or its why differs from the record: list every extra file word for word, {"file": ' + JSON.stringify(e.file) + ', "why": ' + JSON.stringify(e.why) + '} (STATE status prints them); the page shows them first');
   for (const x of have) if (!rec.some((e) => same(x, e))) problems.push('extras: ' + x.file + ' was never recorded with STATE extra with this why: list only the recorded extra files, word for word');
 }
-const EXTRAS_HEADING = 'Extra files I changed (not in the plan you approved)';
 /** explain.json "unlocks" ([{ test, why }]): every locked test the supervisor's signed unlock opened (STATE unlock, flow-unlock.js),
  *  word for word, and no other. rec: the state's unlocks, or null without a flow state (a chat), where only the shape is checked. */
 function checkUnlocks(list, rec, problems) {
@@ -239,8 +241,6 @@ function checkUnlocks(list, rec, problems) {
   for (const u of rec) if (!have.some((x) => same(x, u))) problems.push('unlocks: ' + u.test + ' is missing, or its why differs from the record: list every unlocked test word for word, {"test": ' + JSON.stringify(u.test) + ', "why": ' + JSON.stringify(u.why) + '} (STATE status prints them); the page shows them right after the extra files');
   for (const x of have) if (!rec.some((u) => same(x, u))) problems.push('unlocks: ' + x.test + ' was never unlocked with STATE unlock with this why: list only the recorded unlocks, word for word');
 }
-const UNLOCKS_HEADING = 'Tests I fixed after they were locked (a second agent approved each)';
-const UNLOCKS_MINE = 'Tests I fixed after they were locked (old and new lines)';
 /** explain.json "parked" ([{ what, why }]): every point parked for the final approval (STATE park, flow-park.js), word for word, and
  *  no other. rec: the state's parked points, or null without a flow state (a chat), where only the shape is checked. */
 function checkParked(list, rec, problems) {
@@ -250,11 +250,10 @@ function checkParked(list, rec, problems) {
   for (const p of rec) if (!have.some((x) => same(x, p))) problems.push('parked: "' + p.what + '" is missing, or its why differs from the record: list every parked point word for word, {"what": ' + JSON.stringify(p.what) + ', "why": ' + JSON.stringify(p.why) + '} (STATE status prints them); the page shows them first');
   for (const x of have) if (!rec.some((p) => same(x, p))) problems.push('parked: "' + x.what + '" was never parked with STATE park with this why: list only the parked points, word for word');
 }
-const PARKED_HEADING = 'Needs you (I finished everything else first)';
-const SUPERVISOR_HEADING = 'What the supervisor decided in your place (and what it refused)';
 /** opts.type decides what a plan needs: research is not code, so it needs no files per step and no can-break note. Else the plan's own "type", else feature (the strict one). */
 function validate(kind, d, opts) {
   if (kind === 'overview') { const M = modulesLib(); return M ? M.shapeProblems(d) : ['modules-svg.js is missing beside build-page.js']; }
+  if (kind === 'build') return partsOf('validate').validate('build', d); // the build page: its shape is the parts' own (build.json)
   const problems = []; const cut = (opts && opts.cut) || null; // item p: texts over a length cap are cut, not refused (fits)
   const type = (opts && opts.type) || (d && d.type) || 'feature';
   if (!d || typeof d !== 'object' || Array.isArray(d)) return [kind + '.json is not a JSON object'];
@@ -350,9 +349,9 @@ function validate(kind, d, opts) {
       if (d.tasks.length > LIM.tasks) problems.push('tasks: ' + d.tasks.length + ' tasks, limit ' + LIM.tasks + '. Split the work into two plans.');
       ids(d.tasks, 'task', problems);
       d.tasks.forEach((t, i) => { if (!t || typeof t !== 'object') return problems.push('task ' + (i + 1) + ': is not an object'); checkItem(t, t.id || 'task ' + (i + 1), problems, { files: type !== 'research', cut }); if (t.needs !== undefined && !(Array.isArray(t.needs) && t.needs.every(str))) problems.push((t.id || 'task ' + (i + 1)) + ': needs must be a list of task ids'); });
-      problems.push(...require('./plan-page.js').waves(d.tasks).problems); // needs: known tasks, no circle (the waves on the page)
+      problems.push(...require('./parts/plan-rules.js').waves(d.tasks).problems); // needs: known tasks, no circle (the waves on the page)
     }
-    problems.push(...require('./plan-page.js').sizeProblems(d, type)); // over 60 min or 400 lines: split into stacked parts (0037)
+    problems.push(...require('./parts/plan-rules.js').sizeProblems(d, type)); // over 60 min or 400 lines: split into stacked parts (0037)
   } else if (kind === 'explain') {
     if (!d.summary) problems.push('summary is missing'); else checkWith({ id: 'sum', map: 'Summary' }, d.summary, 'summary', problems, { mustCheck: true, mustProof: true, cut });
     if (!Array.isArray(d.changes) || !d.changes.length) problems.push('changes is missing: list each change in the order a request runs through the code');
@@ -382,11 +381,6 @@ function validate(kind, d, opts) {
 }
 
 const esc = (t) => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-const chips = (list) => (list ? '<div class="mock">' + list.map((c) => (c === '→' ? '<b>→</b>' : '<span class="mb' + (c.warn ? ' am' : '') + '">' + esc(c.t) + '</span>')).join('') + '</div>' : undefined);
-const bars = (list) => (Array.isArray(list) ? '<span class="mini">' + list.slice(0, 5).map((b) => '<i' + (b === 'warn' ? ' class="am"' : '') + '></i>').join('') + '</span>' : undefined);
-function pageItem(it, extra) {
-  return Object.assign({ id: it.id, map: it.map, title: it.title, why: it.why, today: it.today, todayEnd: it.todayEnd, how: it.how, after: it.after, afterEnd: it.afterEnd, proof: it.proof || [], check: it.check || '', watch: it.watch || [], test: it.test, code: it.code, todayPic: chips(it.todayPic), afterPic: chips(it.afterPic), howPic: chips(it.howPic), tail: it.tail || (it.files ? (it.files.length > 1 ? 'Files: ' : 'File: ') + it.files.join(' · ') : '') }, extra);
-}
 /** The notes under VERIFY.md's "Readable code" heading, one per "- " line; none when the section is missing or says none. */
 function readableNotes(verifyText) {
   const at = verifyText.indexOf('## Readable code');
@@ -396,46 +390,14 @@ function readableNotes(verifyText) {
   const items = (end < 0 ? body : body.slice(0, end)).filter((line) => line.startsWith('- ') && line !== '- none');
   return items.map((line) => line.slice(2));
 }
-/** The record item of the explain page: acceptance proof, the approvals' receipts, what was not verified, the decision kept. */
-function recordItem(d, flow) {
-  const acc = (d.acceptance || []).map((x) => [x.item, x.proven ? 1 : 0, x.how]); const proven = acc.filter((x) => x[1]).length;
-  const dec = flow.decision ? (flow.decision.file ? 'Decision kept: ' + flow.decision.file : 'No decision recorded: ' + flow.decision.none) : flow.state ? 'No decision recorded yet.' : '';
-  const rc = flow.receipts;
-  return { id: 'rec', map: 'Record', tag: 'RECORD', special: 'rec', title: 'Record: ' + [acc.length ? proven + ' of ' + acc.length + ' acceptance lines proven' : null, rc ? rc.length + ' approval' + (rc.length === 1 ? '' : 's') : null].filter(Boolean).join(' · ').replace(/^$/, 'what was approved and proven'),
-    // No flow state (a chat): no approvals block at all; acceptance and "not verified" still show.
-    accLabel: acc.length ? 'Acceptance: ' + proven + ' of ' + acc.length + ' proven' : '', acc, rc: flow.state ? rc || [] : null, rcNone: rc ? (rc.length ? '' : 'No approvals in this flow yet.') : 'No approvals could be read for this flow.',
-    rpt: flow.report || null, // the reporting panel (flow-report.js panel): on or off, the copy as posted, or what was sent
-    pace: flow.pace ? flow.pace.line : '', paceQ: flow.pace ? flow.pace.quality : '', paceList: flow.pace ? flow.pace.changes : [], paceNone: flow.pace && flow.pace.none ? 'No pace record: ' + flow.pace.none : '',
-    improve: Array.isArray(d.improve) ? d.improve : [], improveNone: d.improve === undefined ? 'Not stated for this page.' : Array.isArray(d.improve) ? '' : 'Nothing to change: ' + d.improve.none,
-    readable: flow.readable || [], nv: d.notVerified || [], nvNone: d.notVerified ? (d.notVerified.length ? '' : 'Nothing: every line above was run.') : 'Not stated here: see "Know before you approve" on the Summary.', dec, shots: flow.shots || [] };
-}
-/** The screenshots named in .flow/screens.json ({ desktop, phone, before: { desktop, phone } }, paths from the project root), as
- *  [label, src] with src relative to the page in .flow/, so the page works offline. A URL or a missing file is left out. */
+/** The pictures of a visible change, named in .flow/screens.json ({ desktop, phone, before: { desktop, phone } }, paths from the project
+ *  root): the record itself, or null. The result page reads the files under the project folder and embeds them (parts/result.js). */
 function screensOf(dir) {
-  let rec; try { rec = JSON.parse(fs.readFileSync(dir + '/.flow/screens.json', 'utf8')); } catch (e) { return []; }
-  if (!rec || typeof rec !== 'object') return [];
-  const out = [];
-  const put = (o, when) => { for (const k of ['desktop', 'phone']) {
-    const p = o && o[k]; if (!str(p) || /^[a-z][a-z0-9+.-]*:/i.test(p) && !/^[a-z]:[\\/]/i.test(p)) continue; // a URL is not offline
-    const abs = path.resolve(dir, p); const inside = path.relative(dir, abs);
-    if (!inside || inside.startsWith('..') || path.isAbsolute(inside) || !fs.existsSync(abs)) continue; // only files of the project
-    out.push([when + ' · ' + k, path.relative(path.join(dir, '.flow'), abs).split(path.sep).map(encodeURIComponent).join('/')]);
-  } };
-  put(rec.before, 'Before'); put(rec, 'After');
-  return out;
+  try { const rec = JSON.parse(fs.readFileSync(dir + '/.flow/screens.json', 'utf8')); return rec && typeof rec === 'object' && !Array.isArray(rec) ? rec : null; } catch (e) { return null; }
 }
-function hash(text) { let h = 0; for (const c of text) h = (h * 31 + c.charCodeAt(0)) | 0; return (h >>> 0).toString(36); }
 
 /** modules-svg.js, or null where it is not beside this file (a chat pack copies only the page files). */
 function modulesLib() { try { return require('./modules-svg.js'); } catch (e) { return null; } }
-/** The "What we change" picture of a plan or explain page: opts.modules = { m, dir } (a valid modules.json), or { none: true }. */
-function changePicture(kind, d, opts) {
-  const mo = opts && opts.modules; const M = mo ? modulesLib() : null;
-  if (!M) return '';
-  if (mo.none) return kind === 'plan' && ((opts && opts.type) || d.type) !== 'research' ? M.NO_MODULES : '';
-  const files = (kind === 'plan' ? d.tasks : d.changes || []).flatMap((t) => (t && Array.isArray(t.files) ? t.files : []));
-  return M.changeFigure(mo.m, files, mo.dir, 'wc');
-}
 /** The repo overview page (overview-template.html) from a valid modules.json. */
 function renderOverview(m) {
   const M = modulesLib();
@@ -443,98 +405,36 @@ function renderOverview(m) {
   return fs.readFileSync(path.join(__dirname, 'overview-template.html'), 'utf8').replace(/\/\*(OV_TITLE|OV_CSS|OV_BODY)\*\//g, (x, k) => fill[k]);
 }
 
-// The user's page marks (T9): four lines to copy above the approval line of each page, plain HTML (a click selects a whole line). The
-// engine keeps a pasted one for the page of its stop (flow-turn.js), never as an approval. markName: the project, in a home.
-const MARK_LINES = [['clear', 'Clear', ''], ['long', 'Too long', 'what was too long'], ['unclear', 'Unclear', 'what was unclear'], ['missing', 'Missing something', 'what was missing']];
-const MARK_CSS = '<style>.mk{border:1px solid var(--line);border-radius:10px;padding:9px 12px;margin:0 0 14px;font-size:13.5px;line-height:1.45}.mk.first{border:1.5px solid var(--gate)}' +
-  '.mk>b{display:block;font-size:14px;font-weight:600}.mk>p{margin:2px 0 6px;color:var(--muted)}.mk ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:4px}' +
-  '.mk li{padding:0;text-indent:0}.mk li::before{content:none}.mk code{user-select:all;-webkit-user-select:all;cursor:text;padding:2px 7px;border:1px solid var(--line);border-radius:6px;background:var(--soft,var(--card));font:12.5px var(--mono);overflow-wrap:anywhere}.mk li span{color:var(--muted)}</style>';
-function marksHtml(page, name) {
-  const pre = 'flow page ' + (str(name) ? name.trim() + ' ' : ''); const first = page === 'result';
-  const head = first ? 'Mark this page first: your ok closes the flow and sends its report, so a mark typed after it is not kept.' : 'How did this page read? Mark it before your ok if you like: no mark is fine.';
-  return MARK_CSS + '<div class="mk' + (first ? ' first' : '') + '" id="marks" data-page="' + page + '" role="group" aria-label="Mark this page"><b>' + esc(head) + '</b>' +
-    '<p>Click a line, copy it, add your words after the colon, paste it in the chat. A mark approves nothing' + (first ? '; no mark is fine' : '') + '.</p><ul>' +
-    MARK_LINES.map(([k, label, hint]) => '<li data-page-mark="' + k + '"><code>' + esc(pre + k + (hint ? ':' : '')) + '</code> ' + esc(label) + (hint ? ' <span>then ' + esc(hint) + '</span>' : '') + '</li>').join('') + '</ul></div>';
+/** A parts file (parts/<name>.js): loaded when a page is built, so the hooks that only check data never read the font or the style. */
+const partsOf = (name) => require('./parts/' + name + '.js');
+/** The pieces the result page needs and the data checks above let through: a summary, a list of changes, a review with both lists, a
+ *  lesson with a quiz. A page without one is refused with its name, never a TypeError out of the parts. */
+function explainShape(d) {
+  const miss = [];
+  if (!d || typeof d !== 'object') return ['explain data is not an object'];
+  if (!d.summary || typeof d.summary !== 'object') miss.push('summary is missing');
+  if (!Array.isArray(d.changes) || !d.changes.length) miss.push('changes is missing');
+  if (!d.review || !Array.isArray(d.review.fixed) || !Array.isArray(d.review.left)) miss.push('review is missing: {"fixed": [..], "left": [..]}');
+  if (!d.lesson || !str(d.lesson.title) || !Array.isArray(d.lesson.quiz)) miss.push('lesson is missing a title or a quiz');
+  return miss;
 }
-const REPLY = '/flow ok';
-const END_ANCHOR = '<div class="end">'; // plan-page.js's approval line: the plan page's marks go right above it
+/** One page of a kind from its data, built from the parts and nothing else (the page is the parts' output, byte for byte).
+ *  opts: reply (what Approve copies; a chat says "ok"), markName (the project, in a home), type, modules ({ m, dir } | { none: true }), missed
+ *  (the plan-missed.json content) and, for the result page, what the system records: flow, unlockChanges, supervisor, past, pastHeading, dir,
+ *  stamp, loosened (see parts/result.js). */
 function render(kind, d, opts) {
-  const reply = (opts && opts.reply) || REPLY; const markName = opts && opts.markName;
+  const o = opts || {};
   if (kind === 'overview') return renderOverview(d);
-  if (kind === 'plan') {
-    const page = require('./plan-page.js').renderPlan(d, { esc, reply, change: changePicture(kind, d, opts), overview: !!(opts && opts.modules && opts.modules.m), missed: opts && opts.missed }); // its own template; the Repo overview tab shows .flow/overview.html, written with it
-    if (!page.includes(END_ANCHOR)) throw new Error('[build-page] plan page NOT built: the plan page has no ' + END_ANCHOR + ' (plan-page.js changed), so the marks for the user would be dropped. Keep that line in plan-page.js, or change END_ANCHOR in build-page.js with it.');
-    return page.replace(END_ANCHOR, () => marksHtml('plan', markName) + END_ANCHOR); // the marks sit right above the approval line
+  if (kind === 'questions') return partsOf('interview').interviewPage(d, { markName: o.markName });
+  if (kind === 'plan') return partsOf('plan').planPage(d, { reply: o.reply, markName: o.markName, modules: o.modules || undefined, missed: o.missed || undefined, type: o.type });
+  if (kind === 'build') return partsOf('build').buildPage(d);
+  if (kind === 'explain') {
+    const miss = explainShape(d);
+    if (miss.length) throw new Error('[build-page] explain page NOT built. Fix these, then run again:\n- ' + miss.join('\n- '));
+    return partsOf('result').resultPage(d, Object.assign({}, o, { modules: o.modules || undefined }));
   }
-  const v = { NOTE: '', STEPS: [], FLOW: [], ANS: {}, H1: {}, QS: [], RB: null, X: [], KEY: 'flow-' + kind + '-' + hash(d.title) };
-  if (kind === 'questions') {
-    v.FLOW = [['q', '1', 'Interview']]; v.H1.q = 'Interview: ' + d.title;
-    const n = d.questions.length;
-    v.ANS.q = [n ? 'You answer: is what I understood right, and ' + n + ' question' + (n > 1 ? 's' : '') + '.' : 'You answer: is what I understood right?', 'Pick, copy the line, paste it in the chat.'];
-    v.RB = { who: d.readBack.who, ex: d.readBack.examples, not: d.readBack.notDoing || [] };
-    v.NOTE = 'Pick one option per question, then press Copy my answer.'; // what to do (ADHD: action first)
-    v.STEPS = ['Check what I understood.', 'Pick one option per question.', 'Press Copy my answer.']; // shown as the page's first line, numbered, instead of NOTE
-    // An option: [id, title, gives, costs, why, bars, pros, cons]; with pros and cons the card shows two lists instead of gives/costs.
-    v.QS = d.questions.map((q) => ({ k: q.key, s: q.label, q: q.question, e: q.example || '', p: q.pick, pw: q.pickWhy, o: q.options.map((o) => [o.id, o.title, o.gives || '', o.costs || '', o.why || '', bars(o.bars), o.pros || null, o.cons || null]) }));
-    const u = d.understanding; const dec = d.decided || [];
-    v.QM = { und: u ? 'Understanding ' + u.score + '%' + (u.bar !== undefined ? ' · bar ' + u.bar + '%' : '') : '', unk: u && u.unknown && u.unknown.length ? 'Still unknown: ' + u.unknown.join(' · ') : '', dec: dec.length ? 'Already decided: ' + dec.length + ' — not asked again' : '', decList: dec };
-  } else {
-    const n = d.changes.length;
-    v.FLOW = [['x', '3', 'Explain']]; v.H1.x = 'Explain: ' + d.title;
-    v.ANS.x = ['You answer: approve the result?', 'Do the hand check on the Summary, then ' + reply + '.'];
-    // A review still failing after its last round (flow state reviewOpen) leads the page: first line, and the review item first.
-    const st = opts && opts.flow && opts.flow.state; const open = !!(st && st.reviewOpen);
-    const rvNote = open ? 'Review: still failing after ' + (st.reviewRounds || 4) + ' rounds. Its open findings come first' + (typeof st.reviewFindings === 'string' ? ' (all of them: ' + st.reviewFindings + ').' : '.') : '';
-    if (open) v.NOTE = rvNote;
-    const rev = { id: 'rev', map: 'Review', tag: 'REVIEW', special: 'rev', title: (open ? 'Review still failing: ' : 'Review: ') + d.review.fixed.length + ' fixed' + (d.review.left.length ? ', ' + d.review.left.length + (open ? ' open' : ' left out') : ''), fixed: d.review.fixed.map((r) => [r.finding, r.fix]), left: d.review.left.map((r) => [r.finding, r.why]) };
-    // What only the user can settle (STATE park) comes before everything else; its task is not finished. The record has the task.
-    const pk = Array.isArray(d.parked) && d.parked.length ? d.parked : null; const rec = st && Array.isArray(st.parked) ? st.parked : [];
-    const taskOf = (x) => (rec.find((p) => p.what === x.what && p.why === x.why) || {}).task;
-    const park = pk ? { id: 'park', map: 'Needs you', tag: 'NEEDS YOU', special: 'park', title: PARKED_HEADING, files: pk.map((x) => [x.what, x.why, taskOf(x) ? 'Task ' + taskOf(x) + ': not finished: waits for you' : '']) } : null;
-    if (park) v.NOTE = (v.NOTE ? v.NOTE + ' ' : '') + park.files.length + ' point' + (park.files.length > 1 ? 's' : '') + ' only you can settle: shown first.';
-    // The extra files (STATE extra: not in the plan the user approved) come next, under a plain heading.
-    const ext = Array.isArray(d.extras) && d.extras.length ? { id: 'ext', map: 'Extra files', tag: 'EXTRA', special: 'ext', title: EXTRAS_HEADING, files: d.extras.map((x) => [x.file, x.why]) } : null;
-    if (ext) v.NOTE = (v.NOTE ? v.NOTE + ' ' : '') + ext.files.length + ' extra file' + (ext.files.length > 1 ? 's' : '') + ' not in the plan you approved: shown ' + (park ? 'next' : 'first') + '.';
-    // The locked tests the supervisor's signed unlock opened (STATE unlock) come right after the extra files, under a plain heading.
-    // Each with what changed (flow-unlock.js change): the count of lines removed and added, and the changed lines, old → new.
-    const chg = (x) => { const c = ((opts && opts.unlockChanges) || {})[x.test]; return !c ? ['', []] : c.note ? [c.note, []] : [c.removed + ' line' + (c.removed === 1 ? '' : 's') + ' removed, ' + c.added + ' added' + (c.more ? ' (the first ' + c.lines.length + ' changed lines shown)' : ''), c.lines]; };
-    // A fix of my own in the loose way (flow-loose-guard.js: no second agent signed it) changes the heading, so it never claims one did.
-    const mine = ((st && st.unlocks) || []).some((u) => u && u.loose);
-    const unl = Array.isArray(d.unlocks) && d.unlocks.length ? { id: 'unl', map: 'Unlocked tests', tag: 'UNLOCK', special: 'unl', mine, title: mine ? UNLOCKS_MINE : UNLOCKS_HEADING, files: d.unlocks.map((x) => [x.test, x.why].concat(chg(x))) } : null;
-    if (unl) v.NOTE = (v.NOTE ? v.NOTE + ' ' : '') + unl.files.length + ' locked test' + (unl.files.length > 1 ? 's' : '') + (mine ? ' fixed after they were locked, with the old and new lines' : ' fixed after a second agent approved the fix') + ': shown ' + (ext || park ? 'next' : 'first') + '.';
-    // What the supervisor settled in the user's place (flow-supervisor.js) leads the page: plan changes first, each with the user's
-    // message, its tasks and the files added to the plan the user approved; then decisions, unlocks with their lines, silent runs.
-    const sv = Array.isArray(d.supervisor) && d.supervisor.length ? d.supervisor : null; const ws = (a) => (a && a.length ? a.join(', ') : 'none');
-    const svExtra = (x) => { const r = ((st && st.superReplans) || []).find((p) => p.message === x.what && p.verdict === x.verdict); const s = ((st && st.settled) || []).find((p) => p.point === x.what && p.verdict === x.verdict);
-      // Whether the hooks saw a run of the supervisor around this verdict's write (flow-witness.js): from the hooks' records, not explain.json.
-      const h = ((opts && opts.supervisor) || []).find((p) => p.what === x.what && p.verdict === x.verdict && p.kind !== 'run'); const seen = h ? (h.seen ? 'Supervisor run seen by the hooks.' : 'NO supervisor run seen by the hooks: this verdict rests on its record alone.') : '';
-      return [r ? 'Tasks added: ' + ws(r.added) + ' · changed: ' + ws(r.changed) + ' · dropped: ' + ws(r.dropped) + ' · files added to the plan you approved: ' + ws(r.files) : s && s.answer ? 'Decided: ' + s.answer : '', seen].filter(Boolean).join(' · '); };
-    const svLines = (x) => { const u = ((st && st.unlocks) || []).find((p) => p.test === x.what && p.lines); return u ? u.lines.minus.map((l) => '- ' + l).concat(u.lines.plus.map((l) => '+ ' + l)) : []; };
-    const SVK = { replan: 'Plan change, your words: ', decision: 'Decision: ', unlock: 'Locked test: ', run: '' };
-    const sup = sv ? { id: 'sup', map: 'Supervisor', tag: 'SUPERVISOR', special: 'sup', title: SUPERVISOR_HEADING, files: sv.map((x) => [(SVK[(((opts && opts.supervisor) || []).find((p) => p.what === x.what && p.verdict === x.verdict) || {}).kind] || '') + x.what, x.verdict + ': ' + x.why, svExtra(x), svLines(x)]) } : null;
-    if (sup) v.NOTE = sup.files.length + ' thing' + (sup.files.length > 1 ? 's' : '') + ' the supervisor settled or refused in your place: shown first.' + (v.NOTE ? ' ' + v.NOTE : '');
-    // What was done past a rule (flow-loose.js), straight from the system's record, grouped, riskiest first: the very first item.
-    const pg = opts && Array.isArray(opts.past) && opts.past.length ? opts.past : null; const pn = pg ? pg.reduce((n, g) => n + g.count, 0) : 0;
-    const past = pg ? { id: 'past', map: 'Past a rule', tag: 'PAST A RULE', special: 'past', title: opts.pastHeading || 'What I did past a rule', meta: pn + ' in all, riskiest first', groups: pg.map((g) => [g.label, g.count, g.items]) } : null;
-    // The open problems lead even then: tests that fail, then a review still failing (its sentence moved to the front).
-    const rest = String(v.NOTE || '').replace(rvNote, '').replace(/\s+/g, ' ').trim();
-    if (past) v.NOTE = (pg[0].kind === 'no-tests' || pg[0].kind === 'tests-red' ? pg[0].label + '. ' : '') + (rvNote ? rvNote + ' ' : '') + pn + ' thing' + (pn > 1 ? 's' : '') + ' I did past a rule, written by the system: shown first.' + (rest ? ' ' + rest : '');
-    v.X = (past ? [past] : []).concat(sup ? [sup] : []).concat(park ? [park] : []).concat(ext ? [ext] : []).concat(unl ? [unl] : []).concat(open ? [rev] : []).concat([pageItem(Object.assign({}, d.summary, { id: 'sum', map: 'Summary' }), { tag: 'START', kind: 'Summary', meta: d.summary.meta || '' })])
-      .concat(d.changes.map((c, i) => pageItem(c, { tag: c.id, kind: 'Change ' + (i + 1) + ' of ' + n + (c.from ? ' · ' + c.from : ''), meta: c.where || '' })))
-      .concat((open ? [] : [rev]).concat([
-        recordItem(d, (opts && opts.flow) || {}),
-        { id: 'les', map: 'Lesson', tag: 'LESSON', special: 'les', title: 'Lesson: ' + d.lesson.title, card: d.lesson.card, quiz: d.lesson.quiz.map((q) => [q.q, q.options, q.answer, q.why]) }]));
-  }
-  const js = Object.keys(v).map((k) => 'var ' + k + '=' + JSON.stringify(v[k]).replace(/</g, '\\u003c').replace(/[\u2028\u2029]/g, ' ') + ';').join('\n');
-  const tpl = fs.readFileSync(path.join(__dirname, 'page-template.html'), 'utf8');
-  // One pass: text put in by the first placeholder is never searched for the second, and a function keeps $& and $1 literal.
-  const wc = kind === 'explain' ? changePicture(kind, d, opts) : '';
-  // The marks: on the questions page above the copied answer; on the result page first, since its ok closes the flow.
-  const fill = { FLOW_TITLE: esc(v.H1[v.FLOW[0][0]]), FLOW_DATA: js, FLOW_WC: wc ? '<h3>What we changed</h3>' + wc : '',
-    FLOW_MARKS_Q: kind === 'questions' ? marksHtml('questions', markName) : '', FLOW_MARKS_X: kind === 'explain' ? marksHtml('result', markName) : '' };
-  return tpl.replace(/\/\*(FLOW_TITLE|FLOW_DATA|FLOW_WC|FLOW_MARKS_Q|FLOW_MARKS_X)\*\//g, (m, k) => fill[k]);
+  throw new Error('[build-page] unknown page kind "' + kind + '"');
 }
-
 /** Same fingerprint as planHash in the hooks: the approval only counts for the plan this page shows. */
 function planHash(flowDir) {
   const h = require('crypto').createHash('sha1');
@@ -636,9 +536,9 @@ if (require.main === module) {
   const kind = args.find((a, i) => !flagIdx.has(i)); // --dir and --reply may come first: in a home, PAGE already carries --dir
   const reply = ri >= 0 && str(args[ri + 1]) ? args[ri + 1] : undefined;
   const dir = (di >= 0 ? args[di + 1] : process.env.CLAUDE_PROJECT_DIR || process.cwd()).replace(/\\/g, '/');
-  if (!['questions', 'plan', 'explain', 'overview'].includes(kind)) { process.stderr.write('usage: node build-page.js <questions|plan|explain|overview> [--dir <project>] [--reply <word>]\n'); process.exit(1); }
+  if (!['questions', 'plan', 'build', 'explain', 'overview'].includes(kind)) { process.stderr.write('usage: node build-page.js <questions|plan|build|explain|overview> [--dir <project>] [--reply <word>]\n'); process.exit(1); }
   // The repo overview is written with every plan and explain page (and by `overview` alone), so the pictures stay as true as the folders.
-  const mods = kind === 'questions' ? { modules: null, problems: [] } : projectModules(dir);
+  const mods = kind === 'questions' || kind === 'build' ? { modules: null, problems: [] } : projectModules(dir);
   const writeOverview = () => { if (!mods.modules || !mods.modules.m) return; fs.mkdirSync(dir + '/.flow', { recursive: true }); fs.writeFileSync(dir + '/.flow/overview.html', renderOverview(mods.modules.m)); process.stdout.write('Built ' + dir + '/.flow/overview.html\n'); };
   if (kind === 'overview') {
     const M = modulesLib();
@@ -658,7 +558,8 @@ if (require.main === module) {
   const readBack = kind === 'plan' ? ((flowJson('questions.json') || {}).readBack || null) : null;
   const plan = kind === 'explain' ? flowJson('plan.json') : null; const agreed = plan && plan.spec && Array.isArray(plan.spec.agreed) ? plan.spec.agreed : null;
   // Without a flow state (a chat), the explain page takes the type from the plan beside it: a research result needs no acceptance.
-  const type = stateType || planType || (plan && str(plan.type) ? plan.type : undefined); const flow = flowContext(dir); flow.shots = screensOf(dir);
+  const type = stateType || planType || (plan && str(plan.type) ? plan.type : undefined);
+  const flow = flowContext(dir);
   // The Record part's reporting panel: the sender's own copy of the flow, built by the hooks' code (flow-report.js); none in a chat or without the hooks.
   const RPT = kind === 'explain' && flow.state ? hooksModule('flow-report.js') : null; try { flow.report = RPT ? RPT.panel(dir) : null; } catch (e) { flow.report = null; }
   let verifyText = ''; try { verifyText = fs.readFileSync(dir + '/.flow/VERIFY.md', 'utf8'); } catch (e) { /* not verified yet */ }
@@ -690,15 +591,25 @@ if (require.main === module) {
   // In a home (<home>/projects/<name>) the marks' lines name the project, so a mark is never refused for naming none.
   const HM = hooksModule('flow-home.js'); const up = path.resolve(dir, '..');
   const markName = HM && path.basename(up) === 'projects' && HM.isHome(path.resolve(up, '..').replace(/\\/g, '/')) ? path.basename(path.resolve(dir)) : null;
-  let html; try { html = render(kind, data, { reply, flow, type, markName, modules: mods.modules, missed, unlockChanges, supervisor, past: LO ? LO.groups(loosened, (w) => (unlockChanges && unlockChanges[w] && unlockChanges[w].lines) || []) : null, pastHeading: LO ? LO.HEADING : null }); }
-  catch (e) { if (!/^\[build-page\]/.test(String(e.message))) throw e; process.stderr.write(e.message + '\n'); process.exit(1); }
-  const pastP = LO ? LO.pageProblems(html, loosened) : []; if (pastP.length) { process.stderr.write('[build-page] ' + kind + ' page NOT built. Fix these, then run again:\n- ' + pastP.join('\n- ') + '\n'); process.exit(1); }
-  if (kind === 'plan') html = html.replace('<head>', () => '<head>\n<meta name="flow-plan" content="' + planHash(dir + '/.flow') + '">');
+  // The pictures of a visible change (.flow/screens.json, unless explain.json names its own "screens"): the result page embeds the files.
+  const shots = kind === 'explain' && data.screens === undefined ? screensOf(dir) : null;
   // The result page's stamp (flow-stamp.js): what the flow recorded when it was built; the approval refuses a page whose stamp is old.
   const STAMP = kind === 'explain' && flow.state ? hooksModule('flow-stamp.js') : null;
-  if (STAMP) html = html.replace('<head>', () => '<head>\n<meta name="' + STAMP.META + '" content="' + STAMP.of(flow.state, dir) + '">');
-  // The hash of the texts the reporting panel shows (flow-report-send.js textsHash): the approval keeps it, the sender posts texts only when they still match.
-  if (kind === 'explain' && flow.report && flow.report.state === 'will' && typeof flow.report.textsHash === 'string') html = html.replace('<head>', () => '<head>\n<meta name="flow-texts" content="' + flow.report.textsHash + '">');
+  // The page is the parts' output (render). The result page also writes its own head (the stamp, and the hash of the texts the reporting
+  // panel shows) and checks the system's record (a page that leaves out what was done past a rule is refused). A refusal of the parts
+  // ("<kind> data refused: <field>: <why>; ...") stops here, like the data checks above.
+  let html;
+  try {
+    html = render(kind, shots ? Object.assign({}, data, { screens: shots }) : data, { reply, flow, type, markName, modules: mods.modules, missed, unlockChanges, supervisor, dir, stamp: STAMP ? STAMP.of(flow.state, dir) : undefined, loosened: LO ? loosened : undefined,
+      past: LO ? LO.groups(loosened, (w) => (unlockChanges && unlockChanges[w] && unlockChanges[w].lines) || []) : null, pastHeading: LO ? LO.HEADING : null });
+  } catch (e) {
+    const msg = String(e.message);
+    const refused = /^[a-z]+ data refused: /.test(msg);
+    if (!refused && !/^\[build-page\]/.test(msg)) throw e;
+    process.stderr.write(refused ? '[build-page] ' + kind + ' page NOT built. Fix these, then run again:\n- ' + msg.replace(/^[a-z]+ data refused: /, '').split('; ').join('\n- ') + '\n' : msg + '\n');
+    process.exit(1);
+  }
+  if (kind === 'plan') html = html.replace('<head>', () => '<head>\n<meta name="flow-plan" content="' + planHash(dir + '/.flow') + '">');
   fs.writeFileSync(dir + '/.flow/' + kind + '.html', html);
   process.stdout.write('Built ' + dir + '/.flow/' + kind + '.html\n');
   writeOverview();

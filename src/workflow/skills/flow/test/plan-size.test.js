@@ -36,11 +36,12 @@ test('A research plan ships no pull request: it is never too big', () => {
   const d = big(); d.type = 'research'; assert.doesNotMatch(B.validate('plan', d, { type: 'research' }).join('|'), /too big/);
 });
 
-test('The plan page shows the parts in order as a stack: part 1 on main, part 2 on part 1', () => {
+test('The plan page shows the parts in order (How it works), and each ticket names its part (the PR column)', () => {
   const s = B.render('plan', big(twoParts));
-  const rows = [...s.matchAll(/<li data-part="(\d)">([\s\S]*?)<\/li>/g)].map((m) => m[2]);
-  assert.equal(rows.length, 2);
-  assert.match(rows[0], /^Part 1 of 2 · base main: The counter <span class="muted">\(T1 · ~30 min · ~120 lines\)/);
-  assert.match(rows[1], /^Part 2 of 2 · on part 1: The lock and its page <span class="muted">\(T2, T3 · ~45 min · ~230 lines\)/);
-  assert.doesNotMatch(B.render('plan', plan()), /data-part=/, 'no parts: no stack');
+  // T7: the new look lists the parts as an ordered list under "How it works" and puts the part number on each ticket; the old "base main / on part 1" wording and the (T.. · min · lines) detail are not in it
+  const at = s.indexOf('>How it works<'); assert.ok(at > 0, 'the How it works row'); const how = s.slice(at, s.indexOf('</ol>', at));
+  assert.deepEqual([...how.matchAll(/<li>([^<]*)<\/li>/g)].map((m) => m[1]), ['The counter', 'The lock and its page'], 'the parts, in order');
+  const pr = (id) => { const row = s.slice(s.indexOf('<tr data-ticket="' + id + '"')); return /<span class="chip rule">(\d)<\/span>/.exec(row)[1]; };
+  assert.deepEqual(['T1', 'T2', 'T3'].map(pr), ['1', '2', '2'], 'every ticket sits in the part that holds it');
+  assert.doesNotMatch(B.render('plan', plan()), /data-part=|<ol class="how"><li>The counter/, 'no parts: no stack');
 });

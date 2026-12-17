@@ -69,7 +69,7 @@ function installedHome() {
   const h = homeRepo().home;
   fs.mkdirSync(h + '/.claude/hooks', { recursive: true }); fs.mkdirSync(h + '/.claude/skills/flow', { recursive: true });
   for (const f of fs.readdirSync(SRC)) if (f.endsWith('.js')) fs.copyFileSync(SRC + '/' + f, h + '/.claude/hooks/' + f);
-  for (const f of L.PAGE_FILES) fs.copyFileSync(SRC + '/../skills/flow/' + f, h + '/.claude/skills/flow/' + f);
+  for (const f of L.PAGE_FILES) { fs.mkdirSync(path.dirname(h + '/.claude/skills/flow/' + f), { recursive: true }); fs.copyFileSync(SRC + '/../skills/flow/' + f, h + '/.claude/skills/flow/' + f); } // parts/ and parts/fonts/ too
   for (const f of ['src/guards/inplan.js', 'src/guards/other.js', 'src/team/lib.js', '.claude/guards/inplan.js']) {
     fs.mkdirSync(path.dirname(h + '/' + f), { recursive: true }); fs.writeFileSync(h + '/' + f, '// ' + f + '\n');
   }

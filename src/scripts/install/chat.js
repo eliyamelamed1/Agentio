@@ -32,14 +32,15 @@ function listFiles(dir, prefix, acc) {
   }
   return acc;
 }
-const CHAT_SHARED = ['build-page.js', 'plan-page.js', 'page-template.html', 'plan-template.html'];
+const CHAT_SHARED = ['build-page.js']; // plus every file of parts/ (the pages' code, look and font), taken whole below
 function buildChat(out, usage) {
   if (!out) die('Give the folder to write the chat pack to.\n\n' + usage);
   const dir = path.resolve(out); fs.mkdirSync(dir, { recursive: true });
   const rules = fs.readFileSync(path.join(ROOT, 'src', 'chat-pack', 'PROJECT-RULES.template.md'));
   const entries = listFiles(path.join(KIT, 'skills', 'flow-chat'), 'flow-chat/', []).filter((e) => e.name !== 'flow-chat/PROJECT-RULES.template.md');
-  // The page builder and its templates are the flow skill's own files, taken here so the chat can never keep an older copy.
+  // The page builder and its parts are the flow skill's own files, taken here so the chat can never keep an older copy.
   for (const f of CHAT_SHARED) entries.push({ name: 'flow-chat/' + f, data: fs.readFileSync(path.join(KIT, 'skills', 'flow', f)) });
+  entries.push(...listFiles(path.join(KIT, 'skills', 'flow', 'parts'), 'flow-chat/parts/', []));
   // The model table, so a ticket with no model on the chat's plan page falls back to it as in a repo.
   for (const f of ['lib.js', 'models.json']) entries.push({ name: 'flow-chat/team/' + f, data: fs.readFileSync(path.join(ROOT, 'src', 'team', f)) });
   entries.push({ name: 'flow-chat/PROJECT-RULES.template.md', data: rules });

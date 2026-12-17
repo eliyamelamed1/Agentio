@@ -13,7 +13,7 @@ Owner: "Approve, or tell me what to change. Nothing is built until you approve."
 Plain, present tense, sentence case, no full stops on labels, no filler (just, simply, please, note that). Lines ≤ 10 words. Numbers as digits. "I" is the agent, only where a sentence needs it.
 
 ## Fixed words (use exactly these, same in every style)
-- Buttons: Approve · Change plan (plan). Approve · Not approved (result). Back · Use recommended · Start (interview).
+- Buttons: Approve · Change plan (plan). Approve · Not approved (result). Back · Use recommended · Plan · Auto mode (interview; Auto mode is the primary button).
 - Plan sections: Spec · Tickets · What changes · Not doing · Could break · Price
 - Interview: "1 of 4", Check, Answers, Change (link), Not doing
 - Every question has a write-to-Claude box under the options; Claude answers there.
@@ -49,7 +49,7 @@ Per style, all 5 pages share the SAME frame, copied identically:
 - Asking never blocks: after writing to Claude, the owner can still pick an answer and go on. The reply lands in that question's thread; the stepper shows "Claude is answering" / "1 reply", and clicking it opens that question.
 - Answers and threads are saved (the page's database), never only in memory: a refresh or a new version keeps them.
 - Claude answers inside the page (the `sample` capability), with the task's facts in the prompt; when it cannot, Claude answers from the session into the same thread.
-- Start saves the answers with a "submitted" time; Claude reads them from the page, the owner pastes nothing.
+- Plan and Auto mode both save the answers with a "submitted" time and a mode ("plan" or "auto"); Claude reads them from the page, the owner pastes nothing. The copied text of Auto mode ends with the line "Mode: auto".
 - Whatever the owner writes on a page (answers, threads, notes) Claude reads by itself and folds into the plan; never asks the owner to paste, repeat or confirm it.
 - Every question ends with "Write my own answer" (an input + Use). A written answer counts like a picked one: it shows in the stepper and in Check.
 - Under the options: a "Chat with Claude" block, messages above the input like a chat, an empty-state line "Ask anything. You can keep answering meanwhile."
@@ -82,3 +82,8 @@ Per style, all 5 pages share the SAME frame, copied identically:
 - The page picks up new questions by itself (live, plus a check every 5 s) and merges them quietly: no reload, no jump, nothing typed is lost, the current question stays. New ones go to the end of the list under their section, with a "new" mark that fades; "N of M" updates quietly.
 - A refresh or a new version restores everything: answers, drafts in both write boxes, the current question, its thread. No flash, no visible reset.
 - Check appears only when every question, new ones included, is answered. A question added while he is on Check shows a quiet line at its top, "1 more question · Go to it", never a popup.
+
+## Round 12 (owner, 17 Dec): pages are built by code from the parts
+- Stage pages are no longer written by hand: code builds them from `src/workflow/skills/flow/parts/` (nav, header, chip, table, foot, shell; one CSS, one script) from JSON data, and refuses a field the parts do not know. The same data in any key order gives the same bytes.
+- The approved compact look lives in `parts/look.css`: flat option list, white right column, chat pinned at the bottom of the right column (no chat heading; a grey scrolling panel), Enter sends and Shift+Enter makes a new line, the "Claude is answering" pill inside the input bar, and the buttons in a bar at the bottom right.
+- A look change is made in `parts/look.css` only, never in a page, and the golden files change in the same PR.

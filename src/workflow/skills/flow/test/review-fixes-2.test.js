@@ -38,10 +38,10 @@ test('questions page: "your picks" in a label, an option title or the title is r
   assert.equal(build(valid()).code, 0, 'a page without the phrase builds');
 });
 
-test('questions page: the html scroll padding keeps a focused control clear of the sticky answer bar', () => {
+test('questions page: the answer bar never covers a focused control (T7: it is a row under the scrolling column, not an overlay, so no scroll padding is needed)', () => {
   const r = build(valid()); assert.equal(r.code, 0, r.err);
-  const m = /(?:^|[}\n])html\{[^}]*scroll-padding-bottom:(\d+)px/.exec(r.html); assert.ok(m, 'html{scroll-padding-bottom:...px}');
-  assert.ok(Number(m[1]) >= 116, 'the tallest bar (100 px) plus a margin: ' + m[1]);
+  assert.match(r.html, /\.foot\{flex:none;display:flex/, 'the bar takes its own row'); assert.doesNotMatch(r.html, /\.foot\{[^}]*position:(sticky|fixed|absolute)/, 'it floats over nothing');
+  assert.ok(r.html.indexOf('class="inner"') < r.html.indexOf('<div class="foot">'), 'the questions scroll above the bar');
 });
 
 test('install check: state.openedAt is used only when it is a 40 to 64 character hex hash', () => {

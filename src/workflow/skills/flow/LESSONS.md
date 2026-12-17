@@ -9,6 +9,9 @@ One line per lesson: date · repo · the rule. Read at the start of every flow. 
 - 2026-12-17 · Agentio · Scan text for secrets before you shorten it, never after: a cut token is shorter than the scan's pattern and slips through.
 - 2026-12-17 · Agentio · Anything that sends local data off the machine first checks the owner's off switch (project, then home config), that the target is the owner's (anchored host, push permission), and trusts only the owner's own records back.
 - 2026-12-17 · Agentio · A hook that spawns a detached writer needs a per-test quiet switch, and tests that wait for the writer's result file, or tests race each other's writes.
+- 2026-12-17 · Agentio · A reviewer's brief copies the engine's record format word for word: the 4 header lines with the bare role (`Reviewer: codebase-owner`, no suffix), and every `## Skipped` line with "— reason:".
+- 2026-12-17 · Agentio · A reviewer runs no shell command with `<` or `>` in it, even inside quotes: the guard logs it as a file write and refuses the review.
+- 2026-12-17 · Agentio · On a phone, a pinned page bar is its own flex row in a one-screen-tall page where only the content scrolls; never position:sticky over the content.
 - 2026-12-17 · Agentio · A self-approval must re-check everything the user's ok checked by looking: that what ships is exactly what was reviewed (a snapshot at the review pass), and that the critic and reviewer were separate agents (strong mode).
 - 2026-12-17 · Agentio · A user's pick is read only from text no agent could write; where the agent's page carries it, void the pick on any agent text that could hold it, checked as built (parsed data), not as raw bytes.
 - 2026-12-17 · Agentio · A reviewer brief names the exact record format the engine parses ("Reviewed: <class> <hash>", flat Skipped lines with "reason:") and forbids writing any other file.

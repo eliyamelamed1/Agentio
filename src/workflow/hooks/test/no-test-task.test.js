@@ -4,7 +4,7 @@
 const test = require('node:test'); const assert = require('node:assert');
 const { fs, project, cli, state, edit, at, setState, L } = require('./helper');
 const RP = require('../flow-replan');
-const P = require('../../skills/flow/plan-page.js');
+const B = require('../../skills/flow/build-page.js'); const F = require('../../skills/flow/test/plan-fixture.js'); // T7: plan-page.js is gone; the page is built from the parts
 
 const WHY = 'a log line nobody reads; nothing a real input reaches';
 const NT = { id: 'T1', title: 'log line', files: ['src/login.js'], noTest: WHY };
@@ -20,7 +20,8 @@ test('the plan accepts a reason in place of tests; a blank reason, both at once,
 });
 
 test('the plan page shows the reason', () => {
-  const html = P.renderPlan(Object.assign({ spec: { title: 's' } }, plan([NT])), { esc: (s) => String(s), chips: () => '', reply: 'ok' });
+  // RED until parts/validate.js accepts a task's "noTest" and parts/plan.js draws it (the T7 report says what to change): the new plan page refuses the field today
+  const html = B.render('plan', F.plan((d) => { d.tasks[0].noTest = WHY; delete d.tasks[0].tests; delete d.tasks[0].test; d.tasks[0].proof = ['a hand check']; }), { reply: 'ok' });
   assert.ok(html.includes('data-no-test="T1"') && html.includes('Not tested: ' + WHY), 'the reason is on the page');
 });
 

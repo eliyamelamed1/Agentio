@@ -27,9 +27,10 @@ function build(o) {
   const r = cp.spawnSync(process.execPath, [BUILD, 'plan', '--dir', dir], { cwd: dir, encoding: 'utf8', env });
   assert.equal(r.status, 0, r.stderr);
   const html = fs.readFileSync(dir + '/.flow/plan.html', 'utf8');
-  return { dir, html, rec: JSON.parse(fs.readFileSync(dir + '/.flow/plan-missed.json', 'utf8')), more: html.slice(html.indexOf('id="more"')), top: html.slice(0, html.indexOf('id="today"')) };
+  // T7: the new look has no folded More and no "first screen" slice: the lines sit in their ticket's row, the count in the left column
+  return { dir, html, rec: JSON.parse(fs.readFileSync(dir + '/.flow/plan-missed.json', 'utf8')), more: html, top: html };
 }
-const ticketLine = (more, id) => more.slice(more.indexOf('data-depth-ticket="' + id + '"')).split('</p>')[0];
+const ticketLine = (more, id) => { const at = more.indexOf('<tr data-ticket="' + id + '"'); return more.slice(at, more.indexOf('</tr>', at)); };
 
 test('Test map: a covering test no task lists is named under its ticket; one a glob of any task covers is not; the file itself is not', () => {
   const r = build({ files: { 'src/scripts/test-map.js': fakeMap({ 'src/a.js': ['test/a.test.js', 'test/other/b.test.js'], 'test/self.test.js': ['test/self.test.js'] }) },
@@ -88,9 +89,9 @@ test('src/scripts/plan-generated.json beside the project root adds its entries (
 
 test('The first screen counts the missed files when there are any, and says nothing when there are none', () => {
   const r = build({ config: { flow: { generated: [{ when: 'src/a.js', then: ['docs/index.md', 'docs/other.md'] }] } }, tasks: [['src/a.js']] });
-  assert.ok(r.top.includes('2 files the plan may miss — see the tickets'), r.top.slice(-600));
+  assert.ok(r.top.includes('2 files the plan may miss: each is listed under its ticket'), 'the count above the left column');
   const one = build({ config: { flow: { generated: [{ when: 'src/a.js', then: ['docs/index.md'] }] } }, tasks: [['src/a.js']] });
-  assert.ok(one.top.includes('1 file the plan may miss — see the tickets'));
+  assert.ok(one.top.includes('1 file the plan may miss: each is listed under its ticket'));
   const none = build({ config: { flow: { generated: [{ when: 'src/a.js', then: ['docs/index.md'] }] } }, tasks: [['src/a.js', 'docs/**']] });
   assert.ok(!none.html.includes('the plan may miss'));
 });
