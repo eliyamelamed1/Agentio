@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Agentio board</title>
+<!-- The live board (issue 108). GitHub Pages serves this page and board.json, which .github/workflows/board-pages.yml builds from the
+     open issues (src/scripts/board/data.js). The page reads only board.json from its own site, again every 2 minutes: no token. -->
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f7f6f3,#14161a);--card:light-dark(#fff,#1e2127);--ink:light-dark(#1d1f23,#e9eaec);--mute:light-dark(#8a8f98,#8e949c);--line:light-dark(#e4e2dd,#2c3038);--warn:#c4441c}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip}
+header{display:flex;align-items:center;gap:18px;flex-wrap:wrap;padding:10px 16px;border-bottom:1px solid var(--line);background:var(--bg);position:sticky;top:0;z-index:3}
+h1{font-size:16px;margin:0;font-weight:700}
+.st{display:flex;gap:16px;flex-wrap:wrap;color:var(--mute)}.st b{color:var(--ink);font-weight:600;margin-inline-end:4px}.st .w b{color:var(--warn)}
+.sp{flex:1}
+button,select{font:500 13px system-ui,sans-serif;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:999px;padding:0 14px;min-height:32px;cursor:pointer}
+button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.b{display:flex;gap:14px;padding:14px 16px 30px;overflow-x:auto;align-items:flex-start;scroll-snap-type:x proximity}
+.c{flex:0 0 216px;scroll-snap-align:start}
+.ch{display:flex;justify-content:space-between;font-size:12px;font-weight:700;letter-spacing:.02em;text-transform:uppercase;border-top:3px solid;padding:8px 2px 10px}
+.ch span{color:var(--mute);font-weight:600}
+.e,.msg{color:var(--mute);padding:4px 2px}
+.msg{padding:14px 16px}
+a.k{display:block;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:10px 12px;margin-bottom:8px;color:inherit;text-decoration:none}
+a.k:hover{border-color:var(--mute)}a.k:focus-visible{outline:2px solid #4a6fa5;outline-offset:2px}
+.m{font-size:12px;color:var(--mute);margin-bottom:3px}.m b{font-weight:700;text-transform:uppercase;letter-spacing:.02em}
+.t{font-size:14px;line-height:1.4}
+.s{margin-top:6px;font-size:12px;color:var(--mute)}.s.on{color:#9a5b13}
+.a{display:inline-block;margin-top:8px;font-size:12px;font-weight:600;color:var(--warn);background:light-dark(#fdeee8,#3a2219);border-radius:4px;padding:2px 7px}
+.g{border:1px solid light-dark(#d9cdea,#3d3350);background:light-dark(#f4f0fa,#221d2b);border-radius:10px;padding:8px;margin-bottom:10px}
+.g p{margin:0 4px 8px;font-size:12px;color:#7a4fa0}
+@media(max-width:600px){header{gap:8px 14px}.c{flex-basis:78vw}}
+</style>
+</head>
+<body>
+<header><h1>Agentio board</h1><div class="st" id="st"></div><div class="sp"></div><button id="wf" type="button" aria-pressed="false">Waiting for you</button><select id="tf" aria-label="Filter"><option value="">Filter</option></select></header>
+<main class="b" id="b"><p class="msg">Loading the board…</p></main>
+<script>
+(function () {
+  var REFRESH_MS = 120000; var CLOCK_MS = 60000;
+  var COLORS = { 'Task enrichment (interview + plan)': '#2f7d6d', 'Approved (task)': '#3c8a4e', 'In progress': '#9a5b13', 'Approved (Result)': '#7a4fa0', 'Staging': '#b0457a', 'Production': '#2c3e50' };
+  var TYPES = { Feature: '#5b4fcf', Process: '#2f7d6d', Design: '#a0458a', Docs: '#3c8a4e', Bug: '#c4441c', Setup: '#9a5b13', Research: '#0f7c8c' };
+  var D = null; var wait = false; var tf = '';
+  var $ = function (id) { return document.getElementById(id); };
+  var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
+  var safe = function (u) { return /^https:\/\/(claude\.ai|github\.com)\//.test(String(u || '')) ? u : '#'; };
+  function ago() { var m = Math.max(0, Math.round((Date.now() - new Date(D.updated)) / 60000)); return m < 60 ? m + ' min ago' : Math.round(m / 60) + ' h ago'; }
+  function stats() {
+    var c = D.counts;
+    $('st').innerHTML = '<span><b>' + c.open + '</b>open</span><span class="w"><b>' + c.waiting + '</b>waiting for you</span><span><b>' + c.working + '</b>Claude is working on</span><span><b>' + c.onHold + '</b>on hold</span><span>updated ' + ago() + '</span>';
+  }
+  // A card opens the page it waits on (interview, result), else the plan, else the issue.
+  function href(x) { return safe(x.action ? x.action.href : x.links.plan || x.url); }
+  function card(x) {
+    var f = x.flow; var step = f && f.status === 'Running' ? '<div class="s on">' + esc(f.step) + (f.claimedBy ? ' · claimed' : '') + (f.mode ? ' · ' + esc(f.mode) : '') + '</div>' : '';
+    return '<a class="k" href="' + esc(href(x)) + '" target="_blank" rel="noopener"><div class="m">#' + x.number + (x.type ? ' · <b style="color:' + (TYPES[x.type] || '#666') + '">' + esc(x.type) + '</b>' : '') + '</div><div class="t">' + esc(x.title) + '</div>' + step + (x.action ? '<span class="a">' + esc(x.action.label) + '</span>' : '') + '</a>';
+  }
+  function draw() {
+    var vis = function (x) { return (!wait || x.waiting) && (!tf || x.type === tf); };
+    $('b').innerHTML = D.columns.map(function (col) {
+      var xs = D.cards.filter(function (x) { return x.column === col && vis(x); }); var seen = {}; var h = '';
+      xs.forEach(function (x) {
+        if (seen[x.number]) return;
+        var grp = x.feature ? xs.filter(function (y) { return y.feature === x.feature; }).sort(function (a, b) { return a.number - b.number; }) : [x];
+        grp.forEach(function (y) { seen[y.number] = true; });
+        h += grp.length > 1 ? '<div class="g"><p>Stacked · ' + esc(x.feature) + ' · each part builds on the one above</p>' + grp.map(card).join('') + '</div>' : card(x);
+      });
+      return '<section class="c"><div class="ch" style="border-color:' + (COLORS[col] || '#8a8f98') + '">' + esc(col) + '<span>' + xs.length + '</span></div>' + (h || '<div class="e">Nothing here</div>') + '</section>';
+    }).join('');
+  }
+  function types() {
+    var have = {}; D.cards.forEach(function (x) { if (x.type) have[x.type] = true; });
+    $('tf').innerHTML = '<option value="">Filter</option>' + Object.keys(have).sort().map(function (t) { return '<option' + (t === tf ? ' selected' : '') + '>' + esc(t) + '</option>'; }).join('');
+  }
+  function load() {
+    fetch('board.json', { cache: 'no-store' }).then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+      .then(function (d) { D = d; types(); stats(); draw(); })
+      .catch(function (e) { if (!D) $('b').innerHTML = '<p class="msg">The board data could not be read (' + esc(e.message) + '). It is tried again in 2 minutes.</p>'; });
+  }
+  $('wf').addEventListener('click', function (e) { wait = !wait; e.currentTarget.setAttribute('aria-pressed', String(wait)); if (D) draw(); });
+  $('tf').addEventListener('change', function (e) { tf = e.target.value; if (D) draw(); });
+  load(); setInterval(load, REFRESH_MS); setInterval(function () { if (D) stats(); }, CLOCK_MS);
+})();
+</script>
+</body>
+</html>

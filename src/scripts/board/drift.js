@@ -52,7 +52,7 @@ function ghGet(p) {
   return JSON.parse(r.stdout || '[]');
 }
 
-module.exports = { drift, expected, check };
+module.exports = { drift, expected, check, COLUMNS, MARKER, all, ghGet };
 
 if (require.main === module) {
   const repo = process.argv[2] || process.env.GITHUB_REPOSITORY;
