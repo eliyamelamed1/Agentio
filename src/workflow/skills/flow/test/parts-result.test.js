@@ -211,3 +211,26 @@ test('a plain result (no flow behind it, nothing recorded) builds: no lead parts
   assert.match(h, /id="marks"/); assert.ok(bridge(h, 'NOTE') && bridge(h, 'X'));
   assert.ok(SU.pageProblems !== undefined);
 });
+
+// ---- Problems found: Found, Fixed, Left figures (issue 63) ----
+const figs = (h) => { const m = /class="stats">(.*?)<\/span><\/span><\/span>/.exec(h); return m ? [...m[1].matchAll(/class="fig">(\d+)<\/span><span class="cap">(\w+)/g)].map((x) => x[2] + ' ' + x[1]).join(' · ') : null; };
+const probs = (h) => h.slice(h.indexOf('fb full problems'), h.indexOf('</div></div>', h.indexOf('fb full problems')));
+test('Problems found opens with Found, Fixed, Left counted from the two lists; Left is the emphasised one; the lists are folded', () => {
+  const d = full(); d.review = { fixed: [1, 2, 3, 4].map((i) => ({ finding: 'F' + i, fix: 'x' })), left: [{ finding: 'L1', why: 'y' }] };
+  const h = resultPage(d, ctxFull()); const p = probs(h);
+  assert.equal(figs(p), 'Found 5 · Fixed 4 · Left 1');
+  assert.match(p, /class="stat lead"><span class="fig">1<\/span><span class="cap">Left/);
+  assert.match(p, /<details class="pf"><summary>Left \(1\)<\/summary>/); assert.match(p, /<details class="pf"><summary>Fixed \(4\)<\/summary>/);
+  assert.doesNotMatch(p, /<details class="pf" open/); assert.ok(p.includes('L1') && p.includes('F4'), 'every finding is still on the page');
+});
+test('nothing found: one line "No problems found", no figures and no zeros', () => {
+  const d = full(); d.review = { fixed: [], left: [] }; const p = probs(resultPage(d, ctxFull()));
+  assert.match(p, /No problems found/); assert.doesNotMatch(p, /class="stat|class="fig|<details/);
+});
+test('a review still failing: the figures, then its open findings unfolded and first', () => {
+  const d = full(); d.review = { fixed: [{ finding: 'F1', fix: 'x' }], left: [{ finding: 'L1', why: 'y' }, { finding: 'L2', why: 'z' }] };
+  const c = ctxFull(); c.flow = Object.assign({}, c.flow, { state: Object.assign({}, (c.flow || {}).state, { reviewOpen: true, reviewRounds: 2 }) });
+  const p = probs(resultPage(d, c));
+  assert.equal(figs(p), 'Found 3 · Fixed 1 · Left 2'); assert.match(p, /Review still failing/);
+  assert.match(p, /<details class="pf" open><summary>Still open \(2\)<\/summary>/); assert.ok(p.indexOf('Still open') < p.indexOf('Fixed (1)'));
+});

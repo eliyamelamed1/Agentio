@@ -95,10 +95,19 @@ function leadItem(it) {
 
 // ---- left: understand, act, check ----
 function problems(rev) {
-  const fixed = list(rev && rev.fixed).map((r) => '<span class="ln"><span class="pill ok">Fixed</span>' + esc(r[0]) + '<em>' + esc(r[1]) + '</em></span>').join('');
-  const left = list(rev && rev.left).map((r) => '<span class="ln"><span class="pill open">Open</span>' + esc(r[0]) + '<em>' + esc(r[1]) + '</em></span>').join('');
-  return fb('bug', 'Problems found', ln(rev ? rev.title : 'No review', 'strong') + (fixed || left ? fixed + left : ln('None found', 'muted')), 'problems');
+  // Found, Fixed, Left are counted from the two lists (no other review data is read); Left is the one that matters (0029).
+  const row = (tag, cls) => (r) => '<span class="ln"><span class="pill ' + cls + '">' + tag + '</span>' + esc(r[0]) + '<em>' + esc(r[1]) + '</em></span>';
+  const fixed = list(rev && rev.fixed); const left = list(rev && rev.left);
+  if (!fixed.length && !left.length) return fb('bug', 'Problems found', ln(rev ? 'No problems found' : 'No review', 'muted'), 'problems');
+  const open = !!(rev && rev.open); // a review still failing: its open findings stay unfolded and come first
+  const stat = (n, cap, cls) => '<span class="stat' + (cls ? ' ' + cls : '') + '"><span class="fig">' + n + '</span><span class="cap">' + cap + '</span></span>';
+  const fold = (rows, label, isOpen) => rows.length ? '<details class="pf"' + (isOpen ? ' open' : '') + '><summary>' + label + ' (' + rows.length + ')</summary>' + rows.join('') + '</details>' : '';
+  const lists = [fold(left.map(row('Open', 'open')), open ? 'Still open' : 'Left', open), fold(fixed.map(row('Fixed', 'ok')), 'Fixed', false)];
+  return fb('bug', 'Problems found', (open ? ln('Review still failing', 'strong') : '')
+    + '<span class="stats">' + stat(fixed.length + left.length, 'Found') + stat(fixed.length, 'Fixed') + stat(left.length, 'Left', left.length ? 'lead' : 'zero') + '</span>'
+    + lists.join(''), 'problems');
 }
+
 function understand(sum, rev) {
   const act = text(sum.check) ? ln(sum.check, 'strong') : ln('No hand check', 'muted');
   return '<div class="fbg">' + sectionHeader(1, 'Understand')
@@ -157,7 +166,7 @@ const CSS = '<style>'
   + '.lead .gh{font-size:13px;font-weight:600;color:var(--warn);margin:12px 0 4px}.lead .gh .n{color:var(--ink-3);font-weight:500}'
   + '.tbl.wrapcells{table-layout:auto}.tbl.wrapcells td{height:auto}.tbl td em,.fbc .ln em{display:block;color:var(--ink-3);font-style:normal;font-size:13px}.tbl code{font:12.5px ui-monospace,Menlo,monospace;overflow-wrap:anywhere}'
   + '.tbl pre,.pop pre,.panel pre{margin:6px 0 0;padding:6px 8px;background:var(--line-2);border-radius:6px;font:12.5px/1.4 ui-monospace,Menlo,monospace;white-space:pre-wrap;overflow-wrap:anywhere}'
-  + '.fb.problems .ln{margin-top:6px}.cols2 section h3,.panel h3{font-size:13px;font-weight:600;color:var(--ink-3);margin:12px 0 4px}.dim{color:var(--ink-2)}.panel{border:1px solid var(--line);border-radius:var(--radius);padding:8px 12px;margin:10px 0}.panel p{margin:2px 0}.panel.w{border-color:var(--warn-line)}'
+  + '.fb.problems .ln{margin-top:6px}.fb.problems .stats{display:flex;gap:28px;margin:2px 0 8px}.fb.problems .stat{display:flex;flex-direction:column;line-height:1.15}.fb.problems .fig{font-size:24px;font-weight:600;letter-spacing:-.02em;color:var(--ink-3)}.fb.problems .cap{font-size:12px;color:var(--ink-3);margin-top:3px}.fb.problems .stat.lead .fig{color:#3E2F48}.fb.problems .stat.lead .cap{color:var(--ink);font-weight:600}.fb.problems details.pf{border:0;background:none;margin:4px 0 0}.fb.problems details.pf summary{cursor:pointer;font-size:13px;color:var(--ink-2);padding:2px 0;list-style:none}.fb.problems details.pf summary::before{content:"\\203A";display:inline-block;width:12px;transition:transform .15s}.fb.problems details.pf[open] summary::before{transform:rotate(90deg)}.cols2 section h3,.panel h3{font-size:13px;font-weight:600;color:var(--ink-3);margin:12px 0 4px}.dim{color:var(--ink-2)}.panel{border:1px solid var(--line);border-radius:var(--radius);padding:8px 12px;margin:10px 0}.panel p{margin:2px 0}.panel.w{border-color:var(--warn-line)}'
   + '.qz p{margin:6px 0 2px}.qz details{margin:2px 0 8px}.status-line{font-size:14px;color:var(--ink-3)}'
   + '@media(min-width:861px){.cols2 > .b{overflow-y:auto}.cols2 > .b > *{flex:none}}'
   + '</style>';
