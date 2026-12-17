@@ -54,7 +54,7 @@ header{display:flex;align-items:center;gap:14px;padding:12px 20px;border-bottom:
 const D=__DATA__;
 const CC={"Backlog":"#9a9ca6","Todo":"#4a4fd6","Task enrichment":"#1f7a70","Approved (task)":"#2d8a5b","In progress":"#8a5a1f","Approved (Result)":"#7a4b86","Staging":"#b0588c","Production":"#1c1d22"};
 const MEANS={"Backlog":"An idea, not planned yet.","Todo":"Ready to be picked up.","Task enrichment":"Claude interviews you and writes the plan.","Approved (task)":"You approved the plan. Building can start.","In progress":"Being built.","Approved (Result)":"Built and checked. Waiting for release.","Staging":"In the develop branch.","Production":"Released on main."};
-const LINKS={88:{interview:["https://claude.ai/artifact/PEMzW4hUBKMqYv5SkgHTu4","3 questions, waiting for your answers"]},
+const LINKS={
 86:{interview:["pages/eval-questions.html","Answered (11 questions)"],plan:["pages/eval-plan.html","Plan saved in the issue. Waiting for your approval"],build:["pages/build.html","Step 4 of 9: Build, T2 (sample)"],result:["pages/result.html","Sample result page"]}};
 const FLAG='<svg viewBox="0 0 12 12" width="10" height="10" fill="currentColor" aria-hidden="true" style="vertical-align:-1px"><path d="M2 1v10M2 1.5h7l-1.6 2.2L9 6H2" stroke="currentColor" stroke-width="1.2" fill="currentColor" stroke-linecap="round"/></svg>';
 const TC={Feature:'#4a4fd6',Bug:'#c0392b',Design:'#b0588c',Process:'#1f7a70',Docs:'#8a5a1f',Research:'#7a4b86',Setup:'#5b5d68'};
@@ -91,7 +91,7 @@ function panel(){return;
   const x=D.items.find(i=>i.n===sel); if(!x)return; const c=colOf(x); side.classList.add('on');
   side.innerHTML=`<button class="xi" id="cl" aria-label="Close" title="Close (Esc)" style="float:right"><svg viewBox="0 0 14 14" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M2 2l10 10M12 2L2 12"/></svg></button><small style="color:#5b5d68">#${x.n}${x.type?` <b class="ty" style="color:${TC[x.type]||'#5b5d68'}">· ${esc(x.type)}</b>`:''}</small><h2>${esc(x.t)}</h2><span class="st">${esc(c)}</span>${x._w?' <span class="tg w">Waiting for you</span>':''}${(x.tags||[]).map(g=>' <span class="tg">'+esc(g)+'</span>').join('')}<p>${esc(MEANS[c])}</p>
 <div class="stg">${STAGES.map(([k,nm])=>{const L=(LINKS[x.n]||{})[k];const u=L&&L[0];return `<div class="sr"><span class="dot ${L?'on':''}"></span><span class="sn">${nm}<small>${esc(L?L[1]:'Not created yet')}</small></span>${u?(u.startsWith('http')?`<a class="btn" href="${esc(u)}" target="_blank" rel="noopener">Open</a>`:`<button class="btn" data-open="${esc(k)}">Open</button>`):''}</div>`}).join('')}</div>
-<a class="btn p" href="https://github.com/eliyamelamed1/Agentio/issues/${x.n}" target="_blank" rel="noopener">Open the issue on GitHub</a>
+<a class="btn p" href="https://github.com/${D.repo}/issues/${x.n}" target="_blank" rel="noopener">Open the issue on GitHub</a>
 <button class="btn" id="fl">${FLAG} ${flags[x.n]?'Remove the flag':'Flag: do not work on this now'}</button>
 <button class="btn" id="cp">Copy</button>
 <div class="hint" id="h">Drag the card to another column to move it. Claude applies it to the GitHub issue (the card says "Move queued" until then).</div>`;
@@ -101,7 +101,7 @@ function panel(){return;
 }
 function openDr(n,k){const x=D.items.find(i=>i.n===n),L=LINKS[n]||{};const dr=document.getElementById('dr');drOpen=true;
   document.getElementById('drt').textContent='#'+n+' · '+x.t;
-  document.getElementById('dra').innerHTML=`<button class="btn" id="dfl" style="margin:0">${FLAG} ${flags[n]?'Remove the flag':'Flag: not now'}</button><a class="btn" style="margin:0" href="https://github.com/eliyamelamed1/Agentio/issues/${n}" target="_blank" rel="noopener">GitHub</a>`;document.getElementById('dfl').onclick=()=>{toggleFlag(x);openDr(n,k)};
+  document.getElementById('dra').innerHTML=`<button class="btn" id="dfl" style="margin:0">${FLAG} ${flags[n]?'Remove the flag':'Flag: not now'}</button><a class="btn" style="margin:0" href="https://github.com/${D.repo}/issues/${n}" target="_blank" rel="noopener">GitHub</a>`;document.getElementById('dfl').onclick=()=>{toggleFlag(x);openDr(n,k)};
   const f=document.getElementById('drf');const u=k==='task'?'pages/task.html':L[k][0];if(f.dataset.src!==u){f.src=u;f.dataset.src=u}dr.classList.add('on');if(f.dataset.src===u&&f.contentDocument&&f.contentDocument.readyState==='complete')injectBar()}
 function fillTask(doc){const x=D.items.find(i=>i.n===sel);if(!x||!doc.getElementById('t')||doc.getElementById('d')===null)return;if(!/task\.html$/.test(doc.location.pathname))return;doc.getElementById('t').textContent='#'+x.n+' · '+x.t;doc.getElementById('d').textContent=x.d||'No description.';doc.getElementById('m').innerHTML='<span class="chip">'+esc(colOf(x))+'</span>'+(x.type?'<span>'+esc(x.type)+'</span>':'')+(flags[x.n]?'<span class="chip h">On hold · Claude skips it</span>':(x._w?'<span class="chip w">Waiting for you</span>':''))}
 function injectBar(){const f=document.getElementById('drf');let doc;try{doc=f.contentDocument}catch(e){return}if(!doc||!doc.querySelector)return;fillTask(doc);const nav=doc.querySelector('.topnav');if(!nav||sel===null)return;
@@ -110,7 +110,7 @@ function injectBar(){const f=document.getElementById('drf');let doc;try{doc=f.co
   const x=D.items.find(i=>i.n===sel);const bar=doc.createElement('span');bar.setAttribute('data-board-bar','');bar.style.cssText='display:inline-flex;gap:8px;align-items:center;margin-left:6px;padding-left:14px;border-left:1px solid #e4e5ea';
   const mk=(cls,html,title)=>{const b=doc.createElement('button');b.type='button';b.className=cls;b.innerHTML=html;if(title)b.title=title;return b};
   const fl=mk('btn btn-secondary',FLAG+' '+(flags[sel]?'Remove flag':'Flag: not now'));fl.onclick=()=>{toggleFlag(x);injectBar()};
-  const gh=doc.createElement('a');gh.className='btn btn-secondary';gh.textContent='GitHub';gh.target='_blank';gh.rel='noopener';gh.href='https://github.com/eliyamelamed1/Agentio/issues/'+sel;gh.style.textDecoration='none';
+  const gh=doc.createElement('a');gh.className='btn btn-secondary';gh.textContent='GitHub';gh.target='_blank';gh.rel='noopener';gh.href='https://github.com/'+D.repo+'/issues/'+sel;gh.style.textDecoration='none';
   const xb=mk('',`<svg viewBox="0 0 14 14" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M2 2l10 10M12 2L2 12"/></svg>`,'Close (Esc)');xb.setAttribute('aria-label','Close');xb.style.cssText='display:inline-grid;place-items:center;width:34px;height:34px;border:1px solid #e4e5ea;background:#fff;border-radius:50%;cursor:pointer;color:#5b5d68';xb.onclick=closeDr;
   xb.onmouseenter=()=>{xb.style.background='#1c1d22';xb.style.color='#fff'};xb.onmouseleave=()=>{xb.style.background='#fff';xb.style.color='#5b5d68'};
   bar.append(fl,gh,xb);act.appendChild(bar);doc.addEventListener('keydown',e=>{if(e.key==='Escape')closeDr()})}
@@ -146,7 +146,7 @@ render();
 })();
 
 const IC={open:'<svg viewBox="0 0 14 14" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M2 2h4M2 2v10h10V8M8 2h4v4M12 2L6 8"/></svg>',gh:'<svg viewBox="0 0 14 14" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><circle cx="7" cy="7" r="5.5"/><path d="M5 11.5V9.8c-1.6.4-2-.8-2-.8M9 11.5V9.6c0-.7.1-1-.3-1.4 1.3-.1 2.6-.6 2.6-2.8 0-.6-.2-1.1-.6-1.5.1-.4.1-1-.1-1.4 0 0-.5-.1-1.5.6a5 5 0 0 0-2.6 0C5.5 2.4 5 2.5 5 2.5c-.2.4-.2 1-.1 1.4-.4.4-.6.9-.6 1.5 0 2.2 1.300 2.700 2.600 2.800"/></svg>',cp:'<svg viewBox="0 0 14 14" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"><rect x="4.5" y="4.5" width="7" height="7" rx="1.2"/><path d="M9.5 4.5V3a1 1 0 0 0-1-1H3a1 1 0 0 0-1 1v5.500a1 1 0 0 0 1 1h1.500"/></svg>',mv:'<svg viewBox="0 0 14 14" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M2 7h10M8.500 3.500L12 7l-3.500 3.500"/></svg>'};
-function cardText(x){return '#'+x.n+' '+x.t+(x.d?'\n\n'+x.d:'')+'\n\nhttps://github.com/eliyamelamed1/Agentio/issues/'+x.n}
+function cardText(x){return '#'+x.n+' '+x.t+(x.d?'\n\n'+x.d:'')+'\n\nhttps://github.com/'+D.repo+'/issues/'+x.n}
 function closeCm(){if(cm){cm.remove();cm=null}}
 async function copyTxt(s){try{await navigator.clipboard.writeText(s)}catch(e){}}
 board.addEventListener('contextmenu',e=>{const b=e.target.closest('.card');if(!b)return;e.preventDefault();closeCm();
@@ -154,7 +154,7 @@ board.addEventListener('contextmenu',e=>{const b=e.target.closest('.card');if(!b
   const m=document.createElement('div');m.className='cm';m.setAttribute('role','menu');
   m.innerHTML=`<div class="sub">#${x.n} · ${esc(c)}</div>
   <button data-a="flag">${FLAG} ${flags[x.n]?'Remove the flag':'Flag: do not work on this now'}</button>
-  <a href="https://github.com/eliyamelamed1/Agentio/issues/${x.n}" target="_blank" rel="noopener" data-a="gh">${IC.gh} Open in GitHub</a>
+  <a href="https://github.com/${D.repo}/issues/${x.n}" target="_blank" rel="noopener" data-a="gh">${IC.gh} Open in GitHub</a>
   <hr><button data-a="copy">${IC.cp} Copy</button>
 `;
   document.body.appendChild(m);cm=m;
