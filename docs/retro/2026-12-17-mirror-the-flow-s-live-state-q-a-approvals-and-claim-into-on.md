@@ -1,6 +1,6 @@
 # Mirror the flow's live state, Q&A, approvals and claim into one 'Flow state' comment on the task's GitHub issue (#108)
 
-- **Date:** 2026-12-17 · **Type:** feature · **Decision:** [0041-a-flow-mirrors-its-state-answers-and-claim-into-one-public-c](../decisions/0041-a-flow-mirrors-its-state-answers-and-claim-into-one-public-c.md)
+- **Date:** 2026-12-17 · **Type:** feature · **Decision:** [0042-a-flow-mirrors-its-state-answers-and-claim-into-one-public-c](../decisions/0042-a-flow-mirrors-its-state-answers-and-claim-into-one-public-c.md)
 
 ## Lessons
 - Scan text for secrets before you shorten it, never after: a cut token is shorter than the scan's pattern and slips through.

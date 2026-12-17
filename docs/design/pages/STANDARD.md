@@ -54,10 +54,28 @@ Per style, all 5 pages share the SAME frame, copied identically:
 - Every question ends with "Write my own answer" (an input + Use). A written answer counts like a picked one: it shows in the stepper and in Check.
 - Under the options: a "Chat with Claude" block, messages above the input like a chat, an empty-state line "Ask anything. You can keep answering meanwhile."
 
-## Round 6 (owner, 16 Dec): grill with docs, sections by importance
+## Round 6 (owner, 16 Dec): grill with docs (sections by importance, replaced in round 8)
 - The interview grills from the start: every open decision in round 1 (up to 12), edge cases told as a real example, vague words pinned down. A later round only for what an answer opened.
 - Questions are grouped Important · Medium · Less important; the stepper shows the section headings, the card "Question N of M · Important".
 - Check is the read-back: "When X → Y" lines the owner confirms.
+
+## Round 8 (owner, 16 Dec): sections by topic, not importance
+- Questions are grouped by topic, the same four for every task type (feature, bug, refactor, research): Behavior · Scope · Verification · Cost & limits. Replaces Important · Medium · Less important (round 6).
+- Behavior: what it does or should do. Scope: what is in and out. Verification: how we know it works. Cost & limits: time, money, tokens, risk.
+- A question that fits two groups goes where the owner's answer changes the work most. A follow-up added live joins its topic group, never a new one. An empty group is not shown.
+- Order is kept: the owner answers the questions of a group in order; a follow-up is added at the end of its group, so he reaches it after the questions already there (1, 2, 3, then 4), never jumped to.
+- Follow-ups keep coming until Claude is sure enough to plan: after each answer Claude rates its certainty (0-100) and asks one more question only below 90 (max 12). The page shows "Claude is N% sure it understands", then "Enough to plan".
+- Card label: "Question N of M · Behavior". Stepper headers carry the group colour.
+
+## Round 9 (owner, 16 Dec): pictures in the options
+- For a visual task (design, layout, colour) each option shows a picture next to its text, on the right, about 216×144. The owner must see what he is choosing.
+- A picture is an option field `img` holding inline SVG (a simple wireframe: grey boxes, the accent colour for what changes). Options with nothing to show (checks, cost) have none.
+- Reference: `design-questions.html` (settings page redesign): the `IMG` table and the `.opt .im` style show how to build it.
+- The same groups, order, follow-ups and certainty rules apply as for any interview.
+
+## Round 10 (owner, 16 Dec): one scrollbar style everywhere
+- Every page, panel and list uses the same scrollbar: thin (8 px), round, light grey, no track. The board page also hides it until the pointer is over the column.
+- The board (issue 104) follows the same rule.
 
 ## Round 7 (owner, 16 Dec): the owner never waits
 - Answers save as he goes. Claude (the page itself, and the session) reads them in the background and adds a follow-up question as soon as an answer opens one. The total grows (11 → 13); never a "new round" to send and wait for.

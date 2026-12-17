@@ -55,7 +55,8 @@ git fetch origin && git log --oneline HEAD..origin/<integration-branch>
 - **A flow's work** ships after its final approval with `STATE ship`: it pushes the work branch, opens the PR to
   `{{config.branches.main}}` and turns auto-merge on behind GitHub's required checks. A PR that changes the checks
   themselves is merged by the owner. Never a raw `gh pr merge`; a plain push to a shipped branch turns auto-merge
-  off until the next `STATE ship`.
+  off until the next `STATE ship`. In Auto mode the PR goes to `{{config.branches.develop}}` instead (the owner alone
+  releases it to main); after `STATE auto-stop` it only pushes the branch, no PR.
 - **A split plan** ships part by part, each from its own branch stacked on the one before: `STATE ship --part N`.
 
 ## Before committing

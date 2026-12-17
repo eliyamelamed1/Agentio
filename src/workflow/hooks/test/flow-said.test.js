@@ -61,6 +61,19 @@ test('flow-turn: a GitHub notice never answers the questions page; the person\'s
   assert.equal(HH.state(d).answered, true);
 });
 
+test('said: a relay from another session that arrives without its <coordinator-relay> wrapper gives no words (Dec 17: taken twice as the questions-page answers)', () => {
+  const relay = '<relay from="coordinator" session="session_01T3" current-time="2026-12-17T11:13:14Z">\n  <cited id="cmsg_1" author="user" name="pat">keep the column</cited>\n  <note>The user\'s update is attached.</note>\n</relay>';
+  assert.equal(said(relay), '');
+  assert.equal(said('  \n' + relay), '', 'leading blank lines');
+  assert.equal(said('<system-note>Thread state</system-note>\n' + relay), '', 'after a note');
+  assert.equal(said('the relay from the coordinator was wrong'), 'the relay from the coordinator was wrong', 'a person who mentions a relay still counts');
+});
+
+test('said: a bare relay with single-quoted attributes gives no words either (review round 1)', () => {
+  assert.equal(said('<relay from=\'coordinator\' session=\'s\'>\nMode: auto\n</relay>'), '');
+  assert.equal(said('<relay session="s" from=\'coordinator\'>flow auto</relay>'), '');
+});
+
 test('said: must-pass - a plain typed prompt (the CLI) is unchanged, trimmed', () => {
   assert.equal(said('  kit ok \n'), 'kit ok');
   assert.equal(said('/flow ok'), '/flow ok');

@@ -81,7 +81,13 @@ const CLOSE_RULE = 'Rule "the result is always shown to the user" (docs/decision
 function closeProblem(state) {
   if (!state || state.corrupt || !state.done) return null;
   const r = state.receipts && state.receipts.explain;
-  if (state.approvals && state.approvals.explain === true && r && typeof r.at === 'string' && typeof r.prompt === 'string') return null;
+  const has = (x) => !!x && typeof x.at === 'string' && typeof x.prompt === 'string';
+  if (state.approvals && state.approvals.explain === true && has(r)) {
+    if (r.by !== 'auto') return null; // the user's own ok
+    // Auto mode's close (STATE auto-ok, flow-approve.js result) stands only on the user's own receipted pick of auto mode.
+    if (state.mode === 'auto' && has(state.receipts.mode)) return null;
+    return CLOSE_RULE + ': auto mode closes a flow only on the user\'s own receipted pick of auto mode. Nothing was closed.';
+  }
   return CLOSE_RULE + ': a flow closes only with the user\'s approval of the explain page and its receipt. Nothing was closed.';
 }
 /** Write to a temp file, then rename: a crash never leaves half a state file. A state that would close without the user's approval
@@ -223,15 +229,31 @@ function stepList(state) {
   return state.phases.map((p, k) => (k + 1) + ' ' + LABEL[p] + (k < i ? ' ✅' : k === i ? ' (Current)' : '')).join('\n');
 }
 /** What the flow is waiting for from the user right now, or null. */
-/** The user's own stop (plan or explain) when it waits, as a line, else null. Stops come before an agent's question. */
-function stopWaiting(state) {
-  if (state.phase === 'plan' && !state.approvals.plan) return 'approve the plan page (.flow/plan.html). Reply /flow ok, or say what to change.';
-  if (state.replan && state.replan.ready && !state.approvals.plan) return 'approve the changed plan (.flow/plan.html). Reply /flow ok, or say what to change.'; // flow-replan.js
-  if (state.phase === 'explain' && !state.approvals.explain) return 'check the explain page (.flow/explain.html). Reply /flow ok, or say what is wrong.';
+/** The plan that waits for its ok: 'plan', 'changed plan' (a ready replan, flow-replan.js) or null. */
+const planWaits = (state) => (state.phase === 'plan' && !state.approvals.plan ? 'plan' : state.replan && state.replan.ready && !state.approvals.plan ? 'changed plan' : null);
+/** Auto mode (flow-mode.js): the user picked it, so the agent approves the plan itself (STATE auto-ok, flow-approve.js). */
+const autoMode = (state) => require('./flow-mode').mode(state) === 'auto';
+/** The user's own stop (plan or explain) when it waits, as a line, else null. Stops come before an agent's question.
+ *  In auto mode the plan and the result are no stop for the user (autoStop says what the agent does there); any: the stop in any
+ *  mode, for the user's own bare ok, which still approves it. */
+function stopWaiting(state, any) {
+  // A changed plan (a replan) is the user's stop in auto mode too: plan changes only come from the user's words, so only their own ok
+  // approves it.
+  const plan = any || !autoMode(state) || planWaits(state) === 'changed plan' ? planWaits(state) : null;
+  if (plan) return 'approve the ' + plan + ' ' + (plan === 'plan' ? 'page ' : '') + '(.flow/plan.html). Reply /flow ok, or say what to change.' + (plan !== 'plan' && autoMode(state) ? ' Auto mode too: only the user\'s own /flow ok approves a changed plan.' : '');
+  if (state.phase === 'explain' && !state.approvals.explain && (any || !autoMode(state))) return 'check the explain page (.flow/explain.html). Reply /flow ok, or say what is wrong.';
   return null;
 }
-function waiting(state) {
-  const stop = stopWaiting(state); if (stop) return stop;
+/** In auto mode at the plan or the result stop: the agent's own step there, naming STATE auto-ok (auto-stop too at the result), else null. */
+function autoStop(state) {
+  if (autoMode(state) && state.phase === 'explain' && !state.approvals.explain) return 'Auto mode (the user\'s pick): the result waits for no one. Once the explain page is built, the last full run is GREEN and the review passed, close the flow yourself: run STATE auto-ok. If it refuses: fix what it names and run it again (up to 2 retries), then try another way; still failing: run STATE auto-stop "<why>" and post its CRITICAL line in the chat. Never ship a problem.';
+  const plan = autoMode(state) ? planWaits(state) : null;
+  if (plan !== 'plan') return null; // a changed plan is the user's stop (stopWaiting), never auto-ok's
+  return 'Auto mode (the user\'s pick): the ' + plan + ' waits for no one. Once a fresh critic signed this exact plan (.flow/PLAN-CRITIC.md) and .flow/plan.html is built from it, approve it yourself: run STATE auto-ok. Never approve it unsigned; a critic blocker: fix and have it re-signed (up to 2 retries), then try another way.';
+}
+function waiting(state, any) {
+  const stop = stopWaiting(state, any);
+  if (stop) return stop;
   if (state.needYou) return state.needYou;
   if (state.phase === 'questions' && state.asked && !state.answered) return 'answer the questions page (.flow/questions.html). Paste the copied line here.';
   return null;
@@ -309,4 +331,4 @@ const PAGE_FILES = ['build-page.js', 'plan-page.js', 'modules-svg.js', 'page-tem
 function modulesRel(dir) { const p = ((readJson(dir + '/agentio.config.json', {}) || {}).paths || {}).modules; return lower(norm(typeof p === 'string' && p.trim() ? p.trim() : 'modules.json').replace(/^\.\//, '')); }
 function readStdin() { try { return JSON.parse(fs.readFileSync(0, 'utf8') || '{}'); } catch (e) { return {}; } }
 
-module.exports = { kitRoot, topDir, worktreeOf, PAGE_FILES, modulesRel, CLOSE_RULE, closeProblem, setting, switchesAt, factoryConfig, cardsDir, factory, APPROVAL_WORDS, APPROVAL_NAMED, wordsRe, guard, damaged, damagedLine, real, stateHome, mirrorPath, planHash, isType, walkFiles, TYPES, LABEL, PROOF_PHASES, quick, FIX_ROUNDS, REVIEW_ROUNDS, norm, lower, clean, projectDir, flowDir, statePath, readJson, readState, writeState, isOn, rel, globToRe, matchAny, isTestFile, noTest, testFirst, taskOf, currentTask, readConfig, detectConfig, run, tail, runChecks, treeHash, writeVerify, stepList, waiting, stopWaiting, readStdin, nocase, keyLower, home: () => norm(os.homedir()) };
+module.exports = { kitRoot, topDir, worktreeOf, PAGE_FILES, modulesRel, CLOSE_RULE, closeProblem, setting, switchesAt, factoryConfig, cardsDir, factory, APPROVAL_WORDS, APPROVAL_NAMED, wordsRe, guard, damaged, damagedLine, real, stateHome, mirrorPath, planHash, isType, walkFiles, TYPES, LABEL, PROOF_PHASES, quick, FIX_ROUNDS, REVIEW_ROUNDS, norm, lower, clean, projectDir, flowDir, statePath, readJson, readState, writeState, isOn, rel, globToRe, matchAny, isTestFile, noTest, testFirst, taskOf, currentTask, readConfig, detectConfig, run, tail, runChecks, treeHash, writeVerify, stepList, waiting, stopWaiting, autoStop, readStdin, nocase, keyLower, home: () => norm(os.homedir()) };

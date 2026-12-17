@@ -15,6 +15,8 @@ Todo → Task enrichment → Approved (task) → In progress → Approved (Resul
 | **Approved (Result)** | owner | The result is checked. | released: `Staging` |
 | **Staging**, **Production** | release | Where the change runs. | released |
 
+**Mode.** A Plan card uses Approved (task) and Approved (Result) as above. An Auto card goes In progress → Staging: it skips both Approved columns (plan and result), because the agent approves its own plan after a fresh critic and ships to `develop` when verify is green and the review passed.
+
 ## Task enrichment
 
 1. **Read first:** the issue body and every comment (they bind), `docs/README.md`, the decisions index, the code the task touches. Never ask what is decided there.

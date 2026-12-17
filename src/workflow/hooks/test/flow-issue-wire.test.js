@@ -50,6 +50,8 @@ test('wiring: the user\'s answers keep "Mode: auto" and their time, and the comm
   reset(); const d = repo();
   cli(d, 'start', 'feature', 'add login', '--issue', '5'); await until(() => marked().length === 1);
   setState(d, { asked: true, answered: false });
+  // A built questions page with no mode text of the agent's, so the mode in the answer is the user's (flow-mode.js agentWrote).
+  fs.writeFileSync(d + '/.flow/questions.html', '<p>Lock</p>\n<script>\nvar QS=[{"label":"Lock"}];\n</script>\n');
   say(d, 'Read-back: right · Lock: 15 minutes · Mode: auto');
   const s = state(d); assert.equal(s.answered, true); assert.equal(s.mode, 'auto'); assert.ok(s.receipts && s.receipts.answers && s.receipts.answers.at);
   assert.ok(await until(() => marked().length === 1 && /Mode:\*\* Auto/.test(marked()[0].body)), marked()[0] && marked()[0].body);
