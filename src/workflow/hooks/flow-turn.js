@@ -13,6 +13,7 @@ const S = require('./flow-seal');
 const IND = L.guard('independence'); // who wrote it does not review it (team/INDEPENDENCE.md)
 const R = L.guard('receipts');
 const T = require('./flow-timeline'); const ST = require('./flow-stats'); const P = require('./flow-pace'); const RP = require('./flow-replan'); const RPT = require('./flow-report'); const C = require('./flow-compact');
+const M = require('./flow-mode'); // Plan or Auto mode, the user's pick per task
 const U = require('./flow-turn-user'); // the user's typed "flow report ...", "flow page ..." and "/compact"
 // The priority of each text (guards/launch.js caps a turn's text by it): 1 the answer to the user's own approval-type action (and
 // any refusal of it), 2 alarms (SEAL BROKEN, KIT CHANGED, a damaged state), 3 the flow's phase text. 1 and 2 are never dropped.
@@ -57,7 +58,7 @@ function turn(input) {
       // In a home a yes may name its project: "ok a", "OK A", "ok, a", "ok a.", "lgtm a", "approve a", "/flow ok a". Case and punctuation do not count.
       named: homeRepo && !plainOk ? new RegExp('^\\/?(?:flow\\s+)?(?:' + L.wordsRe(L.APPROVAL_NAMED) + ')[\\s,:;-]+([^\\s,.!?]+)[\\s.!]*$', 'i').exec(t) : null,
       // A command is the whole message: "/flow ok", "flow off", "/flow type bug", "/flow add src/x.ts". "/flow ok?" or "flow off the rails" is not one.
-      cmd: /^\/?flow\s+(ok|off|on|unlock|stop|strict|trust)[\s.!]*$/i.exec(t) || /^\/?flow\s+(type|add)\s+(\S+)\s*$/i.exec(t),
+      cmd: /^\/?flow\s+(ok|off|on|unlock|stop|strict|trust|auto|plan)[\s.!]*$/i.exec(t) || /^mode:\s*(auto|plan)[\s.!]*$/i.exec(t) ||/^\/?flow\s+(type|add)\s+(\S+)\s*$/i.exec(t),
       reset: /^\/?flow\s+reset(?:\s+([^\s.!]+))?[\s.!]*$/i.exec(t),
       kitOk: /^\/?(?:flow\s+)?kit\s+ok[\s.!]*$/i.test(t),
       sealOk: /^\/?(?:flow\s+)?seal\s+ok(?:\s+([^\s.!]+))?[\s.!]*$/i.exec(t),
@@ -224,6 +225,10 @@ function turn(input) {
     else if (verb === 'stop') { state.active = false; state.stopped = new Date().toISOString(); T.add(dir, { k: 'end', how: 'stopped' }); try { L.writeState(dir, state); } catch (e) { /* the stop is written again below */ } try { ST.write(dir, root, state); } catch (e) { /* a stopped flow has its record too (closed: stopped); a failed write must not keep it open */ } receipt(dir, 'stopping the flow'); const back = state.card && L.factory() ? L.factory().onStopped(dir, state) : null; out.push('The user stopped the flow. It is closed; hooks are quiet. Say so in one line.' + (back ? '\n' + back : '')); }
     else if (verb === 'strict' || verb === 'trust') { /* the way, taken above for every flow (flow-loose.js): never an answer */ }
     else if (state.paused) { /* paused: no other command applies */ }
+    else if (verb === 'auto' || verb === 'plan') { // the mode, only before the plan ok (flow-mode.js)
+      if (state.approvals.plan) out.push(M.late(state));
+      else { out.push(M.set(state, verb)); receipt(dir, verb + ' mode'); kept(state, 'mode'); }
+    }
     else if (verb === 'ok') approve();
     else if (verb === 'type') {
       if (!L.isType(cmd[2])) out.push('Unknown type "' + cmd[2] + '". Types: ' + Object.keys(L.TYPES).join(', ') + '.');
@@ -260,7 +265,7 @@ function turn(input) {
     // A "<label>: NOT ANSWERED" part inside the Unclear text (a label that held " · Unclear:") still leaves that question open.
     const open = (re) => re.test(said) || (!!unclear && /:\s*NOT ANSWERED/.test(unclear[1]) && re.test(unclear[1]));
     if (answers && (!picks || open(/Read-back:\s*NOT ANSWERED/)) && open(/NOT ANSWERED/)) out.push('Some questions are NOT ANSWERED. Nothing is picked for the user: ask those again (a new page, STATE asked) and wait.');
-    else if (answers) { state.answered = true; receipt(dir, 'the answers to the questions page'); out.push((picks ? 'The user took your picks: write the pick of every question they did not answer (pick and pickWhy of .flow/questions.json), each other answer' : 'The user answered the questions. Write each answer') + ', and the confirmed read-back lines word for word, to .flow/DECISIONS.md, then run: ' + STATE_CLI + ' next'); }
+    else if (answers) { state.answered = true; receipt(dir, 'the answers to the questions page'); const to = M.fromAnswer(said); if (to) { out.push(M.set(state, to)); receipt(dir, to + ' mode'); kept(state, 'mode'); } out.push((picks ? 'The user took your picks: write the pick of every question they did not answer (pick and pickWhy of .flow/questions.json), each other answer' : 'The user answered the questions. Write each answer') + ', and the confirmed read-back lines word for word, to .flow/DECISIONS.md, then run: ' + STATE_CLI + ' next'); }
     else if (asked && asText && !okUsed && !approveNamed && !sealOk && !scopeOk && !depthOk && !report && !compact && prompt && !state.paused) {
       receipt(dir, 'an answer to "' + String(asked).slice(0, 40) + '"'); out.push('You had asked the user: "' + asked + '". This message is their answer.');
       state.needYou = null; state.needBy = null; state.needKind = null; state.redNoted = false;

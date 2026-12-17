@@ -142,7 +142,7 @@ const NO_DECISION = 'no decision record yet. Write .flow/decision.json and run: 
 /** The review records of this round: the code (or result) review, and a factory card's lens records. */
 const reviewRecords = () => [['code', read('REVIEW.md')]].concat(['security', 'second', 'page'].map((l) => [l, read('REVIEW-' + l + '.md')])).filter((x) => x[1]);
 const GATES = {
-  questions: () => (!state.asked ? 'every flow starts by interviewing the user: write .flow/questions.json (readBack and at least one question; each option gives and costs, your pick marked, nothing pre-selected), build the page, run: flow-state.js asked, and wait for the user.' : !state.answered ? 'the questions page waits for the user. Stop until they answer every question.' : state.card ? FAC().leaveQuestions(dir, state) : null),
+  questions: () => (!state.asked ? 'every flow starts by interviewing the user: write .flow/questions.json (readBack and at least one question; each option gives and costs, your pick marked, nothing pre-selected), build the page, run: flow-state.js asked, and wait for the user.' : !state.answered ? 'the questions page waits for the user. Stop until they answer every question.' : require('./flow-mode').why(state) || (state.card ? FAC().leaveQuestions(dir, state) : null)), // a mode is picked every task (flow-mode.js)
   reproduce: () => { loadTasks(); return null; },
   plan: () => {
     if (!state.approvals.plan) return 'the plan is not approved. Build the plan page, show it, and wait. Only the user can approve it (/flow ok).';
@@ -218,7 +218,7 @@ if (verb === 'pace') {
   state.pace = { none: why.slice(0, 200) }; const sf = ST.syncPace(dir, root, state, S.accept, io.err); done('No pace record: ' + state.pace.none + '.' + (sf ? '\nStats: ' + sf + ' rewritten with it; run ' + STATE_CMD + ' verify before next.' : ''));
 }
 // The flow's approvals with their receipts (guards/receipts.js): what was accepted, when, by which message. A forged one shows here.
-if (verb === 'status') { let got = []; try { const R = L.guard('receipts'); got = R.show(R.list(dir, state.started)); } catch (e) { /* no guards installed */ } done('Approvals in this flow (receipts):\n' + (got.join('\n') || '- none yet') + '\n' + require('./flow-park').lines(state) + '\n' + require('./flow-extra').lines(state) + '\n' + require('./flow-unlock').lines(state) + '\n' + require('./flow-supervisor').lines(dir, state)); }
+if (verb === 'status') { let got = []; try { const R = L.guard('receipts'); got = R.show(R.list(dir, state.started)); } catch (e) { /* no guards installed */ } done(require('./flow-mode').line(state) + '\nApprovals in this flow (receipts):\n' +(got.join('\n') || '- none yet') + '\n' + require('./flow-park').lines(state) + '\n' + require('./flow-extra').lines(state) + '\n' + require('./flow-unlock').lines(state) + '\n' + require('./flow-supervisor').lines(dir, state)); }
 if (verb === 'asked') {
   if (state.phase !== 'questions') fail('asked is for the questions phase only.');
   if (!exists('questions.html')) fail('.flow/questions.html is missing. Build it first.');
