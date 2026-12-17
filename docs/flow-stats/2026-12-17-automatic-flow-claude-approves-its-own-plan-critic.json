@@ -13,11 +13,11 @@
    "HTML",
    "Shell"
   ],
-  "files": 712
+  "files": 713
  },
- "workMs": 8598677,
+ "workMs": 8638340,
  "waitMs": 4052476,
- "totalMs": 12651153,
+ "totalMs": 12690816,
  "stops": 7,
  "unplanned": [
   {
@@ -80,10 +80,10 @@
    "agents": 19
   },
   "retro": {
-   "workMs": 0,
+   "workMs": 39663,
    "waitMs": 0,
    "visits": 1,
-   "agents": 0
+   "agents": 1
   }
  },
  "reviews": {
@@ -149,7 +149,7 @@
  ],
  "estimate": {
   "totalMin": 175,
-  "actualMin": 143,
+  "actualMin": 144,
   "tasks": [
    {
     "id": "T1",
@@ -304,16 +304,17 @@
  ],
  "testMs": 474891,
  "agents": {
-  "count": 27,
+  "count": 28,
   "models": {
    "definition-checker · opus": 3,
    "builder · passed at spawn": 8,
-   "codebase-owner · opus": 16
+   "codebase-owner · opus": 16,
+   "general-purpose · unknown": 1
   }
  },
  "pace": {
   "none": false,
-  "by": null
+  "by": "sub-agent"
  },
  "retro": {
   "kept": 0,
@@ -324,13 +325,24 @@
   "flow-guard": 31,
   "agent-model": 1
  },
- "hooks": null,
+ "hooks": {
+  "flow-guard": {
+   "helped": 9,
+   "friction": 18,
+   "deadEnd": 4
+  },
+  "agent-model": {
+   "helped": 0,
+   "friction": 1,
+   "deadEnd": 0
+  }
+ },
  "cost": {
   "alwaysLoaded": 6230,
   "perTurn": 954
  },
  "kit": {
-  "sha": "2d5013f17ab0",
+  "sha": "f8bf6299f574",
   "files": "5add9103a9b5"
  },
  "texts": {
@@ -366,7 +378,11 @@
    "Auto mode tests must make critic and review records with an agent id (strong mode); helper.js critic()/signedReview() are weak.",
    "See .flow/HOOKS.json (judged by a fresh agent)."
   ],
-  "pace": [],
+  "pace": [
+   "Change: in `review.md` reviewer brief, state the exact record the engine parses (one `Reviewed:` line shape, flat Skipped bullets each with a reason) and \"write no file except the record, not even in /tmp\" · Saves: about",
+   "Change: add one line to `## Self-check before review` in `review.md`: \"for anything that reads a user's pick or approval, or decides what may ship, list every way an agent could write or forge that input and what is chec",
+   "Change: add one line to the builder brief in `flow` SKILL.md: \"write scripts and files with the Write tool; the guard blocks heredocs, inline node and any script that loads kit hooks\" · Saves: about 31 blocked-then-retri"
+  ],
   "marks": [],
   "unclear": []
  },
@@ -538,14 +554,14 @@
   },
   "agreed": "unknown",
   "change": {
-   "files": 24,
-   "added": 1118,
-   "removed": 85,
+   "files": 26,
+   "added": 1125,
+   "removed": 92,
    "newTests": 4
   },
   "cost": {
    "tokens": "unknown",
-   "workMs": 8598677,
+   "workMs": 8638340,
    "waitMs": 4052476
   },
   "steps": {
