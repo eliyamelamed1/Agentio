@@ -1,0 +1,90 @@
+#!/usr/bin/env node
+'use strict';
+// The project board, made by code so it always looks the same (guide: src/guides/board).
+//   node src/scripts/board.js data [--state f.json]            print the board data {cols, items, updatedAt} from the GitHub issues
+//   node src/scripts/board.js build [--out dir] [--state f.json] write the board page (index.html) with that data in it
+//   node src/scripts/board.js task --title T --type Feature --why W --what X [--column Backlog|Todo] [--feature slug --part 1/2] [--session URL] [--dry]
+//                                                              create the issue with the right labels and body
+// --state is a JSON file {"wait": {"86": "approve plan"}, "run": {"104": {"name": "..."}}}: what only the session knows.
+// GitHub access is the `gh` CLI (REST). Node 18+, no dependencies.
+const fs = require('fs'); const path = require('path'); const cp = require('child_process');
+
+const COLS = ['Backlog', 'Todo', 'Task enrichment', 'Approved (task)', 'In progress', 'Approved (Result)', 'Staging', 'Production'];
+const TYPES = ['Bug', 'Design', 'Docs', 'Feature', 'Process', 'Research', 'Setup'];
+const WAITS = ['answer interview', 'approve plan', 'approve result', 'browser handoff'];
+const WAIT_COLS = ['Task enrichment', 'Approved (Result)', 'Staging'];
+const NEW_COLS = ['Backlog', 'Todo'];   // a new task starts here; the owner alone approves into 'Approved (task)'
+const TEMPLATE = path.join(__dirname, '..', '..', 'docs', 'design', 'board', 'index.html');
+
+function stripAttribution(s) { return String(s || '').replace(/\r/g, '').replace(/\n?\s*(🤖 Generated with.*|https:\/\/claude\.ai\/code\/\S+)\s*$/g, '').trim(); }
+
+/** The cards from GitHub issues ({number, title, state, body, labels[]}). One column from the labels, one type, the rest are tags. */
+function deriveItems(issues, state = {}) {
+  const wait = state.wait || {}; const run = state.run || {}; const items = [];
+  for (const i of issues) {
+    if (i.pull_request) continue;
+    const l = (i.labels || []).map((x) => (typeof x === 'string' ? x : x.name));
+    let c = null; for (const k of [...COLS].reverse()) if (l.includes(k)) { c = k; break; }
+    if (!c && l.some((x) => x.startsWith('Task enrichment'))) c = 'Task enrichment';
+    if (!c || (i.state === 'closed' && c !== 'Approved (Result)')) continue;
+    const ty = (l.find((x) => x.startsWith('type: ')) || '').slice(6) || null;
+    const tags = l.filter((x) => !COLS.includes(x) && !x.startsWith('Task enrichment') && !x.startsWith('type: '));
+    const body = stripAttribution(i.body);
+    const it = { n: i.number, t: i.title, c, type: ty, tags, d: body.slice(0, 500) + (body.length > 500 ? '…' : '') };
+    const w = wait[i.number]; if (w && WAITS.includes(w) && WAIT_COLS.includes(c)) it.wait = w;   // waiting only where the owner acts
+    if (run[i.number]) it.run = run[i.number];
+    items.push(it);
+  }
+  const done = items.filter((x) => x.c === 'Approved (Result)').sort((a, b) => b.n - a.n).slice(0, 6).map((x) => x.n);
+  return items.filter((x) => x.c !== 'Approved (Result)' || done.includes(x.n)).sort((a, b) => b.n - a.n);
+}
+
+function boardData(issues, state, now = Date.now()) { return { cols: COLS, items: deriveItems(issues, state), updatedAt: now }; }
+
+/** The page: the template with the data in it. */
+function buildPage(template, data) {
+  if (!template.includes('__DATA__')) throw new Error('the board template has no __DATA__ place');
+  return template.replace('__DATA__', () => JSON.stringify(data).replace(/</g, '\\u003c'));
+}
+
+/** What a new task is: title, labels and body, or a refusal. */
+function taskIssue(o) {
+  const title = String(o.title || '').trim(); if (!title) throw new Error('a task needs a title');
+  if (!TYPES.includes(o.type)) throw new Error('type must be one of: ' + TYPES.join(', '));
+  const column = o.column || 'Backlog'; if (!NEW_COLS.includes(column)) throw new Error('a new task starts in Backlog or Todo; only the owner approves a task');
+  if (!String(o.why || '').trim() || !String(o.what || '').trim()) throw new Error('a task needs --why and --what');
+  const labels = [column, 'type: ' + o.type];
+  let t = title;
+  if (o.feature) {
+    if (!/^[a-z0-9-]+$/.test(o.feature)) throw new Error('feature is a lowercase slug');
+    labels.push('feature: ' + o.feature);
+    const m = /^(\d+)\/(\d+)$/.exec(o.part || ''); if (!m) throw new Error('a feature part is N/M, for example 1/2');
+    if (!/part \d+ of \d+/i.test(t)) t += ' · part ' + m[1] + ' of ' + m[2];
+  }
+  const body = '## Why\n' + o.why.trim() + '\n\n## What\n' + o.what.trim() + '\n\n---\n🤖 Generated with [Claude Code](https://claude.com/claude-code)' + (o.session ? '\n\n' + o.session : '') + '\n';
+  return { title: t, labels, body };
+}
+
+function repo() { return process.env.AGENTIO_REPO || cp.execFileSync('git', ['config', 'remote.origin.url'], { encoding: 'utf8' }).trim().replace(/^.*github\.com[:/]/, '').replace(/\.git$/, ''); }
+function gh(args, input) { return cp.execFileSync('gh', args, { encoding: 'utf8', input, maxBuffer: 64 * 1024 * 1024 }); }
+function fetchIssues() { return JSON.parse(gh(['api', '--paginate', '--slurp', 'repos/' + repo() + '/issues?state=all&per_page=100'])).flat(); }
+function readState(f) { return f ? JSON.parse(fs.readFileSync(f, 'utf8')) : {}; }
+
+module.exports = { COLS, TYPES, WAITS, deriveItems, boardData, buildPage, taskIssue };
+
+if (require.main === module) {
+  const a = process.argv.slice(2); const cmd = a[0]; const opt = {};
+  for (let i = 1; i < a.length; i++) if (a[i].startsWith('--')) { const k = a[i].slice(2); opt[k] = a[i + 1] && !a[i + 1].startsWith('--') ? a[++i] : true; }
+  try {
+    if (cmd === 'data') console.log(JSON.stringify(boardData(fetchIssues(), readState(opt.state))));
+    else if (cmd === 'build') {
+      const out = path.resolve(opt.out || '.'); fs.mkdirSync(out, { recursive: true });
+      fs.writeFileSync(path.join(out, 'index.html'), buildPage(fs.readFileSync(TEMPLATE, 'utf8'), boardData(fetchIssues(), readState(opt.state))));
+      console.log('board written to ' + path.join(out, 'index.html'));
+    } else if (cmd === 'task') {
+      const t = taskIssue(opt);
+      if (opt.dry) console.log(JSON.stringify(t, null, 2));
+      else { const r = JSON.parse(gh(['api', '-X', 'POST', 'repos/' + repo() + '/issues', '--input', '-'], JSON.stringify({ title: t.title, body: t.body, labels: t.labels }))); console.log('#' + r.number + ' ' + r.html_url); }
+    } else { console.error('usage: board.js data|build|task (see the top of this file)'); process.exit(2); }
+  } catch (e) { console.error(e.message); process.exit(1); }
+}

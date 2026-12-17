@@ -6,9 +6,11 @@ applies: any task
 
 # The project board
 
-GitHub issues and their labels are the only truth. The board page only shows them. The exact look is in `look.md`; the page itself is `docs/design/board/index.html` (do not restyle it, change the look only by showing options first).
+GitHub issues and their labels are the only truth. The board page only shows them, and code makes both the page and the tasks (`node src/scripts/board.js`), so they always look the same. The look is in `look.md`; the page template is `docs/design/board/index.html` (change the look only by showing options first).
 
 ## Create a task
+
+Run `node src/scripts/board.js task --title T --type Feature --why W --what X [--column Todo] [--feature slug --part 1/2]` (add `--dry` to look first). It sets the labels and the body and refuses what the rules below forbid. By hand, the same:
 
 1. One issue. Title: what changes, for whom, in plain words. Body: `## Why` then `## What` (a real example, acceptance in Given / When / Then, what is out of scope). End with the attribution lines.
 2. Two labels: one column (`Backlog` for an idea, `Todo` when ready to pick) and one `type: X`: Bug, Design, Docs, Feature, Process, Research, Setup.
@@ -29,7 +31,7 @@ A card waits for the owner only in Task enrichment, Approved (Result) and Stagin
 
 ## What Claude keeps true
 
-- `sync.sh` prints the cards from GitHub; write them to db doc `board/data` (use `ifVersion`). Do it whenever the owner writes, and after any label change.
+- `node src/scripts/board.js data --state f.json` prints the cards from GitHub (`f.json`: `{"wait": {"86": "approve plan"}, "run": {"104": {"name": "..."}}}`); write them to db doc `board/data` (use `ifVersion`). `build --out dir` writes the whole page. Do it whenever the owner writes, and after any label change.
 - Pending moves (db collection `cards`, status `pending`): change the label on the issue, then set `done`.
 - A running task: `run: {name}` (or `{step, of, name}` in a flow) on its card; remove it when it ends.
 - Do not write the owner's name or personal details into any board file.
