@@ -4,7 +4,7 @@
 const ELEMENTS = ['svg', 'g', 'rect', 'circle', 'ellipse', 'line', 'polyline', 'polygon', 'path', 'text', 'tspan', 'title', 'desc', 'defs'];
 const ATTRS = ['viewBox', 'width', 'height', 'x', 'y', 'x1', 'y1', 'x2', 'y2', 'cx', 'cy', 'r', 'rx', 'ry', 'd', 'points', 'fill', 'stroke',
   'stroke-width', 'stroke-linecap', 'stroke-linejoin', 'stroke-dasharray', 'opacity', 'fill-opacity', 'stroke-opacity', 'transform',
-  'font-size', 'font-weight', 'text-anchor', 'dominant-baseline', 'xmlns', 'class', 'id'];
+  'font-size', 'font-weight', 'text-anchor', 'dominant-baseline', 'xmlns']; // no id or class: a picture must not take over a page control (id="auto")
 const ENTITY = /&(?:amp|lt|gt|quot|#39);/g;
 const BAD_VALUE = /url\s*\(|javascript|expression|\/\/|&/i; // "//": no network address (an xmlns of http://… is refused, inline svg needs none); after the five entities are taken out, any "&" (also "&#") is refused
 const TAG = /<(\/?)([A-Za-z][A-Za-z0-9]*)((?:\s+[A-Za-z][A-Za-z0-9:-]*\s*=\s*(?:"[^"<>]*"|'[^'<>]*'))*)\s*(\/?)>/y;

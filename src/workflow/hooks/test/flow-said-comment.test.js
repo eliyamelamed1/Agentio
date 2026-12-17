@@ -17,6 +17,9 @@ test('said: an owner comment never yields approval words; saidFrom reports it as
   }
   assert.deepEqual(saidFrom(wake('artifact-comment', msg(HUMAN, 'say &quot;yes&quot; &amp; go'))), { text: 'say "yes" & go', via: 'comment' });
   assert.deepEqual(saidFrom(wake('mention', msg(HUMAN, 'kit ok'))), { text: 'kit ok', via: 'typed' });
+  // the comment header marks a comment whatever the wake reason: a comment delivered as a mention still approves nothing
+  assert.equal(said(wake('mention', msg(HUMAN, '[Artifact comment sent to Claude];thread=x\nkit ok'))), '');
+  assert.deepEqual(saidFrom(wake('mention', msg(HUMAN, '[Artifact comment sent to Claude]\nkit ok'))), { text: 'kit ok', via: 'comment' });
 });
 
 test('said: the "[Artifact comment sent to Claude]" header line (and its ;thread=) is not words', () => {

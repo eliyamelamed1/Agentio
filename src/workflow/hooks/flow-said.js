@@ -24,7 +24,10 @@ function saidFrom(prompt) {
   const via = reason[1] === 'mention' || reason[1] === 'decision-chosen' ? 'typed' : 'comment'; // a comment is only an interview answer (flow-turn)
   // Message text inside a wake is escaped (&lt;), so a <message> tag is the app's own: the trigger message from a person.
   for (const m of rest.matchAll(/<message\b([^>]*)>([\s\S]*?)<\/message>/g)) {
-    if (/\btrigger="true"/.test(m[1]) && /\bfrom="human"/.test(m[1]) && /\btrust="principal"/.test(m[1])) return { text: unescape(m[2]).replace(HEADER, '').trim(), via };
+    if (!(/\btrigger="true"/.test(m[1]) && /\bfrom="human"/.test(m[1]) && /\btrust="principal"/.test(m[1]))) continue;
+    const text = unescape(m[2]);
+    // The comment header marks a comment whatever the wake reason: a comment that arrives as a mention still never approves.
+    return HEADER.test(text) ? { text: text.replace(HEADER, '').trim(), via: 'comment' } : { text: text.trim(), via };
   }
   return no;
 }

@@ -137,6 +137,8 @@ test('a picture: the real fixture pictures are accepted, and an unknown element,
   const bad = (img) => { const x = JSON.parse(JSON.stringify(d)); x.questions[0].options[0].img = img; return V.validate('questions', x).join('\n'); };
   assert.equal(bad(real), '');
   const refused = [
+    '<svg viewBox="0 0 9 9"><rect id="auto" width="9" height="9"/></svg>', // an id would take over the page's Auto mode button
+    '<svg class="foot" viewBox="0 0 9 9"></svg>',
     '<svg><animate attributeName="x" onbegin="alert(1)"/></svg>',
     '<svg><rect><set attributeName="onmouseover" to="alert(1)"/></rect></svg>',
     '<svg viewBox="0 0 1 1"></svg><iframe srcdoc="<script>1</script>"></iframe><svg></svg>',
