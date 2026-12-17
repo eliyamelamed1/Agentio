@@ -91,6 +91,10 @@ function autoWhy(dir, state, green) {
   // The review gate's own check (flow-state.js keeps its mode): retro's records (docs/retro, docs/flow-stats, the decision) change the
   // code after the review, so the record is not checked again here; strong mode only.
   if (state.reviewMode !== 'strong') return 'the review was not seen as written by a separate agent (weak mode: the hooks named no agent in this flow). Spawn the reviewer as a fresh agent that writes .flow/REVIEW.md with the Write tool. ' + IND.RULE + '.';
+  // A change after the review is recorded (flow-loose-guard.js late: "after-review"); in auto mode no one sees it, so it is never shipped.
+  // Only records since the last review pass count; the engine's own retro records are written by the engine, not through the guard.
+  const late = (state.loosened || []).find((x) => x && x.kind === 'after-review' && String(x.at || '') >= String(state.reviewPassAt || ''));
+  if (late) return 'a change was made after the review (' + late.what + '): auto mode never ships unreviewed code. Have a fresh reviewer review the code as it is (back to review), then auto-ok.';
   const SUP = require('./flow-supervisor');
   const hit = (state.parked || []).map((p) => [p, SUP.userOnly(p.what + ' ' + p.why)]).find((x) => x[1]);
   return hit ? 'a parked point only the user can give (' + hit[1] + '): "' + hit[0].what + '".' : null;
