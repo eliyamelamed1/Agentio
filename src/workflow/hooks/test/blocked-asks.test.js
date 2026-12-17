@@ -3,7 +3,7 @@
 // add, the result stop lists the exact `/flow add <file>` lines, and the ok is refused until each one is added or dropped.
 // Several `/flow add` lines may come in one message.
 const test = require('node:test'); const assert = require('node:assert');
-const { project, state, say, at, edit, TASKS } = require('./helper');
+const { project, state, say, at, edit, TASKS, fs } = require('./helper');
 const RAN = { tasks: TASKS.map((t) => Object.assign({ redSeen: true, locked: false }, t)) }; // the tasks' tests ran red (a flow past build)
 
 test('loose way, explain: an edit to a file in no task is blocked, kept as a file to add, and named as a /flow add line', () => {
@@ -24,6 +24,32 @@ test('the result ok is refused while a file waits to be added; /flow add or /flo
   const drop = say(d, '/flow drop docs/b.md'); assert.match(drop.out, /dropped docs\/b\.md/i); assert.deepEqual(state(d).needAdd, []);
   assert.ok(!state(d).tasks.find((t) => t.id === 'T1').files.includes('docs/b.md'));
   assert.equal(edit(d, 'docs/a.md').code, 0, 'an added file is open in explain the loose way');
+  // added is not done: the ok waits until the file changed after its add
+  assert.match(say(d, '/flow ok').out, /docs\/a\.md was added but has not changed since/);
+  fs.mkdirSync(d + '/docs', { recursive: true }); fs.writeFileSync(d + '/docs/a.md', 'done');
+  const t = new Date(Date.now() + 2000); fs.utimesSync(d + '/docs/a.md', t, t);
+  assert.doesNotMatch(say(d, '/flow ok').out, /docs\/a\.md was added/);
+});
+
+test('the home\'s own flow: a kit source in no task is kept to add; the installed copy never is', () => {
+  const { homeRepo, hedit } = require('./helper'); const path = require('path');
+  const w = homeRepo(); const h = w.home;
+  for (const f of ['src/workflow/hooks/flow-guard.js', 'src/workflow/hooks/flow-lib.js', '.claude/hooks/flow-guard.js', '.claude/settings.json']) { fs.mkdirSync(path.dirname(h + '/' + f), { recursive: true }); fs.writeFileSync(h + '/' + f, ''); }
+  at(h, 'build', { tasks: [{ id: 'T1', title: 'kit', files: ['src/workflow/hooks/flow-lib.js'], tests: ['src/workflow/hooks/test/lib.test.js'], redSeen: true }], current: 'T1' });
+  const r = hedit(h, h, h + '/src/workflow/hooks/flow-guard.js', 'Write');
+  assert.notEqual(r.code, 0); assert.match(r.err + r.out, /kept as a file to add/);
+  assert.deepEqual(state(h).needAdd, ['src/workflow/hooks/flow-guard.js']);
+  hedit(h, h, h + '/.claude/hooks/flow-guard.js', 'Write'); assert.deepEqual(state(h).needAdd, ['src/workflow/hooks/flow-guard.js']);
+});
+
+test('never kept to add: the safety list, names the user cannot type as one word, and more than 10 files', () => {
+  const d = project(); say(d, 'flow strict'); at(d, 'build', RAN);
+  for (const f of ['.github/workflows/ci.yml', '.git/hooks/pre-commit', 'install.js', '.env.local', 'docs/my file.md']) {
+    const r = edit(d, f); assert.doesNotMatch(r.out + r.err, /kept as a file to add/, f);
+  }
+  assert.deepEqual(state(d).needAdd || [], []);
+  for (let i = 0; i < 12; i++) edit(d, 'src/x' + i + '.js');
+  assert.equal(state(d).needAdd.length, 10);
 });
 
 test('several /flow add lines in one message add every file', () => {

@@ -163,7 +163,14 @@ for (const it of items) {
   // git in the home moves the home's tracked files, the kit among them. In a project the tamper check (flow-kit.js) is the net.
   if (it.kind === 'git' && realHome && H.same(it.abs, realHome) && anchors.some((a) => fs.existsSync(a))) block(KIT_GIT(it.sub));
   if (it.kind === 'path' && !H.homePlanFile(realHome, homeFlow && homeFlow.state, it) && !H.homePlanFileLate(realHome, homeFlow && homeFlow.state, it) && (isKitFile(it.abs) || (it.folder && anchors.some((a) => W.reaches(it, a))) || (it.glob && kitFolders.some((k) => W.reaches(it, k)))))
-    block(it.gitSub && realHome && L.rel(realHome, it.abs) !== null ? KIT_GIT(it.gitSub) : 'the flow hooks, their state, Claude settings and the kit cannot be changed while a flow is open (' + openNames + ').' + KIT_OPEN + shortWhy(it));
+    block(it.gitSub && realHome && L.rel(realHome, it.abs) !== null ? KIT_GIT(it.gitSub) : 'the flow hooks, their state, Claude settings and the kit cannot be changed while a flow is open (' + openNames + ').' + KIT_OPEN + shortWhy(it) + kitKept(it));
+}
+/** In the home's own flow, a kit source in no task of its approved plan is a scope block too: kept to add (flow-lib askAdd), never a
+ *  follow-up. The installed copy (.claude/) and the safety list are never kept. */
+function kitKept(it) {
+  const rel = hs && !it.folder && !it.glob && !it.gitSub ? L.rel(realHome, it.abs) : null;
+  if (!rel || !/^src\//.test(rel) || L.taskOf(hs, rel) || !L.askAdd(homeFlow.dir, rel)) return '';
+  return ' It is kept as a file to add, not a follow-up: go on with the rest; the result stop lists it, and its ok waits until it is added or dropped.';
 }
 
 // ---- pass 2: each open project's own rules ----
@@ -197,12 +204,11 @@ function guardProject(f) {
   /** A blocked project file is never left as a follow-up (owner's rule): kept to add (flow-lib askAdd); the result stop lists it as a
    *  line to add and the ok waits for it. The text tells the agent to go on; the stop puts the lines to the person. */
   function askAdd(r) {
-    if (!r || f.corrupt || r.startsWith('.flow/')) return '';
-    L.askAdd(dir, r);
+    if (!r || f.corrupt || !L.askAdd(dir, r)) return '';
     return ' It is kept as a file to add, not a follow-up: go on with the rest; the result stop lists it, and its ok waits until it is added or dropped.';
   }
   /** After the review in the loose way, a file in no task that the user's add command would open (flow-loose-guard late). */
-  const lateAddable = (r, it) => !!(r && it && !it.folder && !it.glob && !it.alt && require('./flow-loose').loose() && state.approvals && state.approvals.plan && state.type !== 'research' && ['retro', 'explain'].includes(state.phase) && !L.taskOf(state, r) && !/^(\.git|\.claude)(\/|$)|(^|\/)agentio\.config\.json$/i.test(r));
+  const lateAddable = (r, it) => !!(r && it && !it.folder && !it.glob && !it.alt && require('./flow-loose').loose() && state.approvals && state.approvals.plan && state.type !== 'research' && ['retro', 'explain'].includes(state.phase) && !L.taskOf(state, r));
   const PROTECTED = ['.flow/state.json', '.flow/VERIFY.md', '.flow/mutate-backup.json','.flow/config.json', '.flow/plan.html', '.flow/plan.json', '.flow/tasks.json'];
   function taskRules(r, it) {
     const owners = (state.tasks || []).filter((t) => L.matchAny(t.tests, r)); const owner = owners.find((t) => t.locked) || owners[0]; // any lock holds

@@ -188,6 +188,8 @@ function turn(input) {
       if (forged) { out.push('Nothing was approved: ' + forged.replace('flow-state.js stats --rewrite', STATE_CLI + ' stats --rewrite') + '. Rebuild the explain page, then ask again.'); return; }
       // A file the work was blocked on is never left open (owner's rule): each is added, then finished, or dropped first.
       if (L.needAdd(state).length) { out.push('Nothing was approved: the work was blocked on files outside the plan. Type each as its own message: ' + L.addLines(state).join(' · ') + ' (or /flow drop <file>). After the adds, finish them and rebuild the page.'); return; }
+      const open = L.unfinished(dir, state); // added from the kept list but not changed since: not done yet
+      if (open.length) { out.push('Nothing was approved: ' + open.join(', ') + ' was added but has not changed since. Finish it and rebuild the page, or the user drops it (/flow drop <file>).'); return; }
     }
     if (broken.has(dir) && waits(state)) { out.push('Nothing was approved: a sealed file changed, or a file outside the task (see the first lines). It must be restored, or the user types seal ok (scope ok for files outside the task).'); return; }
     if (state.kitChanged && waits(state)) { out.push('Nothing was approved: the kit changed during this flow (see the first line). Only the user can accept that, by typing kit ok.'); return; }
@@ -249,14 +251,17 @@ function turn(input) {
       const t = L.currentTask(state);
       if (t) for (const file of cmd.files || [cmd[2]]) {
         if (!(t.files || []).includes(file)) t.files = (t.files || []).concat(file);
-        state.needAdd = L.needAdd(state).filter((x) => x !== file);
+        if (L.needAdd(state).includes(file)) { // a kept file: the result ok waits until it changed after this add
+          state.needAdd = L.needAdd(state).filter((x) => x !== file);
+          state.toFinish = L.toFinish(state).filter((x) => x.file !== file).concat({ file, at: new Date().toISOString() });
+        }
         receipt(dir, 'adding ' + file + ' to task ' + t.id);
         out.push('The user added ' + file + ' to task ' + t.id + '.');
       }
       if (t && L.needAdd(state).length) out.push('Still to add before the ok: ' + L.addLines(state).join(' · ') + ' (or /flow drop <file>).');
     } else if (verb === 'drop') {
-      if (!L.needAdd(state).includes(cmd[2])) out.push(cmd[2] + ' is not waiting to be added. Waiting: ' + (L.addLines(state).join(' · ') || 'nothing') + '.');
-      else { state.needAdd = L.needAdd(state).filter((x) => x !== cmd[2]); receipt(dir, 'dropping ' + cmd[2] + ' from the files to add'); out.push('The user dropped ' + cmd[2] + ': it stays out of this flow. Name it on the result page as not done.'); }
+      if (!L.needAdd(state).includes(cmd[2]) && !L.toFinish(state).some((x) => x.file === cmd[2])) out.push(cmd[2] + ' is not waiting to be added or finished. Waiting: ' + (L.addLines(state).concat(L.toFinish(state).map((x) => x.file)).join(' · ') || 'nothing') + '.');
+      else { state.needAdd = L.needAdd(state).filter((x) => x !== cmd[2]); state.toFinish = L.toFinish(state).filter((x) => x.file !== cmd[2]); receipt(dir, 'dropping ' + cmd[2] + ' from the files to add'); out.push('The user dropped ' + cmd[2] + ': it stays out of this flow. Name it on the result page as not done.'); }
     } else if (plainOk && !answerOnly && L.stopWaiting(state)) { // a bare ok is the approval of the STOP, never the answer to a question that waits beside it
       approve(); okUsed = true;
       if (asked && state.needYou) out.push('Still open for the user: "' + asked + '". The ok approved the stop; it did not answer this.');

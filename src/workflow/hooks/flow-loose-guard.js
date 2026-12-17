@@ -81,7 +81,7 @@ function ownTest(dir, state, rel, owner, tool, ti, abs, who) {
 const OPEN = ['tests', 'build', 'verify', 'simplify', 'review'];
 const open = (state) => !!state && ownWay(state) && OPEN.includes(state.phase);
 // The safety list by project path: never let through, never taken into the scope seal.
-const KEEP = /^(\.git|\.claude)(\/|$)|(^|\/)agentio\.config\.json$|^install\.js$|(^|\/)(\.github|\.husky|\.circleci)(\/|$)|(^|\/)\.gitlab-ci\.yml$|(^|\/)\.env(?!\.(example|sample|template|dist)$)(\.[\w.-]+)?$/i;
+const KEEP = L.SAFETY_FILES; // one list, also never kept to add (flow-lib askAdd)
 const KEEP_AT = ['.git', '.claude', '.github', '.husky', '.circleci', '.gitlab-ci.yml', 'agentio.config.json', 'install.js'];
 const setting = (dir, state, r) => { const w = require('./flow-extra').refusedWhy(dir, state, r, r); return w ? w.split(': ')[0] : null; };
 /** A file past a task rule (kind outside-task or tests-first). null: the strict way or the safety list (blocked as before); true:
