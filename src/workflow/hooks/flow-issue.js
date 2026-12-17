@@ -83,8 +83,11 @@ function repoOf(dir) {
   const m = /^(?:https:\/\/(?:[^@/]+@)?github\.com\/|git@github\.com:|ssh:\/\/git@github\.com\/)([\w.-]+\/[\w.-]+?)(?:\.git)?\/?$/.exec(String(r.stdout || '').trim());
   return m ? m[1] : null;
 }
-/** The owner's off switch: AGENTIO_ISSUE_MIRROR=0, or "flow": { "issueMirror": false } in agentio.config.json. Nothing then reaches GitHub. */
-const off = (dir) => process.env.AGENTIO_ISSUE_MIRROR === '0' || ((L.readJson(path.join(dir, 'agentio.config.json'), null) || {}).flow || {}).issueMirror === false;
+/** The owner's off switch: AGENTIO_ISSUE_MIRROR=0, or "flow": { "issueMirror": false } in the project's agentio.config.json or,
+ *  for a flow in one of its projects, the home's (docs/decisions/0009). Nothing then reaches GitHub. */
+const mirrorOff = (c) => ((c || {}).flow || {}).issueMirror === false;
+const homeOf = (dir) => { const p = path.resolve(dir); if (path.basename(path.dirname(p)) !== 'projects') return null; const c = L.readJson(path.resolve(p, '..', '..', 'agentio.config.json'), null); return c && c.home === true ? c : null; };
+const off = (dir) => process.env.AGENTIO_ISSUE_MIRROR === '0' || mirrorOff(L.readJson(path.join(dir, 'agentio.config.json'), null)) || mirrorOff(homeOf(dir));
 /** Where the flow may write: { ok, repo, login }; { skip, line } when off, not on GitHub, or this account cannot push to the repo
  *  (a clone of someone else's public project must never get the owner's task and answers); { ok: false, why } when GitHub fails. */
 function target(dir, until) {

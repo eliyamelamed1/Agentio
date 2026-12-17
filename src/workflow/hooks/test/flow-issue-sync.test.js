@@ -110,6 +110,13 @@ test('sync: an origin that only holds "github.com/x/y" in its path is not GitHub
   assert.equal(fs.existsSync(GH + '/log.jsonl'), false, 'no GitHub call');
 });
 
+test('sync: the home\'s config switch also turns it off for a flow in one of its projects (ADR 0009 fallback)', () => {
+  reset(); const home = tmp('issuehome-'); fs.writeFileSync(home + '/agentio.config.json', JSON.stringify({ home: true, flow: { issueMirror: false } }));
+  const d = path.join(home, 'projects', 'p'); fs.mkdirSync(d, { recursive: true }); gitInit(d); git(d, 'remote add origin https://github.com/o/r.git');
+  assert.equal(I.sync(d, st(), {}).skipped, true); assert.deepEqual(I.claimCheck(d, 5), {});
+  assert.equal(fs.existsSync(GH + '/log.jsonl'), false, 'no GitHub call');
+});
+
 test('render: a secret or an email in a line is left out; an @name is written so nobody is notified', () => {
   const fake = 'ghp' + '_' + 'x'.repeat(36); // a placeholder of the token shape
   const t = I.render(st({ task: 'ping @alice about it' }), { decisions: '## Owner answers\n1. token ' + fake + '\n2. mail me at a@b.co\n## My calls\n- ask @bob first\n' });
