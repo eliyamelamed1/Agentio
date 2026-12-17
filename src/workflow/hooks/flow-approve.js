@@ -154,10 +154,13 @@ function engineRecords(dir) {
 /** A snapshot of the project against base (a commit: HEAD at the review pass): its diff, committed or not, and its untracked files, the
  *  flow's folder and the engine's own records left out. { base, sha }. */
 function reviewed(dir, base) {
-  const cp = require('child_process'); const crypto = require('crypto'); const path = require('path');
+  const cp = require('child_process');
+  const crypto = require('crypto');
+  const path = require('path');
   const git = (args) => cp.spawnSync('git', args, { cwd: dir, encoding: 'utf8', maxBuffer: 256 * 1024 * 1024, windowsHide: true });
   // Not a git work tree with a commit (a plain folder, a home's ignored project): the flow's own tree hash, the records left out.
-  const head = git(['rev-parse', 'HEAD']); const inGit = head.status === 0 && git(['check-ignore', '-q', '.']).status !== 0;
+  const head = git(['rev-parse', 'HEAD']);
+  const inGit = head.status === 0 && git(['check-ignore', '-q', '.']).status !== 0;
   if (!inGit) return { base: null, sha: 'tree:' + L.treeHash(dir, engineRecords(dir).filter((p) => !p.includes('*'))) };
   base = base || String(head.stdout || '').trim();
   const glob = (p) => ':(exclude,glob)' + p.replace(/\/+$/, '') + (p.includes('*') || /\.\w+$/.test(p) ? '' : '/**');
