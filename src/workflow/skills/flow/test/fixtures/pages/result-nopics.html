@@ -340,7 +340,8 @@ aside{order:-1}@media(min-width:861px){aside{border-left:0;border-right:1px soli
   .fl .choices{margin-top:8px}
   .tbl{width:100%;border-collapse:collapse;font-size:14px;line-height:1.4;table-layout:fixed}
   .tbl th{text-align:left;font-weight:600;color:var(--ink-3);font-size:12px;letter-spacing:.03em;text-transform:uppercase;padding:0 10px 7px 10px;border-bottom:1px solid var(--line)}
-  .tbl td{height:42px;padding:7px 10px;border-bottom:1px solid var(--line-2);vertical-align:middle;color:var(--ink)}
+  .tbl td{height:42px;padding:7px 10px;border-bottom:1px solid var(--line-2);vertical-align:middle;color:var(--ink);overflow-wrap:anywhere} /* a long command or path wraps instead of pushing the page sideways */
+  .tbl td pre,.tbl td code{white-space:pre-wrap;overflow-wrap:anywhere}
   .tbl td.dim{color:var(--ink-2)}
   .tbl .chip{display:inline-block;font-size:12.5px;line-height:1.5;color:var(--ink-2);border:1px solid var(--line);border-radius:5px;padding:0 7px;background:var(--surface);white-space:nowrap}
   .tbl .chip.par{color:var(--accent);border-color:#C4C8EE;background:var(--accent-soft)}
