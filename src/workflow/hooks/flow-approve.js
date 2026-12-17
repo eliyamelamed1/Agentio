@@ -88,9 +88,9 @@ function resultFirst(root, dir, state, cli) {
 function autoWhy(dir, state, green) {
   if (!green) return 'the last full run is not GREEN for the code as it is (.flow/VERIFY.md). Run STATE verify until it is.';
   if (state.reviewOpen) return 'the review did not pass (still failing after ' + (state.reviewRounds || 0) + ' rounds' + (state.reviewFindings ? ', ' + state.reviewFindings : '') + '). Auto mode never ships a problem.';
-  const ind = IND.check(dir, state, 'review'); // the same check as the review gate (flow-state.js), and strong mode only
-  if (!ind.ok) return ind.why;
-  if (ind.mode !== 'strong') return 'the review was not seen as written by a separate agent (weak mode: the hooks named no agent in this flow). Spawn the reviewer as a fresh agent that writes .flow/REVIEW.md with the Write tool. ' + IND.RULE + '.';
+  // The review gate's own check (flow-state.js keeps its mode): retro's records (docs/retro, docs/flow-stats, the decision) change the
+  // code after the review, so the record is not checked again here; strong mode only.
+  if (state.reviewMode !== 'strong') return 'the review was not seen as written by a separate agent (weak mode: the hooks named no agent in this flow). Spawn the reviewer as a fresh agent that writes .flow/REVIEW.md with the Write tool. ' + IND.RULE + '.';
   const SUP = require('./flow-supervisor');
   const hit = (state.parked || []).map((p) => [p, SUP.userOnly(p.what + ' ' + p.why)]).find((x) => x[1]);
   return hit ? 'a parked point only the user can give (' + hit[1] + '): "' + hit[0].what + '".' : null;

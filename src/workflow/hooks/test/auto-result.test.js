@@ -19,7 +19,7 @@ function atResult(mode, green, weak) {
   const d = HH.project(); HH.at(d, 'plan'); if (!weak) strongCritic(d); if (mode) HH.say(d, 'flow ' + mode);
   if (green !== false) fs.writeFileSync(d + '/green', '');
   fs.writeFileSync(d + '/.flow/explain.html', '<html>');
-  HH.setState(d, { phase: 'explain', approvals: { plan: true, explain: false }, approvedPlan: HH.L.planHash(d), decision: { none: 'set by the test' } });
+  HH.setState(d, { phase: 'explain', approvals: { plan: true, explain: false }, approvedPlan: HH.L.planHash(d), decision: { none: 'set by the test' }, reviewMode: weak ? 'weak' : 'strong' }); // the review gate keeps its mode
   require('../flow-seal').sealPlan(d, HH.state(d));
   HH.cli(d, 'verify');
   if (weak) HH.signedReview(d, 'RESULT: PASS\n'); else strongReview(d);
@@ -39,6 +39,13 @@ test('auto-result: auto mode, green, review passed, decision kept -> STATE auto-
 test('auto-result: a review the hooks saw with no agent id (weak mode) -> auto-ok refused', () => {
   const d = atResult('auto', true, true);
   const r = HH.cli(d, 'auto-ok'); assert.equal(r.code, 1); assert.match(r.err, /weak mode|separate agent/); assert.equal(HH.state(d).approvals.explain, false);
+});
+
+test('auto-result: retro\'s records change the code after the review (docs/retro, docs/flow-stats) -> auto-ok still closes on the review gate\'s strong pass', () => {
+  const d = atResult('auto');
+  fs.mkdirSync(d + '/docs/retro', { recursive: true }); fs.writeFileSync(d + '/docs/retro/x.md', '# Retro\n'); // as STATE decision writes it
+  assert.equal(HH.cli(d, 'verify').code, 0); // retro is left only after a green run after its last record
+  const r = HH.cli(d, 'auto-ok'); assert.equal(r.code, 0, r.err); assert.equal(HH.state(d).approvals.explain, true);
 });
 
 test('auto-result: an open review -> refused with the reason and the way on (fix, or auto-stop)', () => {

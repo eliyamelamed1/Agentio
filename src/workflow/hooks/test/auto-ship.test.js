@@ -56,7 +56,7 @@ function atResult(d, mode, file, patch) {
   HH.at(d, 'plan'); strongCritic(d); HH.say(d, 'flow ' + mode);
   commit(d, file || 'src/login.js', 'module.exports = 1;\n');
   fs.writeFileSync(d + '/.flow/explain.html', '<html>the result of add login</html>');
-  HH.setState(d, Object.assign({ phase: 'explain', approvals: { plan: true, explain: false }, approvedPlan: HH.L.planHash(d), decision: { none: 'set by the test' } }, patch || {}));
+  HH.setState(d, Object.assign({ phase: 'explain', approvals: { plan: true, explain: false }, approvedPlan: HH.L.planHash(d), decision: { none: 'set by the test' }, reviewMode: 'strong' }, patch || {}));
   require('../flow-seal').sealPlan(d, HH.state(d));
   assert.equal(HH.cli(d, 'verify').code, 0);
   strongReview(d);
