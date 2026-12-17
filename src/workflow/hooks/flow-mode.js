@@ -33,8 +33,9 @@ function agentWrote(dir) {
     // The page as built (a later rewrite of questions.json must not hide what the user saw): build-page.js puts the questions
     // in a "var QS=<json>;" line, parsed the same way; its visible text is checked for a "Mode: x" too.
     const page = fs.readFileSync(at + '/questions.html', 'utf8');
-    const qs = /^var QS=(.*);$/m.exec(page);
-    if (qs) walk(JSON.parse(qs[1])); // the questions the copied answer is made from
+    const qs = [...page.matchAll(/^var QS=(.*);$/gm)];
+    if (qs.length !== 1) return true; // one QS line holds the questions the copied answer is made from; a second is forged
+    walk(JSON.parse(qs[0][1]));
     if (strings.some((s) => /\bmode\b/i.test(s) || /[\r\n]/.test(s))) return true;
     return AGENT_MODE.test(page.replace(/<script\b[\s\S]*?<\/script>/gi, '').replace(/<[^>]*>/g, ' ').replace(/&#x?[0-9a-f]+;|&[a-z]+;/gi, ' '));
   } catch (e) { return true; } // unreadable, or no page: the pick cannot be told from the answer
