@@ -41,7 +41,7 @@ function render(state, info) {
   const { answers, other } = sections(o.decisions);
   const approvals = [['Answers', r.answers], ['Plan approved', r.plan], ['Result approved', r.explain]].filter((a) => a[1] && a[1].at).map((a) => '- ' + a[0] + ': ' + when(a[1].at));
   const out = [MARKER, '## Flow state · ' + status(s), ''];
-  if (s.claim && s.claim.session) out.push('- **Claimed by:** ' + s.claim.session + ' since ' + when(s.claim.at));
+  if (s.active && s.claim && s.claim.session) out.push('- **Claimed by:** ' + s.claim.session + ' since ' + when(s.claim.at));
   out.push('- **Step:** ' + (L.LABEL[s.phase] || s.phase || '?') + (n >= 0 ? ' (' + (n + 1) + ' of ' + phases.length + ')' : ''));
   out.push('- **Task:** ' + cut(String(s.task || ''), LINE_MAX) + (s.type ? ' (' + s.type + ')' : ''));
   if (o.branch) out.push('- **Branch:** `' + o.branch + '`');
@@ -91,6 +91,11 @@ function setColumn(repo, n, column, until) {
   return have.includes(column) ? { ok: true } : api(['-X', 'POST', `repos/${repo}/issues/${n}/labels`, '--input', '-'], { labels: [column] }, until);
 }
 
+/** Assigns the issue to the GitHub account (hold) or takes it off. All agents may share one account: the Claimed by line says which session. */
+function assign(repo, n, hold, until) {
+  const u = api(['user'], null, until); if (!u.ok) return u;
+  return api(['-X', hold ? 'POST' : 'DELETE', `repos/${repo}/issues/${n}/assignees`, '--input', '-'], { assignees: [u.json && u.json.login] }, until);
+}
 /** Writes the comment (and the column, when given) now. info: render's info plus column. { ok, line, id } or { skipped }. */
 function sync(dir, state, info) {
   const o = info || {}; const n = state && state.issue;
@@ -103,6 +108,7 @@ function sync(dir, state, info) {
     : api(['-X', 'POST', `repos/${repo}/issues/${n}/comments`, '--input', '-'], body, until);
   if (!w.ok) return fail(w.why);
   if (o.column) { const c = setColumn(repo, n, o.column, until); if (!c.ok) return fail(c.why); }
+  if (state.claim) { const a = assign(repo, n, state.active, until); if (!a.ok) return fail(a.why); } // held while building; released at finish or stop
   return { ok: true, id: w.json && w.json.id, line: null };
 }
 
@@ -160,6 +166,25 @@ function lastLine(dir) {
   return r.line;
 }
 
-module.exports = { MARKER, COLUMNS, render, sections, sync, lock, unlock, repoOf, columnFor, infoOf, run, write, lastLine };
+// The claim: one builder per task. Taken when building starts; another session's claim frees itself after 3 hours with no change.
+const CLAIM_FREE_MS = 3 * 3600e3; const CHECK_S = 10; const BEFORE_BUILD = ['questions', 'plan', 'reproduce'];
+const me = () => process.env.CLAUDE_CODE_SESSION_ID || process.env.AGENTIO_SESSION_ID || 'pid-' + process.ppid;
+/** Another session's claim on issue n, changed under 3 hours ago: { refuse }. GitHub unreachable: { line } (the flow goes on). Else {}. */
+function claimCheck(dir, n) {
+  const repo = repoOf(dir); if (!repo || !(n >= 1)) return {};
+  const found = findComment(repo, n, Date.now() + CHECK_S * 1000);
+  if (!found.ok) return { line: '[flow-issue] Could not read the claim on issue #' + n + ' (' + found.why + '). Going on.' };
+  const m = found.comment && /\*\*Claimed by:\*\* (\S+)/.exec(found.comment.body || ''); if (!m || m[1] === me()) return {};
+  const age = Date.now() - Date.parse(found.comment.updated_at || 0); if (!(age < CLAIM_FREE_MS)) return {};
+  return { refuse: 'Issue #' + n + ' is claimed by session ' + m[1] + ' (its Flow state changed ' + Math.round(age / 60000) + ' min ago): another agent is building it. Pick another task, or wait until its Flow state has had no change for 3 hours.' };
+}
+/** At the start of building (any step after the plan): checks, then claims the issue for this session. Changes state.claim only. */
+function claim(dir, state) {
+  if (!state || !state.issue || !state.active || state.claim || BEFORE_BUILD.includes(state.phase)) return {};
+  const c = claimCheck(dir, state.issue); if (!c.refuse) state.claim = { session: me(), at: new Date().toISOString() };
+  return c;
+}
+
+module.exports = { MARKER, COLUMNS, render, sections, sync, lock, unlock, repoOf, columnFor, infoOf, run, write, lastLine, claimCheck, claim };
 
 if (require.main === module && process.argv[2] === '--write' && process.argv[3]) { try { run(path.resolve(process.argv[3])); } catch (e) { /* never a crash in the background */ } }
