@@ -76,10 +76,20 @@ const QUESTIONS = O({
   decided: A(S),
 });
 
-// the build page (T5 sets the final shape; "Step N of 9", the tickets and the current one)
+// the build page (build.json): "Step N of 9" (step 1..9 of the flow's nine), the tickets with their state, the current ticket's id
+const FLOW_STEPS = 9;
+const TICKET_STATES = ['done', 'building', 'waiting'];
+const STEP = (v, p, errs) => {
+  if (typeof v !== 'number') errs.push(p + ': expected a number');
+  else if (!Number.isInteger(v) || v < 1 || v > FLOW_STEPS) errs.push(p + ': expected a whole number from 1 to ' + FLOW_STEPS);
+};
+const STATE = (v, p, errs) => {
+  if (typeof v !== 'string') errs.push(p + ': expected text');
+  else if (TICKET_STATES.indexOf(v) < 0) errs.push(p + ': unknown state "' + v + '" (known: ' + TICKET_STATES.join(', ') + ')');
+};
 const BUILD = O({
-  title: S, task: S, step: N, of: N, current: S,
-  tickets: A(O({ id: S, title: S, state: S, role: S, skills: A(S), rule: S })),
+  title: S, step: STEP, current: S,
+  tickets: A(O({ id: S, title: S, state: STATE, role: S, skills: A(S), rule: S, model: S, estimate: N })),
 });
 
 const KINDS = { questions: QUESTIONS, plan: PLAN, explain: EXPLAIN, build: BUILD };

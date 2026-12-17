@@ -44,7 +44,7 @@ function deriveItems(issues, state = {}, comments = {}) {
     const tags = l.filter((x) => !COLS.includes(x) && !x.startsWith('Task enrichment') && !x.startsWith('type: '));
     const body = stripAttribution(i.body);
     const it = { n: i.number, t: i.title, c, type: ty, tags, d: body.slice(0, 500) + (body.length > 500 ? '…' : '') };
-    const st = stageOf(comments[i.number]); if (st) Object.assign(it, st);
+    const st = c === 'In progress' ? { stage: 'build' } : stageOf(comments[i.number]); if (st) Object.assign(it, st);   // a card being built opens its build page (a local page: no GitHub link)
     const w = wait[i.number] || (c === 'Task enrichment' && st ? STAGE_WAIT[st.stage] : null);
     if (w && WAITS.includes(w) && WAIT_COLS.includes(c)) it.wait = w;   // waiting only where the owner acts
     if (run[i.number]) it.run = run[i.number];

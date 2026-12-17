@@ -60,3 +60,13 @@ test('The data names the repo, so the page holds no owner name of its own', () =
   const html = require('fs').readFileSync(require('path').join(__dirname, '..', '..', '..', 'docs', 'design', 'board', 'index.html'), 'utf8');
   assert.doesNotMatch(html, /github\.com\/[A-Za-z0-9_-]+\/[A-Za-z0-9_-]+\/issues/);
 });
+test('A card in In progress opens its build page (stage build, no GitHub link); every other column keeps the newest comment stage', () => {
+  const c = (body) => ({ body, html_url: 'u/' + body.length });
+  const [b, a] = B.deriveItems([issue(1, ['In progress']), issue(2, ['Task enrichment'])], {}, { 1: [c('## Enriched plan')], 2: [c('## Enriched plan')] });
+  assert.deepEqual([a.stage, a.stageUrl], ['build', undefined]);
+  assert.deepEqual([b.stage, b.stageUrl], ['plan', 'u/' + '## Enriched plan'.length]);
+  const [n] = B.deriveItems([issue(3, ['In progress'])]);
+  assert.equal(n.stage, 'build');
+  const [t] = B.deriveItems([issue(4, ['Todo'])]);
+  assert.equal(t.stage, undefined);
+});

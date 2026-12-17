@@ -59,4 +59,4 @@ function shell(d) {
     + ((d.buttons || []).length ? foot(d.buttons) : '') + '</main></div><script>' + SCRIPT + '</script>' + (d.script ? '<script>' + d.script + '</script>' : '') + '</body></html>\n';
 }
 
-module.exports = { esc, chip, sectionHeader, table, nav, foot, shell, STAGES, CSS, SCRIPT };
+module.exports = { esc, chip, sectionHeader, table, nav, foot, shell, STAGES, CSS, SCRIPT, TICK };

@@ -186,4 +186,4 @@ function planPage(data) {
   });
 }
 
-module.exports = { planPage, notDoing };
+module.exports = { planPage, notDoing, mins };
