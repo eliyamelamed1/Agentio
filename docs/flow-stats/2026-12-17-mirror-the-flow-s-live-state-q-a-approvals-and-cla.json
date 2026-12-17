@@ -13,11 +13,11 @@
    "HTML",
    "Shell"
   ],
-  "files": 721
+  "files": 722
  },
- "workMs": 4805840,
+ "workMs": 4850365,
  "waitMs": 74181,
- "totalMs": 4880021,
+ "totalMs": 4924546,
  "stops": 3,
  "unplanned": [],
  "phases": {
@@ -64,10 +64,10 @@
    "agents": 7
   },
   "retro": {
-   "workMs": 0,
+   "workMs": 44525,
    "waitMs": 0,
    "visits": 1,
-   "agents": 0
+   "agents": 1
   }
  },
  "reviews": {
@@ -187,7 +187,7 @@
  ],
  "estimate": {
   "totalMin": 260,
-  "actualMin": 80,
+  "actualMin": 81,
   "tasks": [
    {
     "id": "T1",
@@ -325,16 +325,17 @@
  ],
  "testMs": 121549,
  "agents": {
-  "count": 13,
+  "count": 14,
   "models": {
    "definition-checker · opus": 6,
    "user-advocate · sonnet": 1,
-   "codebase-owner · opus": 6
+   "codebase-owner · opus": 6,
+   "general-purpose · unknown": 1
   }
  },
  "pace": {
   "none": false,
-  "by": null
+  "by": "sub-agent"
  },
  "retro": {
   "kept": 0,
@@ -342,17 +343,33 @@
  },
  "sealBreaks": 0,
  "blocks": {
-  "flow-guard": 18,
+  "flow-guard": 19,
   "secrets": 1,
   "config-rules": 3
  },
- "hooks": null,
+ "hooks": {
+  "flow-guard": {
+   "helped": 2,
+   "friction": 16,
+   "deadEnd": 0
+  },
+  "config-rules": {
+   "helped": 0,
+   "friction": 3,
+   "deadEnd": 0
+  },
+  "secrets": {
+   "helped": 0,
+   "friction": 1,
+   "deadEnd": 0
+  }
+ },
  "cost": {
   "alwaysLoaded": 6230,
   "perTurn": 954
  },
  "kit": {
-  "sha": "86284f54073e",
+  "sha": "8f00600f3b55",
   "files": "5add9103a9b5"
  },
  "texts": {
@@ -388,9 +405,16 @@
    "flow-lib's homeConfigOf is not exported; flow-issue.js keeps a small copy (homeOf). Export it and drop the copy.",
    "docs/guide.html has a byte cap: every top-level src/scripts/*.js adds a row, so grouped scripts go in a subfolder (src/scripts/board/).",
    "Fact: issue state now leaves the machine by default (Flow state comment), an exception to decision 0025, with the off switch flow.issueMirror false (decision record of this flow).",
-   "Open question: does the board-pages Action stay under the GITHUB_TOKEN limit as issues grow? Answered by watching its run times and rate-limit errors for a month."
+   "Open question: does the board-pages Action stay under the GITHUB_TOKEN limit as issues grow? Answered by watching its run times and rate-limit errors for a month.",
+   "flow-guard: 18 blocks · helped 2 · friction 16 · dead end 0. Helped: it refused .github/scripts/board-drift.js and a new hook test file as extras outside task T7, which kept the work to the reviewed plan. Clearest fricti",
+   "config-rules: 3 blocks · helped 0 · friction 3 · dead end 0. Every block was a `rm -rf`/copy of /tmp review copies that contained agentio.config.json; none could switch off a rule.",
+   "secrets: 1 block · helped 0 · friction 1 · dead end 0. A deliberate token-shaped test fixture for the scan-before-cut test (no real secret); the builder split the literal."
   ],
-  "pace": [],
+  "pace": [
+   "Change: one line in `## Self-check before review` of src/workflow/skills/flow/review.md: \"code that sends local data off the machine reads the owner's off switch with the project-then-home fallback, anchors the target ho",
+   "Change: one line in src/workflow/skills/flow/SKILL.md build guidance: \"while a flow is open, call STATE by its literal path (never `S=...; $S`) and write files only with Edit/Write (never inline node/python, loops over `",
+   "Change: give each test in src/workflow/hooks/test/flow-issue-wire, -beat and -open its own temp stand-in GitHub folder (as the claim tests already do with no writer) · Saves: the flaky-run diagnosis that made up most of "
+  ],
   "marks": [],
   "unclear": []
  },
@@ -558,14 +582,14 @@
   },
   "agreed": "unknown",
   "change": {
-   "files": 24,
-   "added": 1332,
-   "removed": 10,
+   "files": 27,
+   "added": 1342,
+   "removed": 17,
    "newTests": 8
   },
   "cost": {
    "tokens": "unknown",
-   "workMs": 4805840,
+   "workMs": 4850365,
    "waitMs": 74181
   },
   "steps": {
