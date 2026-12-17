@@ -110,6 +110,12 @@ test('sync: an origin that only holds "github.com/x/y" in its path is not GitHub
   assert.equal(fs.existsSync(GH + '/log.jsonl'), false, 'no GitHub call');
 });
 
+test('render: a token at the end of a long line is scanned before the line is cut, so no part of it is posted', () => {
+  const fake = 'ghp' + '_' + 'A1b2C3d4E5f6G7h8I9j0K1l2M3n4O5p6Q7r8'; // a placeholder of the token shape
+  const t = I.render(st(), { decisions: '## Owner answers\n- ' + 'x'.repeat(124) + ' ' + fake + '\n## My calls\n- ' + 'y'.repeat(124) + ' ' + fake + '\n' });
+  assert.doesNotMatch(t, /ghp_/); assert.match(t, /a line left out/);
+});
+
 test('sync: the home\'s config switch also turns it off for a flow in one of its projects (ADR 0009 fallback)', () => {
   reset(); const home = tmp('issuehome-'); fs.writeFileSync(home + '/agentio.config.json', JSON.stringify({ home: true, flow: { issueMirror: false } }));
   const d = path.join(home, 'projects', 'p'); fs.mkdirSync(d, { recursive: true }); gitInit(d); git(d, 'remote add origin https://github.com/o/r.git');

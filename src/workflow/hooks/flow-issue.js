@@ -26,9 +26,9 @@ function sections(text) {
     if (/^#+\s/.test(raw)) { inAnswers = ANSWERS.test(raw); continue; }
     const line = raw.trim();
     if (!/^(?:[-*]|\d+\.)\s+\S/.test(line)) continue;
-    (inAnswers ? answers : other).push(cut(line, LINE_MAX));
+    (inAnswers ? answers : other).push(cut(clean(line), LINE_MAX)); // scan first: a cut token is shorter than the scan's pattern
   }
-  return { answers: answers.map(clean), other: other.slice(0, DECISIONS_MAX).map(clean) };
+  return { answers, other: other.slice(0, DECISIONS_MAX) };
 }
 
 function status(state) {
