@@ -165,7 +165,8 @@ const GATES = {
     const text = read('REVIEW.md'); const m = /^RESULT: (PASS|FAIL)\s*$/m.exec(text);
     if (!m) return '.flow/REVIEW.md needs one line that is exactly "RESULT: PASS" or "RESULT: FAIL", written by the review agent.';
     const ind = IND.check(dir, state, 'review'); if (!ind.ok) return ind.why; // a FAIL from the author counts no more than a PASS
-    modeSaid = IND.modeLine(ind.mode); state.reviewMode = ind.mode; // auto-ok at the result reads it: retro's records change the code hash after
+    modeSaid = IND.modeLine(ind.mode);
+    state.reviewMode = ind.mode; // auto-ok at the result reads it: retro's records change the code hash after
     if (state.card) { const f = FAC().reviewWhy(dir, state, IND); if (f) return f; } // every lens the card's risk tier names (FAIL included)
     else { const v = LR.gate(dir, state, IND, m[1]); if (v) return v; } // FAIL; the loose way: a security re-read after a security fix
     const skipped = (/^## Skipped[ \t]*$([\s\S]*?)(?=^## )/m.exec(text + '\n## ') || [, ''])[1].split(/\r?\n/).filter((l) => /^\s*[-*] /.test(l));
