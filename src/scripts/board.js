@@ -14,6 +14,7 @@ const TYPES = ['Bug', 'Design', 'Docs', 'Feature', 'Process', 'Research', 'Setup
 const WAITS = ['answer interview', 'approve plan', 'approve result', 'browser handoff'];
 const WAIT_COLS = ['Task enrichment', 'Approved (Result)', 'Staging'];
 const NEW_COLS = ['Backlog', 'Todo'];   // a new task starts here; the owner alone approves into 'Approved (task)'
+const PAGES = path.join(__dirname, '..', '..', 'docs', 'design', 'pages'); const STAGE_PAGES = ['eval-questions.html', 'eval-plan.html', 'result.html', 'build.html'];
 const TEMPLATE = path.join(__dirname, '..', '..', 'docs', 'design', 'board', 'index.html');
 
 function stripAttribution(s) { return String(s || '').replace(/\r/g, '').replace(/\n?\s*(🤖 Generated with.*|https:\/\/claude\.ai\/code\/\S+)\s*$/g, '').trim(); }
@@ -80,7 +81,10 @@ if (require.main === module) {
     else if (cmd === 'build') {
       const out = path.resolve(opt.out || '.'); fs.mkdirSync(out, { recursive: true });
       fs.writeFileSync(path.join(out, 'index.html'), buildPage(fs.readFileSync(TEMPLATE, 'utf8'), boardData(fetchIssues(), readState(opt.state))));
-      console.log('board written to ' + path.join(out, 'index.html'));
+      const pg = path.join(out, 'pages'); fs.mkdirSync(pg, { recursive: true });   // the pages a card opens: the kit's own stage pages and the task page
+      for (const f of STAGE_PAGES) fs.copyFileSync(path.join(PAGES, f), path.join(pg, f));
+      fs.copyFileSync(path.join(path.dirname(TEMPLATE), 'task.html'), path.join(pg, 'task.html'));
+      console.log('board written to ' + out + ' (index.html and pages/)');
     } else if (cmd === 'task') {
       const t = taskIssue(opt);
       if (opt.dry) console.log(JSON.stringify(t, null, 2));
