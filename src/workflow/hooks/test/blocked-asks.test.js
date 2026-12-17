@@ -31,6 +31,19 @@ test('the result ok is refused while a file waits to be added; /flow add or /flo
   assert.doesNotMatch(say(d, '/flow ok').out, /docs\/a\.md was added/);
 });
 
+test('strict way: a file kept in build and added at the result stop is open there until the ok; a file that joined a task another way is not waiting', () => {
+  const { setState } = require('./helper');
+  const d = project(); say(d, 'flow strict'); at(d, 'build', RAN);
+  edit(d, 'src/other.js'); edit(d, 'src/more.js'); assert.deepEqual(state(d).needAdd, ['src/other.js', 'src/more.js']);
+  fs.writeFileSync(d + '/.flow/explain.html', '<html>'); setState(d, { phase: 'explain' });
+  say(d, '/flow add src/other.js');
+  assert.equal(edit(d, 'src/other.js').code, 0, 'open to finish it, the strict way too');
+  assert.notEqual(edit(d, 'src/login.js').code, 0, 'the rest of the plan stays closed in explain, the strict way');
+  const s = state(d); s.tasks[1].files = s.tasks[1].files.concat('src/more.js'); setState(d, { tasks: s.tasks }); // joined T2 (STATE extra)
+  assert.match(say(d, '/flow ok').out, /src\/other\.js was added but has not changed since/);
+  assert.doesNotMatch(say(d, 'status?').out, /\/flow add src\/more\.js/);
+});
+
 test('the home\'s own flow: a kit source in no task is kept to add; the installed copy never is', () => {
   const { homeRepo, hedit } = require('./helper'); const path = require('path');
   const w = homeRepo(); const h = w.home;

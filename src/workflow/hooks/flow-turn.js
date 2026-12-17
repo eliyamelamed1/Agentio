@@ -250,8 +250,9 @@ function turn(input) {
     } else if (verb === 'add') {
       const t = L.currentTask(state);
       if (t) for (const file of cmd.files || [cmd[2]]) {
+        const kept = L.needAdd(state).includes(file); // read before the add: a file in a task is no longer waiting
         if (!(t.files || []).includes(file)) t.files = (t.files || []).concat(file);
-        if (L.needAdd(state).includes(file)) { // a kept file: the result ok waits until it changed after this add
+        if (kept) { // a kept file: the result ok waits until it changed after this add
           state.needAdd = L.needAdd(state).filter((x) => x !== file);
           state.toFinish = L.toFinish(state).filter((x) => x.file !== file).concat({ file, at: new Date().toISOString() });
         }

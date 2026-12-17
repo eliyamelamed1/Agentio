@@ -232,7 +232,8 @@ function stopWaiting(state) {
 }
 /** Project files a guard kept out of scope (outside the task, or in no task of the plan after the review). Never left as a follow-up
  *  (owner's rule): the result stop lists them as `/flow add <file>` lines and the ok is refused until each is added or dropped. */
-const needAdd = (state) => (state && Array.isArray(state.needAdd) ? state.needAdd : []);
+// A kept file that joined a task another way (STATE extra, a replan) is no longer waiting.
+const needAdd = (state) => (state && Array.isArray(state.needAdd) ? state.needAdd.filter((f) => !taskOf(state, f)) : []);
 const addLines = (state) => needAdd(state).map((f) => '/flow add ' + f);
 /** Never kept to add: the safety list of the loose way (secrets, git, CI, the kit, the installer, the owner's switches) and .flow/. */
 const SAFETY_FILES = /^(\.git|\.claude)(\/|$)|(^|\/)agentio\.config\.json$|^install\.js$|(^|\/)(\.github|\.husky|\.circleci)(\/|$)|(^|\/)\.gitlab-ci\.yml$|(^|\/)\.env(?!\.(example|sample|template|dist)$)(\.[\w.-]+)?$/i;
