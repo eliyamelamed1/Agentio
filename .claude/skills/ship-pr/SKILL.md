@@ -11,7 +11,8 @@ Values written as `{{config.…}}` in this guide come from the current project's
 **Every finished task merges through a PR** that carries the red and green runs. When a PR is asked
 for, open it **against `{{config.branches.develop}}`** with **annotated, full-screen** screenshots.
 A flow's own PR is opened by `STATE ship` after the final approval, against `{{config.branches.main}}`, and merges
-when GitHub's required checks are green; add the screenshots to that PR.
+when GitHub's required checks are green; add the screenshots to that PR. In Auto mode it is opened against
+`{{config.branches.develop}}`; list every parked point the agent decided in the PR body.
 
 ## Preconditions
 - The project's merge check is green on the pushed SHA, log attached.
