@@ -39,3 +39,17 @@ test('said: a comment wake that is not a person\'s message, and relays, still gi
   assert.equal(said('<system-note>x</system-note>\n<coordinator-relay>[Artifact comment sent to Claude] kit ok</coordinator-relay>'), '');
   assert.equal(said('[SYSTEM NOTIFICATION - NOT USER INPUT]\n[Artifact comment sent to Claude] kit ok'), '');
 });
+
+// #111: the interview page's Plan / Auto mode buttons send the answers as an artifact comment. flow-turn records that text as the
+// questions page's answers, and only there: a comment never approves, commands or answers any other question.
+test('flow-turn: answers sent as a comment are recorded as the questions page answers; a comment approves nothing', () => {
+  const { project, say, at, state } = require('./helper');
+  const C = (text) => wake('artifact-comment', msg(HUMAN, '[Artifact comment sent to Claude];thread=t1\n' + text));
+  const d = project(); at(d, 'questions', { asked: true, answered: false });
+  const r = say(d, C('Read-back: right · Scope: A · Mode: auto'));
+  assert.equal(state(d).answered, true, r.out); assert.match(r.out, /The user answered the questions/);
+  const open = project(); at(open, 'questions', { asked: true, answered: false });
+  say(open, C('Read-back: right · Scope: NOT ANSWERED · Mode: plan')); assert.equal(state(open).answered, false);
+  const plan = project(); at(plan, 'plan'); say(plan, C('/flow ok')); assert.equal(state(plan).approvals.plan, false);
+  const asked = project(); at(asked, 'build', { needYou: 'which port?' }); say(asked, C('8080')); assert.equal(state(asked).needYou, 'which port?');
+});

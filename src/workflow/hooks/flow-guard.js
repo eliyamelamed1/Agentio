@@ -194,6 +194,15 @@ function guardProject(f) {
     if (state.approvals && state.approvals.plan && /^\.flow\/(plan|tasks)\.json$/i.test(r)) return r + ' is frozen: the user approved this plan. A change the plan needs goes to .flow/LATER.md.' + (require('./flow-replan').PHASES.includes(state.phase) ? ' A change the user asked for: run ' + STATE_CLI + ' replan --start first.' : '');
     return null;
   }
+  /** A blocked project file is never left as a follow-up (owner's rule): kept to add (flow-lib askAdd); the result stop lists it as a
+   *  line to add and the ok waits for it. The text tells the agent to go on; the stop puts the lines to the person. */
+  function askAdd(r) {
+    if (!r || f.corrupt || r.startsWith('.flow/')) return '';
+    L.askAdd(dir, r);
+    return ' It is kept as a file to add, not a follow-up: go on with the rest; the result stop lists it, and its ok waits until it is added or dropped.';
+  }
+  /** After the review in the loose way, a file in no task that the user's add command would open (flow-loose-guard late). */
+  const lateAddable = (r, it) => !!(r && it && !it.folder && !it.glob && !it.alt && require('./flow-loose').loose() && state.approvals && state.approvals.plan && state.type !== 'research' && ['retro', 'explain'].includes(state.phase) && !L.taskOf(state, r) && !/^(\.git|\.claude)(\/|$)|(^|\/)agentio\.config\.json$/i.test(r));
   const PROTECTED = ['.flow/state.json', '.flow/VERIFY.md', '.flow/mutate-backup.json','.flow/config.json', '.flow/plan.html', '.flow/plan.json', '.flow/tasks.json'];
   function taskRules(r, it) {
     const owners = (state.tasks || []).filter((t) => L.matchAny(t.tests, r)); const owner = owners.find((t) => t.locked) || owners[0]; // any lock holds
@@ -213,12 +222,12 @@ function guardProject(f) {
         const how = other ? ' It belongs to ' + other.id + ': run ' + STATE_CLI + ' task ' + other.id
           : (it && it.pkg ? ' Adding a package changes ' + r + ', and that file is not in the current task\'s files: work without it (the new package) and note it in .flow/LATER.md.'
             : ' It is not in the current task\'s files: work without it and note it in .flow/LATER.md, or record it with ' + STATE_CLI + ' extra ' + r + ' "<why>" and go on.');
-        block(r + ' is not in task ' + cur.id + ' (its files: ' + cur.files.join(', ') + ').' + how);
+        block(r + ' is not in task ' + cur.id + ' (its files: ' + cur.files.join(', ') + ').' + how + (other || (it && it.pkg) ? '' : askAdd(r)));
       }
       if (!L.testFirst(cur) && held('tests-first', cur.id + ': written before its test ran red')) block('the test of ' + cur.id + ' has not run red yet. Write the test, then run: ' + STATE_CLI + ' red');
     } else {
       const owner2 = (state.tasks || []).find((t) => L.matchAny(t.files, r));
-      if (!owner2 && held('outside-task', 'in no task of the plan')) block(r + ' is not in any task of the approved plan: leave it and note it in .flow/LATER.md, or record it with ' + STATE_CLI + ' extra ' + r + ' "<why>" and go on.');
+      if (!owner2 && held('outside-task', 'in no task of the plan')) block(r + ' is not in any task of the approved plan: leave it and note it in .flow/LATER.md, or record it with ' + STATE_CLI + ' extra ' + r + ' "<why>" and go on.' + askAdd(r));
       if (owner2 && !L.testFirst(owner2) && held('tests-first', owner2.id + ': its test never ran red')) block('the test of ' + owner2.id + ' never ran red.');
     }
   }
@@ -271,7 +280,7 @@ function guardProject(f) {
     if (!it.alt) written.push({ dir, rel: r }); // a change to the work itself; blocked below, or allowed and then recorded
     // In a phase sealed as a whole tree, a file the seal reports as new may be deleted (the advice of the seal line): that file only.
     if (noEdit && it.rm && !it.folder && !f.corrupt && newOnes(dir, state).some((n) => n === r || (L.nocase() && n.toLowerCase() === r.toLowerCase()))) continue;
-    if (noEdit && LG.late(dir, state, r, it) !== true) block(whyNoEdit + (shell ? ' This command changes ' + (r || 'files') + '.' : '')); // the loose way: the plan's files after the review, recorded
+    if (noEdit && LG.late(dir, state, r, it) !== true) block(whyNoEdit + (shell ? ' This command changes ' + (r || 'files') + '.' : '') + (lateAddable(r, it) ? askAdd(r) : '')); // the loose way: the plan's files after the review, recorded
     // The reading of a backslash the tool's shell does not use (flow-walk): it can reach what is protected (above: the kit, the state,
     // the plan files, a locked phase), a locked test or a folder the guard cannot name; the task's scope is the shell's own reading.
     if (it.alt) { altRules(r, it); continue; }

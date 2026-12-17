@@ -84,7 +84,7 @@ function understandingHtml(u) {
   const unknown = (u.unknown || []).filter(Boolean);
   return '<div class="fb full" data-understanding="' + s + '"><div class="fbc"><span class="ln"><b>Understanding: ' + s + '/' + SCORE_MAX + '</b>'
     + (goal === null ? '' : ' <span class="muted">· enough from ' + goal + '</span>') + '</span>'
-    + '<div role="img" aria-label="' + esc('Understanding ' + s + ' of ' + SCORE_MAX) + '" style="position:relative;height:4px;margin:6px 0;border-radius:2px;background:var(--line-2)">'
+    + '<div role="img" aria-label="' + esc('Understanding ' + s + '%' + (goal === null ? '' : ' · bar ' + goal + '%')) + '" style="position:relative;height:4px;margin:6px 0;border-radius:2px;background:var(--line-2)">'
     + '<div style="height:4px;border-radius:2px;width:' + s + '%;background:var(--accent)"></div>'
     + (goal === null ? '' : '<div style="position:absolute;top:-2px;left:' + goal + '%;width:1px;height:8px;background:var(--ink-3)"></div>') + '</div>'
     + (unknown.length ? '<span class="ln muted">Still unknown:</span><ul class="dots">' + unknown.map((x) => '<li>' + esc(x) + '</li>').join('') + '</ul>' : '')

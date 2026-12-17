@@ -227,8 +227,19 @@ function stepList(state) {
 function stopWaiting(state) {
   if (state.phase === 'plan' && !state.approvals.plan) return 'approve the plan page (.flow/plan.html). Reply /flow ok, or say what to change.';
   if (state.replan && state.replan.ready && !state.approvals.plan) return 'approve the changed plan (.flow/plan.html). Reply /flow ok, or say what to change.'; // flow-replan.js
-  if (state.phase === 'explain' && !state.approvals.explain) return 'check the explain page (.flow/explain.html). Reply /flow ok, or say what is wrong.';
+  if (state.phase === 'explain' && !state.approvals.explain) return (needAdd(state).length ? 'first add the files the work was blocked on, each as its own message: ' + addLines(state).join(' · ') + ' (or /flow drop <file>). Then ' : '') + 'check the explain page (.flow/explain.html). Reply /flow ok, or say what is wrong.';
   return null;
+}
+/** Project files a guard kept out of scope (outside the task, or in no task of the plan after the review). Never left as a follow-up
+ *  (owner's rule): the result stop lists them as `/flow add <file>` lines and the ok is refused until each is added or dropped. */
+const needAdd = (state) => (state && Array.isArray(state.needAdd) ? state.needAdd : []);
+const addLines = (state) => needAdd(state).map((f) => '/flow add ' + f);
+/** Keeps a blocked file to add, in the state as saved now (a guard blocks after this, so nothing else saves it). Once per file. */
+function askAdd(dir, rel) {
+  const s = readState(dir);
+  if (!rel || !isOn(s) || needAdd(s).includes(rel)) return;
+  s.needAdd = needAdd(s).concat(rel);
+  writeState(dir, s);
 }
 function waiting(state) {
   const stop = stopWaiting(state); if (stop) return stop;
@@ -309,4 +320,4 @@ const PAGE_FILES = ['build-page.js', 'modules-svg.js', 'overview-template.html',
 function modulesRel(dir) { const p = ((readJson(dir + '/agentio.config.json', {}) || {}).paths || {}).modules; return lower(norm(typeof p === 'string' && p.trim() ? p.trim() : 'modules.json').replace(/^\.\//, '')); }
 function readStdin() { try { return JSON.parse(fs.readFileSync(0, 'utf8') || '{}'); } catch (e) { return {}; } }
 
-module.exports = { kitRoot, topDir, worktreeOf, PAGE_FILES, modulesRel, CLOSE_RULE, closeProblem, setting, switchesAt, factoryConfig, cardsDir, factory, APPROVAL_WORDS, APPROVAL_NAMED, wordsRe, guard, damaged, damagedLine, real, stateHome, mirrorPath, planHash, isType, walkFiles, TYPES, LABEL, PROOF_PHASES, quick, FIX_ROUNDS, REVIEW_ROUNDS, norm, lower, clean, projectDir, flowDir, statePath, readJson, readState, writeState, isOn, rel, globToRe, matchAny, isTestFile, noTest, testFirst, taskOf, currentTask, readConfig, detectConfig, run, tail, runChecks, treeHash, writeVerify, stepList, waiting, stopWaiting, readStdin, nocase, keyLower, home: () => norm(os.homedir()) };
+module.exports = { kitRoot, topDir, worktreeOf, PAGE_FILES, modulesRel, CLOSE_RULE, closeProblem, setting, switchesAt, factoryConfig, cardsDir, factory, APPROVAL_WORDS, APPROVAL_NAMED, wordsRe, guard, damaged, damagedLine, real, stateHome, mirrorPath, planHash, isType, walkFiles, TYPES, LABEL, PROOF_PHASES, quick, FIX_ROUNDS, REVIEW_ROUNDS, norm, lower, clean, projectDir, flowDir, statePath, readJson, readState, writeState, isOn, rel, globToRe, matchAny, isTestFile, noTest, testFirst, taskOf, currentTask, readConfig, detectConfig, run, tail, runChecks, treeHash, writeVerify, stepList, waiting, stopWaiting, readStdin, nocase, keyLower, needAdd, addLines, askAdd, home: () => norm(os.homedir()) };
