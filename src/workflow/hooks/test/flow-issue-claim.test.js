@@ -61,8 +61,9 @@ test('claim: a claim with no change for 4 hours is free: start opens the flow', 
   assert.equal(cli(d, 'start', 'feature', 'add login', '--issue', '5').code, 0);
 });
 
-test('claim: the start of building refuses while another session\'s fresh claim holds', () => {
+test('claim: the start of building refuses while another session\'s fresh claim holds', async () => {
   reset(); const d = repo(); assert.equal(cli(d, 'start', 'feature', 'add login', '--issue', '5').code, 0);
+  await until(() => marked().length === 1 && !fs.existsSync(path.join(d, '.flow', 'issue.lock'))); // the start's own write is done before the claim is planted
   claimedBy('sess-other', HOUR);
   const r = building(d); assert.notEqual(r.code, 0); assert.match(r.err, /sess-other/);
   assert.ok(!state(d).claim, 'not claimed');
