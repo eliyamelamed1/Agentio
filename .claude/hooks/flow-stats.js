@@ -90,7 +90,7 @@ function build(dir, root, state, now) {
   const LO = require('./flow-loose'); const LET = LO.KINDS.map((k) => k[0]);
   const rec = {
     v: VERSION, date: (state.started || new Date().toISOString()).slice(0, 10), type: state.type, card: state.card ? { id: state.card.id, tier: state.card.tier } : null,
-    closed: state.done ? 'done' : state.stopped ? 'stopped' : 'open', way: LO.way(), project: projectOf(dir),
+    mode: require('./flow-mode').mode(state), closed: state.done ? 'done' : state.stopped ? 'stopped' : 'open', way: LO.way(), project: projectOf(dir),
     workMs: s.workMs, waitMs: s.waitMs, totalMs: s.totalMs, stops: s.stops, unplanned: s.unplanned, // [{ step, cause, ms }]; null: a wait with no cause (unknown)
     phases: Object.fromEntries(Object.entries(s.phases).map(([p, v]) => [p, { workMs: v.workMs, waitMs: v.waitMs, visits: v.visits, agents: v.agents }])),
     reviews: { rounds: s.rounds, failRounds: s.failRounds, byLens: lens }, findingCategories: cats,
@@ -133,6 +133,27 @@ function syncPace(dir, root, state, accept, say) {
   if (!state.statsFile) return null; const rec = L.readJson(path.join(dir, state.statsFile), null);
   const want = { none: !!(state.pace && state.pace.none), by: require('./flow-pace').writer(dir) };
   return rec && JSON.stringify(rec.pace) === JSON.stringify(want) ? null : writeKept(dir, root, state, accept, say);
+}
+// An auto run kept in the project (auto mode's STATE auto-ok, flow-approve.js result): docs/flow-runs/<id>/ with result.html (the
+// explain page as built) and log.jsonl (the timeline's events, then the stats record). <id>: the stats record's name, else date-slug.
+const RUNS = 'docs/flow-runs';
+const runRel = (state) => RUNS + '/' + (state.statsFile ? path.posix.basename(state.statsFile, '.json') : (state.started || new Date().toISOString()).slice(0, 10) + '-' + DEC.slug(state.task || 'flow', 50, 'flow'));
+/** Writes the run's folder; returns it, project-relative. Throws when it cannot be written, or when the page or the log holds a secret
+ *  (the folder is committed and pushed: the engine writes it with fs, so the Write-tool secrets rule never sees it). Nothing is kept then. */
+function writeRun(dir, state) {
+  const rel = runRel(state);
+  const d = path.join(dir, rel);
+  const page = fs.readFileSync(path.join(L.flowDir(dir), 'explain.html'), 'utf8');
+  const lines = T.read(dir).map((e) => JSON.stringify(e));
+  const rec = state.statsFile ? L.readJson(path.join(dir, state.statsFile), null) : null;
+  if (rec) lines.push(JSON.stringify({ k: 'stats', file: state.statsFile, record: rec }));
+  const log = lines.join('\n') + '\n';
+  const secret = [['result.html', page], ['log.jsonl', log]].map(([f, t]) => [f, L.guard('secrets').kindOf(t)]).find((x) => x[1]);
+  if (secret) { fs.rmSync(d, { recursive: true, force: true }); throw new Error('the result of this run holds ' + secret[1] + ' (' + secret[0] + '): it is not written into docs/flow-runs. Take it out of the explain page or the log (rebuild the page), then ship again'); }
+  fs.mkdirSync(d, { recursive: true });
+  fs.copyFileSync(path.join(L.flowDir(dir), 'explain.html'), path.join(d, 'result.html'));
+  fs.writeFileSync(path.join(d, 'log.jsonl'), log);
+  return rel;
 }
 const hashOf = (text) => crypto.createHash('sha1').update(String(text).replace(/\r\n/g, '\n')).digest('hex');
 /** Why the record on disk is not the one the engine wrote (hand-edited, deleted), or null. */
@@ -283,4 +304,4 @@ function text(a) {
     'Page marks: ' + (Object.entries(a.pages).map(([p, m]) => p + ' (' + Object.entries(m).map(([k, n]) => k + ' ' + n).join(', ') + ')').join(' · ') || 'none'),
     'Trend (last ' + Math.min(TREND, a.flows) + '): ' + (a.trend ? 'median work ' + T.dur(a.trend.earlierMedianWorkMs) + ' → ' + T.dur(a.trend.laterMedianWorkMs) : 'needs 4 flows')].join('\n');
 }
-module.exports = { value, texts, projectOf, valueReport, valueText, MIN_FLOWS, lensRows, lensTable, estimates, verified, ledgerPath, hashOf, tampered, relDir, build, write, writeKept, syncPace, list, aggregate, text, blocks, hookVerdicts, hookTable, median, VERSION };
+module.exports = { writeRun, runRel, value, texts, projectOf, valueReport, valueText, MIN_FLOWS, lensRows, lensTable, estimates, verified, ledgerPath, hashOf, tampered, relDir, build, write, writeKept, syncPace, list, aggregate, text, blocks, hookVerdicts, hookTable, median, VERSION };
