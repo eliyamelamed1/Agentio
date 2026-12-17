@@ -18,11 +18,12 @@ test('Without a column label just added: the only column label decides; none or 
 });
 
 const ALL = ['Backlog', 'Todo', 'In progress', 'Approved (Result)', 'Staging', 'Production'];
-test('A closed issue: done goes to Approved (Result) unless already there or later; not planned comes off; open stays', () => {
-  assert.equal(closedMove({ state: 'closed', state_reason: 'completed' }, ['In progress'], ALL), 'Approved (Result)');
-  assert.equal(closedMove({ state: 'closed', state_reason: 'completed' }, ['bug'], ALL), 'Approved (Result)');
+test('A closed issue: done goes to Staging (merged to develop is on staging) unless already there or later; not planned comes off; open stays', () => {
+  assert.equal(closedMove({ state: 'closed', state_reason: 'completed' }, ['In progress'], ALL), 'Staging');
+  assert.equal(closedMove({ state: 'closed', state_reason: 'completed' }, ['bug'], ALL), 'Staging');
   assert.equal(closedMove({ state: 'closed', state_reason: 'completed' }, ['Staging'], ALL), null);
-  assert.equal(closedMove({ state: 'closed', state_reason: 'completed' }, ['Approved (Result)'], ALL), null);
+  assert.equal(closedMove({ state: 'closed', state_reason: 'completed' }, ['Approved (Result)'], ALL), 'Staging', 'a result that waited for the owner moves on when it closes');
+  assert.equal(closedMove({ state: 'closed', state_reason: 'completed' }, ['Production'], ALL), null);
   assert.equal(closedMove({ state: 'closed', state_reason: 'not_planned' }, ['Backlog'], ALL), 'remove');
   assert.equal(closedMove({ state: 'open', state_reason: null }, ['In progress'], ALL), null);
   assert.equal(closedMove({ state: 'closed', state_reason: 'completed' }, ['In progress'], ['Todo', 'In progress']), null, 'no done column: nothing');

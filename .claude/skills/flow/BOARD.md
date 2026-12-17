@@ -11,9 +11,9 @@ Todo → Task enrichment → Approved (task) → In progress → Approved (Resul
 | **Todo** | agent | Takes the issue, sets the label `Task enrichment`. | at once |
 | **Task enrichment** | agent + owner | Interview, then the enriched plan (below). | the plan comment is written: label `Approved (task)` |
 | **Approved (task)** | agent | Waits in board order. A free agent takes the next one from the top. | taken: label `In progress` |
-| **In progress** | agent alone | Builds it to the end as stacked pull requests (below). | every pull request is green and merged: label `Approved (Result)`; the issue closes |
-| **Approved (Result)** | owner | The result is checked. | released: `Staging` |
-| **Staging**, **Production** | release | Where the change runs. | released |
+| **In progress** | agent alone | Builds it to the end as stacked pull requests (below). | every pull request is green and merged into `develop`: label `Staging`; the issue closes. A Plan card whose result is built but not merged yet: label `Approved (Result)` |
+| **Approved (Result)** | owner | Only what is not merged yet: the result is checked before the merge. | merged into `develop`: `Staging` |
+| **Staging**, **Production** | release | Staging: everything merged into `develop`. Production: released to `main`. | released |
 
 **Mode.** A Plan card uses Approved (task) and Approved (Result) as above. An Auto card goes In progress → Staging: it skips both Approved columns (plan and result), because the agent approves its own plan after a fresh critic and ships to `develop` when verify is green and the review passed.
 
