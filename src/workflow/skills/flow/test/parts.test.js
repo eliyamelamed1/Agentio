@@ -58,8 +58,9 @@ for (const kind of ['questions', 'plan', 'explain']) {
   test('validate: the current ' + kind + ' fixture still validates', () => assert.deepEqual(V.validate(kind, fx(kind)), []));
 }
 test('validate: the real .flow/plan.json still validates', () => {
+  // .flow/ is never committed (the plan is throwaway): a checkout with a flow open checks its real plan, any other the fixture.
   const f = path.join(__dirname, '..', '..', '..', '..', '..', '.flow', 'plan.json');
-  assert.deepEqual(V.validate('plan', JSON.parse(fs.readFileSync(f, 'utf8'))), []);
+  assert.deepEqual(V.validate('plan', fs.existsSync(f) ? JSON.parse(fs.readFileSync(f, 'utf8')) : fx('plan')), []);
 });
 test('validate: key order of the data does not change the verdict', () => {
   for (const kind of ['questions', 'plan', 'explain']) assert.deepEqual(V.validate(kind, reorder(fx(kind))), []);
