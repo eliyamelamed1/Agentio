@@ -3,7 +3,7 @@
  "date": "2026-12-17",
  "type": "feature",
  "card": null,
- "closed": "open",
+ "closed": "done",
  "way": "loose",
  "project": {
   "kind": "other",
@@ -13,12 +13,12 @@
    "HTML",
    "Shell"
   ],
-  "files": 760
+  "files": 761
  },
- "workMs": 11764281,
- "waitMs": 842824,
- "totalMs": 12607105,
- "stops": 12,
+ "workMs": 16417245,
+ "waitMs": 12946420,
+ "totalMs": 29363665,
+ "stops": 32,
  "unplanned": [],
  "phases": {
   "questions": {
@@ -64,10 +64,16 @@
    "agents": 16
   },
   "retro": {
-   "workMs": 85716,
+   "workMs": 467612,
    "waitMs": 0,
    "visits": 1,
-   "agents": 1
+   "agents": 2
+  },
+  "explain": {
+   "workMs": 4271068,
+   "waitMs": 12103596,
+   "visits": 1,
+   "agents": 10
   }
  },
  "reviews": {
@@ -157,8 +163,8 @@
  },
  "escapes": {
   "lensFailAfterPass": 0,
-  "reopened": 0,
-  "total": 0
+  "reopened": 23,
+  "total": 23
  },
  "files": [
   "src/scripts/board.js",
@@ -204,7 +210,7 @@
  ],
  "estimate": {
   "totalMin": 425,
-  "actualMin": 196,
+  "actualMin": 274,
   "tasks": [
    {
     "id": "T1",
@@ -252,7 +258,7 @@
     "id": "T8",
     "estimateMin": 25,
     "actualMin": 9,
-    "redFirst": true
+    "redFirst": false
    },
    {
     "id": "T9",
@@ -389,17 +395,68 @@
    "what": "verify test",
    "ms": 13899,
    "ok": true
+  },
+  {
+   "what": "verify test",
+   "ms": 17123,
+   "ok": false,
+   "why": "test"
+  },
+  {
+   "what": "verify test",
+   "ms": 16176,
+   "ok": true
+  },
+  {
+   "what": "verify test",
+   "ms": 16231,
+   "ok": true
+  },
+  {
+   "what": "verify test",
+   "ms": 15326,
+   "ok": true
+  },
+  {
+   "what": "verify test",
+   "ms": 17221,
+   "ok": true
+  },
+  {
+   "what": "verify test",
+   "ms": 16769,
+   "ok": true
+  },
+  {
+   "what": "verify test",
+   "ms": 15878,
+   "ok": true
+  },
+  {
+   "what": "verify test",
+   "ms": 16823,
+   "ok": true
+  },
+  {
+   "what": "verify test",
+   "ms": 18397,
+   "ok": true
+  },
+  {
+   "what": "verify test",
+   "ms": 15598,
+   "ok": true
   }
  ],
- "testMs": 161844,
+ "testMs": 327386,
  "agents": {
-  "count": 35,
+  "count": 46,
   "models": {
    "definition-checker · opus": 4,
    "builder · passed at spawn": 16,
-   "general-purpose · unknown": 2,
+   "general-purpose · unknown": 3,
    "user-advocate · sonnet": 2,
-   "codebase-owner · opus": 11
+   "codebase-owner · opus": 21
   }
  },
  "pace": {
@@ -407,12 +464,12 @@
   "by": "sub-agent"
  },
  "retro": {
-  "kept": 0,
+  "kept": 8,
   "rolledBack": 0
  },
  "sealBreaks": 0,
  "blocks": {
-  "flow-guard": 49,
+  "flow-guard": 66,
   "agent-model": 4,
   "no-bypass": 1,
   "config-rules": 1
@@ -444,7 +501,7 @@
   "perTurn": 954
  },
  "kit": {
-  "sha": "541bb2ff6cc4",
+  "sha": "5bd488e7f464",
   "files": "274b427c4f96"
  },
  "texts": {
@@ -472,7 +529,12 @@
    "Rejected: Copy-only Plan/Auto buttons (the owner wanted the answers sent)",
    "Rejected: A deny-list for option pictures (bypassed in review)"
   ],
-  "advice": [],
+  "advice": [
+   "Plan critic greps skills/ and hooks/ for every name the plan changes and lists files in no task (3 replans, one 40 min)",
+   "Reviewer briefs copy the 4 header lines and the '— reason:' form word for word; probes with < or > go in a test file (7 extra reviewer runs, ~15 min)",
+   "Self-check before review: every changed page at 390 px, scrollWidth 390, no pinned bar over a control (page lens failed both rounds on widths)",
+   "flow-guard: 35 of 49 blocks were friction, mostly inline node and heredoc writes; worth a look at that rule"
+  ],
   "lessons": [
    "A reviewer's brief copies the engine's record format word for word: the 4 header lines with the bare role (`Reviewer: codebase-owner`, never a suffix), and every `## Skipped` line with \"— reason:\".",
    "A reviewer runs no shell command with `<` or `>` in it, even inside quotes: the guard reads it as a file write and refuses the review as \"wrote the code\".",
@@ -758,6 +820,51 @@
   },
   {
    "kind": "outside-task"
+  },
+  {
+   "kind": "after-review"
+  },
+  {
+   "kind": "after-review"
+  },
+  {
+   "kind": "after-review"
+  },
+  {
+   "kind": "after-review"
+  },
+  {
+   "kind": "after-review"
+  },
+  {
+   "kind": "test-changed"
+  },
+  {
+   "kind": "after-review"
+  },
+  {
+   "kind": "after-review"
+  },
+  {
+   "kind": "after-review"
+  },
+  {
+   "kind": "after-review"
+  },
+  {
+   "kind": "after-review"
+  },
+  {
+   "kind": "after-review"
+  },
+  {
+   "kind": "after-review"
+  },
+  {
+   "kind": "after-review"
+  },
+  {
+   "kind": "cut"
   }
  ],
  "notes": {
@@ -787,9 +894,12 @@
    },
    "result": {
     "mark": "not marked",
-    "size": null,
-    "waitMs": 0,
-    "changes": 0
+    "size": {
+     "items": 7,
+     "words": 1946
+    },
+    "waitMs": 12103596,
+    "changes": 23
    }
   },
   "rounds": 1,
@@ -817,21 +927,24 @@
     "critical": 4,
     "medium": 7,
     "minor": 6,
-    "unknown": 41,
+    "unknown": 42,
     "missing": []
    }
   },
-  "agreed": "unknown",
+  "agreed": {
+   "proven": 6,
+   "of": 6
+  },
   "change": {
-   "files": 95,
-   "added": 10828,
-   "removed": 1110,
-   "newTests": 22
+   "files": 103,
+   "added": 11050,
+   "removed": 1138,
+   "newTests": 23
   },
   "cost": {
    "tokens": "unknown",
-   "workMs": 11764281,
-   "waitMs": 842824
+   "workMs": 16417245,
+   "waitMs": 12946420
   },
   "steps": {
    "questions": {
@@ -851,7 +964,7 @@
     "workMs": 1086167
    },
    "tests": {
-    "redFirst": 3,
+    "redFirst": 2,
     "of": 11,
     "tokens": "unknown",
     "workMs": 232423
@@ -865,7 +978,7 @@
      "critical": 0,
      "medium": 0,
      "minor": 0,
-     "unknown": 4
+     "unknown": 5
     },
     "tokens": "unknown",
     "workMs": 185595
@@ -895,8 +1008,8 @@
    }
   },
   "rework": {
-   "ms": 2127035,
-   "share": 0.18,
+   "ms": 2211547,
+   "share": 0.13,
    "tokens": "unknown",
    "tokenShare": "unknown"
   }
