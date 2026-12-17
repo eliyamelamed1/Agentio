@@ -7,8 +7,8 @@ test('A card gets its column from the label, its type from "type: X", and the re
   const [c] = B.deriveItems([issue(5, ['Todo', 'type: Bug', 'feature: x'])]);
   assert.deepEqual([c.c, c.type, c.tags], ['Todo', 'Bug', ['feature: x']]);
 });
-test('An issue with no column label, a pull request, and a closed task outside Approved (Result) are not cards', () => {
-  const r = B.deriveItems([issue(1, ['type: Bug']), issue(2, ['Todo'], { pull_request: {} }), issue(3, ['Todo'], { state: 'closed' }), issue(4, ['Approved (Result)'], { state: 'closed' })]);
+test('An issue with no column label, a pull request, and a closed task outside Staging are not cards', () => {
+  const r = B.deriveItems([issue(1, ['type: Bug']), issue(2, ['Todo'], { pull_request: {} }), issue(3, ['Todo'], { state: 'closed' }), issue(4, ['Staging'], { state: 'closed' })]);
   assert.deepEqual(r.map((x) => x.n), [4]);
 });
 test('Waiting for the owner counts only in Task enrichment, Approved (Result) and Staging, and only with a known reason', () => {
@@ -21,9 +21,9 @@ test('A running task carries run; the description loses the attribution lines an
   const [c] = B.deriveItems([issue(7, ['In progress'], { body: long })], { run: { 7: { name: 'Build' } } });
   assert.deepEqual(c.run, { name: 'Build' }); assert.ok(c.d.endsWith('…') && c.d.length === 501 && !/Generated/.test(c.d));
 });
-test('Only the six newest Approved (Result) cards stay on the board', () => {
-  const r = B.deriveItems(Array.from({ length: 9 }, (_, i) => issue(i + 1, ['Approved (Result)'])));
-  assert.deepEqual(r.map((x) => x.n), [9, 8, 7, 6, 5, 4]);
+test('Staging keeps every open card and only the six newest closed ones (merged work is in Staging)', () => {
+  const r = B.deriveItems(Array.from({ length: 9 }, (_, i) => issue(i + 1, ['Staging'], { state: 'closed' })).concat([issue(20, ['Staging'])]));
+  assert.deepEqual(r.map((x) => x.n), [20, 9, 8, 7, 6, 5, 4]);
 });
 test('The page is the template with the data in it, and "<" cannot close the script', () => {
   const p = B.buildPage('const D=__DATA__;', { items: [{ t: '</script>' }] });
@@ -69,4 +69,10 @@ test('A card in In progress opens its build page (stage build, no GitHub link); 
   assert.equal(n.stage, 'build');
   const [t] = B.deriveItems([issue(4, ['Todo'])]);
   assert.equal(t.stage, undefined);
+});
+
+test('a card Claude is working on in Task enrichment shows the work, not a chip asking the owner', () => {
+  const plan = { 1: [{ body: '## Enriched plan', html_url: 'u' }], 2: [{ body: '## Enriched plan', html_url: 'u' }] };
+  const r = B.deriveItems([issue(1, ['Task enrichment']), issue(2, ['Task enrichment'])], { run: { 1: { name: 'Interview' } } }, plan);
+  assert.equal(r.find((x) => x.n === 1).wait, undefined); assert.equal(r.find((x) => x.n === 2).wait, 'approve plan');
 });

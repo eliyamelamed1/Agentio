@@ -39,20 +39,23 @@ function deriveItems(issues, state = {}, comments = {}) {
     const l = (i.labels || []).map((x) => (typeof x === 'string' ? x : x.name));
     let c = null; for (const k of [...COLS].reverse()) if (l.includes(k)) { c = k; break; }
     if (!c && l.some((x) => x.startsWith('Task enrichment'))) c = 'Task enrichment';
-    if (!c || (i.state === 'closed' && c !== 'Approved (Result)')) continue;
+    if (!c || (i.state === 'closed' && c !== 'Staging')) continue;   // a closed issue is merged work: it shows in Staging (0045)
+    const closed = i.state === 'closed';
     const ty = (l.find((x) => x.startsWith('type: ')) || '').slice(6) || null;
     const tags = l.filter((x) => !COLS.includes(x) && !x.startsWith('Task enrichment') && !x.startsWith('type: '));
     const body = stripAttribution(i.body);
     const it = { n: i.number, t: i.title, c, type: ty, tags, d: body.slice(0, 500) + (body.length > 500 ? '…' : '') };
     const st = c === 'In progress' ? { stage: 'build' } : stageOf(comments[i.number]);
     if (st) Object.assign(it, st);   // a card being built opens its build page (a local page: no GitHub link)
-    const w = wait[i.number] || (c === 'Task enrichment' && st ? STAGE_WAIT[st.stage] : null);
+    const w = wait[i.number] || (c === 'Task enrichment' && st && !run[i.number] ? STAGE_WAIT[st.stage] : null);   // a card Claude is working on does not wait for the owner
     if (w && WAITS.includes(w) && WAIT_COLS.includes(c)) it.wait = w;   // waiting only where the owner acts
     if (run[i.number]) it.run = run[i.number];
+    if (closed) it.closed = true;
     items.push(it);
   }
-  const done = items.filter((x) => x.c === 'Approved (Result)').sort((a, b) => b.n - a.n).slice(0, 6).map((x) => x.n);
-  return items.filter((x) => x.c !== 'Approved (Result)' || done.includes(x.n)).sort((a, b) => b.n - a.n);
+  // Staging keeps every open card and only the 6 newest closed ones, so the column stays readable.
+  const done = items.filter((x) => x.closed).sort((a, b) => b.n - a.n).slice(0, 6).map((x) => x.n);
+  return items.filter((x) => !x.closed || done.includes(x.n)).map((x) => { delete x.closed; return x; }).sort((a, b) => b.n - a.n);
 }
 
 function boardData(issues, state, now = Date.now(), comments = {}, repoName = '') { return { repo: repoName, cols: COLS, items: deriveItems(issues, state, comments), updatedAt: now }; }
