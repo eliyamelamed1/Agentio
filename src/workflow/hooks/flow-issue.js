@@ -1,0 +1,165 @@
+'use strict';
+// The flow's issue (issue 108): every flow that knows its GitHub issue keeps ONE comment there, "Flow state", edited in place,
+// so any agent can continue the task from the issue alone, and the board's column follows the flow's step.
+// This file builds the comment's text; the repo is public, so only the owner's answers and a short decisions list go in.
+const L = require('./flow-lib');
+
+const MARKER = '<!-- agentio-flow-state -->'; // the comment is found again by this line, never by a stored id
+const DECISIONS_MAX = 15; const LINE_MAX = 160;
+const ANSWERS = /^#+\s*Owner answers\b/i;
+
+const when = (iso) => (iso ? String(iso).slice(0, 16).replace('T', ' ') + ' UTC' : '');
+const cut = (s, n) => (s.length > n ? s.slice(0, n - 1) + '…' : s);
+
+/** The decisions file split into the owner's answers (their section, as written) and the other list lines. */
+function sections(text) {
+  const answers = []; const other = []; let inAnswers = false;
+  for (const raw of String(text || '').split(/\r?\n/)) {
+    if (/^#+\s/.test(raw)) { inAnswers = ANSWERS.test(raw); continue; }
+    const line = raw.trim(); if (!/^(?:[-*]|\d+\.)\s+\S/.test(line)) continue;
+    (inAnswers ? answers : other).push(cut(line, LINE_MAX));
+  }
+  return { answers, other: other.slice(0, DECISIONS_MAX) };
+}
+
+function status(state) {
+  if (state.stopped && !state.active) return 'Stopped ' + when(state.stopped);
+  if (state.done && !state.active) return 'Finished ' + when(state.done);
+  return 'Running';
+}
+
+function taskLines(state) {
+  const tasks = state.tasks || [];
+  if (!tasks.length) return ['_(no tasks yet)_'];
+  return tasks.map((t) => '- [' + (t.doneAt ? 'x' : ' ') + '] ' + t.id + ' ' + String(t.title || '').trim() + (t.id === state.current && !t.doneAt ? ' (current)' : ''));
+}
+
+/** The comment text. info: { decisions (DECISIONS.md text), branch, pr (url), now (ISO) }. */
+function render(state, info) {
+  const o = info || {}; const s = state || {}; const phases = s.phases || [];
+  const n = phases.indexOf(s.phase); const r = s.receipts || {};
+  const { answers, other } = sections(o.decisions);
+  const approvals = [['Answers', r.answers], ['Plan approved', r.plan], ['Result approved', r.explain]].filter((a) => a[1] && a[1].at).map((a) => '- ' + a[0] + ': ' + when(a[1].at));
+  const out = [MARKER, '## Flow state · ' + status(s), ''];
+  if (s.claim && s.claim.session) out.push('- **Claimed by:** ' + s.claim.session + ' since ' + when(s.claim.at));
+  out.push('- **Step:** ' + (L.LABEL[s.phase] || s.phase || '?') + (n >= 0 ? ' (' + (n + 1) + ' of ' + phases.length + ')' : ''));
+  out.push('- **Task:** ' + cut(String(s.task || ''), LINE_MAX) + (s.type ? ' (' + s.type + ')' : ''));
+  if (o.branch) out.push('- **Branch:** `' + o.branch + '`');
+  if (o.pr) out.push('- **Pull request:** ' + o.pr);
+  if (s.mode) out.push('- **Mode:** ' + s.mode.charAt(0).toUpperCase() + s.mode.slice(1));
+  if (o.now) out.push('- **Last seen:** ' + when(o.now));
+  out.push('', '### Tasks', ...taskLines(s));
+  if (approvals.length) out.push('', '### Approvals', ...approvals);
+  if (answers.length) out.push('', '### Owner answers', ...answers);
+  if (other.length) out.push('', '### Key decisions', ...other);
+  out.push('', '_Written by the flow. Edited in place; do not edit by hand._');
+  return out.join('\n') + '\n';
+}
+
+// ---- writing it: the GitHub tool (gh api, REST only), one writer at a time, never a throw ----
+const fs = require('fs'); const path = require('path'); const cp = require('child_process');
+const COLUMNS = ['Todo', 'Task enrichment (interview + plan)', 'Approved (task)', 'In progress', 'Approved (Result)', 'Staging', 'Production'];
+const PAGE_SIZE = 100; const LIMIT_S = 20; const LOCK_OLD_MS = 2 * 60000;
+
+/** owner/name of a github.com origin, or null. */
+function repoOf(dir) {
+  const r = cp.spawnSync('git', ['remote', 'get-url', 'origin'], { cwd: dir, encoding: 'utf8' });
+  const m = /github\.com[/:]([\w.-]+\/[\w.-]+?)(?:\.git)?\/?$/.exec(String(r.stdout || '').trim());
+  return m ? m[1] : null;
+}
+function api(args, input, until) {
+  const r = require('./flow-report-send').gh(['api'].concat(args), input ? JSON.stringify(input) : '', until, { limit: LIMIT_S });
+  if (!r.ok) return r;
+  try { return { ok: true, json: JSON.parse(r.out || 'null') }; } catch (e) { return { ok: false, why: 'the GitHub tool gave no JSON' }; }
+}
+const fail = (why) => ({ ok: false, line: '[flow-issue] Flow state not written to the issue: ' + why + '. The next change writes it again.' });
+
+/** The marked comment of the issue, paged 100 at a time: { ok, comment } (comment null when there is none). */
+function findComment(repo, n, until) {
+  for (let page = 1; ; page++) {
+    const r = api([`repos/${repo}/issues/${n}/comments?per_page=${PAGE_SIZE}&page=${page}`], null, until); if (!r.ok) return r;
+    const list = Array.isArray(r.json) ? r.json : [];
+    const hit = list.find((c) => String(c.body || '').startsWith(MARKER)); if (hit) return { ok: true, comment: hit };
+    if (list.length < PAGE_SIZE) return { ok: true, comment: null };
+  }
+}
+/** Puts the one column label on the issue and takes the other column labels off; other labels stay. */
+function setColumn(repo, n, column, until) {
+  const r = api([`repos/${repo}/issues/${n}/labels`], null, until); if (!r.ok) return r;
+  const have = (r.json || []).map((l) => l.name);
+  for (const old of have.filter((l) => COLUMNS.includes(l) && l !== column)) { const x = api(['-X', 'DELETE', `repos/${repo}/issues/${n}/labels/${encodeURIComponent(old)}`], null, until); if (!x.ok) return x; }
+  return have.includes(column) ? { ok: true } : api(['-X', 'POST', `repos/${repo}/issues/${n}/labels`, '--input', '-'], { labels: [column] }, until);
+}
+
+/** Writes the comment (and the column, when given) now. info: render's info plus column. { ok, line, id } or { skipped }. */
+function sync(dir, state, info) {
+  const o = info || {}; const n = state && state.issue;
+  if (!Number.isInteger(n) || n < 1) return { skipped: true };
+  const repo = repoOf(dir); if (!repo) return { skipped: true };
+  const until = Date.now() + LIMIT_S * 1000;
+  const found = findComment(repo, n, until); if (!found.ok) return fail(found.why);
+  const body = { body: render(state, o) };
+  const w = found.comment ? api(['-X', 'PATCH', `repos/${repo}/issues/comments/${found.comment.id}`, '--input', '-'], body, until)
+    : api(['-X', 'POST', `repos/${repo}/issues/${n}/comments`, '--input', '-'], body, until);
+  if (!w.ok) return fail(w.why);
+  if (o.column) { const c = setColumn(repo, n, o.column, until); if (!c.ok) return fail(c.why); }
+  return { ok: true, id: w.json && w.json.id, line: null };
+}
+
+// One writer per flow folder: .flow/issue.lock holds { pid, at }; a dead process's lock, or one over 2 minutes old, is taken over.
+const lockFile = (dir) => path.join(dir, '.flow', 'issue.lock');
+const alive = (pid) => { try { process.kill(pid, 0); return true; } catch (e) { return e.code === 'EPERM'; } };
+function lock(dir) {
+  const f = lockFile(dir); const mine = JSON.stringify({ pid: process.pid, at: new Date().toISOString() });
+  try { fs.writeFileSync(f, mine, { flag: 'wx' }); return true; } catch (e) { if (e.code !== 'EEXIST') return false; }
+  let held = null; try { held = JSON.parse(fs.readFileSync(f, 'utf8')); } catch (e) { /* unreadable: taken over */ }
+  const old = !held || !alive(held.pid) || Date.now() - Date.parse(held.at) > LOCK_OLD_MS;
+  if (!old) return false;
+  fs.writeFileSync(f, mine); return true;
+}
+function unlock(dir) { fs.rmSync(lockFile(dir), { force: true }); }
+
+// The board column a step belongs to (BOARD.md). After the build the board Action moves the card when the pull request merges.
+function columnFor(state) {
+  const p = state && state.phase;
+  if (!p || !state.active) return null;
+  if (p === 'questions') return 'Task enrichment (interview + plan)';
+  if (p === 'plan') return state.approvals && state.approvals.plan ? 'Approved (task)' : 'Task enrichment (interview + plan)';
+  return 'In progress';
+}
+/** What sync needs beside the state, read from the flow folder and git. */
+function infoOf(dir, state) {
+  const read = (f) => { try { return fs.readFileSync(path.join(dir, '.flow', f), 'utf8'); } catch (e) { return ''; } };
+  const b = cp.spawnSync('git', ['rev-parse', '--abbrev-ref', 'HEAD'], { cwd: dir, encoding: 'utf8' });
+  return { decisions: read('DECISIONS.md'), branch: String(b.stdout || '').trim() || null, pr: state.pr || null, column: columnFor(state), now: new Date().toISOString() };
+}
+const resultFile = (dir) => path.join(dir, '.flow', 'issue.json');
+/** The writer's run: one at a time; a write asked for while one runs is done right after it, with the state as it is then. */
+function run(dir) {
+  const pending = path.join(dir, '.flow', 'issue.pending');
+  if (!lock(dir)) { try { fs.writeFileSync(pending, ''); } catch (e) { /* the folder is gone */ } return; }
+  try {
+    do {
+      fs.rmSync(pending, { force: true });
+      const state = L.readState(dir); if (!state || !state.issue) break;
+      const r = sync(dir, state, infoOf(dir, state));
+      fs.writeFileSync(resultFile(dir), JSON.stringify({ at: new Date().toISOString(), ok: !!r.ok, line: r.line || null, id: r.id || null }));
+    } while (fs.existsSync(pending));
+  } finally { unlock(dir); }
+}
+/** Asks for a write without waiting: a detached child does it after the state is saved (hooks have a 15 s limit). */
+function write(dir, state) {
+  if (!state || !state.issue || process.env.AGENTIO_ISSUE_MIRROR === '0') return;
+  try { cp.spawn(process.execPath, [__filename, '--write', dir], { detached: true, stdio: 'ignore', windowsHide: true }).unref(); } catch (e) { /* a write that cannot start is retried at the next change */ }
+}
+/** The last write's failure line, once (the next turn says it), or null. */
+function lastLine(dir) {
+  let r = null; try { r = JSON.parse(fs.readFileSync(resultFile(dir), 'utf8')); } catch (e) { return null; }
+  if (!r || r.ok || !r.line || r.said) return null;
+  r.said = true; try { fs.writeFileSync(resultFile(dir), JSON.stringify(r)); } catch (e) { /* said again next turn */ }
+  return r.line;
+}
+
+module.exports = { MARKER, COLUMNS, render, sections, sync, lock, unlock, repoOf, columnFor, infoOf, run, write, lastLine };
+
+if (require.main === module && process.argv[2] === '--write' && process.argv[3]) { try { run(path.resolve(process.argv[3])); } catch (e) { /* never a crash in the background */ } }
