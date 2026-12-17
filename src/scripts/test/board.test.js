@@ -43,3 +43,15 @@ test('A feature part gets the feature label and "part N of M" in the title, once
   assert.equal(B.taskIssue({ title: 'Size gate · part 1 of 2', type: 'Feature', feature: 'size-gate', part: '1/2', why: 'w', what: 'x' }).title, 'Size gate · part 1 of 2');
   assert.throws(() => B.taskIssue({ title: 'a', type: 'Feature', feature: 'x', why: 'w', what: 'x' }), /N\/M/);
 });
+test('The stage is the newest of "## Enriched plan" (plan) and "## Enrichment" (interview); in Task enrichment the owner waits on it', () => {
+  const c = (body) => ({ body, html_url: 'u/' + body.length });
+  assert.equal(B.stageOf([c('## Enriched plan'), c('## Enrichment: questions')]).stage, 'interview');
+  assert.equal(B.stageOf([c('## Enrichment: questions'), c('## Enriched plan')]).stage, 'plan');
+  assert.equal(B.stageOf([c('just a note')]), null);
+  const [a] = B.deriveItems([issue(1, ['Task enrichment'])], {}, { 1: [c('## Enriched plan')] });
+  assert.deepEqual([a.stage, a.wait], ['plan', 'approve plan']);
+  const [b] = B.deriveItems([issue(2, ['Task enrichment'])], {}, { 2: [c('## Enrichment: q')] });
+  assert.deepEqual([b.stage, b.wait], ['interview', 'answer interview']);
+  const [d] = B.deriveItems([issue(3, ['Task enrichment'])], { wait: { 3: 'browser handoff' } }, { 3: [c('## Enriched plan')] });
+  assert.equal(d.wait, 'browser handoff');
+});

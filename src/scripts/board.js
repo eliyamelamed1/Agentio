@@ -17,10 +17,22 @@ const NEW_COLS = ['Backlog', 'Todo'];   // a new task starts here; the owner alo
 const PAGES = path.join(__dirname, '..', '..', 'docs', 'design', 'pages'); const STAGE_PAGES = ['eval-questions.html', 'eval-plan.html', 'result.html', 'build.html'];
 const TEMPLATE = path.join(__dirname, '..', '..', 'docs', 'design', 'board', 'index.html');
 
+/** The newest stage written in an issue's comments ({body, html_url}[], oldest first): '## Enriched plan' is the plan, '## Enrichment' the interview. */
+function stageOf(comments) {
+  let r = null;
+  for (const c of comments || []) {
+    const h = String(c.body || '').trimStart();
+    if (/^## Enriched plan/i.test(h)) r = { stage: 'plan', stageUrl: c.html_url };
+    else if (/^## Enrichment/i.test(h)) r = { stage: 'interview', stageUrl: c.html_url };
+  }
+  return r;
+}
+const STAGE_WAIT = { plan: 'approve plan', interview: 'answer interview' };   // in Task enrichment the owner acts on the newest stage
+
 function stripAttribution(s) { return String(s || '').replace(/\r/g, '').replace(/\n?\s*(🤖 Generated with.*|https:\/\/claude\.ai\/code\/\S+)\s*$/g, '').trim(); }
 
 /** The cards from GitHub issues ({number, title, state, body, labels[]}). One column from the labels, one type, the rest are tags. */
-function deriveItems(issues, state = {}) {
+function deriveItems(issues, state = {}, comments = {}) {
   const wait = state.wait || {}; const run = state.run || {}; const items = [];
   for (const i of issues) {
     if (i.pull_request) continue;
@@ -32,7 +44,9 @@ function deriveItems(issues, state = {}) {
     const tags = l.filter((x) => !COLS.includes(x) && !x.startsWith('Task enrichment') && !x.startsWith('type: '));
     const body = stripAttribution(i.body);
     const it = { n: i.number, t: i.title, c, type: ty, tags, d: body.slice(0, 500) + (body.length > 500 ? '…' : '') };
-    const w = wait[i.number]; if (w && WAITS.includes(w) && WAIT_COLS.includes(c)) it.wait = w;   // waiting only where the owner acts
+    const st = stageOf(comments[i.number]); if (st) Object.assign(it, st);
+    const w = wait[i.number] || (c === 'Task enrichment' && st ? STAGE_WAIT[st.stage] : null);
+    if (w && WAITS.includes(w) && WAIT_COLS.includes(c)) it.wait = w;   // waiting only where the owner acts
     if (run[i.number]) it.run = run[i.number];
     items.push(it);
   }
@@ -40,7 +54,7 @@ function deriveItems(issues, state = {}) {
   return items.filter((x) => x.c !== 'Approved (Result)' || done.includes(x.n)).sort((a, b) => b.n - a.n);
 }
 
-function boardData(issues, state, now = Date.now()) { return { cols: COLS, items: deriveItems(issues, state), updatedAt: now }; }
+function boardData(issues, state, now = Date.now(), comments = {}) { return { cols: COLS, items: deriveItems(issues, state, comments), updatedAt: now }; }
 
 /** The page: the template with the data in it. */
 function buildPage(template, data) {
@@ -69,18 +83,28 @@ function taskIssue(o) {
 function repo() { return process.env.AGENTIO_REPO || cp.execFileSync('git', ['config', 'remote.origin.url'], { encoding: 'utf8' }).trim().replace(/^.*github\.com[:/]/, '').replace(/\.git$/, ''); }
 function gh(args, input) { return cp.execFileSync('gh', args, { encoding: 'utf8', input, maxBuffer: 64 * 1024 * 1024 }); }
 function fetchIssues() { return JSON.parse(gh(['api', '--paginate', '--slurp', 'repos/' + repo() + '/issues?state=all&per_page=100'])).flat(); }
+/** Comments of the cards where a stage can exist (not Backlog, Todo, Production), by issue number. */
+function fetchComments(issues) {
+  const out = {}; const r = repo();
+  for (const i of issues) {
+    if (i.pull_request) continue; const l = (i.labels || []).map((x) => x.name);
+    if (!l.some((x) => ['Task enrichment', 'Approved (task)', 'In progress'].some((c) => x.startsWith(c)))) continue;
+    out[i.number] = JSON.parse(gh(['api', '--paginate', '--slurp', 'repos/' + r + '/issues/' + i.number + '/comments?per_page=100'])).flat().map((c) => ({ body: c.body, html_url: c.html_url }));
+  }
+  return out;
+}
 function readState(f) { return f ? JSON.parse(fs.readFileSync(f, 'utf8')) : {}; }
 
-module.exports = { COLS, TYPES, WAITS, deriveItems, boardData, buildPage, taskIssue };
+module.exports = { stageOf, COLS, TYPES, WAITS, deriveItems, boardData, buildPage, taskIssue };
 
 if (require.main === module) {
   const a = process.argv.slice(2); const cmd = a[0]; const opt = {};
   for (let i = 1; i < a.length; i++) if (a[i].startsWith('--')) { const k = a[i].slice(2); opt[k] = a[i + 1] && !a[i + 1].startsWith('--') ? a[++i] : true; }
   try {
-    if (cmd === 'data') console.log(JSON.stringify(boardData(fetchIssues(), readState(opt.state))));
+    if (cmd === 'data') { const is = fetchIssues(); console.log(JSON.stringify(boardData(is, readState(opt.state), Date.now(), fetchComments(is)))); }
     else if (cmd === 'build') {
       const out = path.resolve(opt.out || '.'); fs.mkdirSync(out, { recursive: true });
-      fs.writeFileSync(path.join(out, 'index.html'), buildPage(fs.readFileSync(TEMPLATE, 'utf8'), boardData(fetchIssues(), readState(opt.state))));
+      fs.writeFileSync(path.join(out, 'index.html'), (() => { const is = fetchIssues(); return buildPage(fs.readFileSync(TEMPLATE, 'utf8'), boardData(is, readState(opt.state), Date.now(), fetchComments(is))); })());
       const pg = path.join(out, 'pages'); fs.mkdirSync(pg, { recursive: true });   // the pages a card opens: the kit's own stage pages and the task page
       for (const f of STAGE_PAGES) fs.copyFileSync(path.join(PAGES, f), path.join(pg, f));
       fs.copyFileSync(path.join(path.dirname(TEMPLATE), 'task.html'), path.join(pg, 'task.html'));
