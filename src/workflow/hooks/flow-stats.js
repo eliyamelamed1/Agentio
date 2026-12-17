@@ -134,6 +134,19 @@ function syncPace(dir, root, state, accept, say) {
   const want = { none: !!(state.pace && state.pace.none), by: require('./flow-pace').writer(dir) };
   return rec && JSON.stringify(rec.pace) === JSON.stringify(want) ? null : writeKept(dir, root, state, accept, say);
 }
+// An auto run kept in the project (auto mode's STATE auto-ok, flow-approve.js result): docs/flow-runs/<id>/ with result.html (the
+// explain page as built) and log.jsonl (the timeline's events, then the stats record). <id>: the stats record's name, else date-slug.
+const RUNS = 'docs/flow-runs';
+const runRel = (state) => RUNS + '/' + (state.statsFile ? path.posix.basename(state.statsFile, '.json') : (state.started || new Date().toISOString()).slice(0, 10) + '-' + DEC.slug(state.task || 'flow', 50, 'flow'));
+/** Writes the run's folder; returns it, project-relative. Throws when it cannot be written. */
+function writeRun(dir, state) {
+  const rel = runRel(state); const d = path.join(dir, rel); fs.mkdirSync(d, { recursive: true });
+  fs.copyFileSync(path.join(L.flowDir(dir), 'explain.html'), path.join(d, 'result.html'));
+  const lines = T.read(dir).map((e) => JSON.stringify(e));
+  const rec = state.statsFile ? L.readJson(path.join(dir, state.statsFile), null) : null; if (rec) lines.push(JSON.stringify({ k: 'stats', file: state.statsFile, record: rec }));
+  fs.writeFileSync(path.join(d, 'log.jsonl'), lines.join('\n') + '\n');
+  return rel;
+}
 const hashOf = (text) => crypto.createHash('sha1').update(String(text).replace(/\r\n/g, '\n')).digest('hex');
 /** Why the record on disk is not the one the engine wrote (hand-edited, deleted), or null. */
 function tampered(dir, state) {
@@ -283,4 +296,4 @@ function text(a) {
     'Page marks: ' + (Object.entries(a.pages).map(([p, m]) => p + ' (' + Object.entries(m).map(([k, n]) => k + ' ' + n).join(', ') + ')').join(' · ') || 'none'),
     'Trend (last ' + Math.min(TREND, a.flows) + '): ' + (a.trend ? 'median work ' + T.dur(a.trend.earlierMedianWorkMs) + ' → ' + T.dur(a.trend.laterMedianWorkMs) : 'needs 4 flows')].join('\n');
 }
-module.exports = { value, texts, projectOf, valueReport, valueText, MIN_FLOWS, lensRows, lensTable, estimates, verified, ledgerPath, hashOf, tampered, relDir, build, write, writeKept, syncPace, list, aggregate, text, blocks, hookVerdicts, hookTable, median, VERSION };
+module.exports = { writeRun, runRel, value, texts, projectOf, valueReport, valueText, MIN_FLOWS, lensRows, lensTable, estimates, verified, ledgerPath, hashOf, tampered, relDir, build, write, writeKept, syncPace, list, aggregate, text, blocks, hookVerdicts, hookTable, median, VERSION };

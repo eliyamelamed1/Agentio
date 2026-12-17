@@ -94,11 +94,20 @@ function result(dir, state, by, ctx) {
   state.approvals.explain = true; state.active = false; state.done = new Date().toISOString(); ctx.receipt(say.what); ctx.kept(state, 'explain');
   require('./flow-timeline').add(dir, { k: 'end', how: 'done' }); try { L.writeState(dir, state); } catch (e) { /* the write after the record says it */ } // the ok first: a hook killed in the record's slow work cannot lose it
   try { require('./flow-stats').write(dir, ctx.root, state); } catch (e) { /* the record written in retro (STATE decision) stays */ }
+  // Auto mode keeps its run in the project (result page and log), the earliest point both exist in full: after the close's end event
+  // and the final stats record. The verify ran before auto-ok; STATE ship refuses until the folder is committed.
+  let kept = null;
+  if (by === 'auto') try { state.runDir = require('./flow-stats').writeRun(dir, state); L.writeState(dir, state); kept = 'Result kept: ' + state.runDir + '/ (result.html, log.jsonl). Commit it with the work; ' + ctx.cli + ' ship refuses until it is committed.'; } catch (e) { kept = 'The result folder could not be written (' + String(e.message || e).split('\n')[0] + '): ' + ctx.cli + ' ship refuses until it is.'; }
   const H = require('./flow-home');
   const tail = state.card && L.factory() ? L.factory().onDone(dir, state) : null; const inst = ctx.homeRepo && H.same(dir, ctx.homeRepo) ? H.installLine(dir, state) : null;
   const sending = require('./flow-report').onClose(state, dir); // reporting on: the record to send, kept in the state
   // Auto mode: the open points it decided itself (none of them the user's alone) go into the pull request's body.
-  const left = by === 'auto' && (state.parked || []).length ? 'Parked points auto mode decided (write each, with what you chose, in the PR body):\n' + state.parked.map((p) => '- ' + p.what + ' (' + (p.task || 'the flow') + '): ' + p.why).join('\n') : null;
-  return { ok: true, send: !!sending, lines: [say.done() + (sending ? '\n' + sending : '') + (tail ? '\n' + tail : '') + (inst ? '\n' + inst : '')].concat(left || []) };
+  const left = by === 'auto' && decided(state).length ? 'Parked points auto mode decided (write each, with what you chose, in the PR body):\n' + decided(state).join('\n') : null;
+  return { ok: true, send: !!sending, lines: [say.done() + (sending ? '\n' + sending : '') + (tail ? '\n' + tail : '') + (inst ? '\n' + inst : '')].concat(kept || [], left || []) };
 }
-module.exports = { plan, waits, result, resultWaits, resultFirst };
+/** The parked points auto mode decided itself (none on the user-only list), one "- what (task): why" line each (the PR body too). */
+function decided(state) {
+  const SUP = require('./flow-supervisor');
+  return (state.parked || []).filter((p) => p && !SUP.userOnly(p.what + ' ' + p.why)).map((p) => '- ' + p.what + ' (' + (p.task || 'the flow') + '): ' + p.why);
+}
+module.exports = { plan, waits, result, resultWaits, resultFirst, decided };
