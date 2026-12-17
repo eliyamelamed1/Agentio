@@ -4,7 +4,7 @@
 //   Cost & limits (Price, Waves of decision 0031, Not doing, Risk in a popover). Right: Spec (the agreed lines as When -> Then) and Tickets
 //   (one row per task, its title opens the ticket in a popover), Total. Foot: Change plan, Approve ("/flow ok" is copied).
 // Works with the older plan.json (no parts, no page, no estimate): every row falls back to what the plan has, a missing number is a dash.
-const { esc, sectionHeader, table, shell, marksHtml } = require('./index.js');
+const { esc, icon, list, text, sentence, sectionHeader, table, shell, marksHtml } = require('./index.js');
 const { changePicture } = require('./change-picture.js');
 const { validate } = require('./validate.js');
 const fs = require('fs');
@@ -30,7 +30,6 @@ const HOUR_TENTH_MIN = 6; // minutes in a tenth of an hour
 const DASH = '\u2013';
 const ARROW = ' \u2192 ';
 
-const icon = (inner) => '<svg class="i" viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + inner + '</svg>';
 const I = {
   task: '<circle cx="8" cy="8" r="6"/><circle cx="8" cy="8" r="2.5"/>', today: '<circle cx="8" cy="8" r="6"/><path d="M8 4.8V8l2.2 1.4"/>',
   after: '<path d="M2.5 8h10M9 4.5L12.5 8 9 11.5"/>', how: '<path d="M3 4.5h10M3 8h10M3 11.5h6"/>',
@@ -45,10 +44,7 @@ const I = {
   tk: '<rect x="2.5" y="3" width="11" height="3.5" rx="1"/><rect x="2.5" y="9.5" width="11" height="3.5" rx="1"/>',
 };
 
-const list = (x) => (Array.isArray(x) ? x : []);
-const text = (x) => (typeof x === 'string' ? x.trim() : '');
 const isNum = (x) => typeof x === 'number' && Number.isFinite(x);
-const sentence = (items) => { const s = items.filter(Boolean).map((x) => String(x).replace(/\s*\.\s*$/, '')).join('. '); return s ? s + '.' : ''; };
 const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 /** ~5.8 h from 60 minutes up, else ~45 min; a dash when there is no number. */
 const mins = (m) => (!isNum(m) ? DASH : m >= MIN_PER_HOUR ? '~' + Math.round(m / HOUR_TENTH_MIN) / TENTHS + ' h' : '~' + Math.round(m) + ' min');

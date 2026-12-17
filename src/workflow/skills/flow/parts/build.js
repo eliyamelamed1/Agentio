@@ -4,7 +4,7 @@
 //   Left: Building (Now "Step N of 9: <flow step>", Done, Next). Right: Tickets, one row each with its state, the role (agent), the
 //   skills it used and the rule that stopped it; the current ticket (data.current, else the first one building) is marked.
 //   Nav: stage Build, Interview and Plan done. No foot (the sample has none: the page only reports progress).
-const { esc, sectionHeader, shell, TICK } = require('./index.js');
+const { esc, list, text, sectionHeader, shell, TICK } = require('./index.js');
 const { validate } = require('./validate.js');
 const { mins } = require('./plan.js');
 
@@ -12,8 +12,6 @@ const { mins } = require('./plan.js');
 const FLOW = ['Interview', 'Plan', 'Tests first', 'Build', 'Simplify', 'Verify', 'Review', 'Retro', 'Explain'];
 const SEP = ' \u00b7 ';
 
-const list = (x) => (Array.isArray(x) ? x : []);
-const text = (x) => (typeof x === 'string' ? x.trim() : '');
 const ids = (ts) => ts.map((t) => t.id).join(', ');
 
 const fb = (label, body) => '<div class="fb full"><div class="fbl">' + label + '</div><div class="fbc"><span class="ln">' + esc(body) + '</span></div></div>';

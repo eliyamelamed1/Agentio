@@ -14,6 +14,10 @@ const FONT = '@font-face{font-family:"Geist";font-style:normal;font-weight:100 9
 
 const ENT = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ENT[c]);
+const icon = (inner) => '<svg class="i" viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + inner + '</svg>';
+const list = (x) => (Array.isArray(x) ? x : []);
+const text = (x) => (typeof x === 'string' ? x.trim() : '');
+const sentence = (items) => { const s = items.filter(Boolean).map((x) => String(x).replace(/\s*\.\s*$/, '')).join('. '); return s ? s + '.' : ''; };
 
 // chip('text', {warn}) or chip({text, warn})
 function chip(text, opts) {
@@ -75,4 +79,4 @@ function marksHtml(page, name) {
     + MARK_LINES.map(([k, label, hint]) => '<li data-page-mark="' + k + '"><code>' + esc(lead + k + (hint ? ':' : '')) + '</code> ' + esc(label) + (hint ? ' <span>then ' + esc(hint) + '</span>' : '') + '</li>').join('') + '</ul></div>';
 }
 
-module.exports = { esc, chip, sectionHeader, table, nav, foot, shell, marksHtml, STAGES, CSS, SCRIPT, TICK };
+module.exports = { esc, icon, list, text, sentence, chip, sectionHeader, table, nav, foot, shell, marksHtml, STAGES, CSS, SCRIPT, TICK };

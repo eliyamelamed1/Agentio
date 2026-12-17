@@ -83,4 +83,4 @@ function itemsOf(d, opts) {
   return { note: v.NOTE, X: JSON.parse(itemsLine.slice('var X='.length, -1)), noteLine, itemsLine };
 }
 
-module.exports = { itemsOf, EXTRAS_HEADING, UNLOCKS_HEADING, UNLOCKS_MINE, PARKED_HEADING, SUPERVISOR_HEADING };
+module.exports = { itemsOf };

@@ -67,4 +67,4 @@ function waves(tasks) {
   return { waves: W.map((x) => x.map((o) => o.id).sort((a, b) => T.indexOf(byId.get(a)) - T.indexOf(byId.get(b)))), of, problems };
 }
 
-module.exports = { waves, sizeProblems, SIZE, jobEstimate };
+module.exports = { waves, sizeProblems, SIZE };

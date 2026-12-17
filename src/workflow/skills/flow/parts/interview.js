@@ -4,7 +4,7 @@
 //   the options as the flat list (with their pictures, pros and cons, the pick marked Recommended), the chat dock.
 // A question without `group` goes in the first group. `followUps` (questions Claude added) join the END of their group.
 // The certainty rule and the follow-up prompt are pure functions here; the page's script runs the very same source.
-const { esc, sectionHeader, shell, marksHtml } = require('./index.js');
+const { esc, icon, sectionHeader, shell, marksHtml } = require('./index.js');
 const { validate } = require('./validate.js');
 const view = require('./interview-view.js');
 const { runtime } = require('./interview-script.js');
@@ -60,7 +60,6 @@ function toQ(q, extra) {
 
 // JSON that is safe inside <script>: no "<", no line separators
 const jsonScript = (x) => JSON.stringify(x).replace(/</g, '\\u003c').replace(/\u2028/g, '\\u2028').replace(/\u2029/g, '\\u2029');
-const icon = (inner) => '<svg class="i" viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + inner + '</svg>';
 const check = (id) => ('<section><h2>' + icon(id === 'build'
   ? '<path d="M8 1.8l5 2v3.8c0 3-2.2 5.3-5 6.6-2.8-1.3-5-3.6-5-6.6V3.8z"/><path d="M5.8 8l1.6 1.6 3-3.2"/>' : '<circle cx="8" cy="8" r="6"/><path d="M5.8 5.8l4.4 4.4M10.2 5.8l-4.4 4.4"/>')
   + (id === 'build' ? 'Check' : 'Not doing') + '</h2><ul class="' + (id === 'build' ? 'dots' : 'nd') + '" id="' + (id === 'build' ? 'build' : 'notdoing') + '"></ul></section>');

@@ -8,14 +8,13 @@
 // count, the question order and every option count and order must stay as they were: anything else is refused (exit 1), nothing written.
 // Questions are grouped by topic (Behavior, Scope, Verification, Cost & limits), never by importance.
 const fs = require('fs'); const path = require('path');
-const { interviewPage } = require('../workflow/skills/flow/parts/interview.js');
+const { interviewPage, GROUPS: TOPICS } = require('../workflow/skills/flow/parts/interview.js');
 
 const TOPIC_RULES = [ // first match wins; a question that matches none is Behavior
   ['Verification', /\b(test|tests|check|verify|proof|prove|screenshot|measure|eval|review|accept|acceptance)\b/i],
   ['Cost & limits', /\b(cost|limit|limits|budget|token|tokens|time|long|cap|size|max|price|fast|slow|how many|how much)\b/i],
   ['Scope', /\b(which|include|only|scope|cover|order|first|ship|every|all|part of|in this|out of)\b/i],
 ];
-const TOPICS = ['Behavior', 'Scope', 'Verification', 'Cost & limits'];
 const strip = (s) => String(s).replace(/`/g, '').replace(/\*\*/g, '');
 const topicOf = (title, given) => {
   if (TOPICS.includes(given)) return given;
@@ -97,5 +96,5 @@ function main(argv) {
   } catch (e) { process.stderr.write(String(e.message || e) + '\n'); return 1; }
 }
 
-module.exports = { rebuild, sameShape, readOld, toData, topicOf };
+module.exports = { rebuild, sameShape };
 if (require.main === module) process.exitCode = main(process.argv.slice(2));

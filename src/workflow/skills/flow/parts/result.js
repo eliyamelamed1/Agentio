@@ -15,7 +15,7 @@
 //   Nav: stage Result, Interview, Plan and Build done.
 const fs = require('fs');
 const path = require('path');
-const { esc, sectionHeader, table, shell, marksHtml } = require('./index.js');
+const { esc, icon, list, text, sentence, sectionHeader, table, shell, marksHtml } = require('./index.js');
 const { changePicture } = require('./change-picture.js');
 const { validate } = require('./validate.js');
 const { itemsOf } = require('./result-items.js');
@@ -28,7 +28,6 @@ const ARROW = '\u2192';
 const LEAD = ['past', 'sup', 'park', 'ext', 'unl'];
 const LABEL_SEP = ' \u00b7 ';
 
-const icon = (inner) => '<svg class="i" viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + inner + '</svg>';
 const I = {
   task: '<circle cx="8" cy="8" r="6"/><circle cx="8" cy="8" r="2.5"/>', now: '<path d="M2.5 8h10M9 4.5L12.5 8 9 11.5"/>',
   try: '<circle cx="8" cy="8" r="6"/><path d="M6.6 5.6l4 2.4-4 2.4z"/>',
@@ -39,9 +38,6 @@ const I = {
   les: '<path d="M2 5.5L8 3l6 2.5L8 8z"/><path d="M4.5 7v3.2c0 .8 1.6 1.8 3.5 1.8s3.5-1 3.5-1.8V7"/>',
   out: '<rect x="2.5" y="4.5" width="9" height="9" rx="1.5"/><path d="M9 2.5h4.5V7M13.5 2.5L8 8"/>',
 };
-const list = (x) => (Array.isArray(x) ? x : []);
-const text = (x) => (typeof x === 'string' ? x.trim() : '');
-const sentence = (items) => { const s = items.filter(Boolean).map((x) => String(x).replace(/\s*\.\s*$/, '')).join('. '); return s ? s + '.' : ''; };
 
 const ln = (t, cls) => '<span class="ln' + (cls ? ' ' + cls : '') + '">' + esc(t) + '</span>';
 const fb = (ic, label, body, cls) => '<div class="fb full' + (cls ? ' ' + cls : '') + '"><div class="fbl">' + icon(I[ic]) + label + '</div><div class="fbc">' + body + '</div></div>';
