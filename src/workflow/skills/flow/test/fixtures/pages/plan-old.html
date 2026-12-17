@@ -688,6 +688,7 @@ aside{order:-1}@media(min-width:861px){aside{border-left:0;border-right:1px soli
   main:has(> .foot){height:100vh;height:100dvh;display:flex;flex-direction:column}
   main:has(> .foot) > .topnav,main:has(> .foot) > .foot{flex:none}
   main:has(> .foot) > .inner{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain}
+  .wbox{position:static;box-shadow:none} /* the foot is the pinned row here; a sticky input inside the scroller covered the copy box */
 }
 .copybox{display:block;width:100%;margin:8px 0 0;font:12.5px ui-monospace,Menlo,monospace;border:1px solid var(--line);border-radius:8px;padding:8px;background:var(--surface);color:var(--ink);resize:vertical;min-height:90px}
 .copybox[hidden]{display:none}
