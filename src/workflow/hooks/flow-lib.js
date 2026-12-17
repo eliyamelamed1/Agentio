@@ -245,11 +245,13 @@ function stopWaiting(state, any) {
 /** In auto mode at the plan or the result stop: the agent's own step there, naming STATE auto-ok (auto-stop too at the result), else null. */
 function autoStop(state) {
   if (autoMode(state) && state.phase === 'explain' && !state.approvals.explain) return 'Auto mode (the user\'s pick): the result waits for no one. Once the explain page is built, the last full run is GREEN and the review passed, close the flow yourself: run STATE auto-ok. If it refuses: fix what it names and run it again (up to 2 retries), then try another way; still failing: run STATE auto-stop "<why>" and post its CRITICAL line in the chat. Never ship a problem.';
-  const plan = autoMode(state) ? planWaits(state) : null; if (!plan) return null;
+  const plan = autoMode(state) ? planWaits(state) : null;
+  if (!plan) return null;
   return 'Auto mode (the user\'s pick): the ' + plan + ' waits for no one. Once a fresh critic signed this exact plan (.flow/PLAN-CRITIC.md) and .flow/plan.html is built from it, approve it yourself: run STATE auto-ok. Never approve it unsigned; a critic blocker: fix and have it re-signed (up to 2 retries), then try another way.';
 }
 function waiting(state, any) {
-  const stop = stopWaiting(state, any); if (stop) return stop;
+  const stop = stopWaiting(state, any);
+  if (stop) return stop;
   if (state.needYou) return state.needYou;
   if (state.phase === 'questions' && state.asked && !state.answered) return 'answer the questions page (.flow/questions.html). Paste the copied line here.';
   return null;

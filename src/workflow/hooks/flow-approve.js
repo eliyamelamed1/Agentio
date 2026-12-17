@@ -31,7 +31,8 @@ const waits = (state) => (state.phase === 'plan' || RP.ready(state)) && !state.a
  *  receipt records the approval and keeps its line for the caller to say first.
  *  Returns { ok, lines }: the lines to say, the refusal's reason when ok is false. The caller writes the state. */
 function plan(dir, state, by, ctx) {
-  const say = SAID[by]; const no = (line) => ({ ok: false, lines: [line] });
+  const say = SAID[by];
+  const no = (line) => ({ ok: false, lines: [line] });
   if (!fs.existsSync(L.flowDir(dir) + '/plan.html')) return no(say.noPage);
   const built = (/<meta name="flow-plan" content="([0-9a-f]+)">/.exec(fs.readFileSync(L.flowDir(dir) + '/plan.html', 'utf8')) || [])[1];
   if (built !== L.planHash(dir)) return no(say.stale);
@@ -39,13 +40,20 @@ function plan(dir, state, by, ctx) {
   // Auto mode has no such ok, so its plan is always signed, the loose way too.
   const ind = by === 'user' && RP.unsigned(state) ? { ok: true, mode: null } : IND.check(dir, state, 'critic');
   if (!ind.ok) return no('Nothing was approved: ' + ind.why);
-  const re = state.replan ? RP.apply(dir, state) : null; if (re && re.error) return no('Nothing was approved: ' + re.error);
-  state.approvals.plan = true; state.approvedPlan = L.planHash(dir); S.sealPlan(dir, state);
-  ctx.receipt(say.what(re)); ctx.kept(state, 'plan'); const lines = []; // the receipt's line: the caller says it first
+  const re = state.replan ? RP.apply(dir, state) : null;
+  if (re && re.error) return no('Nothing was approved: ' + re.error);
+  state.approvals.plan = true;
+  state.approvedPlan = L.planHash(dir);
+  S.sealPlan(dir, state);
+  ctx.receipt(say.what(re));
+  ctx.kept(state, 'plan');
+  const lines = []; // the receipt's line: the caller says it first
   state.userPlan = require('./flow-supervisor').planOf(re ? state.tasks : RP.read(dir, state).tasks); // the last plan approved
   if (re) return { ok: true, lines: lines.concat(say.changed(re.text) + ' Go on with the work.', ind.mode ? IND.modeLine(ind.mode) : 'No checker signed it (the loose way): a checker\'s notes go to the builders\' briefs and the result page, never into this plan.') };
   if (state.card && L.factory()) L.factory().onPlanApproved(dir, state); // the card is built now; its tier and acceptance are kept
-  const PT = require('./flow-parts'); state.parts = PT.keep(dir) || undefined; const filed = PT.file(dir, state); // a split plan: one issue per part (0037)
+  const PT = require('./flow-parts');
+  state.parts = PT.keep(dir) || undefined;
+  const filed = PT.file(dir, state); // a split plan: one issue per part (0037)
   return { ok: true, lines: lines.concat(say.done(ctx.cli), IND.modeLine(ind.mode), filed || []) };
 }
 // ---- the result: the user's /flow ok at the explain stop, or auto mode's STATE auto-ok (the same steps, the same close) ----
@@ -66,7 +74,9 @@ const RSAID = {
 const resultWaits = (state) => state.phase === 'explain' && !state.approvals.explain;
 /** The checks that come before the seal and kit alarms at the result stop (the clearest line first), or null. */
 function resultFirst(root, dir, state, cli) {
-  const P = require('./flow-pace'); const gone = state.depthOk ? [] : P.dropped(root, state.depth); if (gone.length) return 'Nothing was approved: ' + P.depthLine(gone);
+  const P = require('./flow-pace');
+  const gone = state.depthOk ? [] : P.dropped(root, state.depth);
+  if (gone.length) return 'Nothing was approved: ' + P.depthLine(gone);
   const forged = require('./flow-stats').tampered(dir, state); // the stats record must be the one the engine wrote from the timeline
   return forged ? 'Nothing was approved: ' + forged.replace('flow-state.js stats --rewrite', cli + ' stats --rewrite') + '. Rebuild the explain page, then ask again.' : null;
 }
@@ -84,22 +94,32 @@ function autoWhy(state, green) {
  *  homeRepo, green }: green (auto only) is the flow's verify-ran check. Returns { ok, lines, send }: send, the record the caller starts
  *  sending after it writes the state (flow-report.js). On a close the state is written here first, then the slow records. */
 function result(dir, state, by, ctx) {
-  const say = RSAID[by]; const no = (line) => ({ ok: false, lines: [line] }); const read = () => fs.readFileSync(L.flowDir(dir) + '/explain.html', 'utf8');
+  const say = RSAID[by];
+  const no = (line) => ({ ok: false, lines: [line] });
+  const read = () => fs.readFileSync(L.flowDir(dir) + '/explain.html', 'utf8');
   if (!fs.existsSync(L.flowDir(dir) + '/explain.html')) return no(say.noPage(ctx.cli));
-  const old = require('./flow-stamp').stale(dir, state); if (old) return no('Nothing was approved: ' + old + ', ' + say.again + '.'); // extras, unlocks, parked points ... recorded after the page was built
+  const old = require('./flow-stamp').stale(dir, state);
+  if (old) return no('Nothing was approved: ' + old + ', ' + say.again + '.'); // extras, unlocks, parked points ... recorded after the page was built
   if (state.reviewOpen && !read().includes('Review: still failing after')) return no('Nothing was approved: the explain page must lead with "Review: still failing after ' + state.reviewRounds + ' rounds" and the open findings' + (state.reviewFindings ? ' of ' + state.reviewFindings : '') + '. Rebuild it (PAGE explain), ' + say.again + '.');
   // Decisions are kept, plans are not: a flow closes only with its decision record or an explicit "none" (flow-state.js decision).
   if (!state.decision) return no('Nothing was approved: this flow has no decision record yet. Run: ' + ctx.cli + ' decision (from .flow/decision.json), or ' + ctx.cli + ' decision --none "<reason>"; rebuild the explain page, ' + say.again + '.');
-  const why = by === 'auto' ? autoWhy(state, ctx.green) : null; if (why) return no('Nothing was approved: ' + why + AGAIN(ctx.cli));
-  state.approvals.explain = true; state.active = false; state.done = new Date().toISOString(); ctx.receipt(say.what); ctx.kept(state, 'explain');
-  require('./flow-timeline').add(dir, { k: 'end', how: 'done' }); try { L.writeState(dir, state); } catch (e) { /* the write after the record says it */ } // the ok first: a hook killed in the record's slow work cannot lose it
+  const why = by === 'auto' ? autoWhy(state, ctx.green) : null;
+  if (why) return no('Nothing was approved: ' + why + AGAIN(ctx.cli));
+  state.approvals.explain = true;
+  state.active = false;
+  state.done = new Date().toISOString();
+  ctx.receipt(say.what);
+  ctx.kept(state, 'explain');
+  require('./flow-timeline').add(dir, { k: 'end', how: 'done' });
+  try { L.writeState(dir, state); } catch (e) { /* the write after the record says it */ } // the ok first: a hook killed in the record's slow work cannot lose it
   try { require('./flow-stats').write(dir, ctx.root, state); } catch (e) { /* the record written in retro (STATE decision) stays */ }
   // Auto mode keeps its run in the project (result page and log), the earliest point both exist in full: after the close's end event
   // and the final stats record. The verify ran before auto-ok; STATE ship refuses until the folder is committed.
   let kept = null;
   if (by === 'auto') try { state.runDir = require('./flow-stats').writeRun(dir, state); L.writeState(dir, state); kept = 'Result kept: ' + state.runDir + '/ (result.html, log.jsonl). Commit it with the work; ' + ctx.cli + ' ship refuses until it is committed.'; } catch (e) { kept = 'The result folder could not be written (' + String(e.message || e).split('\n')[0] + '): ' + ctx.cli + ' ship refuses until it is.'; }
   const H = require('./flow-home');
-  const tail = state.card && L.factory() ? L.factory().onDone(dir, state) : null; const inst = ctx.homeRepo && H.same(dir, ctx.homeRepo) ? H.installLine(dir, state) : null;
+  const tail = state.card && L.factory() ? L.factory().onDone(dir, state) : null;
+  const inst = ctx.homeRepo && H.same(dir, ctx.homeRepo) ? H.installLine(dir, state) : null;
   const sending = require('./flow-report').onClose(state, dir); // reporting on: the record to send, kept in the state
   // Auto mode: the open points it decided itself (none of them the user's alone) go into the pull request's body.
   const left = by === 'auto' && decided(state).length ? 'Parked points auto mode decided (write each, with what you chose, in the PR body):\n' + decided(state).join('\n') : null;

@@ -140,10 +140,13 @@ const RUNS = 'docs/flow-runs';
 const runRel = (state) => RUNS + '/' + (state.statsFile ? path.posix.basename(state.statsFile, '.json') : (state.started || new Date().toISOString()).slice(0, 10) + '-' + DEC.slug(state.task || 'flow', 50, 'flow'));
 /** Writes the run's folder; returns it, project-relative. Throws when it cannot be written. */
 function writeRun(dir, state) {
-  const rel = runRel(state); const d = path.join(dir, rel); fs.mkdirSync(d, { recursive: true });
+  const rel = runRel(state);
+  const d = path.join(dir, rel);
+  fs.mkdirSync(d, { recursive: true });
   fs.copyFileSync(path.join(L.flowDir(dir), 'explain.html'), path.join(d, 'result.html'));
   const lines = T.read(dir).map((e) => JSON.stringify(e));
-  const rec = state.statsFile ? L.readJson(path.join(dir, state.statsFile), null) : null; if (rec) lines.push(JSON.stringify({ k: 'stats', file: state.statsFile, record: rec }));
+  const rec = state.statsFile ? L.readJson(path.join(dir, state.statsFile), null) : null;
+  if (rec) lines.push(JSON.stringify({ k: 'stats', file: state.statsFile, record: rec }));
   fs.writeFileSync(path.join(d, 'log.jsonl'), lines.join('\n') + '\n');
   return rel;
 }

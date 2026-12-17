@@ -36,7 +36,8 @@ const names = (r) => (r.ok ? r.out.split(/\r?\n/).filter(Boolean).map((f) => L.n
 /** A branch named in branches.<key>: the project's own config, else the root's (a home), else the default. */
 function branchOf(dir, root, key, dflt) {
   const read = (d) => ((L.readJson(d + '/agentio.config.json', null) || {}).branches || {})[key];
-  const m = read(dir) || (root && read(root)); return typeof m === 'string' && m ? m : dflt;
+  const m = read(dir) || (root && read(root));
+  return typeof m === 'string' && m ? m : dflt;
 }
 /** The main branch, else "main". */
 const mainOf = (dir, root) => branchOf(dir, root, 'main', 'main');
@@ -45,7 +46,8 @@ const developOf = (dir, root) => branchOf(dir, root, 'develop', 'develop');
 /** Why an auto run's result folder (flow-stats.js writeRun) is not committed as it is, or null. */
 function runWhy(dir, state) {
   if (!state.runDir) return 'auto mode keeps its result in the repo (docs/flow-runs/<id>/), but this flow has none: STATE auto-ok writes it at the close.';
-  const t = git(dir, ['ls-files', '--error-unmatch', '--', state.runDir + '/result.html', state.runDir + '/log.jsonl']); const s = git(dir, ['status', '--porcelain', '--', state.runDir]);
+  const t = git(dir, ['ls-files', '--error-unmatch', '--', state.runDir + '/result.html', state.runDir + '/log.jsonl']);
+  const s = git(dir, ['status', '--porcelain', '--', state.runDir]);
   return t.ok && s.ok && !s.out ? null : state.runDir + '/ (the result page and log of this auto run) is not committed: commit it with the work, then ship again.';
 }
 const file = (dir) => L.statePath(dir).replace(/\.json$/, '.ship.json');
@@ -62,9 +64,12 @@ function ship(dir, root, state, args) {
   if (pi >= 0 && !/^[1-9]\d?$/.test(String(asked))) return stop('--part takes the part number: STATE ship --part 2.');
   if (state && state.active) return stop('a flow is open ("' + state.task + '", phase ' + state.phase + '): ship works after the final approval. Finish the flow first.');
   const b = git(dir, ['rev-parse', '--abbrev-ref', 'HEAD']); if (!b.ok) return stop('this folder is not a git repository with a commit: nothing to ship.');
-  const branch = b.out; const main = mainOf(dir, root); const develop = developOf(dir, root);
+  const branch = b.out;
+  const main = mainOf(dir, root);
+  const develop = developOf(dir, root);
   // Auto mode (flow-mode.js, the user's pick) ships to develop; a stopped auto flow (STATE auto-stop) pushes its own branch only.
-  const auto = require('./flow-mode').mode(state) === 'auto'; const stopped = !!(auto && !state.active && state.autoStop && !state.done);
+  const auto = require('./flow-mode').mode(state) === 'auto';
+  const stopped = !!(auto && !state.active && state.autoStop && !state.done);
   if (branch === 'HEAD') return stop('no branch is checked out. Ship works from a work branch.');
   if (branch === main) return stop('this is ' + main + ', the main branch: ship works from a work branch only. Move the work to a branch (git switch -c <type>/<name>), then ship.');
   if (auto && branch === develop) return stop('this is ' + develop + ', the develop branch: auto mode ships from a work branch only. Move the work to a branch (git switch -c <type>/<name>), then ship.');
@@ -76,8 +81,10 @@ function ship(dir, root, state, args) {
   };
   if (stopped) {
     if (rec) return stop('branch ' + branch + ' has pull request #' + rec.pr + ' (its auto-merge may be on): a stopped auto flow pushes to a branch of its own. Move the work (git switch -c <type>/<name>), then ship again.');
-    const not = ready(); if (not) return stop(not);
-    const p = git(dir, ['push', '-u', 'origin', branch], PUSH_SEC); if (!p.ok) return stop('not pushed: the push of ' + branch + ' failed: ' + p.why.slice(0, 300));
+    const not = ready();
+    if (not) return stop(not);
+    const p = git(dir, ['push', '-u', 'origin', branch], PUSH_SEC);
+    if (!p.ok) return stop('not pushed: the push of ' + branch + ' failed: ' + p.why.slice(0, 300));
     return { code: 0, out: ['Pushed ' + branch + ' to origin: branch only (no pull request, no merge).', 'Auto mode stopped "' + state.task + '": ' + state.autoStop.why], err: '' };
   }
   const closed = !!(state && !state.active && state.approvals && state.approvals.explain && state.done);
@@ -92,9 +99,11 @@ function ship(dir, root, state, args) {
   const fresh = closed && !elsewhere && (!rec || rec.flow !== state.started); const again = fresh ? null : rec;
   if (!rec && !closed) return stop('ship works after a flow\'s final approval, or again for a pull request it opened: no flow was approved here and branch ' + branch + ' was never shipped.');
   if (!rec && elsewhere) return stop('the approved flow' + (part ? '\'s part ' + part : '') + ' was shipped from branch ' + elsewhere + '. Branch ' + branch + ' has no approved flow of its own.');
-  const not = ready(); if (not) return stop(not);
+  const not = ready();
+  if (not) return stop(not);
   // The trunk: develop for an auto flow's own ship, the record's for a re-ship, else main. An auto flow's run folder must be committed.
-  const trunk = again ? again.trunk || main : auto ? develop : main; const own = closed && auto && (!again || again.flow === state.started);
+  const trunk = again ? again.trunk || main : auto ? develop : main;
+  const own = closed && auto && (!again || again.flow === state.started);
   if (own) { const w = runWhy(dir, state); if (w) return stop(w); }
   // a. the cheap checks
   for (const c of CHEAP.filter((x) => x.files.every((f) => fs.existsSync(dir + '/' + f)))) {
@@ -112,8 +121,10 @@ function ship(dir, root, state, args) {
       if (!r.ok || !v) return { code: 0, out: ['not merged: the fix changes ' + hit + ' and auto-merge of pull request #' + again.pr + ' could not be turned off first (' + (r.why || 'no answer') + '), so nothing was pushed.'], err: '' };
     }
   }
-  // The base: part N stacks on part N-1's branch while it is on origin; when it is gone (merged and deleted) the trunk (main; develop in auto mode).
-  const flowId = again ? again.flow : state.started; let base = trunk;
+  // The base: part N stacks on part N-1's branch while it is on origin; when it is gone (merged and deleted) the trunk (main; develop in
+  // auto mode).
+  const flowId = again ? again.flow : state.started;
+  let base = trunk;
   if (part > 1) {
     const below = Object.keys(recs).find((k) => recs[k] && recs[k].flow === flowId && recs[k].part === part - 1);
     if (!below) return stop('part ' + part + ' stacks on part ' + (part - 1) + ', which was not shipped yet: ship part ' + (part - 1) + ' first, from its branch.');
@@ -132,7 +143,8 @@ function ship(dir, root, state, args) {
     // Auto mode's body (on stdin, never through a shell): where it goes, its result folder and the parked points it decided itself.
     const told = own ? ['Auto mode (the user\'s pick): merges into ' + trunk + ' (Staging) when green; the owner releases it to ' + main + '.', '',
       'Result page: ' + state.runDir + '/result.html · log: ' + state.runDir + '/log.jsonl', '', 'Parked points auto mode decided:'].concat(require('./flow-approve').decided(state).length ? require('./flow-approve').decided(state) : ['- none']).join('\n') + '\n' : null;
-    r = G(['pr', 'create', '--base', base, '--head', branch, '--fill'].concat(title ? ['--title', title] : [], told ? ['--body-file', '-'] : []), told); if (!r.ok) return done('not merged: ' + r.why + '.');
+    r = G(['pr', 'create', '--base', base, '--head', branch, '--fill'].concat(title ? ['--title', title] : [], told ? ['--body-file', '-'] : []), told);
+    if (!r.ok) return done('not merged: ' + r.why + '.');
     const url = (/https?:\/\/\S+\/pull\/(\d+)/.exec(r.out) || [])[0]; if (!url) return done('not merged: the GitHub tool gave no pull request number.');
     pr = { number: Number(/(\d+)$/.exec(url)[1]), url };
   }
@@ -148,7 +160,8 @@ function ship(dir, root, state, args) {
   const checker = all.find(CHECKER); if (checker) return done('You merge this one: it changes what checks the work (' + checker + ').');
   if (hit) return done('Needs a reviewer\'s PASS: not turned on. The fix since the last ship changes ' + hit + ', and a review outside a flow is not checked yet: the owner merges this one.');
   save(head);
-  r = G(['api', 'repos/{owner}/{repo}/branches/' + encodeURIComponent(trunk) + '/protection']); const rsc = (r.ok && (json(r.out, {}) || {}).required_status_checks) || {};
+  r = G(['api', 'repos/{owner}/{repo}/branches/' + encodeURIComponent(trunk) + '/protection']);
+  const rsc = (r.ok && (json(r.out, {}) || {}).required_status_checks) || {};
   if (![].concat(rsc.contexts || [], rsc.checks || []).length) return done('Auto-merge not turned on: ' + trunk + ' has no required checks.');
   r = G(['pr', 'merge', String(pr.number), '--auto', '--merge']); if (!r.ok) return done('not merged: ' + r.why + '.');
   return done('Merges when green: auto-merge is on.' + (trunk !== main ? ' It goes to ' + trunk + ' (Staging); the owner releases it to ' + main + '.' : ''));

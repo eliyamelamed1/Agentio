@@ -178,11 +178,14 @@ function turn(input) {
     if (broken.has(dir) && waits(state)) { out.push('Nothing was approved: a sealed file changed, or a file outside the task (see the first lines). It must be restored, or the user types seal ok (scope ok for files outside the task).'); return; }
     if (state.kitChanged && waits(state)) { out.push('Nothing was approved: the kit changed during this flow (see the first line). Only the user can accept that, by typing kit ok.'); return; }
     if (AP.waits(state)) { // the plan stop, or a changed plan mid-flow (flow-replan.js); the same steps as auto mode's STATE auto-ok
-      out.push(...AP.plan(dir, state, 'user', { receipt: (what) => receipt(dir, what), kept, cli: STATE_CLI }).lines); return;
+      out.push(...AP.plan(dir, state, 'user', { receipt: (what) => receipt(dir, what), kept, cli: STATE_CLI }).lines);
+      return;
     }
     if (AP.resultWaits(state)) { // the result stop; the same steps as auto mode's STATE auto-ok there (flow-approve.js result)
       const r = AP.result(dir, state, 'user', { receipt: (what) => receipt(dir, what), kept, cli: STATE_CLI, root, homeRepo });
-      sendAfter = !!r.send; out.push(...r.lines); return;
+      sendAfter = !!r.send;
+      out.push(...r.lines);
+      return;
     }
     out.push('Nothing is waiting for approval right now (phase: ' + state.phase + ').');
   }

@@ -241,28 +241,40 @@ if (verb === 'replan') { const r = RP.open(dir, state, projName, rest[0]); if (r
 // At the result stop the same: the user's checks of /flow ok, plus a GREEN run of the code as it is, a passed review and nothing parked
 // that only the user can give (flow-approve.js result); the close is the user's ok's close, its receipt naming the user's pick.
 if (verb === 'auto-ok') {
-  const AP = require('./flow-approve'); const pickd = state.receipts && state.receipts.mode; const atResult = AP.resultWaits(state);
+  const AP = require('./flow-approve');
+  const pickd = state.receipts && state.receipts.mode;
+  const atResult = AP.resultWaits(state);
   if (!AP.waits(state) && !atResult) fail('auto-ok is for the plan stop (the plan phase, or a changed plan that is ready, not yet approved) or the result stop (the explain phase). Now: phase ' + state.phase + (state.approvals.plan ? ', the plan is approved' : '') + '. Nothing was approved.');
   if (require('./flow-mode').mode(state) !== 'auto') fail('Nothing was approved: this flow is in Plan mode, so the ' + (atResult ? 'result' : 'plan') + ' waits for the user\'s own /flow ok. Show .flow/' + (atResult ? 'explain' : 'plan') + '.html and wait for it.');
   if (!pickd) fail('Nothing was approved: auto mode has no receipt of the user\'s pick. Ask the user to pick it again (flow auto), or wait for their /flow ok.');
   if (atResult) { const first = AP.resultFirst(root, dir, state, STATE_CMD); if (first) fail(first); }
   if (state.kitChanged) fail(K.loudLine(state.kitChanged) + ' Nothing was approved. Tell the user this line as it is.');
   sealGate('Nothing was approved.');
-  const said = []; const R = L.guard('receipts'); const by = { session_id: pickd.session, prompt: pickd.prompt }; // the receipt names the user's pick
+  const said = [];
+  const R = L.guard('receipts');
+  const by = { session_id: pickd.session, prompt: pickd.prompt }; // the receipt names the user's pick
   const ctx = { receipt: (what) => said.push(R.record(dir, by, what + ' of project ' + projName)), cli: STATE_CMD, root, homeRepo, green: !isCode() || isVerified(),
     kept: (s, kind) => { s.receipts = Object.assign({}, s.receipts, { [kind]: { at: new Date().toISOString(), prompt: pickd.prompt, session: pickd.session, pid: pickd.pid, by: 'auto' } }); } };
   if (!atResult) { const r = AP.plan(dir, state, 'auto', ctx); if (!r.ok) fail(r.lines.join(' ')); done(said.concat(r.lines).join('\n')); }
-  const r = AP.result(dir, state, 'auto', ctx); if (!r.ok) fail(r.lines.join(' '));
-  save(); if (r.send && !require('./flow-report').start(['--last', dir, state.report.file])) r.lines.push('The flow report sender could not be started: nothing was sent. Retry: ' + STATE_CMD + ' report send');
-  io.out(where + said.concat(r.lines).join('\n') + '\n'); exit(0);
+  const r = AP.result(dir, state, 'auto', ctx);
+  if (!r.ok) fail(r.lines.join(' '));
+  save();
+  if (r.send && !require('./flow-report').start(['--last', dir, state.report.file])) r.lines.push('The flow report sender could not be started: nothing was sent. Retry: ' + STATE_CMD + ' report send');
+  io.out(where + said.concat(r.lines).join('\n') + '\n');
+  exit(0);
 }
 // Auto mode's loud stop: what auto-ok refused could not be fixed (2 retries, then another way). The flow closes as stopped, like the
 // user's /flow stop, the why kept (state.autoStop); one CRITICAL line for the chat. Never a merge: the work goes to its own branch only.
 if (verb === 'auto-stop') {
   if (require('./flow-mode').mode(state) !== 'auto') fail('auto-stop is for auto mode only. In Plan mode the user decides: tell them what failed and wait (they may type /flow stop).');
-  const why = rest.join(' ').trim().replace(/\s+/g, ' ').slice(0, 300); if (!why) fail('give the reason: auto-stop "<why>" (what failed, in plain words).');
-  state.active = false; state.stopped = new Date().toISOString(); state.autoStop = { why, at: state.stopped };
-  T.add(dir, { k: 'end', how: 'stopped' }); save(); try { ST.write(dir, root, state); } catch (e) { /* a stopped flow has its record too; a failed write must not keep it open */ }
+  const why = rest.join(' ').trim().replace(/\s+/g, ' ').slice(0, 300);
+  if (!why) fail('give the reason: auto-stop "<why>" (what failed, in plain words).');
+  state.active = false;
+  state.stopped = new Date().toISOString();
+  state.autoStop = { why, at: state.stopped };
+  T.add(dir, { k: 'end', how: 'stopped' });
+  save();
+  try { ST.write(dir, root, state); } catch (e) { /* a stopped flow has its record too; a failed write must not keep it open */ }
   const back = state.card && L.factory() ? L.factory().onStopped(dir, state) : null;
   io.out(where + 'CRITICAL for the user: auto mode stopped "' + state.task + '": ' + why + '\n'
     + 'Post the line above in the chat as it is, so the user notices it. Push this branch only (git push -u origin <branch>); never merge it and never ship it to develop. The flow is closed.' + (back ? '\n' + back : '') + '\n');
