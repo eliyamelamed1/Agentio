@@ -12,6 +12,26 @@ const fs = require('fs');
 
 const API = 'https://api.github.com';
 
+/** The board's columns (Project 5's Status options), in board order: the one list. A label counts only when it is one of these,
+ *  word for word. src/workflow/skills/flow/BOARD.md must use these names (test/board-sync.test.js), and a run whose board has other
+ *  columns fails and names them, so a renamed column never makes the sync skip labels in silence. */
+const COLUMNS = ['Backlog', 'Todo', 'Task enrichment (interview + plan)', 'Approved (task)', 'In progress', 'Approved (Result)',
+  'Staging', 'Production'];
+
+/** null when the board's column names are exactly COLUMNS; else what differs, in words. */
+function columnDiff(names) {
+  const missing = COLUMNS.filter((c) => !names.includes(c));
+  const extra = names.filter((n) => !COLUMNS.includes(n));
+  if (!missing.length && !extra.length) {
+    if (names.join('|') === COLUMNS.join('|')) return null;
+    return 'the board column order differs from COLUMNS in .github/scripts/board-sync.js: the board has ' + names.join(' → ') +
+      '. Make the board, the list and BOARD.md use the same order.';
+  }
+  return 'the board columns differ from COLUMNS in .github/scripts/board-sync.js' +
+    (missing.length ? '; missing on the board: ' + missing.join(', ') : '') +
+    (extra.length ? '; not in the list: ' + extra.join(', ') : '') + '. Make the board, the list and BOARD.md use the same names.';
+}
+
 /** The column an issue goes to: the label just added when it names a column, else its only column label; null when it has none or
  *  several (nothing moves). drop: the other column labels, to take off. names: the column names (the Status options). */
 const DONE_COLUMN = 'Approved (Result)';
@@ -87,6 +107,8 @@ async function one(b, env, issue, added) {
 async function main(env) {
   if (!env.PROJECT_TOKEN) { console.log('board-sync: no PROJECT_TOKEN secret, so the board is not touched. Add one (a token with the "project" scope) to turn this on.'); return 0; }
   const b = await board(env.PROJECT_TOKEN, env.PROJECT_OWNER, Number(env.PROJECT_NUMBER), env.STATUS_FIELD || 'Status');
+  const diff = columnDiff(Object.keys(b.options));
+  if (diff) throw new Error(diff);
   const ev = env.GITHUB_EVENT_PATH ? JSON.parse(fs.readFileSync(env.GITHUB_EVENT_PATH, 'utf8')) : {};
   const out = [];
   if (ev.issue) {
@@ -104,5 +126,5 @@ async function main(env) {
   return 0;
 }
 
-module.exports = { pick, closedMove };
+module.exports = { pick, closedMove, COLUMNS, columnDiff };
 if (require.main === module) main(process.env).then((c) => process.exit(c), (e) => { console.error('board-sync: ' + e.message); process.exit(1); });

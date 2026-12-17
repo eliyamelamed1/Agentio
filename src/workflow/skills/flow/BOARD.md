@@ -4,18 +4,18 @@ Read at the start of every board task (the flow skill and `docs/README.md` point
 
 ## Columns
 
-Todo → Task enrichment → Approved (task) → In progress → Approved (Result) → Staging → Production
+Todo → Task enrichment (interview + plan) → Approved (task) → In progress → Approved (Result) → Staging → Production
 
 | Column | Who acts | What happens | Leaves when |
 |---|---|---|---|
-| **Todo** | agent | Takes the issue, sets the label `Task enrichment`. | at once |
-| **Task enrichment** | agent + owner | Interview, then the enriched plan (below). | the plan comment is written: label `Approved (task)` |
+| **Todo** | agent | Takes the issue, sets the label `Task enrichment (interview + plan)`. | at once |
+| **Task enrichment (interview + plan)** | agent + owner | Interview, then the enriched plan (below). | the plan comment is written: label `Approved (task)` |
 | **Approved (task)** | agent | Waits in board order. A free agent takes the next one from the top. | taken: label `In progress` |
 | **In progress** | agent alone | Builds it to the end as stacked pull requests (below). | every pull request is green and merged: label `Approved (Result)`; the issue closes |
 | **Approved (Result)** | owner | The result is checked. | released: `Staging` |
 | **Staging**, **Production** | release | Where the change runs. | released |
 
-## Task enrichment
+## Task enrichment (interview + plan)
 
 1. **Read first:** the issue body and every comment (they bind), `docs/README.md`, the decisions index, the code the task touches. Never ask what is decided there.
 2. **Interview the owner** until nothing is left open: each question has 2 to 4 options, each option its pros and cons, and the agent's pick with one line of why. A fact the agent can look up is never a question.
