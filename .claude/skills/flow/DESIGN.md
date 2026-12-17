@@ -56,7 +56,7 @@ Pages a busy owner reads once to decide. Plain words, pictures first, short. Eve
 - `problem` (red) is for the problem row and failed checks only.
 - One exception, asked for by the owner: on the questions page an option's "Advantages" list uses `passed` and its "Disadvantages" list `problem`, each line with a `+` or `−` mark so the colour is never the only sign.
 - Every colour has a dark twin. Check both light and dark before publishing.
-- The page templates (`page-template.html`, `plan-template.html`, `overview-template.html`) and `modules-svg.js` use only the colours above; a test fails on any other (`test/modules.test.js`). Shadows and tints mix tokens (`color-mix`), never a literal colour.
+- The overview template (`overview-template.html`) and `modules-svg.js` use only the colours above; a test fails on any other (`test/modules.test.js`). The stage pages (questions, plan, build, result) are built from `parts/` and wear `parts/look.css`, the approved look with its own palette, in one file. Shadows and tints mix tokens (`color-mix`), never a literal colour.
 
 ## Typography
 - A row title looks like a title: bold, larger than the text under it, label on its own line.

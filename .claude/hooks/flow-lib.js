@@ -227,8 +227,35 @@ function stepList(state) {
 function stopWaiting(state) {
   if (state.phase === 'plan' && !state.approvals.plan) return 'approve the plan page (.flow/plan.html). Reply /flow ok, or say what to change.';
   if (state.replan && state.replan.ready && !state.approvals.plan) return 'approve the changed plan (.flow/plan.html). Reply /flow ok, or say what to change.'; // flow-replan.js
-  if (state.phase === 'explain' && !state.approvals.explain) return 'check the explain page (.flow/explain.html). Reply /flow ok, or say what is wrong.';
+  if (state.phase === 'explain' && !state.approvals.explain) return (needAdd(state).length ? 'first add the files the work was blocked on, each as its own message: ' + addLines(state).join(' · ') + ' (or /flow drop <file>). Then ' : '') + (toFinish(state).length ? 'the added files are finished before the ok (' + toFinish(state).map((x) => x.file).join(', ') + '; or /flow drop <file>). ' : '') + 'check the explain page (.flow/explain.html). Reply /flow ok, or say what is wrong.';
   return null;
+}
+/** Project files a guard kept out of scope (outside the task, or in no task of the plan after the review). Never left as a follow-up
+ *  (owner's rule): the result stop lists them as `/flow add <file>` lines and the ok is refused until each is added or dropped. */
+// A kept file that joined a task another way (STATE extra, a replan) is no longer waiting.
+const needAdd = (state) => (state && Array.isArray(state.needAdd) ? state.needAdd.filter((f) => !taskOf(state, f)) : []);
+const addLines = (state) => needAdd(state).map((f) => '/flow add ' + f);
+/** Never kept to add: the safety list of the loose way (secrets, git, CI, the kit, the installer, the owner's switches) and .flow/. */
+const SAFETY_FILES = /^(\.git|\.claude)(\/|$)|(^|\/)agentio\.config\.json$|^install\.js$|(^|\/)(\.github|\.husky|\.circleci)(\/|$)|(^|\/)\.gitlab-ci\.yml$|(^|\/)\.env(?!\.(example|sample|template|dist)$)(\.[\w.-]+)?$/i;
+const NEVER_ADD = { test: (r) => SAFETY_FILES.test(r) || /^\.flow(\/|$)/i.test(r) };
+const ADD_MAX = 10; // more kept files than this is a plan problem, not a list for the user to click through
+/** A name the user can type as one `/flow add` word, inside the project, not on the safety list. */
+const addable = (rel) => typeof rel === 'string' && rel.length <= 200 && /^[\w@+.-]+(\/[\w@+.-]+)*$/.test(rel) && !rel.split('/').includes('..') && !NEVER_ADD.test(rel);
+/** Keeps a blocked file to add, in the state as saved now (a guard blocks after this, so nothing else saves it). Once per file, at
+ *  most ADD_MAX. True when it is kept (now or before). */
+function askAdd(dir, rel) {
+  const s = readState(dir);
+  if (!addable(rel) || !isOn(s)) return false;
+  if (needAdd(s).includes(rel)) return true;
+  if (needAdd(s).length >= ADD_MAX) return false;
+  s.needAdd = needAdd(s).concat(rel);
+  writeState(dir, s);
+  return true;
+}
+/** Files added from the kept list (`{ file, at }`): the result ok waits until each changed after its add, or the user drops it. */
+const toFinish = (state) => (state && Array.isArray(state.toFinish) ? state.toFinish : []);
+function unfinished(dir, state) {
+  return toFinish(state).filter((x) => { try { return fs.statSync(path.join(dir, x.file)).mtimeMs <= Date.parse(x.at); } catch (e) { return true; } }).map((x) => x.file);
 }
 function waiting(state) {
   const stop = stopWaiting(state); if (stop) return stop;
@@ -304,9 +331,9 @@ function factory() {
   return at ? require(at) : null;
 }
 /** The page builder's files in skills/flow/: live kit code, protected and tamper-checked like the hooks. */
-const PAGE_FILES = ['build-page.js', 'plan-page.js', 'modules-svg.js', 'page-template.html', 'plan-template.html', 'overview-template.html'];
+const PAGE_FILES = ['build-page.js', 'modules-svg.js', 'overview-template.html', 'parts/build.js', 'parts/change-picture.js', 'parts/fonts/Geist-Variable.woff2', 'parts/fonts/OFL.txt', 'parts/index.js', 'parts/interview-script.js', 'parts/interview-view.js', 'parts/interview.js', 'parts/look.css', 'parts/page.js', 'parts/plan-rules.js', 'parts/plan.js', 'parts/result-items.js', 'parts/result.js', 'parts/svg-check.js', 'parts/validate.js']; // every file the page builder loads: a new parts file is listed here (a test compares the list with the folder)
 /** The repo's module map (paths.modules, default modules.json), relative and lower-cased: editable in every phase, out of the seals. */
 function modulesRel(dir) { const p = ((readJson(dir + '/agentio.config.json', {}) || {}).paths || {}).modules; return lower(norm(typeof p === 'string' && p.trim() ? p.trim() : 'modules.json').replace(/^\.\//, '')); }
 function readStdin() { try { return JSON.parse(fs.readFileSync(0, 'utf8') || '{}'); } catch (e) { return {}; } }
 
-module.exports = { kitRoot, topDir, worktreeOf, PAGE_FILES, modulesRel, CLOSE_RULE, closeProblem, setting, switchesAt, factoryConfig, cardsDir, factory, APPROVAL_WORDS, APPROVAL_NAMED, wordsRe, guard, damaged, damagedLine, real, stateHome, mirrorPath, planHash, isType, walkFiles, TYPES, LABEL, PROOF_PHASES, quick, FIX_ROUNDS, REVIEW_ROUNDS, norm, lower, clean, projectDir, flowDir, statePath, readJson, readState, writeState, isOn, rel, globToRe, matchAny, isTestFile, noTest, testFirst, taskOf, currentTask, readConfig, detectConfig, run, tail, runChecks, treeHash, writeVerify, stepList, waiting, stopWaiting, readStdin, nocase, keyLower, home: () => norm(os.homedir()) };
+module.exports = { kitRoot, topDir, worktreeOf, PAGE_FILES, modulesRel, CLOSE_RULE, closeProblem, setting, switchesAt, factoryConfig, cardsDir, factory, APPROVAL_WORDS, APPROVAL_NAMED, wordsRe, guard, damaged, damagedLine, real, stateHome, mirrorPath, planHash, isType, walkFiles, TYPES, LABEL, PROOF_PHASES, quick, FIX_ROUNDS, REVIEW_ROUNDS, norm, lower, clean, projectDir, flowDir, statePath, readJson, readState, writeState, isOn, rel, globToRe, matchAny, isTestFile, noTest, testFirst, taskOf, currentTask, readConfig, detectConfig, run, tail, runChecks, treeHash, writeVerify, stepList, waiting, stopWaiting, readStdin, nocase, keyLower, needAdd, addLines, askAdd, addable, NEVER_ADD, SAFETY_FILES, toFinish, unfinished, home: () => norm(os.homedir()) };

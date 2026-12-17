@@ -9,18 +9,28 @@ const unescape = (s) => s.replace(/&(?:quot|#34|#39|apos|lt|gt|amp);/g, (m) => E
 const NOT_TYPED = /<coordinator-relay>|\[SYSTEM NOTIFICATION - NOT USER INPUT\]/; // a relay or an app notice
 // What an app may put before the envelope: reminders, notes, an upload line (@"/path" ...).
 const LEAD = /^\s*(?:<(system-reminder|system-note)\b[^>]*>[\s\S]*?<\/\1>|@"[^"\n]*")/;
-/** The person's own words in a prompt; '' when the prompt is not a person's message. */
-function said(prompt) {
+const HEADER = /^\s*\[Artifact comment sent to Claude\][^\r\n]*(?:\r?\n|$)/; // the app's header line, with an optional ;thread=<id>
+/** The person's words and where they came from: via 'typed' (a message, a mention, a decision) or 'comment' (an artifact comment wake). */
+function saidFrom(prompt) {
   const p = String(prompt || ''); let rest = p;
   for (let m = LEAD.exec(rest); m; m = LEAD.exec(rest)) rest = rest.slice(m[0].length);
   const wake = /^\s*<wake\b([^>]*)>/.exec(rest);
+  const no = { text: '', via: 'typed' };
   // No envelope at the start: a notice (also after reminders), or an envelope behind an unknown lead (fail closed), gives no words.
-  if (!wake) return NOT_TYPED.test(p) || /<wake\b[^>]*\breason="/.test(p) || !require('./flow-replan').fromUser(rest) ? '' : p.trim();
-  if (!/\breason="(?:mention|decision-chosen)"/.test(wake[1])) return '';
+  if (!wake) return NOT_TYPED.test(p) || /<wake\b[^>]*\breason="/.test(p) || !require('./flow-replan').fromUser(rest) ? no : { text: p.trim(), via: 'typed' };
+  // mention, decision-chosen, or an artifact comment the owner sent to Claude (reason contains "comment"; the exact envelope is a guess).
+  const reason = /\breason="([^"]*)"/.exec(wake[1]);
+  if (!reason || !/^(?:mention|decision-chosen|[^"]*comment[^"]*)$/.test(reason[1])) return no;
+  const via = reason[1] === 'mention' || reason[1] === 'decision-chosen' ? 'typed' : 'comment'; // a comment is only an interview answer (flow-turn)
   // Message text inside a wake is escaped (&lt;), so a <message> tag is the app's own: the trigger message from a person.
   for (const m of rest.matchAll(/<message\b([^>]*)>([\s\S]*?)<\/message>/g)) {
-    if (/\btrigger="true"/.test(m[1]) && /\bfrom="human"/.test(m[1]) && /\btrust="principal"/.test(m[1])) return unescape(m[2]).trim();
+    if (!(/\btrigger="true"/.test(m[1]) && /\bfrom="human"/.test(m[1]) && /\btrust="principal"/.test(m[1]))) continue;
+    const text = unescape(m[2]);
+    // The comment header marks a comment whatever the wake reason: a comment that arrives as a mention still never approves.
+    return HEADER.test(text) ? { text: text.replace(HEADER, '').trim(), via: 'comment' } : { text: text.trim(), via };
   }
-  return '';
+  return no;
 }
-module.exports = { said };
+/** The person's own typed words; '' when the prompt is not a person's message, or is an artifact comment (a comment never approves or commands). */
+const said = (prompt) => { const f = saidFrom(prompt); return f.via === 'typed' ? f.text : ''; };
+module.exports = { said, saidFrom };
