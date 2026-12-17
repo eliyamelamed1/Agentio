@@ -69,7 +69,7 @@ const CHECK_VIEW = '<div id="check-view" hidden><p class="morebar" id="more" hid
 const DOCK = '<div class="thread" id="thread"></div><div class="wbox"><textarea id="wtext" rows="1" placeholder="Write to Claude — ask or add anything" aria-label="Write to Claude"></textarea>'
   + '<button class="sendbtn" type="button" id="wsend" aria-label="Send" title="Send">' + icon('<path d="M2.5 8l11-5.5-4 11-2-4.5z"/><path d="M7.5 9l6-6.5"/>') + '</button></div>'
   + '<p class="wait" id="wwait" hidden>Claude is answering…</p>';
-const BUTTONS = [{ label: 'Back', id: 'back' }, { label: 'Use recommended', id: 'unsure' }, { label: 'Start', id: 'go', kind: 'primary', hidden: true }];
+const BUTTONS = [{ label: 'Back', id: 'back' }, { label: 'Use recommended', id: 'unsure' }, { label: 'Plan', id: 'plan', kind: 'secondary', hidden: true }, { label: 'Auto mode', id: 'auto', kind: 'primary', hidden: true }];
 
 function interviewPage(data) {
   const errs = validate('questions', data);

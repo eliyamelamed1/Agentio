@@ -13,7 +13,7 @@ Owner: "Approve, or tell me what to change. Nothing is built until you approve."
 Plain, present tense, sentence case, no full stops on labels, no filler (just, simply, please, note that). Lines ≤ 10 words. Numbers as digits. "I" is the agent, only where a sentence needs it.
 
 ## Fixed words (use exactly these, same in every style)
-- Buttons: Approve · Change plan (plan). Approve · Not approved (result). Back · Use recommended · Start (interview).
+- Buttons: Approve · Change plan (plan). Approve · Not approved (result). Back · Use recommended · Plan · Auto mode (interview; Auto mode is the primary button).
 - Plan sections: Spec · Tickets · What changes · Not doing · Could break · Price
 - Interview: "1 of 4", Check, Answers, Change (link), Not doing
 - Every question has a write-to-Claude box under the options; Claude answers there.
@@ -49,7 +49,7 @@ Per style, all 5 pages share the SAME frame, copied identically:
 - Asking never blocks: after writing to Claude, the owner can still pick an answer and go on. The reply lands in that question's thread; the stepper shows "Claude is answering" / "1 reply", and clicking it opens that question.
 - Answers and threads are saved (the page's database), never only in memory: a refresh or a new version keeps them.
 - Claude answers inside the page (the `sample` capability), with the task's facts in the prompt; when it cannot, Claude answers from the session into the same thread.
-- Start saves the answers with a "submitted" time; Claude reads them from the page, the owner pastes nothing.
+- Plan and Auto mode both save the answers with a "submitted" time and a mode ("plan" or "auto"); Claude reads them from the page, the owner pastes nothing. The copied text of Auto mode ends with the line "Mode: auto".
 - Whatever the owner writes on a page (answers, threads, notes) Claude reads by itself and folds into the plan; never asks the owner to paste, repeat or confirm it.
 - Every question ends with "Write my own answer" (an input + Use). A written answer counts like a picked one: it shows in the stepper and in Check.
 - Under the options: a "Chat with Claude" block, messages above the input like a chat, an empty-state line "Ask anything. You can keep answering meanwhile."

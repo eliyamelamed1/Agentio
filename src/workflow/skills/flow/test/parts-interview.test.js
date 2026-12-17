@@ -153,9 +153,9 @@ test('the chat dock is the approved one: thread, #wtext, #wsend, #wwait, placeho
   assert.doesNotMatch(h, /Ask anything|Chat with Claude/);
   assert.ok(h.indexOf('id="opts"') < h.indexOf('id="thread"') && h.indexOf('id="thread"') < h.indexOf('id="wtext"'));
 });
-test('the foot: Back · Use recommended · Start, bottom right, Start hidden until the check', () => {
+test('the foot: Back · Use recommended · Plan · Auto mode (T9 replaced Start), bottom right, hidden until the check', () => {
   const h = I.interviewPage(newData());
-  assert.match(h, /<div class="foot"><div class="actions"><button class="btn btn-secondary" type="button" id="back">Back<\/button><button class="btn btn-secondary" type="button" id="unsure">Use recommended<\/button><button class="btn btn-primary" type="button" id="go" hidden>Start<\/button><\/div><\/div>/);
+  assert.match(h, /<div class="foot"><div class="actions"><button class="btn btn-secondary" type="button" id="back">Back<\/button><button class="btn btn-secondary" type="button" id="unsure">Use recommended<\/button><button class="btn btn-secondary" type="button" id="plan" hidden>Plan<\/button><button class="btn btn-primary" type="button" id="auto" hidden>Auto mode<\/button><\/div><\/div>/);
   assert.equal((h.match(/class="foot"/g) || []).length, 1);
   assert.match(h, /<li class="cur"><span class="ic"><\/span><a href="#" data-stage="interview" aria-current="step">Interview<\/a>/);
 });

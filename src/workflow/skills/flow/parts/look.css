@@ -665,5 +665,15 @@ aside{order:-1}@media(min-width:861px){aside{border-left:0;border-right:1px soli
 .qnum .cert{margin-left:10px;font-size:12.5px;font-weight:400;color:var(--ink-3)}
 .qnum .cert:empty{display:none}
 .qnum .cert::before{content:"·";margin-right:6px}
-/* the right column is the ONE scroller: with tall options (pictures) the chat input stays pinned to its bottom edge */
 @media (min-width:861px){.qcard{overflow:visible;padding-right:10px !important}} /* 10px: the gutter the scrolling card used to reserve */
+
+/* T9 chat dock: the right column does not scroll as a whole; only the question scrolls (tall options with pictures), so the grey
+   thread panel and the input bar always sit at its bottom, thread above the input. A sticky input over a long question used to be
+   drawn ABOVE the thread. */
+@media (min-width:861px){
+  .cols2 > .b{overflow:hidden}
+  .qcard{flex:1 1 auto !important;min-height:0 !important}
+  #ask-view,#check-view{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain}
+  .dockline,.thread,.wbox{flex:none}
+  .thread,.thread:empty{height:clamp(96px,18vh,210px)} /* a shorter panel on a short screen leaves the question room */
+}

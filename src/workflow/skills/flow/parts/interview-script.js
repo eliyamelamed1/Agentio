@@ -5,7 +5,7 @@
 //   followUpState and followUpPrompt (parts/interview.js).
 // What it keeps from the approved sample: answers saved in the page database (answers/main {ans, submitted}), one thread per
 // question (threads/q<k>, qc for the check screen), follow-ups in the collection "extra", Claude answering through the
-// "sample" capability, and the answer text copied by Start. Owner-facing copy is unchanged.
+// "sample" capability, and the answer text copied by Plan or Auto mode (answers/main also gets mode "plan" or "auto"). Owner-facing copy is unchanged.
 /* global D, CERT_GOAL, MAX_EXTRA, GROUPS, IC_X, escHtml, showOrder, answerLabel, stepperHtml, optionsHtml, questionLabel, followUpState, followUpPrompt */
 function runtime() {
   const TITLE = D.title;
@@ -57,7 +57,7 @@ function runtime() {
     const checking = i >= N;
     setTimeout(renderThread);
     $("ask-view").hidden = checking; $("check-view").hidden = !checking;
-    $("unsure").hidden = checking; $("go").hidden = !checking;
+    $("unsure").hidden = checking; $("plan").hidden = !checking; $("auto").hidden = !checking;
     $("back").disabled = !checking && showOrder(Q).indexOf(i) === 0;
     renderSteps();
     remember();
@@ -65,7 +65,7 @@ function runtime() {
       $("build").innerHTML = allLines().map((l) => "<li>" + E(l) + "</li>").join("");
       $("notdoing").innerHTML = D.notDoing.map((l) => "<li>" + IC_X + "<span>" + E(l) + "</span></li>").join("");
       $("copied").textContent = "";
-      if (focus) $("go").focus();
+      if (focus) $("plan").focus();
       return;
     }
     const q = Q[i];
@@ -203,14 +203,17 @@ function runtime() {
     returnTo = null; i = +b.dataset.q; render(true);
   });
   $("morego").addEventListener("click", () => { i = firstOpen(); render(true); });
-  $("go").addEventListener("click", () => {
+  const AUTO_LINE = "Mode: auto"; // the one signal the flow reads: answers/main mode, and this last line of the copied text
+  function send(mode) {
     const ord = showOrder(Q);
     const threads = ord.concat(["c"]).flatMap((q) => { const t = TH[q] || []; return t.length ? ["", (q !== "c" ? "Q" + (ord.indexOf(q) + 1) : "Check") + " thread:"].concat(t.map((m) => m.who + " " + m.t + ": " + m.text)) : []; });
-    const text = [TITLE, ""].concat(ord.map((k, p) => (p + 1) + ". " + Q[k].title + " " + lab(k)), ["", "What changes:"], allLines().map((l) => "- " + l), threads).join("\n");
-    if (DB) DB.doc("answers/main").set({ ans: ans.slice(), submitted: new Date().toISOString() }).catch(() => {});
+    const text = [TITLE, ""].concat(ord.map((k, p) => (p + 1) + ". " + Q[k].title + " " + lab(k)), ["", "What changes:"], allLines().map((l) => "- " + l), threads).concat(mode === "auto" ? [AUTO_LINE] : []).join("\n");
+    if (DB) DB.doc("answers/main").set({ ans: ans.slice(), submitted: new Date().toISOString(), mode }).catch(() => {});
     const done = () => { $("copied").textContent = "Sent to Claude"; };
     if (navigator.clipboard) navigator.clipboard.writeText(text).then(done, done); else done();
-  });
+  }
+  $("plan").addEventListener("click", () => send("plan"));
+  $("auto").addEventListener("click", () => send("auto"));
 
   if (saved) { applyAns(savedAns); if (Number.isInteger(saved.i) && saved.i >= 0 && saved.i <= N) i = saved.i; }
   render(false);
