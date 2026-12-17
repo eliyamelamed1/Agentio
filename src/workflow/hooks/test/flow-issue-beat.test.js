@@ -44,12 +44,16 @@ async function until(check) { const end = Date.now() + 15000; while (Date.now() 
 const marked = () => read('comments').filter((c) => String(c.body).startsWith(I.MARKER));
 /** The last write's record, dated `ago` ms before now. */
 const lastWrite = (d, ago) => { fs.writeFileSync(path.join(d, '.flow', 'issue.json'), JSON.stringify({ at: new Date(Date.now() - ago).toISOString(), ok: true, line: null, id: 700 })); fs.rmSync(path.join(d, '.flow', 'issue.beat'), { force: true }); };
-async function started() { reset(); const d = repo(); assert.equal(cli(d, 'start', 'feature', 'add login', '--issue', '5').code, 0); assert.ok(await until(() => marked().length === 1)); await new Promise((r) => setTimeout(r, 300)); return d; }
+/** The flow's writer has finished: its result is written and its lock is gone. A slow machine (Windows CI) still runs the label
+ *  and assignee calls after the comment shows, so waiting for the comment alone lets those calls land in the next count or test. */
+const settled = (d) => until(() => fs.existsSync(path.join(d, '.flow', 'issue.json')) && !fs.existsSync(path.join(d, '.flow', 'issue.lock')) && !fs.existsSync(path.join(d, '.flow', 'issue.pending')));
+async function started() { reset(); const d = repo(); assert.equal(cli(d, 'start', 'feature', 'add login', '--issue', '5').code, 0); assert.ok(await until(() => marked().length === 1)); assert.ok(await settled(d), 'the start\'s write ended'); return d; }
 
 test('heartbeat: a hook event with the last write 61 minutes old writes the comment again', async () => {
   const d = await started(); lastWrite(d, 61 * MIN); const before = calls();
   T.onEvent(d, state(d), 'PreToolUse', { tool_name: 'Bash', tool_input: { command: 'ls' } });
   assert.ok(await until(() => calls() > before && fs.existsSync(path.join(d, '.flow', 'issue.json')) && Date.now() - Date.parse(JSON.parse(fs.readFileSync(path.join(d, '.flow', 'issue.json'), 'utf8')).at) < MIN), 'written again');
+  assert.ok(await settled(d), 'the beat\'s write ended');
   assert.equal(marked().length, 1);
 });
 
@@ -69,7 +73,7 @@ test('heartbeat: many events in one hour start one write, not one each', async (
   assert.equal(fs.statSync(path.join(d, '.flow', 'issue.beat')).mtimeMs, at, 'no second beat inside the hour');
   // the one write it started ends before the next test resets the stand-in's files
   await until(() => { try { return Date.now() - Date.parse(JSON.parse(fs.readFileSync(path.join(d, '.flow', 'issue.json'), 'utf8')).at) < MIN; } catch (e) { return false; } });
-  await new Promise((r) => setTimeout(r, 300));
+  assert.ok(await settled(d), 'the beat\'s write ended');
 });
 
 test('restart: start --issue on an issue with an old Flow state keeps its text in RESUME.md and resets the same comment', async () => {
@@ -79,9 +83,11 @@ test('restart: start --issue on an issue with an old Flow state keeps its text i
   const resume = fs.readFileSync(path.join(d, '.flow', 'RESUME.md'), 'utf8');
   assert.match(resume, /T2 Sync \(current\)/); assert.match(resume, /Build \(4 of 9\)/);
   assert.ok(await until(() => marked().length === 1 && marked()[0].id === 777 && /Interview/.test(marked()[0].body) && !/T2 Sync/.test(marked()[0].body)), JSON.stringify(marked()));
+  assert.ok(await settled(d), 'the start\'s write ended');
 });
 
-test('restart: an issue with no Flow state comment leaves no RESUME.md', () => {
+test('restart: an issue with no Flow state comment leaves no RESUME.md', async () => {
   reset(); const d = repo(); assert.equal(cli(d, 'start', 'feature', 'add login', '--issue', '5').code, 0);
   assert.ok(!fs.existsSync(path.join(d, '.flow', 'RESUME.md')));
+  assert.ok(await settled(d), 'the start\'s write ended');
 });
