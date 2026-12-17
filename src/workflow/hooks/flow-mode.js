@@ -25,5 +25,5 @@ const required = () => process.env.AGENTIO_TEST !== '1' || process.env.AGENTIO_M
 /** Why the questions phase cannot be left yet, or null. */
 const why = (state) => (chosen(state) || !required() ? null : 'no mode is chosen for this task. Ask the user to pick one: a line "Mode: auto" or "Mode: plan" in their answer, or type flow auto / flow plan.');
 /** The status line. */
-const line = (state) => 'Mode: ' + mode(state) + (chosen(state) ? '' : ' (not chosen yet; Plan mode until then)');
+const line = (state) => 'Mode: ' + mode(state) + (chosen(state) ? '' : ' (not chosen yet; Plan until then)');
 module.exports = { MODES, mode, chosen, fromAnswer, set, late, why, line };

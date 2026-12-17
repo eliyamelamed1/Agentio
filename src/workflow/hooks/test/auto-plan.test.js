@@ -1,0 +1,68 @@
+'use strict';
+// Auto mode: after a fresh critic signs the plan, the agent approves it itself with STATE auto-ok (flow-approve.js). Plan mode keeps
+// the user's /flow ok; auto-ok there, or with no signed critic of this plan, or with a stale page, approves nothing.
+const test = require('node:test'); const assert = require('node:assert'); const fs = require('fs');
+const HH = require('./helper');
+
+/** A feature flow at the plan stop, its page built and its critic signed, in the mode the user typed. */
+function atPlan(mode) { const d = HH.project(); HH.at(d, 'plan'); if (mode) HH.say(d, 'flow ' + mode); return d; }
+
+test('auto-plan: auto mode and a signed critic -> STATE auto-ok approves the plan, with a receipt naming auto mode', () => {
+  const d = atPlan('auto');
+  const r = HH.cli(d, 'auto-ok');
+  assert.equal(r.code, 0, r.err);
+  assert.match(r.out, /Auto mode approved the plan/); assert.match(r.out, /the plan, by auto mode \(the user's pick\)/); assert.match(r.out, /next/);
+  const s = HH.state(d); assert.equal(s.approvals.plan, true); assert.equal(s.approvedPlan, HH.L.planHash(d));
+  assert.ok(s.receipts.plan && s.receipts.plan.by === 'auto', 'the plan receipt is kept, marked auto');
+  assert.match(HH.cli(d, 'status').out, /the plan, by auto mode \(the user's pick\)/);
+  const n = HH.cli(d, 'next'); assert.equal(n.code, 0, n.err); assert.notEqual(HH.state(d).phase, 'plan');
+});
+
+test('auto-plan: Plan mode (picked or never picked) -> auto-ok is refused; wait for the user\'s /flow ok', () => {
+  for (const mode of ['plan', null]) {
+    const d = atPlan(mode);
+    const r = HH.cli(d, 'auto-ok');
+    assert.equal(r.code, 1, String(mode)); assert.match(r.err, /Plan mode/); assert.match(r.err, /\/flow ok/);
+    assert.equal(HH.state(d).approvals.plan, false);
+  }
+});
+
+test('auto-plan: auto mode with no signed critic of this plan, or a stale page -> refused with the reason', () => {
+  const d1 = atPlan('auto'); fs.rmSync(d1 + '/.flow/PLAN-CRITIC.md');
+  let r = HH.cli(d1, 'auto-ok'); assert.equal(r.code, 1); assert.match(r.err, /PLAN-CRITIC\.md is missing/); assert.equal(HH.state(d1).approvals.plan, false);
+  // The plan changed and its page was rebuilt, but the critic signed the old one.
+  const d2 = atPlan('auto'); const p = JSON.parse(fs.readFileSync(d2 + '/.flow/plan.json', 'utf8')); p.title = 'changed';
+  fs.writeFileSync(d2 + '/.flow/plan.json', JSON.stringify(p)); HH.page(d2);
+  r = HH.cli(d2, 'auto-ok'); assert.equal(r.code, 1); assert.match(r.err, /stale/); assert.equal(HH.state(d2).approvals.plan, false);
+  // The critic signed the changed plan, but the page shows the old one.
+  const d3 = atPlan('auto'); const q = JSON.parse(fs.readFileSync(d3 + '/.flow/plan.json', 'utf8')); q.title = 'changed';
+  fs.writeFileSync(d3 + '/.flow/plan.json', JSON.stringify(q)); HH.critic(d3);
+  r = HH.cli(d3, 'auto-ok'); assert.equal(r.code, 1); assert.match(r.err, /page was built/); assert.equal(HH.state(d3).approvals.plan, false);
+  // No page at all.
+  const d4 = atPlan('auto'); fs.rmSync(d4 + '/.flow/plan.html');
+  r = HH.cli(d4, 'auto-ok'); assert.equal(r.code, 1); assert.match(r.err, /no plan page/); assert.equal(HH.state(d4).approvals.plan, false);
+});
+
+test('auto-plan: auto-ok outside the plan stop approves nothing', () => {
+  const d = HH.project(); HH.at(d, 'build', { mode: 'auto' });
+  const r = HH.cli(d, 'auto-ok'); assert.equal(r.code, 1); assert.match(r.err, /plan stop/);
+});
+
+test('auto-plan: /flow ok in Plan mode still approves the plan, as before', () => {
+  const d = atPlan('plan');
+  const r = HH.say(d, '/flow ok');
+  assert.match(r.out, /The user approved the plan\. \.flow\/plan\.json and tasks\.json are now frozen\. Run: .* next/);
+  assert.equal(HH.state(d).approvals.plan, true);
+});
+
+test('auto-plan: in auto mode the plan stop names STATE auto-ok and does not stop for the user; Plan mode still does', () => {
+  const a = atPlan('auto');
+  const out = HH.say(a, 'hello there').out;
+  assert.match(out, /auto-ok/); assert.doesNotMatch(out, /NEED YOU/); assert.doesNotMatch(out, /Reply \/flow ok/);
+  const s = { phase: 'plan', approvals: { plan: false }, mode: 'auto' };
+  assert.equal(HH.L.stopWaiting(s), null); assert.equal(HH.L.waiting(s), null); assert.match(HH.L.autoStop(s), /STATE auto-ok/);
+  const p = atPlan('plan');
+  const po = HH.say(p, 'hello there').out;
+  assert.match(po, /NEED YOU/); assert.match(po, /Reply \/flow ok/); assert.doesNotMatch(po, /auto-ok/);
+  assert.equal(HH.L.autoStop({ phase: 'plan', approvals: { plan: false }, mode: 'plan' }), null);
+});

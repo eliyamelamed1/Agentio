@@ -14,6 +14,7 @@ const IND = L.guard('independence'); // who wrote it does not review it (team/IN
 const R = L.guard('receipts');
 const T = require('./flow-timeline'); const ST = require('./flow-stats'); const P = require('./flow-pace'); const RP = require('./flow-replan'); const RPT = require('./flow-report'); const C = require('./flow-compact');
 const M = require('./flow-mode'); // Plan or Auto mode, the user's pick per task
+const AP = require('./flow-approve'); // the plan approval, shared with auto mode's STATE auto-ok
 const U = require('./flow-turn-user'); // the user's typed "flow report ...", "flow page ..." and "/compact"
 // The priority of each text (guards/launch.js caps a turn's text by it): 1 the answer to the user's own approval-type action (and
 // any refusal of it), 2 alarms (SEAL BROKEN, KIT CHANGED, a damaged state), 3 the flow's phase text. 1 and 2 are never dropped.
@@ -181,20 +182,8 @@ function turn(input) {
     }
     if (broken.has(dir) && waits(state)) { out.push('Nothing was approved: a sealed file changed, or a file outside the task (see the first lines). It must be restored, or the user types seal ok (scope ok for files outside the task).'); return; }
     if (state.kitChanged && waits(state)) { out.push('Nothing was approved: the kit changed during this flow (see the first line). Only the user can accept that, by typing kit ok.'); return; }
-    if ((state.phase === 'plan' || RP.ready(state)) && !state.approvals.plan) { // the plan stop, or a changed plan mid-flow (flow-replan.js)
-      if (!page('plan.html')) { out.push('The user said ok, but there is no plan page yet, so nothing was approved. Build .flow/plan.html and show it.'); return; }
-      const built = (/<meta name="flow-plan" content="([0-9a-f]+)">/.exec(fs.readFileSync(L.flowDir(dir) + '/plan.html', 'utf8')) || [])[1];
-      if (built !== L.planHash(dir)) { out.push('The user said ok, but plan.json or tasks.json changed after the page was built, so the user did not see this plan. Nothing was approved. Rebuild the page (PAGE plan) and ask again.'); return; }
-      // The plan critic's record must come from an agent that did not write the plan, and must be of this plan (team/INDEPENDENCE.md).
-      // Not for a changed plan the loose way showed with no checker rounds (flow-replan.js unsigned): the user's ok is the check.
-      const ind = RP.unsigned(state) ? { ok: true, mode: null } : IND.check(dir, state, 'critic');
-      if (!ind.ok) { out.push('Nothing was approved: ' + ind.why); return; }
-      const re = state.replan ? RP.apply(dir, state) : null; if (re && re.error) { out.push('Nothing was approved: ' + re.error); return; }
-      state.approvals.plan = true; state.approvedPlan = L.planHash(dir); S.sealPlan(dir, state); receipt(dir, re ? 'the changed plan' : 'the plan'); kept(state, 'plan'); state.userPlan = require('./flow-supervisor').planOf(re ? state.tasks : RP.read(dir, state).tasks); // the last plan the user approved
-      if (re) { out.push(re.text + ' Go on with the work.', ind.mode ? IND.modeLine(ind.mode) : 'No checker signed it (the loose way): a checker\'s notes go to the builders\' briefs and the result page, never into this plan.'); return; }
-      if (state.card && L.factory()) L.factory().onPlanApproved(dir, state); // the card is built now; its tier and acceptance are kept
-      const PT = require('./flow-parts'); state.parts = PT.keep(dir) || undefined; const filed = PT.file(dir, state); // a split plan: one issue per part (0037)
-      out.push('The user approved the plan. .flow/plan.json and tasks.json are now frozen. Run: ' + STATE_CLI + ' next', IND.modeLine(ind.mode)); if (filed) out.push(filed); return;
+    if (AP.waits(state)) { // the plan stop, or a changed plan mid-flow (flow-replan.js); the same steps as auto mode's STATE auto-ok
+      out.push(...AP.plan(dir, state, 'user', { receipt: (what) => receipt(dir, what), kept, cli: STATE_CLI }).lines); return;
     }
     if (state.phase === 'explain' && !state.approvals.explain) {
       if (!page('explain.html')) { out.push('The user said ok, but there is no explain page yet, so nothing was approved. Build .flow/explain.html and show it.'); return; }
@@ -242,11 +231,11 @@ function turn(input) {
     } else if (verb === 'add') {
       const t = L.currentTask(state);
       if (t) { t.files = (t.files || []).concat(cmd[2]); receipt(dir, 'adding ' + cmd[2] + ' to task ' + t.id); out.push('The user added ' + cmd[2] + ' to task ' + t.id + '.'); }
-    } else if (plainOk && !answerOnly && L.stopWaiting(state)) { // a bare ok is the approval of the STOP, never the answer to a question that waits beside it
+    } else if (plainOk && !answerOnly && L.stopWaiting(state, true)) { // a bare ok is the approval of the STOP, never the answer to a question that waits beside it (the user's own ok: auto mode too)
       approve(); okUsed = true;
       if (asked && state.needYou) out.push('Still open for the user: "' + asked + '". The ok approved the stop; it did not answer this.');
-    } else if (plainOk && !answerOnly && L.waiting(state) && !asked) approve();
-    else if (plainOk && !L.waiting(state) && !state.paused) out.push('Nothing was approved: nothing waits for approval right now (phase: ' + state.phase + '). Take the message as it is.');
+    } else if (plainOk && !answerOnly && L.waiting(state, true) && !asked) approve();
+    else if (plainOk && !L.waiting(state, true) && !state.paused) out.push('Nothing was approved: nothing waits for approval right now (phase: ' + state.phase + '). Take the message as it is.');
     else if (prompt && RP.fromUser(prompt) && !plainOk && !state.paused && state.phase === 'explain' && !state.approvals.explain && !kitOk && !sealOk && !scopeOk && !depthOk && !report && !compact) T.add(dir, { k: 'reopen' }); // words, not an ok, at the explain stop: the user found something (an escape)
     // Words at the plan stop that are not its ok, a command or an answer: a change asked there (the record's comfort part).
     if (prompt && RP.fromUser(prompt) && !plainOk && !cmd && !approveNamed && !answerOnly && !asked && !state.paused && (state.phase === 'plan' || RP.ready(state)) && !state.approvals.plan && !kitOk && !sealOk && !scopeOk && !depthOk && !report && !compact) T.add(dir, { k: 'ask', page: 'plan' });
@@ -284,7 +273,7 @@ function turn(input) {
       '[flow] Task: ' + state.task + ' (type: ' + state.type + ')',
       'Start your reply with this step list (= your task list), then ONE short line on what you do next:',
       L.stepList(state),
-      wait ? 'NEED YOU: ' + wait + '\nEnd your reply with: 🔴 Need you: <that, in under 12 words>. Do not continue past this point.' + (good ? '\n' + good : '') : 'Nothing waits for the user. Keep going alone; do not ask for permission.',
+      wait ? 'NEED YOU: ' + wait + '\nEnd your reply with: 🔴 Need you: <that, in under 12 words>. Do not continue past this point.' + (good ? '\n' + good : '') : 'Nothing waits for the user. Keep going alone; do not ask for permission.' + (L.autoStop(state) ? '\n' + L.autoStop(state) : ''),
       'Commands: STATE = ' + STATE_CLI + ' · PAGE = ' + PAGE_CLI + ' (run from the repo root).',
       'Rules: follow the flow skill. Change phase only with: STATE next (it checks the gate). Stay inside the task files. Record decisions in .flow/DECISIONS.md, out-of-scope ideas in .flow/LATER.md.'
     );
