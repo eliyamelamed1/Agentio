@@ -82,3 +82,8 @@ Per style, all 5 pages share the SAME frame, copied identically:
 - The page picks up new questions by itself (live, plus a check every 5 s) and merges them quietly: no reload, no jump, nothing typed is lost, the current question stays. New ones go to the end of the list under their section, with a "new" mark that fades; "N of M" updates quietly.
 - A refresh or a new version restores everything: answers, drafts in both write boxes, the current question, its thread. No flash, no visible reset.
 - Check appears only when every question, new ones included, is answered. A question added while he is on Check shows a quiet line at its top, "1 more question · Go to it", never a popup.
+
+## Round 12 (owner, 17 Dec): pages are built by code from the parts
+- Stage pages are no longer written by hand: code builds them from `src/workflow/skills/flow/parts/` (nav, header, chip, table, foot, shell; one CSS, one script) from JSON data, and refuses a field the parts do not know. The same data in any key order gives the same bytes.
+- The approved compact look lives in `parts/look.css`: flat option list, white right column, chat pinned at the bottom of the right column (no chat heading; a grey scrolling panel), Enter sends and Shift+Enter makes a new line, the "Claude is answering" pill inside the input bar, and the buttons in a bar at the bottom right.
+- A look change is made in `parts/look.css` only, never in a page, and the golden files change in the same PR.
