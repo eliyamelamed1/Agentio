@@ -91,7 +91,8 @@ function ship(dir, root, state, args) {
   // only while a flow is open), and a changed, unsafe or main-like name pushes nothing.
   if (auto && !stopped) {
     if (state.trunk && state.trunk !== develop) return stop('branches.develop changed since the flow closed ("' + state.trunk + '" then, "' + develop + '" now): auto mode ships to the branch named at the close only. Nothing was pushed. Put it back, or ship this work by hand.');
-    const bad = trunkWhy(dir, state.trunk || develop, main); if (bad) return stop(bad);
+    const bad = trunkWhy(dir, state.trunk || develop, main);
+    if (bad) return stop(bad);
   }
   if (branch === 'HEAD') return stop('no branch is checked out. Ship works from a work branch.');
   if (branch === main) return stop('this is ' + main + ', the main branch: ship works from a work branch only. Move the work to a branch (git switch -c <type>/<name>), then ship.');
@@ -103,7 +104,8 @@ function ship(dir, root, state, args) {
     return dirty && dirty.length ? dirty.length + ' changed file(s) are not committed (' + dirty[0].replace(/^\S+\s+/, '') + '): the push would leave them out. Commit them, then ship again.' : null;
   };
   if (stopped) {
-    const prot = protectedWhy(dir, branch, main, develop); if (prot) return stop(prot);
+    const prot = protectedWhy(dir, branch, main, develop);
+    if (prot) return stop(prot);
     if (rec) return stop('branch ' + branch + ' has pull request #' + rec.pr + ' (its auto-merge may be on): a stopped auto flow pushes to a branch of its own. Move the work (git switch -c <type>/<name>), then ship again.');
     const not = ready();
     if (not) return stop(not);
@@ -129,11 +131,13 @@ function ship(dir, root, state, args) {
   const trunk = again ? again.trunk || main : auto ? develop : main;
   const own = closed && auto && (!again || again.flow === state.started);
   if (own) {
-    // The folder is written at the close (flow-approve.js); a failed write, or a close by the user's own ok before this fix, leaves none: write it here.
+    // The folder is written at the close (flow-approve.js); a failed write, or a close by the user's own ok before this fix, leaves none:
+    // write it here.
     if (!state.runDir || !fs.existsSync(path.join(dir, state.runDir, 'result.html'))) {
       try { state.runDir = require('./flow-stats').writeRun(dir, state); L.writeState(dir, state); } catch (e) { return stop('the result folder of this auto run could not be written: ' + String(e.message || e).split('\n')[0] + '. Nothing was shipped.'); }
     }
-    const w = runWhy(dir, state); if (w) return stop(w);
+    const w = runWhy(dir, state);
+    if (w) return stop(w);
   }
   // a. the cheap checks
   for (const c of CHEAP.filter((x) => x.files.every((f) => fs.existsSync(dir + '/' + f)))) {

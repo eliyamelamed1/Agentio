@@ -237,7 +237,8 @@ const autoMode = (state) => require('./flow-mode').mode(state) === 'auto';
  *  In auto mode the plan and the result are no stop for the user (autoStop says what the agent does there); any: the stop in any
  *  mode, for the user's own bare ok, which still approves it. */
 function stopWaiting(state, any) {
-  // A changed plan (a replan) is the user's stop in auto mode too: plan changes only come from the user's words, so only their own ok approves it.
+  // A changed plan (a replan) is the user's stop in auto mode too: plan changes only come from the user's words, so only their own ok
+  // approves it.
   const plan = any || !autoMode(state) || planWaits(state) === 'changed plan' ? planWaits(state) : null;
   if (plan) return 'approve the ' + plan + ' ' + (plan === 'plan' ? 'page ' : '') + '(.flow/plan.html). Reply /flow ok, or say what to change.' + (plan !== 'plan' && autoMode(state) ? ' Auto mode too: only the user\'s own /flow ok approves a changed plan.' : '');
   if (state.phase === 'explain' && !state.approvals.explain && (any || !autoMode(state))) return 'check the explain page (.flow/explain.html). Reply /flow ok, or say what is wrong.';
