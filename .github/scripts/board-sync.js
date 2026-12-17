@@ -14,7 +14,7 @@ const API = 'https://api.github.com';
 
 /** The column an issue goes to: the label just added when it names a column, else its only column label; null when it has none or
  *  several (nothing moves). drop: the other column labels, to take off. names: the column names (the Status options). */
-const DONE_COLUMN = 'Approved (Result)';
+const DONE_COLUMN = 'Staging'; // merged to develop is on staging (0045); Approved (Result) is only for a result not merged yet
 
 /** What a closed issue needs: 'remove' (not planned), the done column to label it with, or null (open, or already done).
  *  names: the columns in board order; a label at or after DONE_COLUMN counts as done. */
