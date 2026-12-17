@@ -7,7 +7,9 @@
 const cp = require('child_process');
 
 const MARKER = '<!-- agentio-flow-state -->';
-const SETTLE_MS = 15 * 60000; const PAGE_SIZE = 100; const LIMIT_MS = 30000;
+const SETTLE_MS = 15 * 60000;
+const PAGE_SIZE = 100;
+const LIMIT_MS = 30000;
 const COLUMNS = ['Todo', 'Task enrichment (interview + plan)', 'Approved (task)', 'In progress', 'Approved (Result)', 'Staging', 'Production'];
 const [, ENRICH, APPROVED, BUILDING] = COLUMNS;
 
@@ -22,9 +24,11 @@ function expected(body) {
 function drift(issues, now) {
   const out = [];
   for (const i of issues) {
-    const f = i.flow; if (!f || !/^## Flow state · Running/m.test(f.body)) continue;
+    const f = i.flow;
+    if (!f || !/^## Flow state · Running/m.test(f.body)) continue;
     if (!(now - Date.parse(f.updated_at) > SETTLE_MS)) continue;
-    const want = expected(f.body); const have = i.labels.filter((l) => COLUMNS.includes(l));
+    const want = expected(f.body);
+    const have = i.labels.filter((l) => COLUMNS.includes(l));
     if (have.length === 1 && have[0] === want) continue;
     out.push({ number: i.number, line: '#' + i.number + ' ' + i.title + ': its Flow state step wants "' + want + '", the issue has ' + (have.length ? have.map((l) => '"' + l + '"').join(', ') : 'no column label') + '.' });
   }
@@ -57,5 +61,7 @@ module.exports = { drift, expected, check, COLUMNS, MARKER, all, ghGet };
 if (require.main === module) {
   const repo = process.argv[2] || process.env.GITHUB_REPOSITORY;
   if (!repo) { process.stderr.write('usage: board-drift.js <owner/name> (or GITHUB_REPOSITORY)\n'); process.exit(2); }
-  const r = check(repo, ghGet, Date.now()); process.stdout.write(r.out); process.exit(r.code);
+  const r = check(repo, ghGet, Date.now());
+  process.stdout.write(r.out);
+  process.exit(r.code);
 }

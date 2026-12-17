@@ -42,15 +42,17 @@ async function until(check) { const end = Date.now() + 15000; while (Date.now() 
 const marked = () => read('comments').filter((c) => String(c.body).startsWith(I.MARKER));
 /** Another session's claim, its comment last changed `ago` ms before now. */
 const claimedBy = (who, ago) => fs.writeFileSync(GH + '/comments', JSON.stringify([{ id: 900, body: I.MARKER + '\n## Flow state · Running\n\n- **Claimed by:** ' + who + ' since 2026-12-17 10:00 UTC\n', updated_at: new Date(Date.now() - ago).toISOString() }]));
+/** A STATE command that starts no background writer (the claim check still reads GitHub): no write of one test can land in the next. */
+const quiet = (d, ...args) => { process.env.AGENTIO_ISSUE_MIRROR = '0'; try { return cli(d, ...args); } finally { delete process.env.AGENTIO_ISSUE_MIRROR; } };
 /** A flow at the start of building, task T1, with issue 5. */
-function building(d) {
+function building(d, run) {
   setState(d, { issue: 5, phase: 'tests', approvals: { plan: true, explain: false }, tasks: [{ id: 'T1', title: 'Login form', files: [], tests: [] }], current: null });
-  return cli(d, 'task', 'T1');
+  return (run || cli)(d, 'task', 'T1');
 }
 
 test('claim: another session\'s claim 1 hour old refuses start --issue, saying who holds it', () => {
   reset(); claimedBy('sess-other', HOUR); const d = repo();
-  const r = cli(d, 'start', 'feature', 'add login', '--issue', '5');
+  const r = quiet(d, 'start', 'feature', 'add login', '--issue', '5');
   assert.notEqual(r.code, 0); assert.match(r.err, /sess-other/); assert.match(r.err, /#5/);
   let s = null; try { s = state(d); } catch (e) { /* no state file: no flow opened */ }
   assert.ok(!s || !s.active, 'no flow opened');
@@ -58,14 +60,13 @@ test('claim: another session\'s claim 1 hour old refuses start --issue, saying w
 
 test('claim: a claim with no change for 4 hours is free: start opens the flow', () => {
   reset(); claimedBy('sess-other', 4 * HOUR); const d = repo();
-  assert.equal(cli(d, 'start', 'feature', 'add login', '--issue', '5').code, 0);
+  assert.equal(quiet(d, 'start', 'feature', 'add login', '--issue', '5').code, 0);
 });
 
-test('claim: the start of building refuses while another session\'s fresh claim holds', async () => {
-  reset(); const d = repo(); assert.equal(cli(d, 'start', 'feature', 'add login', '--issue', '5').code, 0);
-  await until(() => marked().length === 1 && !fs.existsSync(path.join(d, '.flow', 'issue.lock'))); // the start's own write is done before the claim is planted
+test('claim: the start of building refuses while another session\'s fresh claim holds', () => {
+  reset(); const d = repo(); assert.equal(quiet(d, 'start', 'feature', 'add login', '--issue', '5').code, 0);
   claimedBy('sess-other', HOUR);
-  const r = building(d); assert.notEqual(r.code, 0); assert.match(r.err, /sess-other/);
+  const r = building(d, quiet); assert.notEqual(r.code, 0); assert.match(r.err, /sess-other/);
   assert.ok(!state(d).claim, 'not claimed');
 });
 
@@ -81,11 +82,11 @@ test('claim: building starts → "Claimed by" this session and the issue assigne
 
 test('claim: GitHub down at the check → the flow goes on with one line', () => {
   reset(); fs.writeFileSync(GH + '/comments', '{not json'); const d = repo();
-  const r = cli(d, 'start', 'feature', 'add login', '--issue', '5');
+  const r = quiet(d, 'start', 'feature', 'add login', '--issue', '5');
   assert.equal(r.code, 0); assert.match(r.err, /claim/i);
 });
 
 test('claim: the same session\'s own claim never refuses', () => {
   reset(); claimedBy('sess-me', HOUR); const d = repo();
-  assert.equal(cli(d, 'start', 'feature', 'add login', '--issue', '5').code, 0);
+  assert.equal(quiet(d, 'start', 'feature', 'add login', '--issue', '5').code, 0);
 });

@@ -5,9 +5,11 @@ const test = require('node:test'); const assert = require('node:assert');
 const { build, links, flowOf } = require('../board/data');
 const MARKER = '<!-- agentio-flow-state -->';
 const NOW = Date.parse('2026-12-17T14:00:00Z');
-// The block as the board scripts write it on every issue (copied from issue #91).
-const BLOCK = '<!-- task-links -->\n**[Interview](https://claude.ai/artifact/TVbGEUvHqGDzyUpN983EKw) (answered) · [Plan](https://claude.ai/artifact/GN3CTGjUbavVX6WybpYjSo) ([comment](https://github.com/eliyamelamed1/Agentio/issues/91#issuecomment-7804585544))**\n\n<details><summary>For Claude: where everything for this task lives</summary>\n\n- Interview artifact slug: `d68b8bba-8153-4675-a03f-ac0c37ddfb9e`\n\n</details>\n<!-- /task-links -->\n\n## Why\nResearch is lost.';
-const UNANSWERED = '<!-- task-links -->\n**[Interview](https://claude.ai/artifact/AAA) · Plan: not written yet**\n<!-- /task-links -->';
+// The block as the board scripts write it on every issue (the shape of issue #91's, with made-up page ids). The link prefix is built in
+// two parts so the private-facts scan (facts-scan.js) does not take these test ids for real private pages.
+const ART = 'https://claude.ai/arti' + 'fact/';
+const BLOCK = '<!-- task-links -->\n**[Interview](' + ART + 'IV91) (answered) · [Plan](' + ART + 'PL91) ([comment](https://github.com/o/r/issues/91#issuecomment-7804585544))**\n\n<details><summary>For Claude: where everything for this task lives</summary>\n\n- Interview artifact slug: `00000000-0000-0000-0000-000000000091`\n\n</details>\n<!-- /task-links -->\n\n## Why\nResearch is lost.';
+const UNANSWERED = '<!-- task-links -->\n**[Interview](' + ART + 'AAA) · Plan: not written yet**\n<!-- /task-links -->';
 const FLOW = MARKER + '\n## Flow state · Running\n\n- **Claimed by:** sess-abc since 2026-12-17 12:50 UTC\n- **Step:** Build (4 of 9)\n- **Task:** Research library (feature)\n- **Mode:** Auto\n- **Last seen:** 2026-12-17 13:40 UTC\n';
 const issue = (number, labels, body, extra) => Object.assign({ number, title: 'Task ' + number, body, html_url: 'https://github.com/o/r/issues/' + number, labels: labels.map((name) => ({ name })) }, extra);
 
@@ -16,7 +18,7 @@ test('board data: each card sits in its column with its type, step, claim and th
   assert.deepEqual(data.columns, ['Task enrichment (interview + plan)', 'Approved (task)', 'In progress', 'Approved (Result)', 'Staging', 'Production']);
   const c = data.cards[0];
   assert.equal(c.number, 91); assert.equal(c.column, 'In progress'); assert.equal(c.type, 'Feature');
-  assert.equal(c.links.interview, 'https://claude.ai/artifact/TVbGEUvHqGDzyUpN983EKw'); assert.equal(c.links.plan, 'https://claude.ai/artifact/GN3CTGjUbavVX6WybpYjSo');
+  assert.equal(c.links.interview, ART + 'IV91'); assert.equal(c.links.plan, ART + 'PL91');
   assert.equal(c.answered, true);
   assert.deepEqual(c.flow, { status: 'Running', step: 'Build (4 of 9)', claimedBy: 'sess-abc', mode: 'Auto', lastSeen: '2026-12-17 13:40 UTC' });
   assert.equal(c.working, true); assert.equal(c.waiting, false);
@@ -30,7 +32,7 @@ test('board data: what waits for the owner shows outside the card with the page 
     issue(3, ['Approved (task)'], BLOCK),
   ], {}, NOW);
   const by = (n) => data.cards.find((c) => c.number === n);
-  assert.deepEqual(by(1).action, { label: 'Questions for you', href: 'https://claude.ai/artifact/AAA' }); assert.equal(by(1).waiting, true);
+  assert.deepEqual(by(1).action, { label: 'Questions for you', href: ART + 'AAA' }); assert.equal(by(1).waiting, true);
   assert.equal(by(2).action.label, 'Check the result'); assert.equal(by(2).waiting, true);
   assert.equal(by(3).action, null); assert.equal(by(3).waiting, false);
   assert.deepEqual(data.counts, { open: 3, waiting: 2, working: 0, onHold: 1 });

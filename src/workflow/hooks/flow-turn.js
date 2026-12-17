@@ -218,7 +218,9 @@ function turn(input) {
     const verb = answerOnly ? null : approveNamed ? 'ok' : cmd ? cmd[1].toLowerCase() : null;
     const asText = !cmd || answerOnly;
     const asked = state.needYou; // what the flow asked the user before this message
-    const IS = require('./flow-issue'); const mark = () => JSON.stringify([state.answered, state.approvals, state.active, state.mode]); const before = mark(); // the issue's Flow state comment follows these (flow-issue.js)
+    const IS = require('./flow-issue');
+    const mark = () => JSON.stringify([state.answered, state.approvals, state.active, state.mode]);
+    const before = mark(); // the issue's Flow state comment follows these (flow-issue.js)
     let okUsed = false; // a bare ok already spent on a stop: it is not also the answer to a question
     if (verb === 'off') { state.paused = true; receipt(dir, 'pausing the flow'); out.push('Flow paused by the user. Hooks are quiet until /flow on. Answer normally.'); }
     else if (verb === 'on') { state.paused = false; receipt(dir, 'resuming the flow'); out.push('Flow resumed.'); }
@@ -267,7 +269,8 @@ function turn(input) {
       state.needYou = null; state.needBy = null; state.needKind = null; state.redNoted = false;
     }
     L.writeState(dir, state);
-    if (state.issue && mark() !== before) IS.write(dir, state); { const ln = IS.lastLine(dir); if (ln) out.push(ln); } // answers, an approval, a stop: the issue hears it
+    if (state.issue && mark() !== before) IS.write(dir, state);
+    { const ln = IS.lastLine(dir); if (ln) out.push(ln); } // answers, an approval, a stop: the issue hears it
     if (sendAfter && !RPT.start(['--last', dir, state.report.file])) out.push('The flow report sender could not be started: nothing was sent. Retry: ' + STATE_CLI + ' report send');
   }
 

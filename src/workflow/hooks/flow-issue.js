@@ -5,7 +5,8 @@
 const L = require('./flow-lib');
 
 const MARKER = '<!-- agentio-flow-state -->'; // the comment is found again by this line, never by a stored id
-const DECISIONS_MAX = 15; const LINE_MAX = 160;
+const DECISIONS_MAX = 15;
+const LINE_MAX = 160;
 const ANSWERS = /^#+\s*Owner answers\b/i;
 
 const when = (iso) => (iso ? String(iso).slice(0, 16).replace('T', ' ') + ' UTC' : '');
@@ -13,10 +14,13 @@ const cut = (s, n) => (s.length > n ? s.slice(0, n - 1) + '…' : s);
 
 /** The decisions file split into the owner's answers (their section, as written) and the other list lines. */
 function sections(text) {
-  const answers = []; const other = []; let inAnswers = false;
+  const answers = [];
+  const other = [];
+  let inAnswers = false;
   for (const raw of String(text || '').split(/\r?\n/)) {
     if (/^#+\s/.test(raw)) { inAnswers = ANSWERS.test(raw); continue; }
-    const line = raw.trim(); if (!/^(?:[-*]|\d+\.)\s+\S/.test(line)) continue;
+    const line = raw.trim();
+    if (!/^(?:[-*]|\d+\.)\s+\S/.test(line)) continue;
     (inAnswers ? answers : other).push(cut(line, LINE_MAX));
   }
   return { answers, other: other.slice(0, DECISIONS_MAX) };
@@ -36,8 +40,11 @@ function taskLines(state) {
 
 /** The comment text. info: { decisions (DECISIONS.md text), branch, pr (url), now (ISO) }. */
 function render(state, info) {
-  const o = info || {}; const s = state || {}; const phases = s.phases || [];
-  const n = phases.indexOf(s.phase); const r = s.receipts || {};
+  const o = info || {};
+  const s = state || {};
+  const phases = s.phases || [];
+  const n = phases.indexOf(s.phase);
+  const r = s.receipts || {};
   const { answers, other } = sections(o.decisions);
   const approvals = [['Answers', r.answers], ['Plan approved', r.plan], ['Result approved', r.explain]].filter((a) => a[1] && a[1].at).map((a) => '- ' + a[0] + ': ' + when(a[1].at));
   const out = [MARKER, '## Flow state · ' + status(s), ''];
@@ -57,9 +64,13 @@ function render(state, info) {
 }
 
 // ---- writing it: the GitHub tool (gh api, REST only), one writer at a time, never a throw ----
-const fs = require('fs'); const path = require('path'); const cp = require('child_process');
+const fs = require('fs');
+const path = require('path');
+const cp = require('child_process');
 const COLUMNS = ['Todo', 'Task enrichment (interview + plan)', 'Approved (task)', 'In progress', 'Approved (Result)', 'Staging', 'Production'];
-const PAGE_SIZE = 100; const LIMIT_S = 20; const LOCK_OLD_MS = 2 * 60000;
+const PAGE_SIZE = 100;
+const LIMIT_S = 20;
+const LOCK_OLD_MS = 2 * 60000;
 
 /** owner/name of a github.com origin, or null. */
 function repoOf(dir) {
@@ -77,15 +88,18 @@ const fail = (why) => ({ ok: false, line: '[flow-issue] Flow state not written t
 /** The marked comment of the issue, paged 100 at a time: { ok, comment } (comment null when there is none). */
 function findComment(repo, n, until) {
   for (let page = 1; ; page++) {
-    const r = api([`repos/${repo}/issues/${n}/comments?per_page=${PAGE_SIZE}&page=${page}`], null, until); if (!r.ok) return r;
+    const r = api([`repos/${repo}/issues/${n}/comments?per_page=${PAGE_SIZE}&page=${page}`], null, until);
+    if (!r.ok) return r;
     const list = Array.isArray(r.json) ? r.json : [];
-    const hit = list.find((c) => String(c.body || '').startsWith(MARKER)); if (hit) return { ok: true, comment: hit };
+    const hit = list.find((c) => String(c.body || '').startsWith(MARKER));
+    if (hit) return { ok: true, comment: hit };
     if (list.length < PAGE_SIZE) return { ok: true, comment: null };
   }
 }
 /** Puts the one column label on the issue and takes the other column labels off; other labels stay. */
 function setColumn(repo, n, column, until) {
-  const r = api([`repos/${repo}/issues/${n}/labels`], null, until); if (!r.ok) return r;
+  const r = api([`repos/${repo}/issues/${n}/labels`], null, until);
+  if (!r.ok) return r;
   const have = (r.json || []).map((l) => l.name);
   for (const old of have.filter((l) => COLUMNS.includes(l) && l !== column)) { const x = api(['-X', 'DELETE', `repos/${repo}/issues/${n}/labels/${encodeURIComponent(old)}`], null, until); if (!x.ok) return x; }
   return have.includes(column) ? { ok: true } : api(['-X', 'POST', `repos/${repo}/issues/${n}/labels`, '--input', '-'], { labels: [column] }, until);
@@ -93,16 +107,20 @@ function setColumn(repo, n, column, until) {
 
 /** Assigns the issue to the GitHub account (hold) or takes it off. All agents may share one account: the Claimed by line says which session. */
 function assign(repo, n, hold, until) {
-  const u = api(['user'], null, until); if (!u.ok) return u;
+  const u = api(['user'], null, until);
+  if (!u.ok) return u;
   return api(['-X', hold ? 'POST' : 'DELETE', `repos/${repo}/issues/${n}/assignees`, '--input', '-'], { assignees: [u.json && u.json.login] }, until);
 }
 /** Writes the comment (and the column, when given) now. info: render's info plus column. { ok, line, id } or { skipped }. */
 function sync(dir, state, info) {
-  const o = info || {}; const n = state && state.issue;
+  const o = info || {};
+  const n = state && state.issue;
   if (!Number.isInteger(n) || n < 1) return { skipped: true };
-  const repo = repoOf(dir); if (!repo) return { skipped: true };
+  const repo = repoOf(dir);
+  if (!repo) return { skipped: true };
   const until = Date.now() + LIMIT_S * 1000;
-  const found = findComment(repo, n, until); if (!found.ok) return fail(found.why);
+  const found = findComment(repo, n, until);
+  if (!found.ok) return fail(found.why);
   const body = { body: render(state, o) };
   const w = found.comment ? api(['-X', 'PATCH', `repos/${repo}/issues/comments/${found.comment.id}`, '--input', '-'], body, until)
     : api(['-X', 'POST', `repos/${repo}/issues/${n}/comments`, '--input', '-'], body, until);
@@ -116,12 +134,15 @@ function sync(dir, state, info) {
 const lockFile = (dir) => path.join(dir, '.flow', 'issue.lock');
 const alive = (pid) => { try { process.kill(pid, 0); return true; } catch (e) { return e.code === 'EPERM'; } };
 function lock(dir) {
-  const f = lockFile(dir); const mine = JSON.stringify({ pid: process.pid, at: new Date().toISOString() });
+  const f = lockFile(dir);
+  const mine = JSON.stringify({ pid: process.pid, at: new Date().toISOString() });
   try { fs.writeFileSync(f, mine, { flag: 'wx' }); return true; } catch (e) { if (e.code !== 'EEXIST') return false; }
-  let held = null; try { held = JSON.parse(fs.readFileSync(f, 'utf8')); } catch (e) { /* unreadable: taken over */ }
+  let held = null;
+  try { held = JSON.parse(fs.readFileSync(f, 'utf8')); } catch (e) { /* unreadable: taken over */ }
   const old = !held || !alive(held.pid) || Date.now() - Date.parse(held.at) > LOCK_OLD_MS;
   if (!old) return false;
-  fs.writeFileSync(f, mine); return true;
+  fs.writeFileSync(f, mine);
+  return true;
 }
 function unlock(dir) { fs.rmSync(lockFile(dir), { force: true }); }
 
@@ -147,7 +168,8 @@ function run(dir) {
   try {
     do {
       fs.rmSync(pending, { force: true });
-      const state = L.readState(dir); if (!state || !state.issue) break;
+      const state = L.readState(dir);
+      if (!state || !state.issue) break;
       const r = sync(dir, state, infoOf(dir, state));
       fs.writeFileSync(resultFile(dir), JSON.stringify({ at: new Date().toISOString(), ok: !!r.ok, line: r.line || null, id: r.id || null }));
     } while (fs.existsSync(pending));
@@ -160,29 +182,37 @@ function write(dir, state) {
 }
 /** The last write's failure line, once (the next turn says it), or null. */
 function lastLine(dir) {
-  let r = null; try { r = JSON.parse(fs.readFileSync(resultFile(dir), 'utf8')); } catch (e) { return null; }
+  let r = null;
+  try { r = JSON.parse(fs.readFileSync(resultFile(dir), 'utf8')); } catch (e) { return null; }
   if (!r || r.ok || !r.line || r.said) return null;
-  r.said = true; try { fs.writeFileSync(resultFile(dir), JSON.stringify(r)); } catch (e) { /* said again next turn */ }
+  r.said = true;
+  try { fs.writeFileSync(resultFile(dir), JSON.stringify(r)); } catch (e) { /* said again next turn */ }
   return r.line;
 }
 
 // The claim: one builder per task. Taken when building starts; another session's claim frees itself after 3 hours with no change.
-const CLAIM_FREE_MS = 3 * 3600e3; const CHECK_S = 10; const BEFORE_BUILD = ['questions', 'plan', 'reproduce'];
+const CLAIM_FREE_MS = 3 * 3600e3;
+const CHECK_S = 10;
+const BEFORE_BUILD = ['questions', 'plan', 'reproduce'];
 const me = () => process.env.CLAUDE_CODE_SESSION_ID || process.env.AGENTIO_SESSION_ID || 'pid-' + process.ppid;
 /** Another session's claim on issue n, changed under 3 hours ago: { refuse }. GitHub unreachable: { line } (the flow goes on). Else {}. */
 function claimCheck(dir, n) {
-  const repo = repoOf(dir); if (!repo || !(n >= 1)) return {};
+  const repo = repoOf(dir);
+  if (!repo || !(n >= 1)) return {};
   const found = findComment(repo, n, Date.now() + CHECK_S * 1000);
   if (!found.ok) return { line: '[flow-issue] Could not read the claim on issue #' + n + ' (' + found.why + '). Going on.' };
   const body = found.comment ? String(found.comment.body || '') : undefined;
-  const m = /\*\*Claimed by:\*\* (\S+)/.exec(body || ''); if (!m || m[1] === me()) return { body };
-  const age = Date.now() - Date.parse(found.comment.updated_at || 0); if (!(age < CLAIM_FREE_MS)) return { body };
+  const m = /\*\*Claimed by:\*\* (\S+)/.exec(body || '');
+  if (!m || m[1] === me()) return { body };
+  const age = Date.now() - Date.parse(found.comment.updated_at || 0);
+  if (!(age < CLAIM_FREE_MS)) return { body };
   return { body, refuse: 'Issue #' + n + ' is claimed by session ' + m[1] + ' (its Flow state changed ' + Math.round(age / 60000) + ' min ago): another agent is building it. Pick another task, or wait until its Flow state has had no change for 3 hours.' };
 }
 /** At the start of building (any step after the plan): checks, then claims the issue for this session. Changes state.claim only. */
 function claim(dir, state) {
   if (!state || !state.issue || !state.active || state.claim || BEFORE_BUILD.includes(state.phase)) return {};
-  const c = claimCheck(dir, state.issue); if (!c.refuse) state.claim = { session: me(), at: new Date().toISOString() };
+  const c = claimCheck(dir, state.issue);
+  if (!c.refuse) state.claim = { session: me(), at: new Date().toISOString() };
   return c;
 }
 /** A flow started with no --issue opens its own: the task line as title, in the Task enrichment column. Changes state.issue and
@@ -194,12 +224,14 @@ function open(dir, state) {
   const r = api(['-X', 'POST', `repos/${repo}/issues`, '--input', '-'], { title: cut(String(state.task || 'Flow'), LINE_MAX), labels: [COLUMNS[1]], body: 'Opened by the flow for a task started with no issue. Its Flow state comment follows the work.' }, Date.now() + CHECK_S * 1000);
   const n = r.ok && r.json && r.json.number;
   if (!(n >= 1)) return { line: '[flow-issue] Could not open an issue for this flow (' + (r.why || 'no issue number came back') + '). The next change tries again.' };
-  state.issue = n; state.issueWanted = false;
+  state.issue = n;
+  state.issueWanted = false;
   return { line: '[flow-issue] Opened issue #' + n + ' for this flow (Task enrichment column).' };
 }
 /** Before a state is saved: the flow's own issue when it has none yet, then the claim at the start of building. */
 function before(dir, state) {
-  const o = open(dir, state); const c = claim(dir, state);
+  const o = open(dir, state);
+  const c = claim(dir, state);
   return { refuse: c.refuse, line: [o.line, c.line].filter(Boolean).join('\n') || null };
 }
 /** A new flow on an issue that had one: the old Flow state, for the new agent to read where it stopped (the comment is then reset). */
@@ -212,7 +244,9 @@ const BEAT_MS = 3600e3;
 const mtime = (f) => { try { return fs.statSync(f).mtimeMs; } catch (e) { return 0; } };
 function beat(dir, state) {
   if (!state || !state.issue || !state.active) return;
-  const f = path.join(dir, '.flow', 'issue.beat'); let at = 0; try { at = Date.parse(JSON.parse(fs.readFileSync(resultFile(dir), 'utf8')).at) || 0; } catch (e) { /* never written */ }
+  const f = path.join(dir, '.flow', 'issue.beat');
+  let at = 0;
+  try { at = Date.parse(JSON.parse(fs.readFileSync(resultFile(dir), 'utf8')).at) || 0; } catch (e) { /* never written */ }
   if (Date.now() - Math.max(at, mtime(f)) < BEAT_MS) return;
   try { fs.writeFileSync(f, ''); } catch (e) { return; }
   write(dir, state);

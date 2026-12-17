@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 'use strict';
 // The board's data (issue 108): .github/workflows/board-pages.yml runs this on every issue, label or comment change and every 10 minutes,
-// and publishes board.json next to docs/board/index.html on GitHub Pages. The page reads only that file from its own site: no token,
+// and publishes board.json next to the page docs/board.html on GitHub Pages. The page reads only that file from its own site: no token,
 // no GitHub API limit in the browser, and nothing to sync by hand. A card is an open issue: its column label, its type label, the
 // claude.ai links of its task-links block (interview, plan) and its Flow state comment (step, claim, mode, last seen).
 const { COLUMNS, MARKER, all, ghGet } = require('./drift');
@@ -11,17 +11,21 @@ const [ENRICH, APPROVED, BUILDING, RESULT] = BOARD;
 
 /** The claude.ai links of the issue body's task-links block, and whether the interview is answered. */
 function links(body) {
-  const m = /<!-- task-links -->([\s\S]*?)<!-- \/task-links -->/.exec(String(body || '')); if (!m) return {};
-  const first = m[1].split('<details>')[0]; const out = {};
+  const m = /<!-- task-links -->([\s\S]*?)<!-- \/task-links -->/.exec(String(body || ''));
+  if (!m) return {};
+  const first = m[1].split('<details>')[0];
+  const out = {};
   for (const [, name, url] of first.matchAll(/\[(Interview|Plan|Result)\]\((https:\/\/claude\.ai\/[^)\s]+)\)/g)) out[name.toLowerCase()] = url;
   if (out.interview) out.answered = /\[Interview\]\([^)]*\)\s*\(answered\)/.test(first);
   return out;
 }
 /** The Flow state comment of an issue's comments, read: { status, step, claimedBy, mode, lastSeen } or null. */
 function flowOf(comments) {
-  const c = (comments || []).find((x) => String(x.body || '').startsWith(MARKER)); if (!c) return null;
+  const c = (comments || []).find((x) => String(x.body || '').startsWith(MARKER));
+  if (!c) return null;
   const line = (k) => ((new RegExp('^- \\*\\*' + k + ':\\*\\* (.+)$', 'm').exec(c.body) || [])[1] || null);
-  const status = (/^## Flow state · (.+)$/m.exec(c.body) || [])[1] || null; const running = status === 'Running';
+  const status = (/^## Flow state · (.+)$/m.exec(c.body) || [])[1] || null;
+  const running = status === 'Running';
   const claimed = line('Claimed by');
   return { status, step: line('Step'), claimedBy: running && claimed ? claimed.split(' since ')[0] : null, mode: line('Mode'), lastSeen: line('Last seen') };
 }
@@ -29,8 +33,10 @@ function flowOf(comments) {
 function card(i, comments) {
   const names = (i.labels || []).map((l) => (typeof l === 'string' ? l : l.name));
   const column = names.find((n) => BOARD.includes(n)) || ENRICH;
-  const type = ((names.find((n) => /^type: /.test(n)) || '').slice('type: '.length)) || null; const feature = ((names.find((n) => /^feature: /.test(n)) || '').slice('feature: '.length)) || null; // feature: one stack of parts
-  const l = links(i.body); const flow = flowOf(comments);
+  const type = ((names.find((n) => /^type: /.test(n)) || '').slice('type: '.length)) || null;
+  const feature = ((names.find((n) => /^feature: /.test(n)) || '').slice('feature: '.length)) || null; // feature: one stack of parts
+  const l = links(i.body);
+  const flow = flowOf(comments);
   const working = !!flow && flow.status === 'Running' && column !== ENRICH;
   let action = null;
   if (column === ENRICH && l.interview && !l.answered) action = { label: 'Questions for you', href: l.interview };
@@ -54,6 +60,7 @@ if (require.main === module) {
   const repo = process.argv[2] || process.env.GITHUB_REPOSITORY;
   if (!repo) { process.stderr.write('usage: data.js <owner/name> > board.json (or GITHUB_REPOSITORY)\n'); process.exit(2); }
   const issues = all(ghGet, `repos/${repo}/issues?state=open`).filter((i) => !i.pull_request);
-  const comments = {}; for (const i of issues) comments[i.number] = all(ghGet, `repos/${repo}/issues/${i.number}/comments`);
+  const comments = {};
+  for (const i of issues) comments[i.number] = all(ghGet, `repos/${repo}/issues/${i.number}/comments`);
   process.stdout.write(JSON.stringify(build(issues, comments, Date.now())) + '\n');
 }
