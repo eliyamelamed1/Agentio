@@ -174,9 +174,10 @@ function claimCheck(dir, n) {
   const repo = repoOf(dir); if (!repo || !(n >= 1)) return {};
   const found = findComment(repo, n, Date.now() + CHECK_S * 1000);
   if (!found.ok) return { line: '[flow-issue] Could not read the claim on issue #' + n + ' (' + found.why + '). Going on.' };
-  const m = found.comment && /\*\*Claimed by:\*\* (\S+)/.exec(found.comment.body || ''); if (!m || m[1] === me()) return {};
-  const age = Date.now() - Date.parse(found.comment.updated_at || 0); if (!(age < CLAIM_FREE_MS)) return {};
-  return { refuse: 'Issue #' + n + ' is claimed by session ' + m[1] + ' (its Flow state changed ' + Math.round(age / 60000) + ' min ago): another agent is building it. Pick another task, or wait until its Flow state has had no change for 3 hours.' };
+  const body = found.comment ? String(found.comment.body || '') : undefined;
+  const m = /\*\*Claimed by:\*\* (\S+)/.exec(body || ''); if (!m || m[1] === me()) return { body };
+  const age = Date.now() - Date.parse(found.comment.updated_at || 0); if (!(age < CLAIM_FREE_MS)) return { body };
+  return { body, refuse: 'Issue #' + n + ' is claimed by session ' + m[1] + ' (its Flow state changed ' + Math.round(age / 60000) + ' min ago): another agent is building it. Pick another task, or wait until its Flow state has had no change for 3 hours.' };
 }
 /** At the start of building (any step after the plan): checks, then claims the issue for this session. Changes state.claim only. */
 function claim(dir, state) {
@@ -184,7 +185,39 @@ function claim(dir, state) {
   const c = claimCheck(dir, state.issue); if (!c.refuse) state.claim = { session: me(), at: new Date().toISOString() };
   return c;
 }
+/** A flow started with no --issue opens its own: the task line as title, in the Task enrichment column. Changes state.issue and
+ *  state.issueWanted only. GitHub down: one line, and the next change tries again. No GitHub origin: one line, never tried again. */
+function open(dir, state) {
+  if (!state || !state.issueWanted || state.issue || process.env.AGENTIO_ISSUE_OPEN === '0' || process.env.AGENTIO_ISSUE_MIRROR === '0') return {};
+  const repo = repoOf(dir);
+  if (!repo) { state.issueWanted = false; return { line: '[flow-issue] No GitHub origin: this flow has no issue, so no board shows it.' }; }
+  const r = api(['-X', 'POST', `repos/${repo}/issues`, '--input', '-'], { title: cut(String(state.task || 'Flow'), LINE_MAX), labels: [COLUMNS[1]], body: 'Opened by the flow for a task started with no issue. Its Flow state comment follows the work.' }, Date.now() + CHECK_S * 1000);
+  const n = r.ok && r.json && r.json.number;
+  if (!(n >= 1)) return { line: '[flow-issue] Could not open an issue for this flow (' + (r.why || 'no issue number came back') + '). The next change tries again.' };
+  state.issue = n; state.issueWanted = false;
+  return { line: '[flow-issue] Opened issue #' + n + ' for this flow (Task enrichment column).' };
+}
+/** Before a state is saved: the flow's own issue when it has none yet, then the claim at the start of building. */
+function before(dir, state) {
+  const o = open(dir, state); const c = claim(dir, state);
+  return { refuse: c.refuse, line: [o.line, c.line].filter(Boolean).join('\n') || null };
+}
+/** A new flow on an issue that had one: the old Flow state, for the new agent to read where it stopped (the comment is then reset). */
+function resume(dir, body) {
+  const head = '# Where the last flow on this issue stopped\n\nIts Flow state comment, as it was when this flow opened. Do not redo the done tasks; the comment now shows this flow.\n\n';
+  try { fs.mkdirSync(path.join(dir, '.flow'), { recursive: true }); fs.writeFileSync(path.join(dir, '.flow', 'RESUME.md'), head + body.replace(MARKER, '').trim() + '\n'); } catch (e) { /* only a help */ }
+}
+// The hourly last seen: a long quiet build still writes, so its claim does not look dead. .flow/issue.beat marks a beat already asked.
+const BEAT_MS = 3600e3;
+const mtime = (f) => { try { return fs.statSync(f).mtimeMs; } catch (e) { return 0; } };
+function beat(dir, state) {
+  if (!state || !state.issue || !state.active) return;
+  const f = path.join(dir, '.flow', 'issue.beat'); let at = 0; try { at = Date.parse(JSON.parse(fs.readFileSync(resultFile(dir), 'utf8')).at) || 0; } catch (e) { /* never written */ }
+  if (Date.now() - Math.max(at, mtime(f)) < BEAT_MS) return;
+  try { fs.writeFileSync(f, ''); } catch (e) { return; }
+  write(dir, state);
+}
 
-module.exports = { MARKER, COLUMNS, render, sections, sync, lock, unlock, repoOf, columnFor, infoOf, run, write, lastLine, claimCheck, claim };
+module.exports = { MARKER, COLUMNS, render, sections, sync, lock, unlock, repoOf, columnFor, infoOf, run, write, lastLine, claimCheck, claim, open, before, resume, beat };
 
 if (require.main === module && process.argv[2] === '--write' && process.argv[3]) { try { run(path.resolve(process.argv[3])); } catch (e) { /* never a crash in the background */ } }
