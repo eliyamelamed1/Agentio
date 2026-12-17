@@ -20,6 +20,6 @@ jobs:
         with:
           sparse-checkout: src/scripts
       - name: Columns match the Flow state
-        run: node src/scripts/board-drift.js "$GITHUB_REPOSITORY"
+        run: node src/scripts/board/drift.js "$GITHUB_REPOSITORY"
         env:
           GH_TOKEN: ${{ github.token }}

@@ -2,7 +2,7 @@
 // The drift check (issue 108): an open issue whose Flow state says Running, last changed over 15 minutes ago, must sit in the column
 // of its step. One that does not is named and the run fails; matching, finished, stopped, fresh and comment-less issues pass.
 const test = require('node:test'); const assert = require('node:assert');
-const { drift, expected, check } = require('../board-drift');
+const { drift, expected, check } = require('../board/drift');
 const MARKER = '<!-- agentio-flow-state -->';
 const MIN = 60000; const NOW = Date.parse('2026-12-17T14:00:00Z');
 const flow = (head, step, extra) => MARKER + '\n## Flow state · ' + head + '\n\n- **Step:** ' + step + '\n' + (extra || '');
