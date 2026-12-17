@@ -23,6 +23,7 @@ function atResult(mode, green, weak) {
   require('../flow-seal').sealPlan(d, HH.state(d));
   HH.cli(d, 'verify');
   if (weak) HH.signedReview(d, 'RESULT: PASS\n'); else strongReview(d);
+  HH.setState(d, { reviewed: require('../flow-approve').reviewed(d) }); // the project as the review gate saw it
   return d;
 }
 
@@ -82,6 +83,18 @@ test('auto-result: the review gate with a review written by a separate agent set
   assert.equal(HH.state(d).reviewMode, undefined, 'nothing set before the gate');
   const n = HH.cli(d, 'next'); assert.equal(n.code, 0, n.err); assert.equal(HH.state(d).phase, 'retro'); assert.equal(HH.state(d).reviewMode, 'strong');
   toResult(d); const r = HH.cli(d, 'auto-ok'); assert.equal(r.code, 0, r.err); assert.equal(HH.state(d).approvals.explain, true);
+});
+
+test('auto-result: any project change after the review gate, by any route (the snapshot is the same for every flow type) -> auto-ok refused; the engine\'s own records are not a change', () => {
+  for (const type of ['feature']) {
+    const d = atGate(strongReview);
+    const n = HH.cli(d, 'next'); assert.equal(n.code, 0, n.err); assert.ok(HH.state(d).reviewed, 'the gate keeps the reviewed snapshot');
+    fs.mkdirSync(d + '/docs/retro', { recursive: true }); fs.writeFileSync(d + '/docs/retro/x.md', '# Retro\n'); // the engine's record
+    toResult(d); assert.equal(HH.cli(d, 'auto-ok').code, 0, type + ': the engine\'s records alone close');
+    const e = atGate(strongReview); assert.equal(HH.cli(e, 'next').code, 0);
+    fs.mkdirSync(e + '/src', { recursive: true }); fs.writeFileSync(e + '/src/late.js', 'module.exports = 2;\n'); // a change no one reviewed
+    toResult(e); const r = HH.cli(e, 'auto-ok'); assert.equal(r.code, 1, type); assert.match(r.err, /changed after the review/); assert.equal(HH.state(e).approvals.explain, false);
+  }
 });
 
 test('auto-result: the review gate with a review no hook saw an agent write (weak mode) never sets strong; auto-ok refuses', () => {

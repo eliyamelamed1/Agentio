@@ -60,6 +60,7 @@ function atResult(d, mode, file, patch) {
   require('../flow-seal').sealPlan(d, HH.state(d));
   assert.equal(HH.cli(d, 'verify').code, 0);
   strongReview(d);
+  HH.setState(d, { reviewed: require('../flow-approve').reviewed(d) }); // the project as the review gate saw it
 }
 /** An auto flow closed by STATE auto-ok, its result folder committed. */
 function autoClosed(d, file, patch) {

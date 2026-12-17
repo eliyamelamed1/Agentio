@@ -95,6 +95,10 @@ function autoWhy(dir, state, green) {
   // Only records since the last review pass count; the engine's own retro records are written by the engine, not through the guard.
   const late = (state.loosened || []).find((x) => x && x.kind === 'after-review' && String(x.at || '') >= String(state.reviewPassAt || ''));
   if (late) return 'a change was made after the review (' + late.what + '): auto mode never ships unreviewed code. Have a fresh reviewer review the code as it is (back to review), then auto-ok.';
+  // The project as the review saw it (reviewed(), kept at the review pass): any change since, committed or not and of any flow type,
+  // but the engine's own records, is unreviewed.
+  if (!state.reviewed) return 'no snapshot of the reviewed project was kept at the review pass: auto mode cannot tell that what it ships was reviewed. Have a fresh reviewer pass the review gate again, or run auto-stop.';
+  if (state.reviewed.sha !== reviewed(dir, state.reviewed.base).sha) return 'the project changed after the review (not only the engine\'s own records): auto mode never ships unreviewed code. Have a fresh reviewer review it as it is, or run auto-stop.';
   const SUP = require('./flow-supervisor');
   const hit = (state.parked || []).map((p) => [p, SUP.userOnly(p.what + ' ' + p.why)]).find((x) => x[1]);
   return hit ? 'a parked point only the user can give (' + hit[1] + '): "' + hit[0].what + '".' : null;
@@ -143,4 +147,29 @@ function decided(state) {
   const SUP = require('./flow-supervisor');
   return (state.parked || []).filter((p) => p && !SUP.userOnly(p.what + ' ' + p.why)).map((p) => '- ' + p.what + ' (' + (p.task || 'the flow') + '): ' + p.why);
 }
-module.exports = { plan, waits, result, resultWaits, resultFirst, decided };
+/** The paths the engine itself writes after the review (STATE decision in retro, auto-ok's run folder, the kit's guide page and lessons). */
+function engineRecords(dir) {
+  return [require('./flow-decisions').relDir(dir), require('./flow-stats-parts').relDir(dir), 'docs/retro', 'docs/flow-runs', 'docs/guide.html', 'docs/overview.html', '**/LESSONS.md'];
+}
+/** A snapshot of the project against base (a commit: HEAD at the review pass): its diff, committed or not, and its untracked files, the
+ *  flow's folder and the engine's own records left out. { base, sha }. */
+function reviewed(dir, base) {
+  const cp = require('child_process'); const crypto = require('crypto'); const path = require('path');
+  const git = (args) => cp.spawnSync('git', args, { cwd: dir, encoding: 'utf8', maxBuffer: 256 * 1024 * 1024, windowsHide: true });
+  // Not a git work tree with a commit (a plain folder, a home's ignored project): the flow's own tree hash, the records left out.
+  const head = git(['rev-parse', 'HEAD']); const inGit = head.status === 0 && git(['check-ignore', '-q', '.']).status !== 0;
+  if (!inGit) return { base: null, sha: 'tree:' + L.treeHash(dir, engineRecords(dir).filter((p) => !p.includes('*'))) };
+  base = base || String(head.stdout || '').trim();
+  const glob = (p) => ':(exclude,glob)' + p.replace(/\/+$/, '') + (p.includes('*') || /\.\w+$/.test(p) ? '' : '/**');
+  const spec = ['--', '.', ':(exclude).flow'].concat(engineRecords(dir).map(glob));
+  const h = crypto.createHash('sha1');
+  const diff = base ? git(['diff', '--binary', base].concat(spec)) : { status: 'no commit', stdout: '' };
+  h.update(String(diff.status) + '\n' + diff.stdout);
+  const others = git(['ls-files', '-o', '--exclude-standard', '-z'].concat(spec));
+  for (const f of String(others.stdout || '').split('\0').filter(Boolean).sort()) {
+    h.update(f + '\0');
+    try { h.update(fs.readFileSync(path.join(dir, f))); } catch (e) { h.update('gone'); }
+  }
+  return { base, sha: h.digest('hex') };
+}
+module.exports = { plan, waits, result, resultWaits, resultFirst, decided, reviewed };

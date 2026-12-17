@@ -168,6 +168,7 @@ const GATES = {
     modeSaid = IND.modeLine(ind.mode);
     state.reviewMode = ind.mode;
     state.reviewPassAt = new Date().toISOString(); // auto-ok at the result reads it: retro's records change the code hash after
+    state.reviewed = require('./flow-approve').reviewed(dir); // the project as reviewed: auto-ok refuses any change since but the engine's records
     if (state.card) { const f = FAC().reviewWhy(dir, state, IND); if (f) return f; } // every lens the card's risk tier names (FAIL included)
     else { const v = LR.gate(dir, state, IND, m[1]); if (v) return v; } // FAIL; the loose way: a security re-read after a security fix
     const skipped = (/^## Skipped[ \t]*$([\s\S]*?)(?=^## )/m.exec(text + '\n## ') || [, ''])[1].split(/\r?\n/).filter((l) => /^\s*[-*] /.test(l));
