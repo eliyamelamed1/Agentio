@@ -3,7 +3,7 @@
  "date": "2026-12-17",
  "type": "feature",
  "card": null,
- "closed": "open",
+ "closed": "done",
  "way": "loose",
  "project": {
   "kind": "other",
@@ -15,10 +15,10 @@
   ],
   "files": 722
  },
- "workMs": 4850365,
- "waitMs": 74181,
- "totalMs": 4924546,
- "stops": 3,
+ "workMs": 5235125,
+ "waitMs": 14839949,
+ "totalMs": 20075074,
+ "stops": 6,
  "unplanned": [],
  "phases": {
   "questions": {
@@ -64,8 +64,14 @@
    "agents": 7
   },
   "retro": {
-   "workMs": 44525,
+   "workMs": 203708,
    "waitMs": 0,
+   "visits": 1,
+   "agents": 2
+  },
+  "explain": {
+   "workMs": 225577,
+   "waitMs": 14765768,
    "visits": 1,
    "agents": 1
   }
@@ -150,8 +156,8 @@
  },
  "escapes": {
   "lensFailAfterPass": 0,
-  "reopened": 0,
-  "total": 0
+  "reopened": 3,
+  "total": 3
  },
  "files": [
   "src/workflow/hooks/flow-issue.js",
@@ -187,7 +193,7 @@
  ],
  "estimate": {
   "totalMin": 260,
-  "actualMin": 81,
+  "actualMin": 87,
   "tasks": [
    {
     "id": "T1",
@@ -321,15 +327,20 @@
    "what": "verify test",
    "ms": 9305,
    "ok": true
+  },
+  {
+   "what": "verify test",
+   "ms": 9213,
+   "ok": true
   }
  ],
- "testMs": 121549,
+ "testMs": 130762,
  "agents": {
-  "count": 14,
+  "count": 16,
   "models": {
    "definition-checker · opus": 6,
-   "user-advocate · sonnet": 1,
-   "codebase-owner · opus": 6,
+   "user-advocate · sonnet": 2,
+   "codebase-owner · opus": 7,
    "general-purpose · unknown": 1
   }
  },
@@ -338,12 +349,12 @@
   "by": "sub-agent"
  },
  "retro": {
-  "kept": 0,
+  "kept": 2,
   "rolledBack": 0
  },
  "sealBreaks": 0,
  "blocks": {
-  "flow-guard": 19,
+  "flow-guard": 20,
   "secrets": 1,
   "config-rules": 3
  },
@@ -369,7 +380,7 @@
   "perTurn": 954
  },
  "kit": {
-  "sha": "8f00600f3b55",
+  "sha": "93e79552a899",
   "files": "5add9103a9b5"
  },
  "texts": {
@@ -397,7 +408,12 @@
    "Rejected: A claude.ai artifact board synced from a database (needs republishing; the owner ruled no rebuilds).",
    "Rejected: A restore command that jumps a new flow to the old step (the new flow starts at the interview, prefilled)."
   ],
-  "advice": [],
+  "advice": [
+   "review.md self-check line: code that sends local data off the machine reads the off switch (project + home), anchors the host, checks push, trusts only own records, scans before cutting",
+   "flow SKILL.md: during a flow call STATE by its literal path and write files only with Edit/Write (16 of 18 guard blocks were this friction)",
+   "Give each flow-issue wire/beat/open test its own stand-in GitHub folder: the shared one made 2 of 7 runs flaky",
+   "config-rules blocked 3 deletes of /tmp review copies (friction): let rm of paths under /tmp through"
+  ],
   "lessons": [
    "Scan text for secrets before you shorten it, never after: a cut token is shorter than the scan's pattern and slips through.",
    "Anything that sends local data off the machine checks three things before the first write: the owner's off switch read with the same project-then-home fallback as every setting, that the target really is the owner's (anc",
@@ -509,6 +525,9 @@
   },
   {
    "kind": "test-changed"
+  },
+  {
+   "kind": "pace"
   }
  ],
  "notes": {
@@ -546,9 +565,12 @@
    },
    "result": {
     "mark": "not marked",
-    "size": null,
-    "waitMs": 0,
-    "changes": 0
+    "size": {
+     "items": 7,
+     "words": 2123
+    },
+    "waitMs": 14765768,
+    "changes": 3
    }
   },
   "rounds": 1,
@@ -580,7 +602,10 @@
     "missing": []
    }
   },
-  "agreed": "unknown",
+  "agreed": {
+   "proven": 6,
+   "of": 6
+  },
   "change": {
    "files": 27,
    "added": 1342,
@@ -589,8 +614,8 @@
   },
   "cost": {
    "tokens": "unknown",
-   "workMs": 4850365,
-   "waitMs": 74181
+   "workMs": 5235125,
+   "waitMs": 14839949
   },
   "steps": {
    "questions": {
@@ -655,7 +680,7 @@
   },
   "rework": {
    "ms": 1062388,
-   "share": 0.22,
+   "share": 0.2,
    "tokens": "unknown",
    "tokenShare": "unknown"
   }
