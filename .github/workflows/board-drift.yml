@@ -1,0 +1,25 @@
+name: board-drift
+
+# Fails loudly when an issue's column label disagrees with its Flow state comment (src/scripts/board-drift.js, issue 108).
+# The flow writes the column at every step; a red run here names the issue whose write was missed. Read-only.
+on:
+  schedule:
+    - cron: '17 * * * *'
+  workflow_dispatch:
+
+permissions:
+  issues: read
+  contents: read
+
+jobs:
+  drift:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: src/scripts
+      - name: Columns match the Flow state
+        run: node src/scripts/board-drift.js "$GITHUB_REPOSITORY"
+        env:
+          GH_TOKEN: ${{ github.token }}
