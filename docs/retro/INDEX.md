@@ -1,7 +1,8 @@
 # Retro log
 
-One entry per flow: its lessons, what it measured and what it left open. Written by the flow (`flow-state.js decision`); linked from the knowledge map (../README.md). A line `- Issue: <title>` is opened as a Backlog issue by `node scripts/retro-issues.js`.
+One entry per flow: its lessons, what it measured and what it left open. Written by the flow (`flow-state.js decision`); linked from the knowledge map (../README.md). A line `- Issue: <title>` is opened as a Backlog issue by `node src/scripts/retro-issues.js`.
 
 | Date | Flow | Issues not opened |
 |---|---|---|
+| 2026-12-17 | [Stage pages from one component library: interview groups, certainty, build page, shared nav/foot; fix PR 103 red test](2026-12-17-stage-pages-from-one-component-library-interview-groups-cert.md) |  |
 | 2026-12-15 | [Tests no longer block development; stacked pull requests; the knowledge map](2026-12-15-tests-no-longer-block-development-stacked-pull-requests-the.md) |  |

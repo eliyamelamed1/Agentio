@@ -155,10 +155,11 @@ function enforcementCell(it) {
 }
 const installClass = (v) => (v === 'default' ? '' : v === 'opt-in' ? 'ac' : 'dim');
 let seq = 0;
-function row(it, maxSize, facetLabel) {
-  // The chips already name every owner (all of them show when the row is open): the detail holds only what the row does not.
+function row(it, maxSize) {
+  // The chips already name every owner (all of them show when the row is open), and the facet has its own column: the detail
+  // holds only what the row does not (a repeated facet cost ~1 KB per 20 rows and broke the page budget as decisions grew).
   const detail = [['path', '<code>' + esc(it.path) + '</code>']].concat(it.full ? [['full text', esc(it.full)]] : [])
-    .concat(it.facet ? [[facetLabel || 'facet', esc(it.facet)]] : []).concat(it.size != null ? [['always loaded', num(it.size) + ' characters (name + description, in every session)']] : [])
+    .concat(it.size != null ? [['always loaded', num(it.size) + ' characters (name + description, in every session)']] : [])
     .concat(it.state === 'instruction' ? [['enforced by', 'nothing: no rule, seal, case, coverage case or check names it']] : []).concat(it.detail.map((d) => [d[0], esc(d[1])]));
   const w = it.size != null && maxSize ? Math.round((it.size / maxSize) * 100) : 0; const id = 'd-' + (++seq);
   return '<div class="row" data-row data-state="' + it.state + '"' + (['coverage', 'form', 'instruction'].includes(it.state) ? ' data-ne="1"' : '') + '>'
@@ -182,7 +183,7 @@ function panel(tab, maxSize) {
   for (const it of tab.items) {
     const g = it.group || '';
     if (!open || g !== last) { if (open) body += '</div>'; if (g) body += '<h3 class="gh">' + esc(g) + '</h3>'; body += '<div class="rows">' + head; open = true; last = g; }
-    body += row(it, maxSize, tab.facetLabel);
+    body += row(it, maxSize);
   }
   if (open) body += '</div>';
   return '<section class="panel" id="p-' + tab.id + '" role="tabpanel" aria-labelledby="t-' + tab.id + '" data-tab="' + tab.id + '"><p class="q">' + esc(tab.question) + ' <span class="muted">Folders: ' + tab.claims.map((c) => '<code>' + esc(c) + '</code>').join(' ') + '</span></p>'
