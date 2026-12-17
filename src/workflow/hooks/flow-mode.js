@@ -20,10 +20,19 @@ function fromAnswer(text) {
   const m = lines.length ? PART.exec(lines[lines.length - 1].split(/\s+·\s+/).pop().trim()) : null;
   return m ? m[1].toLowerCase() : null;
 }
-/** True when the agent's own questions file holds "Mode: auto|plan" anywhere: a label or title could carry the user's pick into the
+/** True when the agent-written questions (questions.json parsed: any "mode" word or line break; questions.html: a "Mode: x" text) could carry a pick into the
  *  copied answer, so the answer's mode is then not taken (the user types flow auto / flow plan instead). dir: the project. */
 function agentWrote(dir) {
-  try { return AGENT_MODE.test(require('fs').readFileSync(require('./flow-lib').flowDir(dir) + '/questions.json', 'utf8')); } catch (e) { return false; }
+  const fs = require('fs'); const at = require('./flow-lib').flowDir(dir);
+  try {
+    // Every string of the parsed file (escapes decoded): a "mode" word anywhere, or a line break, could make or name the pick.
+    const strings = []; const walk = (v) => (typeof v === 'string' ? strings.push(v) : v && typeof v === 'object' ? Object.values(v).forEach(walk) : null);
+    if (fs.existsSync(at + '/questions.json')) walk(JSON.parse(fs.readFileSync(at + '/questions.json', 'utf8'))); // none: no agent text to carry it
+    if (strings.some((s) => /\bmode\b/i.test(s) || /[\r\n]/.test(s))) return true;
+    // The page as built: a later rewrite of questions.json must not hide what the user saw.
+    const page = fs.readFileSync(at + '/questions.html', 'utf8').replace(/<script\b[\s\S]*?<\/script>/gi, '').replace(/<[^>]*>/g, ' ').replace(/&#x?[0-9a-f]+;|&[a-z]+;/gi, ' ');
+    return AGENT_MODE.test(page);
+  } catch (e) { return true; } // unreadable, or no page: the pick cannot be told from the answer
 }
 /** Sets the mode (the caller has checked the words are the user's and leaves the receipt). Returns the line for this turn. */
 function set(state, to) {

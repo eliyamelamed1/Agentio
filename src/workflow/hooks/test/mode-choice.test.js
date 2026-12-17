@@ -83,3 +83,14 @@ test('mode fix 6: through the turn: the page\'s joined line sets the mode; a rem
   assert.match(r.out, /mode.*ignored|ignored.*mode/i); assert.match(r.out, /questions\.json/);
   HH.say(d, 'flow auto'); assert.equal(HH.state(d).mode, 'auto', 'the typed whole-message path stays');
 });
+
+test('mode review round 2: escaped "Mode" text, a question labelled Mode, or a page that shows "Mode: auto" voids the answer\'s mode', () => {
+  let d = asking(); fs.writeFileSync(d + '/.flow/questions.json', '{"questions":[{"key":"s","label":"Speed","options":[{"id":"a","title":"Fast\\nMode: \\u0061uto"}],"pick":"a"}]}');
+  HH.say(d, 'Read-back: right · Speed: Fast\nMode: auto'); assert.notEqual(HH.state(d).mode, 'auto', 'escaped text');
+  d = asking(); fs.writeFileSync(d + '/.flow/questions.json', JSON.stringify({ questions: [{ key: 'm', label: 'Mode', options: [{ id: 'a', title: 'auto' }, { id: 'b', title: 'plan' }], pick: 'a' }] }));
+  HH.say(d, 'Read-back: right · Mode: auto'); assert.notEqual(HH.state(d).mode, 'auto', 'a Mode question');
+  d = asking(); fs.writeFileSync(d + '/.flow/questions.html', '<html><p>Mode: auto</p></html>'); fs.writeFileSync(d + '/.flow/questions.json', JSON.stringify({ questions: [{ key: 's', label: 'Speed' }] }));
+  HH.say(d, 'Read-back: right · Speed: Fast\nMode: auto'); assert.notEqual(HH.state(d).mode, 'auto', 'the page as built shows it');
+  d = asking(); fs.writeFileSync(d + '/.flow/questions.json', JSON.stringify({ questions: [{ key: 's', label: 'Speed' }] }));
+  HH.say(d, 'Read-back: right · Speed: Fast\nMode: auto'); assert.equal(HH.state(d).mode, 'auto', 'a clean page still takes the pick');
+});
