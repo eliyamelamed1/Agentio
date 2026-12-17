@@ -288,7 +288,7 @@ function guardProject(f) {
     if (noEdit && it.rm && !it.folder && !f.corrupt && newOnes(dir, state).some((n) => n === r || (L.nocase() && n.toLowerCase() === r.toLowerCase()))) continue;
     // A file the user added from the kept list stays open until the result ok, the strict way too: the ok waits for it (flow-turn).
     const finishing = !!r && !it.folder && !it.glob && !it.alt && state.approvals && state.approvals.plan && ['retro', 'explain'].includes(state.phase) && L.toFinish(state).some((x) => x.file === r);
-    if (noEdit && LG.late(dir, state, r, it) !== true && !finishing) block(whyNoEdit + (shell ? ' This command changes ' + (r || 'files') + '.' : '') + (lateAddable(r, it) ? askAdd(r) : '')); // the loose way: the plan's files after the review, recorded
+    if (noEdit && LG.late(dir, state, r, it) !== true && !(finishing && LG.finishing(dir, state, r))) block(whyNoEdit + (shell ? ' This command changes ' + (r || 'files') + '.' : '') + (lateAddable(r, it) ? askAdd(r) : '')); // the loose way: the plan's files after the review, recorded
     // The reading of a backslash the tool's shell does not use (flow-walk): it can reach what is protected (above: the kit, the state,
     // the plan files, a locked phase), a locked test or a folder the guard cannot name; the task's scope is the shell's own reading.
     if (it.alt) { altRules(r, it); continue; }

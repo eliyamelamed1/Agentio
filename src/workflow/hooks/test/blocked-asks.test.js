@@ -39,6 +39,8 @@ test('strict way: a file kept in build and added at the result stop is open ther
   say(d, '/flow add src/other.js');
   assert.equal(edit(d, 'src/other.js').code, 0, 'open to finish it, the strict way too');
   assert.notEqual(edit(d, 'src/login.js').code, 0, 'the rest of the plan stays closed in explain, the strict way');
+  assert.ok((state(d).loosened || []).some((x) => x.kind === 'after-review' && x.what === 'src/other.js'), 'the edit is recorded as not reviewed');
+  assert.equal(state(d).verified, false, 'the full run repeats');
   const s = state(d); s.tasks[1].files = s.tasks[1].files.concat('src/more.js'); setState(d, { tasks: s.tasks }); // joined T2 (STATE extra)
   assert.match(say(d, '/flow ok').out, /src\/other\.js was added but has not changed since/);
   assert.doesNotMatch(say(d, 'status?').out, /\/flow add src\/more\.js/);

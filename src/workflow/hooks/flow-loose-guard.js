@@ -99,6 +99,12 @@ function late(dir, state, r, it) {
   later(dir, (st) => { LO.loosened(dir, st, { kind: 'after-review', what: r, detail: 'changed in ' + st.phase + ', after the last review: not reviewed; the full run repeats' }); st.verified = false; });
   return true;
 }
+/** A file the user added from the kept list, changed after the review (retro, explain), either way: recorded as not reviewed and
+ *  "verified" voided, so the full run repeats before the ok. Always true (the caller allows it). */
+function finishing(dir, state, r) {
+  later(dir, (st) => { LO.loosened(dir, st, { kind: 'after-review', what: r, detail: 'added by the user after the review, changed in ' + st.phase + ': not reviewed; the full run repeats' }); st.verified = false; });
+  return true;
+}
 /** A write to a folder the guard cannot name file by file (rm -r src/old, prettier --write .): through unless it reaches a locked
  *  test or the safety list; what it changed is named after it runs. */
 function folder(dir, rdir, state, it, r, W) {
@@ -198,4 +204,4 @@ function outsideSeen(dir, state, files) {
   if (ok.length) persist(dir, state, (st) => { for (const f of ok) if (!(st.loosened || []).some((x) => (x.kind === 'outside-task' || x.kind === 'test-setting') && x.what === f)) { const s = setting(dir, st, f); LO.loosened(dir, st, { kind: s ? 'test-setting' : 'outside-task', what: f, detail: 'changed outside the task, seen after it ran (the scope seal)' + (s ? '; ' + s : '') }); } });
   return keep;
 }
-module.exports = { take, commit, ownTest, WHY, file, late, folder, blind, blindSeen, outsideSeen, open, persist };
+module.exports = { take, commit, ownTest, WHY, file, late, finishing, folder, blind, blindSeen, outsideSeen, open, persist };
