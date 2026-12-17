@@ -76,3 +76,16 @@ test('a card Claude is working on in Task enrichment shows the work, not a chip 
   const r = B.deriveItems([issue(1, ['Task enrichment']), issue(2, ['Task enrichment'])], { run: { 1: { name: 'Interview' } } }, plan);
   assert.equal(r.find((x) => x.n === 1).wait, undefined); assert.equal(r.find((x) => x.n === 2).wait, 'approve plan');
 });
+
+test('a card never shows the pointers block of its issue: the text starts at the task itself', () => {
+  const body = '<!-- task-links -->\n**Interview · Plan**\n<details><summary>For Claude</summary>\n- x\n</details>\n<!-- /task-links -->\n\n### Why\nReal text.';
+  const [it] = B.deriveItems([{ number: 1, title: 'T', labels: [{ name: 'Todo' }], body }], {}, {});
+  assert.equal(it.d, '### Why\nReal text.');
+  const [old] = B.deriveItems([{ number: 2, title: 'T', labels: [{ name: 'Todo' }], body: '<!-- task-links -->\nold\n</details>\nKept' }], {}, {});
+  assert.equal(old.d, 'Kept');
+});
+
+test('a build that stopped for the owner shows it: a card In progress may wait, a card in Todo never does', () => {
+  const r = B.deriveItems([{ number: 1, title: 'T', labels: [{ name: 'In progress' }], body: '' }, { number: 2, title: 'T', labels: [{ name: 'Todo' }], body: '' }], { wait: { 1: 'approve look', 2: 'approve look' } }, {});
+  assert.equal(r.find((x) => x.n === 1).wait, 'approve look'); assert.equal(r.find((x) => x.n === 2).wait, undefined);
+});
