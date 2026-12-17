@@ -1,7 +1,10 @@
 #!/bin/bash
-# Reads the GitHub issues and prints the board data JSON {items, updatedAt}.
+# Reads the GitHub issues and prints the board data JSON {repo, items, updatedAt}.
 # Claude writes it to the board page's db doc "board/data" (db_write), and applies pending moves (db collection "cards").
-gh api "repos/eliyamelamed1/agentio/issues?state=all&per_page=100" --jq '[.[]|select(.pull_request|not)|{n:.number,t:.title,s:.state,b:(.body//""),l:[.labels[].name]}]' | python3 -c '
+# The repo comes from this clone's origin, so no owner name is written in the page or this script.
+REPO="${REPO:-$(git config --get remote.origin.url | sed -E 's#^.*github\.com[:/]##; s#\.git$##')}"
+export REPO
+gh api "repos/$REPO/issues?state=all&per_page=100" --jq '[.[]|select(.pull_request|not)|{n:.number,t:.title,s:.state,b:(.body//""),l:[.labels[].name]}]' | python3 -c '
 import json,sys,time
 cols=["Backlog","Todo","Task enrichment","Approved (task)","In progress","Approved (Result)","Staging","Production"]
 d=json.load(sys.stdin);items=[]
@@ -23,4 +26,4 @@ import os
 wait={int(k):v for k,v in (p.split("=",1) for p in os.environ.get("WAIT","").split(",") if "=" in p)}
 for x in items:
     if x["n"] in wait: x["wait"]=wait[x["n"]]
-print(json.dumps({"items":items,"updatedAt":int(time.time()*1000)}))'
+print(json.dumps({"repo":os.environ["REPO"],"items":items,"updatedAt":int(time.time()*1000)}))'
