@@ -1,9 +1,6 @@
 'use strict';
 // docs/guide.html from the guide data (scripts/guide.js): one self-contained file, no external URL, font, script or image, light and
-// dark, desktop and phone. The tokens are read from the plan page's own template, so the guide wears the kit's look and cannot drift
-// from it. Offline, no dependencies, Node 18+.
-const fs = require('fs'); const path = require('path');
-const KIT = path.resolve(__dirname, '..', '..');
+// dark, desktop and phone. The colour tokens are the guide's own (tokens()). Offline, no dependencies, Node 18+.
 
 const esc = (s) => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 /** Escaped text with `code` spans. */
@@ -12,13 +9,13 @@ const num = (n) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
 /** The one line for the count of rows nothing enforces: the toggle's label and the only place the number is written. */
 const notEnforcedText = (t) => 'not enforced ' + t.notEnforced + ': ' + t.instruction + ' instruction only \u00b7 ' + t.coverage + ' coverage only \u00b7 ' + t.form + ' form only';
 
-/** The plan template's colour tokens: { light, dark } as "--x:y;" strings. Throws when the template changed shape. */
-function tokens(file) {
-  const t = fs.readFileSync(file || path.join(KIT, 'src', 'workflow', 'skills', 'flow', 'plan-template.html'), 'utf8');
-  const root = /:root\{color-scheme:light dark;([^}]*)\}/.exec(t); const dark = /@media \(prefers-color-scheme:dark\)\{:root\{([^}]*)\}\}/.exec(t);
-  if (!root || !dark) throw new Error('workflow/skills/flow/plan-template.html no longer has the :root token blocks the guide page reads');
-  return { light: root[1].replace(/\s*\n\s*/g, ''), dark: dark[1].replace(/\s*\n\s*/g, '') };
-}
+/** The guide's own colour tokens: { light, dark } as "--x:y;" strings. They were read from the plan page's template; the stage pages now wear
+ *  parts/look.css (another palette), so the guide keeps the palette it always had, written here once. */
+const TOKENS = {
+  light: '--bg:#fff;--ink:#1c1c1c;--muted:#666;--line:#ddd;--soft:#f5f5f3;--acc:#2f5a5c;--no:#a3262a;--ok:#1f7a4d;--gate:#a8400a;--gateB:#fdeee2;--accB:#e8efee;--mono:ui-monospace,"Cascadia Mono",Consolas,Menlo,monospace',
+  dark: '--bg:#151515;--ink:#e8e8e8;--muted:#a0a0a0;--line:#383838;--soft:#1e1e1e;--acc:#9fcacb;--no:#f08a8d;--ok:#63c796;--gate:#f2a063;--gateB:#3a2617;--accB:#1c2a2a',
+};
+const tokens = () => TOKENS;
 const css = (tk) => `
 :root{color-scheme:light dark;${tk.light}}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;${tk.dark}}}

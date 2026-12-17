@@ -204,6 +204,8 @@ function runtime() {
   });
   $("morego").addEventListener("click", () => { i = firstOpen(); render(true); });
   const AUTO_LINE = "Mode: auto"; // the one signal the flow reads: answers/main mode, and this last line of the sent or copied text
+  const PLAN_LINE = "Mode: plan"; // the same line for Plan: exactly one Mode line, always last
+  const NO_ANSWER = "NOT ANSWERED"; // an unanswered question in the text (flow-turn reads it as still open)
   // The publisher declares the artifact's capabilities (db and comments: {}); the page only asks for them here, after render.
   let COMMENTS = null;
   (async () => { try { COMMENTS = window.claude && window.claude.use ? await window.claude.use("comments") : null; } catch (e) { /* no comments capability: Plan and Auto copy */ } })();
@@ -212,7 +214,7 @@ function runtime() {
   function send(mode) {
     const ord = showOrder(Q);
     const threads = ord.concat(["c"]).map((q) => { const t = TH[q] || []; return t.length ? ["", (q !== "c" ? "Q" + (ord.indexOf(q) + 1) : "Check") + " thread:"].concat(t.map((m) => m.who + " " + m.t + ": " + m.text)) : []; }).filter((t) => t.length);
-    const build = (th) => [TITLE, ""].concat(ord.map((k, p) => (p + 1) + ". " + Q[k].title + " " + lab(k)), ["", "What changes:"], allLines().map((l) => "- " + l), th.reduce((x, y) => x.concat(y), []), mode === "auto" ? [AUTO_LINE] : []).join("\n");
+    const build = (th) => [TITLE, ""].concat(ord.map((k, p) => (p + 1) + ". " + Q[k].title + " " + (lab(k) || NO_ANSWER)), ["", "What changes:"], allLines().map((l) => "- " + l), th.reduce((x, y) => x.concat(y), []), [mode === "auto" ? AUTO_LINE : PLAN_LINE]).join("\n");
     const fit = threads.slice(); // over the limit: the threads go first (last first); the answers and the mode line stay
     while (bytes(build(fit)) > MAX_SEND && fit.length) fit.pop();
     if (DB) DB.doc("answers/main").set({ ans: ans.slice(), submitted: new Date().toISOString(), mode }).catch(() => {});

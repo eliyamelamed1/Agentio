@@ -7,8 +7,6 @@ const { fs, project, cli, say, state } = H;
 const path = require('path'); const cp = require('child_process');
 const ROOT = path.resolve(__dirname, '..', '..', '..', '..', '..');
 const BUILD = path.join(ROOT, 'src', 'workflow', 'skills', 'flow', 'build-page.js');
-const TPL = fs.readFileSync(path.join(ROOT, 'src', 'workflow', 'skills', 'flow', 'page-template.html'), 'utf8');
-const FIRST = 'Pick one option per question, then press Copy my answer.';
 
 const valid = () => ({
   title: 'Lock an account after failed logins',
@@ -31,13 +29,12 @@ function build(data) {
 }
 const refused = (r, ...want) => { assert.equal(r.code, 1, 'built, but should be refused'); assert.match(r.err, /NOT built/); assert.equal(r.html, '', 'no page'); for (const w of want) assert.match(r.err, w); };
 
-test('a valid page builds: Gives you, Costs you, My pick, Take all picks, and the first line says what to do', () => {
+test('a valid page builds: what each option gives and costs, the pick as Recommended, Use recommended, and the buttons that send the answer', () => {
   const r = build(valid()); assert.equal(r.code, 0, r.err);
   const page = r.html;
-  for (const w of ['Gives you', 'Costs you', 'My pick', 'Take all picks', 'Copy my answer']) assert.ok(page.includes(w), w);
-  assert.match(page, new RegExp('var NOTE=' + JSON.stringify(FIRST).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')), 'the first line of the page');
-  for (const q of valid().questions) { assert.ok(page.includes(q.pickWhy), 'pickWhy shown: ' + q.key); for (const o of q.options) { assert.ok(page.includes(o.gives), o.id); assert.ok(page.includes(o.costs), o.id); } }
-  assert.match(TPL, /<small>Q'\+\(i\+1\)\+'<\/small>/, 'questions are numbered Q1, Q2 ...');
+  for (const w of ['Recommended', 'Use recommended', 'Plan', 'Auto mode']) assert.ok(page.includes(w), w);
+  for (const q of valid().questions) { assert.ok(page.includes(q.pickWhy), 'pickWhy shown: ' + q.key); for (const o of q.options) { assert.ok(page.includes(o.gives.replace(/\.$/, '')), o.id); assert.ok(page.includes(o.costs.replace(/\.$/, '')), o.id); } }
+  assert.match(page, /Question 1 of 2/, 'questions are numbered');
 });
 
 test('an option with no costs is refused, naming the question and the option', () => {
@@ -63,16 +60,15 @@ test('too long: gives, costs, why, pickWhy and the question itself have limits',
   d = valid(); d.questions[0].options[0].gives = 'x'.repeat(140); d.questions[0].pickWhy = 'y'.repeat(120); d.questions[0].question = 'z'.repeat(160); assert.equal(build(d).code, 0, 'at the limit builds');
 });
 
-test('nothing is pre-selected: the page data chooses no option, and an unpicked question is copied as NOT ANSWERED', () => {
+test('nothing is pre-selected: the page data chooses no option, the pick is only a badge, and Use recommended is the user\'s own press', () => {
   const page = build(valid()).html;
-  const qs = JSON.parse(/var QS=(.*);\n/.exec(page)[1]);
-  assert.equal(qs.length, 2);
-  assert.deepEqual(qs.map((q) => q.p), ['five', 'minutes'], 'the pick is data, shown as a badge');
-  assert.match(page, /var A=\{\}/, 'no answer at the start');
-  assert.match(TPL, /function qcur\(q\)\{return A\[q\.k\]\|\|''\}/, 'the current answer is only what the user chose, never the pick');
-  assert.match(TPL, /'NOT ANSWERED'/);
-  // Take all picks fills only the questions still unanswered: an answer the user gave stays.
-  assert.match(TPL, /if\(!A\[q\.k\]\)A\[q\.k\]=q\.p/);
+  const D = JSON.parse(page.slice(page.indexOf('const D = ') + 10, page.indexOf(';\n', page.indexOf('const D = '))).replace(/\\u003c/g, '<'));
+  assert.equal(D.q.length, 2);
+  assert.deepEqual(D.q.map((q) => q.opts.findIndex((o) => o.rec)), [0, 0], 'the pick is data, shown as a badge');
+  assert.doesNotMatch(page, /aria-pressed="true"|class="opt sel/, 'no option is pressed when the page opens');
+  assert.match(page, /const ans = Array\(N\)\.fill\(null\)/, 'no answer at the start');
+  // Use recommended is a button: it picks the pick of the question on screen only when pressed.
+  assert.match(page, /\$\("unsure"\)\.addEventListener\("click", \(\) => \{ const r = Q\[i\]\.opts\.findIndex\(\(o\) => o\.rec\); if \(r >= 0\) choose\(r\); \}\)/);
 });
 
 test('"your picks" as the answer to the questions page is accepted: the agent records every pick in DECISIONS.md', () => {

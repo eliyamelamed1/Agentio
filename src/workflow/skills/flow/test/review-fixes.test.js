@@ -4,12 +4,11 @@
 // keeps its answer bar on screen, leads with a numbered step line and folds "Not doing" on a phone; the builder refuses long titles
 // and labels and an option id used twice. The docs say which blocks still ask the user, and no reply-format check.
 const test = require('node:test'); const assert = require('node:assert');
-const fs = require('fs'); const path = require('path'); const cp = require('child_process'); const vm = require('vm');
+const fs = require('fs'); const path = require('path'); const cp = require('child_process');
 const TMP = require('../../../../../test/tmp.js'); const H = require('../../../hooks/test/helper');
 const ROOT = path.resolve(__dirname, '..', '..', '..', '..', '..');
 const LIB = path.join(ROOT, 'src', 'workflow', 'hooks', 'flow-lib.js'); const L = require(LIB);
 const BUILD = path.join(ROOT, 'src', 'workflow', 'skills', 'flow', 'build-page.js');
-const TPL = fs.readFileSync(path.join(ROOT, 'src', 'workflow', 'skills', 'flow', 'page-template.html'), 'utf8');
 const read = (f) => fs.readFileSync(path.join(ROOT, f), 'utf8');
 
 // ---- 1. the install check compares a live copy with the commit the flow opened on ----
@@ -71,58 +70,25 @@ function build(data) {
 }
 const refused = (r, ...want) => { assert.equal(r.code, 1, 'built, but should be refused'); assert.match(r.err, /NOT built/); assert.equal(r.html, '', 'no page'); for (const w of want) assert.match(r.err, w); };
 
-/** Runs the page's script against a small stand-in DOM at a given screen width: { ctx, el(id), click(id) }. */
-function open(html, width) {
-  const script = /<script>([\s\S]*)<\/script>/.exec(html)[1];
-  const els = {};
-  const el = (id) => els[id] || (els[id] = { id, textContent: '', innerHTML: '', className: '', value: '', style: { display: '', setProperty() {} }, dataset: {}, attrs: {}, listeners: {},
-    addEventListener(t, f) { (this.listeners[t] = this.listeners[t] || []).push(f); }, setAttribute(k, v) { this.attrs[k] = String(v); }, getAttribute(k) { return this.attrs[k]; },
-    querySelectorAll() { return []; }, querySelector() { return null; }, focus() {} });
-  const document = { getElementById: el, querySelector: () => null, querySelectorAll: () => [], addEventListener() {}, documentElement: { getAttribute: () => null, style: { setProperty() {} } } };
-  const ctx = { document, window: { innerWidth: width || 1280 }, localStorage: { getItem: () => null, setItem() {} }, MutationObserver: class { observe() {} }, navigator: {} };
-  vm.createContext(ctx); vm.runInContext(script, ctx);
-  return { ctx, el, click: (id) => el(id).listeners.click.forEach((f) => f.call(el(id))) };
-}
-
-test('read-back: neither Right nor Fix it is pressed when the page opens; the copied line says NOT ANSWERED until one is chosen', () => {
+test('nothing is pressed when the page opens (the read-back too): no option is pressed and every question reads "not answered"', () => {
   const r = build(valid()); assert.equal(r.code, 0, r.err);
-  const p = open(r.html);
-  assert.match(p.el('rb').innerHTML, /data-rb="ok" aria-pressed="false"/);
-  assert.match(p.el('rb').innerHTML, /data-rb="fix" aria-pressed="false"/);
-  assert.match(p.el('ans').textContent, /^Read-back: NOT ANSWERED · Limit: NOT ANSWERED · Message: NOT ANSWERED$/);
-  p.click('picks');
-  assert.match(p.el('ans').textContent, /^Read-back: NOT ANSWERED · Limit: 5 tries, 15 minutes · Message: Try again in N minutes$/, 'Take all picks never presses the read-back');
-  p.ctx.RBA.ok = true; p.ctx.ansLine(); assert.match(p.el('ans').textContent, /^Read-back: right · /);
-  p.ctx.RBA.ok = false; p.ctx.RBA.note = 'not 15 but 30'; p.ctx.ansLine(); assert.match(p.el('ans').textContent, /^Read-back: fix: not 15 but 30 · /);
+  assert.doesNotMatch(r.html, /aria-pressed="true"|class="opt sel/);
+  const list = r.html.slice(r.html.indexOf('id="steps"'), r.html.indexOf('</ol>', r.html.indexOf('id="steps"')));
+  assert.equal((list.match(/<span class="achip empty">not answered<\/span>/g) || []).length, 2, 'both questions are open');
+  assert.match(r.html, /const ans = Array\(N\)\.fill\(null\)/, 'the page script starts with no answer');
+  assert.ok(r.html.includes('People who log in') && r.html.includes('No email to the user'), 'the read-back (who, not doing) is on the page for the user to read');
 });
-test('a question with a note but no option is copied as NOT ANSWERED with the note', () => {
-  const p = open(build(valid()).html);
-  p.ctx.NT.limit = 'ask about 2FA first'; p.ctx.ansLine();
-  assert.match(p.el('ans').textContent, /Limit: NOT ANSWERED \(note: ask about 2FA first\)/);
-  p.ctx.A.limit = 'three'; p.ctx.ansLine();
-  assert.match(p.el('ans').textContent, /Limit: 3 tries, 30 minutes \(note: ask about 2FA first\)/);
+test('the answer bar (Back, Use recommended, Plan, Auto mode) stays on screen at the bottom, after the questions; on a phone its buttons share the width', () => {
+  const r = build(valid()); const h = r.html;
+  assert.match(h, /\.foot\{flex:none;display:flex/, 'the bar does not scroll away'); assert.doesNotMatch(h, /\.foot\{[^}]*position:(fixed|absolute)/);
+  assert.match(h, /@media \(max-width:720px\)\{\.foot\{[^}]*\}\.foot \.actions\{width:100%\}\.foot \.actions \.btn\{flex:1 1 0\}\}/, 'on a phone the buttons share the width');
+  assert.ok(h.indexOf('id="steps"') < h.indexOf('<div class="foot">'), 'in the flow after the questions, so it never covers them');
+  const ids = ['back', 'unsure', 'plan', 'auto'].map((id) => h.indexOf('id="' + id + '"', h.indexOf('<div class="foot">'))); assert.ok(ids.every((i) => i > 0) && ids.every((x, i) => !i || x > ids[i - 1]), 'the buttons, in order');
 });
-test('the answer bar (the line, Take all picks, Copy my answer) stays on screen at the bottom; on a phone the line keeps to one line', () => {
-  const out = /\n\.out\{([^}]*)\}/.exec(TPL); assert.ok(out, 'the .out rule');
-  assert.match(out[1], /position:sticky/); assert.match(out[1], /bottom:0/); assert.doesNotMatch(TPL, /position:fixed/);
-  assert.match(TPL, /<div class="out">[\s\S]*id="ans"[\s\S]*id="picks"[\s\S]*id="copy"/);
-  assert.ok(TPL.indexOf('<div id="qs"></div>') < TPL.indexOf('<div class="out">'), 'in the flow after the last question, so it never covers it');
-  assert.match(TPL, /@media \(max-width:820px\)\{[^\n]*\.out code\{[^}]*white-space:nowrap[^}]*text-overflow:ellipsis/);
-});
-test('first screen: a numbered step line, not the grey dashed note; on a phone "Not doing" folds, "What it will do" stays', () => {
-  const r = build(valid()); const p = open(r.html, 390);
-  assert.equal(p.el('note').textContent, '1. Check what I understood. 2. Pick one option per question. 3. Press Copy my answer.');
-  assert.equal(p.el('note').className, 'steps');
-  const steps = /\n\.steps\{([^}]*)\}/.exec(TPL); assert.ok(steps, 'the .steps rule');
-  assert.doesNotMatch(steps[1], /dashed|var\(--muted\)/, 'visible: not grey, not dashed');
-  const rb = p.el('rb').innerHTML;
-  assert.match(rb, /<details class="nd"[^>]*><summary>Not doing \(1\)<\/summary>/);
-  assert.ok(rb.indexOf('What it will do') < rb.indexOf('<details'), 'the examples come first, outside the fold');
-  assert.doesNotMatch(rb.slice(0, rb.indexOf('<details')), /No email to the user/, 'Not doing is inside the fold');
-  const wide = open(r.html, 1280).el('rb').innerHTML;
-  assert.doesNotMatch(wide, /<details/, 'on a wide screen nothing is folded');
-  assert.match(wide, /<span class="lbl">Not doing<\/span><ul class="u-veto"><li>No email to the user<\/li>/);
-  assert.equal(open(r.html, 1280).el('note').className, 'steps', 'the same step line on a wide screen');
+test('first screen: the page opens on the first question with the read-back (who it is for) at the left; "Not doing" has its own list for the check screen', () => {
+  const r = build(valid()); const h = r.html;
+  assert.match(h, /Question 1 of 2/); assert.ok(h.indexOf('>Understand<') < h.indexOf('id="steps"'), 'Understand comes first');
+  assert.match(h, /id="notdoing"/); assert.match(h, /const D = [^\n]*"notDoing":\["No email to the user"\]/);
 });
 
 test('builder: an option title over 60 characters, or a question label over 40, is refused, naming the question and the option', () => {

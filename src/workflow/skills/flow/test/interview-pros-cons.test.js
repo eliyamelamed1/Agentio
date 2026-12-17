@@ -20,9 +20,10 @@ function build(data) {
   return { code: r.status, err: r.stderr, html: fs.existsSync(f) ? fs.readFileSync(f, 'utf8') : '' };
 }
 
-test('an option with pros and cons builds, and the page shows Advantages, Disadvantages and every line', () => {
+test('an option with pros and cons builds, and the page shows every line (T7: the new look reads them as one "+ ... − ..." line per option)', () => {
   const r = build(page()); assert.equal(r.code, 0, r.err);
-  for (const w of ['Advantages', 'Disadvantages', 'Few real users locked out', 'Easy to explain', 'A script gets 5 guesses', 'Fewer guesses for a script', 'More real users locked out']) assert.ok(r.html.includes(w), w);
+  assert.ok(r.html.includes('+ Few real users locked out; Easy to explain. − A script gets 5 guesses.'), 'one line: the advantages after +, the disadvantages after −');
+  for (const w of ['Few real users locked out', 'Easy to explain', 'A script gets 5 guesses', 'Fewer guesses for a script', 'More real users locked out']) assert.ok(r.html.includes(w), w);
 });
 
 test('an option with pros but no cons is refused, naming the question and the option', () => {

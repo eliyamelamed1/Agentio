@@ -304,7 +304,7 @@ function factory() {
   return at ? require(at) : null;
 }
 /** The page builder's files in skills/flow/: live kit code, protected and tamper-checked like the hooks. */
-const PAGE_FILES = ['build-page.js', 'plan-page.js', 'modules-svg.js', 'page-template.html', 'plan-template.html', 'overview-template.html'];
+const PAGE_FILES = ['build-page.js', 'modules-svg.js', 'overview-template.html', 'parts/build.js', 'parts/change-picture.js', 'parts/fonts/Geist-Variable.woff2', 'parts/fonts/OFL.txt', 'parts/index.js', 'parts/interview-script.js', 'parts/interview-view.js', 'parts/interview.js', 'parts/look.css', 'parts/page.js', 'parts/plan-rules.js', 'parts/plan.js', 'parts/result-items.js', 'parts/result.js', 'parts/validate.js']; // every file the page builder loads: a new parts file is listed here (a test compares the list with the folder)
 /** The repo's module map (paths.modules, default modules.json), relative and lower-cased: editable in every phase, out of the seals. */
 function modulesRel(dir) { const p = ((readJson(dir + '/agentio.config.json', {}) || {}).paths || {}).modules; return lower(norm(typeof p === 'string' && p.trim() ? p.trim() : 'modules.json').replace(/^\.\//, '')); }
 function readStdin() { try { return JSON.parse(fs.readFileSync(0, 'utf8') || '{}'); } catch (e) { return {}; } }

@@ -8,12 +8,12 @@ const { fs, L, state, page, critic, TASKS, TRANSCRIPT } = require('./helper');
 const SRC = path.resolve(__dirname, '..');
 const U = require('../agentio-user-hooks');
 
-/** A repo with its own live kit copy (.claude/hooks, build-page.js, page-template.html, settings.json), like install.js makes it. */
+/** A repo with its own live kit copy (.claude/hooks, build-page.js, the page parts, settings.json), like install.js makes it. */
 function kitRepo() {
   const d = TMP.make('flowkit-').replace(/\\/g, '/');
   fs.mkdirSync(d + '/.claude/hooks', { recursive: true }); fs.mkdirSync(d + '/.claude/skills/flow', { recursive: true });
   for (const f of fs.readdirSync(SRC)) if (f.endsWith('.js')) fs.copyFileSync(SRC + '/' + f, d + '/.claude/hooks/' + f);
-  for (const f of ['build-page.js', 'page-template.html']) fs.copyFileSync(SRC + '/../skills/flow/' + f, d + '/.claude/skills/flow/' + f);
+  for (const f of L.PAGE_FILES) { fs.mkdirSync(path.dirname(d + '/.claude/skills/flow/' + f), { recursive: true }); fs.copyFileSync(SRC + '/../skills/flow/' + f, d + '/.claude/skills/flow/' + f); } // build-page.js and every file of parts/
   // install.js also puts the independence guard beside the hooks, the model table in .claude/team/ and the roles in .claude/agents/.
   const KIT = path.resolve(SRC, '..', '..'); fs.copyFileSync(KIT + '/guards/independence.js', d + '/.claude/hooks/independence.js');
   fs.cpSync(KIT + '/guards', d + '/.claude/guards', { recursive: true, filter: (f) => !/independence\.js$|README\.md$/.test(f) }); // the launcher, its rules, the receipts
@@ -58,7 +58,8 @@ test('A6: settings changes count: a removed hook, a narrower matcher, disableAll
     (d) => { const s = JSON.parse(fs.readFileSync(d + '/.claude/settings.json', 'utf8')); delete s.hooks.Stop; fs.writeFileSync(d + '/.claude/settings.json', JSON.stringify(s)); },
     (d) => { const s = JSON.parse(fs.readFileSync(d + '/.claude/settings.json', 'utf8')); s.hooks.PreToolUse[0].matcher = 'Edit'; fs.writeFileSync(d + '/.claude/settings.json', JSON.stringify(s)); },
     (d) => fs.writeFileSync(d + '/.claude/settings.local.json', JSON.stringify({ disableAllHooks: true })),
-    (d) => fs.appendFileSync(d + '/.claude/skills/flow/page-template.html', '<!-- x -->'),
+    (d) => fs.appendFileSync(d + '/.claude/skills/flow/parts/look.css', '/* x */'),
+    (d) => fs.appendFileSync(d + '/.claude/skills/flow/parts/plan.js', '\n// x\n'),
   ]) {
     const d = kitRepo(); atPlan(d); change(d);
     const r = say(d, 'ok'); assert.match(r.out, LOUD); assert.equal(state(d).approvals.plan, false);

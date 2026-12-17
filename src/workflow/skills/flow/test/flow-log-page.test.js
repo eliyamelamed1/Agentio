@@ -63,11 +63,11 @@ const panelOf = (html) => { const m = /^var X=(.*);$/m.exec(html); assert.ok(m, 
 const livePanel = (d) => { try { return panelOf(fs.readFileSync(d + '/.flow/explain.html', 'utf8')); } catch (e) { return null; } };
 
 test('Reporting off: the Record part says "Not reported: reporting is off" and shows no copy', () => {
-  const d = fresh(); atExplain(d); const p = panelOf(build(d));
+  const d = fresh(); atExplain(d); const html = build(d); const p = panelOf(html);
   assert.ok(p, 'the Record part has a reporting panel');
   assert.equal(p.state, 'off'); assert.match(p.line, /^Not reported: reporting is off/); assert.ok(!p.body, 'no copy is shown: nothing is sent');
-  const tpl = fs.readFileSync(path.join(__dirname, '..', 'page-template.html'), 'utf8');
-  assert.match(tpl, /it\.rpt/, 'the Record item draws the panel'); assert.match(tpl, /id="reporting"/); assert.match(tpl, /h\(r\.line\)/); assert.match(tpl, /h\(r\.body\)/);
+  // the page draws the panel (parts/result.js reporting()): its line is on the page, and with no copy there is no "exact comment"
+  assert.match(html, /id="reporting"/); assert.ok(html.includes(p.line), 'the panel line is drawn'); assert.doesNotMatch(html, /The exact comment/);
 });
 
 test('A chat page (no flow state) has no reporting panel', () => {

@@ -121,3 +121,9 @@ test('the picture and the missed files escape their text', () => {
   const missed = { missed: [{ file: '<img src=x onerror=1>', kind: 'test', source: '<b>s</b>', task: 'T1' }] };
   const h = planPage(planData(), { missed }); assert.ok(!h.includes('<img src=x') && !h.includes('<b>s</b>'));
 });
+test('a ticket planned with no test shows "Not tested: <why>" under its title, escaped', () => {
+  const d = planData(); d.tasks[0].noTest = 'a log <b>line</b>'; delete d.tasks[0].tests; delete d.tasks[0].test;
+  const h = planPage(d, {});
+  assert.ok(h.includes('data-no-test="' + d.tasks[0].id + '"') && h.includes('Not tested: a log &lt;b&gt;line&lt;/b&gt;'));
+  assert.ok(!planPage(planData(), {}).includes('data-no-test'));
+});

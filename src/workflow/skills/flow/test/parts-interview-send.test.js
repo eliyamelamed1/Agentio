@@ -52,17 +52,24 @@ test('Plan: available -> sendToClaude gets the answers (anchored on the button),
   b.el('plan').on.click(); await b.flush();
   assert.equal(s.sent.length, 1); assert.equal(b.copied.length, 0);
   assert.deepEqual(s.sent[0].anchor, { id: 'a1' }); assert.equal(s.anchors[0], b.el('plan'));
-  assert.doesNotMatch(s.sent[0].text, /Mode:/);
+  assert.equal(s.sent[0].text.split('\n').pop(), 'Mode: plan'); assert.equal(s.sent[0].text.match(/^Mode:/gm).length, 1);
   assert.ok(Buffer.byteLength(s.sent[0].text, 'utf8') <= 4096);
   assert.equal(b.el('copied').textContent, 'Sent to Claude');
   assert.equal(submitted(b).mode, 'plan');
 });
 
-test('Auto: the sent text is the Plan text plus exactly one last line "Mode: auto"', async () => {
+test('an unanswered question reads NOT ANSWERED in the sent text', async () => {
+  const s = stub(); const b = boot(s.c); await b.flush();
+  b.el('plan').on.click(); await b.flush();
+  assert.equal(s.sent.length, 1); assert.match(s.sent[0].text, /^1\. .* NOT ANSWERED$/m);
+});
+
+test('Auto: the sent text is the Plan text with its last line "Mode: auto" instead of "Mode: plan"', async () => {
   const sp = stub(); const p = boot(sp.c); await answerAll(p); p.el('plan').on.click(); await p.flush();
   const sa = stub(); const a = boot(sa.c); await answerAll(a); a.el('auto').on.click(); await a.flush();
   assert.equal(sa.sent.length, 1); assert.equal(a.copied.length, 0);
-  assert.equal(sa.sent[0].text, sp.sent[0].text + '\nMode: auto');
+  assert.equal(sa.sent[0].text.split('\n').slice(0, -1).join('\n'), sp.sent[0].text.split('\n').slice(0, -1).join('\n'));
+  assert.equal(sa.sent[0].text.match(/^Mode:/gm).length, 1);
   assert.equal(sa.sent[0].text.split('\n').pop(), 'Mode: auto');
   assert.equal(submitted(a).mode, 'auto');
   assert.equal(a.el('copied').textContent, 'Sent to Claude');

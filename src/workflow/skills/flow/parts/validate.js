@@ -18,7 +18,7 @@ const ITEM = {
   id: S, map: S, title: S, why: S, today: A(S), todayEnd: S, how: S, after: A(S), afterEnd: S,
   test: A(S), proof: A(S), check: S, watch: A(S), files: A(S), size: S, needs: A(S), code: S,
   todayPic: PIC, afterPic: PIC, howPic: PIC,
-  where: S, from: S, covers: A(S), model: S, does: S, estimate: N, tests: A(S),
+  where: S, from: S, covers: A(S), model: S, does: S, estimate: N, tests: A(S), noTest: S,
 };
 const SPEC = Object.assign({}, ITEM, {
   agreed: A(S), against: A(S), canBreak: A(S), delivers: A(S), tail: S,

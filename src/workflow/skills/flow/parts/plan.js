@@ -166,12 +166,15 @@ function missedCount(missed) {
 const MISS_CSS = '<style>.misscount{margin:0 0 14px;padding:8px 12px;border:1px solid var(--warn-line);background:var(--warn-soft);color:var(--warn);border-radius:var(--radius);font-size:13.5px}'
   + '.miss{display:block;margin:2px 0 0;font-size:12.5px;color:var(--warn);overflow-wrap:anywhere}.cols2 p.dim{margin:0 0 10px;font-size:13px;color:var(--ink-3)}</style>';
 
+// a ticket planned with no test ("noTest": why): its reason, one compact line under the title
+const noTestLine = (t) => (text(t.noTest) ? '<span class="notest" data-no-test="' + esc(t.id) + '" style="display:block;margin:2px 0 0;font-size:12.5px;color:var(--ink-3);overflow-wrap:anywhere">Not tested: ' + esc(t.noTest) + '</span>' : '');
+
 function ticketsSection(d, ms) {
   const T = list(d.tasks); const parts = list(d.parts); const w = T.length > 1 ? waves(T) : null; const wv = w && !w.problems.length ? w : null;
   const prOf = (id) => { const i = parts.findIndex((p) => list(p.tasks).indexOf(id) >= 0); return parts.length ? (i >= 0 ? String(i + 1) : DASH) : '1'; };
   const rows = T.map((t) => [
     { html: esc(t.id) },
-    { html: '<button class="tkbtn" type="button" popovertarget="p-' + esc(t.id) + '" aria-expanded="false"><span class="tt">' + esc(t.title) + '</span></button>' + missLines(ms || [], t.id) },
+    { html: '<button class="tkbtn" type="button" popovertarget="p-' + esc(t.id) + '" aria-expanded="false"><span class="tt">' + esc(t.title) + '</span></button>' + noTestLine(t) + missLines(ms || [], t.id) },
     { html: '<span class="chip rule">' + prOf(t.id) + '</span>' },
     { html: esc(isNum(t.estimate) ? '~' + Math.round(t.estimate) + ' min' : DASH) },
     { html: '<span class="chip">' + esc(modelOf(t) || DASH) + '</span>' },

@@ -22,7 +22,7 @@ test('relative paths follow cd and the shell cwd', () => {
 test('the state folder, hooks and page builder are protected', () => {
   const d = project(); at(d, 'build');
   const H = L.home() + '/.claude';
-  for (const f of [L.statePath(d), H + '/skills/flow/build-page.js', H + '/skills/flow/page-template.html', H + '/hooks/flow-lib.js'])
+  for (const f of [L.statePath(d), H + '/skills/flow/build-page.js', H + '/skills/flow/parts/index.js', H + '/skills/flow/parts/look.css', H + '/hooks/flow-lib.js'])
     assert.equal(edit(d, f, 'Write').code, 2, f);
   assert.equal(edit(d, H + '/skills/flow/SKILL.md', 'Edit').code, 0, 'retro may improve the skill text');
   assert.equal(bash(d, 'rm -rf ~/.claude/flow-state').code, 2);

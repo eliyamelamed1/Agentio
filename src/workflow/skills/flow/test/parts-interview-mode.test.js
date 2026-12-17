@@ -84,12 +84,12 @@ test('both buttons show when Start used to (every question answered), not before
   assert.equal(b.el('unsure').hidden, true, 'Use recommended leaves with the questions, as before');
 });
 
-test('Plan: saves answers/main with mode "plan" and copies the answers with no mode line', async () => {
+test('Plan: saves answers/main with mode "plan" and copies the answers ending with the line "Mode: plan"', async () => {
   const b = boot(); await answerAll(b);
   b.el('plan').on.click(); await b.flush();
   const s = submitted(b);
   assert.equal(s.mode, 'plan'); assert.equal(typeof s.submitted, 'string'); assert.ok(Array.isArray(s.ans) && s.ans.length >= 6 && s.ans.every((a) => a !== null));
-  assert.equal(b.copied.length, 1); assert.doesNotMatch(b.copied[0], /Mode:/);
+  assert.equal(b.copied.length, 1); assert.equal(b.copied[0].split('\n').pop(), 'Mode: plan'); assert.equal((b.copied[0].match(/Mode:/g) || []).length, 1);
   assert.equal(b.el('copied').textContent, 'Copied — paste it in the chat'); // T10: no comments in this view → copy fallback
 });
 
@@ -99,7 +99,7 @@ test('Auto mode: saves mode "auto", copies the same text plus exactly one last l
   const s = submitted(a);
   assert.equal(s.mode, 'auto'); assert.equal(typeof s.submitted, 'string'); assert.deepEqual(s.ans, submitted(p).ans);
   assert.equal(a.copied.length, 1);
-  assert.equal(a.copied[0], p.copied[0] + '\nMode: auto');
+  assert.equal(a.copied[0].split('\n').slice(0, -1).join('\n'), p.copied[0].split('\n').slice(0, -1).join('\n'));
   assert.equal(a.copied[0].split('\n').pop(), 'Mode: auto');
   assert.equal((a.copied[0].match(/Mode:/g) || []).length, 1);
   assert.equal(a.el('copied').textContent, 'Copied — paste it in the chat'); // T10: copy fallback

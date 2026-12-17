@@ -46,7 +46,7 @@ const home = L.real(L.home());
 const RUNNING_KIT = L.real(L.norm(L.kitRoot(__dirname)));
 const startDir = L.real(L.clean(path.resolve(root, L.norm(input.cwd || root))));
 // The kit inside a project (.claude/ and agentio.config.json). The agent never edits it while that project's flow is open.
-const KIT_IN_PROJECT = /^(\.claude\/hooks\/(flow-[^/]*\.js|agentio-(user-hooks|packs(-run|-lib)?)\.js|independence\.js)|\.claude\/guards\/.+\.js|\.claude\/factory\/.+|\.claude\/team\/(lib\.js|models\.json|roles\.json)|\.claude\/settings(\.local)?\.json|\.claude\/skills\/flow\/(build-page\.js|plan-page\.js|modules-svg\.js|page-template\.html|plan-template\.html|overview-template\.html)|agentio\.config\.json|\.claude\/agentio-cloud-setup\.sh|\.claude\/agents\/[^/]+\.md|\.claude\/agentio-installed\.json)$/; // agents: the supervisor's role (flow-supervisor.js)
+const KIT_IN_PROJECT = /^(\.claude\/hooks\/(flow-[^/]*\.js|agentio-(user-hooks|packs(-run|-lib)?)\.js|independence\.js)|\.claude\/guards\/.+\.js|\.claude\/factory\/.+|\.claude\/team\/(lib\.js|models\.json|roles\.json)|\.claude\/settings(\.local)?\.json|\.claude\/skills\/flow\/(build-page\.js|modules-svg\.js|overview-template\.html|parts\/.+)|agentio\.config\.json|\.claude\/agentio-cloud-setup\.sh|\.claude\/agents\/[^/]+\.md|\.claude\/agentio-installed\.json)$/; // agents: the supervisor's role (flow-supervisor.js)
 // KIT_SOURCE (the kit's sources in a home) is at the top of this file: flow-home.js reads it too.
 // The skill's own text (SKILL.md, LESSONS.md ...) stays editable in every phase: the retro improves it. Its source too.
 const SKILL_TEXT = /^(\.claude|src\/workflow)\/skills\/flow\/[^/]+\.md$/i;

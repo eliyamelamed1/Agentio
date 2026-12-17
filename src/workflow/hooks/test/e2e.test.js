@@ -17,7 +17,7 @@ test('install, then a toy bug task passes every gate and produces the explain an
   const s = JSON.parse(fs.readFileSync(dir + '/.claude/settings.json', 'utf8'));
   assert.equal(s.model, 'x'); assert.equal(s.hooks.Stop.length, 2); assert.equal(s.hooks.PreToolUse.length, 1); assert.equal(s.hooks.UserPromptSubmit.length, 1);
   const H = dir + '/.claude/hooks'; const SK = dir + '/.claude/skills/flow';
-  for (const f of [H + '/flow-turn.js', H + '/flow-lib.js', SK + '/SKILL.md', SK + '/build-page.js', SK + '/page-template.html', SK + '/vendor/mattpocock/LICENSE', SK + '/vendor/mattpocock/tdd/SKILL.md']) assert.ok(fs.existsSync(f), f);
+  for (const f of [H + '/flow-turn.js', H + '/flow-lib.js', SK + '/SKILL.md', SK + '/build-page.js', SK + '/parts/index.js', SK + '/parts/look.css', SK + '/parts/fonts/Geist-Variable.woff2', SK + '/vendor/mattpocock/LICENSE', SK + '/vendor/mattpocock/tdd/SKILL.md']) assert.ok(fs.existsSync(f), f);
 
   fs.mkdirSync(dir + '/src/_tests', { recursive: true });
   fs.writeFileSync(dir + '/package.json', JSON.stringify({ name: 'toy', scripts: { test: 'node --test src/_tests/sum.test.js' } }));
