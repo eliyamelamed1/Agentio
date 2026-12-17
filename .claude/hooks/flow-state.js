@@ -2,6 +2,7 @@
 'use strict';
 // The one way to open a flow and to move between phases. Not a Claude Code event: the agent calls it.
 //   start <type> "<task>" | asked | next | task <id> | red | verify | status | hash | plan-diff | test-changes | waves | need "<text>" | replan [--start|--cancel] (flow-replan.js)
+//   auto-ok: in Auto mode only, the agent approves the plan a fresh critic signed (flow-approve.js)
 //   extra <file> "<why>": a file the plan missed, opened for the current task with its reason (flow-extra.js)
 //   unlock <test file>: a wrong locked test opens for the one fix the supervisor signed in .flow/UNLOCK-<task>.md (flow-unlock.js)
 //   park "<what>" --why "<why>" [--task <id>]: an open point waits for the final approval; go on (flow-park.js). settle: the supervisor's
@@ -29,6 +30,8 @@ if (require.main === module) process.exit(main(process.argv.slice(2), { cwd: pro
 
 function command(argv, io) {
 // No verb here approves, accepts a kit ("kit ok"), re-seals ("seal ok") or resets: those come only from the user's prompt (flow-turn).
+// The one exception: auto-ok approves the plan in Auto mode, because the user's own receipted pick of Auto mode (flow-mode.js, set
+// only by flow-turn from their typed words) stands in for their plan ok; it still needs this plan's page and a fresh critic's signature.
 const exit = (code) => { throw new Exit(code); };
 const fail = (msg) => { io.err('[flow-state] ' + msg + '\n'); exit(1); };
 const pi = argv.indexOf('--project'); const pick = pi >= 0 ? argv.splice(pi, 2)[1] : null;
@@ -142,10 +145,10 @@ const NO_DECISION = 'no decision record yet. Write .flow/decision.json and run: 
 /** The review records of this round: the code (or result) review, and a factory card's lens records. */
 const reviewRecords = () => [['code', read('REVIEW.md')]].concat(['security', 'second', 'page'].map((l) => [l, read('REVIEW-' + l + '.md')])).filter((x) => x[1]);
 const GATES = {
-  questions: () => (!state.asked ? 'every flow starts by interviewing the user: write .flow/questions.json (readBack and at least one question; each option gives and costs, your pick marked, nothing pre-selected), build the page, run: flow-state.js asked, and wait for the user.' : !state.answered ? 'the questions page waits for the user. Stop until they answer every question.' : state.card ? FAC().leaveQuestions(dir, state) : null),
+  questions: () => (!state.asked ? 'every flow starts by interviewing the user: write .flow/questions.json (readBack and at least one question; each option gives and costs, your pick marked, nothing pre-selected), build the page, run: flow-state.js asked, and wait for the user.' : !state.answered ? 'the questions page waits for the user. Stop until they answer every question.' : require('./flow-mode').why(state) || (state.card ? FAC().leaveQuestions(dir, state) : null)), // a mode is picked every task (flow-mode.js)
   reproduce: () => { loadTasks(); return null; },
   plan: () => {
-    if (!state.approvals.plan) return 'the plan is not approved. Build the plan page, show it, and wait. Only the user can approve it (/flow ok).';
+    if (!state.approvals.plan) return require('./flow-mode').mode(state) === 'auto' ? 'the plan is not approved. Build the plan page, have a fresh critic sign it, then run STATE auto-ok (auto mode: the user\'s pick; only that or the user\'s /flow ok approves it).' : 'the plan is not approved. Build the plan page, show it, and wait. Only the user can approve it (/flow ok).';
     if (state.approvedPlan !== L.planHash(dir)) { state.approvals.plan = false; save(); return 'plan.json or tasks.json changed after the user approved them. Rebuild the page and ask again.'; }
     loadTasks();
     if (!exists('plan.html')) return '.flow/plan.html is missing. Build it with build-page.js plan.';
@@ -163,6 +166,9 @@ const GATES = {
     if (!m) return '.flow/REVIEW.md needs one line that is exactly "RESULT: PASS" or "RESULT: FAIL", written by the review agent.';
     const ind = IND.check(dir, state, 'review'); if (!ind.ok) return ind.why; // a FAIL from the author counts no more than a PASS
     modeSaid = IND.modeLine(ind.mode);
+    state.reviewMode = ind.mode;
+    state.reviewPassAt = new Date().toISOString(); // auto-ok at the result reads it: retro's records change the code hash after
+    state.reviewed = require('./flow-approve').reviewed(dir); // the project as reviewed: auto-ok refuses any change since but the engine's records
     if (state.card) { const f = FAC().reviewWhy(dir, state, IND); if (f) return f; } // every lens the card's risk tier names (FAIL included)
     else { const v = LR.gate(dir, state, IND, m[1]); if (v) return v; } // FAIL; the loose way: a security re-read after a security fix
     const skipped = (/^## Skipped[ \t]*$([\s\S]*?)(?=^## )/m.exec(text + '\n## ') || [, ''])[1].split(/\r?\n/).filter((l) => /^\s*[-*] /.test(l));
@@ -176,6 +182,7 @@ const GATES = {
   explain: () => {
     const sec = LR.lateSec(dir, state, true); if (sec) return sec + '.'; save(); // a late security re-read that fails: marked, the page leads with it
     if (!exists('explain.html')) return '.flow/explain.html is missing. Build it with build-page.js explain.'; const old = require('./flow-stamp').stale(dir, state); if (old) return old + '.';
+    if (L.autoStop(state)) return 'the explain page is built. ' + L.autoStop(state); // auto mode: the agent's auto-ok (or auto-stop), the user's pick
     return 'the explain page is built. The flow now waits for the user (/flow ok). Do not continue.'; // always: no setting skips this stop
   },
 };
@@ -218,7 +225,7 @@ if (verb === 'pace') {
   state.pace = { none: why.slice(0, 200) }; const sf = ST.syncPace(dir, root, state, S.accept, io.err); done('No pace record: ' + state.pace.none + '.' + (sf ? '\nStats: ' + sf + ' rewritten with it; run ' + STATE_CMD + ' verify before next.' : ''));
 }
 // The flow's approvals with their receipts (guards/receipts.js): what was accepted, when, by which message. A forged one shows here.
-if (verb === 'status') { let got = []; try { const R = L.guard('receipts'); got = R.show(R.list(dir, state.started)); } catch (e) { /* no guards installed */ } done('Approvals in this flow (receipts):\n' + (got.join('\n') || '- none yet') + '\n' + require('./flow-park').lines(state) + '\n' + require('./flow-extra').lines(state) + '\n' + require('./flow-unlock').lines(state) + '\n' + require('./flow-supervisor').lines(dir, state)); }
+if (verb === 'status') { let got = []; try { const R = L.guard('receipts'); got = R.show(R.list(dir, state.started)); } catch (e) { /* no guards installed */ } done(require('./flow-mode').line(state) + '\nApprovals in this flow (receipts):\n' + (got.join('\n') || '- none yet') + '\n' + require('./flow-park').lines(state) + '\n' + require('./flow-extra').lines(state) + '\n' + require('./flow-unlock').lines(state) + '\n' + require('./flow-supervisor').lines(dir, state)); }
 if (verb === 'asked') {
   if (state.phase !== 'questions') fail('asked is for the questions phase only.');
   if (!exists('questions.html')) fail('.flow/questions.html is missing. Build it first.');
@@ -232,6 +239,51 @@ if (verb === 'park' || verb === 'settle') { const r = require(verb === 'park' ? 
 if (verb === 'need') { const kept = require('./flow-park').need(dir, state, rest.join(' ')); if (kept) done(kept); /* the loose way: kept for the end */ state.needYou = rest.join(' ').trim() || null; state.needBy = 'agent'; state.redNoted = false; done(); }
 // The user asked for a change mid-flow: the plan changes in place and waits for their ok (flow-replan.js); nothing moves on meanwhile.
 if (verb === 'replan') { const r = RP.open(dir, state, projName, rest[0]); if (r.error) fail(r.error); done(r.text); }
+// Auto mode's plan approval (flow-approve.js, the same steps as the user's /flow ok): only on the user's own receipted pick of Auto mode
+// (flow-mode.js), only at the plan stop, only with the page built from this plan and a fresh critic's signature of it, never unsigned.
+// At the result stop the same: the user's checks of /flow ok, plus a GREEN run of the code as it is, a passed review and nothing parked
+// that only the user can give (flow-approve.js result); the close is the user's ok's close, its receipt naming the user's pick.
+if (verb === 'auto-ok') {
+  const AP = require('./flow-approve');
+  const pickd = state.receipts && state.receipts.mode;
+  const atResult = AP.resultWaits(state);
+  if (!AP.waits(state) && !atResult) fail('auto-ok is for the plan stop (the plan phase, or a changed plan that is ready, not yet approved) or the result stop (the explain phase). Now: phase ' + state.phase + (state.approvals.plan ? ', the plan is approved' : '') + '. Nothing was approved.');
+  if (require('./flow-mode').mode(state) !== 'auto') fail('Nothing was approved: this flow is in Plan mode, so the ' + (atResult ? 'result' : 'plan') + ' waits for the user\'s own /flow ok. Show .flow/' + (atResult ? 'explain' : 'plan') + '.html and wait for it.');
+  if (RP.ready(state)) fail('Nothing was approved: the changed plan (a replan) waits for the user\'s own /flow ok, in Auto mode too: plan changes only come from the user\'s words. Show .flow/plan.html and wait for it.');
+  if (!pickd) fail('Nothing was approved: auto mode has no receipt of the user\'s pick. Ask the user to pick it again (flow auto), or wait for their /flow ok.');
+  if (atResult) { const first = AP.resultFirst(root, dir, state, STATE_CMD); if (first) fail(first); }
+  if (state.kitChanged) fail(K.loudLine(state.kitChanged) + ' Nothing was approved. Tell the user this line as it is.');
+  sealGate('Nothing was approved.');
+  const said = [];
+  const R = L.guard('receipts');
+  const by = { session_id: pickd.session, prompt: pickd.prompt }; // the receipt names the user's pick
+  const ctx = { receipt: (what) => said.push(R.record(dir, by, what + ' of project ' + projName)), cli: STATE_CMD, root, homeRepo, green: !isCode() || isVerified(),
+    kept: (s, kind) => { s.receipts = Object.assign({}, s.receipts, { [kind]: { at: new Date().toISOString(), prompt: pickd.prompt, session: pickd.session, pid: pickd.pid, by: 'auto' } }); } };
+  if (!atResult) { const r = AP.plan(dir, state, 'auto', ctx); if (!r.ok) fail(r.lines.join(' ')); done(said.concat(r.lines).join('\n')); }
+  const r = AP.result(dir, state, 'auto', ctx);
+  if (!r.ok) fail(r.lines.join(' '));
+  save();
+  if (r.send && !require('./flow-report').start(['--last', dir, state.report.file])) r.lines.push('The flow report sender could not be started: nothing was sent. Retry: ' + STATE_CMD + ' report send');
+  io.out(where + said.concat(r.lines).join('\n') + '\n');
+  exit(0);
+}
+// Auto mode's loud stop: what auto-ok refused could not be fixed (2 retries, then another way). The flow closes as stopped, like the
+// user's /flow stop, the why kept (state.autoStop); one CRITICAL line for the chat. Never a merge: the work goes to its own branch only.
+if (verb === 'auto-stop') {
+  if (require('./flow-mode').mode(state) !== 'auto') fail('auto-stop is for auto mode only. In Plan mode the user decides: tell them what failed and wait (they may type /flow stop).');
+  const why = rest.join(' ').trim().replace(/\s+/g, ' ').slice(0, 300);
+  if (!why) fail('give the reason: auto-stop "<why>" (what failed, in plain words).');
+  state.active = false;
+  state.stopped = new Date().toISOString();
+  state.autoStop = { why, at: state.stopped };
+  T.add(dir, { k: 'end', how: 'stopped' });
+  save();
+  try { ST.write(dir, root, state); } catch (e) { /* a stopped flow has its record too; a failed write must not keep it open */ }
+  const back = state.card && L.factory() ? L.factory().onStopped(dir, state) : null;
+  io.out(where + 'CRITICAL for the user: auto mode stopped "' + state.task + '": ' + why + '\n'
+    + 'Post the line above in the chat as it is, so the user notices it. Push this branch only (git push -u origin <branch>); never merge it and never ship it to develop. The flow is closed.' + (back ? '\n' + back : '') + '\n');
+  exit(0);
+}
 if (RP.waiting(state) && ['next', 'red', 'task'].includes(verb)) fail('a replan is open: ' + (RP.ready(state) ? 'the changed plan waits for the user\'s ok (.flow/plan.html).' : 'finish it (STATE replan) or cancel it (STATE replan --cancel).') + ' Nothing moves on until then.');
 // The flow's one decision record, written by the engine into the project, or an explicit "none" with its reason.
 if (verb === 'decision') {

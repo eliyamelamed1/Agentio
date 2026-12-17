@@ -7,6 +7,8 @@
 const ENT = { '&quot;': '"', '&#34;': '"', '&#39;': "'", '&apos;': "'", '&lt;': '<', '&gt;': '>', '&amp;': '&' };
 const unescape = (s) => s.replace(/&(?:quot|#34|#39|apos|lt|gt|amp);/g, (m) => ENT[m]);
 const NOT_TYPED = /<coordinator-relay>|\[SYSTEM NOTIFICATION - NOT USER INPUT\]/; // a relay or an app notice
+// A relay can also arrive bare, without its <coordinator-relay> wrapper: the prompt then starts with the app's own relay tag.
+const BARE_RELAY = /^\s*<relay\b[^>]*\bfrom=["']/;
 // What an app may put before the envelope: reminders, notes, an upload line (@"/path" ...).
 const LEAD = /^\s*(?:<(system-reminder|system-note)\b[^>]*>[\s\S]*?<\/\1>|@"[^"\n]*")/;
 const HEADER = /^\s*\[Artifact comment sent to Claude\][^\r\n]*(?:\r?\n|$)/; // the app's header line, with an optional ;thread=<id>
@@ -17,7 +19,7 @@ function saidFrom(prompt) {
   const wake = /^\s*<wake\b([^>]*)>/.exec(rest);
   const no = { text: '', via: 'typed' };
   // No envelope at the start: a notice (also after reminders), or an envelope behind an unknown lead (fail closed), gives no words.
-  if (!wake) return NOT_TYPED.test(p) || /<wake\b[^>]*\breason="/.test(p) || !require('./flow-replan').fromUser(rest) ? no : { text: p.trim(), via: 'typed' };
+  if (!wake) return NOT_TYPED.test(p) || BARE_RELAY.test(rest) || /<wake\b[^>]*\breason="/.test(p) || !require('./flow-replan').fromUser(rest) ? no : { text: p.trim(), via: 'typed' };
   // mention, decision-chosen, or an artifact comment the owner sent to Claude (reason contains "comment"; the exact envelope is a guess).
   const reason = /\breason="([^"]*)"/.exec(wake[1]);
   if (!reason || !/^(?:mention|decision-chosen|[^"]*comment[^"]*)$/.test(reason[1])) return no;

@@ -101,8 +101,7 @@ test('Critical comes first and is never one total alone; an untagged finding sta
 
 test('The 3 real records: what they hold is read, what they never counted reads \'unknown\', never 0', () => {
   const dir = path.join(ROOT, 'docs', 'flow-stats');
-  // Records written before the value counts existed (to 14 Dec); a later flow's record counts them and is checked elsewhere.
-  const files = fs.readdirSync(dir).filter((f) => /^\d{4}-\d{2}-\d{2}-.*\.json$/.test(f) && f < '2026-12-15').sort(); assert.ok(files.length >= 3);
+  const files = fs.readdirSync(dir).filter((f) => /^\d{4}-\d{2}-\d{2}-.*\.json$/.test(f)).sort().filter((f) => !('value' in JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8')))); assert.ok(files.length >= 3); // only the records written before the value block existed
   for (const f of files) {
     const rec = JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8')); const v = ST.value(rec); const sv = rec.findings.severity;
     assert.equal(v.caught.before, 'unknown', f + ': nothing before code was counted then');

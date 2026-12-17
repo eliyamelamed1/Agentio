@@ -1,6 +1,6 @@
 # Stage pages from one component library: interview groups, certainty, build page, shared nav/foot; fix PR 103 red test
 
-- **Date:** 2026-12-17 · **Type:** feature · **Decision:** [0041-stage-pages-are-built-by-code-from-one-set-of-parts-in-the-a](../decisions/0041-stage-pages-are-built-by-code-from-one-set-of-parts-in-the-a.md)
+- **Date:** 2026-12-17 · **Type:** feature · **Decision:** [0042-stage-pages-are-built-by-code-from-one-set-of-parts-in-the-a](../decisions/0042-stage-pages-are-built-by-code-from-one-set-of-parts-in-the-a.md)
 
 ## Lessons
 1. A reviewer's brief copies the engine's record format word for word: the 4 header lines with the bare role (`Reviewer: codebase-owner`, never a suffix), and every `## Skipped` line with "— reason:".

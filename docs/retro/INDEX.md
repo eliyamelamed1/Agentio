@@ -5,4 +5,5 @@ One entry per flow: its lessons, what it measured and what it left open. Written
 | Date | Flow | Issues not opened |
 |---|---|---|
 | 2026-12-17 | [Stage pages from one component library: interview groups, certainty, build page, shared nav/foot; fix PR 103 red test](2026-12-17-stage-pages-from-one-component-library-interview-groups-cert.md) |  |
+| 2026-12-17 | [Automatic flow: Claude approves its own plan (critic still runs) and runs to Staging without waiting; chosen by a separate command or an interview answer](2026-12-17-automatic-flow-claude-approves-its-own-plan-critic-still-run.md) |  |
 | 2026-12-15 | [Tests no longer block development; stacked pull requests; the knowledge map](2026-12-15-tests-no-longer-block-development-stacked-pull-requests-the.md) |  |
