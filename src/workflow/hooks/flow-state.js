@@ -222,7 +222,7 @@ if (verb === 'pace') {
   state.pace = { none: why.slice(0, 200) }; const sf = ST.syncPace(dir, root, state, S.accept, io.err); done('No pace record: ' + state.pace.none + '.' + (sf ? '\nStats: ' + sf + ' rewritten with it; run ' + STATE_CMD + ' verify before next.' : ''));
 }
 // The flow's approvals with their receipts (guards/receipts.js): what was accepted, when, by which message. A forged one shows here.
-if (verb === 'status') { let got = []; try { const R = L.guard('receipts'); got = R.show(R.list(dir, state.started)); } catch (e) { /* no guards installed */ } done(require('./flow-mode').line(state) + '\nApprovals in this flow (receipts):\n' +(got.join('\n') || '- none yet') + '\n' + require('./flow-park').lines(state) + '\n' + require('./flow-extra').lines(state) + '\n' + require('./flow-unlock').lines(state) + '\n' + require('./flow-supervisor').lines(dir, state)); }
+if (verb === 'status') { let got = []; try { const R = L.guard('receipts'); got = R.show(R.list(dir, state.started)); } catch (e) { /* no guards installed */ } done(require('./flow-mode').line(state) + '\nApprovals in this flow (receipts):\n' + (got.join('\n') || '- none yet') + '\n' + require('./flow-park').lines(state) + '\n' + require('./flow-extra').lines(state) + '\n' + require('./flow-unlock').lines(state) + '\n' + require('./flow-supervisor').lines(dir, state)); }
 if (verb === 'asked') {
   if (state.phase !== 'questions') fail('asked is for the questions phase only.');
   if (!exists('questions.html')) fail('.flow/questions.html is missing. Build it first.');

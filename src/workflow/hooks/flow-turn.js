@@ -59,7 +59,7 @@ function turn(input) {
       // In a home a yes may name its project: "ok a", "OK A", "ok, a", "ok a.", "lgtm a", "approve a", "/flow ok a". Case and punctuation do not count.
       named: homeRepo && !plainOk ? new RegExp('^\\/?(?:flow\\s+)?(?:' + L.wordsRe(L.APPROVAL_NAMED) + ')[\\s,:;-]+([^\\s,.!?]+)[\\s.!]*$', 'i').exec(t) : null,
       // A command is the whole message: "/flow ok", "flow off", "/flow type bug", "/flow add src/x.ts". "/flow ok?" or "flow off the rails" is not one.
-      cmd: /^\/?flow\s+(ok|off|on|unlock|stop|strict|trust|auto|plan)[\s.!]*$/i.exec(t) || /^mode:\s*(auto|plan)[\s.!]*$/i.exec(t) ||/^\/?flow\s+(type|add)\s+(\S+)\s*$/i.exec(t),
+      cmd: /^\/?flow\s+(ok|off|on|unlock|stop|strict|trust|auto|plan)[\s.!]*$/i.exec(t) || /^mode:\s*(auto|plan)[\s.!]*$/i.exec(t) || /^\/?flow\s+(type|add)\s+(\S+)\s*$/i.exec(t),
       reset: /^\/?flow\s+reset(?:\s+([^\s.!]+))?[\s.!]*$/i.exec(t),
       kitOk: /^\/?(?:flow\s+)?kit\s+ok[\s.!]*$/i.test(t),
       sealOk: /^\/?(?:flow\s+)?seal\s+ok(?:\s+([^\s.!]+))?[\s.!]*$/i.exec(t),
