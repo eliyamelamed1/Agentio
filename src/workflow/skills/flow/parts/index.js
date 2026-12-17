@@ -59,4 +59,20 @@ function shell(d) {
     + ((d.buttons || []).length ? foot(d.buttons) : '') + '</main></div><script>' + SCRIPT + '</script>' + (d.script ? '<script>' + d.script + '</script>' : '') + '</body></html>\n';
 }
 
-module.exports = { esc, chip, sectionHeader, table, nav, foot, shell, STAGES, CSS, SCRIPT, TICK };
+// The user's page marks (pages.md): four lines to copy above the approval line of a page (clear, long:, unclear:, missing:), plain HTML
+// (a click selects a whole line). The engine keeps a pasted one for the page of its stop, never as an approval. `name` is the project's
+// name in a home, so a mark is never refused for naming none. The result page's come first and say to mark before the ok, which closes the flow.
+const MARK_LINES = [['clear', 'Clear', ''], ['long', 'Too long', 'what was too long'], ['unclear', 'Unclear', 'what was unclear'], ['missing', 'Missing something', 'what was missing']];
+const MARK_HEAD = { first: 'Mark this page first: your ok closes the flow and sends its report, so a mark typed after it is not kept.', later: 'How did this page read? Mark it before your ok if you like: no mark is fine.' };
+const MARK_CSS = '<style>.mk{border:1px solid var(--line);border-radius:var(--radius);padding:9px 12px;margin:0 0 16px;font-size:13.5px;line-height:1.45}.mk.first{border-color:var(--accent)}'
+  + '.mk>b{display:block;font-size:14px;font-weight:600}.mk>p{margin:2px 0 6px;color:var(--ink-2)}.mk ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:4px}'
+  + '.mk code{user-select:all;-webkit-user-select:all;cursor:text;padding:2px 7px;border:1px solid var(--line);border-radius:6px;background:var(--line-2);font:12.5px ui-monospace,Menlo,monospace;overflow-wrap:anywhere}.mk li span{color:var(--ink-3)}</style>';
+function marksHtml(page, name) {
+  const first = page === 'result'; const who = typeof name === 'string' ? name.trim() : '';
+  const lead = 'flow page ' + (who ? who + ' ' : '');
+  return MARK_CSS + '<div class="mk' + (first ? ' first' : '') + '" id="marks" data-page="' + esc(page) + '" role="group" aria-label="Mark this page"><b>' + esc(first ? MARK_HEAD.first : MARK_HEAD.later) + '</b>'
+    + '<p>Click a line, copy it, add your words after the colon, paste it in the chat. A mark approves nothing' + (first ? '; no mark is fine' : '') + '.</p><ul>'
+    + MARK_LINES.map(([k, label, hint]) => '<li data-page-mark="' + k + '"><code>' + esc(lead + k + (hint ? ':' : '')) + '</code> ' + esc(label) + (hint ? ' <span>then ' + esc(hint) + '</span>' : '') + '</li>').join('') + '</ul></div>';
+}
+
+module.exports = { esc, chip, sectionHeader, table, nav, foot, shell, marksHtml, STAGES, CSS, SCRIPT, TICK };

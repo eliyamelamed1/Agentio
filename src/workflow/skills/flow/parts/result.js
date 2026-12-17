@@ -1,23 +1,24 @@
 'use strict';
 // The result page, built from explain.json data (pages.md "explain.json") through the parts:
 //   resultPage(data, ctx) -> full HTML.   data = explain.json, plus optional "screens" ({desktop, phone, before: {desktop, phone}}: paths of
-//   png files). ctx (all optional) = what build-page.js render() takes (reply, markName, flow, type, unlockChanges, supervisor, past,
-//   pastHeading) plus dir (where the screens paths are read; a path outside it is left out), stamp (the flow-result meta, 64 hex) and
-//   loosened (the records the page must show; a page that leaves one out is refused, as build-page.js does).
-// The parts the system checks are NOT built twice: the items (past a rule, supervisor, needs you, extras, unlocks, the review, the
-//   summary, the changes, the record, the lesson) and the leading note come from build-page.js render(), which writes them as the data lines
-//   `var NOTE=...;` and `var X=[...];`. This page parses those two lines, draws every item in the approved look, and writes the very same
-//   two lines into its own head-less data script, so the hooks and their tests read the same bytes. Retiring build-page.js means moving
-//   its item assembly (render(), the `else` branch of kind explain) next to this file and keeping both lines.
+//   png files). ctx (all optional) = reply, markName, flow, type, unlockChanges, supervisor, past, pastHeading (what the system records, see
+//   result-items.js) plus dir (where the screens paths are read; a path outside it is left out), stamp (the flow-result meta, 64 hex),
+//   loosened (the records the page must show; a page that leaves one out is refused) and modules ({ m, dir } of a valid modules.json, or
+//   { none: true }: the "What we change" picture, see change-picture.js).
+// The parts the system checks are built once, in result-items.js: the items (past a rule, supervisor, needs you, extras, unlocks, the review,
+//   the summary, the changes, the record, the lesson) and the leading note, written as the data lines `var NOTE=...;` and `var X=[...];`.
+//   This page draws every item in the approved look and writes the very same two lines into its own head-less data script, so the hooks
+//   and their tests read the same bytes.
 // Left: the page marks (first), the note, the system's parts that need the user (past a rule, supervisor, needs you, extras, unlocks),
 //   Understand (Task, Now), Act (Try it), Check (Problems found). Right: Before -> After (only when screens can be read), Proven / Not checked
 //   with Promises, What changed, Record (approvals, reporting, pace, improve), Lesson. Foot: Not approved, Approve ("/flow ok" is copied).
 //   Nav: stage Result, Interview, Plan and Build done.
 const fs = require('fs');
 const path = require('path');
-const { esc, sectionHeader, table, shell } = require('./index.js');
+const { esc, sectionHeader, table, shell, marksHtml } = require('./index.js');
+const { changePicture } = require('./change-picture.js');
 const { validate } = require('./validate.js');
-const B = require('../build-page.js');
+const { itemsOf } = require('./result-items.js');
 
 const REPLY = '/flow ok';
 const STAMP_RE = /^[0-9a-f]{64}$/;
@@ -50,16 +51,6 @@ const ul = (items) => '<ul>' + items.map((x) => '<li>' + esc(x) + '</li>').join(
 const pre = (lines) => (list(lines).length ? '<pre>' + list(lines).map(esc).join('\n') + '</pre>' : '');
 const h2 = (ic, label, extra) => '<h2>' + icon(I[ic]) + esc(label) + (extra || '') + '</h2>';
 const sec = (attrs, inner) => '<section ' + attrs + '>' + inner + '</section>';
-
-// ---- the page marks (the same lines as build-page.js marksHtml; the result page says to mark first, its ok closes the flow) ----
-const MARK_LINES = [['clear', 'Clear', ''], ['long', 'Too long', 'what was too long'], ['unclear', 'Unclear', 'what was unclear'], ['missing', 'Missing something', 'what was missing']];
-const MARK_HEAD = 'Mark this page first: your ok closes the flow and sends its report, so a mark typed after it is not kept.';
-function marks(name) {
-  const lead = 'flow page ' + (text(name) ? text(name) + ' ' : '');
-  return '<div class="mk first" id="marks" data-page="result" role="group" aria-label="Mark this page"><b>' + esc(MARK_HEAD) + '</b>'
-    + '<p>Click a line, copy it, add your words after the colon, paste it in the chat. A mark approves nothing; no mark is fine.</p><ul>'
-    + MARK_LINES.map(([k, label, hint]) => '<li data-page-mark="' + k + '"><code>' + esc(lead + k + (hint ? ':' : '')) + '</code> ' + esc(label) + (hint ? ' <span>then ' + esc(hint) + '</span>' : '') + '</li>').join('') + '</ul></div>';
-}
 
 // ---- before -> after pictures ----
 /** One picture as a data: URI, or null: a URL, a file outside ctx.dir, a missing file or a type that is not a picture is left out. */
@@ -160,9 +151,6 @@ function lessonSection(les) {
 }
 
 const CSS = '<style>'
-  + '.mk{border:1px solid var(--line);border-radius:var(--radius);padding:9px 12px;margin:0 0 16px;font-size:13.5px;line-height:1.45}.mk.first{border-color:var(--accent)}'
-  + '.mk>b{display:block;font-size:14px;font-weight:600}.mk>p{margin:2px 0 6px;color:var(--ink-2)}.mk ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:4px}'
-  + '.mk code{user-select:all;-webkit-user-select:all;cursor:text;padding:2px 7px;border:1px solid var(--line);border-radius:6px;background:var(--line-2);font:12.5px ui-monospace,Menlo,monospace;overflow-wrap:anywhere}.mk li span{color:var(--ink-3)}'
   + '.note{margin:0 0 16px;padding:9px 12px;border:1px solid var(--warn-line);background:var(--warn-soft);color:var(--warn);border-radius:var(--radius);font-size:14px}'
   + '.lead{margin:0 0 22px}.lead .kick{margin:0 0 2px;font-size:12px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--ink-3)}.lead .sub{margin:-4px 0 6px;color:var(--ink-2);font-size:14px}'
   + '.lead .gh{font-size:13px;font-weight:600;color:var(--warn);margin:12px 0 4px}.lead .gh .n{color:var(--ink-3);font-weight:500}'
@@ -193,14 +181,6 @@ const scriptOf = (reply) => '(function(){'
 
 function hooks(name) { try { const p = path.join(__dirname, '..', '..', '..', 'hooks', name); return fs.existsSync(p) ? require(p) : null; } catch (e) { return null; } }
 
-/** The two data lines build-page.js render() writes for this data and context: the leading note and the items. */
-function itemsOf(data, ctx) {
-  const html = B.render('explain', data, ctx);
-  const note = /^var NOTE=(.*);$/m.exec(html); const items = /^var X=(.*);$/m.exec(html);
-  if (!note || !items) throw new Error('result data refused: build-page.js render() no longer writes the "var NOTE=" and "var X=" lines this page reads');
-  return { noteLine: note[0], itemsLine: items[0], note: JSON.parse(note[1]), X: JSON.parse(items[1]) };
-}
-
 function resultPage(data, ctx) {
   const c = ctx || {};
   const errs = validate('explain', data);
@@ -217,9 +197,9 @@ function resultPage(data, ctx) {
   const lead = LEAD.map(byId).filter(Boolean);
   const shots = shotsOf(data, c);
 
-  const left = '<div class="a">' + marks(c.markName) + (note ? '<p class="note" id="note" role="status">' + esc(note) + '</p>' : '')
+  const left = '<div class="a">' + marksHtml('result', c.markName) + (note ? '<p class="note" id="note" role="status">' + esc(note) + '</p>' : '')
     + lead.map(leadItem).join('') + understand(sum, rev) + '</div>';
-  const right = '<div class="b">' + picturesSection(shots) + '<p class="colhead2">Checks</p>' + checkedSection(data, rec, sum) + changesSection(changes) + recordSection(rec) + lessonSection(les) + '</div>';
+  const right = '<div class="b">' + picturesSection(shots) + '<p class="colhead2">Checks</p>' + checkedSection(data, rec, sum) + changePicture('result', data, c) + changesSection(changes) + recordSection(rec) + lessonSection(les) + '</div>';
   const task = text(data.title);
   let html = shell({
     title: 'Result: ' + task, task, stage: 'result', done: ['interview', 'plan', 'build'],
@@ -229,7 +209,7 @@ function resultPage(data, ctx) {
   // a page that leaves out a record of what was done past a rule is refused (flow-loose.js pageProblems)
   const LO = hooks('flow-loose.js'); const bad = LO && Array.isArray(c.loosened) ? LO.pageProblems(html, c.loosened) : [];
   if (bad.length) throw new Error('result data refused: ' + bad.join('; '));
-  // the stamp (flow-stamp.js) and the hash of the texts the reporting panel shows (flow-report-send.js), as build-page.js puts them in the head
+  // the stamp (flow-stamp.js) and the hash of the texts the reporting panel shows (flow-report-send.js), put in the head
   if (c.stamp !== undefined) html = html.replace('<head>', () => '<head>\n<meta name="flow-result" content="' + c.stamp + '">');
   const rpt = c.flow && c.flow.report;
   if (rpt && rpt.state === 'will' && typeof rpt.textsHash === 'string') html = html.replace('<head>', () => '<head>\n<meta name="flow-texts" content="' + rpt.textsHash + '">');

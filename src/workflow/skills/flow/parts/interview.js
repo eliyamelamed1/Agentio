@@ -4,7 +4,7 @@
 //   the options as the flat list (with their pictures, pros and cons, the pick marked Recommended), the chat dock.
 // A question without `group` goes in the first group. `followUps` (questions Claude added) join the END of their group.
 // The certainty rule and the follow-up prompt are pure functions here; the page's script runs the very same source.
-const { esc, sectionHeader, shell } = require('./index.js');
+const { esc, sectionHeader, shell, marksHtml } = require('./index.js');
 const { validate } = require('./validate.js');
 const view = require('./interview-view.js');
 const { runtime } = require('./interview-script.js');
@@ -71,7 +71,8 @@ const DOCK = '<div class="thread" id="thread"></div><div class="wbox"><textarea 
   + '<p class="wait" id="wwait" hidden>Claude is answering…</p>';
 const BUTTONS = [{ label: 'Back', id: 'back' }, { label: 'Use recommended', id: 'unsure' }, { label: 'Plan', id: 'plan', kind: 'secondary', hidden: true }, { label: 'Auto mode', id: 'auto', kind: 'primary', hidden: true }];
 
-function interviewPage(data) {
+// ctx (optional) = { markName }: the project in a home, named in the marks' lines
+function interviewPage(data, ctx) {
   const errs = validate('questions', data);
   if (errs.length) throw new Error('interview data refused: ' + errs.join('; '));
   if (!(data.questions || []).length) throw new Error('interview data refused: questions: at least one question is needed');
@@ -85,7 +86,7 @@ function interviewPage(data) {
   const stepper = view.stepperHtml(Q, order, Q.map(() => null), cur, {}, 0);
   const left = (D.who ? '<div class="fbg tasknote">' + sectionHeader(1, 'Understand') + '<div class="fb full"><div class="fbl">'
     + icon('<circle cx="8" cy="8" r="6"/><circle cx="8" cy="8" r="2.5"/>') + 'Who</div><div class="fbc"><span class="ln">' + esc(D.who) + '</span></div></div></div>' : '')
-    + '<div class="fbg">' + sectionHeader(D.who ? 2 : 1, 'Questions') + '</div><ol class="stepper" id="steps">' + stepper + '</ol>';
+    + '<div class="fbg">' + sectionHeader(D.who ? 2 : 1, 'Questions') + '</div><ol class="stepper" id="steps">' + stepper + '</ol>' + marksHtml('interview', ctx && ctx.markName);
   const right = '<div class="qcard"><div id="ask-view"><p class="qnum" id="qnum">' + esc(view.questionLabel(Q, order, cur))
     + '<span class="cert" id="cert">' + esc(followUpState({ sure: D.sure, count: follow.length }).line) + '</span></p>'
     + '<p class="lead" id="qtitle">' + esc(q.title) + '</p><p class="qhint" id="qhint"' + (q.hint ? '' : ' hidden') + '>' + esc(q.hint) + '</p>'

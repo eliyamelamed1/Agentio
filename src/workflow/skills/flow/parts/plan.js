@@ -1,12 +1,26 @@
 'use strict';
 // The plan page, built from plan.json data (pages.md "plan.json") through the parts:
-//   planPage(data) -> full HTML.   Left: Understand (Task, Today, After, How it works, Example), Check (Verify + the tests in a popover),
+//   planPage(data, ctx?) -> full HTML (ctx: see planPage).   Left: the count of files the plan missed, then Understand (Task, Today, After, How it works, Example), Check (Verify + the tests in a popover),
 //   Cost & limits (Price, Waves of decision 0031, Not doing, Risk in a popover). Right: Spec (the agreed lines as When -> Then) and Tickets
 //   (one row per task, its title opens the ticket in a popover), Total. Foot: Change plan, Approve ("/flow ok" is copied).
 // Works with the older plan.json (no parts, no page, no estimate): every row falls back to what the plan has, a missing number is a dash.
-const { esc, sectionHeader, table, shell } = require('./index.js');
+const { esc, sectionHeader, table, shell, marksHtml } = require('./index.js');
+const { changePicture } = require('./change-picture.js');
 const { validate } = require('./validate.js');
-const { waves } = require('../plan-page.js'); // decision 0031: one writer of the waves rule
+const fs = require('fs');
+const path = require('path');
+const { waves } = require('./plan-rules.js'); // decision 0031: one writer of the waves rule
+
+// The model table (team/lib.js): beside build-page.js in the chat pack, under .claude/team/ once installed, team/ in the kit's sources.
+const TEAM = (() => {
+  for (const up of [[], ['..', '..'], ['..', '..', '..']]) {
+    const p = path.join(__dirname, '..', ...up, 'team', 'lib.js');
+    if (fs.existsSync(p)) return require(p);
+  }
+  return null;
+})();
+/** The model a ticket runs on: its own, else the table's row for its kind or size (team/lib.js modelFor); '' when there is no table. */
+const modelOf = (t) => text(t.model) || (TEAM ? TEAM.label(TEAM.modelFor(t)) : '');
 
 const REPLY = '/flow ok';
 const PROOF_LINES = 2; // proof lines read out in Verify; the popover holds them all
@@ -132,15 +146,35 @@ function specSection(d) {
     + t + pop('p-rules', '<h3>Exact rules</h3>' + ul(agreed)) + '</section>';
 }
 
-function ticketsSection(d) {
+// The tests and generated files no ticket lists (.flow/plan-missed.json), under the ticket whose file they follow from.
+// More than MANY from one source (a file many tests reach) is one line with the count: the full list is in .flow/plan-missed.json.
+const MANY = 3;
+const missedOf = (missed) => (missed && Array.isArray(missed.missed) ? missed.missed.filter((m) => m && text(m.file)) : []);
+const missOne = (m) => '<span class="miss" data-missed="' + esc(m.file) + '">Not in the plan: ' + esc(m.file) + ' (' + (m.kind === 'test' ? 'covers ' : 'generated from ') + esc(m.source) + ')</span>';
+const missMany = (g) => '<span class="miss" data-missed-many="' + g.length + '">Not in the plan: ' + g.length + (g[0].kind === 'test' ? ' tests that cover ' : ' files generated from ') + esc(g[0].source) + ' (the list: .flow/plan-missed.json)</span>';
+function missLines(ms, id) {
+  const gs = new Map();
+  for (const m of ms.filter((x) => x.task === id)) { const k = m.kind + '\n' + m.source; gs.set(k, (gs.get(k) || []).concat([m])); }
+  return Array.from(gs.values()).map((g) => (g.length > MANY ? missMany(g) : g.map(missOne).join(''))).join('');
+}
+/** The count on the first screen (and the notes of the check that found them): the lines themselves sit under their tickets. */
+function missedCount(missed) {
+  const n = missedOf(missed).length; const notes = missed && Array.isArray(missed.notes) ? missed.notes.filter((x) => text(x)) : [];
+  return (n ? '<p class="misscount" id="missed" data-missed-count="' + n + '">' + n + ' file' + (n > 1 ? 's' : '') + ' the plan may miss: each is listed under its ticket</p>' : '')
+    + notes.map((x) => '<p class="dim" data-missed-note>' + esc(x) + '</p>').join('');
+}
+const MISS_CSS = '<style>.misscount{margin:0 0 14px;padding:8px 12px;border:1px solid var(--warn-line);background:var(--warn-soft);color:var(--warn);border-radius:var(--radius);font-size:13.5px}'
+  + '.miss{display:block;margin:2px 0 0;font-size:12.5px;color:var(--warn);overflow-wrap:anywhere}.cols2 p.dim{margin:0 0 10px;font-size:13px;color:var(--ink-3)}</style>';
+
+function ticketsSection(d, ms) {
   const T = list(d.tasks); const parts = list(d.parts); const w = T.length > 1 ? waves(T) : null; const wv = w && !w.problems.length ? w : null;
   const prOf = (id) => { const i = parts.findIndex((p) => list(p.tasks).indexOf(id) >= 0); return parts.length ? (i >= 0 ? String(i + 1) : DASH) : '1'; };
   const rows = T.map((t) => [
     { html: esc(t.id) },
-    { html: '<button class="tkbtn" type="button" popovertarget="p-' + esc(t.id) + '" aria-expanded="false"><span class="tt">' + esc(t.title) + '</span></button>' },
+    { html: '<button class="tkbtn" type="button" popovertarget="p-' + esc(t.id) + '" aria-expanded="false"><span class="tt">' + esc(t.title) + '</span></button>' + missLines(ms || [], t.id) },
     { html: '<span class="chip rule">' + prOf(t.id) + '</span>' },
     { html: esc(isNum(t.estimate) ? '~' + Math.round(t.estimate) + ' min' : DASH) },
-    { html: '<span class="chip">' + esc(text(t.model) || DASH) + '</span>' },
+    { html: '<span class="chip">' + esc(modelOf(t) || DASH) + '</span>' },
   ]);
   const body = table({ head: ['ID', 'What gets built', 'PR', 'Time', 'Model'], rows })
     .replace('<table class="tbl">', '<table class="tbl"><colgroup><col class="c-n"><col><col class="c-cov"><col class="c-tm"><col class="c-sz"></colgroup>')
@@ -149,7 +183,7 @@ function ticketsSection(d) {
   const total = jobMinutes(d);
   const pops = T.map((t) => {
     const tests = list(t.proof).length ? list(t.proof) : list(t.test);
-    const meta = [t.id, text(t.model), list(t.needs).length ? 'needs ' + list(t.needs).join(', ') : '', wv ? 'wave ' + (wv.of[t.id] + 1) : ''].filter(Boolean).join(' \u00b7 ');
+    const meta = [t.id, modelOf(t), list(t.needs).length ? 'needs ' + list(t.needs).join(', ') : '', wv ? 'wave ' + (wv.of[t.id] + 1) : ''].filter(Boolean).join(' \u00b7 ');
     return pop('p-' + esc(t.id), '<h3>' + esc(meta) + '</h3><p>' + esc(text(t.does) || text(t.how) || t.title) + '</p>'
       + (text(t.why) ? '<h3>Why</h3><p>' + esc(t.why) + '</p>' : '') + (tests.length ? '<h3>Test</h3>' + ul(tests) : '')
       + (list(t.files).length ? '<h3>Files</h3>' + ul(list(t.files)).replace('<ul>', '<ul class="files">') : ''));
@@ -159,7 +193,7 @@ function ticketsSection(d) {
 }
 
 // the page's own script: popovers sit next to their button; Approve copies the reply; Change plan says where to write
-const SCRIPT = '(function(){'
+const scriptOf = (reply) => '(function(){'
   + 'var last=null;[].forEach.call(document.querySelectorAll("[popovertarget]"),function(b){b.addEventListener("click",function(){last=b})});'
   + '[].forEach.call(document.querySelectorAll("[popover]"),function(p){p.addEventListener("toggle",function(e){'
   + 'var b=last||document.querySelector(\'[popovertarget="\'+p.id+\'"]\');if(b)b.setAttribute("aria-expanded",e.newState==="open");if(e.newState!=="open"||!b)return;'
@@ -167,22 +201,28 @@ const SCRIPT = '(function(){'
   + 'if(y+h>innerHeight-8)y=Math.max(8,r.top-h-6);p.style.left=x+"px";p.style.top=y+"px"})});'
   + 'var foot=document.querySelector(".foot"),ok=document.getElementById("ok"),chg=document.getElementById("chg");if(!foot||!ok||!chg)return;'
   + 'var st=document.createElement("p");st.className="status-line";st.setAttribute("role","status");st.style.margin="0 12px 0 0";st.style.alignSelf="center";foot.insertBefore(st,foot.firstChild);'
-  + 'var reply=' + JSON.stringify(REPLY) + ';'
+  + 'var reply=' + JSON.stringify(reply) + ';'
   + 'ok.addEventListener("click",function(){var say=function(t){st.textContent=t};'
   + 'try{navigator.clipboard.writeText(reply).then(function(){say("Copied: "+reply+". Paste it in the chat.")},function(){say("Type "+reply+" in the chat.")})}catch(x){say("Type "+reply+" in the chat.")}});'
   + 'chg.addEventListener("click",function(){st.textContent="Write what to change in the chat."})})();';
 
-function planPage(data) {
+// ctx (optional) = { reply, markName, modules, missed, type }: reply is the word Approve copies ("/flow ok"; a chat passes "ok"); markName the
+// project in a home (the marks' lines); modules { m, dir } | { none: true } (the "What we change" picture); missed the content of
+// .flow/plan-missed.json (the files the plan missed, under their tickets); type the flow's type (a research plan has no picture line).
+function planPage(data, ctx) {
+  const c = ctx || {};
   const errs = validate('plan', data);
   if (errs.length) throw new Error('plan data refused: ' + errs.join('; '));
   if (!data.spec || typeof data.spec !== 'object') throw new Error('plan data refused: spec: the spec is needed');
   if (!list(data.tasks).length) throw new Error('plan data refused: tasks: at least one ticket is needed');
   const title = text(data.title) || text(data.spec.title) || 'Plan';
-  const left = '<div class="a">' + understand(data) + '</div>';
-  const right = '<div class="b"><p class="colhead2">Work breakdown</p>' + specSection(data) + ticketsSection(data) + '</div>';
+  const ms = missedOf(c.missed);
+  const left = '<div class="a">' + missedCount(c.missed) + understand(data) + '</div>';
+  const right = '<div class="b"><p class="colhead2">Work breakdown</p>' + specSection(data) + ticketsSection(data, ms)
+    + changePicture('plan', data, c) + marksHtml('plan', c.markName) + '</div>';
   return shell({
-    title: 'Plan: ' + title, task: title, stage: 'plan', done: ['interview'], body: '<div class="cols2">' + left + right + '</div>',
-    buttons: [{ label: 'Change plan', id: 'chg', kind: 'secondary' }, { label: 'Approve', id: 'ok', kind: 'primary' }], script: SCRIPT,
+    title: 'Plan: ' + title, task: title, stage: 'plan', done: ['interview'], body: (ms.length ? MISS_CSS : '') + '<div class="cols2">' + left + right + '</div>',
+    buttons: [{ label: 'Change plan', id: 'chg', kind: 'secondary' }, { label: 'Approve', id: 'ok', kind: 'primary' }], script: scriptOf(text(c.reply) || REPLY),
   });
 }
 

@@ -76,7 +76,7 @@ const QUESTIONS = O({
   questions: A(QUESTION),
   sure: N, // how sure Claude is that it understands (0-100); "Enough to plan" from 90
   followUps: A(QUESTION), // questions Claude added after answers; each joins the end of its group
-  understanding: O({ score: N, bar: S, unknown: A(S) }),
+  understanding: O({ score: N, bar: N, unknown: A(S) }), // bar is a number like score (pages.md; build-page.js checks 0-100)
   decided: A(S),
 });
 

@@ -15,7 +15,7 @@ const FX = path.join(__dirname, 'fixtures');
 const { planPage } = require('../parts/plan.js');
 const { validate } = require('../parts/validate.js');
 const { esc } = require('../parts/index.js');
-const { waves } = require('../plan-page.js');
+const { waves } = require('../parts/plan-rules.js');
 const read = (...p) => fs.readFileSync(path.join(FX, ...p), 'utf8');
 const oldData = () => JSON.parse(read('plan.json'));
 const realData = () => JSON.parse(read('pages', 'plan-real.json'));
