@@ -1,0 +1,639 @@
+{
+ "v": 2,
+ "date": "2026-12-17",
+ "type": "feature",
+ "card": null,
+ "closed": "open",
+ "way": "loose",
+ "project": {
+  "kind": "other",
+  "kindFrom": "files",
+  "languages": [
+   "JavaScript",
+   "HTML",
+   "Shell"
+  ],
+  "files": 721
+ },
+ "workMs": 4805840,
+ "waitMs": 74181,
+ "totalMs": 4880021,
+ "stops": 3,
+ "unplanned": [],
+ "phases": {
+  "questions": {
+   "workMs": 16281,
+   "waitMs": 4122,
+   "visits": 1,
+   "agents": 0
+  },
+  "plan": {
+   "workMs": 790206,
+   "waitMs": 70059,
+   "visits": 1,
+   "agents": 6
+  },
+  "tests": {
+   "workMs": 39055,
+   "waitMs": 0,
+   "visits": 1,
+   "agents": 0
+  },
+  "build": {
+   "workMs": 1278736,
+   "waitMs": 0,
+   "visits": 1,
+   "agents": 0
+  },
+  "simplify": {
+   "workMs": 18861,
+   "waitMs": 0,
+   "visits": 1,
+   "agents": 0
+  },
+  "verify": {
+   "workMs": 1217810,
+   "waitMs": 0,
+   "visits": 1,
+   "agents": 0
+  },
+  "review": {
+   "workMs": 1444891,
+   "waitMs": 0,
+   "visits": 1,
+   "agents": 7
+  },
+  "retro": {
+   "workMs": 0,
+   "waitMs": 0,
+   "visits": 1,
+   "agents": 0
+  }
+ },
+ "reviews": {
+  "rounds": 2,
+  "failRounds": 1,
+  "byLens": {
+   "code": {
+    "rounds": 2,
+    "fail": 1,
+    "findings": 26,
+    "sev": {
+     "medium": 6,
+     "low": 18,
+     "high": 1
+    },
+    "real": 8,
+    "judged": 8,
+    "reviewMs": 577956,
+    "round1": 21,
+    "later": 5,
+    "afterPass": 0,
+    "critAfterPass": 0
+   },
+   "page": {
+    "rounds": 2,
+    "fail": 0,
+    "findings": 8,
+    "sev": {
+     "low": 6
+    },
+    "real": 0,
+    "judged": 0,
+    "reviewMs": 577956,
+    "round1": 4,
+    "later": 4,
+    "afterPass": 0,
+    "critAfterPass": 0
+   },
+   "security": {
+    "rounds": 1,
+    "fail": 0,
+    "findings": 2,
+    "sev": {
+     "low": 2
+    },
+    "real": 0,
+    "judged": 0,
+    "reviewMs": 288978,
+    "round1": 0,
+    "later": 2,
+    "afterPass": 0,
+    "critAfterPass": 0
+   }
+  }
+ },
+ "findingCategories": {
+  "code-edge": 7,
+  "code-errors": 2,
+  "code-plan-match": 3,
+  "code-stale-docs": 2,
+  "sec-exposure": 4,
+  "sec-authz": 3,
+  "sec-secrets": 1,
+  "sec-injection": 1,
+  "code-test-removed": 1,
+  "code-extra-files": 1,
+  "decision-record": 1,
+  "code-dup": 1
+ },
+ "findings": {
+  "total": 36,
+  "real": 8,
+  "judged": 8,
+  "severity": {
+   "medium": 6,
+   "low": 26,
+   "high": 1
+  },
+  "perReviewHour": 89.7
+ },
+ "escapes": {
+  "lensFailAfterPass": 0,
+  "reopened": 0,
+  "total": 0
+ },
+ "files": [
+  "src/workflow/hooks/flow-issue.js",
+  "src/workflow/hooks/test/flow-issue.test.js",
+  ".claude/hooks/flow-issue.js",
+  "src/factory/weekly-check/depends-on.md",
+  "src/workflow/hooks/test/flow-issue-sync.test.js",
+  "src/workflow/hooks/flow-state.js",
+  "src/workflow/hooks/flow-turn.js",
+  "src/workflow/hooks/test/flow-issue-wire.test.js",
+  ".claude/hooks/flow-state.js",
+  ".claude/hooks/flow-turn.js",
+  "src/workflow/hooks/test/flow-issue-claim.test.js",
+  "src/workflow/hooks/flow-timeline.js",
+  "src/workflow/hooks/test/flow-issue-beat.test.js",
+  ".claude/hooks/flow-timeline.js",
+  "src/workflow/hooks/test/flow-issue-open.test.js",
+  "src/scripts/board-drift.js",
+  "src/scripts/test/board-drift.test.js",
+  ".github/workflows/board-drift.yml",
+  "docs/guide.html",
+  "test/board-drift.test.js",
+  "src/scripts/board/drift.js",
+  "test/run-tests.test.js",
+  "src/workflow/skills/flow/BOARD.md",
+  ".claude/skills/flow/BOARD.md",
+  "src/scripts/board-data.js",
+  "src/scripts/test/board-data.test.js",
+  "docs/board/index.html",
+  ".github/workflows/board-pages.yml",
+  "src/scripts/board/data.js",
+  "docs/board.html"
+ ],
+ "estimate": {
+  "totalMin": 260,
+  "actualMin": 80,
+  "tasks": [
+   {
+    "id": "T1",
+    "estimateMin": 30,
+    "actualMin": 1,
+    "redFirst": true
+   },
+   {
+    "id": "T2",
+    "estimateMin": 30,
+    "actualMin": 1,
+    "redFirst": false
+   },
+   {
+    "id": "T3",
+    "estimateMin": 35,
+    "actualMin": 3,
+    "redFirst": true
+   },
+   {
+    "id": "T4",
+    "estimateMin": 25,
+    "actualMin": 2,
+    "redFirst": false
+   },
+   {
+    "id": "T5",
+    "estimateMin": 25,
+    "actualMin": 2,
+    "redFirst": false
+   },
+   {
+    "id": "T6",
+    "estimateMin": 20,
+    "actualMin": 1,
+    "redFirst": false
+   },
+   {
+    "id": "T7",
+    "estimateMin": 25,
+    "actualMin": 2,
+    "redFirst": true
+   },
+   {
+    "id": "T8",
+    "estimateMin": 10,
+    "actualMin": 5,
+    "redFirst": null
+   },
+   {
+    "id": "T9",
+    "estimateMin": 40,
+    "actualMin": 23,
+    "redFirst": true
+   }
+  ],
+  "missing": 0
+ },
+ "runs": [
+  {
+   "what": "red",
+   "ms": 136,
+   "ok": false
+  },
+  {
+   "what": "red",
+   "ms": 133,
+   "ok": false
+  },
+  {
+   "what": "red",
+   "ms": 299,
+   "ok": false
+  },
+  {
+   "what": "red",
+   "ms": 47135,
+   "ok": false
+  },
+  {
+   "what": "red",
+   "ms": 4751,
+   "ok": false
+  },
+  {
+   "what": "red",
+   "ms": 19235,
+   "ok": false
+  },
+  {
+   "what": "red",
+   "ms": 2244,
+   "ok": false
+  },
+  {
+   "what": "red",
+   "ms": 175,
+   "ok": false
+  },
+  {
+   "what": "red",
+   "ms": 159,
+   "ok": false
+  },
+  {
+   "what": "verify test",
+   "ms": 7499,
+   "ok": true
+  },
+  {
+   "what": "verify test",
+   "ms": 6327,
+   "ok": true
+  },
+  {
+   "what": "verify test",
+   "ms": 6486,
+   "ok": true
+  },
+  {
+   "what": "verify test",
+   "ms": 8821,
+   "ok": true
+  },
+  {
+   "what": "verify test",
+   "ms": 8844,
+   "ok": true
+  },
+  {
+   "what": "verify test",
+   "ms": 9305,
+   "ok": true
+  }
+ ],
+ "testMs": 121549,
+ "agents": {
+  "count": 13,
+  "models": {
+   "definition-checker · opus": 6,
+   "user-advocate · sonnet": 1,
+   "codebase-owner · opus": 6
+  }
+ },
+ "pace": {
+  "none": false,
+  "by": null
+ },
+ "retro": {
+  "kept": 0,
+  "rolledBack": 0
+ },
+ "sealBreaks": 0,
+ "blocks": {
+  "flow-guard": 18,
+  "secrets": 1,
+  "config-rules": 3
+ },
+ "hooks": null,
+ "cost": {
+  "alwaysLoaded": 6230,
+  "perTurn": 954
+ },
+ "kit": {
+  "sha": "86284f54073e",
+  "files": "5add9103a9b5"
+ },
+ "texts": {
+  "task": "Mirror the flow's live state, Q&A, approvals and claim into one 'Flow state' comment on the task's GitHub issue (#108)",
+  "plan": [
+   "Each flow keeps its issue current: Flow state comment, column label, claim",
+   "A running flow keeps its state only in the local .flow folder and never touches the board. The next agent starts blind, two agents can take one task, and both boards stay out of date.",
+   "A flow knows its issue (--issue N, else it opens one). Every step change edits one marked Flow state comment and sets the column label; a claim marks building; a GitHub check fails loudly on drift."
+  ],
+  "agreed": [
+   "When the flow for #108 moves a step or ends a task → the one \"Flow state\" comment on #108 is edited: step, branch, PR, tasks, decisions.",
+   "When you answer the interview or approve → the comment adds the Q&A, the mode (Plan/Auto) and each approval, with its time.",
+   "When building starts → the comment says \"Claimed by <agent session>\", the issue gets an assignee; other agents refuse it.",
+   "When the flow finishes or is stopped → the claim is released; tasks waiting in Approved (task) are never claimed.",
+   "When a new agent opens #108 → it reads Enriched plan and Flow state, sees where it stopped, and starts from there.",
+   "When GitHub cannot be reached → the flow goes on; the next change writes the full state again."
+  ],
+  "decision": [
+   "A flow mirrors its state, answers and claim into one public comment on its GitHub issue",
+   "Each flow keeps one marked 'Flow state' comment on its issue: step, PR, mode, approvals, answers, decision summary; a new flow on that issue reads it into RESUME.md and reuses it.",
+   "Claim (Claimed by + assignee) only while building, freed on finish/stop or after 3 h unchanged; label follows the step; hourly drift check; board on GitHub Pages from an Action.",
+   "Exception to 0025: on by default. Off with flow.issueMirror false (project or home) or AGENTIO_ISSUE_MIRROR=0; github.com origin with push only; lines scrubbed; own comments trusted only.",
+   "Why: If an agent stops, any other agent must continue from the issue alone; the owner answers once and sees every task's step on the board without asking.",
+   "Rejected: Keep the state only in .flow/ on the machine (lost with the container, invisible to other agents).",
+   "Rejected: A claude.ai artifact board synced from a database (needs republishing; the owner ruled no rebuilds).",
+   "Rejected: A restore command that jumps a new flow to the old step (the new flow starts at the interview, prefilled)."
+  ],
+  "advice": [],
+  "lessons": [
+   "Scan text for secrets before you shorten it, never after: a cut token is shorter than the scan's pattern and slips through.",
+   "Anything that sends local data off the machine checks three things before the first write: the owner's off switch read with the same project-then-home fallback as every setting, that the target really is the owner's (anc",
+   "A hook that spawns a detached writer needs a per-test quiet switch and tests that wait for the writer's result file; otherwise tests race each other's writes.",
+   "flow-lib's homeConfigOf is not exported; flow-issue.js keeps a small copy (homeOf). Export it and drop the copy.",
+   "docs/guide.html has a byte cap: every top-level src/scripts/*.js adds a row, so grouped scripts go in a subfolder (src/scripts/board/).",
+   "Fact: issue state now leaves the machine by default (Flow state comment), an exception to decision 0025, with the off switch flow.issueMirror false (decision record of this flow).",
+   "Open question: does the board-pages Action stay under the GITHUB_TOKEN limit as issues grow? Answered by watching its run times and rate-limit errors for a month."
+  ],
+  "pace": [],
+  "marks": [],
+  "unclear": []
+ },
+ "usage": null,
+ "loosened": [
+  {
+   "kind": "cut"
+  },
+  {
+   "kind": "test-changed"
+  },
+  {
+   "kind": "test-changed"
+  },
+  {
+   "kind": "test-changed"
+  },
+  {
+   "kind": "test-changed"
+  },
+  {
+   "kind": "test-changed"
+  },
+  {
+   "kind": "test-changed"
+  },
+  {
+   "kind": "outside-task"
+  },
+  {
+   "kind": "unreadable"
+  },
+  {
+   "kind": "outside-task"
+  },
+  {
+   "kind": "test-changed"
+  },
+  {
+   "kind": "unreadable"
+  },
+  {
+   "kind": "test-changed"
+  },
+  {
+   "kind": "test-changed"
+  },
+  {
+   "kind": "test-changed"
+  },
+  {
+   "kind": "test-changed"
+  },
+  {
+   "kind": "test-changed"
+  },
+  {
+   "kind": "test-changed"
+  },
+  {
+   "kind": "test-changed"
+  },
+  {
+   "kind": "test-changed"
+  },
+  {
+   "kind": "test-changed"
+  },
+  {
+   "kind": "test-changed"
+  },
+  {
+   "kind": "test-changed"
+  },
+  {
+   "kind": "test-changed"
+  },
+  {
+   "kind": "test-changed"
+  },
+  {
+   "kind": "test-changed"
+  },
+  {
+   "kind": "test-changed"
+  },
+  {
+   "kind": "test-changed"
+  },
+  {
+   "kind": "test-changed"
+  },
+  {
+   "kind": "test-changed"
+  }
+ ],
+ "notes": {
+  "of": 9,
+  "written": 2,
+  "missing": [
+   "T1",
+   "T3",
+   "T4",
+   "T5",
+   "T6",
+   "T7",
+   "T8"
+  ]
+ },
+ "comfort": {
+  "pages": {
+   "questions": {
+    "mark": "not marked",
+    "size": {
+     "items": 4,
+     "words": 755
+    },
+    "waitMs": 4122,
+    "changes": 0
+   },
+   "plan": {
+    "mark": "not marked",
+    "size": {
+     "items": 9,
+     "words": 1952
+    },
+    "waitMs": 70059,
+    "changes": 13
+   },
+   "result": {
+    "mark": "not marked",
+    "size": null,
+    "waitMs": 0,
+    "changes": 0
+   }
+  },
+  "rounds": 1,
+  "unclear": 0
+ },
+ "setup": {
+  "system": "linux",
+  "claude": "unknown",
+  "checks": [
+   "test"
+  ]
+ },
+ "value": {
+  "caught": {
+   "before": {
+    "critical": 3,
+    "medium": 3,
+    "minor": 2,
+    "unknown": 0,
+    "missing": [
+     "questions"
+    ]
+   },
+   "after": {
+    "critical": 1,
+    "medium": 6,
+    "minor": 26,
+    "unknown": 4,
+    "missing": []
+   }
+  },
+  "agreed": "unknown",
+  "change": {
+   "files": 24,
+   "added": 1332,
+   "removed": 10,
+   "newTests": 8
+  },
+  "cost": {
+   "tokens": "unknown",
+   "workMs": 4805840,
+   "waitMs": 74181
+  },
+  "steps": {
+   "questions": {
+    "caught": "unknown",
+    "tokens": "unknown",
+    "workMs": 16281
+   },
+   "plan": {
+    "rounds": 6,
+    "caught": {
+     "critical": 3,
+     "medium": 3,
+     "minor": 2,
+     "unknown": 0
+    },
+    "tokens": "unknown",
+    "workMs": 790206
+   },
+   "tests": {
+    "redFirst": 4,
+    "of": 8,
+    "tokens": "unknown",
+    "workMs": 39055
+   },
+   "build": {
+    "tokens": "unknown",
+    "workMs": 1278736
+   },
+   "verify": {
+    "caught": {
+     "critical": 0,
+     "medium": 0,
+     "minor": 0,
+     "unknown": 0
+    },
+    "tokens": "unknown",
+    "workMs": 1217810
+   },
+   "mutate": {
+    "runs": 4,
+    "killed": 3,
+    "survived": 1,
+    "caught": {
+     "critical": 0,
+     "medium": 0,
+     "minor": 0,
+     "unknown": 1
+    },
+    "ms": 52363
+   },
+   "review": {
+    "rounds": 2,
+    "caught": {
+     "critical": 1,
+     "medium": 6,
+     "minor": 26,
+     "unknown": 3
+    },
+    "tokens": "unknown",
+    "workMs": 1444891
+   }
+  },
+  "rework": {
+   "ms": 1062388,
+   "share": 0.22,
+   "tokens": "unknown",
+   "tokenShare": "unknown"
+  }
+ }
+}
