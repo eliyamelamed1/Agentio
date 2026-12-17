@@ -29,7 +29,7 @@ Backlog → Todo → Task enrichment → Approved (task) → In progress → App
 
 ## Waiting for the owner
 
-A card waits for the owner only in Task enrichment, Approved (Result) and Staging, and the chip says what for. Set `wait` in the card's data to one of: `answer interview`, `approve plan`, `approve result`, `browser handoff`. The page shows "Questions for you", "Review the plan", "Check the result", "Do in browser". Anything else is not waiting.
+A card waits for the owner only in Task enrichment, In progress (a build that stopped for the owner), Approved (Result) and Staging, and the chip says what for. Set `wait` in the card's data to one of: `answer interview`, `approve plan`, `approve look`, `approve result`, `browser handoff`. The page shows "Questions for you", "Review the plan", "Check the result", "Do in browser". Anything else is not waiting.
 
 ## What Claude keeps true
 

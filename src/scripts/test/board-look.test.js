@@ -11,7 +11,7 @@ const RULES = {
   'type after the number, capitals, coloured by type': /class="ty" style="color:\$\{TC\[x\.type\]/,
   'waiting chip words': /'approve plan':'Review the plan'[\s\S]*'answer interview':'Questions for you'[\s\S]*'browser handoff':'Do in browser'[\s\S]*'approve result':'Check the result'/,
   'waiting chip colours: green, blue, grey': /\.tg\.w\.wa\{[^}]*\}\.tg\.w\.wi\{[^}]*\}\.tg\.w\.wo\{/,
-  'waiting only in Task enrichment, Approved (Result), Staging': /\['Task enrichment','Approved \(Result\)','Staging'\]\.includes\(colOf\(x\)\)/,
+  'waiting only where the owner acts (never Backlog, Todo, Approved (task))': /\['Task enrichment','In progress','Approved \(Result\)','Staging'\]\.includes\(colOf\(x\)\)/,
   'cards ordered by progress, On hold last': /function rk\(x\)\{if\(flags\[x\.n\]\)return 9;/,
   'stacked parts in one frame': /Stacked · '\+f\+' · each part builds on the one above/,
   'step text on a running card': /Step \$\{x\.run\.step\} of \$\{x\.run\.of\}/,

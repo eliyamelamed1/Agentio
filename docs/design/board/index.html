@@ -63,7 +63,7 @@ const STAGES=[["interview","Interview"],["plan","Plan"],["build","Build"],["resu
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 function ago(t){const m=Math.max(0,Math.round((Date.now()-t)/60000));if(m<1)return'just now';if(m<60)return m+' min ago';const h=Math.round(m/60);if(h<24)return h+' h ago';return Math.round(h/24)+' d ago'}
 setInterval(()=>{if(typeof render==='function')render()},60000);
-const WL={'approve plan':'Review the plan','answer interview':'Questions for you','browser handoff':'Do in browser','approve result':'Check the result'};
+const WL={'approve plan':'Review the plan','approve look':'Check the look','answer interview':'Questions for you','browser handoff':'Do in browser','approve result':'Check the result'};
 function wk(x){const w=typeof x._w==='string'?x._w:'';return /approve/.test(w)?'wa':/interview/.test(w)?'wi':'wo'}
 function rk(x){if(flags[x.n])return 9;const w=typeof x._w==='string'?x._w:'';if(/approve/.test(w))return 0;if(/interview/.test(w))return 1;if(x._w)return 2;if(x.run)return 3;return 4}
 function featOf(x){const g=(x.tags||[]).find(t=>/^feature:/.test(t));return g?g.slice(8).trim():''}
@@ -72,7 +72,7 @@ function stk(x){const g=(x.tags||[]).find(t=>/^feature:/.test(t));if(!g)return''
 let cm=null, ddOpen=false, flags={}, drOpen=false, filt=null, sel=null, over={}, db=null, updated=null;           // over[n] = {col, status}
 const colOf=x=>over[x.n]?over[x.n].col:x.c;
 const board=document.getElementById('board'), side=document.getElementById('side');
-function render(){D.items.forEach(x=>{x._w=x.wait&&['Task enrichment','Approved (Result)','Staging'].includes(colOf(x))?x.wait:null});
+function render(){D.items.forEach(x=>{x._w=x.wait&&['Task enrichment','In progress','Approved (Result)','Staging'].includes(colOf(x))?x.wait:null});
   const keepScroll=[...board.querySelectorAll('.cards')].map(c=>c.scrollTop), bx=board.scrollLeft;
   board.innerHTML='';
   D.cols.forEach(c=>{const its=D.items.filter(x=>colOf(x)===c&&(!filt||x.type===filt||(filt==='_wait'&&x._w&&!flags[x.n])||(filt==='_hold'&&flags[x.n])));its.sort((a,b)=>rk(a)-rk(b)||b.n-a.n);const col=document.createElement('div');col.className='col';col.dataset.c=c;col.style.setProperty('--cc',CC[c]);
