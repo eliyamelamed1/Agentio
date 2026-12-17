@@ -27,7 +27,8 @@ What the kit's code reads from Claude Code. A change to any line is the first th
 `new_string`, `edits`, `replace_all`, `notebook_path`, `new_source`), `agent_id` and `agent_type` (who wrote what: independence),
 `transcript_path` (also how `install.js --doctor` tells a real Claude Code firing from a test; a user message the supervisor's
 plan change answers must be a `type: "user"` entry there without `isMeta` or a scheduled marker), `stop_hook_active` (a stop
-that follows a hook's own send-back). The environment variable `CLAUDE_PROJECT_DIR`.
+that follows a hook's own send-back). The environment variable `CLAUDE_PROJECT_DIR`, and `CLAUDE_CODE_SESSION_ID` (the session
+named in an issue's "Claimed by" line, `flow-issue.js`; without it each call names a different process and a claim looks foreign).
 
 ## Hook settings keys
 

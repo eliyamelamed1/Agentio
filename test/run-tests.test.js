@@ -21,7 +21,7 @@ test('A change to a shared library picks its dependants through the import map, 
   for (const t of ['src/workflow/hooks/test/seal.test.js', 'test/installed/kit.test.js', 'src/guards/test/launch.test.js']) assert.ok(r.tests.includes(t), t + ' reaches flow-seal.js: ' + r.tests.join());
   const g = pick(['src/guards/test/helper.js']).tests; // shared by the guards tests, and through factory/test/helper.js by the factory tests
   for (const t of ['src/guards/test/rules.test.js', 'src/factory/test/gates.test.js']) assert.ok(g.includes(t), t + ': ' + g.join());
-  assert.ok(!g.includes('src/workflow/hooks/test/state.test.js') && g.length < 30, g.join());
+  assert.ok(!g.includes('src/workflow/hooks/test/state.test.js') && g.length < 40, g.join()); // 32 with the flow-issue tests (issue 108)
   assert.ok(pick(['test/doctor.test.js']).tests.includes('test/doctor.test.js'), 'a changed test runs');
   const helper = pick(['test/installed/helper.js']).tests; assert.ok(helper.includes('test/installed/pace.test.js') && helper.includes('test/doctor.test.js'), helper.join());
 });

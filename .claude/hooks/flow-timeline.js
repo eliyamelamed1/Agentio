@@ -119,6 +119,7 @@ function onEvent(dir, state, event, input, blocked) {
       if (!seen.includes(id)) { seen.push(id); add(dir, { k: 'agent', phase: state.phase, id, type: input.agent_type ? String(input.agent_type).slice(0, 40) : null }); dirty = true; }
     }
     if (dirty) writeLive(dir, live);
+    if (state.issue) require('./flow-issue').beat(dir, state); // the issue's Flow state: last seen at most an hour old
   } catch (e) { /* only a record */ }
 }
 /** A plan critic record's count: the plan hash it signed (null: not signed for a plan) and its ## Findings lines with their severity

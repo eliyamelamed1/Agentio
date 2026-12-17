@@ -35,7 +35,12 @@ function command(argv, io) {
 const exit = (code) => { throw new Exit(code); };
 const fail = (msg) => { io.err('[flow-state] ' + msg + '\n'); exit(1); };
 const pi = argv.indexOf('--project'); const pick = pi >= 0 ? argv.splice(pi, 2)[1] : null;
-const ci = argv.indexOf('--card'); const cardId = ci >= 0 ? argv.splice(ci, 2)[1] || '' : null;
+const ci = argv.indexOf('--card');
+const cardId = ci >= 0 ? argv.splice(ci, 2)[1] || '' : null;
+const ii = argv.indexOf('--issue');
+const issueArg = ii >= 0 ? String(argv.splice(ii, 2)[1] || '') : null; // "#5" or "5"; anything else would open a new public issue
+if (issueArg !== null && !/^#?[1-9]\d*$/.test(issueArg.trim())) fail('--issue takes the issue number, like --issue 108 or --issue "#108" (got "' + issueArg.slice(0, 40) + '").');
+const issueNo = issueArg === null ? null : Number(issueArg.trim().replace(/^#/, ''));
 const DEC = require('./flow-decisions');
 const T = require('./flow-timeline'); const P = require('./flow-pace'); const ST = require('./flow-stats'); const LO = require('./flow-loose'); const LC = require('./flow-loose-checks'); const LR = require('./flow-loose-review'); // the loose way: its records; checks at the gates, the time limit; the review loop
 LC.stateCommand(); // a run's time limit counts from this command's start (flow-loose-checks.js left)
@@ -83,7 +88,7 @@ function sealGate(what) {
 const where = homeRepo ? 'Project: ' + H.nameOf(homeRepo, dir) + '\n' : '';
 // The engine's invariant: a state that would close the flow without the user's explain approval receipt is never written (flow-lib).
 const save = () => { try { L.writeState(dir, state); } catch (e) { fail(String(e.message || e)); } };
-const done = (msg) => { save(); io.out(where + (msg ? msg + '\n' : '') + L.stepList(state) + '\n'); exit(0); };
+const done = (msg) => { const cl = require('./flow-issue').before(dir, state); if (cl.refuse) fail(cl.refuse); if (cl.line) io.err(cl.line + '\n'); save(); if (state && state.issue) require('./flow-issue').write(dir, state); io.out(where + (msg ? msg + '\n' : '') + L.stepList(state) + '\n'); exit(0); };
 const exists = (f) => fs.existsSync(F + '/' + f);
 const read = (f) => { try { return fs.readFileSync(F + '/' + f, 'utf8'); } catch (e) { return ''; } };
 const isCode = () => state.type !== 'research';
@@ -192,13 +197,17 @@ if (verb === 'start') {
   if (!L.isType(type)) fail('unknown type "' + type + '". Use: ' + Object.keys(L.TYPES).join(', '));
   if (!words.join(' ').trim() && cardId === null) fail('give the task in one line: start ' + type + ' "<task>"');
   if (state && state.active) fail('a flow is already open: "' + state.task + '" (phase ' + state.phase + '). Finish it, or ask the user.');
+  let prev = null;
+  if (issueNo) { const cl = require('./flow-issue').claimCheck(dir, issueNo); if (cl.refuse) fail(cl.refuse); if (cl.line) io.err(cl.line + '\n'); prev = cl.body; } // another agent's fresh claim: not opened; an old Flow state: kept for RESUME.md
   let card = null; // a factory card: checked before anything moves, so a refused card leaves no trace
   let warn = [];
   if (cardId !== null) { const Fx = L.factory(); const got = Fx ? Fx.prepareStart(dir, cardId, L.TYPES[type]) : { error: 'this kit has no factory (factory/lib.js).' }; if (got.error) io.err('[factory] ' + got.error + '\n'), exit(1); card = got.card; warn = got.warn || []; }
   // The last task's files move to .flow/history/<time>/ so nothing (decisions, later list) is lost.
-  const old = ['VERIFY.md', 'REVIEW.md', 'PLAN-CRITIC.md', 'RETRO.md', 'PACE.md', 'DECISIONS.md', 'LATER.md', 'plan.html', 'explain.html', 'questions.html', 'tasks.json', 'plan.json', 'explain.json', 'questions.json'].filter((f) => fs.existsSync(F + '/' + f)).concat(fs.existsSync(F) ? fs.readdirSync(F).filter((f) => /^REVIEW-(?:(?:security|second|page)(?:-\d+)?|\d+)\.md$/.test(f)) : []);
-  if (old.length) { const h = F + '/history/' + new Date().toISOString().replace(/[:.]/g, '-'); fs.mkdirSync(h, { recursive: true }); for (const f of old) fs.renameSync(F + '/' + f, h + '/' + f); }
+  const old = ['VERIFY.md', 'REVIEW.md', 'PLAN-CRITIC.md', 'RETRO.md', 'PACE.md', 'DECISIONS.md', 'LATER.md', 'plan.html', 'explain.html', 'questions.html', 'tasks.json', 'plan.json', 'explain.json', 'questions.json', 'RESUME.md'].filter((f) => fs.existsSync(F + '/' + f)).concat(fs.existsSync(F) ? fs.readdirSync(F).filter((f) => /^REVIEW-(?:(?:security|second|page)(?:-\d+)?|\d+)\.md$/.test(f)) : []);
+  if (old.length) { const h = F + '/history/' + new Date().toISOString().replace(/[:.]/g, '-'); fs.mkdirSync(h, { recursive: true }); for (const f of old) fs.renameSync(F + '/' + f, h + '/' + f); } if (prev) require('./flow-issue').resume(dir, prev);
   state = { active: true, paused: false, type, task: words.join(' ').trim() || (card && card.title) || '', phases: L.TYPES[type], phase: L.TYPES[type][0], approvals: { plan: false, explain: false }, tasks: [], current: null, proofRounds: 0, reviewRounds: 0, verified: false, started: new Date().toISOString() };
+  if (issueNo) state.issue = issueNo;
+  else state.issueWanted = true; // the GitHub issue the Flow state comment mirrors into; none given: the flow opens one (flow-issue.js)
   state.kitBase = K.snapshot(root); state.switches = L.switchesAt(dir); // the tamper check compares against the kit as it is when the flow opens; an owner's switch false now stays false (flow-lib switchFloor)
   { const g = require('child_process').spawnSync('git', ['rev-parse', '--verify', '-q', 'HEAD'], { cwd: dir, encoding: 'utf8' }); if (g.status === 0 && /^[0-9a-f]{40,64}$/.test(g.stdout.trim())) state.openedAt = g.stdout.trim(); } // install.js --check compares the live copy with it (scripts/install/waiting.js)
   if (card) { state.card = card; L.factory().onStart(dir, state); }
@@ -215,7 +224,7 @@ if (verb === 'start') {
 const REP = require('./flow-state-report'); const rep = { verb, rest, dir, root, state, where, fail, out: io.out, exit };
 REP.run(rep); // returns unless the verb is one of them
 // The way to the main branch: push, pull request, auto-merge (flow-ship.js). Only with no flow open; a GitHub failure is a line, not a stop.
-if (verb === 'ship') { const r = require('./flow-ship').ship(dir, root, state, rest); if (r.code) fail(r.err); io.out(where + r.out.join('\n') + '\n'); exit(0); }
+if (verb === 'ship') { const r = require('./flow-ship').ship(dir, root, state, rest); if (r.code) fail(r.err); if (state && state.issue) require('./flow-issue').write(dir, state); io.out(where + r.out.join('\n') + '\n'); exit(0); }
 if (!state || !state.active) fail('no flow is open. Run: start <type> "<task>"');
 REP.open(rep); // timeline, hash, plan-diff: the read-only verbs of an open flow
 if (verb === 'pace') {
