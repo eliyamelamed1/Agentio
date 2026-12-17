@@ -30,10 +30,12 @@ function agentWrote(dir) {
     const strings = [];
     const walk = (v) => (typeof v === 'string' ? strings.push(v) : v && typeof v === 'object' ? Object.values(v).forEach(walk) : null);
     if (fs.existsSync(at + '/questions.json')) walk(JSON.parse(fs.readFileSync(at + '/questions.json', 'utf8'))); // none: no agent text to carry it
+    // The page as built (a later rewrite of questions.json must not hide what the user saw): build-page.js puts the questions
+    // in a "var QS=<json>;" line, parsed the same way; its visible text is checked for a "Mode: x" too.
+    const page = fs.readFileSync(at + '/questions.html', 'utf8');
+    const qs = /^var QS=(.*);$/m.exec(page); if (qs) walk(JSON.parse(qs[1])); // the questions the copied answer is made from
     if (strings.some((s) => /\bmode\b/i.test(s) || /[\r\n]/.test(s))) return true;
-    // The page as built: a later rewrite of questions.json must not hide what the user saw.
-    const page = fs.readFileSync(at + '/questions.html', 'utf8').replace(/<script\b[\s\S]*?<\/script>/gi, '').replace(/<[^>]*>/g, ' ').replace(/&#x?[0-9a-f]+;|&[a-z]+;/gi, ' ');
-    return AGENT_MODE.test(page);
+    return AGENT_MODE.test(page.replace(/<script\b[\s\S]*?<\/script>/gi, '').replace(/<[^>]*>/g, ' ').replace(/&#x?[0-9a-f]+;|&[a-z]+;/gi, ' '));
   } catch (e) { return true; } // unreadable, or no page: the pick cannot be told from the answer
 }
 /** Sets the mode (the caller has checked the words are the user's and leaves the receipt). Returns the line for this turn. */

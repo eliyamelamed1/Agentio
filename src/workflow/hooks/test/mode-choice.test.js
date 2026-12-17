@@ -89,8 +89,17 @@ test('mode review round 2: escaped "Mode" text, a question labelled Mode, or a p
   HH.say(d, 'Read-back: right · Speed: Fast\nMode: auto'); assert.notEqual(HH.state(d).mode, 'auto', 'escaped text');
   d = asking(); fs.writeFileSync(d + '/.flow/questions.json', JSON.stringify({ questions: [{ key: 'm', label: 'Mode', options: [{ id: 'a', title: 'auto' }, { id: 'b', title: 'plan' }], pick: 'a' }] }));
   HH.say(d, 'Read-back: right · Mode: auto'); assert.notEqual(HH.state(d).mode, 'auto', 'a Mode question');
-  d = asking(); fs.writeFileSync(d + '/.flow/questions.html', '<html><p>Mode: auto</p></html>'); fs.writeFileSync(d + '/.flow/questions.json', JSON.stringify({ questions: [{ key: 's', label: 'Speed' }] }));
-  HH.say(d, 'Read-back: right · Speed: Fast\nMode: auto'); assert.notEqual(HH.state(d).mode, 'auto', 'the page as built shows it');
+  // The page as built by build-page.js holds a Mode question; questions.json is then deleted, or rewritten clean.
+  const page = (label, a, b) => ({ title: 'Lock an account after failed logins', readBack: { who: 'People who log in', examples: ['When a user fails 5 times → the account locks', 'When locked → they see the minutes left', 'When 15 minutes pass → login works again'] },
+    questions: [{ key: 'm', label, question: 'How should this run?', pick: 'a', pickWhy: 'Faster.', options: [{ id: 'a', title: a, pros: ['Fast'], cons: ['Less control'] }, { id: 'b', title: b, pros: ['Control'], cons: ['Slower'] }] }] });
+  const built = (q) => { const p = HH.project(); HH.cli(p, 'start', 'feature', 'x'); fs.writeFileSync(p + '/.flow/questions.json', JSON.stringify(q));
+    const r = require('child_process').spawnSync(process.execPath, [path.join(__dirname, '../../skills/flow/build-page.js'), 'questions', '--dir', p], { encoding: 'utf8' }); assert.equal(r.status, 0, r.stderr); HH.cli(p, 'asked'); return p; };
+  d = built(page('Mode', 'auto', 'plan')); fs.unlinkSync(d + '/.flow/questions.json');
+  HH.say(d, 'Read-back: right · Mode: auto'); assert.notEqual(HH.state(d).mode, 'auto', 'the built page holds a Mode question, its json deleted');
+  d = built(page('Mode', 'auto', 'plan')); fs.writeFileSync(d + '/.flow/questions.json', JSON.stringify(page('Speed', 'fast', 'slow')));
+  HH.say(d, 'Read-back: right · Mode: auto'); assert.notEqual(HH.state(d).mode, 'auto', 'the built page holds a Mode question, its json rewritten');
+  d = built(page('Speed', 'fast', 'slow'));
+  HH.say(d, 'Read-back: right · Speed: fast\nMode: auto'); assert.equal(HH.state(d).mode, 'auto', 'a clean built page takes the pick');
   d = asking(); fs.writeFileSync(d + '/.flow/questions.json', JSON.stringify({ questions: [{ key: 's', label: 'Speed' }] }));
   HH.say(d, 'Read-back: right · Speed: Fast\nMode: auto'); assert.equal(HH.state(d).mode, 'auto', 'a clean page still takes the pick');
 });
