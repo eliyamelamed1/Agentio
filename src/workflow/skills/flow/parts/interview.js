@@ -67,11 +67,35 @@ const check = (id) => ('<section><h2>' + icon(id === 'build'
   ? '<path d="M8 1.8l5 2v3.8c0 3-2.2 5.3-5 6.6-2.8-1.3-5-3.6-5-6.6V3.8z"/><path d="M5.8 8l1.6 1.6 3-3.2"/>' : '<circle cx="8" cy="8" r="6"/><path d="M5.8 5.8l4.4 4.4M10.2 5.8l-4.4 4.4"/>')
   + (id === 'build' ? 'Check' : 'Not doing') + '</h2><ul class="' + (id === 'build' ? 'dots' : 'nd') + '" id="' + (id === 'build' ? 'build' : 'notdoing') + '"></ul></section>');
 const CHECK_VIEW = '<div id="check-view" hidden><p class="morebar" id="more" hidden><span id="moretxt"></span><button type="button" class="link" id="morego">Go to it</button></p>'
-  + check('build') + check('notdoing') + '<p class="status-line" id="copied" role="status"></p></div>';
+  + check('build') + check('notdoing') + '<p class="status-line" id="copied" role="status"></p><textarea class="copybox" id="copybox" readonly hidden aria-label="Text to copy"></textarea></div>';
 const DOCK = '<div class="thread" id="thread"></div><div class="wbox"><textarea id="wtext" rows="1" placeholder="Write to Claude — ask or add anything" aria-label="Write to Claude"></textarea>'
   + '<button class="sendbtn" type="button" id="wsend" aria-label="Send" title="Send">' + icon('<path d="M2.5 8l11-5.5-4 11-2-4.5z"/><path d="M7.5 9l6-6.5"/>') + '</button></div>'
   + '<p class="wait" id="wwait" hidden>Claude is answering…</p>';
 const BUTTONS = [{ label: 'Back', id: 'back' }, { label: 'Use recommended', id: 'unsure' }, { label: 'Plan', id: 'plan', kind: 'secondary', hidden: true }, { label: 'Auto mode', id: 'auto', kind: 'primary', hidden: true }];
+
+// A factory card's round (pages.md "questions.json"): the understanding score 0-100 with a thin bar (its goal marked) and what is still
+// unknown; the lines the decisions index already settles, folded as "Already decided: N — not asked again". Empty when absent.
+const SCORE_MAX = 100;
+const pct = (n) => Math.max(0, Math.min(SCORE_MAX, Math.round(n)));
+function understandingHtml(u) {
+  if (!u || typeof u.score !== 'number') return '';
+  const s = pct(u.score);
+  const goal = typeof u.bar === 'number' ? pct(u.bar) : null;
+  const unknown = (u.unknown || []).filter(Boolean);
+  return '<div class="fb full" data-understanding="' + s + '"><div class="fbc"><span class="ln"><b>Understanding: ' + s + '/' + SCORE_MAX + '</b>'
+    + (goal === null ? '' : ' <span class="muted">· enough from ' + goal + '</span>') + '</span>'
+    + '<div role="img" aria-label="' + esc('Understanding ' + s + ' of ' + SCORE_MAX) + '" style="position:relative;height:4px;margin:6px 0;border-radius:2px;background:var(--line-2)">'
+    + '<div style="height:4px;border-radius:2px;width:' + s + '%;background:var(--accent)"></div>'
+    + (goal === null ? '' : '<div style="position:absolute;top:-2px;left:' + goal + '%;width:1px;height:8px;background:var(--ink-3)"></div>') + '</div>'
+    + (unknown.length ? '<span class="ln muted">Still unknown:</span><ul class="dots">' + unknown.map((x) => '<li>' + esc(x) + '</li>').join('') + '</ul>' : '')
+    + '</div></div>';
+}
+function decidedHtml(decided) {
+  const lines = (decided || []).filter(Boolean);
+  if (!lines.length) return '';
+  return '<details class="fb full" data-decided="' + lines.length + '" style="margin:0;border:0;background:none"><summary>Already decided: ' + lines.length
+    + ' — not asked again</summary><ul class="dots">' + lines.map((x) => '<li>' + esc(x) + '</li>').join('') + '</ul></details>';
+}
 
 // ctx (optional) = { markName }: the project in a home, named in the marks' lines
 function interviewPage(data, ctx) {
@@ -88,9 +112,11 @@ function interviewPage(data, ctx) {
   const cur = order[0];
   const q = Q[cur];
   const stepper = view.stepperHtml(Q, order, Q.map(() => null), cur, {}, 0);
-  const left = (D.who ? '<div class="fbg tasknote">' + sectionHeader(1, 'Understand') + '<div class="fb full"><div class="fbl">'
-    + icon('<circle cx="8" cy="8" r="6"/><circle cx="8" cy="8" r="2.5"/>') + 'Who</div><div class="fbc"><span class="ln">' + esc(D.who) + '</span></div></div></div>' : '')
-    + '<div class="fbg">' + sectionHeader(D.who ? 2 : 1, 'Questions') + '</div><ol class="stepper" id="steps">' + stepper + '</ol>' + marksHtml('interview', ctx && ctx.markName);
+  const und = understandingHtml(data.understanding) + decidedHtml(data.decided);
+  const top = D.who || und;
+  const left = (top ? '<div class="fbg tasknote">' + sectionHeader(1, 'Understand') + (D.who ? '<div class="fb full"><div class="fbl">'
+    + icon('<circle cx="8" cy="8" r="6"/><circle cx="8" cy="8" r="2.5"/>') + 'Who</div><div class="fbc"><span class="ln">' + esc(D.who) + '</span></div></div>' : '') + und + '</div>' : '')
+    + '<div class="fbg">' + sectionHeader(top ? 2 : 1, 'Questions') + '</div><ol class="stepper" id="steps">' + stepper + '</ol>' + marksHtml('interview', ctx && ctx.markName);
   const right = '<div class="qcard"><div id="ask-view"><p class="qnum" id="qnum">' + esc(view.questionLabel(Q, order, cur))
     + '<span class="cert" id="cert">' + esc(followUpState({ sure: D.sure, count: follow.length }).line) + '</span></p>'
     + '<p class="lead" id="qtitle">' + esc(q.title) + '</p><p class="qhint" id="qhint"' + (q.hint ? '' : ' hidden') + '>' + esc(q.hint) + '</p>'

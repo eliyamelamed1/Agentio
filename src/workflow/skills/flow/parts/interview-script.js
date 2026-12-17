@@ -241,7 +241,12 @@ function runtime() {
     while (bytes(build(fit)) > MAX_SEND && fit.length) fit.pop();
     if (DB) DB.doc("answers/main").set({ ans: ans.slice(), submitted: new Date().toISOString(), mode }).catch(() => {});
     const status = (m) => { $("copied").textContent = m; };
-    const copy = () => { const done = () => status("Copied \u2014 paste it in the chat"); if (navigator.clipboard) navigator.clipboard.writeText(build(threads)).then(done, done); else done(); };
+    const copy = () => {
+      const text = build(threads), box = $("copybox");
+      const done = () => { if (box) box.hidden = true; status("Copied \u2014 paste it in the chat"); };
+      const failed = () => { status("Could not copy \u2014 select the text and copy it"); if (box) { box.value = text; box.hidden = false; box.focus(); if (box.select) box.select(); } };
+      if (navigator.clipboard && navigator.clipboard.writeText) { try { navigator.clipboard.writeText(text).then(done, failed); } catch (e) { failed(); } } else failed();
+    };
     (async () => {
       try {
         const c = COMMENTS;

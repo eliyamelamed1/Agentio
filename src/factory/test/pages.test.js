@@ -20,10 +20,9 @@ const UND = { score: 64, bar: 90, unknown: ['Which page opens after login', 'Who
 test('The question round page shows the understanding score', () => {
   const q = Object.assign(fx('questions'), { understanding: UND, decided: ['Count per account, not per address (2026-01-01-lock-scope)'] });
   const r = build(H.tmp('qpage-'), 'questions', q); assert.equal(r.code, 0, r.err);
-  // T7 OPEN: the new interview page (parts/interview.js) does not draw `understanding` or `decided` (it takes them and ignores them), so the old
-  // assertions that the page SHOWS "Understanding 64% · bar 90%", "Still unknown: ...", "Already decided: 1 ..." and the "Nothing is picked for you" line
-  // are not made here. The factory's rubric asks the page to show the score: a parts change (T3's page), listed in the T7 report.
-  assert.ok(r.html.includes('const D = '), 'the page builds with the round\'s extras in the data');
+  assert.match(r.html, /Understanding: 64\/100/); assert.match(r.html, /enough from 90/);
+  assert.match(r.html, /Still unknown:/); assert.match(r.html, /Which page opens after login/); assert.match(r.html, /Who may unlock an account/);
+  assert.match(r.html, /Already decided: 1 — not asked again/); assert.match(r.html, /Count per account, not per address/);
   const bad = B.validate('questions', Object.assign(fx('questions'), { understanding: { score: 101, unknown: ['a', 'b', 'c', 'd', 'e', 'f'] }, decided: ['x'.repeat(141)] }));
   for (const re of [/understanding\.score must be a whole number from 0 to 100/, /understanding\.unknown has 6 lines, limit 5/, /decided has a line over 140 characters/]) assert.ok(bad.some((p) => re.test(p)), re + ' in ' + bad.join(' | '));
   assert.deepEqual(B.validate('questions', fx('questions')), [], 'a plain flow needs neither');

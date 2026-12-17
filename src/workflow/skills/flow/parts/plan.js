@@ -1,6 +1,7 @@
 'use strict';
 // The plan page, built from plan.json data (pages.md "plan.json") through the parts:
-// planPage(data, ctx?) -> full HTML (ctx: see planPage). Left: the count of files the plan missed, then Understand (Task, Today, After, How
+// planPage(data, ctx?) -> full HTML (ctx: see planPage). Left: the decisions it goes against (0032), the count of files the plan missed,
+// then Understand (Task, Today, After, How
 // it works, Example), Check (Verify + the tests in a popover),
 //   Cost & limits (Price, Waves of decision 0031, Not doing, Risk in a popover). Right: Spec (the agreed lines as When -> Then) and Tickets
 //   (one row per task, its title opens the ticket in a popover), Total. Foot: Change plan, Approve ("/flow ok" is copied).
@@ -167,7 +168,14 @@ function missedCount(missed) {
   return (n ? '<p class="misscount" id="missed" data-missed-count="' + n + '">' + n + ' file' + (n > 1 ? 's' : '') + ' the plan may miss: each is listed under its ticket</p>' : '')
     + notes.map((x) => '<p class="dim" data-missed-note>' + esc(x) + '</p>').join('');
 }
+// decision 0032: the decisions this plan goes against (spec.against), each line at the top of the page; the Risk row keeps the count
+function againstBox(d) {
+  const ag = list(d.spec.against).filter((x) => text(x));
+  return ag.length ? '<div class="misscount against" id="against" data-against="' + ag.length + '"><b>Goes against ' + ag.length + (ag.length === 1 ? ' decision' : ' decisions') + '</b>'
+    + ag.map((x) => '<span class="ln">' + esc(x) + '</span>').join('') + '</div>' : '';
+}
 const MISS_CSS = '<style>.misscount{margin:0 0 14px;padding:8px 12px;border:1px solid var(--warn-line);background:var(--warn-soft);color:var(--warn);border-radius:var(--radius);font-size:13.5px}'
+  + '.against b{display:block;font-weight:600}.against .ln{display:block;overflow-wrap:anywhere}'
   + '.miss{display:block;margin:2px 0 0;font-size:12.5px;color:var(--warn);overflow-wrap:anywhere}.cols2 p.dim{margin:0 0 10px;font-size:13px;color:var(--ink-3)}</style>';
 
 // a ticket planned with no test ("noTest": why): its reason, one compact line under the title
@@ -228,11 +236,12 @@ function planPage(data, ctx) {
   if (!list(data.tasks).length) throw new Error('plan data refused: tasks: at least one ticket is needed');
   const title = text(data.title) || text(data.spec.title) || 'Plan';
   const ms = missedOf(c.missed);
-  const left = '<div class="a">' + missedCount(c.missed) + understand(data) + '</div>';
+  const against = againstBox(data);
+  const left = '<div class="a">' + against + missedCount(c.missed) + understand(data) + '</div>';
   const right = '<div class="b"><p class="colhead2">Work breakdown</p>' + specSection(data) + ticketsSection(data, ms)
     + changePicture('plan', data, c) + marksHtml('plan', c.markName) + '</div>';
   return shell({
-    title: 'Plan: ' + title, task: title, stage: 'plan', done: ['interview'], body: (ms.length ? MISS_CSS : '') + '<div class="cols2">' + left + right + '</div>',
+    title: 'Plan: ' + title, task: title, stage: 'plan', done: ['interview'], body: (ms.length || against ? MISS_CSS : '') + '<div class="cols2">' + left + right + '</div>',
     buttons: [{ label: 'Change plan', id: 'chg', kind: 'secondary' }, { label: 'Approve', id: 'ok', kind: 'primary' }], script: scriptOf(text(c.reply) || REPLY),
   });
 }

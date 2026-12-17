@@ -6,7 +6,7 @@ const fs = require('fs'); const path = require('path');
 const ROOT = path.resolve(__dirname, '..', '..', '..', '..', '..');
 const B = require(path.join(ROOT, 'src', 'workflow', 'skills', 'flow', 'build-page.js'));
 const fx = (n) => JSON.parse(fs.readFileSync(path.join(ROOT, 'src', 'workflow', 'skills', 'flow', 'test', 'fixtures', n + '.json'), 'utf8'));
-const mkCode = (html) => { const m = /\.mk code\{[^}]*\}/.exec(html); assert.ok(m, 'the marks have their style'); return m[0]; };
+const mkCode = (html) => { const m = /\.pmarks code\{[^}]*\}/.exec(html); assert.ok(m, 'the marks have their style'); return m[0]; };
 
 test('The marks\' lines may wrap: no nowrap, overflow-wrap:anywhere, on every page that has marks', () => {
   for (const kind of ['plan', 'questions', 'explain']) {

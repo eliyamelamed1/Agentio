@@ -677,3 +677,16 @@ aside{order:-1}@media(min-width:861px){aside{border-left:0;border-right:1px soli
   .dockline,.thread,.wbox{flex:none}
   .thread,.thread:empty{height:clamp(96px,18vh,210px)} /* a shorter panel on a short screen leaves the question room */
 }
+
+/* phone: no sideways scroll, the drawings fit their box, the foot stays on screen as its own row: the page is one screen tall and only .inner scrolls, so the bar never covers a control */
+@media (max-width:860px){
+  .inner{padding:14px 16px !important}
+  .cols2 > *{min-width:0}
+  .wchange{overflow-x:auto}
+  .wchange svg,.mx-wc svg{max-width:100%;height:auto}
+  main:has(> .foot){height:100vh;height:100dvh;display:flex;flex-direction:column}
+  main:has(> .foot) > .topnav,main:has(> .foot) > .foot{flex:none}
+  main:has(> .foot) > .inner{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain}
+}
+.copybox{display:block;width:100%;margin:8px 0 0;font:12.5px ui-monospace,Menlo,monospace;border:1px solid var(--line);border-radius:8px;padding:8px;background:var(--surface);color:var(--ink);resize:vertical;min-height:90px}
+.copybox[hidden]{display:none}

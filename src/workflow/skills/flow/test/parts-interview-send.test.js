@@ -8,7 +8,7 @@ const fs = require('fs'); const path = require('path'); const vm = require('vm')
 const I = require('../parts/interview.js');
 const data = () => JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures', 'pages', 'questions-groups.json'), 'utf8'));
 
-function boot(comments) {
+function boot(comments, clip) {
   const h = I.interviewPage(data());
   const run = [...h.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => m[1]).pop();
   const els = {}; const timers = []; const sets = []; const copied = [];
@@ -20,7 +20,7 @@ function boot(comments) {
     collection: () => ({ onSnapshot() {}, get: () => Promise.resolve({ docs: [] }), add: () => Promise.resolve({ id: 'x' }) }) };
   const ctx = vm.createContext({
     document: { getElementById: el }, window: { claude: { use: (n) => Promise.resolve(n === 'db' ? db : n === 'comments' ? comments : null) } },
-    navigator: { clipboard: { writeText: (t) => { copied.push(t); return Promise.resolve(); } } },
+    navigator: { clipboard: clip || { writeText: (t) => { copied.push(t); return Promise.resolve(); } } },
     setTimeout: (f) => { timers.push(f); return 0; }, setInterval: () => 0, Date, JSON, Set, Math, Array, Object, String, Number, Promise, parseFloat, isFinite, encodeURIComponent,
   });
   vm.runInContext(run, ctx);
@@ -97,4 +97,12 @@ test('no comments capability (null) -> the clipboard as before', async () => {
   const b = boot(null); await answerAll(b);
   b.el('plan').on.click(); await b.flush();
   assert.equal(b.copied.length, 1); assert.equal(b.el('copied').textContent, 'Copied \u2014 paste it in the chat');
+});
+
+test('the clipboard rejects -> "Could not copy", never "Copied", and the text sits in a selectable box', async () => {
+  const b = boot(null, { writeText: () => Promise.reject(new Error('denied')) }); await answerAll(b);
+  b.el('plan').on.click(); await b.flush();
+  assert.equal(b.el('copied').textContent, 'Could not copy \u2014 select the text and copy it');
+  assert.equal(b.el('copybox').hidden, false);
+  assert.equal(b.el('copybox').value.split('\n').pop(), 'Mode: plan');
 });

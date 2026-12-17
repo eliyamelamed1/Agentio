@@ -54,9 +54,9 @@ test('no part requires plan-page.js or build-page.js, not even in a comment-free
 test('marksHtml: the four lines to copy, the project name in a home, the result page first and before the ok', () => {
   const h = marksHtml('plan', 'shop');
   for (const k of KEYS) assert.ok(h.includes('<code>flow page shop ' + k + '</code>'), k);
-  assert.match(h, /data-page="plan"/); assert.match(h, /id="marks"/); assert.doesNotMatch(h, /class="mk first"/);
+  assert.match(h, /data-page="plan"/); assert.match(h, /id="marks"/); assert.doesNotMatch(h, /class="pmarks first"/);
   const bare = marksHtml('interview', ''); for (const k of KEYS) assert.ok(bare.includes('<code>flow page ' + k + '</code>'), k);
-  const r = marksHtml('result', null); assert.match(r, /class="mk first"/); assert.match(r, /Mark this page first/); assert.match(r, /closes the flow/);
+  const r = marksHtml('result', null); assert.match(r, /class="pmarks first"/); assert.match(r, /Mark this page first/); assert.match(r, /closes the flow/);
   assert.ok(!marksHtml('plan', '<b>x</b>').includes('<b>x</b>'), 'the name is escaped');
 });
 test('the marks are on the interview, plan and result pages, above the approval line (result: first)', () => {
@@ -68,7 +68,7 @@ test('the marks are on the interview, plan and result pages, above the approval 
   assert.match(iv, /data-page="interview"/); assert.ok(iv.indexOf('id="marks"') < iv.indexOf('class="foot"'));
   const rs = resultPage(resultData(), { markName: 'shop' });
   for (const k of KEYS) assert.ok(rs.includes('<code>flow page shop ' + k + '</code>'), 'result ' + k);
-  assert.match(rs, /class="mk first" id="marks" data-page="result"/); assert.ok(rs.indexOf('id="marks"') < rs.indexOf('class="fsec'), 'result: marks first');
+  assert.match(rs, /class="pmarks first" id="marks" data-page="result"/); assert.ok(rs.indexOf('id="marks"') < rs.indexOf('class="fsec'), 'result: marks first');
   for (const h of [planPage(planData()), interviewPage(ask())]) assert.ok(h.includes('<code>flow page clear</code>'), 'no home: no name');
 });
 
@@ -126,4 +126,64 @@ test('a ticket planned with no test shows "Not tested: <why>" under its title, e
   const h = planPage(d, {});
   assert.ok(h.includes('data-no-test="' + d.tasks[0].id + '"') && h.includes('Not tested: a log &lt;b&gt;line&lt;/b&gt;'));
   assert.ok(!planPage(planData(), {}).includes('data-no-test'));
+});
+
+// An option picture is an allow-list (parts/svg-check.js): one <svg> root, known elements and attributes, no url(, javascript or entity.
+test('a picture: the real fixture pictures are accepted, and an unknown element, handler, link or style is refused with its field path', () => {
+  const V = require('../parts/validate.js');
+  const d = JSON.parse(fs.readFileSync(path.join(FX, 'pages', 'questions-groups.json'), 'utf8'));
+  assert.deepEqual(V.validate('questions', d), [], 'the fixture pictures stay valid');
+  const real = d.questions.flatMap((q) => q.options).find((o) => o.img).img;
+  const bad = (img) => { const x = JSON.parse(JSON.stringify(d)); x.questions[0].options[0].img = img; return V.validate('questions', x).join('\n'); };
+  assert.equal(bad(real), '');
+  const refused = [
+    '<svg><animate attributeName="x" onbegin="alert(1)"/></svg>',
+    '<svg><rect><set attributeName="onmouseover" to="alert(1)"/></rect></svg>',
+    '<svg viewBox="0 0 1 1"></svg><iframe srcdoc="<script>1</script>"></iframe><svg></svg>',
+    '<svg><path href="javascript&#58;alert(1)"/></svg>',
+    '<svg><a href="javascript:alert(1)"><rect/></a></svg>',
+    '<svg><style>@import "//x"</style></svg>',
+    '<svg><rect fill="url(//host/x)"/></svg>',
+    '<svg><rect fill="URL( #a)"/></svg>',
+    '<svg><rect onload="1"/></svg>',
+    '<svg><!-- c --><rect/></svg>',
+    '<svg><![CDATA[x]]></svg>',
+    '<svg><text>&lt;&#x3C;</text></svg>',
+    '<svg><rect/></svg><svg><rect/></svg>',
+    '<svg><foreignObject><div/></foreignObject></svg>',
+    '<svg><rect></svg>',
+  ];
+  for (const img of refused) assert.match(bad(img), /questions\[0\]\.options\[0\]\.img/, img);
+  assert.equal(bad('<svg viewBox="0 0 9 9"><g><text x="1" y="2">a &amp; b &#39;c&#39;</text><title>t</title></g></svg>'), '');
+});
+test('the plan page takes the fields the kit reads: lenses (factory) and a task kind, effort, security (models)', () => {
+  const d = planData(); d.lenses = ['page']; Object.assign(d.tasks[0], { kind: 'debug', effort: 'high', security: true }); d.tasks[1].security = 'true';
+  assert.doesNotThrow(() => planPage(d, {}));
+  d.tasks[0].security = 'yes'; assert.throws(() => planPage(d, {}), /tasks\[0\]\.security/);
+});
+
+// decision 0032: the decisions a plan goes against are shown at the TOP of the plan page, each line, before the first section
+test('the plan shows each spec.against line at the top of the left column, before the first section, escaped; the Risk row keeps the count', () => {
+  const d = planData(); d.spec.against = ['0026 local runs: we keep CI', 'a <b>bold</b> line'];
+  const h = planPage(d, {});
+  const first = h.indexOf('class="fsec s1"');
+  for (const s of ['0026 local runs: we keep CI', 'a &lt;b&gt;bold&lt;/b&gt; line']) { const i = h.indexOf(s); assert.ok(i >= 0 && i < first, s + ' before the first section'); }
+  assert.ok(!h.includes('<b>bold</b>'), 'escaped');
+  assert.match(h, /data-against="2"/); assert.match(h, /2 decisions this goes against/);
+  const none = planData(); none.spec.against = [];
+  assert.doesNotMatch(planPage(none, {}), /data-against/, 'no against lines: no box');
+});
+
+test('the interview shows the understanding score with its bar and the unknowns, and the decided lines folded', () => {
+  const q = ask(); q.understanding = { score: 64, bar: 90, unknown: ['Which page opens', 'Who <b>unlocks</b>'] };
+  q.decided = ['Count per account', 'Lock for 15 minutes'];
+  const h = interviewPage(q, {});
+  const left = h.slice(h.indexOf('<div class="a">'), h.indexOf('<div class="b">'));
+  assert.match(left, /Understanding: 64\/100/); assert.match(left, /data-understanding="64"/);
+  assert.ok(left.includes('Which page opens') && left.includes('Who &lt;b&gt;unlocks&lt;/b&gt;') && !h.includes('<b>unlocks</b>'));
+  assert.match(left, /<details[^>]*data-decided="2"[^>]*><summary>[^<]*Already decided: 2 — not asked again/);
+  assert.ok(left.includes('Count per account') && left.includes('Lock for 15 minutes'));
+  assert.ok(left.indexOf('Understanding: 64/100') < left.indexOf('id="steps"'), 'under Understand, above the questions');
+  const plain = interviewPage(ask(), {});
+  assert.doesNotMatch(plain, /data-understanding|data-decided/, 'a plain flow draws neither');
 });

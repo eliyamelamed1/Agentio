@@ -117,7 +117,7 @@ test('the page marks lead the page, with the lines build-page.js gives; a home n
   const h = resultPage(full(), ctxFull()); const old = B.render('explain', full(), ctxFull());
   const lines = old.match(/<code>flow page [^<]*<\/code>/g); assert.equal(lines.length, 4);
   for (const l of lines) assert.ok(h.includes(l), 'the line to copy: ' + l);
-  assert.match(h, /<div class="mk first" id="marks" data-page="result"/); assert.match(h, /Mark this page first/); assert.match(h, /closes the flow/);
+  assert.match(h, /<div class="pmarks first" id="marks" data-page="result"/); assert.match(h, /Mark this page first/); assert.match(h, /closes the flow/);
   for (const k of ['clear', 'long', 'unclear', 'missing']) assert.ok(h.includes('data-page-mark="' + k + '"'), k);
   assert.ok(h.indexOf('id="marks"') < h.indexOf('class="cols2"') + h.slice(h.indexOf('class="cols2"')).indexOf('<section') && h.indexOf('id="marks"') < h.indexOf('class="fsec'), 'before every other part of the page');
   const plain = resultPage(full(), Object.assign(ctxFull(), { markName: null })); assert.ok(plain.includes('<code>flow page clear</code>'));

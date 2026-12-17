@@ -21,6 +21,9 @@ const ITEM = {
   test: A(S), proof: A(S), check: S, watch: A(S), files: A(S), size: S, needs: A(S), code: S,
   todayPic: PIC, afterPic: PIC, howPic: PIC,
   where: S, from: S, covers: A(S), model: S, does: S, estimate: N, tests: A(S), noTest: S,
+  kind: S, effort: S, // read by team/lib.js modelFor, as is security (true or 'true')
+  security: (v, p, errs) => { if (typeof v !== 'boolean' && v !== 'true' && v !== 'false') errs.push(p + ': expected true or false'); },
+
 };
 const SPEC = Object.assign({}, ITEM, {
   agreed: A(S), against: A(S), canBreak: A(S), delivers: A(S), tail: S,
@@ -33,6 +36,7 @@ const SPEC = Object.assign({}, ITEM, {
 
 const PLAN = O({
   title: S, type: S, estimate: N, lines: N, spec: O(SPEC), tasks: A(O(ITEM)),
+  lenses: A(S), // read by factory/lib.js lensesFor
   parts: A(O({ title: S, tasks: A(S), estimate: N, lines: N })),
 });
 
@@ -62,11 +66,11 @@ const GROUP = (v, p, errs) => {
   if (typeof v !== 'string') errs.push(p + ': expected text');
   else if (GROUPS.indexOf(v) < 0) errs.push(p + ': unknown group "' + v + '" (known: ' + GROUPS.join(', ') + ')');
 };
-// an option picture is one inline svg, drawn offline: no script, no event handler, no link, no network address
+// an option picture is one inline svg, drawn offline: an allow-list of elements and attributes (svg-check.js), refused with the field path
+const { svgProblem } = require('./svg-check.js');
 const IMG = (v, p, errs) => {
-  if (typeof v !== 'string') errs.push(p + ': expected text');
-  else if (!/^<svg[\s>][\s\S]*<\/svg>$/.test(v.trim())) errs.push(p + ': expected one inline <svg>…</svg>');
-  else if (/<script|\son\w+\s*=|javascript:|:\/\/|<foreignObject|<image|<use/i.test(v)) errs.push(p + ': a picture may not hold a script, handler, link or network address');
+  const why = svgProblem(v);
+  if (why) errs.push(p + ': ' + why);
 };
 const QUESTION = O({
   key: S, label: S, group: GROUP, question: S, example: S, pick: S, pickWhy: S,
