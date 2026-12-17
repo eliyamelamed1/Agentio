@@ -9,6 +9,7 @@ const unescape = (s) => s.replace(/&(?:quot|#34|#39|apos|lt|gt|amp);/g, (m) => E
 const NOT_TYPED = /<coordinator-relay>|\[SYSTEM NOTIFICATION - NOT USER INPUT\]/; // a relay or an app notice
 // What an app may put before the envelope: reminders, notes, an upload line (@"/path" ...).
 const LEAD = /^\s*(?:<(system-reminder|system-note)\b[^>]*>[\s\S]*?<\/\1>|@"[^"\n]*")/;
+const HEADER = /^\s*\[Artifact comment sent to Claude\][^\r\n]*(?:\r?\n|$)/; // the app's header line, with an optional ;thread=<id>
 /** The person's own words in a prompt; '' when the prompt is not a person's message. */
 function said(prompt) {
   const p = String(prompt || ''); let rest = p;
@@ -16,10 +17,11 @@ function said(prompt) {
   const wake = /^\s*<wake\b([^>]*)>/.exec(rest);
   // No envelope at the start: a notice (also after reminders), or an envelope behind an unknown lead (fail closed), gives no words.
   if (!wake) return NOT_TYPED.test(p) || /<wake\b[^>]*\breason="/.test(p) || !require('./flow-replan').fromUser(rest) ? '' : p.trim();
-  if (!/\breason="(?:mention|decision-chosen)"/.test(wake[1])) return '';
+  // mention, decision-chosen, or an artifact comment the owner sent to Claude (reason contains "comment"; the exact envelope is a guess).
+  if (!/\breason="(?:mention|decision-chosen|[^"]*comment[^"]*)"/.test(wake[1])) return '';
   // Message text inside a wake is escaped (&lt;), so a <message> tag is the app's own: the trigger message from a person.
   for (const m of rest.matchAll(/<message\b([^>]*)>([\s\S]*?)<\/message>/g)) {
-    if (/\btrigger="true"/.test(m[1]) && /\bfrom="human"/.test(m[1]) && /\btrust="principal"/.test(m[1])) return unescape(m[2]).trim();
+    if (/\btrigger="true"/.test(m[1]) && /\bfrom="human"/.test(m[1]) && /\btrust="principal"/.test(m[1])) return unescape(m[2]).replace(HEADER, '').trim();
   }
   return '';
 }

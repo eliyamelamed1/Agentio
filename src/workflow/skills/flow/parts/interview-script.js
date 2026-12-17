@@ -203,14 +203,29 @@ function runtime() {
     returnTo = null; i = +b.dataset.q; render(true);
   });
   $("morego").addEventListener("click", () => { i = firstOpen(); render(true); });
-  const AUTO_LINE = "Mode: auto"; // the one signal the flow reads: answers/main mode, and this last line of the copied text
+  const AUTO_LINE = "Mode: auto"; // the one signal the flow reads: answers/main mode, and this last line of the sent or copied text
+  // The publisher declares the artifact's capabilities (db and comments: {}); the page only asks for them here, after render.
+  let COMMENTS = null;
+  (async () => { try { COMMENTS = window.claude && window.claude.use ? await window.claude.use("comments") : null; } catch (e) { /* no comments capability: Plan and Auto copy */ } })();
+  const MAX_SEND = 4096; // bytes of UTF-8 one send to Claude may carry
+  const bytes = (t) => encodeURIComponent(t).replace(/%[0-9A-F]{2}/g, "x").length;
   function send(mode) {
     const ord = showOrder(Q);
-    const threads = ord.concat(["c"]).flatMap((q) => { const t = TH[q] || []; return t.length ? ["", (q !== "c" ? "Q" + (ord.indexOf(q) + 1) : "Check") + " thread:"].concat(t.map((m) => m.who + " " + m.t + ": " + m.text)) : []; });
-    const text = [TITLE, ""].concat(ord.map((k, p) => (p + 1) + ". " + Q[k].title + " " + lab(k)), ["", "What changes:"], allLines().map((l) => "- " + l), threads).concat(mode === "auto" ? [AUTO_LINE] : []).join("\n");
+    const threads = ord.concat(["c"]).map((q) => { const t = TH[q] || []; return t.length ? ["", (q !== "c" ? "Q" + (ord.indexOf(q) + 1) : "Check") + " thread:"].concat(t.map((m) => m.who + " " + m.t + ": " + m.text)) : []; }).filter((t) => t.length);
+    const build = (th) => [TITLE, ""].concat(ord.map((k, p) => (p + 1) + ". " + Q[k].title + " " + lab(k)), ["", "What changes:"], allLines().map((l) => "- " + l), th.reduce((x, y) => x.concat(y), []), mode === "auto" ? [AUTO_LINE] : []).join("\n");
+    const fit = threads.slice(); // over the limit: the threads go first (last first); the answers and the mode line stay
+    while (bytes(build(fit)) > MAX_SEND && fit.length) fit.pop();
     if (DB) DB.doc("answers/main").set({ ans: ans.slice(), submitted: new Date().toISOString(), mode }).catch(() => {});
-    const done = () => { $("copied").textContent = "Sent to Claude"; };
-    if (navigator.clipboard) navigator.clipboard.writeText(text).then(done, done); else done();
+    const status = (m) => { $("copied").textContent = m; };
+    const copy = () => { const done = () => status("Copied \u2014 paste it in the chat"); if (navigator.clipboard) navigator.clipboard.writeText(build(threads)).then(done, done); else done(); };
+    (async () => {
+      try {
+        const c = COMMENTS;
+        if (!c || (await c.canSendToClaude()) !== "available") return copy();
+        await c.sendToClaude({ anchor: await c.anchorFor($(mode)), text: build(fit) });
+        status("Sent to Claude");
+      } catch (e) { copy(); } // consent_required, forbidden, claude_unavailable, thread_limit, rate_limited ...
+    })();
   }
   $("plan").addEventListener("click", () => send("plan"));
   $("auto").addEventListener("click", () => send("auto"));
