@@ -44,7 +44,7 @@ test('Install twice: the repo keeps its own hooks, ours are added once, a second
 });
 test('Install into a repo without settings.json creates it, and copies hooks, skill and vendor', () => {
   const w = world(); assert.equal(w.run(w.repo).status, 0);
-  for (const f of ['.claude/hooks/flow-turn.js', '.claude/hooks/flow-lib.js', '.claude/hooks/flow-state.js', '.claude/hooks/agentio-user-hooks.js', '.claude/skills/flow/SKILL.md', '.claude/skills/flow/build-page.js', '.claude/skills/flow/page-template.html', '.claude/skills/flow/vendor/mattpocock/LICENSE', 'agentio.config.json'])
+  for (const f of ['.claude/hooks/flow-turn.js', '.claude/hooks/flow-lib.js', '.claude/hooks/flow-state.js', '.claude/hooks/agentio-user-hooks.js', '.claude/skills/flow/SKILL.md', '.claude/skills/flow/build-page.js', '.claude/skills/flow/parts/index.js', '.claude/skills/flow/parts/look.css', '.claude/skills/flow/parts/fonts/Geist-Variable.woff2', '.claude/skills/flow/vendor/mattpocock/LICENSE', 'agentio.config.json'])
     assert.ok(fs.existsSync(w.repo + '/' + f), f);
   assert.equal(fs.existsSync(w.repo + '/.claude/hooks/test'), false); assert.equal(fs.existsSync(w.repo + '/.claude/skills/flow/test'), false);
   assert.equal(ourCount(json(w.repo + '/.claude/settings.json')), EVENTS.length);
@@ -134,7 +134,7 @@ test('--chat builds a valid .skill ZIP with flow-chat/ and the project rules tem
   const file = out + '/flow-chat.skill'; assert.ok(fs.existsSync(file)); assert.ok(fs.existsSync(out + '/PROJECT-RULES.template.md'));
   const z = readZip(fs.readFileSync(file)); const names = Object.keys(z);
   assert.ok(names.every((n) => n.startsWith('flow-chat/') && !n.includes('\\')), names.join());
-  for (const n of ['flow-chat/SKILL.md', 'flow-chat/PROJECT-RULES.template.md', 'flow-chat/build-page.js', 'flow-chat/checklists.md', 'flow-chat/pages.md', 'flow-chat/page-template.html']) assert.ok(names.includes(n), n);
+  for (const n of ['flow-chat/SKILL.md', 'flow-chat/PROJECT-RULES.template.md', 'flow-chat/build-page.js', 'flow-chat/checklists.md', 'flow-chat/pages.md', 'flow-chat/parts/index.js', 'flow-chat/parts/look.css', 'flow-chat/parts/fonts/Geist-Variable.woff2']) assert.ok(names.includes(n), n);
   assert.deepEqual(z['flow-chat/SKILL.md'], fs.readFileSync(path.join(ROOT, 'src/workflow/skills/flow-chat/SKILL.md')));
   assert.deepEqual(z['flow-chat/PROJECT-RULES.template.md'], fs.readFileSync(out + '/PROJECT-RULES.template.md'));
   const t = read(out + '/PROJECT-RULES.template.md'); assert.ok(t.split('\n').length < 40, 'under 40 lines'); assert.match(t, /desktop/i); assert.match(t, /approve/i);

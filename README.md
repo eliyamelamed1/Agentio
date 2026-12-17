@@ -150,7 +150,7 @@ So in the build phase everyday git (`pull`, `checkout main`, `revert`, `stash`, 
 
 The table is the strict way. In the loose way, after the plan approval, a locked test of the agent's own, a file outside the task, a command the guard cannot read and a file changed outside the task go through and are recorded (the result page lists them); the safety list above still blocks.
 
-- The live hooks and page builder: `.claude/hooks/flow-*.js`, `agentio-user-hooks.js`, `agentio-packs.js`, `agentio-packs-run.js`, `agentio-packs-lib.js`, `independence.js`, `.claude/guards/**/*.js`, `.claude/factory/**`, `.claude/team/lib.js` and `models.json`, `.claude/skills/flow/build-page.js`, `plan-page.js`, `modules-svg.js`, `page-template.html`, `plan-template.html` and `overview-template.html`.
+- The live hooks and page builder: `.claude/hooks/flow-*.js`, `agentio-user-hooks.js`, `agentio-packs.js`, `agentio-packs-run.js`, `agentio-packs-lib.js`, `independence.js`, `.claude/guards/**/*.js`, `.claude/factory/**`, `.claude/team/lib.js` and `models.json`, `.claude/skills/flow/build-page.js`, `modules-svg.js`, `overview-template.html` and every file of `parts/` (the pages' code, look and font).
 - Claude settings: `.claude/settings.json`, `.claude/settings.local.json`, `~/.claude/settings.json`.
 - Flow state: `~/.claude/flow-state/`; in each project `.flow/state.json`, `VERIFY.md`, `config.json`, the pages, and `plan.json`/`tasks.json` once approved.
 - `agentio.config.json` and `.claude/agentio-cloud-setup.sh`.

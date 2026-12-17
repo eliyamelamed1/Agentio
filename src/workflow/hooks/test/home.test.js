@@ -80,7 +80,7 @@ test('the kit in the home .claude/ is blocked while only B has a flow; each proj
   const w = homeRepo(); at(w.b, 'build');
   fs.writeFileSync(w.a + '/agentio.config.json', '{}'); fs.writeFileSync(w.b + '/agentio.config.json', '{}');
   for (const f of ['.claude/hooks/flow-guard.js', '.claude/hooks/flow-lib.js', '.claude/hooks/agentio-user-hooks.js', '.claude/settings.json', '.claude/settings.local.json',
-    '.claude/skills/flow/build-page.js', '.claude/skills/flow/page-template.html', '.claude/agentio-cloud-setup.sh', 'agentio.config.json'])
+    '.claude/skills/flow/build-page.js', '.claude/skills/flow/parts/index.js', '.claude/skills/flow/parts/look.css', '.claude/agentio-cloud-setup.sh', 'agentio.config.json'])
     assert.equal(hedit(w.home, w.a, w.home + '/' + f).code, 2, f);
   assert.equal(hbash(w.home, w.home, 'echo x > .claude/settings.json').code, 2);
   assert.equal(hbash(w.home, w.a, 'rm ../../.claude/hooks/flow-turn.js').code, 2);

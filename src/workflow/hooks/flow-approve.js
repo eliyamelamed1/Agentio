@@ -80,7 +80,12 @@ function resultFirst(root, dir, state, cli) {
   const gone = state.depthOk ? [] : P.dropped(root, state.depth);
   if (gone.length) return 'Nothing was approved: ' + P.depthLine(gone);
   const forged = require('./flow-stats').tampered(dir, state); // the stats record must be the one the engine wrote from the timeline
-  return forged ? 'Nothing was approved: ' + forged.replace('flow-state.js stats --rewrite', cli + ' stats --rewrite') + '. Rebuild the explain page, then ask again.' : null;
+  if (forged) return 'Nothing was approved: ' + forged.replace('flow-state.js stats --rewrite', cli + ' stats --rewrite') + '. Rebuild the explain page, then ask again.';
+  const L = require('./flow-lib');
+  // A file the work was blocked on is never left open (owner's rule): each is added, then finished, or dropped first.
+  if (L.needAdd(state).length) return 'Nothing was approved: the work was blocked on files outside the plan. Type each as its own message: ' + L.addLines(state).join(' · ') + ' (or /flow drop <file>). After the adds, finish them and rebuild the page.';
+  const open = L.unfinished(dir, state); // added from the kept list but not changed since: not done yet
+  return open.length ? 'Nothing was approved: ' + open.join(', ') + ' was added but has not changed since. Finish it and rebuild the page, or the user drops it (/flow drop <file>).' : null;
 }
 /** Auto mode's own checks past the user's: a GREEN last run of the code as it is (green: the flow's verify-ran check), the review passed,
  *  nothing parked that only the user can give (flow-supervisor.js USER_ONLY: a secret, an access, a push or publish, spending, deleting

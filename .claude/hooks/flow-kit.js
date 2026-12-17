@@ -1,6 +1,7 @@
 'use strict';
 // The tamper check: the safety net behind flow-guard. When a flow opens, a fingerprint of the live kit (the hook scripts, the
-// launcher and its rules (guards/), the factory's code, the evals' scripts, build-page.js, page-template.html, and our hook entries in the Claude settings) goes into the flow's out-of-repo state.
+// launcher and its rules (guards/), the factory's code, the evals' scripts, build-page.js and the page parts, and our hook entries in the
+// Claude settings) goes into the flow's out-of-repo state.
 // flow-turn (every user prompt), flow-proof (every stop) and STATE next compare it with the kit as it is now. A change that
 // slipped past the guard voids approval and proof until the user's own prompt says "kit ok".
 // It cannot help when the hooks are removed or disabled outright: then nothing runs at all. Blocking that is the guard's job.

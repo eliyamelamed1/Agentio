@@ -76,6 +76,7 @@ test('a change after the last review: the plan\'s files stay open in retro and e
   const d = flowAt('retro', true);
   assert.equal(edit(d, 'src/login.js').code, 0, 'a file of the plan is open'); fs.writeFileSync(d + '/src/login.js', 'v3');
   assert.equal(edit(d, 'docs/other.md').code, 2, 'a file outside the plan is not'); assert.equal(edit(d, '.claude/settings.json').code, 2);
+  say(d, '/flow drop docs/other.md'); // the blocked file is kept to add (blocked-asks.test.js); the user leaves it out
   let s = state(d); const rec = s.loosened.find((x) => x.kind === 'after-review'); assert.ok(rec, 'recorded'); assert.equal(rec.what, 'src/login.js'); assert.match(rec.detail, /not reviewed/);
   assert.equal(s.verified, false, 'verified is void'); nothingWaits(d, 'retro');
   fs.writeFileSync(d + '/.flow/RETRO.md', '- one lesson\n'); for (const a of [['decision', '--none', 'none'], ['pace', '--none', 'a toy flow']]) assert.equal(cli(d, ...a).code, 0);

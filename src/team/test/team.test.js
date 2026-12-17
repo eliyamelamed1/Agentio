@@ -92,16 +92,15 @@ test('src/team/README.md and team/MODELS.md are generated and current; the READM
   const r = cp.spawnSync(process.execPath, [path.join(ROOT, 'src', 'team', 'lib.js'), '--check'], { encoding: 'utf8' }); assert.equal(r.status, 0, r.stderr);
 });
 test('The plan page shows the table\'s model for a ticket with none, and the card\'s own when it has one', () => {
-  const P = require(path.join(ROOT, 'src', 'workflow', 'skills', 'flow', 'plan-page.js'));
+  const P = require(path.join(ROOT, 'src', 'workflow', 'skills', 'flow', 'parts', 'plan.js'));
   const d = JSON.parse(read(path.join(ROOT, 'src', 'workflow', 'skills', 'flow', 'test', 'fixtures', 'plan.json')));
   d.tasks = d.tasks.slice(0, 2); d.tasks[0].model = 'Opus · high'; delete d.tasks[1].model; d.tasks[1].size = 'S';
-  const html = P.renderPlan(d, { esc: (s) => String(s), chips: () => '', reply: 'ok' });
-  const row = (id) => (new RegExp('<li data-ticket="' + id + '">[\\s\\S]*?</li>').exec(html) || [''])[0];
-  assert.match(row(d.tasks[0].id), /<em>Opus · high</); assert.match(row(d.tasks[1].id), /<em>Sonnet/, 'size S falls back to the table');
+  const html = P.planPage(d, { reply: 'ok' });
+  const row = (h, id) => (new RegExp('<tr data-ticket="' + id + '">[\\s\\S]*?</tr>').exec(h) || [''])[0];
+  assert.match(row(html, d.tasks[0].id), /<span class="chip">Opus · high</); assert.match(row(html, d.tasks[1].id), /<span class="chip">Sonnet/, 'size S falls back to the table');
   const bare = Object.assign({}, d.tasks[1]); delete bare.size; delete bare.kind; bare.id = 'TX'; d.tasks = [bare];
-  const html2 = P.renderPlan(d, { esc: (s) => String(s), chips: () => '', reply: 'ok' });
-  const tx = (new RegExp('<li data-ticket="TX">[\\s\\S]*?</li>').exec(html2) || [''])[0];
-  assert.match(tx, /<em>Sonnet/, 'item 8: no kind, no size: the mid tier, not Opus');
+  const html2 = P.planPage(d, { reply: 'ok' });
+  assert.match(row(html2, 'TX'), /<span class="chip">Sonnet/, 'item 8: no kind, no size: the mid tier, not Opus');
 });
 test('Agent descriptions fit their budget: contextBudget.agentDescriptionChars', () => {
   const ex = JSON.parse(read(path.join(ROOT, 'agentio.config.example.json')));

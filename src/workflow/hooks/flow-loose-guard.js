@@ -81,7 +81,7 @@ function ownTest(dir, state, rel, owner, tool, ti, abs, who) {
 const OPEN = ['tests', 'build', 'verify', 'simplify', 'review'];
 const open = (state) => !!state && ownWay(state) && OPEN.includes(state.phase);
 // The safety list by project path: never let through, never taken into the scope seal.
-const KEEP = /^(\.git|\.claude)(\/|$)|(^|\/)agentio\.config\.json$|^install\.js$|(^|\/)(\.github|\.husky|\.circleci)(\/|$)|(^|\/)\.gitlab-ci\.yml$|(^|\/)\.env(?!\.(example|sample|template|dist)$)(\.[\w.-]+)?$/i;
+const KEEP = L.SAFETY_FILES; // one list, also never kept to add (flow-lib askAdd)
 const KEEP_AT = ['.git', '.claude', '.github', '.husky', '.circleci', '.gitlab-ci.yml', 'agentio.config.json', 'install.js'];
 const setting = (dir, state, r) => { const w = require('./flow-extra').refusedWhy(dir, state, r, r); return w ? w.split(': ')[0] : null; };
 /** A file past a task rule (kind outside-task or tests-first). null: the strict way or the safety list (blocked as before); true:
@@ -97,6 +97,12 @@ function file(dir, state, r, kind, detail) {
 function late(dir, state, r, it) {
   if (!ownWay(state) || state.type === 'research' || !['retro', 'explain'].includes(state.phase) || !r || !it || it.folder || it.glob || it.alt || KEEP.test(r) || !L.taskOf(state, r)) return null;
   later(dir, (st) => { LO.loosened(dir, st, { kind: 'after-review', what: r, detail: 'changed in ' + st.phase + ', after the last review: not reviewed; the full run repeats' }); st.verified = false; });
+  return true;
+}
+/** A file the user added from the kept list, changed after the review (retro, explain), either way: recorded as not reviewed and
+ *  "verified" voided, so the full run repeats before the ok. Always true (the caller allows it). */
+function finishing(dir, state, r) {
+  later(dir, (st) => { LO.loosened(dir, st, { kind: 'after-review', what: r, detail: 'added by the user after the review, changed in ' + st.phase + ': not reviewed; the full run repeats' }); st.verified = false; });
   return true;
 }
 /** A write to a folder the guard cannot name file by file (rm -r src/old, prettier --write .): through unless it reaches a locked
@@ -198,4 +204,4 @@ function outsideSeen(dir, state, files) {
   if (ok.length) persist(dir, state, (st) => { for (const f of ok) if (!(st.loosened || []).some((x) => (x.kind === 'outside-task' || x.kind === 'test-setting') && x.what === f)) { const s = setting(dir, st, f); LO.loosened(dir, st, { kind: s ? 'test-setting' : 'outside-task', what: f, detail: 'changed outside the task, seen after it ran (the scope seal)' + (s ? '; ' + s : '') }); } });
   return keep;
 }
-module.exports = { take, commit, ownTest, WHY, file, late, folder, blind, blindSeen, outsideSeen, open, persist };
+module.exports = { take, commit, ownTest, WHY, file, late, finishing, folder, blind, blindSeen, outsideSeen, open, persist };
