@@ -34,6 +34,9 @@ const PLAN = O({
   parts: A(O({ title: S, tasks: A(S), estimate: N, lines: N })),
 });
 
+// the pictures of a visible change (.flow/screens.json): paths of image files, after (desktop, phone) and before (the same two)
+const VIEWS = { desktop: S, phone: S };
+const SCREENS = O(Object.assign({ before: O(VIEWS) }, VIEWS));
 const IMPROVE = (v, p, errs) => (Array.isArray(v) ? check(A(S), v, p, errs) : check(O({ none: S }), v, p, errs));
 const EXPLAIN = O({
   title: S,
@@ -48,6 +51,7 @@ const EXPLAIN = O({
   parked: A(O({ what: S, why: S })),
   supervisor: A(O({ what: S, verdict: S, why: S })),
   improve: IMPROVE,
+  screens: SCREENS,
 });
 
 // the interview's four topic groups, in page order (STANDARD.md round 8); a question without one goes in the first
