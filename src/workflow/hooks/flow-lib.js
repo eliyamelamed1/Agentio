@@ -81,7 +81,13 @@ const CLOSE_RULE = 'Rule "the result is always shown to the user" (docs/decision
 function closeProblem(state) {
   if (!state || state.corrupt || !state.done) return null;
   const r = state.receipts && state.receipts.explain;
-  if (state.approvals && state.approvals.explain === true && r && typeof r.at === 'string' && typeof r.prompt === 'string') return null;
+  const has = (x) => !!x && typeof x.at === 'string' && typeof x.prompt === 'string';
+  if (state.approvals && state.approvals.explain === true && has(r)) {
+    if (r.by !== 'auto') return null; // the user's own ok
+    // Auto mode's close (STATE auto-ok, flow-approve.js result) stands only on the user's own receipted pick of auto mode.
+    if (state.mode === 'auto' && has(state.receipts.mode)) return null;
+    return CLOSE_RULE + ': auto mode closes a flow only on the user\'s own receipted pick of auto mode. Nothing was closed.';
+  }
   return CLOSE_RULE + ': a flow closes only with the user\'s approval of the explain page and its receipt. Nothing was closed.';
 }
 /** Write to a temp file, then rename: a crash never leaves half a state file. A state that would close without the user's approval
@@ -228,16 +234,17 @@ const planWaits = (state) => (state.phase === 'plan' && !state.approvals.plan ? 
 /** Auto mode (flow-mode.js): the user picked it, so the agent approves the plan itself (STATE auto-ok, flow-approve.js). */
 const autoMode = (state) => require('./flow-mode').mode(state) === 'auto';
 /** The user's own stop (plan or explain) when it waits, as a line, else null. Stops come before an agent's question.
- *  In auto mode the plan is no stop for the user (autoStop says what the agent does there); any: the plan stop in any mode, for the
- *  user's own bare ok, which still approves it. */
+ *  In auto mode the plan and the result are no stop for the user (autoStop says what the agent does there); any: the stop in any
+ *  mode, for the user's own bare ok, which still approves it. */
 function stopWaiting(state, any) {
   const plan = any || !autoMode(state) ? planWaits(state) : null;
   if (plan) return 'approve the ' + plan + ' ' + (plan === 'plan' ? 'page ' : '') + '(.flow/plan.html). Reply /flow ok, or say what to change.';
-  if (state.phase === 'explain' && !state.approvals.explain) return 'check the explain page (.flow/explain.html). Reply /flow ok, or say what is wrong.';
+  if (state.phase === 'explain' && !state.approvals.explain && (any || !autoMode(state))) return 'check the explain page (.flow/explain.html). Reply /flow ok, or say what is wrong.';
   return null;
 }
-/** In auto mode at the plan stop: the agent's own step there, naming STATE auto-ok, else null. */
+/** In auto mode at the plan or the result stop: the agent's own step there, naming STATE auto-ok (auto-stop too at the result), else null. */
 function autoStop(state) {
+  if (autoMode(state) && state.phase === 'explain' && !state.approvals.explain) return 'Auto mode (the user\'s pick): the result waits for no one. Once the explain page is built, the last full run is GREEN and the review passed, close the flow yourself: run STATE auto-ok. If it refuses: fix what it names and run it again (up to 2 retries), then try another way; still failing: run STATE auto-stop "<why>" and post its CRITICAL line in the chat. Never ship a problem.';
   const plan = autoMode(state) ? planWaits(state) : null; if (!plan) return null;
   return 'Auto mode (the user\'s pick): the ' + plan + ' waits for no one. Once a fresh critic signed this exact plan (.flow/PLAN-CRITIC.md) and .flow/plan.html is built from it, approve it yourself: run STATE auto-ok. Never approve it unsigned; a critic blocker: fix and have it re-signed (up to 2 retries), then try another way.';
 }

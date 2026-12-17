@@ -172,31 +172,17 @@ function turn(input) {
 
   const forced = !cmd && !approveNamed && !report && /^\/flow\s+\S/i.test(prompt);
   let sendAfter = false; // the final approval with reporting on: the sender starts after the state is written
-  const page = (name) => fs.existsSync(L.flowDir(dir) + '/' + name);
 
   function approve() {
-    if (state.phase === 'explain' && !state.approvals.explain) { // first: the clearest line; the scope seal names the same file
-      const gone = state.depthOk ? [] : P.dropped(root, state.depth); if (gone.length) { out.push('Nothing was approved: ' + P.depthLine(gone)); return; }
-      const forged = ST.tampered(dir, state); // the stats record must be the one the engine wrote from the timeline
-      if (forged) { out.push('Nothing was approved: ' + forged.replace('flow-state.js stats --rewrite', STATE_CLI + ' stats --rewrite') + '. Rebuild the explain page, then ask again.'); return; }
-    }
+    if (AP.resultWaits(state)) { const first = AP.resultFirst(root, dir, state, STATE_CLI); if (first) { out.push(first); return; } } // first: the clearest line; the scope seal names the same file
     if (broken.has(dir) && waits(state)) { out.push('Nothing was approved: a sealed file changed, or a file outside the task (see the first lines). It must be restored, or the user types seal ok (scope ok for files outside the task).'); return; }
     if (state.kitChanged && waits(state)) { out.push('Nothing was approved: the kit changed during this flow (see the first line). Only the user can accept that, by typing kit ok.'); return; }
     if (AP.waits(state)) { // the plan stop, or a changed plan mid-flow (flow-replan.js); the same steps as auto mode's STATE auto-ok
       out.push(...AP.plan(dir, state, 'user', { receipt: (what) => receipt(dir, what), kept, cli: STATE_CLI }).lines); return;
     }
-    if (state.phase === 'explain' && !state.approvals.explain) {
-      if (!page('explain.html')) { out.push('The user said ok, but there is no explain page yet, so nothing was approved. Build .flow/explain.html and show it.'); return; }
-      const old = require('./flow-stamp').stale(dir, state); if (old) { out.push('Nothing was approved: ' + old + ', then ask again.'); return; } // extras, unlocks, parked points ... recorded after the page was built
-      if (state.reviewOpen && !fs.readFileSync(L.flowDir(dir) + '/explain.html', 'utf8').includes('Review: still failing after')) { out.push('Nothing was approved: the explain page must lead with "Review: still failing after ' + state.reviewRounds + ' rounds" and the open findings' + (state.reviewFindings ? ' of ' + state.reviewFindings : '') + '. Rebuild it (PAGE explain), then ask again.'); return; }
-      // Decisions are kept, plans are not: a flow closes only with its decision record or an explicit "none" (flow-state.js decision).
-      if (!state.decision) { out.push('Nothing was approved: this flow has no decision record yet. Run: ' + STATE_CLI + ' decision (from .flow/decision.json), or ' + STATE_CLI + ' decision --none "<reason>"; rebuild the explain page, then ask again.'); return; }
-      state.approvals.explain = true; state.active = false; state.done = new Date().toISOString(); receipt(dir, 'the result (explain page)'); kept(state, 'explain');
-      T.add(dir, { k: 'end', how: 'done' }); try { L.writeState(dir, state); } catch (e) { /* the write after the record says it */ } // the ok first: a hook killed in the record's slow work cannot lose it
-      try { ST.write(dir, root, state); } catch (e) { /* the record written in retro (STATE decision) stays */ }
-      const tail = state.card && L.factory() ? L.factory().onDone(dir, state) : null; const inst = homeRepo && H.same(dir, homeRepo) ? H.installLine(dir, state) : null;
-      const sending = RPT.onClose(state, dir); sendAfter = !!sending; // reporting on: the record to send, kept in the state
-      out.push('The user approved the result. The flow is closed. Say so in one line.' + (sending ? '\n' + sending : '') + (tail ? '\n' + tail : '') + (inst ? '\n' + inst : '')); return;
+    if (AP.resultWaits(state)) { // the result stop; the same steps as auto mode's STATE auto-ok there (flow-approve.js result)
+      const r = AP.result(dir, state, 'user', { receipt: (what) => receipt(dir, what), kept, cli: STATE_CLI, root, homeRepo });
+      sendAfter = !!r.send; out.push(...r.lines); return;
     }
     out.push('Nothing is waiting for approval right now (phase: ' + state.phase + ').');
   }

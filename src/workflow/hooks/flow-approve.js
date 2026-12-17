@@ -48,4 +48,57 @@ function plan(dir, state, by, ctx) {
   const PT = require('./flow-parts'); state.parts = PT.keep(dir) || undefined; const filed = PT.file(dir, state); // a split plan: one issue per part (0037)
   return { ok: true, lines: lines.concat(say.done(ctx.cli), IND.modeLine(ind.mode), filed || []) };
 }
-module.exports = { plan, waits };
+// ---- the result: the user's /flow ok at the explain stop, or auto mode's STATE auto-ok (the same steps, the same close) ----
+const AGAIN = (cli) => ' Fix it and run ' + cli + ' auto-ok again (up to 2 retries; then try another way). Still failing: run ' + cli + ' auto-stop "<why>" and post its CRITICAL line.';
+const RSAID = {
+  user: {
+    noPage: () => 'The user said ok, but there is no explain page yet, so nothing was approved. Build .flow/explain.html and show it.',
+    again: 'then ask again', what: 'the result (explain page)',
+    done: () => 'The user approved the result. The flow is closed. Say so in one line.',
+  },
+  auto: {
+    noPage: (cli) => 'Nothing was approved: there is no explain page yet. Build .flow/explain.html (PAGE explain), then run ' + cli + ' auto-ok again.',
+    again: 'then run STATE auto-ok again', what: 'the result, by auto mode (the user\'s pick)',
+    done: () => 'Auto mode approved the result (the user\'s pick: green and reviewed). The flow is closed. Say so in one line.',
+  },
+};
+/** The result stop waits: the explain phase, the result not yet approved. */
+const resultWaits = (state) => state.phase === 'explain' && !state.approvals.explain;
+/** The checks that come before the seal and kit alarms at the result stop (the clearest line first), or null. */
+function resultFirst(root, dir, state, cli) {
+  const P = require('./flow-pace'); const gone = state.depthOk ? [] : P.dropped(root, state.depth); if (gone.length) return 'Nothing was approved: ' + P.depthLine(gone);
+  const forged = require('./flow-stats').tampered(dir, state); // the stats record must be the one the engine wrote from the timeline
+  return forged ? 'Nothing was approved: ' + forged.replace('flow-state.js stats --rewrite', cli + ' stats --rewrite') + '. Rebuild the explain page, then ask again.' : null;
+}
+/** Auto mode's own checks past the user's: a GREEN last run of the code as it is (green: the flow's verify-ran check), the review passed,
+ *  nothing parked that only the user can give (flow-supervisor.js USER_ONLY: a secret, an access, a push or publish, spending, deleting
+ *  data). Why not, or null. */
+function autoWhy(state, green) {
+  if (!green) return 'the last full run is not GREEN for the code as it is (.flow/VERIFY.md). Run STATE verify until it is.';
+  if (state.reviewOpen) return 'the review did not pass (still failing after ' + (state.reviewRounds || 0) + ' rounds' + (state.reviewFindings ? ', ' + state.reviewFindings : '') + '). Auto mode never ships a problem.';
+  const SUP = require('./flow-supervisor');
+  const hit = (state.parked || []).map((p) => [p, SUP.userOnly(p.what + ' ' + p.why)]).find((x) => x[1]);
+  return hit ? 'a parked point only the user can give (' + hit[1] + '): "' + hit[0].what + '".' : null;
+}
+/** Approves the result that waits. by: 'user' (/flow ok) or 'auto' (STATE auto-ok). ctx: { receipt(what), kept(state, kind), cli, root,
+ *  homeRepo, green }: green (auto only) is the flow's verify-ran check. Returns { ok, lines, send }: send, the record the caller starts
+ *  sending after it writes the state (flow-report.js). On a close the state is written here first, then the slow records. */
+function result(dir, state, by, ctx) {
+  const say = RSAID[by]; const no = (line) => ({ ok: false, lines: [line] }); const read = () => fs.readFileSync(L.flowDir(dir) + '/explain.html', 'utf8');
+  if (!fs.existsSync(L.flowDir(dir) + '/explain.html')) return no(say.noPage(ctx.cli));
+  const old = require('./flow-stamp').stale(dir, state); if (old) return no('Nothing was approved: ' + old + ', ' + say.again + '.'); // extras, unlocks, parked points ... recorded after the page was built
+  if (state.reviewOpen && !read().includes('Review: still failing after')) return no('Nothing was approved: the explain page must lead with "Review: still failing after ' + state.reviewRounds + ' rounds" and the open findings' + (state.reviewFindings ? ' of ' + state.reviewFindings : '') + '. Rebuild it (PAGE explain), ' + say.again + '.');
+  // Decisions are kept, plans are not: a flow closes only with its decision record or an explicit "none" (flow-state.js decision).
+  if (!state.decision) return no('Nothing was approved: this flow has no decision record yet. Run: ' + ctx.cli + ' decision (from .flow/decision.json), or ' + ctx.cli + ' decision --none "<reason>"; rebuild the explain page, ' + say.again + '.');
+  const why = by === 'auto' ? autoWhy(state, ctx.green) : null; if (why) return no('Nothing was approved: ' + why + AGAIN(ctx.cli));
+  state.approvals.explain = true; state.active = false; state.done = new Date().toISOString(); ctx.receipt(say.what); ctx.kept(state, 'explain');
+  require('./flow-timeline').add(dir, { k: 'end', how: 'done' }); try { L.writeState(dir, state); } catch (e) { /* the write after the record says it */ } // the ok first: a hook killed in the record's slow work cannot lose it
+  try { require('./flow-stats').write(dir, ctx.root, state); } catch (e) { /* the record written in retro (STATE decision) stays */ }
+  const H = require('./flow-home');
+  const tail = state.card && L.factory() ? L.factory().onDone(dir, state) : null; const inst = ctx.homeRepo && H.same(dir, ctx.homeRepo) ? H.installLine(dir, state) : null;
+  const sending = require('./flow-report').onClose(state, dir); // reporting on: the record to send, kept in the state
+  // Auto mode: the open points it decided itself (none of them the user's alone) go into the pull request's body.
+  const left = by === 'auto' && (state.parked || []).length ? 'Parked points auto mode decided (write each, with what you chose, in the PR body):\n' + state.parked.map((p) => '- ' + p.what + ' (' + (p.task || 'the flow') + '): ' + p.why).join('\n') : null;
+  return { ok: true, send: !!sending, lines: [say.done() + (sending ? '\n' + sending : '') + (tail ? '\n' + tail : '') + (inst ? '\n' + inst : '')].concat(left || []) };
+}
+module.exports = { plan, waits, result, resultWaits, resultFirst };
