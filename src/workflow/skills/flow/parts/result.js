@@ -1,16 +1,18 @@
 'use strict';
 // The result page, built from explain.json data (pages.md "explain.json") through the parts:
-//   resultPage(data, ctx) -> full HTML.   data = explain.json, plus optional "screens" ({desktop, phone, before: {desktop, phone}}: paths of
-//   png files). ctx (all optional) = reply, markName, flow, type, unlockChanges, supervisor, past, pastHeading (what the system records, see
+// resultPage(data, ctx) -> full HTML. data = explain.json, plus optional "screens" ({desktop, phone, before: {desktop, phone}}: paths of
+// png files). ctx (all optional) = reply, markName, flow, type, unlockChanges, supervisor, past, pastHeading (what the system records, see
 //   result-items.js) plus dir (where the screens paths are read; a path outside it is left out), stamp (the flow-result meta, 64 hex),
 //   loosened (the records the page must show; a page that leaves one out is refused) and modules ({ m, dir } of a valid modules.json, or
 //   { none: true }: the "What we change" picture, see change-picture.js).
-// The parts the system checks are built once, in result-items.js: the items (past a rule, supervisor, needs you, extras, unlocks, the review,
+// The parts the system checks are built once, in result-items.js: the items (past a rule, supervisor, needs you, extras, unlocks, the
+// review,
 //   the summary, the changes, the record, the lesson) and the leading note, written as the data lines `var NOTE=...;` and `var X=[...];`.
 //   This page draws every item in the approved look and writes the very same two lines into its own head-less data script, so the hooks
 //   and their tests read the same bytes.
 // Left: the page marks (first), the note, the system's parts that need the user (past a rule, supervisor, needs you, extras, unlocks),
-//   Understand (Task, Now), Act (Try it), Check (Problems found). Right: Before -> After (only when screens can be read), Proven / Not checked
+// Understand (Task, Now), Act (Try it), Check (Problems found). Right: Before -> After (only when screens can be read), Proven / Not
+// checked
 //   with Promises, What changed, Record (approvals, reporting, pace, improve), Lesson. Foot: Not approved, Approve ("/flow ok" is copied).
 //   Nav: stage Result, Interview, Plan and Build done.
 const fs = require('fs');
@@ -52,13 +54,16 @@ const sec = (attrs, inner) => '<section ' + attrs + '>' + inner + '</section>';
 /** One picture as a data: URI, or null: a URL, a file outside ctx.dir, a missing file or a type that is not a picture is left out. */
 function dataUri(dir, p) {
   if (typeof p !== 'string' || !p.trim() || /^[a-z][a-z0-9+.-]*:/i.test(p) && !/^[a-z]:[\\/]/i.test(p)) return null;
-  const abs = path.resolve(dir, p); const inside = path.relative(dir, abs); const mime = MIME[path.extname(abs).toLowerCase()];
+  const abs = path.resolve(dir, p);
+  const inside = path.relative(dir, abs);
+  const mime = MIME[path.extname(abs).toLowerCase()];
   if (!mime || !inside || inside.startsWith('..') || path.isAbsolute(inside)) return null;
   try { return fs.statSync(abs).isFile() ? 'data:' + mime + ';base64,' + fs.readFileSync(abs).toString('base64') : null; } catch (e) { return null; }
 }
 /** [{view, before, after}] for the views that have at least one readable picture; [] when the task shows nothing new. */
 function shotsOf(data, ctx) {
-  const s = data.screens; if (!s || typeof s !== 'object') return [];
+  const s = data.screens;
+  if (!s || typeof s !== 'object') return [];
   const dir = path.resolve((ctx && ctx.dir) || process.cwd());
   return SCREEN_VIEWS.map((view) => ({ view, before: dataUri(dir, s.before && s.before[view]), after: dataUri(dir, s[view]) })).filter((v) => v.before || v.after);
 }
@@ -188,7 +193,10 @@ function resultPage(data, ctx) {
   const reply = text(c.reply) || REPLY;
   const { noteLine, itemsLine, note, X } = itemsOf(data, c);
   const byId = (id) => X.find((i) => i.id === id);
-  const rev = byId('rev'); const sum = byId('sum'); const rec = byId('rec'); const les = byId('les');
+  const rev = byId('rev');
+  const sum = byId('sum');
+  const rec = byId('rec');
+  const les = byId('les');
   const changes = X.filter((i) => i.special === undefined && i.id !== 'sum');
   const lead = LEAD.map(byId).filter(Boolean);
   const shots = shotsOf(data, c);
@@ -203,7 +211,8 @@ function resultPage(data, ctx) {
     buttons: [{ label: 'Not approved', id: 'notok', kind: 'secondary' }, { label: 'Approve', id: 'approve', kind: 'primary' }], script: scriptOf(reply),
   });
   // a page that leaves out a record of what was done past a rule is refused (flow-loose.js pageProblems)
-  const LO = hooks('flow-loose.js'); const bad = LO && Array.isArray(c.loosened) ? LO.pageProblems(html, c.loosened) : [];
+  const LO = hooks('flow-loose.js');
+  const bad = LO && Array.isArray(c.loosened) ? LO.pageProblems(html, c.loosened) : [];
   if (bad.length) throw new Error('result data refused: ' + bad.join('; '));
   // the stamp (flow-stamp.js) and the hash of the texts the reporting panel shows (flow-report-send.js), put in the head
   if (c.stamp !== undefined) html = html.replace('<head>', () => '<head>\n<meta name="flow-result" content="' + c.stamp + '">');

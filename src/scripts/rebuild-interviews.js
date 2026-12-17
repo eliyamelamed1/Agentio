@@ -7,7 +7,8 @@
 // The saved answers (answers/main {ans:[option index | own text], mode, submitted}) point at question and option INDEXES, so the question
 // count, the question order and every option count and order must stay as they were: anything else is refused (exit 1), nothing written.
 // Questions are grouped by topic (Behavior, Scope, Verification, Cost & limits), never by importance.
-const fs = require('fs'); const path = require('path');
+const fs = require('fs');
+const path = require('path');
 const { interviewPage, GROUPS: TOPICS } = require('../workflow/skills/flow/parts/interview.js');
 
 const TOPIC_RULES = [ // first match wins; a question that matches none is Behavior
@@ -24,9 +25,11 @@ const topicOf = (title, given) => {
 
 // "+ pros. − cons" (the old pages' one-line form) -> {pros, cons}
 function splitLine(d) {
-  const s = String(d || '').trim(); if (!s) return {};
+  const s = String(d || '').trim();
+  if (!s) return {};
   const m = s.match(/^(?:\+\s*([\s\S]*?))?(?:\s*\u2212\s*([\s\S]*?))?$/);
-  const pros = m && m[1] ? [m[1]] : []; const cons = m && m[2] ? [m[2]] : [];
+  const pros = m && m[1] ? [m[1]] : [];
+  const cons = m && m[2] ? [m[2]] : [];
   return pros.length || cons.length ? { pros, cons } : { gives: s };
 }
 
@@ -43,7 +46,8 @@ function sameShape(oldQ, newQ) {
   if (oldQ.length !== newQ.length) throw new Error('refused: question count would change (' + oldQ.length + ' -> ' + newQ.length + ')');
   oldQ.forEach((q, k) => { if (q.title !== newQ[k].title) throw new Error('refused: question order would change at question ' + (k + 1)); });
   oldQ.forEach((q, k) => {
-    const a = q.opts.length; const b = newQ[k].opts.length;
+    const a = q.opts.length;
+    const b = newQ[k].opts.length;
     if (a !== b) throw new Error('refused: option count would change for question ' + (k + 1) + ' (' + a + ' -> ' + b + ')');
     q.opts.forEach((o, j) => { if (o.t !== newQ[k].opts[j].t) throw new Error('refused: option order would change at question ' + (k + 1) + ', option ' + (j + 1)); });
   });
@@ -83,7 +87,9 @@ function rebuild(issue, from, ctx) {
 
 function main(argv) {
   const arg = (n) => { const i = argv.indexOf('--' + n); return i < 0 ? null : argv[i + 1]; };
-  const issues = (arg('issues') || '').split(',').map((s) => s.trim()).filter(Boolean); const from = arg('from'); const out = arg('out');
+  const issues = (arg('issues') || '').split(',').map((s) => s.trim()).filter(Boolean);
+  const from = arg('from');
+  const out = arg('out');
   if (!issues.length || !from || !out) { process.stderr.write('usage: rebuild-interviews.js --issues 102[,86] --from <board folder>/ --out <dir>\n'); return 1; }
   try {
     const built = issues.map((n) => rebuild(n, from)); // all built and checked before any file is written
@@ -93,7 +99,8 @@ function main(argv) {
       process.stdout.write(JSON.stringify(b.summary) + '\n');
     }
     return 0;
-  } catch (e) { process.stderr.write(String(e.message || e) + '\n'); return 1; }
+  } catch (e) { process.stderr.write(String(e.message || e) + '\n');
+  return 1; }
 }
 
 module.exports = { rebuild, sameShape };

@@ -24,7 +24,7 @@ function world(oldQ, boardQ) {
   fs.mkdirSync(path.join(d, 'interviews', '7'), { recursive: true });
   fs.writeFileSync(path.join(d, 'interviews', '7', 'index.html'), OLD_PAGE(oldQ || OLD_Q));
   fs.writeFileSync(path.join(d, 'q.json'), JSON.stringify(boardQ || BOARD_Q));
-  fs.writeFileSync(path.join(d, 'ivmap.json'), JSON.stringify({ 7: 'https://claude.ai/artifact/abc' }));
+  fs.writeFileSync(path.join(d, 'ivmap.json'), JSON.stringify({ 7: 'https://pages.example/iv/abc' }));
   return d;
 }
 const dataOf = (html) => { const m = html.match(/const D = (\{[\s\S]*?\});\nconst CERT_GOAL/); assert.ok(m, 'the page holds its data'); return JSON.parse(m[1]); };
@@ -36,7 +36,7 @@ test('The rebuilt page has the same questions in the same order and the same opt
   assert.deepEqual(D.q.map((q) => q.title), OLD_Q.map((q) => q.title), 'same question order');
   assert.deepEqual(D.q.map((q) => q.opts.length), OLD_Q.map((q) => q.opts.length), 'same option counts');
   D.q.forEach((q, k) => { assert.deepEqual(q.opts.map((o) => o.t), OLD_Q[k].opts.map((o) => o.t), 'same option order, question ' + k); assert.equal(q.opts.findIndex((o) => o.rec), OLD_Q[k].opts.findIndex((o) => o.rec), 'same recommended option, question ' + k); });
-  assert.deepEqual(r.summary, { issue: 7, questions: 4, url: 'https://claude.ai/artifact/abc' });
+  assert.deepEqual(r.summary, { issue: 7, questions: 4, url: 'https://pages.example/iv/abc' });
 });
 
 test('Groups are topics, never importance', () => {
@@ -66,7 +66,7 @@ test('The command writes <out>/<n>/index.html and prints one JSON summary per is
   const d = world(); const out = path.join(d, 'out');
   const run = (from) => cp.spawnSync(process.execPath, [path.join(ROOT, 'src', 'scripts', 'rebuild-interviews.js'), '--issues', '7', '--from', from + '/', '--out', out], { encoding: 'utf8' });
   const ok = run(d); assert.equal(ok.status, 0, ok.stderr);
-  assert.deepEqual(JSON.parse(ok.stdout.trim().split('\n')[0]), { issue: 7, questions: 4, url: 'https://claude.ai/artifact/abc' });
+  assert.deepEqual(JSON.parse(ok.stdout.trim().split('\n')[0]), { issue: 7, questions: 4, url: 'https://pages.example/iv/abc' });
   assert.ok(fs.existsSync(path.join(out, '7', 'index.html')));
   const bad = JSON.parse(JSON.stringify(BOARD_Q)); bad[0].opts.pop(); const e = world(null, bad); const out2 = path.join(e, 'out');
   const r = cp.spawnSync(process.execPath, [path.join(ROOT, 'src', 'scripts', 'rebuild-interviews.js'), '--issues', '7', '--from', e + '/', '--out', out2], { encoding: 'utf8' });

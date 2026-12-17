@@ -741,10 +741,15 @@ function answerLabel(q, a) { return typeof a === 'string' ? a : a === null ? '' 
 function stepperHtml(Q, order, ans, cur, TH, now) {
   const E = escHtml;
   return order.map(function (k, p) {
-    const q = Q[k]; const a = ans[k]; const on = k === cur; const done = a !== null && !on;
+    const q = Q[k];
+    const a = ans[k];
+    const on = k === cur;
+    const done = a !== null && !on;
     const lab = answerLabel(q, a);
     const chip = a === null ? '<span class="achip empty">not answered</span>' : '<span class="achip" title="' + E(lab) + '">' + E(lab) + '</span>';
-    const th = TH[k] || []; const rep = th.filter(function (m) { return m.who === 'Claude'; }).length; const pend = th.length && th[th.length - 1].who === 'You';
+    const th = TH[k] || [];
+    const rep = th.filter(function (m) { return m.who === 'Claude'; }).length;
+    const pend = th.length && th[th.length - 1].who === 'You';
     const asked = rep || pend
       ? '<button type="button" class="achip asked" data-q="' + k + '" aria-label="Open question ' + (p + 1) + ' thread">'
         + [rep ? rep + (rep === 1 ? ' reply' : ' replies') : '', pend ? 'Claude is answering' : ''].filter(Boolean).join(' · ') + '</button>' : '';
@@ -834,8 +839,11 @@ function followUpPrompt(p) {
   function render(focus) {
     const checking = i >= N;
     setTimeout(renderThread);
-    $("ask-view").hidden = checking; $("check-view").hidden = !checking;
-    $("unsure").hidden = checking; $("plan").hidden = !checking; $("auto").hidden = !checking;
+    $("ask-view").hidden = checking;
+    $("check-view").hidden = !checking;
+    $("unsure").hidden = checking;
+    $("plan").hidden = !checking;
+    $("auto").hidden = !checking;
     $("back").disabled = !checking && showOrder(Q).indexOf(i) === 0;
     renderSteps();
     remember();
@@ -848,7 +856,8 @@ function followUpPrompt(p) {
     }
     const q = Q[i];
     $("qtitle").textContent = q.title;
-    $("qhint").textContent = q.hint || ""; $("qhint").hidden = !q.hint;
+    $("qhint").textContent = q.hint || "";
+    $("qhint").hidden = !q.hint;
     $("opts").innerHTML = optionsHtml(q, ans[i], typeof ans[i] === "string" ? ans[i] : (drafts["o" + i] || ""));
     $("unsure").disabled = !q.opts.some((o) => o.rec);
     if (document.activeElement !== $("wtext")) $("wtext").value = drafts["w" + tk(i)] || "";
@@ -881,16 +890,22 @@ function followUpPrompt(p) {
       TH[k].push({ who: "Claude", text: r.text.trim(), t: now() });
       saveThread(k);
     } catch (e) { /* stays pending; Claude answers from the session */ }
-    renderSteps(); renderThread();
+    renderSteps();
+    renderThread();
   }
   $("wsend").addEventListener("click", () => {
     const v = $("wtext").value.trim();
     if (!v) { $("wtext").focus(); return; }
     const k = tk(i);
     TH[k].push({ who: "You", text: v, t: now() });
-    $("wtext").value = ""; $("wtext").style.height = ""; drafts["w" + k] = ""; remember();
-    renderSteps(); renderThread();
-    saveThread(k); answer(k);
+    $("wtext").value = "";
+    $("wtext").style.height = "";
+    drafts["w" + k] = "";
+    remember();
+    renderSteps();
+    renderThread();
+    saveThread(k);
+    answer(k);
     followUp(k);
   });
 
@@ -903,7 +918,10 @@ function followUpPrompt(p) {
     seenExtra.add(id);
     const wasCheck = i >= N;
     Q.push({ sec: GROUPS.indexOf(x.sec) >= 0 ? x.sec : GROUPS[0], title: x.title, hint: String(x.hint || ""), short: String(x.short || x.title).slice(0, 40), opts, extra: true, addedAt: loadedAns ? Date.now() : 0 });
-    ans.push(null); TH[N] = TH[N] || []; N++; followCount++;
+    ans.push(null);
+    TH[N] = TH[N] || [];
+    N++;
+    followCount++;
     if (wasCheck) i = N;
     return true;
   }
@@ -942,16 +960,19 @@ function followUpPrompt(p) {
       DB.doc("answers/main").onSnapshot((d) => {
         const a = d.exists && d.data().ans;
         if (!Array.isArray(a)) { loadedAns = true; return; }
-        savedAns = a; applyAns(a);
+        savedAns = a;
+        applyAns(a);
         if (!loadedAns) { loadedAns = true; if (!saved) { i = firstOpen(); render(false); return; } }
-        renderSteps(); remember();
+        renderSteps();
+        remember();
       }, () => {});
       DB.collection("threads").onSnapshot((snap) => {
         snap.docs.forEach((d) => {
           const id = d.id.slice(1), k = id === "c" ? "c" : +id, m = d.data().msgs;
           if ((k === "c" || (k >= 0 && Number.isInteger(k))) && Array.isArray(m) && m.length >= (TH[k] || []).length) TH[k] = m.map((x) => ({ who: x.who === "Claude" ? "Claude" : "You", text: String(x.text || ""), t: String(x.t || "") }));
         });
-        renderSteps(); renderThread();
+        renderSteps();
+        renderThread();
       }, () => {});
     } catch (e) { /* the page works without its database */ }
   })();
@@ -959,7 +980,10 @@ function followUpPrompt(p) {
   function choose(k) {
     const from = i;
     loadedAns = true;
-    ans[i] = k; savedAns = ans.slice(); delete drafts["o" + i]; render(false);
+    ans[i] = k;
+    savedAns = ans.slice();
+    delete drafts["o" + i];
+    render(false);
     if (DB) DB.doc("answers/main").set({ ans: ans.slice() }).catch(() => {});
     followUp(from);
     setTimeout(() => { i = returnTo !== null && returnTo < N && ans[returnTo] === null ? returnTo : nextOpen(from); returnTo = null; render(true); }, 160);
@@ -978,7 +1002,9 @@ function followUpPrompt(p) {
   $("steps").addEventListener("click", (e) => {
     const b = e.target.closest("[data-q]");
     if (!b) return;
-    returnTo = null; i = +b.dataset.q; render(true);
+    returnTo = null;
+    i = +b.dataset.q;
+    render(true);
   });
   $("morego").addEventListener("click", () => { i = firstOpen(); render(true); });
   const AUTO_LINE = "Mode: auto"; // the one signal the flow reads: answers/main mode, and this last line of the sent or copied text

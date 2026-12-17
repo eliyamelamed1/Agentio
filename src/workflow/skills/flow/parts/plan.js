@@ -1,6 +1,7 @@
 'use strict';
 // The plan page, built from plan.json data (pages.md "plan.json") through the parts:
-//   planPage(data, ctx?) -> full HTML (ctx: see planPage).   Left: the count of files the plan missed, then Understand (Task, Today, After, How it works, Example), Check (Verify + the tests in a popover),
+// planPage(data, ctx?) -> full HTML (ctx: see planPage). Left: the count of files the plan missed, then Understand (Task, Today, After, How
+// it works, Example), Check (Verify + the tests in a popover),
 //   Cost & limits (Price, Waves of decision 0031, Not doing, Risk in a popover). Right: Spec (the agreed lines as When -> Then) and Tickets
 //   (one row per task, its title opens the ticket in a popover), Total. Foot: Change plan, Approve ("/flow ok" is copied).
 // Works with the older plan.json (no parts, no page, no estimate): every row falls back to what the plan has, a missing number is a dash.
@@ -66,12 +67,15 @@ function notDoing(tail) {
 function proofLines(d) {
   const own = list(d.spec.proof).filter(Boolean);
   if (own.length) return own;
-  const seen = []; list(d.tasks).forEach((t) => (list(t.proof).length ? list(t.proof) : list(t.test)).forEach((x) => { if (x && seen.indexOf(x) < 0) seen.push(x); }));
+  const seen = [];
+  list(d.tasks).forEach((t) => (list(t.proof).length ? list(t.proof) : list(t.test)).forEach((x) => { if (x && seen.indexOf(x) < 0) seen.push(x); }));
   return seen;
 }
 
 function understand(d) {
-  const s = d.spec; const pg = s.page || {}; const sh = s.short || {};
+  const s = d.spec;
+  const pg = s.page || {};
+  const sh = s.short || {};
   const task = text(pg.fix) || text(sh.fix) || text(s.why) || text(s.title) || d.title;
   const today = text(pg.today) || [sentence(list(s.today)), text(s.todayEnd)].filter(Boolean).join(' \u2192 ');
   const after = sentence(list(s.after));
@@ -120,12 +124,14 @@ function notDoingRow(d) {
 }
 
 function riskRow(d) {
-  const brk = list(d.spec.canBreak).length; const ag = list(d.spec.against).length;
+  const brk = list(d.spec.canBreak).length;
+  const ag = list(d.spec.against).length;
   const said = [brk ? brk + (brk === 1 ? ' place can' : ' places can') + ' break; each has a test that turns red.' : '', ag ? ag + (ag === 1 ? ' decision' : ' decisions') + ' this goes against.' : ''].filter(Boolean).join(' ');
   return fb(false, 'risk', 'Risk', said ? esc(said) + popBtn('p-risk', 'What') : esc('Nothing listed'));
 }
 function riskPop(d) {
-  const brk = list(d.spec.canBreak); const ag = list(d.spec.against);
+  const brk = list(d.spec.canBreak);
+  const ag = list(d.spec.against);
   return brk.length || ag.length ? pop('p-risk', (brk.length ? '<h3>What can break</h3>' + ul(brk) : '') + (ag.length ? '<h3>Decisions this changes</h3>' + ul(ag) : '')) : '';
 }
 
@@ -133,7 +139,8 @@ function specSection(d) {
   const agreed = list(d.spec.agreed);
   const rows = agreed.map((line, i) => {
     const m = String(line).replace(/^When /, '').split(ARROW);
-    const when = cap(m[0]); const then = m.slice(1).join(ARROW);
+    const when = cap(m[0]);
+    const then = m.slice(1).join(ARROW);
     return [String(i + 1), { html: esc(when) + (then ? ' <span class="to">&rarr;</span> ' + esc(then) : '') }, { html: '<span class="chip wrap">automatic test</span>' }];
   });
   const t = table({ head: ['#', 'Rule', 'How we check'], rows }).replace('<table class="tbl">', '<table class="tbl" id="spec"><colgroup><col class="c-n"><col><col class="c-chk"></colgroup>')
@@ -155,7 +162,8 @@ function missLines(ms, id) {
 }
 /** The count on the first screen (and the notes of the check that found them): the lines themselves sit under their tickets. */
 function missedCount(missed) {
-  const n = missedOf(missed).length; const notes = missed && Array.isArray(missed.notes) ? missed.notes.filter((x) => text(x)) : [];
+  const n = missedOf(missed).length;
+  const notes = missed && Array.isArray(missed.notes) ? missed.notes.filter((x) => text(x)) : [];
   return (n ? '<p class="misscount" id="missed" data-missed-count="' + n + '">' + n + ' file' + (n > 1 ? 's' : '') + ' the plan may miss: each is listed under its ticket</p>' : '')
     + notes.map((x) => '<p class="dim" data-missed-note>' + esc(x) + '</p>').join('');
 }
@@ -166,7 +174,10 @@ const MISS_CSS = '<style>.misscount{margin:0 0 14px;padding:8px 12px;border:1px 
 const noTestLine = (t) => (text(t.noTest) ? '<span class="notest" data-no-test="' + esc(t.id) + '" style="display:block;margin:2px 0 0;font-size:12.5px;color:var(--ink-3);overflow-wrap:anywhere">Not tested: ' + esc(t.noTest) + '</span>' : '');
 
 function ticketsSection(d, ms) {
-  const T = list(d.tasks); const parts = list(d.parts); const w = T.length > 1 ? waves(T) : null; const wv = w && !w.problems.length ? w : null;
+  const T = list(d.tasks);
+  const parts = list(d.parts);
+  const w = T.length > 1 ? waves(T) : null;
+  const wv = w && !w.problems.length ? w : null;
   const prOf = (id) => { const i = parts.findIndex((p) => list(p.tasks).indexOf(id) >= 0); return parts.length ? (i >= 0 ? String(i + 1) : DASH) : '1'; };
   const rows = T.map((t) => [
     { html: esc(t.id) },
@@ -205,7 +216,8 @@ const scriptOf = (reply) => '(function(){'
   + 'try{navigator.clipboard.writeText(reply).then(function(){say("Copied: "+reply+". Paste it in the chat.")},function(){say("Type "+reply+" in the chat.")})}catch(x){say("Type "+reply+" in the chat.")}});'
   + 'chg.addEventListener("click",function(){st.textContent="Write what to change in the chat."})})();';
 
-// ctx (optional) = { reply, markName, modules, missed, type }: reply is the word Approve copies ("/flow ok"; a chat passes "ok"); markName the
+// ctx (optional) = { reply, markName, modules, missed, type }: reply is the word Approve copies ("/flow ok"; a chat passes "ok"); markName
+// the
 // project in a home (the marks' lines); modules { m, dir } | { none: true } (the "What we change" picture); missed the content of
 // .flow/plan-missed.json (the files the plan missed, under their tickets); type the flow's type (a research plan has no picture line).
 function planPage(data, ctx) {

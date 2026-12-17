@@ -5,7 +5,8 @@
 //   followUpState and followUpPrompt (parts/interview.js).
 // What it keeps from the approved sample: answers saved in the page database (answers/main {ans, submitted}), one thread per
 // question (threads/q<k>, qc for the check screen), follow-ups in the collection "extra", Claude answering through the
-// "sample" capability, and the answer text copied by Plan or Auto mode (answers/main also gets mode "plan" or "auto"). Owner-facing copy is unchanged.
+// "sample" capability, and the answer text copied by Plan or Auto mode (answers/main also gets mode "plan" or "auto"). Owner-facing copy is
+// unchanged.
 /* global D, CERT_GOAL, MAX_EXTRA, GROUPS, IC_X, escHtml, showOrder, answerLabel, stepperHtml, optionsHtml, questionLabel, followUpState, followUpPrompt */
 function runtime() {
   const TITLE = D.title;
@@ -56,8 +57,11 @@ function runtime() {
   function render(focus) {
     const checking = i >= N;
     setTimeout(renderThread);
-    $("ask-view").hidden = checking; $("check-view").hidden = !checking;
-    $("unsure").hidden = checking; $("plan").hidden = !checking; $("auto").hidden = !checking;
+    $("ask-view").hidden = checking;
+    $("check-view").hidden = !checking;
+    $("unsure").hidden = checking;
+    $("plan").hidden = !checking;
+    $("auto").hidden = !checking;
     $("back").disabled = !checking && showOrder(Q).indexOf(i) === 0;
     renderSteps();
     remember();
@@ -70,7 +74,8 @@ function runtime() {
     }
     const q = Q[i];
     $("qtitle").textContent = q.title;
-    $("qhint").textContent = q.hint || ""; $("qhint").hidden = !q.hint;
+    $("qhint").textContent = q.hint || "";
+    $("qhint").hidden = !q.hint;
     $("opts").innerHTML = optionsHtml(q, ans[i], typeof ans[i] === "string" ? ans[i] : (drafts["o" + i] || ""));
     $("unsure").disabled = !q.opts.some((o) => o.rec);
     if (document.activeElement !== $("wtext")) $("wtext").value = drafts["w" + tk(i)] || "";
@@ -103,16 +108,22 @@ function runtime() {
       TH[k].push({ who: "Claude", text: r.text.trim(), t: now() });
       saveThread(k);
     } catch (e) { /* stays pending; Claude answers from the session */ }
-    renderSteps(); renderThread();
+    renderSteps();
+    renderThread();
   }
   $("wsend").addEventListener("click", () => {
     const v = $("wtext").value.trim();
     if (!v) { $("wtext").focus(); return; }
     const k = tk(i);
     TH[k].push({ who: "You", text: v, t: now() });
-    $("wtext").value = ""; $("wtext").style.height = ""; drafts["w" + k] = ""; remember();
-    renderSteps(); renderThread();
-    saveThread(k); answer(k);
+    $("wtext").value = "";
+    $("wtext").style.height = "";
+    drafts["w" + k] = "";
+    remember();
+    renderSteps();
+    renderThread();
+    saveThread(k);
+    answer(k);
     followUp(k);
   });
 
@@ -125,7 +136,10 @@ function runtime() {
     seenExtra.add(id);
     const wasCheck = i >= N;
     Q.push({ sec: GROUPS.indexOf(x.sec) >= 0 ? x.sec : GROUPS[0], title: x.title, hint: String(x.hint || ""), short: String(x.short || x.title).slice(0, 40), opts, extra: true, addedAt: loadedAns ? Date.now() : 0 });
-    ans.push(null); TH[N] = TH[N] || []; N++; followCount++;
+    ans.push(null);
+    TH[N] = TH[N] || [];
+    N++;
+    followCount++;
     if (wasCheck) i = N;
     return true;
   }
@@ -164,16 +178,19 @@ function runtime() {
       DB.doc("answers/main").onSnapshot((d) => {
         const a = d.exists && d.data().ans;
         if (!Array.isArray(a)) { loadedAns = true; return; }
-        savedAns = a; applyAns(a);
+        savedAns = a;
+        applyAns(a);
         if (!loadedAns) { loadedAns = true; if (!saved) { i = firstOpen(); render(false); return; } }
-        renderSteps(); remember();
+        renderSteps();
+        remember();
       }, () => {});
       DB.collection("threads").onSnapshot((snap) => {
         snap.docs.forEach((d) => {
           const id = d.id.slice(1), k = id === "c" ? "c" : +id, m = d.data().msgs;
           if ((k === "c" || (k >= 0 && Number.isInteger(k))) && Array.isArray(m) && m.length >= (TH[k] || []).length) TH[k] = m.map((x) => ({ who: x.who === "Claude" ? "Claude" : "You", text: String(x.text || ""), t: String(x.t || "") }));
         });
-        renderSteps(); renderThread();
+        renderSteps();
+        renderThread();
       }, () => {});
     } catch (e) { /* the page works without its database */ }
   })();
@@ -181,7 +198,10 @@ function runtime() {
   function choose(k) {
     const from = i;
     loadedAns = true;
-    ans[i] = k; savedAns = ans.slice(); delete drafts["o" + i]; render(false);
+    ans[i] = k;
+    savedAns = ans.slice();
+    delete drafts["o" + i];
+    render(false);
     if (DB) DB.doc("answers/main").set({ ans: ans.slice() }).catch(() => {});
     followUp(from);
     setTimeout(() => { i = returnTo !== null && returnTo < N && ans[returnTo] === null ? returnTo : nextOpen(from); returnTo = null; render(true); }, 160);
@@ -200,7 +220,9 @@ function runtime() {
   $("steps").addEventListener("click", (e) => {
     const b = e.target.closest("[data-q]");
     if (!b) return;
-    returnTo = null; i = +b.dataset.q; render(true);
+    returnTo = null;
+    i = +b.dataset.q;
+    render(true);
   });
   $("morego").addEventListener("click", () => { i = firstOpen(); render(true); });
   const AUTO_LINE = "Mode: auto"; // the one signal the flow reads: answers/main mode, and this last line of the sent or copied text

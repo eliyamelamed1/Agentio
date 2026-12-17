@@ -1,7 +1,9 @@
 'use strict';
-// The "What we change" picture of the plan and the result page (pages.md, modules.json): the repo's boxes with the ones the files touch marked
+// The "What we change" picture of the plan and the result page (pages.md, modules.json): the repo's boxes with the ones the files touch
+// marked
 // + (new) or ~ (changed). The drawing is modules-svg.js (the one writer of the pictures); this part only frames it in the compact look.
-//   changePicture(kind, data, ctx) -> html: kind 'plan' | 'result'; ctx.modules = { m, dir } (a valid modules.json), { none: true } (the project
+// changePicture(kind, data, ctx) -> html: kind 'plan' | 'result'; ctx.modules = { m, dir } (a valid modules.json), { none: true } (the
+// project
 //   has none: one line, not on a research plan), or nothing (no picture, no line). '' where modules-svg.js is not beside the parts.
 const { esc } = require('./index.js');
 
@@ -16,7 +18,8 @@ function modulesLib() { try { return require('../modules-svg.js'); } catch (e) {
 const filesOf = (xs) => (Array.isArray(xs) ? xs : []).flatMap((t) => (t && Array.isArray(t.files) ? t.files : []));
 
 function changePicture(kind, data, ctx) {
-  const mo = ctx && ctx.modules; const M = mo ? modulesLib() : null;
+  const mo = ctx && ctx.modules;
+  const M = mo ? modulesLib() : null;
   if (!M) return '';
   const type = (ctx && ctx.type) || (data && data.type);
   let inner;

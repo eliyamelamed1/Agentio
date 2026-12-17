@@ -30,10 +30,15 @@ function answerLabel(q, a) { return typeof a === 'string' ? a : a === null ? '' 
 function stepperHtml(Q, order, ans, cur, TH, now) {
   const E = escHtml;
   return order.map(function (k, p) {
-    const q = Q[k]; const a = ans[k]; const on = k === cur; const done = a !== null && !on;
+    const q = Q[k];
+    const a = ans[k];
+    const on = k === cur;
+    const done = a !== null && !on;
     const lab = answerLabel(q, a);
     const chip = a === null ? '<span class="achip empty">not answered</span>' : '<span class="achip" title="' + E(lab) + '">' + E(lab) + '</span>';
-    const th = TH[k] || []; const rep = th.filter(function (m) { return m.who === 'Claude'; }).length; const pend = th.length && th[th.length - 1].who === 'You';
+    const th = TH[k] || [];
+    const rep = th.filter(function (m) { return m.who === 'Claude'; }).length;
+    const pend = th.length && th[th.length - 1].who === 'You';
     const asked = rep || pend
       ? '<button type="button" class="achip asked" data-q="' + k + '" aria-label="Open question ' + (p + 1) + ' thread">'
         + [rep ? rep + (rep === 1 ? ' reply' : ' replies') : '', pend ? 'Claude is answering' : ''].filter(Boolean).join(' · ') + '</button>' : '';

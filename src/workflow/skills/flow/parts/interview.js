@@ -49,8 +49,11 @@ function toQ(q, extra) {
   out.hint = q.example || '';
   out.short = q.label || q.key || String(q.question).slice(0, 40);
   out.opts = (q.options || []).map((o) => {
-    const rec = o.id === q.pick; const r = {};
-    r.t = o.title; r.d = optionLine(o) + (rec && q.pickWhy ? (optionLine(o) ? ' ' : '') + q.pickWhy : ''); r.rec = rec;
+    const rec = o.id === q.pick;
+    const r = {};
+    r.t = o.title;
+    r.d = optionLine(o) + (rec && q.pickWhy ? (optionLine(o) ? ' ' : '') + q.pickWhy : '');
+    r.rec = rec;
     if (o.img) r.img = o.img;
     return r;
   });
@@ -81,7 +84,9 @@ function interviewPage(data, ctx) {
   const title = data.title || 'Interview';
   const D = { title, sure: typeof data.sure === 'number' ? data.sure : null, who: rb.who || '', examples: rb.examples || [], notDoing: rb.notDoing || [], q: Q };
 
-  const order = view.showOrder(Q); const cur = order[0]; const q = Q[cur];
+  const order = view.showOrder(Q);
+  const cur = order[0];
+  const q = Q[cur];
   const stepper = view.stepperHtml(Q, order, Q.map(() => null), cur, {}, 0);
   const left = (D.who ? '<div class="fbg tasknote">' + sectionHeader(1, 'Understand') + '<div class="fb full"><div class="fbl">'
     + icon('<circle cx="8" cy="8" r="6"/><circle cx="8" cy="8" r="2.5"/>') + 'Who</div><div class="fbc"><span class="ln">' + esc(D.who) + '</span></div></div></div>' : '')

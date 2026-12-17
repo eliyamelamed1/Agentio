@@ -6,7 +6,9 @@
 
 const A = (t) => ({ arr: t });
 const O = (o) => ({ obj: o });
-const S = 'str'; const N = 'num'; const B = 'bool';
+const S = 'str';
+const N = 'num';
+const B = 'bool';
 
 // a picture entry: an arrow or a part (string), or {t, warn?, k?}
 const entry = (v, p, errs) => (typeof v === 'string' ? undefined : check(O({ t: S, warn: B, k: S }), v, p, errs));

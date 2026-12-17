@@ -36,7 +36,8 @@ function buildPage(data) {
   if (!T.length) throw new Error('build data refused: tickets: at least one ticket is needed');
   if (data.current !== undefined && !T.some((t) => t.id === data.current)) throw new Error('build data refused: current: "' + data.current + '" is not a ticket id');
   const curId = data.current !== undefined ? data.current : (T.find((t) => t.state === 'building') || {}).id;
-  const done = T.filter((t) => t.state === 'done'); const waiting = T.filter((t) => t.state === 'waiting');
+  const done = T.filter((t) => t.state === 'done');
+  const waiting = T.filter((t) => t.state === 'waiting');
   const now = 'Step ' + data.step + ' of ' + FLOW.length + ': ' + FLOW[data.step - 1] + (curId !== undefined ? ', ' + curId : '');
   const next = (waiting.length ? ids(waiting) : '') + (data.step < FLOW.length ? (waiting.length ? ', then ' : 'Then ') + FLOW[data.step] : '');
   const left = '<div class="a"><div class="fbg">' + sectionHeader(1, 'Building')

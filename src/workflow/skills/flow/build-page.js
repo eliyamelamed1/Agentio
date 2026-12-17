@@ -2,7 +2,8 @@
 'use strict';
 // Builds the pages the user sees: questions, plan, build, explain; and the repo overview.
 //   node build-page.js <questions|plan|build|explain|overview> [--dir <project>] [--reply <word>]
-// Every stage page is composed from the parts (parts/<kind>.js through parts/index.js) and nothing else: this file checks the data (validate),
+// Every stage page is composed from the parts (parts/<kind>.js through parts/index.js) and nothing else: this file checks the data
+// (validate),
 // reads what the system records (flowContext, the hooks) and hands both to the parts. The plan and explain pages draw the modules of
 // modules.json (modules-svg.js) with the boxes they touch marked, and write .flow/overview.html with them; `overview` alone builds only
 // that page, by hand. The build page reads .flow/build.json (the tickets and the step), the explain page .flow/screens.json (the pictures).
@@ -557,7 +558,8 @@ if (require.main === module) {
   const readBack = kind === 'plan' ? ((flowJson('questions.json') || {}).readBack || null) : null;
   const plan = kind === 'explain' ? flowJson('plan.json') : null; const agreed = plan && plan.spec && Array.isArray(plan.spec.agreed) ? plan.spec.agreed : null;
   // Without a flow state (a chat), the explain page takes the type from the plan beside it: a research result needs no acceptance.
-  const type = stateType || planType || (plan && str(plan.type) ? plan.type : undefined); const flow = flowContext(dir);
+  const type = stateType || planType || (plan && str(plan.type) ? plan.type : undefined);
+  const flow = flowContext(dir);
   // The Record part's reporting panel: the sender's own copy of the flow, built by the hooks' code (flow-report.js); none in a chat or without the hooks.
   const RPT = kind === 'explain' && flow.state ? hooksModule('flow-report.js') : null; try { flow.report = RPT ? RPT.panel(dir) : null; } catch (e) { flow.report = null; }
   let verifyText = ''; try { verifyText = fs.readFileSync(dir + '/.flow/VERIFY.md', 'utf8'); } catch (e) { /* not verified yet */ }
@@ -601,9 +603,11 @@ if (require.main === module) {
     html = render(kind, shots ? Object.assign({}, data, { screens: shots }) : data, { reply, flow, type, markName, modules: mods.modules, missed, unlockChanges, supervisor, dir, stamp: STAMP ? STAMP.of(flow.state, dir) : undefined, loosened: LO ? loosened : undefined,
       past: LO ? LO.groups(loosened, (w) => (unlockChanges && unlockChanges[w] && unlockChanges[w].lines) || []) : null, pastHeading: LO ? LO.HEADING : null });
   } catch (e) {
-    const msg = String(e.message); const refused = /^[a-z]+ data refused: /.test(msg);
+    const msg = String(e.message);
+    const refused = /^[a-z]+ data refused: /.test(msg);
     if (!refused && !/^\[build-page\]/.test(msg)) throw e;
-    process.stderr.write(refused ? '[build-page] ' + kind + ' page NOT built. Fix these, then run again:\n- ' + msg.replace(/^[a-z]+ data refused: /, '').split('; ').join('\n- ') + '\n' : msg + '\n'); process.exit(1);
+    process.stderr.write(refused ? '[build-page] ' + kind + ' page NOT built. Fix these, then run again:\n- ' + msg.replace(/^[a-z]+ data refused: /, '').split('; ').join('\n- ') + '\n' : msg + '\n');
+    process.exit(1);
   }
   if (kind === 'plan') html = html.replace('<head>', () => '<head>\n<meta name="flow-plan" content="' + planHash(dir + '/.flow') + '">');
   fs.writeFileSync(dir + '/.flow/' + kind + '.html', html);

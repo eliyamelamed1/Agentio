@@ -1,5 +1,6 @@
 'use strict';
-// The plan's own rules, written once for the plan page, the page builder's checks and the state report (T7: they moved here from the old plan page file):
+// The plan's own rules, written once for the plan page, the page builder's checks and the state report (T7: they moved here from the old
+// plan page file):
 //   waves(tasks)            which tickets run at the same time (decision 0031)
 //   sizeProblems(d, type)   the size gate: over SIZE.min minutes or SIZE.lines lines splits into stacked parts (decision 0037)
 const jobEstimate = (d) => (typeof d.estimate === 'number' ? d.estimate : (d.tasks || []).every((t) => typeof t.estimate === 'number') && (d.tasks || []).length ? d.tasks.reduce((n, t) => n + t.estimate, 0) : null);
@@ -9,9 +10,12 @@ const SIZE = { min: 60, lines: 400 };
 const num = (x, hi) => typeof x === 'number' && Number.isFinite(x) && x >= 1 && x <= hi;
 /** The problems of a plan's size and parts. A research plan ships no pull request: only its parts' shape is checked. */
 function sizeProblems(d, type) {
-  const P = []; const T = Array.isArray(d.tasks) ? d.tasks.filter((t) => t && t.id) : []; const ids = new Set(T.map((t) => t.id));
+  const P = [];
+  const T = Array.isArray(d.tasks) ? d.tasks.filter((t) => t && t.id) : [];
+  const ids = new Set(T.map((t) => t.id));
   if (d.lines !== undefined && !num(d.lines, 99999)) P.push('plan: lines must be a number of changed lines from 1 to 99999 (the whole job)');
-  const est = jobEstimate(d); const big = (typeof est === 'number' && est > SIZE.min) || (num(d.lines, 99999) && d.lines > SIZE.lines);
+  const est = jobEstimate(d);
+  const big = (typeof est === 'number' && est > SIZE.min) || (num(d.lines, 99999) && d.lines > SIZE.lines);
   if (d.parts === undefined) {
     if (big && type !== 'research') P.push('too big: split into parts of at most ' + SIZE.min + ' min / ' + SIZE.lines + ' lines (this plan: ' + (typeof est === 'number' ? Math.round(est) + ' min' : 'no estimate') + (num(d.lines, 99999) ? ', ' + d.lines + ' lines' : '') + '). Add "parts": [{title, tasks, estimate, lines}], one stacked pull request each.');
     return P;
@@ -46,23 +50,32 @@ const clash = (a, b) => a.p === b.p || under(a, b) || under(b, a);
  *  `needs` names an unknown task or itself, or the needs go round in a circle (then no waves). */
 function waves(tasks) {
   const T = (Array.isArray(tasks) ? tasks : []).filter((t) => t && typeof t === 'object' && t.id);
-  const byId = new Map(T.map((t) => [t.id, t])); const problems = [];
+  const byId = new Map(T.map((t) => [t.id, t]));
+  const problems = [];
   const needs = (t) => (Array.isArray(t.needs) ? t.needs : []);
-  for (const t of T) for (const n of needs(t)) if (n === t.id) problems.push(t.id + ': needs itself'); else if (!byId.has(n)) problems.push(t.id + ': needs ' + n + ', which is not a task of this plan');
-  const order = []; const mark = new Map();
+  for (const t of T) for (const n of needs(t)) if (n === t.id) problems.push(t.id + ': needs itself');
+  else if (!byId.has(n)) problems.push(t.id + ': needs ' + n + ', which is not a task of this plan');
+  const order = [];
+  const mark = new Map();
   const visit = (t, path) => {
-    if (mark.get(t.id) === 2) return true; if (mark.get(t.id) === 1) { problems.push('needs go round in a circle: ' + path.concat(t.id).join(' → ') + '. A task cannot wait for itself.'); return false; }
-    mark.set(t.id, 1); for (const n of needs(t)) if (n !== t.id && byId.has(n) && !visit(byId.get(n), path.concat(t.id))) return false;
-    mark.set(t.id, 2); order.push(t); return true;
+    if (mark.get(t.id) === 2) return true;
+    if (mark.get(t.id) === 1) { problems.push('needs go round in a circle: ' + path.concat(t.id).join(' → ') + '. A task cannot wait for itself.'); return false; }
+    mark.set(t.id, 1);
+    for (const n of needs(t)) if (n !== t.id && byId.has(n) && !visit(byId.get(n), path.concat(t.id))) return false;
+    mark.set(t.id, 2);
+    order.push(t);
+    return true;
   };
   for (const t of T) if (!problems.length) visit(t, []);
   if (problems.length) return { waves: [], of: {}, problems };
-  const W = []; const of = {};
+  const W = [];
+  const of = {};
   for (const t of order) {
     const fs = (Array.isArray(t.files) ? t.files : []).filter((f) => typeof f === 'string' && f.trim()).map(reach);
     let w = needs(t).reduce((m, n) => Math.max(m, of[n] + 1), 0);
     while (W[w] && W[w].some((o) => o.fs.some((a) => fs.some((b) => clash(a, b))))) w++;
-    (W[w] = W[w] || []).push({ id: t.id, fs }); of[t.id] = w;
+    (W[w] = W[w] || []).push({ id: t.id, fs });
+    of[t.id] = w;
   }
   return { waves: W.map((x) => x.map((o) => o.id).sort((a, b) => T.indexOf(byId.get(a)) - T.indexOf(byId.get(b)))), of, problems };
 }

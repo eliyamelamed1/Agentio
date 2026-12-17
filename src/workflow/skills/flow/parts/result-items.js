@@ -20,7 +20,8 @@ function pageItem(it, extra) {
 }
 /** The record item of the explain page: acceptance proof, the approvals' receipts, what was not verified, the decision kept. */
 function recordItem(d, flow) {
-  const acc = (d.acceptance || []).map((x) => [x.item, x.proven ? 1 : 0, x.how]); const proven = acc.filter((x) => x[1]).length;
+  const acc = (d.acceptance || []).map((x) => [x.item, x.proven ? 1 : 0, x.how]);
+  const proven = acc.filter((x) => x[1]).length;
   const dec = flow.decision ? (flow.decision.file ? 'Decision kept: ' + flow.decision.file : 'No decision recorded: ' + flow.decision.none) : flow.state ? 'No decision recorded yet.' : '';
   const rc = flow.receipts;
   return { id: 'rec', map: 'Record', tag: 'RECORD', special: 'rec', title: 'Record: ' + [acc.length ? proven + ' of ' + acc.length + ' acceptance lines proven' : null, rc ? rc.length + ' approval' + (rc.length === 1 ? '' : 's') : null].filter(Boolean).join(' · ').replace(/^$/, 'what was approved and proven'),
@@ -37,12 +38,14 @@ function itemsOf(d, opts) {
   const v = { NOTE: '', X: [] };
     const n = d.changes.length;
     // A review still failing after its last round (flow state reviewOpen) leads the page: first line, and the review item first.
-    const st = opts && opts.flow && opts.flow.state; const open = !!(st && st.reviewOpen);
+    const st = opts && opts.flow && opts.flow.state;
+    const open = !!(st && st.reviewOpen);
     const rvNote = open ? 'Review: still failing after ' + (st.reviewRounds || 4) + ' rounds. Its open findings come first' + (typeof st.reviewFindings === 'string' ? ' (all of them: ' + st.reviewFindings + ').' : '.') : '';
     if (open) v.NOTE = rvNote;
     const rev = { id: 'rev', map: 'Review', tag: 'REVIEW', special: 'rev', title: (open ? 'Review still failing: ' : 'Review: ') + d.review.fixed.length + ' fixed' + (d.review.left.length ? ', ' + d.review.left.length + (open ? ' open' : ' left out') : ''), fixed: d.review.fixed.map((r) => [r.finding, r.fix]), left: d.review.left.map((r) => [r.finding, r.why]) };
     // What only the user can settle (STATE park) comes before everything else; its task is not finished. The record has the task.
-    const pk = Array.isArray(d.parked) && d.parked.length ? d.parked : null; const rec = st && Array.isArray(st.parked) ? st.parked : [];
+    const pk = Array.isArray(d.parked) && d.parked.length ? d.parked : null;
+    const rec = st && Array.isArray(st.parked) ? st.parked : [];
     const taskOf = (x) => (rec.find((p) => p.what === x.what && p.why === x.why) || {}).task;
     const park = pk ? { id: 'park', map: 'Needs you', tag: 'NEEDS YOU', special: 'park', title: PARKED_HEADING, files: pk.map((x) => [x.what, x.why, taskOf(x) ? 'Task ' + taskOf(x) + ': not finished: waits for you' : '']) } : null;
     if (park) v.NOTE = (v.NOTE ? v.NOTE + ' ' : '') + park.files.length + ' point' + (park.files.length > 1 ? 's' : '') + ' only you can settle: shown first.';
@@ -58,17 +61,21 @@ function itemsOf(d, opts) {
     if (unl) v.NOTE = (v.NOTE ? v.NOTE + ' ' : '') + unl.files.length + ' locked test' + (unl.files.length > 1 ? 's' : '') + (mine ? ' fixed after they were locked, with the old and new lines' : ' fixed after a second agent approved the fix') + ': shown ' + (ext || park ? 'next' : 'first') + '.';
     // What the supervisor settled in the user's place (flow-supervisor.js) leads the page: plan changes first, each with the user's
     // message, its tasks and the files added to the plan the user approved; then decisions, unlocks with their lines, silent runs.
-    const sv = Array.isArray(d.supervisor) && d.supervisor.length ? d.supervisor : null; const ws = (a) => (a && a.length ? a.join(', ') : 'none');
+    const sv = Array.isArray(d.supervisor) && d.supervisor.length ? d.supervisor : null;
+    const ws = (a) => (a && a.length ? a.join(', ') : 'none');
     const svExtra = (x) => { const r = ((st && st.superReplans) || []).find((p) => p.message === x.what && p.verdict === x.verdict); const s = ((st && st.settled) || []).find((p) => p.point === x.what && p.verdict === x.verdict);
-      // Whether the hooks saw a run of the supervisor around this verdict's write (flow-witness.js): from the hooks' records, not explain.json.
-      const h = ((opts && opts.supervisor) || []).find((p) => p.what === x.what && p.verdict === x.verdict && p.kind !== 'run'); const seen = h ? (h.seen ? 'Supervisor run seen by the hooks.' : 'NO supervisor run seen by the hooks: this verdict rests on its record alone.') : '';
+      // Whether the hooks saw a run of the supervisor around this verdict's write (flow-witness.js): from the hooks' records, not
+      // explain.json.
+      const h = ((opts && opts.supervisor) || []).find((p) => p.what === x.what && p.verdict === x.verdict && p.kind !== 'run');
+      const seen = h ? (h.seen ? 'Supervisor run seen by the hooks.' : 'NO supervisor run seen by the hooks: this verdict rests on its record alone.') : '';
       return [r ? 'Tasks added: ' + ws(r.added) + ' · changed: ' + ws(r.changed) + ' · dropped: ' + ws(r.dropped) + ' · files added to the plan you approved: ' + ws(r.files) : s && s.answer ? 'Decided: ' + s.answer : '', seen].filter(Boolean).join(' · '); };
     const svLines = (x) => { const u = ((st && st.unlocks) || []).find((p) => p.test === x.what && p.lines); return u ? u.lines.minus.map((l) => '- ' + l).concat(u.lines.plus.map((l) => '+ ' + l)) : []; };
     const SVK = { replan: 'Plan change, your words: ', decision: 'Decision: ', unlock: 'Locked test: ', run: '' };
     const sup = sv ? { id: 'sup', map: 'Supervisor', tag: 'SUPERVISOR', special: 'sup', title: SUPERVISOR_HEADING, files: sv.map((x) => [(SVK[(((opts && opts.supervisor) || []).find((p) => p.what === x.what && p.verdict === x.verdict) || {}).kind] || '') + x.what, x.verdict + ': ' + x.why, svExtra(x), svLines(x)]) } : null;
     if (sup) v.NOTE = sup.files.length + ' thing' + (sup.files.length > 1 ? 's' : '') + ' the supervisor settled or refused in your place: shown first.' + (v.NOTE ? ' ' + v.NOTE : '');
     // What was done past a rule (flow-loose.js), straight from the system's record, grouped, riskiest first: the very first item.
-    const pg = opts && Array.isArray(opts.past) && opts.past.length ? opts.past : null; const pn = pg ? pg.reduce((n, g) => n + g.count, 0) : 0;
+    const pg = opts && Array.isArray(opts.past) && opts.past.length ? opts.past : null;
+    const pn = pg ? pg.reduce((n, g) => n + g.count, 0) : 0;
     const past = pg ? { id: 'past', map: 'Past a rule', tag: 'PAST A RULE', special: 'past', title: opts.pastHeading || 'What I did past a rule', meta: pn + ' in all, riskiest first', groups: pg.map((g) => [g.label, g.count, g.items]) } : null;
     // The open problems lead even then: tests that fail, then a review still failing (its sentence moved to the front).
     const rest = String(v.NOTE || '').replace(rvNote, '').replace(/\s+/g, ' ').trim();
@@ -78,7 +85,8 @@ function itemsOf(d, opts) {
       .concat((open ? [] : [rev]).concat([
         recordItem(d, (opts && opts.flow) || {}),
         { id: 'les', map: 'Lesson', tag: 'LESSON', special: 'les', title: 'Lesson: ' + d.lesson.title, card: d.lesson.card, quiz: d.lesson.quiz.map((q) => [q.q, q.options, q.answer, q.why]) }]));
-  const noteLine = 'var NOTE=' + safeJson(v.NOTE) + ';'; const itemsLine = 'var X=' + safeJson(v.X) + ';';
+  const noteLine = 'var NOTE=' + safeJson(v.NOTE) + ';';
+  const itemsLine = 'var X=' + safeJson(v.X) + ';';
   // the items as the data line carries them (JSON drops what is undefined): the same objects the hooks read back
   return { note: v.NOTE, X: JSON.parse(itemsLine.slice('var X='.length, -1)), noteLine, itemsLine };
 }
