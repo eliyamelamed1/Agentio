@@ -25,13 +25,22 @@ Todo → Task enrichment → Approved (task) → In progress → Approved (Resul
 4. **Enriched plan**, one issue comment headed `Enriched plan`: why, what, the files, acceptance, an estimate in minutes and changed lines. Over 60 minutes or 400 lines: split it into stacked pull requests and say where each one ends.
 5. Set the label `Approved (task)`.
 
+## Flow state and the claim
+
+- **Open the flow on the issue:** `STATE start <type> "<task>" --issue <n>`. A flow started with no `--issue` opens its own issue (Task enrichment column).
+- **Flow state:** the flow keeps one issue comment, `Flow state`, edited in place at every step, task, answer, approval and stop, and at least hourly while it runs: step, branch, pull request, tasks, the owner's answers and mode, approvals with their times. It also sets the column label of the step; after the merge the board Action moves the card as before. Only the flow's own account writes it, only to a repo that account can push to, with secrets and emails left out; `"flow": { "issueMirror": false }` in agentio.config.json turns it off.
+- **Continue from the issue:** a new agent reads `Enriched plan` and `Flow state` first, then starts a new flow with `--issue <n>`: the old Flow state is kept in `.flow/RESUME.md` (do not redo done tasks) and the same comment is reset to the new flow.
+- **Claim:** building starts → `Claimed by <session>` in Flow state and the issue assigned. Never take an issue another session claimed: the flow refuses it until its Flow state has had no change for 3 hours. Finish or stop releases it; tasks waiting in Approved (task) are never claimed.
+- **Drift:** `.github/workflows/board-drift.yml` fails hourly when a running issue's column disagrees with its Flow state.
+- **The board page:** GitHub Pages, read live from the issues, their labels and Flow state.
+
 ## Visual changes: shown first
 
 Every visual change is shown to the owner **before** it is built: one page, published as an artifact, with the screen as it is now (before) and several directions (after, at least two), each on a phone and on a desktop. The owner picks one; only that one is built. The method: the `design-workflow` guide.
 
 ## In progress
 
-- **Start:** set the label `In progress`, branch from the latest `develop`.
+- **Start:** the flow sets the label `In progress` and claims the issue (above); branch from the latest `develop`.
 - **Alone to the end.** A product question mid-work is decided from `docs/README.md` (vision, decisions) and written in the pull request with its why; the owner is not asked.
 - **Stacked pull requests**, each small: the first into `develop`, each next one on the one before. The body says what changed, the choices made, and `Closes #<issue>` on the last one.
 - **Release:** `develop` is where work lands, `main` is what is released. One pull request from `develop` to `main` stays open (`.github/workflows/release.yml`), listing the pull requests since the last release; the owner merges it.
