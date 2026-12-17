@@ -21,14 +21,16 @@ Source: the owner's answers in the comments of issues 29 to 42 (15 Dec), and thi
 ## Read first
 
 1. [README.md](../README.md): what the kit is, the flow in one minute, install.
-2. [docs/decisions/INDEX.md](decisions/INDEX.md): every decision, one line each. Never ask again what is decided there.
-3. The README of the folder the task touches (table below).
+2. [GLOSSARY.md](../GLOSSARY.md): the project's words, one line each. Use these words, not the ones it says to avoid.
+3. [docs/decisions/INDEX.md](decisions/INDEX.md): every decision, one line each. Never ask again what is decided there.
+4. The README of the folder the task touches (table below).
 
 ## Where things live
 
 | What | Where |
 |---|---|
 | The repo's layout: all kit code under `src/` (one folder per part, each with its own `test/`); the root keeps the config, `README.md`, `LICENSE`, `docs/`, the shared `test/`, `projects/`, `install.js` and `run-tests.js` (0039) | [README.md](../README.md), `src/`, `modules.json` |
+| The project's words, one line each, and the words to avoid | [GLOSSARY.md](../GLOSSARY.md) |
 | Decisions: one file each, `NNNN-name.md`, four lines (Decision, Why, Rejected, Date) | [docs/decisions/](decisions/README.md); the index is generated (`node src/scripts/decisions.js --write`) |
 | The flow: phases, rules, the two ways | [src/workflow/README.md](../src/workflow/README.md), `src/workflow/skills/flow/SKILL.md` |
 | Board tasks: the columns, the interview, the enriched plan, who takes the next one, stacked pull requests | [src/workflow/skills/flow/BOARD.md](../src/workflow/skills/flow/BOARD.md) (0036) |
@@ -56,7 +58,7 @@ Plans are not kept; decisions are (0006). A plan's reasons that matter go into i
 | When the user is called; approvals | 0003, 0011, 0022, 0023, 0024 |
 | Review independence, the team, models | 0005, 0015, 0020 |
 | Skills, agents, the context budget | 0007, 0008, 0012 |
-| Docs, the guide page, this map, plans vs decisions | 0006, 0014, 0032 |
+| Docs, the guide page, this map, plans vs decisions | 0006, 0014, 0032, 0044 |
 | Factory, weekly check | 0009, 0010, 0034, 0035 |
 | Evals | 0013, 0038 |
 | Pace retro, stats, flow reports | 0016, 0025 |
