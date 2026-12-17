@@ -55,3 +55,8 @@ test('The stage is the newest of "## Enriched plan" (plan) and "## Enrichment" (
   const [d] = B.deriveItems([issue(3, ['Task enrichment'])], { wait: { 3: 'browser handoff' } }, { 3: [c('## Enriched plan')] });
   assert.equal(d.wait, 'browser handoff');
 });
+test('The data names the repo, so the page holds no owner name of its own', () => {
+  assert.equal(B.boardData([], {}, 1, {}, 'o/r').repo, 'o/r');
+  const html = require('fs').readFileSync(require('path').join(__dirname, '..', '..', '..', 'docs', 'design', 'board', 'index.html'), 'utf8');
+  assert.doesNotMatch(html, /github\.com\/[A-Za-z0-9_-]+\/[A-Za-z0-9_-]+\/issues/);
+});

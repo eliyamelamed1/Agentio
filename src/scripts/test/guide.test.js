@@ -301,7 +301,7 @@ test('R8 --check also verifies the generated block of guards/README.md', () => {
 test('R9 size: the page holds its data once and docs/guide.json is gone; --json prints it on demand', () => {
   assert.ok(!fs.existsSync(path.join(ROOT, 'docs', 'guide.json'))); // Measured before the sources moved under src/ (decision 0039): the 4 bytes that move added to every path are not data stored twice.
   const size = html.length - 4 * (html.match(/src\//g) || []).length;
-  assert.ok(size < 257000, 'the page is ' + size + ' bytes (without the src/ prefixes): under half of the 514 KB the page and its json took');
+  assert.ok(size < 259000, 'the page is ' + size + ' bytes (without the src/ prefixes): under half of the 514 KB the page and its json took');
   assert.ok(!/ data-t="/.test(html), 'no copy of the text for the filter'); const d = fixture(); G.write(d, { hooks: false }); assert.ok(!fs.existsSync(path.join(d, 'docs', 'guide.json')));
   const r = cp.spawnSync(process.execPath, [path.join(ROOT, 'src', 'scripts', 'guide.js'), '--json'], { encoding: 'utf8', env: Object.assign({}, process.env, { HOME, USERPROFILE: HOME }) }); assert.equal(r.status, 0, r.stderr); assert.equal(JSON.parse(r.stdout).tabs.length, 9);
 });

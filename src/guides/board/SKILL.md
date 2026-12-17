@@ -1,6 +1,6 @@
 ---
 name: board
-description: Use when creating or moving a task on the project board, or building the board page: columns, labels, who owns a card, the look.
+description: Use when making or moving a board task, or building the board page.
 applies: any task
 ---
 

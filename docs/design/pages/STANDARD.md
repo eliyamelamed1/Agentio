@@ -75,7 +75,7 @@ Per style, all 5 pages share the SAME frame, copied identically:
 
 ## Round 10 (owner, 16 Dec): one scrollbar style everywhere
 - Every page, panel and list uses the same scrollbar: thin (8 px), round, light grey, no track. The board page also hides it until the pointer is over the column.
-- The board (https://github.com/eliyamelamed1/Agentio/issues/104) follows the same rule.
+- The board (issue 104) follows the same rule.
 
 ## Round 7 (owner, 16 Dec): the owner never waits
 - Answers save as he goes. Claude (the page itself, and the session) reads them in the background and adds a follow-up question as soon as an answer opens one. The total grows (11 → 13); never a "new round" to send and wait for.

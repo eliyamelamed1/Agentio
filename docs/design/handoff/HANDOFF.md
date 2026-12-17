@@ -1,6 +1,6 @@
 # Handoff: continue the Agentio pages and board work
 
-Read this whole file first. Images are in `docs/handoff/img/`. Repo: `eliyamelamed1/Agentio` (a kit of Claude Code hooks, guards, skills and a 9-step "flow"). Work from branch `board-skill` (it holds everything below; PR 103 `interview-topics` is its base and is not merged yet).
+Read this whole file first. Images are in `docs/design/handoff/img/`. Repo: this one, Agentio (a kit of Claude Code hooks, guards, skills and a 9-step "flow"). Work from branch `board-skill` (it holds everything below; PR 103 `interview-topics` is its base and is not merged yet).
 
 ## 1. How to behave (the owner wants exactly this, every time)
 - Reply in the owner's language (Hebrew; some English). Extremely short: answer first, fragments or tables, no preamble, no "Great!", no offering next steps. Ambiguous: one short question. Code: only the diff.

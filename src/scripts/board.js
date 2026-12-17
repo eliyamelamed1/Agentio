@@ -54,7 +54,7 @@ function deriveItems(issues, state = {}, comments = {}) {
   return items.filter((x) => x.c !== 'Approved (Result)' || done.includes(x.n)).sort((a, b) => b.n - a.n);
 }
 
-function boardData(issues, state, now = Date.now(), comments = {}) { return { cols: COLS, items: deriveItems(issues, state, comments), updatedAt: now }; }
+function boardData(issues, state, now = Date.now(), comments = {}, repoName = '') { return { repo: repoName, cols: COLS, items: deriveItems(issues, state, comments), updatedAt: now }; }
 
 /** The page: the template with the data in it. */
 function buildPage(template, data) {
@@ -101,10 +101,10 @@ if (require.main === module) {
   const a = process.argv.slice(2); const cmd = a[0]; const opt = {};
   for (let i = 1; i < a.length; i++) if (a[i].startsWith('--')) { const k = a[i].slice(2); opt[k] = a[i + 1] && !a[i + 1].startsWith('--') ? a[++i] : true; }
   try {
-    if (cmd === 'data') { const is = fetchIssues(); console.log(JSON.stringify(boardData(is, readState(opt.state), Date.now(), fetchComments(is)))); }
+    if (cmd === 'data') { const is = fetchIssues(); console.log(JSON.stringify(boardData(is, readState(opt.state), Date.now(), fetchComments(is), repo()))); }
     else if (cmd === 'build') {
       const out = path.resolve(opt.out || '.'); fs.mkdirSync(out, { recursive: true });
-      fs.writeFileSync(path.join(out, 'index.html'), (() => { const is = fetchIssues(); return buildPage(fs.readFileSync(TEMPLATE, 'utf8'), boardData(is, readState(opt.state), Date.now(), fetchComments(is))); })());
+      fs.writeFileSync(path.join(out, 'index.html'), (() => { const is = fetchIssues(); return buildPage(fs.readFileSync(TEMPLATE, 'utf8'), boardData(is, readState(opt.state), Date.now(), fetchComments(is), repo())); })());
       const pg = path.join(out, 'pages'); fs.mkdirSync(pg, { recursive: true });   // the pages a card opens: the kit's own stage pages and the task page
       for (const f of STAGE_PAGES) fs.copyFileSync(path.join(PAGES, f), path.join(pg, f));
       fs.copyFileSync(path.join(path.dirname(TEMPLATE), 'task.html'), path.join(pg, 'task.html'));
