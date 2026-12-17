@@ -148,7 +148,7 @@ const GATES = {
   questions: () => (!state.asked ? 'every flow starts by interviewing the user: write .flow/questions.json (readBack and at least one question; each option gives and costs, your pick marked, nothing pre-selected), build the page, run: flow-state.js asked, and wait for the user.' : !state.answered ? 'the questions page waits for the user. Stop until they answer every question.' : require('./flow-mode').why(state) || (state.card ? FAC().leaveQuestions(dir, state) : null)), // a mode is picked every task (flow-mode.js)
   reproduce: () => { loadTasks(); return null; },
   plan: () => {
-    if (!state.approvals.plan) return 'the plan is not approved. Build the plan page, show it, and wait. Only the user can approve it (/flow ok).';
+    if (!state.approvals.plan) return require('./flow-mode').mode(state) === 'auto' ? 'the plan is not approved. Build the plan page, have a fresh critic sign it, then run STATE auto-ok (auto mode: the user\'s pick; only that or the user\'s /flow ok approves it).' : 'the plan is not approved. Build the plan page, show it, and wait. Only the user can approve it (/flow ok).';
     if (state.approvedPlan !== L.planHash(dir)) { state.approvals.plan = false; save(); return 'plan.json or tasks.json changed after the user approved them. Rebuild the page and ask again.'; }
     loadTasks();
     if (!exists('plan.html')) return '.flow/plan.html is missing. Build it with build-page.js plan.';
@@ -246,6 +246,7 @@ if (verb === 'auto-ok') {
   const atResult = AP.resultWaits(state);
   if (!AP.waits(state) && !atResult) fail('auto-ok is for the plan stop (the plan phase, or a changed plan that is ready, not yet approved) or the result stop (the explain phase). Now: phase ' + state.phase + (state.approvals.plan ? ', the plan is approved' : '') + '. Nothing was approved.');
   if (require('./flow-mode').mode(state) !== 'auto') fail('Nothing was approved: this flow is in Plan mode, so the ' + (atResult ? 'result' : 'plan') + ' waits for the user\'s own /flow ok. Show .flow/' + (atResult ? 'explain' : 'plan') + '.html and wait for it.');
+  if (RP.ready(state)) fail('Nothing was approved: the changed plan (a replan) waits for the user\'s own /flow ok, in Auto mode too: plan changes only come from the user\'s words. Show .flow/plan.html and wait for it.');
   if (!pickd) fail('Nothing was approved: auto mode has no receipt of the user\'s pick. Ask the user to pick it again (flow auto), or wait for their /flow ok.');
   if (atResult) { const first = AP.resultFirst(root, dir, state, STATE_CMD); if (first) fail(first); }
   if (state.kitChanged) fail(K.loudLine(state.kitChanged) + ' Nothing was approved. Tell the user this line as it is.');

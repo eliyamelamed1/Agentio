@@ -66,3 +66,23 @@ test('auto-plan: in auto mode the plan stop names STATE auto-ok and does not sto
   assert.match(po, /NEED YOU/); assert.match(po, /Reply \/flow ok/); assert.doesNotMatch(po, /auto-ok/);
   assert.equal(HH.L.autoStop({ phase: 'plan', approvals: { plan: false }, mode: 'plan' }), null);
 });
+
+// ---- review round 1 fixes (.flow/REVIEW.md) ----
+test('auto-plan fix 5: auto-ok refuses a ready replan (a changed plan is the user\'s ok); in auto mode it is a user stop, the original plan is not', () => {
+  const d = atPlan('auto'); assert.equal(HH.cli(d, 'auto-ok').code, 0);
+  const L = HH.L; const before = HH.state(d);
+  assert.equal(L.stopWaiting(before), null); assert.equal(L.autoStop(before), null);
+  HH.setState(d, { phase: 'build', approvals: { plan: false, explain: false }, replan: { from: before.approvedPlan, ready: true, at: new Date().toISOString() } });
+  const s = HH.state(d);
+  assert.match(L.stopWaiting(s) || '', /changed plan/); assert.doesNotMatch(L.autoStop(s) || '', /auto-ok/);
+  const r = HH.cli(d, 'auto-ok'); assert.equal(r.code, 1); assert.match(r.err, /changed plan/i); assert.match(r.err, /user's own \/flow ok/);
+  assert.equal(HH.state(d).approvals.plan, false);
+  const ps = HH.state(atPlan('auto')); // the original plan: unchanged
+  assert.equal(L.stopWaiting(ps), null); assert.match(L.autoStop(ps), /STATE auto-ok/);
+});
+
+test('auto-plan fix 11: the plan gate names STATE auto-ok in auto mode, the user\'s /flow ok in plan mode; the unused lines is gone', () => {
+  const a = atPlan('auto'); const n = HH.cli(a, 'next'); assert.equal(n.code, 1); assert.match(n.err, /STATE auto-ok/);
+  const p = atPlan('plan'); const m = HH.cli(p, 'next'); assert.equal(m.code, 1); assert.match(m.err, /\/flow ok/); assert.doesNotMatch(m.err, /auto-ok/);
+  assert.ok(!/const lines = \[\]/.test(fs.readFileSync(require('path').join(__dirname, '..', 'flow-approve.js'), 'utf8')));
+});

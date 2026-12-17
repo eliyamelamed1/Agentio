@@ -33,6 +33,7 @@ const waits = (state) => (state.phase === 'plan' || RP.ready(state)) && !state.a
 function plan(dir, state, by, ctx) {
   const say = SAID[by];
   const no = (line) => ({ ok: false, lines: [line] });
+  if (by === 'auto' && RP.ready(state)) return no('Nothing was approved: the changed plan (a replan) waits for the user\'s own /flow ok, in Auto mode too.');
   if (!fs.existsSync(L.flowDir(dir) + '/plan.html')) return no(say.noPage);
   const built = (/<meta name="flow-plan" content="([0-9a-f]+)">/.exec(fs.readFileSync(L.flowDir(dir) + '/plan.html', 'utf8')) || [])[1];
   if (built !== L.planHash(dir)) return no(say.stale);
@@ -47,14 +48,13 @@ function plan(dir, state, by, ctx) {
   S.sealPlan(dir, state);
   ctx.receipt(say.what(re));
   ctx.kept(state, 'plan');
-  const lines = []; // the receipt's line: the caller says it first
   state.userPlan = require('./flow-supervisor').planOf(re ? state.tasks : RP.read(dir, state).tasks); // the last plan approved
-  if (re) return { ok: true, lines: lines.concat(say.changed(re.text) + ' Go on with the work.', ind.mode ? IND.modeLine(ind.mode) : 'No checker signed it (the loose way): a checker\'s notes go to the builders\' briefs and the result page, never into this plan.') };
+  if (re) return { ok: true, lines: [say.changed(re.text) + ' Go on with the work.', ind.mode ? IND.modeLine(ind.mode) : 'No checker signed it (the loose way): a checker\'s notes go to the builders\' briefs and the result page, never into this plan.'] };
   if (state.card && L.factory()) L.factory().onPlanApproved(dir, state); // the card is built now; its tier and acceptance are kept
   const PT = require('./flow-parts');
   state.parts = PT.keep(dir) || undefined;
   const filed = PT.file(dir, state); // a split plan: one issue per part (0037)
-  return { ok: true, lines: lines.concat(say.done(ctx.cli), IND.modeLine(ind.mode), filed || []) };
+  return { ok: true, lines: [say.done(ctx.cli), IND.modeLine(ind.mode)].concat(filed || []) };
 }
 // ---- the result: the user's /flow ok at the explain stop, or auto mode's STATE auto-ok (the same steps, the same close) ----
 const AGAIN = (cli) => ' Fix it and run ' + cli + ' auto-ok again (up to 2 retries; then try another way). Still failing: run ' + cli + ' auto-stop "<why>" and post its CRITICAL line.';
@@ -108,6 +108,10 @@ function result(dir, state, by, ctx) {
   state.approvals.explain = true;
   state.active = false;
   state.done = new Date().toISOString();
+  // An auto flow (the user's pick, closed by auto-ok or by the user's own ok) ships to the develop branch named NOW; config edits after the
+  // close cannot move it (flow-ship.js checks the name against this snapshot).
+  const auto = require('./flow-mode').mode(state) === 'auto';
+  if (auto) state.trunk = require('./flow-ship').developOf(dir, ctx.root);
   ctx.receipt(say.what);
   ctx.kept(state, 'explain');
   require('./flow-timeline').add(dir, { k: 'end', how: 'done' });
@@ -116,7 +120,7 @@ function result(dir, state, by, ctx) {
   // Auto mode keeps its run in the project (result page and log), the earliest point both exist in full: after the close's end event
   // and the final stats record. The verify ran before auto-ok; STATE ship refuses until the folder is committed.
   let kept = null;
-  if (by === 'auto') try { state.runDir = require('./flow-stats').writeRun(dir, state); L.writeState(dir, state); kept = 'Result kept: ' + state.runDir + '/ (result.html, log.jsonl). Commit it with the work; ' + ctx.cli + ' ship refuses until it is committed.'; } catch (e) { kept = 'The result folder could not be written (' + String(e.message || e).split('\n')[0] + '): ' + ctx.cli + ' ship refuses until it is.'; }
+  if (auto) try { state.runDir = require('./flow-stats').writeRun(dir, state); L.writeState(dir, state); kept = 'Result kept: ' + state.runDir + '/ (result.html, log.jsonl). Commit it with the work; ' + ctx.cli + ' ship refuses until it is committed.'; } catch (e) { kept = 'The result folder could not be written (' + String(e.message || e).split('\n')[0] + '): ' + ctx.cli + ' ship refuses until it is.'; }
   const H = require('./flow-home');
   const tail = state.card && L.factory() ? L.factory().onDone(dir, state) : null;
   const inst = ctx.homeRepo && H.same(dir, ctx.homeRepo) ? H.installLine(dir, state) : null;

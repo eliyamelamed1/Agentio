@@ -43,9 +43,26 @@ function branchOf(dir, root, key, dflt) {
 const mainOf = (dir, root) => branchOf(dir, root, 'main', 'main');
 /** The develop branch (Staging), auto mode's trunk, else "develop". */
 const developOf = (dir, root) => branchOf(dir, root, 'develop', 'develop');
+// A branch name that may be auto mode's trunk: plain characters (no leading "-": it would reach `git fetch origin <name>` as an option).
+const SAFE_BRANCH = /^[A-Za-z0-9][A-Za-z0-9._/-]*$/;
+/** Why this name cannot be auto mode's develop branch (the trunk it merges into), or null. Never main, never "main"/"master". */
+function trunkWhy(dir, name, main) {
+  const bad = typeof name !== 'string' || !SAFE_BRANCH.test(name) || /\.\.|\/\/|\.lock$|[./]$/.test(name) || !git(dir, ['check-ref-format', '--branch', name]).ok;
+  if (bad) return 'branches.develop ("' + String(name).slice(0, 60) + '") is not a safe branch name (letters, digits, . _ / -, no leading "-"): auto mode ships nothing until the owner fixes it.';
+  if (name === main || name === 'main' || name === 'master') return 'branches.develop ("' + name + '") is the main branch: auto mode merges into a develop branch only, never into main (the owner alone releases to production). Set branches.develop to its own branch; nothing was shipped.';
+  return null;
+}
+/** Why a stopped auto flow may not push this branch (the branches work is released from), or null: main, master, develop (the
+ *  configured names too) and origin's own default branch. */
+function protectedWhy(dir, branch, main, develop) {
+  const head = git(dir, ['symbolic-ref', '--short', 'refs/remotes/origin/HEAD']);
+  const dflt = head.ok ? head.out.replace(/^origin\//, '') : null;
+  const hit = [main, develop, 'main', 'master', 'develop', dflt].filter(Boolean).includes(branch);
+  return hit ? 'this is ' + branch + (dflt === branch ? ', origin\'s default branch' : ', a main or develop branch') + ': a stopped auto flow pushes a work branch only. Move the work (git switch -c <type>/<name>), then ship again.' : null;
+}
 /** Why an auto run's result folder (flow-stats.js writeRun) is not committed as it is, or null. */
 function runWhy(dir, state) {
-  if (!state.runDir) return 'auto mode keeps its result in the repo (docs/flow-runs/<id>/), but this flow has none: STATE auto-ok writes it at the close.';
+  if (!state.runDir) return 'auto mode keeps its result in the repo (docs/flow-runs/<id>/), but this flow has none.';
   const t = git(dir, ['ls-files', '--error-unmatch', '--', state.runDir + '/result.html', state.runDir + '/log.jsonl']);
   const s = git(dir, ['status', '--porcelain', '--', state.runDir]);
   return t.ok && s.ok && !s.out ? null : state.runDir + '/ (the result page and log of this auto run) is not committed: commit it with the work, then ship again.';
@@ -70,6 +87,12 @@ function ship(dir, root, state, args) {
   // Auto mode (flow-mode.js, the user's pick) ships to develop; a stopped auto flow (STATE auto-stop) pushes its own branch only.
   const auto = require('./flow-mode').mode(state) === 'auto';
   const stopped = !!(auto && !state.active && state.autoStop && !state.done);
+  // The develop branch is the one named when the flow closed (state.trunk): the config can change after the close (flow-guard guards it
+  // only while a flow is open), and a changed, unsafe or main-like name pushes nothing.
+  if (auto && !stopped) {
+    if (state.trunk && state.trunk !== develop) return stop('branches.develop changed since the flow closed ("' + state.trunk + '" then, "' + develop + '" now): auto mode ships to the branch named at the close only. Nothing was pushed. Put it back, or ship this work by hand.');
+    const bad = trunkWhy(dir, state.trunk || develop, main); if (bad) return stop(bad);
+  }
   if (branch === 'HEAD') return stop('no branch is checked out. Ship works from a work branch.');
   if (branch === main) return stop('this is ' + main + ', the main branch: ship works from a work branch only. Move the work to a branch (git switch -c <type>/<name>), then ship.');
   if (auto && branch === develop) return stop('this is ' + develop + ', the develop branch: auto mode ships from a work branch only. Move the work to a branch (git switch -c <type>/<name>), then ship.');
@@ -80,6 +103,7 @@ function ship(dir, root, state, args) {
     return dirty && dirty.length ? dirty.length + ' changed file(s) are not committed (' + dirty[0].replace(/^\S+\s+/, '') + '): the push would leave them out. Commit them, then ship again.' : null;
   };
   if (stopped) {
+    const prot = protectedWhy(dir, branch, main, develop); if (prot) return stop(prot);
     if (rec) return stop('branch ' + branch + ' has pull request #' + rec.pr + ' (its auto-merge may be on): a stopped auto flow pushes to a branch of its own. Move the work (git switch -c <type>/<name>), then ship again.');
     const not = ready();
     if (not) return stop(not);
@@ -104,7 +128,13 @@ function ship(dir, root, state, args) {
   // The trunk: develop for an auto flow's own ship, the record's for a re-ship, else main. An auto flow's run folder must be committed.
   const trunk = again ? again.trunk || main : auto ? develop : main;
   const own = closed && auto && (!again || again.flow === state.started);
-  if (own) { const w = runWhy(dir, state); if (w) return stop(w); }
+  if (own) {
+    // The folder is written at the close (flow-approve.js); a failed write, or a close by the user's own ok before this fix, leaves none: write it here.
+    if (!state.runDir || !fs.existsSync(path.join(dir, state.runDir, 'result.html'))) {
+      try { state.runDir = require('./flow-stats').writeRun(dir, state); L.writeState(dir, state); } catch (e) { return stop('the result folder of this auto run could not be written: ' + String(e.message || e).split('\n')[0] + '. Nothing was shipped.'); }
+    }
+    const w = runWhy(dir, state); if (w) return stop(w);
+  }
   // a. the cheap checks
   for (const c of CHEAP.filter((x) => x.files.every((f) => fs.existsSync(dir + '/' + f)))) {
     const r = cp.spawnSync(process.execPath, c.args, { cwd: dir, encoding: 'utf8', timeout: CHECK_SEC * 1000, windowsHide: true });
@@ -196,4 +226,4 @@ function startLines(dir, root) {
     return out.slice(0, 5);
   } catch (e) { return []; }
 }
-module.exports = { ship, off, startLines, records, mainOf, CHECKER, CMD };
+module.exports = { ship, off, startLines, records, mainOf, developOf, CHECKER, CMD };

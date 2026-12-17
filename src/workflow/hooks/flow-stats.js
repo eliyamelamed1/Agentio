@@ -138,16 +138,21 @@ function syncPace(dir, root, state, accept, say) {
 // explain page as built) and log.jsonl (the timeline's events, then the stats record). <id>: the stats record's name, else date-slug.
 const RUNS = 'docs/flow-runs';
 const runRel = (state) => RUNS + '/' + (state.statsFile ? path.posix.basename(state.statsFile, '.json') : (state.started || new Date().toISOString()).slice(0, 10) + '-' + DEC.slug(state.task || 'flow', 50, 'flow'));
-/** Writes the run's folder; returns it, project-relative. Throws when it cannot be written. */
+/** Writes the run's folder; returns it, project-relative. Throws when it cannot be written, or when the page or the log holds a secret
+ *  (the folder is committed and pushed: the engine writes it with fs, so the Write-tool secrets rule never sees it). Nothing is kept then. */
 function writeRun(dir, state) {
   const rel = runRel(state);
   const d = path.join(dir, rel);
-  fs.mkdirSync(d, { recursive: true });
-  fs.copyFileSync(path.join(L.flowDir(dir), 'explain.html'), path.join(d, 'result.html'));
+  const page = fs.readFileSync(path.join(L.flowDir(dir), 'explain.html'), 'utf8');
   const lines = T.read(dir).map((e) => JSON.stringify(e));
   const rec = state.statsFile ? L.readJson(path.join(dir, state.statsFile), null) : null;
   if (rec) lines.push(JSON.stringify({ k: 'stats', file: state.statsFile, record: rec }));
-  fs.writeFileSync(path.join(d, 'log.jsonl'), lines.join('\n') + '\n');
+  const log = lines.join('\n') + '\n';
+  const secret = [['result.html', page], ['log.jsonl', log]].map(([f, t]) => [f, L.guard('secrets').kindOf(t)]).find((x) => x[1]);
+  if (secret) { fs.rmSync(d, { recursive: true, force: true }); throw new Error('the result of this run holds ' + secret[1] + ' (' + secret[0] + '): it is not written into docs/flow-runs. Take it out of the explain page or the log (rebuild the page), then ship again'); }
+  fs.mkdirSync(d, { recursive: true });
+  fs.copyFileSync(path.join(L.flowDir(dir), 'explain.html'), path.join(d, 'result.html'));
+  fs.writeFileSync(path.join(d, 'log.jsonl'), log);
   return rel;
 }
 const hashOf = (text) => crypto.createHash('sha1').update(String(text).replace(/\r\n/g, '\n')).digest('hex');

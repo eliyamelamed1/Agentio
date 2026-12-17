@@ -4,11 +4,11 @@
 // auto-ok at the result keeps the run in the project (docs/flow-runs/<id>/result.html and log.jsonl) and ship refuses until that
 // folder is committed. A stopped auto flow pushes its branch only. Plan mode ships to main as before.
 // The GitHub tool is a stand-in program first on the PATH that logs its calls; origin is a bare repo in a temp folder. No network.
-const test = require('node:test'); const assert = require('node:assert'); const fs = require('fs'); const os = require('os'); const path = require('path');
+const test = require('node:test'); const assert = require('node:assert'); const fs = require('fs'); const path = require('path');
 const HH = require('./helper');
 const { git } = require('../../../../test/git-words.js');
 
-const tmp = (p) => fs.mkdtempSync(path.join(os.tmpdir(), p)).replace(/\\/g, '/');
+const tmp = (p) => require('../../../../test/tmp').make(p).replace(/\\/g, '/'); // removed when the file is done (test/tmp.js)
 // ---- the stand-in GitHub tool: logs each call (and the body it got on stdin); files in its folder change the answers ----
 const GH = tmp('fakegh-autoship-');
 fs.writeFileSync(GH + '/gh-fake.js', `'use strict';
@@ -134,4 +134,60 @@ test('auto-ship: a stopped auto flow pushes its branch only (no pull request, no
     const x = HH.cli(m.d, 'ship'); assert.equal(x.code, 1, b); assert.match(x.err, new RegExp(b));
     assert.deepEqual(calls(), []); assert.equal(git(m.origin, 'rev-parse refs/heads/' + b).stdout, before, b + ' untouched on origin');
   }
+});
+
+// ---- review round 1 fixes (.flow/REVIEW.md) ----
+test('auto-ship fix 1: this file makes its temp folders through test/tmp.js', () => {
+  const t = fs.readFileSync(__filename, 'utf8'); assert.ok(!new RegExp('mkdtemp' + 'Sync').test(t)); assert.match(t, /test\/tmp/);
+});
+
+test('auto-ship fix 3: the user\'s own /flow ok at an auto flow\'s result still keeps the run folder; ship refuses until it is committed', () => {
+  const { d, origin } = repo(); atResult(d, 'auto');
+  assert.match(HH.say(d, '/flow ok').out, /approved the result/);
+  const s = HH.state(d); assert.match(s.runDir, /^docs\/flow-runs\//); assert.ok(fs.existsSync(d + '/' + s.runDir + '/result.html'));
+  const no = HH.cli(d, 'ship'); assert.equal(no.code, 1); assert.match(no.err, /not committed/); assert.ok(!remoteHas(origin, 'feat/x'));
+  ok(git(d, 'add -A')); ok(git(d, 'commit -qm records')); reset();
+  const r = HH.cli(d, 'ship'); assert.equal(r.code, 0, r.err); assert.ok(remoteHas(origin, 'feat/x'));
+});
+
+test('auto-ship fix 3: a closed auto flow with no run folder (the write failed): ship writes it itself, then refuses until it is committed', () => {
+  const { d, origin } = repo(); atResult(d, 'auto'); assert.equal(HH.cli(d, 'auto-ok').code, 0);
+  const was = HH.state(d).runDir; fs.rmSync(d + '/' + was, { recursive: true, force: true }); HH.setState(d, { runDir: undefined });
+  assert.equal(HH.state(d).runDir, undefined);
+  const no = HH.cli(d, 'ship'); assert.equal(no.code, 1); assert.doesNotMatch(no.err, /this flow has none/); assert.match(no.err, /not committed/);
+  assert.equal(HH.state(d).runDir, was); assert.ok(fs.existsSync(d + '/' + was + '/result.html'), 'ship wrote the folder'); assert.ok(!remoteHas(origin, 'feat/x'));
+  ok(git(d, 'add -A')); ok(git(d, 'commit -qm records')); reset();
+  assert.equal(HH.cli(d, 'ship').code, 0); assert.ok(remoteHas(origin, 'feat/x'));
+});
+
+test('auto-ship fix 8: the develop branch is snapshotted at the close; ship refuses a changed, unsafe or main-like name, and pushes nothing', () => {
+  const cases = [['main', /branches\.develop/], ['master', /branches\.develop/], ['--upload-pack=x', /branches\.develop/], ['staging', /changed/]];
+  for (const [name, why] of cases) {
+    const { d, origin } = repo(); autoClosed(d); assert.equal(HH.state(d).trunk, 'develop', 'the snapshot');
+    fs.writeFileSync(d + '/agentio.config.json', JSON.stringify({ branches: { main: 'main', develop: name } })); ok(git(d, 'add -A')); ok(git(d, 'commit -qm cfg'));
+    const r = HH.cli(d, 'ship'); assert.equal(r.code, 1, name); assert.match(r.err, why, name); assert.deepEqual(calls(), [], name); assert.ok(!remoteHas(origin, 'feat/x'), name);
+  }
+  const one = repo({ develop: 'main' }); autoClosed(one.d); // a single-trunk project: develop is main from the start
+  const r = HH.cli(one.d, 'ship'); assert.equal(r.code, 1); assert.match(r.err, /branches\.develop/); assert.deepEqual(calls(), []); assert.ok(!remoteHas(one.origin, 'feat/x'));
+  const good = repo({ develop: 'staging' }); autoClosed(good.d); assert.equal(HH.state(good.d).trunk, 'staging');
+  assert.equal(HH.cli(good.d, 'ship').code, 0); assert.ok(calls().some((c) => /^pr create --base staging /.test(c)));
+});
+
+test('auto-ship fix 9: a stopped auto flow never pushes master, develop or origin\'s default branch', () => {
+  for (const b of ['master', 'develop', 'trunk']) {
+    const { d, origin } = repo({ develop: 'staging' }); atResult(d, 'auto', 'src/login.js', { reviewOpen: true });
+    assert.equal(HH.cli(d, 'auto-stop', 'the review still fails').code, 0); ok(git(d, 'branch -m ' + b));
+    if (b === 'trunk') ok(git(d, 'symbolic-ref refs/remotes/origin/HEAD refs/remotes/origin/trunk'));
+    reset(); const r = HH.cli(d, 'ship'); assert.equal(r.code, 1, b); assert.match(r.err, new RegExp(b)); assert.ok(!remoteHas(origin, b), b); assert.deepEqual(calls(), []);
+  }
+});
+
+test('auto-ship fix 10: a secret in the explain page or the log: docs/flow-runs is not written; ship says why and pushes nothing', () => {
+  const key = 'gh' + 'p_' + 'Ab1Cd2Ef3Gh4Ij5Kl6Mn7Op8Qr9St0Uv1Wx2';
+  const { d, origin } = repo(); atResult(d, 'auto'); fs.writeFileSync(d + '/.flow/explain.html', '<html>the token is ' + key + '</html>');
+  const r = HH.cli(d, 'auto-ok'); assert.equal(r.code, 0, r.err); assert.match(r.out, /could not be written/); assert.match(r.out, /API key or token/);
+  assert.ok(!fs.existsSync(d + '/docs/flow-runs'), 'no run folder'); assert.equal(HH.state(d).runDir, undefined);
+  reset(); const s = HH.cli(d, 'ship'); assert.equal(s.code, 1); assert.match(s.err, /API key or token/); assert.deepEqual(calls(), []); assert.ok(!remoteHas(origin, 'feat/x'));
+  fs.writeFileSync(d + '/.flow/explain.html', '<html>clean</html>'); require('../flow-timeline').add(d, { k: 'note', text: key }); // the log holds a key
+  assert.throws(() => require('../flow-stats').writeRun(d, HH.state(d)), /API key or token/); assert.ok(!fs.existsSync(d + '/docs/flow-runs'), 'no folder left');
 });

@@ -237,8 +237,9 @@ const autoMode = (state) => require('./flow-mode').mode(state) === 'auto';
  *  In auto mode the plan and the result are no stop for the user (autoStop says what the agent does there); any: the stop in any
  *  mode, for the user's own bare ok, which still approves it. */
 function stopWaiting(state, any) {
-  const plan = any || !autoMode(state) ? planWaits(state) : null;
-  if (plan) return 'approve the ' + plan + ' ' + (plan === 'plan' ? 'page ' : '') + '(.flow/plan.html). Reply /flow ok, or say what to change.';
+  // A changed plan (a replan) is the user's stop in auto mode too: plan changes only come from the user's words, so only their own ok approves it.
+  const plan = any || !autoMode(state) || planWaits(state) === 'changed plan' ? planWaits(state) : null;
+  if (plan) return 'approve the ' + plan + ' ' + (plan === 'plan' ? 'page ' : '') + '(.flow/plan.html). Reply /flow ok, or say what to change.' + (plan !== 'plan' && autoMode(state) ? ' Auto mode too: only the user\'s own /flow ok approves a changed plan.' : '');
   if (state.phase === 'explain' && !state.approvals.explain && (any || !autoMode(state))) return 'check the explain page (.flow/explain.html). Reply /flow ok, or say what is wrong.';
   return null;
 }
@@ -246,7 +247,7 @@ function stopWaiting(state, any) {
 function autoStop(state) {
   if (autoMode(state) && state.phase === 'explain' && !state.approvals.explain) return 'Auto mode (the user\'s pick): the result waits for no one. Once the explain page is built, the last full run is GREEN and the review passed, close the flow yourself: run STATE auto-ok. If it refuses: fix what it names and run it again (up to 2 retries), then try another way; still failing: run STATE auto-stop "<why>" and post its CRITICAL line in the chat. Never ship a problem.';
   const plan = autoMode(state) ? planWaits(state) : null;
-  if (!plan) return null;
+  if (plan !== 'plan') return null; // a changed plan is the user's stop (stopWaiting), never auto-ok's
   return 'Auto mode (the user\'s pick): the ' + plan + ' waits for no one. Once a fresh critic signed this exact plan (.flow/PLAN-CRITIC.md) and .flow/plan.html is built from it, approve it yourself: run STATE auto-ok. Never approve it unsigned; a critic blocker: fix and have it re-signed (up to 2 retries), then try another way.';
 }
 function waiting(state, any) {

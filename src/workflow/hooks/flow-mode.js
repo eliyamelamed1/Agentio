@@ -1,17 +1,30 @@
 'use strict';
 // How a flow runs: "plan" (today: the user approves the plan and the result) or "auto" (the agent approves its own plan after a fresh
-// critic signs it, and ships green work to develop). The user picks it every task: a line "Mode: auto" / "Mode: plan" in their answer
-// to the questions page, or the whole typed message "flow auto" / "flow plan" (also "Mode: auto" alone) before the plan is approved.
+// critic signs it, and ships green work to develop). The user picks it every task: "Mode: auto" / "Mode: plan" as the last segment of
+// their answer to the questions page (fromAnswer), or the whole typed message "flow auto" / "flow plan" (also "Mode: auto" alone)
+// before the plan is first approved.
 // Only flow-turn.js sets it, from the person's own typed words (flow-said.js), with a receipt; it is kept in the flow state (state.mode).
 // A flow with no mode (an old one, or one not picked yet) is Plan mode: never auto.
 const MODES = ['plan', 'auto'];
-const LINE = /^[ \t]*mode:[ \t]*(auto|plan)[ \t]*$/im; // a line of its own in the answer, any case
+const PART = /^mode:\s*(auto|plan)$/i; // the whole last segment of the answer, any case
+const NOTES = /<(system-reminder|system-note)\b[^>]*>[\s\S]*?<\/\1>/gi; // an app's notes are never the user's answer
+const AGENT_MODE = /mode:\s*(auto|plan)/i; // that text in a file the agent wrote (questions.json) can reach the copied answer
 /** The mode of a flow: "auto" only when it was picked; anything else is "plan". */
 const mode = (state) => (state && state.mode === 'auto' ? 'auto' : 'plan');
 /** True when the user picked a mode for this flow. */
 const chosen = (state) => !!state && MODES.includes(state.mode);
-/** The mode a pasted answer names on a line of its own, or null. */
-function fromAnswer(text) { const m = LINE.exec(String(text || '')); return m ? m[1].toLowerCase() : null; }
+/** The mode a pasted answer names, or null: only as its final segment, the last non-empty line and in it the last " · " part (the
+ *  page's joined line ends with it; the page-look page puts it on a line of its own), never a line inside an answer. */
+function fromAnswer(text) {
+  const lines = String(text || '').replace(NOTES, '').split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+  const m = lines.length ? PART.exec(lines[lines.length - 1].split(/\s+·\s+/).pop().trim()) : null;
+  return m ? m[1].toLowerCase() : null;
+}
+/** True when the agent's own questions file holds "Mode: auto|plan" anywhere: a label or title could carry the user's pick into the
+ *  copied answer, so the answer's mode is then not taken (the user types flow auto / flow plan instead). dir: the project. */
+function agentWrote(dir) {
+  try { return AGENT_MODE.test(require('fs').readFileSync(require('./flow-lib').flowDir(dir) + '/questions.json', 'utf8')); } catch (e) { return false; }
+}
 /** Sets the mode (the caller has checked the words are the user's and leaves the receipt). Returns the line for this turn. */
 function set(state, to) {
   state.mode = to;
@@ -26,4 +39,4 @@ const required = () => process.env.AGENTIO_TEST !== '1' || process.env.AGENTIO_M
 const why = (state) => (chosen(state) || !required() ? null : 'no mode is chosen for this task. Ask the user to pick one: a line "Mode: auto" or "Mode: plan" in their answer, or type flow auto / flow plan.');
 /** The status line. */
 const line = (state) => 'Mode: ' + mode(state) + (chosen(state) ? '' : ' (not chosen yet; Plan until then)');
-module.exports = { MODES, mode, chosen, fromAnswer, set, late, why, line };
+module.exports = { MODES, mode, chosen, fromAnswer, agentWrote, set, late, why, line };

@@ -8,7 +8,7 @@ const ENT = { '&quot;': '"', '&#34;': '"', '&#39;': "'", '&apos;': "'", '&lt;': 
 const unescape = (s) => s.replace(/&(?:quot|#34|#39|apos|lt|gt|amp);/g, (m) => ENT[m]);
 const NOT_TYPED = /<coordinator-relay>|\[SYSTEM NOTIFICATION - NOT USER INPUT\]/; // a relay or an app notice
 // A relay can also arrive bare, without its <coordinator-relay> wrapper: the prompt then starts with the app's own relay tag.
-const BARE_RELAY = /^\s*<relay\b[^>]*\bfrom="/;
+const BARE_RELAY = /^\s*<relay\b[^>]*\bfrom=["']/;
 // What an app may put before the envelope: reminders, notes, an upload line (@"/path" ...).
 const LEAD = /^\s*(?:<(system-reminder|system-note)\b[^>]*>[\s\S]*?<\/\1>|@"[^"\n]*")/;
 /** The person's own words in a prompt; '' when the prompt is not a person's message. */
