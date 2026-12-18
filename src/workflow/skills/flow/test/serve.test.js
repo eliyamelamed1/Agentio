@@ -166,6 +166,7 @@ test('the server exits when .flow is removed, and after the idle limit', async (
 test('a recorded server that stops on idle removes its serve.json, and a running wait ends', async () => {
   const dir = project(); const s = await start(dir, await freeBase(1), { FLOW_SERVE_IDLE_MS: '1500' }, ['--record']);
   assert.ok(s.line, s.err); assert.equal(JSON.parse(fs.readFileSync(dir + '/.flow/serve.json', 'utf8')).pid, s.child.pid);
+  if (process.platform !== 'win32') assert.equal(fs.statSync(dir + '/.flow/serve.json').mode & 0o777, 0o600, 'the record holds the token: the owner only');
   const w = cp.spawn(process.execPath, [SERVE, 'wait', '--dir', dir], { env: env() }); kids.push(w);
   let out = ''; w.stdout.on('data', (b) => { out += b; });
   await exited(s.child, 5000);

@@ -45,7 +45,8 @@ function firstLine(dir) {
 function start(dir) {
   const args = [SERVE, '--dir', dir, '--record'].concat(/^\d+$/.test(process.env.FLOW_SERVE_PORT || '') ? ['--port', process.env.FLOW_SERVE_PORT] : []);
   fs.rmSync(file(dir), { force: true });
-  const out = fs.openSync(logFile(dir), 'w');
+  fs.rmSync(logFile(dir), { force: true });
+  const out = fs.openSync(logFile(dir), 'w', 0o600); // the log holds the link with its token: the owner's account only
   const child = require('child_process').spawn(process.execPath, args, { detached: true, stdio: ['ignore', out, out], windowsHide: true });
   fs.closeSync(out);
   child.unref();

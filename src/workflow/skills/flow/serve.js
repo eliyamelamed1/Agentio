@@ -29,7 +29,8 @@ const WAIT_MS = 500;
 
 const flowFile = (dir, f) => path.join(dir, '.flow', f);
 function readJson(file, fallback) { try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch (e) { return fallback; } }
-function writeJson(file, x) { fs.writeFileSync(file + '.tmp', JSON.stringify(x, null, 2) + '\n'); fs.renameSync(file + '.tmp', file); }
+const OWNER_ONLY = 0o600; // the saved answers, the chat and the record (it holds the token): no other local account reads them
+function writeJson(file, x) { fs.writeFileSync(file + '.tmp', JSON.stringify(x, null, 2) + '\n', { mode: OWNER_ONLY }); fs.renameSync(file + '.tmp', file); }
 const questionsData = (dir) => JSON.parse(fs.readFileSync(flowFile(dir, 'questions.json'), 'utf8'));
 // the questions at the page's positions: questions, then the follow-ups it shows
 const questionList = (data) => (data.questions || []).concat((data.followUps || []).slice(0, MAX_FOLLOW_UPS));
