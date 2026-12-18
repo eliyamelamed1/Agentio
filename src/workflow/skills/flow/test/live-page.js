@@ -1,7 +1,7 @@
 'use strict';
 // Every page wears the live look (parts/interview-live.js, owner decision 18 Dec). It adds its own scripts around the page's: one early
-// script in <head> (saved theme and language) and three at the end (translateRuntime, liveRuntime, chat). An interview page's data line
-// becomes `const D_HE = {...};\nconst D = <lang is he> ? D_HE : {...};`. These helpers give a test the page's own script and its English D.
+// script in <head> (saved theme and language) and three at the end (translateRuntime, liveRuntime, chat). An interview page's data:
+// `const D_HE = <lang is he> ? {...} : null;` then the plain `const D = {...};` line. These helpers give a test the page's own script and its English D.
 const LIVE_SCRIPT = /^\((?:function\(\)\{try\{var t=localStorage|function (?:translateRuntime|liveRuntime|chat)\()/;
 
 /** The bodies of the page's own <script> tags, in order, without the live look's. */

@@ -243,7 +243,8 @@ const scriptOf = (reply) => '(function(){'
   + 'impl.addEventListener("click",function(){press(impl,"implement",reply,".")});'
   + 'chg.addEventListener("click",function(){st.textContent="Write what to change in the chat."})})();';
 
-// ctx (optional) = { reply, modules, missed, type }: reply is the word Approve copies ("/flow ok"; a chat passes "ok"); modules { m, dir } | { none: true } (the "What we change" picture); missed the content of
+// ctx (optional) = { reply, modules, missed, type }: reply is the word Approve copies ("/flow ok"; a chat passes "ok"); modules { m, dir }
+// | { none: true } (the "What we change" picture); missed the content of
 // .flow/plan-missed.json (the files the plan missed, under their tickets); type the flow's type (a research plan has no picture line).
 function planPage(data, ctx) {
   const c = ctx || {};

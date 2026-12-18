@@ -4,7 +4,7 @@
 // the language switch), the questions page shows no list of questions above the question, the footer is one row of the page's own
 // buttons. On every page and at every width: no page marks (the typed `flow page ...` verbs still work; only the page UI went).
 const test = require('node:test'); const assert = require('node:assert');
-const fs = require('fs'); const os = require('os'); const path = require('path');
+const fs = require('fs'); const path = require('path');
 const { chromium } = require('playwright');
 const { planPage } = require('../parts/plan.js');
 const { buildPage } = require('../parts/build.js');

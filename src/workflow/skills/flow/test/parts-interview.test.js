@@ -189,7 +189,9 @@ test('the page script has the right data: groups in order, the pick marked, the 
   const h = I.interviewPage(newData());
   const run = pageScript(h); // the page's own script; the live look's scripts follow it
   assert.match(run, /const CERT_GOAL = 90, MAX_EXTRA = 12;/);
-  assert.match(run, /^const D = document\.documentElement\.lang === "he" \? D_HE : \{/m, 'const D = ... {...} line');
+  assert.match(run, /^const D = \{/m, 'const D = {...} line (as the plain page has it: flow-mode.js reads it)');
+  assert.match(run, /^const D_HE = document\.documentElement\.lang === "he" \? \{/m, 'the Hebrew data, used only in Hebrew');
+  assert.match(run, /^if \(D_HE\) Object\.assign\(D, D_HE\);$/m);
   const D = englishData(run);
   assert.equal(D.sure, 72); assert.equal(D.title, 'Redesign the settings page');
   assert.deepEqual(D.q.map((q) => q.short), ['Pages', 'Layout', 'Check', 'Dark mode', 'Time', 'Old address']); // base questions, then follow-ups

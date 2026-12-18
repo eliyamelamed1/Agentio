@@ -34,7 +34,8 @@ const run = (input) => parts(input).map((p) => p.text).join('\n') + '\n';
  *  so it is a message to answer, not the answers. A hand-typed reply in any language, or the page's copied text, still counts. */
 function plainQuestion(dir, text) {
   if (!/[?\u061f]\s*$/.test(text)) return false;
-  const low = text.toLowerCase(); const names = [];
+  const low = text.toLowerCase();
+  const names = [];
   try {
     const q = JSON.parse(fs.readFileSync(L.flowDir(dir) + '/questions.json', 'utf8'));
     for (const x of q.questions || []) { names.push(x.label, x.key); for (const o of x.options || []) names.push(o.title, o.id && String(o.id).length > 1 ? o.id : null); }
@@ -324,11 +325,11 @@ function turn(input) {
     const good = stop ? C.line(dir, state) : null; // a stop where the work is saved: a good moment to type /compact (flow-compact.js)
     phase.push(
       '[flow] Task: ' + state.task + ' (type: ' + state.type + ')',
-      'Start your reply with this step list (= your task list) as a "- " list, one step per line, then ONE short line on what you do next:',
+      'Start your reply with this step list (your task list), one step per line, then ONE short line on what you do next:',
       L.stepList(state).split('\n').map((l) => '- ' + l).join('\n'),
       wait ? 'NEED YOU: ' + wait + '\nEnd your reply with: 🔴 Need you: <that, in under 12 words>. Do not continue past this point.' + (good ? '\n' + good : '') : 'Nothing waits for the user. Keep going alone; do not ask for permission.' + (L.autoStop(state) ? '\n' + L.autoStop(state) : ''),
       'Commands: STATE = ' + STATE_CLI + ' · PAGE = ' + PAGE_CLI + ' (run from the repo root).',
-      'Rules: follow the flow skill. Change phase only with: STATE next (it checks the gate). Stay inside the task files. Record decisions in .flow/DECISIONS.md, out-of-scope ideas in .flow/LATER.md.'
+      'Rules: follow the flow skill. Change phase only by STATE next. Stay in the task files. Decisions go to .flow/DECISIONS.md, other ideas to .flow/LATER.md.'
     );
     // Words mid-work (4 words or more; no approval, command or ok-word) may change the task: replan in place (flow-replan.js). A harness
     // notice (a background task done, a helper's hand-back) is not the user's words (RP.fromUser).

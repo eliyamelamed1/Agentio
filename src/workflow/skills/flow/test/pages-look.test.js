@@ -5,7 +5,7 @@
 // marks since the phone layout B) and the floating chat.
 // The Hebrew switch changes the UI strings (rtl, Heebo); the data of a page (its titles, rules, tickets) stays in the language it was written in.
 const test = require('node:test'); const assert = require('node:assert');
-const fs = require('fs'); const os = require('os'); const path = require('path');
+const fs = require('fs'); const path = require('path');
 const { chromium } = require('playwright');
 const { planPage } = require('../parts/plan.js');
 const { buildPage } = require('../parts/build.js');

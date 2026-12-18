@@ -1,5 +1,6 @@
 'use strict';
-// The "live" look of every page (owner, 18 Dec: the default; `"look": "live"` in an older file changes nothing). Optional `he`, the Hebrew text of the fields
+// The "live" look of every page (owner, 18 Dec: the default; `"look": "live"` in an older file changes nothing). Optional `he`, the Hebrew
+// text of the fields
 // it overrides, same shape). parts/interview.js builds the plain page, and livePage() dresses it:
 //   - Understand is its own first screen (the task in short), a Next button in the footer goes to the questions
 //   - one footer on every screen, one row of the page's own buttons: Back, Use recommended, Next, Plan, Auto (no page marks, owner 18 Dec)
@@ -118,8 +119,10 @@ const understandCss = () => (CSS.match(/\.ivdlg [^{]*\{[^}]*\}/g) || []).map((r)
 // the early script: the saved language and theme are on the page before it paints
 const EARLY = '<script>(function(){try{var t=localStorage.getItem("iv-theme");if(t)document.documentElement.setAttribute("data-iv-theme",t);'
   + 'if(localStorage.getItem("iv-lang")==="he"){document.documentElement.lang="he";document.documentElement.dir="rtl";}}catch(e){}})();</script>';
-// the page's own script holds D; in Hebrew it holds the Hebrew data (D_HE) instead
-const HE_DATA_PRELUDE = (dHe) => 'const D_HE = ' + json(dHe) + ';\nconst D = document.documentElement.lang === "he" ? D_HE : ';
+// the page's own script holds D; in Hebrew the Hebrew data (D_HE) replaces its fields before anything reads it. The "const D = {...};"
+// line stays as the plain page has it: flow-mode.js and rebuild-interviews.js read the questions from that one line.
+const HE_DATA_PRELUDE = (dHe) => 'const D_HE = document.documentElement.lang === "he" ? ' + json(dHe) + ' : null;\nconst D = ';
+const HE_DATA_APPLY = 'if (D_HE) Object.assign(D, D_HE);\n';
 
 const call = (fn, args) => '<script>(' + fn.toString() + ')(' + args.map(json).join(',') + ');</script>';
 const replaceOnce = (page, find, put, what) => {
@@ -148,6 +151,8 @@ function livePage(data, ctx, plainPage, pageData) {
 
   let page = plainPage(enData, ctx);
   page = replaceOnce(page, 'const D = ', HE_DATA_PRELUDE(pageData(heData)), 'const D');
+  if (!/\nconst CERT_GOAL = [^\n]*\n/.test(page)) throw new Error('interview look: the plain page has no CERT_GOAL line');
+  page = page.replace(/\nconst CERT_GOAL = [^\n]*\n/, (m) => m + HE_DATA_APPLY);
   return dress(page, {
     css: '<style>' + understandCss() + '</style>', top: topHtml(true),
     tail: call(translateRuntime, [exact, HE.patterns]) + call(liveRuntime, [Object.assign({}, ui, { html })]) + call(chat, []),

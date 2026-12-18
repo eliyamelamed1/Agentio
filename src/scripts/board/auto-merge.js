@@ -3,7 +3,8 @@
 // ship labeled `auto-merge` and GitHub reports clean, through REST only. Clean means mergeable and every required check of develop
 // passed (develop is protected, admins too), so nothing merges past a red or running check. It never merges a draft, a fork, or a pull
 // request that changes an owner-only file (flow-owner.js, issue 139): the CI and secret files, the installer, this script and the
-// board scripts beside it, the list itself, and the guard rules for secrets, force pushes and pushes to main; kit changes merge. After a merge it starts the workflows a merge by the Action's own token would not start: the board
+// board scripts beside it, the list itself, and the guard rules for secrets, force pushes and pushes to main; kit changes merge. After a
+// merge it starts the workflows a merge by the Action's own token would not start: the board
 // (Staging), the board page, the release pull request and ci on develop.
 // Run by the Action from develop's own copy, never the pull request's (workflow_run, schedule, dispatch: no pull_request trigger).
 const path = require('path');

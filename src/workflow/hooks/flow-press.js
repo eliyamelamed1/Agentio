@@ -29,16 +29,22 @@ function printed(resp) {
 function comments(out) {
   const got = [];
   for (const b of out.matchAll(/^=== BEGIN ARTIFACT COMMENTS ([0-9a-f]{6,32}) —.*$/gm)) {
-    const tok = b[1]; const from = b.index + b[0].length;
+    const tok = b[1];
+    const from = b.index + b[0].length;
     const end = out.indexOf('\n=== END ARTIFACT COMMENTS ' + tok + ' ===', from);
     if (end < 0) continue;
-    const body = out.slice(from, end).split('\n'); const viewer = '      ' + tok + '| ';
-    let thread = null; let anchor = null; let cur = null;
+    const body = out.slice(from, end).split('\n');
+    const viewer = '      ' + tok + '| ';
+    let thread = null;
+    let anchor = null;
+    let cur = null;
     for (const line of body) {
       if (line.startsWith(viewer) || line === viewer.trimEnd()) { if (cur) cur.lines.push(line.slice(viewer.length)); continue; }
       cur = null;
-      const t = /^Thread (\S+)$/.exec(line); if (t) { thread = t[1]; anchor = null; continue; }
-      const a = /^ {2}\[anchored at\] (\S+)$/.exec(line); if (a && thread) { anchor = a[1]; continue; }
+      const t = /^Thread (\S+)$/.exec(line);
+      if (t) { thread = t[1]; anchor = null; continue; }
+      const a = /^ {2}\[anchored at\] (\S+)$/.exec(line);
+      if (a && thread) { anchor = a[1]; continue; }
       const w = /^ {2}\[(.+) — (\d{4}-\d\d-\d\dT\d\d:\d\d)\]$/.exec(line);
       if (w && thread) { cur = { thread, anchor, who: w[1], at: w[2], lines: [] }; got.push(cur); }
     }
@@ -78,9 +84,11 @@ function run(input) {
   const seen = Array.isArray(state.pressSeen) ? state.pressSeen : [];
   const found = comments(printed(input.tool_response));
   for (const c of found.slice().reverse()) { // the newest last in the tool's order: read it first
-    const p = pressOf(c, dir, state); const key = c.thread + '@' + c.at;
+    const p = pressOf(c, dir, state);
+    const key = c.thread + '@' + c.at;
     if (!p || seen.includes(key)) continue;
-    state.pressSeen = seen.concat(key).slice(-SEEN_MAX); L.writeState(dir, state);
+    state.pressSeen = seen.concat(key).slice(-SEEN_MAX);
+    L.writeState(dir, state);
     const said = require('./flow-turn').run(Object.assign({}, input, { hook_event_name: 'UserPromptSubmit', prompt: frame(p.text, c.anchor) }));
     return JSON.stringify({ hookSpecificOutput: { hookEventName: 'PostToolUse', additionalContext: '[flow] The owner\'s press on the ' + p.kind + ' page was read from the comments tool (Mode: ' + p.mode + ').\n' + said } });
   }

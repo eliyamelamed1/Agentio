@@ -42,10 +42,13 @@ function indexText(entries) {
 /** Opens every unlinked "- Issue: <title>" line of text as a Backlog issue and writes " (#N)" after it. open(title, body) returns the
  *  issue number or throws. Returns { text, opened: [{ title, number }], failed: why or null }: a failure stops the rest, nothing else. */
 function openIssues(text, open, from) {
-  const lines = String(text).split('\n'); const opened = [];
+  const lines = String(text).split('\n');
+  const opened = [];
   for (const l of issueLines(text).filter((x) => !x.linked)) {
-    let number; try { number = open(l.title, from); } catch (e) { return { text: lines.join('\n'), opened, failed: String(e.message || e) }; }
-    lines[l.index] = lines[l.index].replace(/\s*$/, '') + ' (#' + number + ')'; opened.push({ title: l.title, number });
+    let number;
+    try { number = open(l.title, from); } catch (e) { return { text: lines.join('\n'), opened, failed: String(e.message || e) }; }
+    lines[l.index] = lines[l.index].replace(/\s*$/, '') + ' (#' + number + ')';
+    opened.push({ title: l.title, number });
   }
   return { text: lines.join('\n'), opened, failed: null };
 }
@@ -68,7 +71,8 @@ function write(projectDir, { task, type, date, retro, decision, open }) {
   let name = base; for (let i = 2; fs.existsSync(path.join(dir, name + '.md')); i++) name = base + '-' + i;
   const dec = decision && decision.file ? '[' + path.posix.basename(decision.file, '.md') + '](' + path.posix.relative(rel, decision.file) + ')'
     : 'none (' + String((decision && decision.none) || '').replace(/\s+/g, ' ').trim() + ')';
-  let body = String(retro || '').replace(/^# .*\r?\n+/, '').trim(); let issues = null;
+  let body = String(retro || '').replace(/^# .*\r?\n+/, '').trim();
+  let issues = null;
   if (open && issueLines(body).some((l) => !l.linked)) { issues = openIssues(body, open, 'From the retro of "' + String(task || 'Flow').replace(/\s+/g, ' ').trim() + '" (' + date + '): ' + rel + '/' + name + '.md'); body = issues.text; }
   const text = '# ' + String(task || 'Flow').replace(/\s+/g, ' ').trim() + '\n\n- **Date:** ' + date + (type ? ' · **Type:** ' + type : '') + ' · **Decision:** ' + dec + '\n\n' + (body || '(no lessons)') + '\n';
   fs.writeFileSync(path.join(dir, name + '.md'), text);

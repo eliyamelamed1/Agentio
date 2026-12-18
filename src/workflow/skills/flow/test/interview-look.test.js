@@ -4,7 +4,7 @@
 // The real-browser test builds the page, opens it in Hebrew and checks the three things that broke before: it starts on Understand,
 // the footer is one box on every screen, and no English shows except the command words.
 const test = require('node:test'); const assert = require('node:assert');
-const fs = require('fs'); const os = require('os'); const path = require('path');
+const fs = require('fs'); const path = require('path');
 const { chromium } = require('playwright');
 const I = require('../parts/interview.js');
 const V = require('../parts/validate.js');

@@ -82,7 +82,7 @@ test('PAGE explain: an open review refuses an empty review.left, and the page le
   assert.match(r.html, /var X=\[\{"id":"rev"/, 'the review item comes first');
 });
 test('a closed review: the explain page is as before', () => {
-  const d = project(); at(d, 'explain'); const r = buildExplain(d, []); assert.equal(r.code, 0, r.err); assert.doesNotMatch(r.html, /still failing/);
+  const d = project(); at(d, 'explain'); const r = buildExplain(d, []); assert.equal(r.code, 0, r.err); assert.doesNotMatch(require('../../skills/flow/test/live-page.js').withoutLook(r.html), /still failing/); // the live look's word list names it
 });
 test('an ok on an explain page built before the open findings led it approves nothing', () => {
   const d = project(); at(d, 'explain', { reviewOpen: true, reviewRounds: 4, reviewFindings: '.flow/REVIEW-4.md' });
