@@ -42,3 +42,9 @@ ScheduleWakeup, RemoteTrigger and MCP send-later or trigger tools, which the gua
   the kit's own keys `applies` and `reviews`.
 - Skills load from `.claude/skills/<name>/SKILL.md`, agents from `.claude/agents/<name>.md`; both by their `name`.
 - Model aliases: the values in `team/models.json` and the agents' `model:` field.
+
+## Sessions and background commands
+
+- The questions page served on the owner's machine (`workflow/hooks/flow-serve.js`): a background Bash command's exit starts
+  Claude's next turn (`serve.js wait` ends on an owner's chat message), and `CLAUDE_CODE_REMOTE=true` marks a Claude Code cloud
+  session, where the owner's browser cannot reach the server, so nothing starts there (`cloud()`).
