@@ -21,7 +21,12 @@ const L = require('./flow-lib');
 const CHECK_SEC = 120; const PUSH_SEC = 240; const GH_SEC = 60; const OFF_SEC = 10; const START_SEC = 10;
 const CMD = 'node "' + L.norm(__dirname) + '/flow-state.js" ship';
 /** A file only the owner merges (what checks the work, the kit, its merge rules): its pull request gets no auto-merge. */
-const CHECKER = (f) => L.ownerMerges(f); // the one owner-only list the auto-merge Action reads too (flow-lib ownerMerges)
+const CHECKER = (f) => L.ownerMerges(f); // the one owner-only list the auto-merge Action reads too (flow-owner.js)
+// The kit's files: its installed copy, and in the kit's own repo its sources. A kit change merges by itself when green (issue 139), so
+// the body names each kit file the merge touches: the owner sees it after the fact.
+const KIT = /^(\.claude\/|src\/(workflow|guards|guides|team|factory|scripts|evals)\/|run-tests\.js$)/;
+const KIT_MAX = 40;
+const kitLines = (files) => { const k = [].concat(files || []).filter((f) => KIT.test(f)); return k.length ? ['', 'Kit files this merge changes (' + k.length + '):'].concat(k.slice(0, KIT_MAX).map((f) => '- ' + f), k.length > KIT_MAX ? ['- … and ' + (k.length - KIT_MAX) + ' more'] : []) : []; };
 // The checks that would turn GitHub red at once, each run only where its files are (the kit's own repo).
 const CHEAP = [
   { files: ['install.js', 'modules.json', 'src/workflow/hooks/flow-state.js'], args: ['install.js', '--home', '--check', '.'] },
@@ -210,8 +215,9 @@ function ship(dir, root, state, args) {
     // a card taken from Approved (task) had no interview, so the choices the agent made in its place follow (flow-state approvedChoices).
     const choices = Array.isArray(state.choices) && state.choices.length ? ['', 'Choices made with no interview (the card was approved on the board):'].concat(state.choices) : [];
     const dropped = Array.isArray(state.autoDropped) && state.autoDropped.length ? ['', 'Files the work was blocked on, dropped by Auto (the final work never needed them):'].concat(state.autoDropped.map((f) => '- ' + f)) : [];
+    const kit = own ? kitLines(names(git(dir, ['diff', '--name-only', 'origin/' + trunk + '...HEAD']))) : []; // a kit change merges by itself: named here
     const told = own ? [(state.mode === 'implement' ? 'Implement (the user\'s press; the user approved the result)' : 'Auto mode (the user\'s pick)') + ': merges into ' + trunk + ' (Staging) when green; the owner releases it to ' + main + '.', '',
-      'Result page: ' + state.runDir + '/result.html · log: ' + state.runDir + '/log.jsonl', '', 'Parked points auto mode decided:'].concat(require('./flow-approve').decided(state).length ? require('./flow-approve').decided(state) : ['- none'], choices, dropped).join('\n') + '\n'
+      'Result page: ' + state.runDir + '/result.html · log: ' + state.runDir + '/log.jsonl', '', 'Parked points auto mode decided:'].concat(require('./flow-approve').decided(state).length ? require('./flow-approve').decided(state) : ['- none'], choices, dropped, kit).join('\n') + '\n'
       : fresh && choices.length ? choices.slice(1).join('\n') + '\n' : null; // Plan mode: the approved card's choices still go in the body
     if (rest) { // REST needs a title: the flow's task, else the last commit's subject (what --fill would take)
       const t = title || git(dir, ['log', '-1', '--format=%s']).out || branch;
@@ -301,4 +307,4 @@ function startLines(dir, root) {
     return out.slice(0, 5);
   } catch (e) { return []; }
 }
-module.exports = { ship, off, startLines, records, mainOf, developOf, CHECKER, CMD };
+module.exports = { ship, off, startLines, records, mainOf, developOf, CHECKER, CMD, kitLines };

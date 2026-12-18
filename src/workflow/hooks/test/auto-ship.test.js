@@ -151,7 +151,7 @@ test('auto-ship: the develop branch comes from agentio.config.json branches.deve
 });
 
 test('auto-ship: a change to what checks the work still waits for the owner\'s merge in auto mode', () => {
-  const { d } = repo(); autoClosed(d, 'run-tests.js');
+  const { d } = repo(); autoClosed(d, 'src/guards/rules/secrets.js');
   const r = HH.cli(d, 'ship'); assert.equal(r.code, 0, r.err);
   assert.ok(calls().some((c) => /^pr create --base develop/.test(c))); assert.ok(!calls().some((c) => /^pr merge/.test(c)));
   assert.match(r.out, /You merge this one: only the owner merges a change to /);
