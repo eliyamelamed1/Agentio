@@ -89,7 +89,7 @@ async function desktopChecks(page, name, who) {
 }
 
 test('Phone layout — when a page is opened at phone width — should keep the top bar to one line and the footer to one row, with no marks', async () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'phone-layout-'));
+  const dir = require('../../../../../test/tmp.js').make('phone-layout-'); // the one way a test makes a temp folder
   const files = {};
   for (const [name, make] of Object.entries(PAGES)) { files[name] = path.join(dir, name + '.html'); fs.writeFileSync(files[name], make()); }
   for (const [name, make] of Object.entries(PAGES)) assert.doesNotMatch(make(), /class="pmarks|data-page-mark|id="marks"/, name + ': no marks in the built page');

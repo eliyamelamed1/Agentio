@@ -2,13 +2,14 @@
 // Retro issue (issue 125, flow 2): a retro lesson line "- Issue: <title>" becomes a Backlog issue. It used to be opened afterwards by
 // src/scripts/retro-issues.js, which wrote " (#N)" into the retro record the engine had already sealed, and the flow stopped for the
 // owner's "scope ok". Now STATE decision opens it before it writes and seals the record; offline it opens nothing, says so, and goes on.
-const test = require('node:test'); const assert = require('node:assert'); const path = require('path'); const os = require('os');
+const test = require('node:test'); const assert = require('node:assert'); const path = require('path');
 const { fs, project, cli, at, state } = require('./helper');
+const { tmp } = require('../../../guards/test/helper'); // a temp folder the helpers clean up
 const S = require('../flow-seal');
 
 /** A stand-in GitHub tool in a temp folder (a kit test runs no other): it opens issue 77 and logs the call. fail: it says no. */
 function fakeGh(fail) {
-  const g = fs.mkdtempSync(path.join(os.tmpdir(), 'ghretro-'));
+  const g = tmp('ghretro-');
   fs.writeFileSync(g + '/gh-fake.js', "const fs=require('fs');fs.appendFileSync(__dirname+'/calls',process.argv.slice(2).join(' ')+'\\n');"
     + (fail ? "process.stderr.write('gh: could not resolve host (HTTP 0)\\n');process.exit(1);" : "process.stdout.write('77\\n');"));
   if (process.platform === 'win32') fs.writeFileSync(g + '/gh.cmd', '@"' + process.execPath + '" "%~dp0gh-fake.js" %*\r\n');

@@ -82,7 +82,7 @@ async function open(browser, file, viewport, hebrew) {
 }
 
 test('Pages look — when the plan, build and result pages are built — should carry the theme, language switch and the shared footer', async () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pages-look-'));
+  const dir = require('../../../../../test/tmp.js').make('pages-look-'); // the one way a test makes a temp folder
   const files = {};
   Object.entries(Object.assign({ interview: interviewHtml }, PAGES)).forEach(([name, make]) => { files[name] = path.join(dir, name + '.html'); fs.writeFileSync(files[name], make()); });
   const browser = await chromium.launch();

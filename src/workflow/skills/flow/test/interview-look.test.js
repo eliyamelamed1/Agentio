@@ -125,8 +125,9 @@ async function chooseRecommendedUntilCheck(page) {
   }
 }
 
+const TMP = require('../../../../../test/tmp.js'); // the one way a test makes a temp folder (test/tmp-leak.test.js)
 test('Interview look — when built and opened in Hebrew — should start on Understand, keep one footer, show no English but commands', async () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'iv-look-'));
+  const dir = TMP.make('iv-look-');
   const file = path.join(dir, 'interview.html');
   fs.writeFileSync(file, I.interviewPage(liveData()));
   const browser = await chromium.launch();
@@ -176,7 +177,7 @@ test('Interview look — when built and opened in Hebrew — should start on Und
 });
 
 test('Interview look — in English with no `he` object — opens on Understand and Next reaches the questions', async () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'iv-look-'));
+  const dir = TMP.make('iv-look-');
   const file = path.join(dir, 'interview.html');
   const d = liveData(); delete d.he; fs.writeFileSync(file, I.interviewPage(d));
   const browser = await chromium.launch();
