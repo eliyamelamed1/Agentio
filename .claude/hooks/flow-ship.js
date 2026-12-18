@@ -171,7 +171,8 @@ function ship(dir, root, state, args) {
   if (again && again.sha !== head) {
     const since = names(git(dir, ['diff', '--name-only', again.sha, 'HEAD'])); hit = since ? since.find((f) => CHECKER(f) || L.isTestFile(f)) || null : 'the shipped commit is gone';
     if (hit) {
-      let r = G(['api', LABELS(again.pr)]); const v = r.ok ? json(r.out, null) : null;
+      let r = G(['api', LABELS(again.pr)]);
+      const v = r.ok ? json(r.out, null) : null;
       if (Array.isArray(v) && v.some((l) => l && l.name === AUTO_LABEL)) r = labelOff(G, again.pr);
       if (!r.ok || !Array.isArray(v)) return { code: 0, out: ['not merged: the fix changes ' + hit + ' and auto-merge of pull request #' + again.pr + ' could not be turned off first (' + (r.why || 'no answer') + '), so nothing was pushed.'], err: '' };
     }
@@ -236,7 +237,8 @@ function ship(dir, root, state, args) {
   if (!req.has) return done('Auto-merge not turned on: ' + (req.why ? 'GitHub did not answer which checks ' + trunk + ' requires (' + req.why + '). Run STATE ship again.' : trunk + ' has no required checks.'));
   // Auto-merge is the auto-merge label: the auto-merge Action (.github/workflows/auto-merge.yml) merges a labeled pull request once
   // GitHub reports it clean, also one that was green before this ship (GitHub's own auto-merge refuses those) and from any session.
-  r = G(['api', '-X', 'POST', LABELS(pr.number), '-f', 'labels[]=' + AUTO_LABEL]); if (!r.ok) return done('not merged: ' + r.why + '.');
+  r = G(['api', '-X', 'POST', LABELS(pr.number), '-f', 'labels[]=' + AUTO_LABEL]);
+  if (!r.ok) return done('not merged: ' + r.why + '.');
   return done('Merges when green: auto-merge is on (the auto-merge Action merges it).' + (trunk !== main ? ' It goes to ' + trunk + ' (Staging); the owner releases it to ' + main + '.' : ''));
 }
 /** The auto-merge label off a pull request; a label already gone is off. */

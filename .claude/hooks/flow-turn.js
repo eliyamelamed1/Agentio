@@ -221,7 +221,10 @@ function turn(input) {
     else if (verb === 'strict' || verb === 'trust') { /* the way, taken above for every flow (flow-loose.js): never an answer */ }
     else if (state.paused) { /* paused: no other command applies */ }
     else if (planPress && AP.waits(state) && !state.approvedPlan) { // the plan page's Auto / Implement button (flow-said page): the owner's own press is the plan ok and the mode
-      out.push(M.set(state, planPress)); receipt(dir, planPress + ' mode (the plan page press)'); kept(state, 'mode'); approve();
+      out.push(M.set(state, planPress));
+      receipt(dir, planPress + ' mode (the plan page press)');
+      kept(state, 'mode');
+      approve();
     }
     else if (verb === 'auto' || verb === 'plan') { // the mode, only before the plan ok (flow-mode.js)
       if (state.approvals.plan || state.approvedPlan) out.push(M.late(state)); // a plan was approved once: a replan (approvals.plan false again) is no new start
