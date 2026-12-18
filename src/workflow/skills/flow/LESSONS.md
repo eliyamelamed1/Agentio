@@ -22,3 +22,6 @@ One line per lesson: date · repo · the rule. Read at the start of every flow. 
 - 2026-12-18 · Agentio · A plan that changes what a page shows names the old tests and goldens that pin the old look; the guard never opens a kit test as an extra file, so a missed one stops the change mid-build.
 - 2026-12-18 · Agentio · A list that decides who may merge exists once, in code both sides read (ship and the merge Action): two lists drift into pull requests labeled and never merged, or merged without the owner.
 - 2026-12-18 · Agentio · Hash what the owner typed where the page carries it, in every form it is written (HTML, escaped, JSON) and only in place: a global replace of short strings breaks the page.
+- 2026-12-18 · Agentio · A research flow that will also change a kit code or test file is opened as a feature flow (or splits the code part into its own flow): a research flow never opens kit sources.
+- 2026-12-18 · Agentio · Open a cited paper at its arXiv abstract page and read its status before citing it; an html mirror can hide a withdrawal.
+- 2026-12-18 · Agentio · Edits after the first review make it stale: collect every small wording fix, then ask for one re-review.
