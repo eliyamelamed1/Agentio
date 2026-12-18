@@ -1,7 +1,7 @@
 'use strict';
 // The result page, built from explain.json data (pages.md "explain.json") through the parts:
 // resultPage(data, ctx) -> full HTML. data = explain.json, plus optional "screens" ({desktop, phone, before: {desktop, phone}}: paths of
-// png files). ctx (all optional) = reply, markName, flow, type, unlockChanges, supervisor, past, pastHeading (what the system records, see
+// png files). ctx (all optional) = reply, flow, type, unlockChanges, supervisor, past, pastHeading (what the system records, see
 //   result-items.js) plus dir (where the screens paths are read; a path outside it is left out), stamp (the flow-result meta, 64 hex),
 //   loosened (the records the page must show; a page that leaves one out is refused) and modules ({ m, dir } of a valid modules.json, or
 //   { none: true }: the "What we change" picture, see change-picture.js).
@@ -10,14 +10,14 @@
 //   the summary, the changes, the record, the lesson) and the leading note, written as the data lines `var NOTE=...;` and `var X=[...];`.
 //   This page draws every item in the approved look and writes the very same two lines into its own head-less data script, so the hooks
 //   and their tests read the same bytes.
-// Left: the page marks (first), the note, the system's parts that need the user (past a rule, supervisor, needs you, extras, unlocks),
+// Left: the note, the system's parts that need the user (past a rule, supervisor, needs you, extras, unlocks),
 // Understand (Task, Now), Act (Try it), Check (Problems found). Right: Before -> After (only when screens can be read), Proven / Not
 // checked
 //   with Promises, What changed, Record (approvals, reporting, pace, improve), Lesson. Foot: Not approved, Approve ("/flow ok" is copied).
 //   Nav: stage Result, Interview, Plan and Build done.
 const fs = require('fs');
 const path = require('path');
-const { esc, icon, list, text, sentence, sectionHeader, table, shell, marksHtml } = require('./index.js');
+const { esc, icon, list, text, sentence, sectionHeader, table, shell } = require('./index.js');
 const { changePicture } = require('./change-picture.js');
 const { validate } = require('./validate.js');
 const { itemsOf } = require('./result-items.js');
@@ -210,7 +210,7 @@ function resultPage(data, ctx) {
   const lead = LEAD.map(byId).filter(Boolean);
   const shots = shotsOf(data, c);
 
-  const left = '<div class="a">' + marksHtml('result', c.markName) + (note ? '<p class="note" id="note" role="status">' + esc(note) + '</p>' : '')
+  const left = '<div class="a">' + (note ? '<p class="note" id="note" role="status">' + esc(note) + '</p>' : '')
     + lead.map(leadItem).join('') + understand(sum, rev) + '</div>';
   const right = '<div class="b">' + picturesSection(shots) + '<p class="colhead2">Checks</p>' + checkedSection(data, rec, sum) + changePicture('result', data, c) + changesSection(changes) + recordSection(rec) + lessonSection(les) + '</div>';
   const task = text(data.title);
@@ -227,7 +227,7 @@ function resultPage(data, ctx) {
   if (c.stamp !== undefined) html = html.replace('<head>', () => '<head>\n<meta name="flow-result" content="' + c.stamp + '">');
   const rpt = c.flow && c.flow.report;
   if (rpt && rpt.state === 'will' && typeof rpt.textsHash === 'string') html = html.replace('<head>', () => '<head>\n<meta name="flow-texts" content="' + rpt.textsHash + '">');
-  return html;
+  return require('./interview-live.js').stagePage(html, 'result'); // the interview's look, on every page (owner, 18 Dec)
 }
 
 module.exports = { resultPage };

@@ -122,13 +122,17 @@ function findComment(repo, n, until, login) {
     if (list.length < PAGE_SIZE) return { ok: true, comment: null };
   }
 }
-/** Puts the one column label on the issue and takes the other column labels off; other labels stay. */
-function setColumn(repo, n, column, until) {
+/** Puts the one column label (and the one mode label, when picked) on the issue and takes the other column and mode labels off;
+ *  other labels stay. */
+function setColumn(repo, n, column, until, mode) {
   const r = api([`repos/${repo}/issues/${n}/labels`], null, until);
   if (!r.ok) return r;
   const have = (r.json || []).map((l) => l.name);
-  for (const old of have.filter((l) => COLUMNS.includes(l) && l !== column)) { const x = api(['-X', 'DELETE', `repos/${repo}/issues/${n}/labels/${encodeURIComponent(old)}`], null, until); if (!x.ok) return x; }
-  return have.includes(column) ? { ok: true } : api(['-X', 'POST', `repos/${repo}/issues/${n}/labels`, '--input', '-'], { labels: [column] }, until);
+  const want = [column].concat(mode ? [mode] : []);
+  const stale = have.filter((l) => !want.includes(l) && (COLUMNS.includes(l) || (mode && MODE_LABEL.test(l))));
+  for (const old of stale) { const x = api(['-X', 'DELETE', `repos/${repo}/issues/${n}/labels/${encodeURIComponent(old)}`], null, until); if (!x.ok) return x; }
+  const add = want.filter((l) => !have.includes(l));
+  return add.length ? api(['-X', 'POST', `repos/${repo}/issues/${n}/labels`, '--input', '-'], { labels: add }, until) : { ok: true };
 }
 
 /** Assigns the issue to the GitHub account (hold) or takes it off. All agents may share one account: the Claimed by line says which session. */
@@ -153,7 +157,7 @@ function sync(dir, state, info) {
   const w = found.comment ? api(['-X', 'PATCH', `repos/${repo}/issues/comments/${found.comment.id}`, '--input', '-'], body, until)
     : api(['-X', 'POST', `repos/${repo}/issues/${n}/comments`, '--input', '-'], body, until);
   if (!w.ok) return fail(w.why);
-  if (o.column) { const c = setColumn(repo, n, o.column, until); if (!c.ok) return fail(c.why); }
+  if (o.column) { const c = setColumn(repo, n, o.column, until, o.mode); if (!c.ok) return fail(c.why); }
   if (state.claim) { const a = assign(repo, n, state.active, until); if (!a.ok) return fail(a.why); } // held while building; released at finish or stop
   return { ok: true, id: w.json && w.json.id, line: null };
 }
@@ -178,17 +182,21 @@ function unlock(dir) { fs.rmSync(lockFile(dir), { force: true }); }
 function columnFor(state) {
   const p = state && state.phase;
   if (!p || !state.active) return null;
+  if (state.approvedCard) return 'In progress'; // taken from Approved (task): no interview, it is being built
   if (p === 'questions') return 'Task enrichment (interview + plan)';
   if (p === 'plan') return state.approvals && state.approvals.plan ? 'Approved (task)' : 'Task enrichment (interview + plan)';
   return 'In progress';
 }
+/** The card's mode label ("mode: auto" / "mode: implement" / "mode: plan"), or null before a pick; sync keeps one on the issue. */
+const MODE_LABEL = /^mode: /;
+const modeLabel = (state) => (state && require('./flow-mode').MODES.includes(state.mode) ? 'mode: ' + state.mode : null);
 /** What sync needs beside the state, read from the flow folder and git. */
 function infoOf(dir, state) {
   const read = (f) => { try { return fs.readFileSync(path.join(dir, '.flow', f), 'utf8'); } catch (e) { return ''; } };
   const b = cp.spawnSync('git', ['rev-parse', '--abbrev-ref', 'HEAD'], { cwd: dir, encoding: 'utf8' });
   const branch = String(b.stdout || '').trim() || null;
   const shipped = branch ? require('./flow-ship').records(dir)[branch] : null; // STATE ship keeps the pull request per branch
-  return { decisions: read('DECISIONS.md'), branch, pr: state.pr || (shipped && shipped.url) || null, column: columnFor(state), now: new Date().toISOString() };
+  return { decisions: read('DECISIONS.md'), branch, pr: state.pr || (shipped && shipped.url) || null, column: columnFor(state), mode: modeLabel(state), now: new Date().toISOString() };
 }
 const resultFile = (dir) => path.join(dir, '.flow', 'issue.json');
 /** The writer's run: one at a time; a write asked for while one runs is done right after it, with the state as it is then. */
@@ -226,7 +234,8 @@ const CLAIM_FREE_MS = 3 * 3600e3;
 const CHECK_S = 10;
 const BEFORE_BUILD = ['questions', 'plan', 'reproduce'];
 const me = () => process.env.CLAUDE_CODE_SESSION_ID || process.env.AGENTIO_SESSION_ID || 'pid-' + process.ppid;
-/** Another session's claim on issue n, changed under 3 hours ago: { refuse }. GitHub unreachable: { line } (the flow goes on). Else {}. */
+/** Another session's claim on issue n, changed under 3 hours ago: { refuse }. GitHub unreachable: { line } (the flow goes on). Else {}.
+ *  approved: the issue sits in the column Approved (task), so the flow skips the interview stop (BOARD.md). */
 function claimCheck(dir, n) {
   if (!(n >= 1)) return {};
   const until = Date.now() + CHECK_S * 1000;
@@ -235,11 +244,13 @@ function claimCheck(dir, n) {
   const found = t.ok ? findComment(t.repo, n, until, t.login) : t;
   if (!found.ok) return { line: '[flow-issue] Could not read the claim on issue #' + n + ' (' + found.why + '). Going on.' };
   const body = found.comment ? String(found.comment.body || '') : undefined;
+  const lab = api([`repos/${t.repo}/issues/${n}/labels`], null, until); // unreadable: not approved, the interview stays
+  const approved = lab.ok && Array.isArray(lab.json) && lab.json.some((l) => l && l.name === COLUMNS[2]);
   const m = /\*\*Claimed by:\*\* (\S+)/.exec(body || '');
-  if (!m || m[1] === me()) return { body };
+  if (!m || m[1] === me()) return { body, approved };
   const age = Date.now() - Date.parse(found.comment.updated_at || 0);
-  if (!(age < CLAIM_FREE_MS)) return { body };
-  return { body, refuse: 'Issue #' + n + ' is claimed by session ' + m[1] + ' (its Flow state changed ' + Math.round(age / 60000) + ' min ago): another agent is building it. Pick another task, or wait until its Flow state has had no change for 3 hours.' };
+  if (!(age < CLAIM_FREE_MS)) return { body, approved };
+  return { body, approved, refuse: 'Issue #' + n + ' is claimed by session ' + m[1] + ' (its Flow state changed ' + Math.round(age / 60000) + ' min ago): another agent is building it. Pick another task, or wait until its Flow state has had no change for 3 hours.' };
 }
 /** At the start of building (any step after the plan): checks, then claims the issue for this session. Changes state.claim only. */
 function claim(dir, state) {
@@ -287,6 +298,6 @@ function beat(dir, state) {
   write(dir, state);
 }
 
-module.exports = { MARKER, COLUMNS, render, sections, sync, lock, unlock, repoOf, columnFor, infoOf, run, write, lastLine, claimCheck, claim, open, before, resume, beat };
+module.exports = { MARKER, COLUMNS, render, sections, sync, lock, unlock, repoOf, columnFor, modeLabel, infoOf, run, write, lastLine, claimCheck, claim, open, before, resume, beat };
 
 if (require.main === module && process.argv[2] === '--write' && process.argv[3]) { try { run(path.resolve(process.argv[3])); } catch (e) { /* never a crash in the background */ } }

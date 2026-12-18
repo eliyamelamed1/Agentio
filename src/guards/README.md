@@ -33,7 +33,9 @@ text check, not a sandbox: a script that hides its names well enough still runs.
 (15 s each: the ledger of helper agents still at work, so a stop while one fixes counts no red round; on unless the owner sets
 `flow.helperPause` to false in agentio.config.json; and the log of each supervisor run, for the result page), and `PreCompact` /
 `SessionStart` (matcher `compact`; 15 s each: text only, never a block, capped at 10,000 characters and logged: what a compaction's
-summary keeps, and the flow's state given back after it; nothing starts a compaction). In one node process it runs
+summary keeps, and the flow's state given back after it; nothing starts a compaction), and `PostToolUse` (matcher: the comments
+tool only, never the notifications tool, which relays other sessions; 15 s: a page press read from the tool's output, `workflow/hooks/flow-press.js`; never a block, no rules
+run). For the other events, in one node process it runs
 the rules of `src/guards/rules/` in a fixed order: the workflow engine (flow-turn, flow-guard, flow-proof), the independence guard,
 then the generic rules (by name; flow-first after them, the pre-push gate last).
 

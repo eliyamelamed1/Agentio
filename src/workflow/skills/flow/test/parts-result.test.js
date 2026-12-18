@@ -14,6 +14,8 @@
 // Golden: fixtures/pages/result.html (with pictures) and result-nopics.html; refresh ON PURPOSE with
 //   UPDATE_GOLDEN=1 node run-tests.js --only src/workflow/skills/flow/test/parts-result.test.js   then read the git diff.
 const test = require('node:test'); const assert = require('node:assert');
+const { offline } = require('./offline.js');
+const { withoutLook } = require('./live-page.js');
 const fs = require('fs'); const path = require('path');
 const FX = path.join(__dirname, 'fixtures', 'pages');
 const HOOKS = path.join(__dirname, '..', '..', '..', 'hooks');
@@ -79,7 +81,7 @@ test('refused with the field named; same data in any key order gives the same by
   const d = full(); d.summary.colour = 'red'; assert.throws(() => resultPage(d, ctxFull()), /summary\.colour/);
   const e = full(); e.extras[0].size = 1; assert.throws(() => resultPage(e, ctxFull()), /extras\[0\]\.size/);
   assert.equal(resultPage(withPics(full()), ctxFull()), resultPage(reorder(withPics(full())), ctxFull()));
-  assert.doesNotMatch(resultPage(withPics(full()), ctxFull()), /https?:\/\//);
+  assert.doesNotMatch(offline(resultPage(withPics(full()), ctxFull())), /https?:\/\//); // only the Heebo font's two hosts (the live look, 18 Dec)
 });
 
 test('pictures: Before and After for desktop and phone, as data: URIs of the png files, Before first', () => {
@@ -101,7 +103,7 @@ test('no pictures unless the task changed something visible: no screens, or none
   const gone = withPics(full()); gone.screens = { desktop: 'missing-1.png', phone: 'missing-2.png', before: { desktop: 'missing-3.png' } };
   const out = withPics(full()); out.screens = { desktop: '../' + path.basename(__filename), phone: 'https://example.com/x.png' };
   for (const h of [none, resultPage(gone, ctxFull()), resultPage(out, ctxFull()), resultPage(withPics(full()), Object.assign(ctxFull(), { dir: path.join(FX, 'nowhere') }))]) {
-    assert.doesNotMatch(h, /id="shots"|<img|data:image|class="ba"|Before \u2192 After/);
+    assert.doesNotMatch(withoutLook(h), /id="shots"|<img|data:image|class="ba"|Before \u2192 After/); // the live look's word list is not the page
   }
   assert.equal(resultPage(gone, ctxFull()), none, 'screens with no readable file: the same page as without screens');
 });
@@ -113,14 +115,11 @@ test('a view with one picture shows just that one, labelled; the other view with
   assert.match(desk, /After/); assert.doesNotMatch(desk, /Before/); assert.equal((desk.match(/<img /g) || []).length, 1);
 });
 
-test('the page marks lead the page, with the lines build-page.js gives; a home names the project', () => {
+test('the page leads with no marks (phone layout B, owner 18 Dec: no page shows them), the same as build-page.js gives; in a home too', () => {
   const h = resultPage(full(), ctxFull()); const old = B.render('explain', full(), ctxFull());
-  const lines = old.match(/<code>flow page [^<]*<\/code>/g); assert.equal(lines.length, 4);
-  for (const l of lines) assert.ok(h.includes(l), 'the line to copy: ' + l);
-  assert.match(h, /<div class="pmarks first" id="marks" data-page="result"/); assert.match(h, /Mark this page first/); assert.match(h, /closes the flow/);
-  for (const k of ['clear', 'long', 'unclear', 'missing']) assert.ok(h.includes('data-page-mark="' + k + '"'), k);
-  assert.ok(h.indexOf('id="marks"') < h.indexOf('class="cols2"') + h.slice(h.indexOf('class="cols2"')).indexOf('<section') && h.indexOf('id="marks"') < h.indexOf('class="fsec'), 'before every other part of the page');
-  const plain = resultPage(full(), Object.assign(ctxFull(), { markName: null })); assert.ok(plain.includes('<code>flow page clear</code>'));
+  for (const page of [h, old]) assert.doesNotMatch(page, /<code>flow page |class="pmarks|id="marks"|data-page-mark|Mark this page first/);
+  assert.ok(h.indexOf('class="fsec') > h.indexOf('class="cols2"'), 'the page\'s own parts lead it');
+  const plain = resultPage(full(), Object.assign(ctxFull(), { markName: null })); assert.ok(!plain.includes('flow page clear'));
   const evil = resultPage(full(), Object.assign(ctxFull(), { markName: '<b>x</b>' })); assert.ok(!evil.includes('<b>x</b>'));
 });
 test('the data bridge: the very NOTE and X lines build-page.js writes for the same data, so the hooks read the same items', () => {
@@ -161,7 +160,8 @@ test('the stamp and the texts hash are meta tags in the head, in the order build
   const h = resultPage(full(), ctxFull());
   assert.ok(h.includes('<meta name="flow-result" content="' + HEX('b') + '">') && h.includes('<meta name="flow-texts" content="' + HEX('c') + '">'));
   assert.ok(h.indexOf('flow-texts') < h.indexOf('flow-result') && h.indexOf('flow-result') < h.indexOf('<style>'), 'both inside the head, before the style');
-  assert.match(h, /^<!DOCTYPE html>\n<html lang="en"><head>\n<meta name="flow-texts"/);
+  // right after the live look's early script (saved theme and language, every page since 18 Dec), the first thing in the head
+  assert.match(h, /^<!DOCTYPE html>\n<html lang="en"><head><script>\(function\(\)\{try\{var t=localStorage[^<]*<\/script>\n<meta name="flow-texts"/);
   const c = ctxFull(); delete c.stamp; c.flow.report.state = 'off'; const none = resultPage(full(), c); assert.doesNotMatch(none, /name="flow-result"|name="flow-texts"/);
   assert.throws(() => resultPage(full(), Object.assign(ctxFull(), { stamp: 'zz' })), /stamp/);
 });
@@ -198,7 +198,7 @@ test('foot: Not approved, then Approve (the primary one); Approve copies the rep
   const foot = (h.match(/<div class="foot">[\s\S]*?<\/div><\/div>/) || [''])[0];
   assert.match(foot, /<button class="btn btn-secondary" type="button" id="notok">Not approved<\/button><button class="btn btn-primary" type="button" id="approve">Approve<\/button>/);
   assert.ok(h.includes('"/flow ok"'), 'the reply the script copies'); assert.ok(resultPage(full(), Object.assign(ctxFull(), { reply: 'ok' })).includes('"ok"'));
-  assert.doesNotMatch(h, /Copy my answer|Change plan/);
+  assert.doesNotMatch(withoutLook(h), /Copy my answer|Change plan/); // the live look's word list is not the page
 });
 test('text from the data is escaped', () => {
   const d = full(); d.title = 'A <b>x</b> & "q"'; d.summary.why = '<img src=x onerror=alert(1)>'; d.changes[0].title = '<script>1</script>';
@@ -208,7 +208,7 @@ test('text from the data is escaped', () => {
 test('a plain result (no flow behind it, nothing recorded) builds: no lead parts, no stamp, no panel', () => {
   const h = resultPage(base(), {});
   assert.doesNotMatch(h, /Extra files I changed|Needs you \(|What I did past a rule|id="reporting"|name="flow-result"|id="shots"/);
-  assert.match(h, /id="marks"/); assert.ok(bridge(h, 'NOTE') && bridge(h, 'X'));
+  assert.doesNotMatch(h, /id="marks"/, 'no page marks'); assert.ok(bridge(h, 'NOTE') && bridge(h, 'X'));
   assert.ok(SU.pageProblems !== undefined);
 });
 

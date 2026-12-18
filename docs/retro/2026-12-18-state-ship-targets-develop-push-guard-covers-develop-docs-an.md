@@ -1,6 +1,6 @@
 # STATE ship targets develop; push guard covers develop; docs and decision (issue 94)
 
-- **Date:** 2026-12-18 · **Type:** feature · **Decision:** [0046-work-lands-on-develop-ship-targets-it-the-push-rule-guards-i](../decisions/0046-work-lands-on-develop-ship-targets-it-the-push-rule-guards-i.md)
+- **Date:** 2026-12-18 · **Type:** feature · **Decision:** [0048-work-lands-on-develop-ship-targets-it-the-push-rule-guards-i](../decisions/0048-work-lands-on-develop-ship-targets-it-the-push-rule-guards-i.md)
 
 ## Lessons
 - A reviewer asked to find a stale wording gets a full list in its brief: grep the whole repo for the old phrase before the first review and give every hit.

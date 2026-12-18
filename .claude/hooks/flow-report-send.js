@@ -131,7 +131,9 @@ const copyOf = (dir, rec, recs, mode) => copy(rec, { mode, records: recs, names:
 /** What the user read: the final page carries a hash of its panel's texts (build-page.js, <meta name="flow-texts">; "none" when the
  *  panel showed no texts), the approval keeps it in state.report.texts, and the sender posts texts only when its own texts hash the same.
  *  The page marks are left out of it: a mark typed at the result stop is the one text the panel names as not shown. */
-const textsHash = (t) => { if (!obj(t)) return 'none'; const { marks, ...rest } = t; return require('crypto').createHash('sha256').update(JSON.stringify(rest)).digest('hex'); };
+// The unclear notes too: the committed record keeps them as "sha256:<hex>" (flow-stats.js privateRecord), which the scrub never sends,
+// while the page shows the words; the owner's typed words are never in a report, so they never decide whether it matches the page.
+const textsHash = (t) => { if (!obj(t)) return 'none'; const { marks, unclear, ...rest } = t; return require('crypto').createHash('sha256').update(JSON.stringify(rest)).digest('hex'); };
 const TEXTS_META = 'flow-texts';
 const pageTexts = (dir) => { try { return (new RegExp('<meta name="' + TEXTS_META + '" content="([0-9a-f]{64}|none)">').exec(fs.readFileSync(L.flowDir(dir) + '/explain.html', 'utf8')) || [])[1] || null; } catch (e) { return null; } };
 const CHANGED = 'Sent as numbers only: the texts are not the ones the final page showed (they changed after the page was built, or reporting went on after it).';

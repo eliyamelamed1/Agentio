@@ -13,7 +13,7 @@ const OURS = /[\\/]\.claude[\\/](hooks[\\/]flow-(turn|guard|proof)\.js|guards[\\
 // SubagentStart / SubagentStop: the ledger of helper agents still at work (flow-helpers.js), so a stop while one fixes counts no red round.
 // PreCompact / SessionStart (matcher "compact"): text only, never a block (flow-compact.js): what the summary keeps, and the flow's state
 // given back after a compaction. Nothing here starts a compaction or changes when one happens.
-const EVENTS = ['UserPromptSubmit', 'PreToolUse', 'Stop', 'SubagentStart', 'SubagentStop', 'PreCompact', 'SessionStart'];
+const EVENTS = ['UserPromptSubmit', 'PreToolUse', 'Stop', 'SubagentStart', 'SubagentStop', 'PreCompact', 'SessionStart', 'PostToolUse'];
 // Events an older layout wired that are no longer ours: our handler there is taken out on install. None today (SessionStart, which
 // once fed the prompt check's busy/free record, is ours again for the state after a compaction: an older handler there is replaced).
 const OLD_EVENTS = [];
@@ -21,7 +21,9 @@ const OLD_EVENTS = [];
 // flow's proof (test, typecheck, lint, each under the limit the system sets: flow-loose-checks.js) and a timed-out Stop hook does not
 // block, so its checks share this timeout less a margin (flow-proof.js stopRoom); a run cut there counts as timed out. PreToolUse runs the pre-push gate, which accepts a recent green record at once and otherwise runs the checks with its own
 // deadline of this minus 30 s (guards/prepush.js): 300 s covers one ordinary suite; a slower one is run by hand and remembered.
-const HOOK_TIMEOUT = { UserPromptSubmit: 15, PreToolUse: 300, Stop: 900, SubagentStart: 15, SubagentStop: 15, PreCompact: 15, SessionStart: 15 };
+const HOOK_TIMEOUT = { UserPromptSubmit: 15, PreToolUse: 300, Stop: 900, SubagentStart: 15, SubagentStop: 15, PreCompact: 15, SessionStart: 15, PostToolUse: 15 };
+// PostToolUse on the comments tool: a button pressed on a stop page is read there in a session that watches the page.
+const PRESS_TOOLS = 'ArtifactComments'; // never the notifications tool: it relays other sessions' messages (flow-press.js)
 const MATCHER = 'Edit|Write|MultiEdit|NotebookEdit|Bash|PowerShell|Agent|Task|CronCreate|ScheduleWakeup|RemoteTrigger|mcp__.*send_later.*|mcp__.*trigger.*';
 /** The hooks block. dir is the .claude folder the commands point at: "${CLAUDE_PROJECT_DIR}/.claude" or an absolute path (a path
  *  to its hooks/ folder is read as that .claude folder). PreToolUse has "onFailure": "block" (Claude Code v2.1.295+): a guard that
@@ -39,6 +41,7 @@ function wanted(dir) {
     SubagentStop: { hooks: [hook('SubagentStop')] },
     PreCompact: { hooks: [hook('PreCompact')] }, // a typed /compact and an automatic one
     SessionStart: { matcher: 'compact', hooks: [hook('SessionStart')] }, // only the session start that follows a compaction
+    PostToolUse: { matcher: PRESS_TOOLS, hooks: [hook('PostToolUse')] }, // a page press read with the comments tool (flow-press.js)
   };
 }
 /** { s, raw } (raw is null when the file does not exist) or { error }. Nothing is changed here. */
@@ -124,7 +127,7 @@ function problems(s, label, want, hooks) {
   for (const ev of OLD_EVENTS) for (const g of ((s && s.hooks) || {})[ev] || []) for (const h of g.hooks || []) if (h && OURS.test(h.command || '')) out.push('old      ' + label + ' hooks.' + ev + ' still runs ' + h.command + ', which the kit no longer uses. Fix: node install.js --home takes it out');
   return out;
 }
-module.exports = { OURS, EVENTS, OLD_EVENTS, HOOK_TIMEOUT, MATCHER, wanted, readSettings, strip, put, save, fwd, problems, covers };
+module.exports = { OURS, EVENTS, OLD_EVENTS, HOOK_TIMEOUT, MATCHER, PRESS_TOOLS, wanted, readSettings, strip, put, save, fwd, problems, covers };
 
 if (require.main === module) {
   const file = path.join(os.homedir(), '.claude', 'settings.json');

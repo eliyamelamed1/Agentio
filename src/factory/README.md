@@ -15,7 +15,7 @@ flowchart LR
 
 | Gate | Is the flow's | Shows | The card becomes |
 |---|---|---|---|
-| intake round | questions stop | the questions page, with the understanding score and what is already decided | `ready` (no open question) |
+| intake round | questions stop | the questions page, with the understanding score and what is already decided | `ready` (no open question); a typed plain question there is a message, not the answers |
 | Gate A | plan stop | the plan page | `building` |
 | Gate B | explain stop | the explain page, with each acceptance line proven or not, the approvals' receipts, what was not verified | `done` |
 

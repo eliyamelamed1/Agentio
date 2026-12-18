@@ -85,7 +85,7 @@ test('The weekly-check skill: report only, primary sources, depends-on.md lists 
   assert.ok(src.sources.slice(0, 3).every((s) => /code\.claude\.com|docs\.anthropic\.com|anthropic\.com/.test(s.url)), 'primary sources first');
   // Every hook input field and settings key the kit's code reads is on the list, so a change to one is looked for.
   const dep = fs.readFileSync(dir + '/depends-on.md', 'utf8'); const used = W.dependsOn(H.ROOT);
-  assert.ok(used.inputFields.length >= 6 && used.settingsKeys.length >= 3 && used.events.length === 7, JSON.stringify(used));
+  assert.ok(used.inputFields.length >= 6 && used.settingsKeys.length >= 3 && used.events.length === 8, JSON.stringify(used));
   assert.deepEqual(used.events, require(path.join(H.ROOT, 'src', 'workflow', 'hooks', 'agentio-user-hooks.js')).EVENTS.slice().sort());
   for (const k of [].concat(used.inputFields, used.settingsKeys, used.events, used.frontmatter)) assert.match(dep, new RegExp('`' + k + '`'), k);
   // The two compaction moments: what their input holds (PreCompact: trigger, custom_instructions; SessionStart: source) and how text is added.

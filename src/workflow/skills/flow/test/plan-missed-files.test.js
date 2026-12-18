@@ -6,6 +6,7 @@ const test = require('node:test'); const assert = require('node:assert');
 const cp = require('child_process');
 const { ROOT, plan, fs, path } = require('./plan-fixture');
 const BUILD = path.join(ROOT, 'src', 'workflow', 'skills', 'flow', 'build-page.js');
+const { withoutLook } = require('./live-page.js');
 
 /** Builds the plan page in a temp project whose config says src/a.js generates docs/index.md; the first task lists `files`. */
 function build(files) {
@@ -26,6 +27,6 @@ test('A task lists src/a.js, which generates docs/index.md, and no task lists do
 
 test('A task that also lists docs/** covers it: nothing is named', () => {
   const r = build(['src/a.js', 'docs/**']);
-  assert.ok(!r.html.includes('Not in the plan:'), 'the page names nothing');
+  assert.ok(!withoutLook(r.html).includes('Not in the plan:'), 'the page names nothing'); // the live look's word list is not the page
   assert.deepEqual(r.missed, []);
 });

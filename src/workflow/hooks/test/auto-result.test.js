@@ -52,6 +52,8 @@ test('auto-result: retro\'s records change the code after the review (docs/retro
 test('auto-result: a change recorded after the review (after-review) -> auto-ok refused, naming the file; without it the flow closes', () => {
   const rec = (at) => ({ kind: 'after-review', what: 'src/login.js', detail: 'changed in retro, after the last review: not reviewed', task: 'T1', phase: 'retro', at });
   const d = atResult('auto'); HH.setState(d, { loosened: [rec(new Date().toISOString())] });
+  fs.writeFileSync(d + '/src-late.js', 'module.exports = 2;\n'); // a real change (a file put back as reviewed clears by itself, issue 128)
+  assert.equal(HH.cli(d, 'verify').code, 0);
   const r = HH.cli(d, 'auto-ok');
   assert.equal(r.code, 1); assert.match(r.err, /a change was made after the review \(src\/login\.js\)/); assert.match(r.err, /never ships unreviewed code/); assert.match(r.err, /back to review/);
   assert.equal(HH.state(d).approvals.explain, false);
@@ -105,12 +107,12 @@ test('auto-result: the review gate with a review no hook saw an agent write (wea
   assert.notEqual(HH.cli(refused, 'next').code, 0); assert.notEqual(HH.state(refused).reviewMode, 'strong');
 });
 
-test('auto-result: an open review -> refused with the reason and the way on (fix, or auto-stop)', () => {
+test('auto-result: an open review after its last round closes the flow (owner Q3, issue 128); the merge waits for the owner', () => {
   const d = atResult('auto'); HH.setState(d, { reviewOpen: true, reviewRounds: 3 });
   fs.writeFileSync(d + '/.flow/explain.html', '<html>Review: still failing after 3 rounds');
   const r = HH.cli(d, 'auto-ok');
-  assert.equal(r.code, 1); assert.match(r.err, /review/i); assert.match(r.err, /auto-stop/); assert.match(r.err, /2 retries/);
-  const s = HH.state(d); assert.equal(s.approvals.explain, false); assert.equal(s.active, true);
+  assert.equal(r.code, 0, r.err); assert.match(r.out, /Waits for the owner: the review still fails after 3 rounds/);
+  const s = HH.state(d); assert.equal(s.approvals.explain, true); assert.match(s.reviewWaits, /3 rounds/);
 });
 
 test('auto-result: VERIFY red or missing -> refused', () => {

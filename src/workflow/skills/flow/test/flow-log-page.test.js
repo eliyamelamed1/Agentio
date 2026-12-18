@@ -4,13 +4,14 @@
 //    copy() and body()); a text line the scrub refused is left out of the copy and named on the panel.
 //  - After the post, the sender rebuilds the page: the copy with its link, or the reason it was not sent.
 //  - Numbers mode: the panel shows no text. Reporting off: "Not reported: reporting is off".
-//  - The one exception (T9): a page mark typed at the result stop is added to the copy as typed, after the scrub; the panel names it.
+//  - A page mark typed at the result stop (T9) is counted, its words are never sent (flow 2 T6: typed words are kept as sha256 only).
 // The GitHub tool is a stand-in program put first on the PATH: nothing here reaches GitHub or the network.
 process.env.AGENTIO_TEST_SPAWN = '1'; // a real process per hook call (test/inproc.js): the final approvals here start the report sender, which must outlive its hook as an orphan
 const test = require('node:test'); const assert = require('node:assert');
 const H = require('../../../../guards/test/helper');
 const { fs, path, cp, project, cli, say, setState, gitInit, tmp, L } = H;
 const BUILD = path.join(__dirname, '..', 'build-page.js');
+const { withoutLook } = require('./live-page.js');
 const fx = (n) => JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures', n + '.json'), 'utf8'));
 
 // ---- the stand-in GitHub tool: logs each call, answers like gh; the file "fail" in its folder makes every call fail ----
@@ -67,7 +68,7 @@ test('Reporting off: the Record part says "Not reported: reporting is off" and s
   assert.ok(p, 'the Record part has a reporting panel');
   assert.equal(p.state, 'off'); assert.match(p.line, /^Not reported: reporting is off/); assert.ok(!p.body, 'no copy is shown: nothing is sent');
   // the page draws the panel (parts/result.js reporting()): its line is on the page, and with no copy there is no "exact comment"
-  assert.match(html, /id="reporting"/); assert.ok(html.includes(p.line), 'the panel line is drawn'); assert.doesNotMatch(html, /The exact comment/);
+  assert.match(html, /id="reporting"/); assert.ok(html.includes(p.line), 'the panel line is drawn'); assert.doesNotMatch(withoutLook(html), /The exact comment/); // the live look's word list is not the page
 });
 
 test('A chat page (no flow state) has no reporting panel', () => {
@@ -107,14 +108,17 @@ test('Numbers mode: the panel shows no texts, and none are posted', () => {
   assert.equal(blocks(posted.stdin).length, 1); assert.deepEqual(Object.keys(blocks(posted.stdin)[0]).sort(), Object.keys(blocks(p.body)[0]).sort());
 });
 
-test('A mark typed at the result stop is the one sent text the panel does not show: it is added as typed, after the scrub', () => {
+// Since flow 2's T6 the owner's typed words are never sent (the committed stats record keeps them as sha256, the report scrub drops a
+// hash): the mark typed at the result stop counts in the numbers, its words are not in the copy.
+test('A mark typed at the result stop is not sent as text: the posted marks are the panel\'s, its words are nowhere in the copy', () => {
   const d = fresh(); assert.equal(say(d, 'flow report on').code, 0); atExplain(d);
   const shown = panelOf(build(d)); assert.match(shown.markNote, /as typed, after the scrub/, 'the panel says so in one fixed line');
   assert.match(say(d, 'flow page long: the record part was long').out, /Kept in the record/);
   const before = comments().length; assert.equal(say(d, 'ok').code, 0); const file = recordOf(d);
   assert.ok(waitFor(() => sent(d)[file]), 'sent'); const posted = comments().slice(before); assert.equal(posted.length, 1);
   const [pn, pm] = blocks(posted[0].stdin); const [nums, more] = blocks(shown.body);
-  assert.deepEqual(pm.texts.marks, more.texts.marks.concat(['result page, long: the record part was long']), 'the mark typed at the result stop is added as typed');
+  assert.deepEqual(pm.texts.marks, more.texts.marks, 'the mark typed at the result stop is not added to the sent texts');
+  assert.ok(!posted[0].stdin.includes('the record part was long'), 'the typed words are not in the posted text');
   assert.deepEqual(Object.assign({}, pm.texts, { marks: more.texts.marks }), more.texts, 'every other text is the one the panel showed');
   assert.equal(pn.comfort.pages.result.mark, 'long'); assert.equal(nums.comfort.pages.result.mark, 'not marked', 'the panel was built before the mark');
 });

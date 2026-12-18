@@ -5,12 +5,13 @@ const fs = require('fs'); const os = require('os'); const path = require('path')
 const B = require('../build-page.js');
 const fx = (n) => JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures', n + '.json'), 'utf8'));
 const clone = (o) => JSON.parse(JSON.stringify(o));
+const { offline } = require('./offline.js'); // the Heebo font's two hosts are the only web addresses a page may carry
 
 for (const kind of ['questions', 'plan', 'explain']) {
   test(kind + ': the real example is valid and builds one offline page', () => {
     assert.deepEqual(B.validate(kind, fx(kind)), []);
     const html = B.render(kind, fx(kind));
-    assert.match(html, /<title>[^<]*Lock an account after failed logins/); assert.doesNotMatch(html, /https?:\/\//); assert.doesNotMatch(html, /FLOW_DATA|FLOW_TITLE/);
+    assert.match(html, /<title>[^<]*Lock an account after failed logins/); assert.doesNotMatch(offline(html), /https?:\/\//); assert.doesNotMatch(html, /FLOW_DATA|FLOW_TITLE/);
   });
 }
 test('too long: one item is longer than one screen → fail the build and name the item', () => {
@@ -59,7 +60,7 @@ test('command line: writes .flow/plan.html, or exits 1 and lists every problem',
   const esc = (t) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   const d = fx('plan'); const main = page.slice(page.indexOf('<h1>'));
   for (const t of d.tasks) { assert.ok(main.includes('data-ticket="' + t.id + '"'), 'ticket id ' + t.id); assert.ok(main.includes(esc(t.title)), 'ticket title ' + t.id); }
-  assert.ok(main.includes('id="ok"') && main.includes('Approve'), 'the answer button');
+  assert.ok(main.includes('id="ok"') && main.includes('id="impl"') && main.includes('>Auto<'), 'the answer buttons');
   assert.ok(main.includes(esc(d.title)) && main.includes(esc(d.spec.why)), 'the title and the spec');
   assert.match(page, /<meta name="flow-plan" content="[0-9a-f]{40}">/, 'the plan page carries its fingerprint');
   const bad = fx('plan'); bad.spec.how = ''; bad.tasks[0].title = ''; fs.writeFileSync(dir + '/.flow/plan.json', JSON.stringify(bad)); fs.rmSync(dir + '/.flow/plan.html');
@@ -212,21 +213,21 @@ for (const kind of ['questions', 'plan', 'explain', 'build']) {
     const ctx = { reply: 'ok', markName: 'proj' }; // T11: the marks' lines name the project in a home, on the questions, plan and result pages
     const want = kind === 'explain' ? PARTS.explain(clone(d), ctx) : kind === 'plan' ? PARTS.plan(clone(d), ctx) : kind === 'questions' ? PARTS.questions(clone(d), { markName: 'proj' }) : PARTS[kind](clone(d));
     assert.equal(B.render(kind, clone(d), { reply: 'ok', markName: 'proj' }), want);
-    assert.doesNotMatch(want, /https?:\/\//, 'offline');
+    assert.doesNotMatch(offline(want), /https?:\/\//, 'offline');
   });
 }
 test('PAGE plan: the chat reply reaches the page script, and the default stays /flow ok', () => {
   const ok = B.render('plan', fx('plan'), { reply: 'ok "yes"' }); assert.ok(ok.includes(JSON.stringify('ok "yes"')), 'the script holds the reply, escaped');
   assert.ok(B.render('plan', fx('plan')).includes(JSON.stringify('/flow ok')));
 });
-test('PAGE <kind> on the command line: .flow/<kind>.html is the parts output (a plan page only adds its flow-plan fingerprint)', () => {
+test('PAGE <kind> on the command line: .flow/<kind>.html is the parts output (a plan page only adds its flow-plan fingerprint, a questions page its flow-page stamp)', () => {
   for (const kind of ['questions', 'plan', 'explain', 'build']) {
     const dir = TMP.make('flowt7-'); const d = dataOf(kind);
     const r = cli(kind, dir, { ['.flow/' + kind + '.json']: d }); assert.equal(r.code, 0, kind + ': ' + r.err);
     // what the command line hands the parts: the project's modules (none here), the plan-missed.json it wrote, and for the result page the folder
     const ctx = kind === 'plan' ? { modules: { none: true }, missed: JSON.parse(fs.readFileSync(dir + '/.flow/plan-missed.json', 'utf8')) } : kind === 'explain' ? { dir, modules: { none: true } } : undefined;
     const want = PARTS[kind](clone(d), ctx);
-    assert.equal(r.html.replace(/\n<meta name="flow-plan" content="[0-9a-f]+">/, ''), want, kind);
+    assert.equal(r.html.replace(/\n<meta name="flow-(?:plan|page)" content="[0-9a-f]+">/, ''), want, kind);
   }
 });
 test('PAGE build: a bad build.json is refused with the field named, and nothing is written', () => {

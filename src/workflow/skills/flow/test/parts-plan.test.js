@@ -5,11 +5,14 @@
 //                   validate('plan', data) finds an error. Works with the old plan.json (no parts, no page) and the new one.
 // Page: left = Understand (Task, Today, After, How it works, Example), Check (Verify + Tests popover), Cost & limits (Price,
 //   Waves (decision 0031), Not doing, Risk popover); right = Spec (spec.agreed, When -> Then) and Tickets (one row per task, its
-//   title opens a popover; PR, time, model), Total. Foot bottom right: Change plan (#chg) and Approve (#ok, copies "/flow ok").
+//   title opens a popover; PR, time, model), Total. Foot bottom right: Change plan (#chg), Implement (#impl) and Auto (#ok): a press sends "Plan: approve", the page's stamp
+//   and its Mode to Claude (else copies /flow ok, or flow auto).
 // Goldens: fixtures/pages/plan-old.html (fixtures/plan.json) and plan-real.html (fixtures/pages/plan-real.json, a copy of the
 //   real .flow/plan.json). To change them ON PURPOSE (a look or markup change approved in the same PR):
 //   UPDATE_GOLDEN=1 node run-tests.js --only src/workflow/skills/flow/test/parts-plan.test.js   then read the git diff.
 const test = require('node:test'); const assert = require('node:assert');
+const { offline } = require('./offline.js');
+const { pageScript } = require('./live-page.js');
 const fs = require('fs'); const path = require('path'); const vm = require('vm');
 const FX = path.join(__dirname, 'fixtures');
 const { planPage } = require('../parts/plan.js');
@@ -41,7 +44,7 @@ test('same data in any key order gives the same bytes', () => {
   for (const [, f] of KINDS) assert.equal(planPage(f()), planPage(reorder(f())));
 });
 test('no network: no http(s):// anywhere in the output', () => {
-  for (const [, f] of KINDS) assert.doesNotMatch(planPage(f()), /https?:\/\//);
+  for (const [, f] of KINDS) assert.doesNotMatch(offline(planPage(f())), /https?:\/\//); // only the Heebo font's two hosts (the live look, 18 Dec)
 });
 test('a plan field the parts do not know is refused, naming the field; so is a missing tasks list', () => {
   const d = realData(); d.spec.colour = 'red';
@@ -70,6 +73,17 @@ test('sections: Understand, Check, Cost & limits on the left in this order; Spec
     assert.ok(b < sp && sp < tk, n + ': Spec then Tickets in the right column');
     for (const label of ['Task', 'Today', 'After', 'How it works', 'Verify', 'Price', 'Not doing', 'Risk']) assert.match(h, new RegExp('<div class="fbl">(?:<svg[\\s\\S]*?</svg>)?' + label + '</div>'), n + ' ' + label);
   }
+});
+test('behaviour first (issue 125): "What you get" with the agreed When → Then lines opens Understand, before Task and How it works', () => {
+  const d = realData(); d.spec.agreed = ['When a task is green → it merges by itself.', 'When the owner reads a plan → it leads with behaviour.'];
+  const h = planPage(d);
+  const get = h.indexOf('>What you get</div>'); const task = h.indexOf('>Task</div>'); const how = h.indexOf('>How it works</div>');
+  const und = h.indexOf('>Understand</div>');
+  assert.ok(und > 0 && und < get && get < task && task < how, 'Understand, then What you get, then Task, then How it works: ' + [und, get, task, how].join(','));
+  const row = h.slice(get, task);
+  assert.match(row, /A task is green <span class="to">&rarr;<\/span> it merges by itself/); assert.match(row, /The owner reads a plan/);
+  // A plan with no agreed lines has no such row.
+  const o = oldData(); delete o.spec.agreed; assert.doesNotMatch(planPage(o), />What you get<\/div>/);
 });
 test('Understand: the task, today, after, how it works (the parts) and the example, from the real plan', () => {
   const d = realData(); const h = planPage(d);
@@ -101,7 +115,8 @@ test('Cost & limits: build time, lines and stacked PRs as numbers; the real plan
   assert.match(h, new RegExp('<span class="fig">~' + d.lines + '</span><span class="cap">Lines</span>'));
   assert.match(h, new RegExp('<span class="fig">' + d.parts.length + '</span><span class="cap">Stacked PRs</span>'));
   const o = planPage(oldData());
-  assert.doesNotMatch(o, /Stacked PRs/); assert.doesNotMatch(o, /<span class="cap">Lines/);
+  // the figure's caption, not the live look's Hebrew word list (every page, 18 Dec), which names every label it can swap
+  assert.doesNotMatch(o, /<span class="cap">Stacked PRs/); assert.doesNotMatch(o, /<span class="cap">Lines/);
   assert.match(o, /<span class="cap">Build time<\/span>/);
 });
 test('Not doing: one line per item of the tail; Risk: a popover with every canBreak and against line', () => {
@@ -198,34 +213,48 @@ test('nav: Plan is the current stage, Interview is done, Build and Result are op
     assert.match(h, new RegExp('<title>Plan: ' + esc(d.title).replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '</title>'));
   }
 });
-test('foot: bottom right, Change plan (secondary) then Approve (primary), nothing else', () => {
+test('Plan buttons: the foot is Change plan, Implement (secondary) then Auto (primary), nothing else', () => {
   const h = planPage(realData());
   const foot = h.slice(h.indexOf('<div class="foot">'), h.indexOf('</div></div>', h.indexOf('<div class="foot">')));
-  assert.equal(count(foot, /<button /g), 2);
-  assert.ok(foot.indexOf('id="chg"') > 0 && foot.indexOf('id="chg"') < foot.indexOf('id="ok"'));
+  assert.equal(count(foot, /<button /g), 3);
+  assert.ok(foot.indexOf('id="chg"') > 0 && foot.indexOf('id="chg"') < foot.indexOf('id="impl"') && foot.indexOf('id="impl"') < foot.indexOf('id="ok"'));
   assert.match(foot, /<button class="btn btn-secondary" type="button" id="chg">Change plan<\/button>/);
-  assert.match(foot, /<button class="btn btn-primary" type="button" id="ok">Approve<\/button>/);
+  assert.match(foot, /<button class="btn btn-secondary" type="button" id="impl">Implement<\/button>/);
+  assert.match(foot, /<button class="btn btn-primary" type="button" id="ok">Auto<\/button>/);
 });
 
-// --- the page script: Approve copies "/flow ok", Change plan shows a hint
-function run(html) {
-  const scripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => m[1]);
-  const mine = scripts[scripts.length - 1];
+// --- the page script: Implement and Auto send a stamped press (or copy the words); Change plan shows a hint
+const STAMP = '0123456789abcdef0123456789abcdef01234567';
+function run(html, comments) {
+  const mine = pageScript(html); // the page's own script; the live look's scripts follow it
   const el = (id) => ({ id, listeners: {}, textContent: '', style: {}, addEventListener(t, fn) { this.listeners[t] = fn; }, setAttribute() {}, insertBefore() {} });
-  const els = { ok: el('ok'), chg: el('chg') }; const foot = el('foot'); const copied = [];
+  const els = { ok: el('ok'), chg: el('chg'), impl: el('impl') }; const foot = el('foot'); const copied = [];
   const doc = {
-    readyState: 'complete', getElementById: (id) => els[id] || null, querySelector: (s) => (s === '.foot' ? foot : null), querySelectorAll: () => [],
+    readyState: 'complete', getElementById: (id) => els[id] || null, querySelectorAll: () => [],
+    querySelector: (s) => (s === '.foot' ? foot : s === 'meta[name="flow-plan"]' ? { content: STAMP } : null),
     createElement: () => el('st'), addEventListener() {},
   };
   const nav = { clipboard: { writeText: (t) => { copied.push(t); return Promise.resolve(); } } };
-  vm.runInNewContext(mine, { document: doc, navigator: nav, window: {}, innerWidth: 1280, innerHeight: 720, Promise, setTimeout });
+  const win = { claude: { use: (n) => Promise.resolve(n === 'comments' ? comments || null : null) } };
+  vm.runInNewContext(mine, { document: doc, navigator: nav, window: win, innerWidth: 1280, innerHeight: 720, Promise, setTimeout });
   return { els, foot, copied };
 }
-test('script: Approve copies "/flow ok"; Change plan shows a hint and copies nothing', async () => {
-  const h = planPage(realData()); const r = run(h);
-  assert.ok(r.els.ok.listeners.click && r.els.chg.listeners.click);
-  r.els.chg.listeners.click();
-  assert.deepEqual(r.copied, []);
-  r.els.ok.listeners.click(); await new Promise((x) => setImmediate(x));
-  assert.deepEqual(r.copied, ['/flow ok']);
+const flush = async () => { for (let k = 0; k < 6; k++) await new Promise((x) => setImmediate(x)); };
+const comments = (state) => { const sent = []; return { sent, c: { canSendToClaude: async () => state || 'available', anchorFor: async (e) => ({ id: e.id }), sendToClaude: async (o) => { sent.push(o); } } }; };
+test('Plan buttons: when the plan page is built and a button pressed, should send a stamped press the hook accepts as the approval', async () => {
+  for (const [id, mode] of [['ok', 'auto'], ['impl', 'implement']]) {
+    const k = comments(); const r = run(planPage(realData()), k.c);
+    r.els[id].listeners.click(); await flush();
+    assert.equal(k.sent.length, 1, id); assert.deepEqual(k.sent[0].anchor, { id });
+    assert.equal(k.sent[0].text, 'Plan: approve\nPage: ' + STAMP + '\nMode: ' + mode);
+    assert.match(k.sent[0].text, /^Plan: approve\s*\r?\n(?:\s*Page: [0-9a-f]{8,64}\s*\r?\n)?\s*Mode: (auto|implement)\s*$/i, 'the shape flow-turn.js reads');
+    assert.deepEqual(r.copied, []);
+  }
+});
+test('Plan buttons: where the page cannot send, should copy the words, never a silent nothing; Change plan shows a hint', async () => {
+  const none = run(planPage(realData()), null);
+  none.els.chg.listeners.click(); assert.deepEqual(none.copied, []);
+  none.els.impl.listeners.click(); await flush(); assert.deepEqual(none.copied, ['/flow ok']);
+  const off = comments('no_session'); const o = run(planPage(realData()), off.c);
+  o.els.ok.listeners.click(); await flush(); assert.deepEqual(off.sent, []); assert.deepEqual(o.copied, ['flow auto']);
 });
