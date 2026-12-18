@@ -260,6 +260,8 @@ if (verb === 'auto-ok') {
   if (require('./flow-mode').mode(state) !== 'auto') fail('Nothing was approved: this flow is in Plan mode, so the ' + (atResult ? 'result' : 'plan') + ' waits for the user\'s own /flow ok. Show .flow/' + (atResult ? 'explain' : 'plan') + '.html and wait for it.');
   if (RP.ready(state)) fail('Nothing was approved: the changed plan (a replan) waits for the user\'s own /flow ok, in Auto mode too: plan changes only come from the user\'s words. Show .flow/plan.html and wait for it.');
   if (!pickd) fail('Nothing was approved: auto mode has no receipt of the user\'s pick. Ask the user to pick it again (flow auto), or wait for their /flow ok.');
+  // Auto closes by itself (issue 128): files kept to add are settled by the engine first (dropped, or kept for the owner), never a typed line.
+  const settled = atResult ? AP.autoSettle(state) : [];
   if (atResult) { const first = AP.resultFirst(root, dir, state, STATE_CMD); if (first) fail(first); }
   if (state.kitChanged) fail(K.loudLine(state.kitChanged) + ' Nothing was approved. Tell the user this line as it is.');
   sealGate('Nothing was approved.');
@@ -273,7 +275,7 @@ if (verb === 'auto-ok') {
   if (!r.ok) fail(r.lines.join(' '));
   save();
   if (r.send && !require('./flow-report').start(['--last', dir, state.report.file])) r.lines.push('The flow report sender could not be started: nothing was sent. Retry: ' + STATE_CMD + ' report send');
-  io.out(where + said.concat(r.lines).join('\n') + '\n');
+  io.out(where + said.concat(r.lines, settled).join('\n') + '\n');
   exit(0);
 }
 // Auto mode's loud stop: what auto-ok refused could not be fixed (2 retries, then another way). The flow closes as stopped, like the
