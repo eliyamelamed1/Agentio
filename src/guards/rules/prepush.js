@@ -3,7 +3,7 @@
 // In a home, a push from the home runs the home's checks and a push inside projects/<x> runs that project's. A recent green record
 // of the same tree lets it through at once; otherwise the checks run with a deadline under the hook's timeout. A refusal never needs
 // the user: the agent runs the checks in the background, whole or in parts (prepush.js --run --part k/n), and pushes again.
-// A push to a branch that STATE ship shipped (flow-ship.js: its record) turns that pull request's auto-merge off first, in one line:
+// A push to a branch that STATE ship shipped (flow-ship.js: its record) turns that pull request's auto-merge off first (removes its auto-merge label), in one line:
 // only STATE ship turns it on, under its own rules. STATE ship pushes from node, so its own push never comes through here.
 const fs = require('fs'); const path = require('path');
 const C = require('../cmd'); const G = require('../prepush');
