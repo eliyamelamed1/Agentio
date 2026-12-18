@@ -179,7 +179,9 @@ test('a recorded server that stops on idle removes its serve.json, and a running
 
 test('a recorded server stopped by SIGTERM removes its serve.json; one that no longer names it is left alone', async () => {
   const dir = project(); const s = await start(dir, await freeBase(1), {}, ['--record']);
-  await stop(s); assert.equal(fs.existsSync(dir + '/.flow/serve.json'), false);
+  await stop(s);
+  // Windows ends a killed process at once, with no handler run: there the engine's stop removes the record, and wait checks the pid.
+  if (process.platform !== 'win32') assert.equal(fs.existsSync(dir + '/.flow/serve.json'), false);
   const other = project(); const t = await start(other, await freeBase(1), {}, ['--record']);
   fs.writeFileSync(other + '/.flow/serve.json', JSON.stringify({ pid: 1, url: 'x' })); // another server's record: this one stops, the file stays
   await exited(t.child, 5000); assert.equal(JSON.parse(fs.readFileSync(other + '/.flow/serve.json', 'utf8')).pid, 1);
