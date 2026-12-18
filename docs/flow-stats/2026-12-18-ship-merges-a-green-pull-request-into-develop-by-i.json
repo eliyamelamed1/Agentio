@@ -14,11 +14,11 @@
    "HTML",
    "Shell"
   ],
-  "files": 816
+  "files": 817
  },
- "workMs": 8829858,
- "waitMs": 17529138,
- "totalMs": 26358996,
+ "workMs": 8935141,
+ "waitMs": 18081222,
+ "totalMs": 27016363,
  "stops": 2,
  "unplanned": [
   {
@@ -245,6 +245,16 @@
    "step": "review",
    "cause": "turn ended",
    "ms": 9114
+  },
+  {
+   "step": "retro",
+   "cause": "turn ended",
+   "ms": 172197
+  },
+  {
+   "step": "retro",
+   "cause": "turn ended",
+   "ms": 379887
   }
  ],
  "phases": {
@@ -291,8 +301,8 @@
    "agents": 11
   },
   "retro": {
-   "workMs": 23942,
-   "waitMs": 0,
+   "workMs": 129225,
+   "waitMs": 552084,
    "visits": 1,
    "agents": 1
   }
@@ -377,7 +387,7 @@
  ],
  "estimate": {
   "totalMin": 495,
-  "actualMin": 147,
+  "actualMin": 149,
   "tasks": [
    {
     "id": "T1",
@@ -394,7 +404,7 @@
    {
     "id": "T3",
     "estimateMin": 25,
-    "actualMin": 31,
+    "actualMin": 33,
     "redFirst": true
    },
    {
@@ -660,24 +670,36 @@
  },
  "pace": {
   "none": false,
-  "by": null
+  "by": "sub-agent"
  },
  "retro": {
   "kept": 0,
   "rolledBack": 0
  },
- "sealBreaks": 0,
+ "sealBreaks": 3,
  "blocks": {
-  "flow-guard": 19,
-  "agent-model": 1
+  "flow-guard": 21,
+  "agent-model": 1,
+  "flow-proof": 1
  },
- "hooks": null,
+ "hooks": {
+  "flow-guard": {
+   "helped": 0,
+   "friction": 20,
+   "deadEnd": 0
+  },
+  "agent-model": {
+   "helped": 1,
+   "friction": 0,
+   "deadEnd": 0
+  }
+ },
  "cost": {
   "alwaysLoaded": 6580,
   "perTurn": 954
  },
  "kit": {
-  "sha": "77ca8eda70f5",
+  "sha": "577030de99ef",
   "files": "f4507f7596db"
  },
  "texts": {
@@ -713,23 +735,29 @@
    "Issue: Parts opened while the flow is open are red in CI until the close refreshes .claude/ (install.js is refused mid-flow); flow-parts should open part pull requests only after the close, or refresh each branch's insta",
    "The cloud session's comment frame (\"[Artifact comment sent to Claude]\", the quote between BEGIN/END lines of one token, \"sent from the artifact's own page\", the anchor element path) is what the hooks read as a page press",
    "Fact: 11 fresh review rounds were needed before a PASS on this change; each found one or two real holes, mostly in the merge guard and in the private-words rule (source: .flow/history of REVIEW.md, the commit messages \"R",
-   "Open question: how the board's pickup proves a card's approval is the owner's (issue 122); today the session it opens still needs the owner's own pick at the plan stop."
+   "Open question: how the board's pickup proves a card's approval is the owner's (issue 122); today the session it opens still needs the owner's own pick at the plan stop.",
+   "flow-guard (20 blocks: 0 helped, 20 friction, 0 dead end): 7 were read-only `S=\"node …/flow-state.js\"; $S status` calls (reviewers of rounds 3, 7, 8, 10, the main agent, the retro agent), each retyped with the path writt",
+   "agent-model (1 block: 1 helped): the T9 builder was spawned on opus while team/models.json gives the build tier sonnet; it was spawned again on sonnet at once."
   ],
-  "pace": [],
+  "pace": [
+   "Change: one line in src/workflow/skills/flow/review.md under \"## After the review\": on FAIL, before the next fresh reviewer is spawned, grep the whole diff for every other place of each finding's pattern (every form the ",
+   "Change: one line in src/workflow/skills/flow/SKILL.md under \"## Phases\" (plan): each plan task names the existing tests and goldens that pin the text or look it changes (grep the old string), so they are opened with the ",
+   "Change: one line in src/workflow/skills/flow/SKILL.md under \"## Spawning agents\": the spawn prompt writes the STATE command out in full for each call and says a shell variable for it ($S) is refused by the guard · Saves:"
+  ],
   "marks": [],
   "unclear": []
  },
  "usage": {
   "files": {
    "sessions": 1,
-   "helpers": 63,
-   "missing": 42
+   "helpers": 64,
+   "missing": 43
   },
   "total": {
-   "input": 2556,
-   "output": 960933,
-   "cacheRead": 358957055,
-   "cacheWrite": 3445178
+   "input": 2636,
+   "output": 985703,
+   "cacheRead": 368696091,
+   "cacheWrite": 3516977
   },
   "byStep": {
    "questions": {
@@ -775,10 +803,10 @@
     "cacheWrite": 1655842
    },
    "retro": {
-    "input": 29,
-    "output": 5495,
-    "cacheRead": 5339212,
-    "cacheWrite": 24278
+    "input": 109,
+    "output": 30265,
+    "cacheRead": 15078248,
+    "cacheWrite": 96077
    }
   },
   "byTask": {
@@ -795,10 +823,10 @@
     "cacheWrite": 13136
    },
    "T3": {
-    "input": 846,
-    "output": 277025,
-    "cacheRead": 95457573,
-    "cacheWrite": 1024097
+    "input": 926,
+    "output": 301795,
+    "cacheRead": 105196609,
+    "cacheWrite": 1095896
    },
    "T4": {
     "input": 24,
@@ -857,10 +885,10 @@
   },
   "byModel": {
    "claude-opus-5-5": {
-    "input": 2410,
-    "output": 852224,
-    "cacheRead": 350653302,
-    "cacheWrite": 3123222
+    "input": 2490,
+    "output": 876994,
+    "cacheRead": 360392338,
+    "cacheWrite": 3195021
    },
    "claude-sonnet-5-5": {
     "input": 146,
@@ -871,10 +899,10 @@
   },
   "byAgent": {
    "main": {
-    "input": 1338,
-    "output": 486932,
-    "cacheRead": 306532391,
-    "cacheWrite": 1427485
+    "input": 1366,
+    "output": 492137,
+    "cacheRead": 314862159,
+    "cacheWrite": 1439957
    },
    "definition-checker": {
     "input": 84,
@@ -895,10 +923,10 @@
     "cacheWrite": 321956
    },
    "codebase-owner": {
-    "input": 978,
-    "output": 334040,
-    "cacheRead": 42690275,
-    "cacheWrite": 1447531
+    "input": 1030,
+    "output": 353605,
+    "cacheRead": 44099543,
+    "cacheWrite": 1506858
    }
   },
   "rows": [
@@ -1167,10 +1195,10 @@
     "task": "T3",
     "agent": "main",
     "model": "claude-opus-5-5",
-    "input": 17,
-    "output": 4065,
-    "cacheRead": 5253282,
-    "cacheWrite": 9077
+    "input": 45,
+    "output": 9270,
+    "cacheRead": 13583050,
+    "cacheWrite": 21549
    },
    {
     "step": "questions",
@@ -1267,10 +1295,10 @@
     "task": "T3",
     "agent": "codebase-owner",
     "model": "claude-opus-5-5",
-    "input": 12,
-    "output": 1430,
-    "cacheRead": 85930,
-    "cacheWrite": 15201
+    "input": 64,
+    "output": 20995,
+    "cacheRead": 1495198,
+    "cacheWrite": 74528
    }
   ],
   "tasks": [
@@ -1319,10 +1347,10 @@
      "effort": "unknown"
     },
     "tokens": {
-     "input": 846,
-     "output": 277025,
-     "cacheRead": 95457573,
-     "cacheWrite": 1024097
+     "input": 926,
+     "output": 301795,
+     "cacheRead": 105196609,
+     "cacheWrite": 1095896
     }
    },
    {
@@ -1738,20 +1766,20 @@
   },
   "agreed": "unknown",
   "change": {
-   "files": 54,
-   "added": 2346,
-   "removed": 95,
+   "files": 56,
+   "added": 2355,
+   "removed": 102,
    "newTests": 9
   },
   "cost": {
    "tokens": {
-    "input": 2556,
-    "output": 960933,
-    "cacheRead": 358957055,
-    "cacheWrite": 3445178
+    "input": 2636,
+    "output": 985703,
+    "cacheRead": 368696091,
+    "cacheWrite": 3516977
    },
-   "workMs": 8829858,
-   "waitMs": 17529138
+   "workMs": 8935141,
+   "waitMs": 18081222
   },
   "steps": {
    "questions": {
