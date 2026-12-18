@@ -102,6 +102,13 @@
       "pattern": "owner-name",
       "lineRe": "eliyamelamed1/Agentio",
       "reason": "The fake gh of the page test answers with an issue URL of the kit's own repository."
-    }
+    },
+    { "path": "src/workflow/skills/flow/parts/interview-he.json", "pattern": "hebrew", "anyLine": true, "reason": "The kit's own Hebrew UI strings: the pages' language switch (owner approved, 18 Dec)." },
+    { "path": "src/workflow/skills/flow/parts/interview-chat.js", "pattern": "hebrew", "anyLine": true, "reason": "The kit's own Hebrew UI strings of the page chat (owner approved, 18 Dec)." },
+    { "path": "src/workflow/skills/flow/parts/interview-live.js", "pattern": "hebrew", "anyLine": true, "reason": "The kit's own Hebrew UI strings of the live look (owner approved, 18 Dec)." },
+    { "path": ".claude/skills/flow/parts/interview-he.json", "pattern": "hebrew", "anyLine": true, "reason": "The installed copy of the kit's own Hebrew UI strings (owner approved, 18 Dec)." },
+    { "path": ".claude/skills/flow/parts/interview-chat.js", "pattern": "hebrew", "anyLine": true, "reason": "The installed copy of the page chat's Hebrew UI strings (owner approved, 18 Dec)." },
+    { "path": ".claude/skills/flow/parts/interview-live.js", "pattern": "hebrew", "anyLine": true, "reason": "The installed copy of the live look's Hebrew UI strings (owner approved, 18 Dec)." },
+    { "path": "src/workflow/skills/flow/test/interview-look.test.js", "pattern": "hebrew", "anyLine": true, "reason": "The test of the Hebrew UI strings reads them back (owner approved, 18 Dec)." }
   ]
 }
