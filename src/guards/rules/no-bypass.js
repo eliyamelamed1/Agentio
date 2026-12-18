@@ -18,7 +18,8 @@ const PROTECTED = /\/branches\/[^/]+\/protection|\/rulesets/;
 // (docs/decisions/0018): a body read from a file, graphql, curl, or a comment tool that is not the shell are not seen.
 const APPROVE = 'the comment "approved" on an issue is the owner\'s own act: it lets the task run alone, so only the owner writes it. Tell the owner the task is ready.';
 const RELEASE = 'taking the On hold label off a task is the owner\'s own act: only the owner releases a held task. Leave the task and take another.';
-const OWN = [APPROVE, RELEASE];
+const ALIAS = 'a gh alias hides what a later command does (it could write the owner\'s approval of a task, or release a held one). Write the gh command out in full.';
+const OWN = [APPROVE, RELEASE, ALIAS];
 const WORD = /^\s*approved[.!]?\s*$/i;
 const HOLD = /^on(?:%20|\+|\s)hold$/i;
 const TEXT_FLAG = /^(?:--body|-b|--comment|-c)$/;
@@ -36,9 +37,9 @@ function ownerAct(a) {
     if (/(?:^|=|^-[fF])body=\s*approved[.!]?\s*$/i.test(w)) return APPROVE; // gh api -f body=approved, --field=body=approved, -fbody=approved
     if (UNLABEL.test(flag) && String(value || '').split(',').some((l) => HOLD.test(l.trim()))) return RELEASE;
   }
-  // A gh alias whose text does either: the alias would run later under a name that says nothing.
+  // A gh alias runs later under a name that says nothing, with words added at its end: no new alias from the agent's shell.
   const alias = a.indexOf('alias');
-  if (alias >= 0 && /^(set|import)$/.test(a[alias + 1] || '')) { const text = a.slice(alias + 2).join(' '); if (/\bapproved\b/i.test(text)) return APPROVE; if (/on(?:%20|\+|\s)hold/i.test(text)) return RELEASE; }
+  if (alias >= 0 && /^(set|import)$/.test(a[alias + 1] || '')) return ALIAS;
   const label = a.indexOf('label');
   if (label >= 0 && /^(delete|edit)$/.test(a[label + 1] || '') && a.slice(label + 2).some((w) => HOLD.test(w))) return RELEASE;
   return null;
