@@ -6,7 +6,7 @@
 process.env.AGENTIO_TEST_SPAWN = '1'; // a real process per call: the start runs the detached issue writer, which must outlive its call
 const test = require('node:test'); const assert = require('node:assert');
 const H = require('../../../guards/test/helper');
-const { fs, path, tmp, git, gitInit, cli, state, setState } = H;
+const { fs, path, tmp, git, gitInit, cli, state } = H;
 const I = require(path.join(__dirname, '..', 'flow-issue.js'));
 
 const GH = tmp('fakegh-approved-');
@@ -34,13 +34,14 @@ test('No questions after approval: when the issue is Approved, should skip the q
   assert.equal(cli(d, 'start', 'feature', 'add login', '--issue', '5').code, 0);
   assert.equal(state(d).approvedCard, true, 'the start read the column');
   assert.equal(I.columnFor(state(d)), 'In progress');
-  setState(d, { mode: 'auto' });
+  process.env.AGENTIO_MODE_REQUIRED = '1'; // a real flow's rule: no stop for the mode here either (the owner picks it at the plan stop)
   const none = cli(d, 'next');
   assert.notEqual(none.code, 0); assert.match(none.err, /## Choices/); assert.doesNotMatch(none.err, /questions page|interviewing the user/);
   fs.writeFileSync(path.join(d, '.flow', 'DECISIONS.md'), CHOICES);
-  const r = cli(d, 'next');
+  const r = cli(d, 'next'); delete process.env.AGENTIO_MODE_REQUIRED;
   assert.equal(r.code, 0, r.err);
   assert.equal(state(d).phase, 'plan');
+  assert.ok(!state(d).mode, 'no mode was made up: the plan stop waits for the owner\'s own pick or ok');
   assert.deepEqual(state(d).choices, ['- Where the button goes: the footer — why: docs/README.md keeps actions in one place']);
   assert.equal(I.columnFor(state(d)), 'In progress');
 });

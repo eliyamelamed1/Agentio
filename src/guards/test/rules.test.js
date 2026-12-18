@@ -52,6 +52,15 @@ test('no-bypass: a raw gh pr merge is refused in every form and names STATE ship
   for (const c of ['gh pr merge 12 --disable-auto', 'gh pr view 12', 'gh pr create --fill', 'gh api repos/o/r/pulls/12/merge', 'node "' + H.HOOKS.replace(/\\/g, '/') + '/flow-state.js" ship'])
     allowed(bash(d, c));
 });
+
+test('no-bypass: putting the auto-merge label on (the auto-merge Action then merges) or GitHub auto-merge is refused; taking it off is not (review of #125)', () => {
+  const d = project();
+  for (const c of ['gh pr edit 12 --add-label auto-merge', 'gh issue edit 12 --add-label "bug,auto-merge"', 'gh api -X POST repos/o/r/issues/12/labels -f labels[]=auto-merge',
+    'gh api repos/o/r/issues/12/labels -f "labels[]=auto-merge"', 'gh api -X PUT repos/o/r/issues/12/labels --input labels.json', 'gh api -X PUT repos/o/r/pulls/12/ccr/auto_merge -f merge_method=squash'])
+    blocked(bash(d, c), 'no-bypass', /only through STATE ship/);
+  for (const c of ['gh pr edit 12 --remove-label auto-merge', 'gh api -X DELETE repos/o/r/issues/12/labels/auto-merge', 'gh api repos/o/r/issues/12/labels', 'gh pr edit 12 --add-label bug', 'gh api -X POST repos/o/r/issues/12/labels -f labels[]=bug'])
+    allowed(bash(d, c));
+});
 test('no-bypass: gh pr merge --admin and a gh api write to branch protection or the rulesets are refused; reading them is not', () => {
   const d = project(); const P = 'repos/o/r/branches/main/protection';
   for (const c of ['gh pr merge 44 --squash --admin', 'gh pr merge --admin', 'gh -R o/r pr merge 44 --admin', 'cd sub && gh pr merge 44 --admin --delete-branch', 'gh.exe pr merge 44 --admin'])

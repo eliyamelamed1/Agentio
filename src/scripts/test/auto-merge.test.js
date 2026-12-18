@@ -56,6 +56,22 @@ test('auto-merge: run merges the clean one with its head sha, waits on the rest,
   for (const w of ['board.yml', 'board-pages.yml', 'release.yml', 'ci.yml']) assert.ok(calls.some((c) => c.startsWith('POST repos/o/r/actions/workflows/' + w + '/dispatches')), w);
 });
 
+test('auto-merge: an owner-only file on the second page of the files (past the first 100) → skip, never merged (review of #125)', async () => {
+  const calls = [];
+  const page1 = Array.from({ length: 100 }, (_, i) => ({ filename: 'src/f' + i + '.js' }));
+  const api = async (method, path) => {
+    calls.push(method + ' ' + path);
+    if (method === 'GET' && /\/pulls\?/.test(path)) return [pr({ number: 7 })];
+    if (method === 'GET' && /\/pulls\/7\/files\?per_page=100&page=1$/.test(path)) return page1;
+    if (method === 'GET' && /\/pulls\/7\/files\?per_page=100&page=2$/.test(path)) return [{ filename: '.github/workflows/ci.yml' }];
+    if (method === 'GET' && /\/pulls\/7\/files/.test(path)) return [];
+    if (method === 'GET' && /\/pulls\/7$/.test(path)) return pr({ number: 7 });
+    return {};
+  };
+  const out = await run({ api, repo: 'o/r', trunk: 'develop', log: () => {} });
+  assert.deepEqual(out.merged, []); assert.ok(!calls.some((c) => /pulls\/7\/merge/.test(c)));
+});
+
 test('auto-merge: nothing merged → no follow-up workflows', async () => {
   const calls = [];
   const api = async (method, path) => { calls.push(method + ' ' + path); return /\/pulls\?/.test(path) ? [] : {}; };

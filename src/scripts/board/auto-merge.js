@@ -36,7 +36,12 @@ async function run({ api, repo, trunk, log }) {
   for (const listed of [].concat(open || [])) {
     if (!(listed.labels || []).some((l) => l && l.name === LABEL)) continue;
     const pr = await api('GET', 'repos/' + repo + '/pulls/' + listed.number); // the list leaves mergeable_state out
-    const files = [].concat(await api('GET', 'repos/' + repo + '/pulls/' + listed.number + '/files?per_page=100') || []).map((f) => f.filename);
+    const files = [];
+    for (let page = 1; page <= 30; page++) { // every page: an owner-only file past the first 100 must still stop the merge (GitHub lists up to 3000)
+      const got = [].concat(await api('GET', 'repos/' + repo + '/pulls/' + listed.number + '/files?per_page=100&page=' + page) || []);
+      files.push(...got.map((f) => f.filename));
+      if (got.length < 100) break;
+    }
     const d = decide(pr, files, trunk);
     say('#' + listed.number + ': ' + d.action + ' (' + d.why + ')');
     if (d.action !== 'merge') continue;

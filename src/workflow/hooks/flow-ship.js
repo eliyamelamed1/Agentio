@@ -106,7 +106,8 @@ function ship(dir, root, state, args) {
   const main = mainOf(dir, root);
   const develop = developOf(dir, root);
   // Auto mode (flow-mode.js, the user's pick) ships to develop; a stopped auto flow (STATE auto-stop) pushes its own branch only.
-  const auto = require('./flow-mode').mode(state) === 'auto';
+  // Implement (the plan page's press) ships like Auto: to develop, after the owner's own ok at the result stop.
+  const auto = require('./flow-mode').mode(state) === 'auto' || !!(state && state.mode === 'implement');
   const stopped = !!(auto && !state.active && state.autoStop && !state.done);
   // The develop branch is the one named when the flow closed (state.trunk): the config can change after the close (flow-guard guards it
   // only while a flow is open), and a changed, unsafe or main-like name pushes nothing.
@@ -206,8 +207,9 @@ function ship(dir, root, state, args) {
     // Auto mode's body (on stdin, never through a shell): where it goes, its result folder and the parked points it decided itself;
     // a card taken from Approved (task) had no interview, so the choices the agent made in its place follow (flow-state approvedChoices).
     const choices = Array.isArray(state.choices) && state.choices.length ? ['', 'Choices made with no interview (the card was approved on the board):'].concat(state.choices) : [];
-    const told = own ? ['Auto mode (the user\'s pick): merges into ' + trunk + ' (Staging) when green; the owner releases it to ' + main + '.', '',
-      'Result page: ' + state.runDir + '/result.html · log: ' + state.runDir + '/log.jsonl', '', 'Parked points auto mode decided:'].concat(require('./flow-approve').decided(state).length ? require('./flow-approve').decided(state) : ['- none'], choices).join('\n') + '\n' : null;
+    const dropped = Array.isArray(state.autoDropped) && state.autoDropped.length ? ['', 'Files the work was blocked on, dropped by Auto (the final work never needed them):'].concat(state.autoDropped.map((f) => '- ' + f)) : [];
+    const told = own ? [(state.mode === 'implement' ? 'Implement (the user\'s press; the user approved the result)' : 'Auto mode (the user\'s pick)') + ': merges into ' + trunk + ' (Staging) when green; the owner releases it to ' + main + '.', '',
+      'Result page: ' + state.runDir + '/result.html · log: ' + state.runDir + '/log.jsonl', '', 'Parked points auto mode decided:'].concat(require('./flow-approve').decided(state).length ? require('./flow-approve').decided(state) : ['- none'], choices, dropped).join('\n') + '\n' : null;
     if (rest) { // REST needs a title: the flow's task, else the last commit's subject (what --fill would take)
       const t = title || git(dir, ['log', '-1', '--format=%s']).out || branch;
       r = G(['api', '-X', 'POST', 'repos/{owner}/{repo}/pulls', '--input', '-'], JSON.stringify({ title: t, head: branch, base, body: told || '' }));
