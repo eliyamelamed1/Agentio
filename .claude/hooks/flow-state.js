@@ -156,7 +156,7 @@ function approvedChoices() {
   const lines = sec ? sec[1].split(/\r?\n/).map((l) => l.trim()).filter((l) => l.startsWith('- ')).slice(0, 20) : [];
   if (!lines.length) return 'this card was approved on the board (Approved (task)), so there is no interview stop. Decide from docs/README.md and the issue, write each choice and its why as "- <choice> — why: <why>" lines under "## Choices" in .flow/DECISIONS.md, then run next again.';
   state.choices = lines;
-  return require('./flow-mode').why(state);
+  return null; // no mode stop here either: with no pick the flow runs as Plan, so the plan stop waits for the owner's own press, pick or ok
 }
 const GATES = {
   questions: () => (state.approvedCard ? approvedChoices() : !state.asked ? 'every flow starts by interviewing the user: write .flow/questions.json (readBack and at least one question; each option gives and costs, your pick marked, nothing pre-selected), build the page, run: flow-state.js asked, and wait for the user.' : !state.answered ? 'the questions page waits for the user. Stop until they answer every question.' : require('./flow-mode').why(state) || (state.card ? FAC().leaveQuestions(dir, state) : null)), // a mode is picked every task (flow-mode.js)

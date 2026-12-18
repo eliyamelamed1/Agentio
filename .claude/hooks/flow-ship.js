@@ -1,8 +1,9 @@
 'use strict';
 // STATE ship: the one way a flow's work reaches the main branch (docs/decisions/0027). After the final approval it pushes the work
-// branch, opens the pull request and turns auto-merge on: the `auto-merge` label, which the auto-merge Action (src/scripts/board/
-// auto-merge.js) merges once GitHub reports the pull request clean. GitHub's required checks are the gate, and a green pull request
-// merges by itself, from any session. Where GraphQL is refused (a cloud session) every call is REST. Nothing here waits for the checks.
+// branch, opens the pull request and turns auto-merge on: into a develop branch that has the auto-merge Action, the `auto-merge` label,
+// which the Action (src/scripts/board/auto-merge.js) merges once GitHub reports the pull request clean, from any session; elsewhere
+// (main, a project without the Action) GitHub's own auto-merge. GitHub's required checks are the gate. Where GraphQL is refused (a cloud
+// session) every call is REST. Nothing here waits for the checks.
 //  - Allowed after the flow's final approval (the closed state, out of the repo), or again for a pull request it opened before: the
 //    ship record beside the state (<state>.ship.json: per branch the pull request, the commit it shipped and the flow).
 //  - Auto-merge is NOT turned on when the branch changes what checks the work (CHECKER: the owner merges that one), when the main
@@ -19,8 +20,8 @@ const fs = require('fs'); const path = require('path'); const cp = require('chil
 const L = require('./flow-lib');
 const CHECK_SEC = 120; const PUSH_SEC = 240; const GH_SEC = 60; const OFF_SEC = 10; const START_SEC = 10;
 const CMD = 'node "' + L.norm(__dirname) + '/flow-state.js" ship';
-/** A file that decides what checks the work: a change to it is merged by the owner. */
-const CHECKER = (f) => f === 'run-tests.js' || f === 'src/scripts/test-map.js' || f.startsWith('.github/');
+/** A file only the owner merges (what checks the work, the kit, its merge rules): its pull request gets no auto-merge. */
+const CHECKER = (f) => L.ownerMerges(f); // the one owner-only list the auto-merge Action reads too (flow-lib ownerMerges)
 // The checks that would turn GitHub red at once, each run only where its files are (the kit's own repo).
 const CHEAP = [
   { files: ['install.js', 'modules.json', 'src/workflow/hooks/flow-state.js'], args: ['install.js', '--home', '--check', '.'] },
@@ -106,7 +107,8 @@ function ship(dir, root, state, args) {
   const main = mainOf(dir, root);
   const develop = developOf(dir, root);
   // Auto mode (flow-mode.js, the user's pick) ships to develop; a stopped auto flow (STATE auto-stop) pushes its own branch only.
-  const auto = require('./flow-mode').mode(state) === 'auto';
+  // Implement (the plan page's press) ships like Auto: to develop, after the owner's own ok at the result stop.
+  const auto = require('./flow-mode').mode(state) === 'auto' || !!(state && state.mode === 'implement');
   const stopped = !!(auto && !state.active && state.autoStop && !state.done);
   // The develop branch is the one named when the flow closed (state.trunk): the config can change after the close (flow-guard guards it
   // only while a flow is open), and a changed, unsafe or main-like name pushes nothing.
@@ -171,9 +173,10 @@ function ship(dir, root, state, args) {
   if (again && again.sha !== head) {
     const since = names(git(dir, ['diff', '--name-only', again.sha, 'HEAD'])); hit = since ? since.find((f) => CHECKER(f) || L.isTestFile(f)) || null : 'the shipped commit is gone';
     if (hit) {
-      let r = G(['api', LABELS(again.pr)]);
-      const v = r.ok ? json(r.out, null) : null;
-      if (Array.isArray(v) && v.some((l) => l && l.name === AUTO_LABEL)) r = labelOff(G, again.pr);
+      let r;
+      let v = [];
+      if (again.via !== 'label') r = autoOff(G, again.pr, again.via); // a record with no way (an older kit's) is GitHub's own auto-merge
+      else { r = G(['api', LABELS(again.pr)]); v = r.ok ? json(r.out, null) : null; if (Array.isArray(v) && v.some((l) => l && l.name === AUTO_LABEL)) r = labelOff(G, again.pr); }
       if (!r.ok || !Array.isArray(v)) return { code: 0, out: ['not merged: the fix changes ' + hit + ' and auto-merge of pull request #' + again.pr + ' could not be turned off first (' + (r.why || 'no answer') + '), so nothing was pushed.'], err: '' };
     }
   }
@@ -206,8 +209,10 @@ function ship(dir, root, state, args) {
     // Auto mode's body (on stdin, never through a shell): where it goes, its result folder and the parked points it decided itself;
     // a card taken from Approved (task) had no interview, so the choices the agent made in its place follow (flow-state approvedChoices).
     const choices = Array.isArray(state.choices) && state.choices.length ? ['', 'Choices made with no interview (the card was approved on the board):'].concat(state.choices) : [];
-    const told = own ? ['Auto mode (the user\'s pick): merges into ' + trunk + ' (Staging) when green; the owner releases it to ' + main + '.', '',
-      'Result page: ' + state.runDir + '/result.html · log: ' + state.runDir + '/log.jsonl', '', 'Parked points auto mode decided:'].concat(require('./flow-approve').decided(state).length ? require('./flow-approve').decided(state) : ['- none'], choices).join('\n') + '\n' : null;
+    const dropped = Array.isArray(state.autoDropped) && state.autoDropped.length ? ['', 'Files the work was blocked on, dropped by Auto (the final work never needed them):'].concat(state.autoDropped.map((f) => '- ' + f)) : [];
+    const told = own ? [(state.mode === 'implement' ? 'Implement (the user\'s press; the user approved the result)' : 'Auto mode (the user\'s pick)') + ': merges into ' + trunk + ' (Staging) when green; the owner releases it to ' + main + '.', '',
+      'Result page: ' + state.runDir + '/result.html · log: ' + state.runDir + '/log.jsonl', '', 'Parked points auto mode decided:'].concat(require('./flow-approve').decided(state).length ? require('./flow-approve').decided(state) : ['- none'], choices, dropped).join('\n') + '\n'
+      : fresh && choices.length ? choices.slice(1).join('\n') + '\n' : null; // Plan mode: the approved card's choices still go in the body
     if (rest) { // REST needs a title: the flow's task, else the last commit's subject (what --fill would take)
       const t = title || git(dir, ['log', '-1', '--format=%s']).out || branch;
       r = G(['api', '-X', 'POST', 'repos/{owner}/{repo}/pulls', '--input', '-'], JSON.stringify({ title: t, head: branch, base, body: told || '' }));
@@ -220,13 +225,15 @@ function ship(dir, root, state, args) {
   out.push('Pull request #' + pr.number + (reused ? ' (open already)' : ' opened') + (base !== main ? ' on ' + base : '') + ': ' + pr.url);
   if (own) out.push('Result page: ' + state.runDir + '/result.html (in this pull request).');
   // d. auto-merge. The shipped commit moves on only when the re-ship rule passed: a test change that waits for its reviewer still waits at the next ship.
-  const save = (sha) => { recs[branch] = Object.assign({ pr: pr.number, url: pr.url, sha, flow: flowId, at: new Date().toISOString() }, part ? { part } : {}, trunk !== main ? { trunk } : {}); keep(dir, recs); };
+  let via = again && again.via ? again.via : null; // how auto-merge was turned on for this pull request: 'label' (the Action) or 'native'
+  const save = (sha) => { recs[branch] = Object.assign({ pr: pr.number, url: pr.url, sha, flow: flowId, at: new Date().toISOString() }, part ? { part } : {}, trunk !== main ? { trunk } : {}, via ? { via } : {}); keep(dir, recs); };
   save(again ? again.sha : head);
   if (base !== trunk) return done('Auto-merge not turned on: part ' + part + ' stacks on ' + base + '. Once that merges and this pull request goes to ' + trunk + ', run STATE ship --part ' + part + ' again.');
   let all = names(git(dir, ['diff', '--name-only', 'origin/' + trunk + '...HEAD']));
   if (!all && git(dir, ['fetch', 'origin', trunk], GH_SEC).ok) all = names(git(dir, ['diff', '--name-only', 'origin/' + trunk + '...HEAD']));
   if (!all) return done('not merged: the branch cannot be compared with origin/' + trunk + '.');
-  const checker = all.find(CHECKER); if (checker) return done('You merge this one: it changes what checks the work (' + checker + ').');
+  const checker = all.find(CHECKER);
+  if (checker) return done('You merge this one: only the owner merges a change to ' + checker + ' (what checks the work, the kit or its merge rules). Auto-merge not turned on.');
   // Auto closed around owner-only files it kept (flow-approve autoSettle): the work is in the pull request, the merge is the owner's.
   const waits = own && Array.isArray(state.ownerWaits) ? state.ownerWaits : [];
   if (waits.length) return done('Waits for you: only the owner may change ' + waits.join(', ') + '. Auto-merge not turned on; add it and merge.');
@@ -235,11 +242,29 @@ function ship(dir, root, state, args) {
   save(head);
   const req = requiredChecks(G, trunk);
   if (!req.has) return done('Auto-merge not turned on: ' + (req.why ? 'GitHub did not answer which checks ' + trunk + ' requires (' + req.why + '). Run STATE ship again.' : trunk + ' has no required checks.'));
-  // Auto-merge is the auto-merge label: the auto-merge Action (.github/workflows/auto-merge.yml) merges a labeled pull request once
-  // GitHub reports it clean, also one that was green before this ship (GitHub's own auto-merge refuses those) and from any session.
-  r = G(['api', '-X', 'POST', LABELS(pr.number), '-f', 'labels[]=' + AUTO_LABEL]);
-  if (!r.ok) return done('not merged: ' + r.why + '.');
-  return done('Merges when green: auto-merge is on (the auto-merge Action merges it).' + (trunk !== main ? ' It goes to ' + trunk + ' (Staging); the owner releases it to ' + main + '.' : ''));
+  // Into develop where the auto-merge Action is on that branch (.github/workflows/auto-merge.yml): the auto-merge label. The Action
+  // merges a labeled pull request once GitHub reports it clean, also one green before this ship (GitHub's own auto-merge refuses those)
+  // and from any session. Elsewhere (into main, a project without the Action): GitHub's own auto-merge, as before.
+  via = trunk !== main && G(['api', 'repos/{owner}/{repo}/contents/.github/workflows/auto-merge.yml?ref=' + encodeURIComponent(trunk)]).ok ? 'label' : 'native';
+  save(head);
+  if (via === 'label') {
+    r = G(['api', '-X', 'POST', LABELS(pr.number), '-f', 'labels[]=' + AUTO_LABEL]);
+    if (!r.ok) return done('not merged: ' + r.why + '.');
+    return done('Merges when green: auto-merge is on (the auto-merge Action merges it). It goes to ' + trunk + ' (Staging); the owner releases it to ' + main + '.');
+  }
+  r = G(['pr', 'merge', String(pr.number), '--auto', '--merge']);
+  if (!r.ok) return done(NO_GRAPHQL.test(r.why || '') ? 'Auto-merge not turned on: GitHub\'s own auto-merge needs GraphQL, which this session cannot reach, and ' + trunk + ' has no auto-merge Action. The owner merges it.' : 'not merged: ' + r.why + '.');
+  return done('Merges when green: auto-merge is on.' + (trunk !== main ? ' It goes to ' + trunk + ' (Staging); the owner releases it to ' + main + '.' : ''));
+}
+/** Auto-merge off the way it was turned on: the label, or GitHub's own (via 'native'). */
+function autoOff(G, n, via) {
+  if (via === 'label') return labelOff(G, n); // anything else, a record with no way included (an older kit's), is GitHub's own
+  // Read it through REST first: off already (never turned on, a stacked part, no required checks) is off, also where GraphQL is refused.
+  const now = G(['api', 'repos/{owner}/{repo}/pulls/' + n]);
+  const p = now.ok ? json(now.out, null) : null;
+  if (p && typeof p === 'object' && 'auto_merge' in p && !p.auto_merge) return { ok: true };
+  const r = G(['pr', 'merge', String(n), '--disable-auto']);
+  return r.ok || /not enabled|auto-merge is not/i.test(r.why || '') ? { ok: true } : r; // GraphQL refused: not known to be off, so it is no ok
 }
 /** The auto-merge label off a pull request; a label already gone is off. */
 function labelOff(G, n) {
@@ -252,7 +277,7 @@ function labelOff(G, n) {
 function off(dir, branches) {
   const recs = records(dir); const out = [];
   for (const b of Object.keys(recs).filter((k) => recs[k] && Number.isInteger(recs[k].pr) && (branches.includes('*') || branches.includes(k)))) {
-    const r = labelOff(ghIn(dir, OFF_SEC), recs[b].pr);
+    const r = autoOff(ghIn(dir, OFF_SEC), recs[b].pr, recs[b].via);
     out.push(r.ok ? 'Auto-merge of pull request #' + recs[b].pr + ' (' + b + ') is turned off: this push is not from STATE ship. After the push run: ' + CMD
       : 'Auto-merge of pull request #' + recs[b].pr + ' (' + b + ') could not be turned off (' + r.why + '). The push goes on; after it run: ' + CMD);
   }

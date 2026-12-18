@@ -213,8 +213,13 @@ function turn(input) {
     // The interview page's Plan / Auto buttons and the plan page's Auto / Implement buttons send their text as an artifact comment from
     // the page (#111, #125): read here; a typed comment is never a press, and everything else below reads `prompt`, the typed words.
     const heard = prompt ? null : require('./flow-said').saidFrom(input.prompt);
-    const pressed = !!(heard && heard.via === 'comment' && heard.page);
-    const planPress = pressed ? ((/^Plan: approve\s*\r?\n\s*Mode: (auto|implement)\s*$/i.exec(heard.text) || [])[1] || '').toLowerCase() || null : null;
+    // A press is sent by the page from a button and anchored on it: the interview's #auto / #plan, the plan page's #ok (Auto) / #impl.
+    // Its Mode line must name that same button; the page's chat or marks (anchored elsewhere) are never a press.
+    const fromPage = !!(heard && heard.via === 'comment' && heard.page);
+    const lastMode = heard ? (M.fromAnswer(heard.text) || ((/\bMode: (implement)\s*$/i.exec(heard.text) || [])[1] || '').toLowerCase() || null) : null;
+    const pressed = fromPage && !!lastMode && heard.anchor === '#' + lastMode;
+    const planMode = fromPage ? ((/^Plan: approve\s*\r?\n\s*Mode: (auto|implement)\s*$/i.exec(heard.text) || [])[1] || '').toLowerCase() : '';
+    const planPress = planMode && heard.anchor === (planMode === 'auto' ? '#ok' : '#impl') ? planMode : null;
     if (verb === 'off') { state.paused = true; receipt(dir, 'pausing the flow'); out.push('Flow paused by the user. Hooks are quiet until /flow on. Answer normally.'); }
     else if (verb === 'on') { state.paused = false; receipt(dir, 'resuming the flow'); out.push('Flow resumed.'); }
     else if (verb === 'stop') { state.active = false; state.stopped = new Date().toISOString(); T.add(dir, { k: 'end', how: 'stopped' }); try { L.writeState(dir, state); } catch (e) { /* the stop is written again below */ } try { ST.write(dir, root, state); } catch (e) { /* a stopped flow has its record too (closed: stopped); a failed write must not keep it open */ } receipt(dir, 'stopping the flow'); const back = state.card && L.factory() ? L.factory().onStopped(dir, state) : null; out.push('The user stopped the flow. It is closed; hooks are quiet. Say so in one line.' + (back ? '\n' + back : '')); }
@@ -267,7 +272,9 @@ function turn(input) {
     // The page's last part " · Unclear: <text>" (its "What was unclear" box; build-page.js refuses "·" and "unclear:" in labels and
     // titles) is never an answer: cut at its LAST occurrence.
     // A comment's text (heard, above) is the questions page's answer only; a typed comment approves nothing.
-    const page = prompt || (heard && heard.via === 'comment' ? heard.text : '');
+    // Only the answer button's comment: in the cloud frame (page set) the press itself, in a wake envelope one ending with its Mode line.
+    const asAnswers = !!heard && heard.via === 'comment' && (heard.page === undefined ? !!M.fromAnswer(heard.text) : pressed);
+    const page = prompt || (asAnswers ? heard.text : '');
     let cut = null;
     for (const m of page.matchAll(/(?:^|\s+·\s+)Unclear:\s*/g)) if (/\S/.test(page.slice(m.index + m[0].length))) cut = m;
     const unclear = cut ? [cut[0], page.slice(cut.index + cut[0].length)] : null;

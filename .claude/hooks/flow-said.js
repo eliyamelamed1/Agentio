@@ -21,7 +21,8 @@ function cloudComment(rest) {
   const lines = q[2].split(/\r?\n/);
   if (!lines.every((l) => /^>(?: |$)/.test(l))) return no;
   const after = rest.slice(q.index + q[0].length);
-  return { text: lines.map((l) => l.replace(/^> ?/, '')).join('\n').trim(), via: 'comment', page: FROM_PAGE.test(after) };
+  const anchor = (/<comment-anchor-context\b[^>]*>[\s\S]*?^Element path: (#[\w-]+)\s*$[\s\S]*?<\/comment-anchor-context>/m.exec(after) || [])[1] || null; // the element the comment is on: a press is on its button
+  return { text: lines.map((l) => l.replace(/^> ?/, '')).join('\n').trim(), via: 'comment', page: FROM_PAGE.test(after), anchor };
 }
 // A relay can also arrive bare, without its <coordinator-relay> wrapper: the prompt then starts with the app's own relay tag.
 const BARE_RELAY = /^\s*<relay\b[^>]*\bfrom=["']/;

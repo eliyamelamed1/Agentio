@@ -146,7 +146,7 @@ function result(dir, state, by, ctx) {
   state.done = new Date().toISOString();
   // An auto flow (the user's pick, closed by auto-ok or by the user's own ok) ships to the develop branch named NOW; config edits after the
   // close cannot move it (flow-ship.js checks the name against this snapshot).
-  const auto = require('./flow-mode').mode(state) === 'auto';
+  const auto = require('./flow-mode').mode(state) === 'auto' || state.mode === 'implement'; // Implement ships to develop too (flow-ship)
   if (auto) state.trunk = require('./flow-ship').developOf(dir, ctx.root);
   ctx.receipt(say.what);
   ctx.kept(state, 'explain');
