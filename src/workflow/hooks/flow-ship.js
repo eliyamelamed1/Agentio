@@ -20,8 +20,8 @@ const fs = require('fs'); const path = require('path'); const cp = require('chil
 const L = require('./flow-lib');
 const CHECK_SEC = 120; const PUSH_SEC = 240; const GH_SEC = 60; const OFF_SEC = 10; const START_SEC = 10;
 const CMD = 'node "' + L.norm(__dirname) + '/flow-state.js" ship';
-/** A file that decides what checks the work: a change to it is merged by the owner. */
-const CHECKER = (f) => f === 'run-tests.js' || f === 'src/scripts/test-map.js' || f.startsWith('.github/');
+/** A file only the owner merges (what checks the work, the kit, its merge rules): its pull request gets no auto-merge. */
+const CHECKER = (f) => L.ownerMerges(f); // the one owner-only list the auto-merge Action reads too (flow-lib ownerMerges)
 // The checks that would turn GitHub red at once, each run only where its files are (the kit's own repo).
 const CHEAP = [
   { files: ['install.js', 'modules.json', 'src/workflow/hooks/flow-state.js'], args: ['install.js', '--home', '--check', '.'] },
@@ -211,7 +211,8 @@ function ship(dir, root, state, args) {
     const choices = Array.isArray(state.choices) && state.choices.length ? ['', 'Choices made with no interview (the card was approved on the board):'].concat(state.choices) : [];
     const dropped = Array.isArray(state.autoDropped) && state.autoDropped.length ? ['', 'Files the work was blocked on, dropped by Auto (the final work never needed them):'].concat(state.autoDropped.map((f) => '- ' + f)) : [];
     const told = own ? [(state.mode === 'implement' ? 'Implement (the user\'s press; the user approved the result)' : 'Auto mode (the user\'s pick)') + ': merges into ' + trunk + ' (Staging) when green; the owner releases it to ' + main + '.', '',
-      'Result page: ' + state.runDir + '/result.html · log: ' + state.runDir + '/log.jsonl', '', 'Parked points auto mode decided:'].concat(require('./flow-approve').decided(state).length ? require('./flow-approve').decided(state) : ['- none'], choices, dropped).join('\n') + '\n' : null;
+      'Result page: ' + state.runDir + '/result.html · log: ' + state.runDir + '/log.jsonl', '', 'Parked points auto mode decided:'].concat(require('./flow-approve').decided(state).length ? require('./flow-approve').decided(state) : ['- none'], choices, dropped).join('\n') + '\n'
+      : fresh && choices.length ? choices.slice(1).join('\n') + '\n' : null; // Plan mode: the approved card's choices still go in the body
     if (rest) { // REST needs a title: the flow's task, else the last commit's subject (what --fill would take)
       const t = title || git(dir, ['log', '-1', '--format=%s']).out || branch;
       r = G(['api', '-X', 'POST', 'repos/{owner}/{repo}/pulls', '--input', '-'], JSON.stringify({ title: t, head: branch, base, body: told || '' }));
@@ -231,7 +232,8 @@ function ship(dir, root, state, args) {
   let all = names(git(dir, ['diff', '--name-only', 'origin/' + trunk + '...HEAD']));
   if (!all && git(dir, ['fetch', 'origin', trunk], GH_SEC).ok) all = names(git(dir, ['diff', '--name-only', 'origin/' + trunk + '...HEAD']));
   if (!all) return done('not merged: the branch cannot be compared with origin/' + trunk + '.');
-  const checker = all.find(CHECKER); if (checker) return done('You merge this one: it changes what checks the work (' + checker + ').');
+  const checker = all.find(CHECKER);
+  if (checker) return done('You merge this one: only the owner merges a change to ' + checker + ' (what checks the work, the kit or its merge rules). Auto-merge not turned on.');
   // Auto closed around owner-only files it kept (flow-approve autoSettle): the work is in the pull request, the merge is the owner's.
   const waits = own && Array.isArray(state.ownerWaits) ? state.ownerWaits : [];
   if (waits.length) return done('Waits for you: only the owner may change ' + waits.join(', ') + '. Auto-merge not turned on; add it and merge.');

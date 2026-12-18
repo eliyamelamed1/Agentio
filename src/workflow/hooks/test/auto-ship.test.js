@@ -121,6 +121,13 @@ test('auto-ship: into develop the label comes off the way it went on: a push fro
   assert.ok(calls().includes(LABEL_OFF), 'the label goes off before the fix is pushed: ' + calls().join(' | ')); assert.ok(!calls().includes(AUTO));
 });
 
+test('auto-ship: an approved card\'s choices reach the pull request in Plan mode too (review of #125)', () => {
+  const { d } = repo(); atResult(d, 'plan'); HH.setState(d, { choices: ['- Where the button goes: the footer — why: one place for actions'] });
+  assert.match(HH.say(d, '/flow ok').out, /The user approved the result/); ok(git(d, 'add -A')); ok(git(d, 'commit -qm records')); reset();
+  const r = HH.cli(d, 'ship'); assert.equal(r.code, 0, r.err);
+  assert.match(body() || '', /Choices made with no interview[\s\S]*Where the button goes: the footer/);
+});
+
 test('auto-ship: Implement (the plan page press) ships like Auto, to develop, after the owner\'s ok of the result (review of #125)', () => {
   const { d } = repo(); atResult(d, 'plan'); HH.setState(d, { mode: 'implement' });
   assert.match(HH.say(d, '/flow ok').out, /The user approved the result/); ok(git(d, 'add -A')); ok(git(d, 'commit -qm records')); reset();
@@ -141,7 +148,7 @@ test('auto-ship: a change to what checks the work still waits for the owner\'s m
   const { d } = repo(); autoClosed(d, 'run-tests.js');
   const r = HH.cli(d, 'ship'); assert.equal(r.code, 0, r.err);
   assert.ok(calls().some((c) => /^pr create --base develop/.test(c))); assert.ok(!calls().some((c) => /^pr merge/.test(c)));
-  assert.match(r.out, /You merge this one: it changes what checks the work/);
+  assert.match(r.out, /You merge this one: only the owner merges a change to /);
 });
 
 test('auto-ship: a split plan stacks on develop: part 1 goes to develop with auto-merge, part 2 on part 1\'s branch with none', () => {

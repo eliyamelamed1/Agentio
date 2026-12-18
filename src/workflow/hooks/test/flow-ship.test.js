@@ -105,11 +105,12 @@ test('Ship is refused while a flow is open, on the main branch, and where no flo
 });
 
 test('A branch that changes what checks the work gets its pull request, and auto-merge stays off: the owner merges it', () => {
-  for (const file of ['.github/workflows/ci.yml', 'run-tests.js']) {
+  // The one owner-only list the auto-merge Action reads too (flow-lib ownerMerges): the installer and the board scripts are on it (review of #125).
+  for (const file of ['.github/workflows/ci.yml', 'run-tests.js', 'install.js', 'src/scripts/board/x.js']) {
     const { d, origin } = repo(); closed(d, file);
     const r = ship(d); assert.equal(r.code, 0, r.err); assert.ok(remoteHas(origin, 'feat/x'));
-    assert.ok(calls().some((c) => /^pr create/.test(c)), 'the pull request is opened'); assert.ok(!calls().some((c) => /^pr merge/.test(c)), file + ': no merge call');
-    assert.match(r.out, /You merge this one: it changes what checks the work/);
+    assert.ok(calls().some((c) => /^pr create/.test(c)), 'the pull request is opened'); assert.ok(!calls().some((c) => /^pr merge|labels/.test(c)), file + ': no merge call');
+    assert.match(r.out, /You merge this one: only the owner merges a change to /);
   }
 });
 

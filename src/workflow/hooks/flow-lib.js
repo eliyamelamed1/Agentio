@@ -237,6 +237,11 @@ const addLines = (state) => needAdd(state).map((f) => '/flow add ' + f);
 /** Never kept to add: the safety list of the loose way (secrets, git, CI, the kit, the installer, the owner's switches) and .flow/. */
 const SAFETY_FILES = /^(\.git|\.claude)(\/|$)|(^|\/)agentio\.config\.json$|^install\.js$|(^|\/)(\.github|\.husky|\.circleci)(\/|$)|(^|\/)\.gitlab-ci\.yml$|(^|\/)\.env(?!\.(example|sample|template|dist)$)(\.[\w.-]+)?$/i;
 const NEVER_ADD = { test: (r) => SAFETY_FILES.test(r) || /^\.flow(\/|$)/i.test(r) };
+// The one list of files whose pull request only the owner merges (issue 125): the safety list, the files that decide what checks the
+// work, the merge and board scripts, and this list's own source. STATE ship leaves auto-merge off for them, and the auto-merge Action
+// skips them: both read this.
+const OWNER_CHECKS = /^(run-tests\.js|src\/scripts\/test-map\.js|src\/scripts\/board\/.+|src\/workflow\/hooks\/flow-lib\.js)$/;
+const ownerMerges = (f) => SAFETY_FILES.test(f) || OWNER_CHECKS.test(f);
 const ADD_MAX = 10; // more kept files than this is a plan problem, not a list for the user to click through
 /** A name the user can type as one `/flow add` word, inside the project, not on the safety list. */
 const addable = (rel) => typeof rel === 'string' && rel.length <= 200 && /^[\w@+.-]+(\/[\w@+.-]+)*$/.test(rel) && !rel.split('/').includes('..') && !NEVER_ADD.test(rel);
@@ -358,4 +363,4 @@ const PAGE_FILES = ['build-page.js', 'modules-svg.js', 'overview-template.html',
 function modulesRel(dir) { const p = ((readJson(dir + '/agentio.config.json', {}) || {}).paths || {}).modules; return lower(norm(typeof p === 'string' && p.trim() ? p.trim() : 'modules.json').replace(/^\.\//, '')); }
 function readStdin() { try { return JSON.parse(fs.readFileSync(0, 'utf8') || '{}'); } catch (e) { return {}; } }
 
-module.exports = { kitRoot, topDir, worktreeOf, PAGE_FILES, modulesRel, CLOSE_RULE, closeProblem, setting, switchesAt, factoryConfig, cardsDir, factory, APPROVAL_WORDS, APPROVAL_NAMED, wordsRe, guard, damaged, damagedLine, real, stateHome, mirrorPath, planHash, isType, walkFiles, TYPES, LABEL, PROOF_PHASES, quick, FIX_ROUNDS, REVIEW_ROUNDS, norm, lower, clean, projectDir, flowDir, statePath, readJson, readState, writeState, isOn, rel, globToRe, matchAny, isTestFile, noTest, testFirst, taskOf, currentTask, readConfig, detectConfig, run, tail, runChecks, treeHash, writeVerify, stepList, waiting, stopWaiting, autoStop, readStdin, nocase, keyLower, needAdd, addLines, askAdd, addable, NEVER_ADD, SAFETY_FILES, toFinish, unfinished, home: () => norm(os.homedir()) };
+module.exports = { kitRoot, topDir, worktreeOf, PAGE_FILES, modulesRel, CLOSE_RULE, closeProblem, setting, switchesAt, factoryConfig, cardsDir, factory, APPROVAL_WORDS, APPROVAL_NAMED, wordsRe, guard, damaged, damagedLine, real, stateHome, mirrorPath, planHash, isType, walkFiles, TYPES, LABEL, PROOF_PHASES, quick, FIX_ROUNDS, REVIEW_ROUNDS, norm, lower, clean, projectDir, flowDir, statePath, readJson, readState, writeState, isOn, rel, globToRe, matchAny, isTestFile, noTest, testFirst, taskOf, currentTask, readConfig, detectConfig, run, tail, runChecks, treeHash, writeVerify, stepList, waiting, stopWaiting, autoStop, readStdin, nocase, keyLower, needAdd, addLines, askAdd, addable, NEVER_ADD, SAFETY_FILES, ownerMerges, toFinish, unfinished, home: () => norm(os.homedir()) };

@@ -7,14 +7,11 @@
 // (Staging), the board page, the release pull request and ci on develop.
 // Run by the Action from develop's own copy, never the pull request's (workflow_run, schedule, dispatch: no pull_request trigger).
 const path = require('path');
-const { SAFETY_FILES } = require(path.join(__dirname, '..', '..', 'workflow', 'hooks', 'flow-lib.js'));
+// Whether a changed file is the owner's to merge: the one list STATE ship reads too (flow-lib ownerMerges).
+const { ownerMerges: ownerOnly } = require(path.join(__dirname, '..', '..', 'workflow', 'hooks', 'flow-lib.js'));
 
 const LABEL = 'auto-merge';
 const FOLLOW_UP = ['board.yml', 'board-pages.yml', 'release.yml', 'ci.yml'];
-// The files that decide what checks the work (flow-ship CHECKER), the merge script and the board scripts, and the safety-list source.
-const CHECKS = /^(run-tests\.js|src\/scripts\/test-map\.js|src\/scripts\/board\/.+|src\/workflow\/hooks\/flow-lib\.js)$/;
-/** Whether a changed file is the owner's to merge. */
-const ownerOnly = (f) => SAFETY_FILES.test(f) || CHECKS.test(f);
 
 /** One pull request: { action: merge | skip | wait, why }. files: the paths it changes; trunk: the branch merges go to. */
 function decide(pr, files, trunk) {
