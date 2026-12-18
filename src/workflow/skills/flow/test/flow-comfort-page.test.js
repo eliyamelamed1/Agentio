@@ -1,44 +1,39 @@
 'use strict';
-// T9 (comfort): each page the user reads (questions, plan, result) gains four marks and a line to copy: flow page clear, long, unclear or
-// missing, plus free words, above the approval line. No mark is fine; a mark approves nothing. The result page says to mark first: its
-// ok closes the flow and sends the copy. Its reporting panel shows the marks of the earlier pages and one fixed line for a mark typed at
-// this stop: added as typed, after the scrub (texts mode), the mark only and no words (numbers mode), nothing sent (reporting off).
+// T9 (comfort): each page the user reads (questions, plan, result) once carried four marks and a line to copy (flow page clear, long,
+// unclear or missing, plus free words) above the approval line. Since the phone layout B (owner, 18 Dec) no page shows them: the marks
+// are typed in the chat only (the typed verbs still work), so these tests check each page carries none and keeps its own buttons. The
+// result page's reporting panel still shows the marks of the earlier pages and one fixed line for a mark typed at this stop (the mark
+// only and no words in numbers mode, nothing sent with reporting off).
 const test = require('node:test'); const assert = require('node:assert');
 const H = require('../../../../guards/test/helper');
 const { fs, path, cp, project, cli, say, setState, gitInit } = H;
 const B = require('../build-page.js');
 const BUILD = path.join(__dirname, '..', 'build-page.js');
 const fx = (n) => JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures', n + '.json'), 'utf8'));
-const LINES = ['flow page clear', 'flow page long:', 'flow page unclear:', 'flow page missing:'];
-/** The marks box of a page: from its id to the next landmark the test names. */
-const box = (html, until) => { const i = html.indexOf('id="marks"'); assert.ok(i > 0, 'the page has its marks'); const j = html.indexOf(until, i); assert.ok(j > i, 'the marks come before ' + until); return html.slice(i, j); };
-const END = '</ul></div>'; // the end of the marks box itself (the new look has no fixed landmark after it)
-const four = (b, pre) => { for (const l of LINES) assert.ok(b.includes('<code>' + l.replace('flow page ', 'flow page ' + (pre || '')) + '</code>'), 'the line to copy: ' + l); };
+/** A page with no marks: no box, no line to copy, no words asking for a mark. */
+const noMarks = (html, what) => {
+  assert.doesNotMatch(html, /id="marks"|class="pmarks|data-page-mark|<code>flow page /, what + ': no marks box and no line to copy');
+  assert.doesNotMatch(html, /How did this page read|Mark this page|no mark is fine/, what + ': no words asking for a mark');
+};
 
-test('The plan page: four marks and a line to copy sit above the approval line; in a home the line names the project', () => {
+test('The plan page: no marks and no line to copy, in a home or not; its approval button stays', () => {
   const s = B.render('plan', fx('plan'));
-  const b = box(s, END); four(b); assert.match(b, /data-page="plan"/);
-  assert.ok(s.indexOf('id="marks"') > s.indexOf('data-ticket='), 'after the tickets');
-  assert.ok(s.indexOf('id="marks"') < s.indexOf('id="ok"'), 'before the approval button');
-  assert.match(b, /no mark is fine/i); assert.match(b, /approves nothing/i);
-  assert.doesNotMatch(b, /<script/, 'no script for the lines: they are copied as they are');
-  four(box(B.render('plan', fx('plan'), { markName: 'a' }), END), 'a ');
-  const evil = B.render('plan', fx('plan'), { markName: '<b>x</b>' }); assert.ok(!evil.includes('<b>x</b>'), 'the name is escaped');
+  noMarks(s, 'plan'); assert.ok(s.indexOf('id="ok"') > s.indexOf('data-ticket='), 'the approval button after the tickets');
+  noMarks(B.render('plan', fx('plan'), { markName: 'a' }), 'plan in a home');
+  const evil = B.render('plan', fx('plan'), { markName: '<b>x</b>' }); assert.ok(!evil.includes('<b>x</b>'), 'the name is never written raw');
 });
 
-test('The questions page: the marks sit under the questions list, before the answer buttons', () => {
+test('The questions page: no marks under the questions list; the answer buttons stay', () => {
   const q = B.render('questions', fx('questions'));
-  const b = box(q, END); four(b); assert.match(b, /data-page="interview"/); // the new look calls the questions page "interview" (T11)
-  assert.ok(q.indexOf('id="marks"') > q.indexOf('id="steps"'), 'inside the questions part');
-  assert.ok(q.indexOf('id="marks"') < q.indexOf('id="auto"'), 'above the buttons that send the answer'); assert.doesNotMatch(q, /FLOW_MARKS/);
-  four(box(B.render('questions', fx('questions'), { markName: 'a' }), END), 'a ');
+  noMarks(q, 'questions'); assert.ok(q.indexOf('id="auto"') > q.indexOf('id="steps"'), 'the buttons that send the answer');
+  assert.doesNotMatch(q, /FLOW_MARKS/);
+  noMarks(B.render('questions', fx('questions'), { markName: 'a' }), 'questions in a home');
 });
 
-test('The result page says mark first: its ok closes the flow; the marks lead the page', () => {
+test('The result page asks for no mark before its ok; its approval button stays', () => {
   const x = B.render('explain', fx('explain'));
-  const b = box(x, END); four(b); assert.match(b, /data-page="result"/);
-  assert.match(b, /Mark this page first/); assert.match(b, /closes the flow/); assert.doesNotMatch(x, /FLOW_MARKS/);
-  assert.ok(x.indexOf('id="marks"') < x.indexOf('>Understand<') && x.indexOf('id="marks"') < x.indexOf('id="approve"'), 'the marks lead the page, before everything else');
+  noMarks(x, 'result'); assert.doesNotMatch(x, /FLOW_MARKS/);
+  assert.ok(x.indexOf('>Understand<') > 0 && x.indexOf('id="approve"') > 0, 'the page and its ok');
 });
 
 // ---- the final page's panel, built by the command line for a flow whose plan page was marked ----
@@ -61,7 +56,7 @@ test('The final panel, texts mode: the earlier marks, and the line that a mark t
   assert.deepEqual(p.marks, ['Questions page: not marked', 'Plan page: long'], 'the marks of the earlier pages');
   assert.match(p.markNote, /mark you type now .*added to this copy as typed, after the scrub/i, 'the one sent text the panel does not show');
   const [nums, more] = blocks(p.body); assert.equal(nums.comfort.pages.plan.mark, 'long'); assert.deepEqual(more.texts.marks, ['plan page, long: too many tasks']);
-  assert.ok(box(html, END), 'the result page carries its own marks');
+  noMarks(html, 'the result page'); // the marks are typed in the chat; the page shows none of its own
 });
 
 test('The final panel, numbers mode: the mark only, no words; reporting off: nothing is sent', () => {

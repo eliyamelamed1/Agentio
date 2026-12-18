@@ -54,7 +54,7 @@ a.k:hover{border-color:var(--mute)}a.k:focus-visible{outline:2px solid #4a6fa5;o
   function href(x) { return safe(x.action ? x.action.href : x.links.plan || x.url); }
   function card(x) {
     var f = x.flow; var step = f && f.status === 'Running' ? '<div class="s on">' + esc(f.step) + (f.claimedBy ? ' · claimed' : '') + (f.mode ? ' · ' + esc(f.mode) : '') + '</div>' : '';
-    return '<a class="k" href="' + esc(href(x)) + '" target="_blank" rel="noopener"><div class="m">#' + x.number + (x.type ? ' · <b style="color:' + (TYPES[x.type] || '#666') + '">' + esc(x.type) + '</b>' : '') + '</div><div class="t">' + esc(x.title) + '</div>' + step + (x.action ? '<span class="a">' + esc(x.action.label) + '</span>' : '') + '</a>';
+    return '<a class="k" href="' + esc(href(x)) + '" target="_blank" rel="noopener"><div class="m">#' + x.number + (x.type ? ' · <b style="color:' + (TYPES[x.type] || '#666') + '">' + esc(x.type) + '</b>' : '') + (x.mode ? ' · <b>mode: ' + esc(x.mode) + '</b>' : '') + '</div><div class="t">' + esc(x.title) + '</div>' + step + (x.action ? '<span class="a">' + esc(x.action.label) + '</span>' : '') + '</a>';
   }
   function draw() {
     var vis = function (x) { return (!wait || x.waiting) && (!tf || x.type === tf); };

@@ -29,6 +29,21 @@ function parts(input) {
 }
 /** The same as one text; run alone, the file prints it. */
 const run = (input) => parts(input).map((p) => p.text).join('\n') + '\n';
+
+/** A plain question typed at the questions stop: it ends in "?" and names, as whole words, no question label or option title the page
+ *  shows (.flow/questions.json; never the hidden keys and ids), so it is a message to answer, not the answers. A hand-typed reply in
+ *  any language, or the page's copied text, still counts. */
+function plainQuestion(dir, text) {
+  if (!/[?\u061f]\s*$/.test(text) || /^Read-back:/im.test(text)) return false;
+  const names = [];
+  try {
+    const q = JSON.parse(fs.readFileSync(L.flowDir(dir) + '/questions.json', 'utf8'));
+    // Every set the page can show: the questions and follow-ups, in English and in its Hebrew text (`he`).
+    for (const set of [q, q.he || {}]) for (const x of [].concat(set.questions || [], set.followUps || [])) { if (!x) continue; names.push(x.label); for (const o of x.options || []) names.push(o && o.title); }
+  } catch { /* no page file: nothing it can name */ }
+  const word = (n) => new RegExp('(?<![\\p{L}\\p{N}])' + n.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?![\\p{L}\\p{N}])', 'iu');
+  return !names.some((n) => typeof n === 'string' && n.trim().length > 1 && word(n).test(text));
+}
 module.exports = { run, parts, ANSWER, ALARM, PHASE };
 if (require.main === module) process.stdout.write(run(L.readStdin()));
 
@@ -210,11 +225,27 @@ function turn(input) {
     const mark = () => JSON.stringify([state.answered, state.approvals, state.active, state.mode]);
     const before = mark(); // the issue's Flow state comment follows these (flow-issue.js)
     let okUsed = false; // a bare ok already spent on a stop: it is not also the answer to a question
+    // The interview page's Plan / Auto buttons and the plan page's Auto / Implement buttons send their text as an artifact comment from
+    // the page (#111, #125): read here; a typed comment is never a press, and everything else below reads `prompt`, the typed words.
+    const heard = prompt ? null : require('./flow-said').saidFrom(input.prompt);
+    // A press is sent by the page from a button and anchored on it: the interview's #auto / #plan, the plan page's #ok (Auto) / #impl.
+    // Its Mode line must name that same button; the page's chat or marks (anchored elsewhere) are never a press.
+    const fromPage = !!(heard && heard.via === 'comment' && heard.page);
+    const lastMode = heard ? (M.fromAnswer(heard.text) || ((/\bMode: (implement)\s*$/i.exec(heard.text) || [])[1] || '').toLowerCase() || null) : null;
+    const pressed = fromPage && !!lastMode && heard.anchor === '#' + lastMode;
+    const planMode = fromPage ? ((/^Plan: approve\s*\r?\n(?:\s*Page: [0-9a-f]{8,64}\s*\r?\n)?\s*Mode: (auto|implement)\s*$/i.exec(heard.text) || [])[1] || '').toLowerCase() : '';
+    const planPress = planMode && heard.anchor === (planMode === 'auto' ? '#ok' : '#impl') ? planMode : null;
     if (verb === 'off') { state.paused = true; receipt(dir, 'pausing the flow'); out.push('Flow paused by the user. Hooks are quiet until /flow on. Answer normally.'); }
     else if (verb === 'on') { state.paused = false; receipt(dir, 'resuming the flow'); out.push('Flow resumed.'); }
     else if (verb === 'stop') { state.active = false; state.stopped = new Date().toISOString(); T.add(dir, { k: 'end', how: 'stopped' }); try { L.writeState(dir, state); } catch (e) { /* the stop is written again below */ } try { ST.write(dir, root, state); } catch (e) { /* a stopped flow has its record too (closed: stopped); a failed write must not keep it open */ } receipt(dir, 'stopping the flow'); const back = state.card && L.factory() ? L.factory().onStopped(dir, state) : null; out.push('The user stopped the flow. It is closed; hooks are quiet. Say so in one line.' + (back ? '\n' + back : '')); }
     else if (verb === 'strict' || verb === 'trust') { /* the way, taken above for every flow (flow-loose.js): never an answer */ }
     else if (state.paused) { /* paused: no other command applies */ }
+    else if (planPress && AP.waits(state) && !state.approvedPlan) { // the plan page's Auto / Implement button (flow-said page): the owner's own press is the plan ok and the mode
+      out.push(M.set(state, planPress));
+      receipt(dir, planPress + ' mode (the plan page press)');
+      kept(state, 'mode');
+      approve();
+    }
     else if (verb === 'auto' || verb === 'plan') { // the mode, only before the plan ok (flow-mode.js)
       if (state.approvals.plan || state.approvedPlan) out.push(M.late(state)); // a plan was approved once: a replan (approvals.plan false again) is no new start
       else { out.push(M.set(state, verb)); receipt(dir, verb + ' mode'); kept(state, 'mode'); }
@@ -255,15 +286,18 @@ function turn(input) {
     if (prompt && RP.fromUser(prompt) && !plainOk && !cmd && !approveNamed && !answerOnly && !asked && !state.paused && (state.phase === 'plan' || RP.ready(state)) && !state.approvals.plan && !kitOk && !sealOk && !scopeOk && !depthOk && !report && !compact) T.add(dir, { k: 'ask', page: 'plan' });
     // The page's last part " · Unclear: <text>" (its "What was unclear" box; build-page.js refuses "·" and "unclear:" in labels and
     // titles) is never an answer: cut at its LAST occurrence.
-    // The interview page's Plan / Auto mode buttons send their answer as an artifact comment (#111): that text is read here, as the
-    // questions page's answer only. Everything else above and below reads `prompt`, the typed words, so a comment approves nothing.
-    const heard = prompt ? null : require('./flow-said').saidFrom(input.prompt);
-    const page = prompt || (heard && heard.via === 'comment' ? heard.text : '');
+    // A comment's text (heard, above) is the questions page's answer only; a typed comment approves nothing.
+    // Only the answer button's comment: in the cloud frame (page set) the press itself, in a wake envelope one ending with its Mode line.
+    const asAnswers = !!heard && heard.via === 'comment' && (heard.page === undefined ? !!M.fromAnswer(heard.text) : pressed);
+    const page = prompt || (asAnswers ? heard.text : '');
     let cut = null;
     for (const m of page.matchAll(/(?:^|\s+·\s+)Unclear:\s*/g)) if (/\S/.test(page.slice(m.index + m[0].length))) cut = m;
     const unclear = cut ? [cut[0], page.slice(cut.index + cut[0].length)] : null;
     const said = cut ? page.slice(0, cut.index).trim() : page;
-    const answers = asText && !approveNamed && !kitOk && !sealOk && !scopeOk && !depthOk && !report && !compact && said && !state.paused && state.phase === 'questions' && state.asked && !state.answered;
+    const stopAnswers = asText && !approveNamed && !kitOk && !sealOk && !scopeOk && !depthOk && !report && !compact && said && !state.paused && state.phase === 'questions' && state.asked && !state.answered;
+    const justAsking = stopAnswers && !asAnswers && plainQuestion(dir, said);
+    if (justAsking) out.push('[flow] The user\'s message is a question, not the answers: answer it in words; the questions page still waits.');
+    const answers = stopAnswers && !justAsking;
     // One reply to the questions page is one round of the interview: a fix to the read-back is a change asked; its unclear note is kept.
     if (answers) T.add(dir, { k: 'interview', fix: /Read-back:\s*fix\b/i.test(said), unclear: unclear ? unclear[1].replace(/\s+/g, ' ').trim().slice(0, T.WORDS_MAX) : null });
     if (unclear && asText && !report && !state.paused && state.phase === 'questions' && state.asked) out.push('[flow] The user said what was unclear on the interview page: ' + unclear[1].replace(/\s+/g, ' ').trim().slice(0, 400).replace(/[\s.]+$/, '') + '. Write it to .flow/DECISIONS.md under "Interview feedback", and fix the page before asking again.');
@@ -274,7 +308,7 @@ function turn(input) {
     // A "<label>: NOT ANSWERED" part inside the Unclear text (a label that held " · Unclear:") still leaves that question open.
     const open = (re) => re.test(said) || (!!unclear && /:\s*NOT ANSWERED/.test(unclear[1]) && re.test(unclear[1]));
     if (answers && (!picks || open(/Read-back:\s*NOT ANSWERED/)) && open(/NOT ANSWERED/)) out.push('Some questions are NOT ANSWERED. Nothing is picked for the user: ask those again (a new page, STATE asked) and wait.');
-    else if (answers) { state.answered = true; receipt(dir, 'the answers to the questions page'); kept(state, 'answers'); const to = M.fromAnswer(said); const voided = !!to && M.agentWrote(dir); if (voided) out.push('[flow] The mode in the answer was ignored: .flow/questions.json (written by the agent) holds a "Mode: auto/plan" text, so the pick cannot be told from it. Say so in one line and ask the user to type flow auto or flow plan.'); else if (to) { out.push(M.set(state, to)); receipt(dir, to + ' mode'); kept(state, 'mode'); } out.push((picks ? 'The user took your picks: write the pick of every question they did not answer (pick and pickWhy of .flow/questions.json), each other answer' : 'The user answered the questions. Write each answer') + ', and the confirmed read-back lines word for word, to .flow/DECISIONS.md, then run: ' + STATE_CLI + ' next'); }
+    else if (answers) { state.answered = true; receipt(dir, 'the answers to the questions page'); kept(state, 'answers'); const to = M.fromAnswer(said); const voided = !!to && !pressed && M.agentWrote(dir); /* a pasted line can carry the agent's text; a press is the owner's click on the button that names the mode */ if (voided) out.push('[flow] The mode in the answer was ignored: .flow/questions.json (written by the agent) holds a "Mode: auto/plan" text, so the pick cannot be told from it. Say so in one line and ask the user to type flow auto or flow plan.'); else if (to) { out.push(M.set(state, to)); receipt(dir, to + ' mode'); kept(state, 'mode'); } out.push((picks ? 'The user took your picks: write the pick of every question they did not answer (pick and pickWhy of .flow/questions.json), each other answer' : 'The user answered the questions. Write each answer') + ', and the confirmed read-back lines word for word, to .flow/DECISIONS.md, then run: ' + STATE_CLI + ' next'); }
     else if (asked && asText && !okUsed && !approveNamed && !sealOk && !scopeOk && !depthOk && !report && !compact && prompt && !state.paused) {
       receipt(dir, 'an answer to "' + String(asked).slice(0, 40) + '"'); out.push('You had asked the user: "' + asked + '". This message is their answer.');
       state.needYou = null; state.needBy = null; state.needKind = null; state.redNoted = false;
@@ -293,11 +327,11 @@ function turn(input) {
     const good = stop ? C.line(dir, state) : null; // a stop where the work is saved: a good moment to type /compact (flow-compact.js)
     phase.push(
       '[flow] Task: ' + state.task + ' (type: ' + state.type + ')',
-      'Start your reply with this step list (= your task list), then ONE short line on what you do next:',
-      L.stepList(state),
+      'Start your reply with this step list (your task list), one step per line, then ONE short line on what you do next:',
+      L.stepList(state).split('\n').map((l) => '- ' + l).join('\n'),
       wait ? 'NEED YOU: ' + wait + '\nEnd your reply with: 🔴 Need you: <that, in under 12 words>. Do not continue past this point.' + (good ? '\n' + good : '') : 'Nothing waits for the user. Keep going alone; do not ask for permission.' + (L.autoStop(state) ? '\n' + L.autoStop(state) : ''),
       'Commands: STATE = ' + STATE_CLI + ' · PAGE = ' + PAGE_CLI + ' (run from the repo root).',
-      'Rules: follow the flow skill. Change phase only with: STATE next (it checks the gate). Stay inside the task files. Record decisions in .flow/DECISIONS.md, out-of-scope ideas in .flow/LATER.md.'
+      'Rules: follow the flow skill. Change phase only by STATE next. Stay in the task files. Decisions go to .flow/DECISIONS.md, other ideas to .flow/LATER.md.'
     );
     // Words mid-work (4 words or more; no approval, command or ok-word) may change the task: replan in place (flow-replan.js). A harness
     // notice (a background task done, a helper's hand-back) is not the user's words (RP.fromUser).

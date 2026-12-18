@@ -8,6 +8,7 @@ const H = require('../../../hooks/test/helper');
 const ROOT = path.resolve(__dirname, '..', '..', '..', '..', '..');
 const BUILD = path.join(ROOT, 'src', 'workflow', 'skills', 'flow', 'build-page.js'); const B = require(BUILD);
 const read = (f) => fs.readFileSync(path.join(ROOT, f), 'utf8');
+const { englishData } = require('./live-page.js');
 
 const EXAMPLE = 'Yesterday a user typed a wrong password 6 times and was locked out for an hour.';
 const page = () => ({
@@ -31,7 +32,8 @@ function build(data, config) {
 }
 const refused = (r, ...want) => { assert.equal(r.code, 1, 'built, but should be refused'); assert.equal(r.html, '', 'no page'); for (const w of want) assert.match(r.err, w); };
 /** The page's own data (the `const D = {...}` of its script), and the page's first question as drawn on the server (the current one). */
-const dataOf = (html) => { const at = html.indexOf('const D = ') + 'const D = '.length; return JSON.parse(html.slice(at, html.indexOf(';\n', at)).replace(/\\u003c/g, '<')); };
+// (the live look, every page since 18 Dec, holds it as `const D = <lang is he> ? D_HE : {...}`: the English one is the `{...}`)
+const dataOf = (html) => englishData(html);
 
 // ---- the page (T7: the new look; the page's data holds each question and option as the page's script draws them) ----
 test('a question with an example shows it under the question, in its hint line; only the question that has one', () => {
@@ -105,10 +107,11 @@ test('the page\'s own words are plain: the left column is "Understand" with the 
   assert.doesNotMatch(visible, /read-back|readback|This is what I understood/i, 'the words the user did not understand stay off the page');
 });
 
-// ---- the "What was unclear" box: replaced by the page marks (flow page unclear: ...), which the same hook path keeps ----
-test('every questions page carries the marks, with the "unclear:" line to copy, above the buttons that send the answer', () => {
+// ---- the "What was unclear" box: replaced by the page marks (flow page unclear: ...), which the same hook path keeps; since the phone
+// layout B (owner, 18 Dec) the marks are typed in the chat only, the page shows no line to copy ----
+test('every questions page carries no marks and no "unclear:" line to copy; the buttons that send the answer stay', () => {
   const r = build(page()); assert.equal(r.code, 0, r.err);
-  assert.match(r.html, /<code>flow page unclear:<\/code>/); assert.ok(r.html.indexOf('id="marks"') < r.html.indexOf('id="auto"'));
+  assert.doesNotMatch(r.html, /<code>flow page unclear:<\/code>|id="marks"/); assert.ok(r.html.includes('id="auto"'));
   assert.doesNotMatch(r.html, /id="unclear"/, 'the old box is gone: one way to say what was unclear');
 });
 
