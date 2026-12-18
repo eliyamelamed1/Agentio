@@ -175,21 +175,71 @@ const HASHED = /^sha256:[0-9a-f]{64}$/; // already kept as its hash: never hashe
 const hashed = (v) => (typeof v === 'string' && v ? (HASHED.test(v) ? v : sha256(v)) : Array.isArray(v) ? v.map(hashed) : v);
 const privateEvent = (e) => { const o = Object.assign({}, e); for (const k of SAID) o[k] = hashed(o[k]); for (const k of SAID) if (o[k] === undefined) delete o[k]; return o; };
 const privateRecord = (r) => (r && r.texts ? Object.assign({}, r, { texts: Object.assign({}, r.texts, { marks: hashed(r.texts.marks), unclear: hashed(r.texts.unclear) }) }) : r);
-/** Writes the run's folder; returns it, project-relative. Throws when it cannot be written, or when the page or the log holds a secret
- *  (the folder is committed and pushed: the engine writes it with fs, so the Write-tool secrets rule never sees it). Nothing is kept then. */
+// A repo with the facts scan (src/scripts/facts-scan.js, #150) keeps no private fact in the run folder: what the scan finds (minus its
+// allowlist, at the file's final path) becomes [private], only the matched word (a Hebrew run is one hit; an embedded image is no text);
+// a file that still fails is not kept, and is named in state.runDropped. The kept page is build-page's English copy of the live
+// explain.html (.flow/explain-kept.html, #149), only while its stamp is that page's sha1.
+function factsOf(dir) {
+  const file = path.join(dir, 'src', 'scripts', 'facts-scan.js');
+  if (!fs.existsSync(file)) return null;
+  const a = L.readJson(path.join(dir, 'src', 'scripts', 'facts-allow.json'), {});
+  return { F: require(file), allow: Array.isArray(a) ? a : (a && a.allow) || [] };
+}
+const IMAGE = /(data:image\/(?:png|jpeg|gif|webp);base64,[A-Za-z0-9+/=]+)/; // split() keeps each image as an odd piece
+const HEBREW_RUN = /[\u0590-\u05FF]+(?:\s+[\u0590-\u05FF]+)*/g;
+function redact(S, file, text, put) {
+  const lines = text.split('\n');
+  for (const h of S.F.scanText(file, text, S.allow, null, true)) {
+    const re = h.pattern === 'hebrew' ? HEBREW_RUN : new RegExp(S.F.PATTERNS.find((p) => p.name === h.pattern).re.source, 'gi');
+    lines[h.line - 1] = lines[h.line - 1].split(IMAGE).map((s, i) => (i % 2 ? s : s.replace(re, put))).join('');
+  }
+  return lines.join('\n');
+}
+const deep = (v, f) => (typeof v === 'string' ? f(v) : Array.isArray(v) ? v.map((x) => deep(x, f))
+  : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, deep(x, f)])) : v);
+const KEPT_STAMP = /^<!-- kept copy of explain\.html sha1:([0-9a-f]{40}) -->\n/;
+function keptPage(fd, live) {
+  let t;
+  try { t = fs.readFileSync(path.join(fd, 'explain-kept.html'), 'utf8'); } catch (e) { return null; }
+  const m = KEPT_STAMP.exec(t);
+  return m && m[1] === crypto.createHash('sha1').update(live).digest('hex') ? t.slice(m[0].length) : null;
+}
+/** The files of a run folder that were written: result.html and log.jsonl, minus what the scan dropped (state.runDropped). */
+const runFiles = (state) => ['result.html', 'log.jsonl'].filter((f) => !(state.runDropped || []).some((x) => x.file === f));
+/** Whether ship writes the run folder again: none yet, a kept file missing, or a file was dropped (a rebuilt explain page may keep it now). */
+const runStale = (dir, state) => !state.runDir || (state.runDropped || []).length > 0 || runFiles(state).some((f) => !fs.existsSync(path.join(dir, state.runDir, f)));
+/** "Result page: <dir>/result.html · log: <dir>/log.jsonl", a dropped file named as not kept, with why (ship, auto-ok). */
+const runLine = (state) => runFiles(state).map((f) => (f === 'log.jsonl' ? 'log: ' : 'Result page: ') + state.runDir + '/' + f)
+  .concat((state.runDropped || []).map((x) => x.file + ' not kept: ' + x.why)).join(' · ');
+/** Writes the run's folder; returns it, project-relative (state.runDropped: the files not kept, with why). Throws when it cannot be
+ *  written, or when the page or the log holds a secret (the folder is committed and pushed: the engine writes it with fs, so the
+ *  Write-tool secrets rule never sees it). Nothing is kept then. */
 function writeRun(dir, state) {
-  const rel = runRel(state);
+  const S = factsOf(dir);
+  let rel = runRel(state);
+  if (S) rel = path.posix.dirname(rel) + '/' + redact(S, rel, path.posix.basename(rel), 'private');
   const d = path.join(dir, rel);
-  const page = privatePage(fs.readFileSync(path.join(L.flowDir(dir), 'explain.html'), 'utf8'), dir);
-  const lines = T.read(dir).map((e) => JSON.stringify(privateEvent(e)));
+  const live = fs.readFileSync(path.join(L.flowDir(dir), 'explain.html'), 'utf8');
+  const dropped = [];
+  let page = S ? keptPage(L.flowDir(dir), live) : live;
+  if (page === null) dropped.push({ file: 'result.html', why: 'no English kept copy of this explain page (.flow/explain-kept.html missing or stale): rebuild the explain page' });
+  else page = privatePage(page, dir);
+  const clean = (f) => (S ? (t) => redact(S, rel + '/' + f, t, '[private]') : (t) => t);
+  const lines = T.read(dir).map((e) => JSON.stringify(deep(privateEvent(e), clean('log.jsonl'))));
   const rec = privateRecord(state.statsFile ? L.readJson(path.join(dir, state.statsFile), null) : null);
-  if (rec) lines.push(JSON.stringify({ k: 'stats', file: state.statsFile, record: rec }));
-  const log = lines.join('\n') + '\n';
-  const secret = [['result.html', page], ['log.jsonl', log]].map(([f, t]) => [f, L.guard('secrets').kindOf(t)]).find((x) => x[1]);
+  if (rec) lines.push(JSON.stringify(deep({ k: 'stats', file: state.statsFile, record: rec }, clean('log.jsonl'))));
+  const files = [['result.html', page === null ? null : clean('result.html')(page)], ['log.jsonl', lines.join('\n') + '\n']].filter((x) => x[1] !== null);
+  const kept = files.filter(([f, t]) => {
+    const left = S ? S.F.scanText(rel + '/' + f, t, S.allow, null, false) : [];
+    if (left.length) dropped.push({ file: f, why: 'still fails the facts scan after redaction (' + left[0].pattern + (left[0].line ? ', line ' + left[0].line : ', file name') + ')' });
+    return !left.length;
+  });
+  const secret = kept.map(([f, t]) => [f, L.guard('secrets').kindOf(t)]).find((x) => x[1]);
   if (secret) { fs.rmSync(d, { recursive: true, force: true }); throw new Error('the result of this run holds ' + secret[1] + ' (' + secret[0] + '): it is not written into docs/flow-runs. Take it out of the explain page or the log (rebuild the page), then ship again'); }
+  state.runDropped = dropped;
+  if (!kept.length) { fs.rmSync(d, { recursive: true, force: true }); return rel; }
   fs.mkdirSync(d, { recursive: true });
-  fs.writeFileSync(path.join(d, 'result.html'), page);
-  fs.writeFileSync(path.join(d, 'log.jsonl'), log);
+  for (const f of ['result.html', 'log.jsonl']) { const k = kept.find((x) => x[0] === f); if (k) fs.writeFileSync(path.join(d, f), k[1]); else fs.rmSync(path.join(d, f), { force: true }); }
   return rel;
 }
 const hashOf = (text) => crypto.createHash('sha1').update(String(text).replace(/\r\n/g, '\n')).digest('hex');
@@ -356,4 +406,4 @@ function text(a) {
     'Page marks: ' + (Object.entries(a.pages).map(([p, m]) => p + ' (' + Object.entries(m).map(([k, n]) => k + ' ' + n).join(', ') + ')').join(' · ') || 'none'),
     'Trend (last ' + Math.min(TREND, a.flows) + '): ' + (a.trend ? 'median work ' + T.dur(a.trend.earlierMedianWorkMs) + ' → ' + T.dur(a.trend.laterMedianWorkMs) : 'needs 4 flows')].join('\n');
 }
-module.exports = { writeRun, runRel, value, texts, projectOf, valueReport, valueText, MIN_FLOWS, lensRows, lensTable, estimates, verified, ledgerPath, hashOf, tampered, relDir, build, write, writeKept, syncPace, list, aggregate, text, blocks, hookVerdicts, hookTable, median, VERSION };
+module.exports = { writeRun, runRel, runFiles, runLine, runStale, value, texts, projectOf, valueReport, valueText, MIN_FLOWS, lensRows, lensTable, estimates, verified, ledgerPath, hashOf, tampered, relDir, build, write, writeKept, syncPace, list, aggregate, text, blocks, hookVerdicts, hookTable, median, VERSION };

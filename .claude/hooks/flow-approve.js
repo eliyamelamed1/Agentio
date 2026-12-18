@@ -156,7 +156,7 @@ function result(dir, state, by, ctx) {
   // Auto mode keeps its run in the project (result page and log), the earliest point both exist in full: after the close's end event
   // and the final stats record. The verify ran before auto-ok; STATE ship refuses until the folder is committed.
   let kept = null;
-  if (auto) try { state.runDir = require('./flow-stats').writeRun(dir, state); L.writeState(dir, state); kept = 'Result kept: ' + state.runDir + '/ (result.html, log.jsonl). Commit it with the work; ' + ctx.cli + ' ship refuses until it is committed.'; } catch (e) { kept = 'The result folder could not be written (' + String(e.message || e).split('\n')[0] + '): ' + ctx.cli + ' ship refuses until it is.'; }
+  if (auto) try { state.runDir = require('./flow-stats').writeRun(dir, state); L.writeState(dir, state); kept = 'Result kept: ' + state.runDir + '/ (' + require('./flow-stats').runLine(state) + '). Commit it with the work; ' + ctx.cli + ' ship refuses until it is committed.'; } catch (e) { kept = 'The result folder could not be written (' + String(e.message || e).split('\n')[0] + '): ' + ctx.cli + ' ship refuses until it is.'; }
   const H = require('./flow-home');
   const tail = state.card && L.factory() ? L.factory().onDone(dir, state) : null;
   const inst = ctx.homeRepo && H.same(dir, ctx.homeRepo) ? H.installLine(dir, state) : null;

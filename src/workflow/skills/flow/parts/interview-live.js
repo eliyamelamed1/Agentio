@@ -102,14 +102,15 @@ function detailsHtml(d, ui) {
 // ---- the top bar: task details, theme menu, language switch; and the popup they open. The theme menu and the switch sit in the ⋯
 // menu's box (#ivmorep): on a wide screen the box is no box (display: contents) and the ⋯ button is hidden, so the bar is as before;
 // on a phone the box is the menu the ⋯ button opens.
-function topHtml(withDetails) {
-  const themes = THEMES.map(([id, bg, pane, ac, en, he]) => '<button type="button" role="menuitemradio" data-th="' + id + '" data-en="' + esc(en) + '" data-he="' + esc(he) + '" aria-checked="false">'
+// englishOnly (the kept copy, #149): no language switch and no Hebrew theme names, so the page holds no Hebrew letter.
+function topHtml(withDetails, englishOnly) {
+  const themes = THEMES.map(([id, bg, pane, ac, en, he]) => '<button type="button" role="menuitemradio" data-th="' + id + '" data-en="' + esc(en) + '"' + (englishOnly ? '' : ' data-he="' + esc(he) + '"') + ' aria-checked="false">'
     + '<span class="pv" style="background:' + bg + '"><i style="background:' + pane + '"></i><b style="background:' + ac + '"></b></span><span class="tx"></span></button>').join('');
   return '<div class="ivtop">' + (withDetails ? '<button type="button" class="ivsb ivdet" id="ivdet"></button>' : '')
     + '<button type="button" class="ivmore" id="ivmore" aria-haspopup="true" aria-expanded="false" aria-controls="ivmorep">⋯</button><div class="ivmorep" id="ivmorep">'
     + '<div class="ivth" id="ivth"><button type="button" class="ivthb" id="ivthb" aria-haspopup="true" aria-expanded="false"><span class="sw"></span><span class="nm"></span></button>'
     + '<div class="ivthp" id="ivthp" role="menu" hidden>' + themes + '</div></div>'
-    + '<button type="button" class="ivsw" id="ivsw" role="switch" aria-label="עברית / English"><span class="l-en">EN</span><span class="tr"><span class="kn"></span></span><span class="l-he">עב</span></button></div></div>'
+    + (englishOnly ? '' : '<button type="button" class="ivsw" id="ivsw" role="switch" aria-label="עברית / English"><span class="l-en">EN</span><span class="tr"><span class="kn"></span></span><span class="l-he">עב</span></button>') + '</div></div>'
     + (withDetails ? '<dialog class="ivdlg" id="ivdlg" aria-labelledby="ivdlgh"><div id="ivdlgb"></div></dialog>' : '');
 }
 
@@ -117,8 +118,10 @@ function topHtml(withDetails) {
 const understandCss = () => (CSS.match(/\.ivdlg [^{]*\{[^}]*\}/g) || []).map((r) => r.replace(/\.ivdlg /g, '.ivu-more ')).join('');
 
 // the early script: the saved language and theme are on the page before it paints
-const EARLY = '<script>(function(){try{var t=localStorage.getItem("iv-theme");if(t)document.documentElement.setAttribute("data-iv-theme",t);'
-  + 'if(localStorage.getItem("iv-lang")==="he"){document.documentElement.lang="he";document.documentElement.dir="rtl";}}catch(e){}})();</script>';
+const EARLY_THEME = '<script>(function(){try{var t=localStorage.getItem("iv-theme");if(t)document.documentElement.setAttribute("data-iv-theme",t);';
+const LANG_KEY = 'iv-lang'; // where the switch keeps the language (the live pages only)
+const EARLY = EARLY_THEME + 'if(localStorage.getItem("' + LANG_KEY + '")==="he"){document.documentElement.lang="he";document.documentElement.dir="rtl";}}catch(e){}})();</script>';
+const EARLY_EN = EARLY_THEME + '}catch(e){}})();</script>'; // the kept copy: the theme only, never Hebrew
 // the page's own script holds D; in Hebrew the Hebrew data (D_HE) replaces its fields before anything reads it. The "const D = {...};"
 // line stays as the plain page has it: flow-mode.js and rebuild-interviews.js read the questions from that one line.
 const HE_DATA_PRELUDE = (dHe) => 'const D_HE = document.documentElement.lang === "he" ? ' + json(dHe) + ' : null;\nconst D = ';
@@ -134,7 +137,7 @@ const replaceOnce = (page, find, put, what) => {
 // (plus `css`, the page's own extra rules), the top bar's html (`top`: theme menu, language switch) and the browser scripts that follow
 // the page's own (`tail`).
 function dress(page, o) {
-  let out = replaceOnce(page, '<head>', '<head>' + EARLY, '<head>');
+  let out = replaceOnce(page, '<head>', '<head>' + (o.early || EARLY), '<head>');
   out = replaceOnce(out, '</head>', FONT_LINK + (o.css || '') + '<style>' + CSS + '</style></head>', '</head>');
   out = replaceOnce(out, '</ol></nav>', '</ol>' + o.top + '</nav>', 'top bar');
   return replaceOnce(out, '</body></html>', o.tail + '</body></html>', 'page end');
@@ -155,7 +158,7 @@ function livePage(data, ctx, plainPage, pageData) {
   page = page.replace(/\nconst CERT_GOAL = [^\n]*\n/, (m) => m + HE_DATA_APPLY);
   return dress(page, {
     css: '<style>' + understandCss() + '</style>', top: topHtml(true),
-    tail: call(translateRuntime, [exact, HE.patterns]) + call(liveRuntime, [Object.assign({}, ui, { html })]) + call(chat, []),
+    tail: call(translateRuntime, [exact, HE.patterns]) + call(liveRuntime, [Object.assign({}, ui, { html, langKey: LANG_KEY })]) + call(chat, []),
   });
 }
 
@@ -164,14 +167,16 @@ function livePage(data, ctx, plainPage, pageData) {
 // of the page (its titles, rules and tickets stay as written). The page has the same fixed footer as the interview: its own buttons
 // (ids and listeners untouched); a page with no footer (build) gets an empty one, the same box.
 const NO_FOOT = '<div class="foot"><div class="actions"></div></div>';
-function stagePage(plain, stage) {
+// opts.englishOnly: the kept copy (#149): no switch, no Hebrew strings, no translator and no chat (it needs the live page).
+function stagePage(plain, stage, opts) {
   let page = plain.includes('<div class="foot">') ? plain : replaceOnce(plain, '</main>', NO_FOOT + '</main>', 'main');
   page = replaceOnce(page, '<body>', '<body class="ivs">', '<body>');
   const exact = Object.assign({}, HE.exact, HE.stage.exact);
   const patterns = HE.stage.patterns.concat(HE.patterns);
+  if (opts && opts.englishOnly) return dress(page, { early: EARLY_EN, top: topHtml(false, true), tail: call(liveRuntime, [{ en: UI_EN, he: UI_EN, html: { en: {}, he: {} }, stage }]) });
   return dress(page, {
     top: topHtml(false),
-    tail: call(translateRuntime, [exact, patterns]) + call(liveRuntime, [{ en: UI_EN, he: HE.ui, html: { en: {}, he: {} }, stage }]) + call(chat, [stage]),
+    tail: call(translateRuntime, [exact, patterns]) + call(liveRuntime, [{ en: UI_EN, he: HE.ui, html: { en: {}, he: {} }, stage, langKey: LANG_KEY }]) + call(chat, [stage]),
   });
 }
 

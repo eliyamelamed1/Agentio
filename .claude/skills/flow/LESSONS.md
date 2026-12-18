@@ -12,3 +12,6 @@ One line per lesson: date · repo · the rule. Read at the start of every flow. 
 - 2026-12-18 · Agentio · A plan never lists an installed hook copy (.claude/hooks/**) as a task file: it cannot change while a flow is open; refresh it from src/ in its own commit after the flow closes.
 - 2026-12-18 · Agentio · While a flow is open, write and edit files with the Write and Edit tools only; an inline script inside a shell command is read as an unknown file write and blocked.
 - 2026-12-18 · Agentio · A critic or reviewer with no shell (definition-checker) gets the plan hash in its brief; it cannot run STATE hash.
+- 2026-12-18 · Agentio · A page kept in a public repo is built in its own mode (one language, no live-only scripts); never commit a copy of the live page.
+- 2026-12-18 · Agentio · What the engine commits by itself is scanned with the repo's own scan at write time, on its final path; a file that still fails is dropped and flagged, never pushed.
+- 2026-12-18 · Agentio · When a test picks a page's scripts by position, pass new data through an existing script's config instead of adding a script.

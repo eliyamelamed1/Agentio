@@ -599,9 +599,14 @@ if (require.main === module) {
   // panel shows) and checks the system's record (a page that leaves out what was done past a rule is refused). A refusal of the parts
   // ("<kind> data refused: <field>: <why>; ...") stops here, like the data checks above.
   let html;
+  let kept;
   try {
-    html = render(kind, shots ? Object.assign({}, data, { screens: shots }) : data, { reply, flow, type, markName, modules: mods.modules, missed, unlockChanges, supervisor, dir, stamp: STAMP ? STAMP.of(flow.state, dir) : undefined, loosened: LO ? loosened : undefined,
-      past: LO ? LO.groups(loosened, (w) => (unlockChanges && unlockChanges[w] && unlockChanges[w].lines) || []) : null, pastHeading: LO ? LO.HEADING : null });
+    const pageData = shots ? Object.assign({}, data, { screens: shots }) : data;
+    const ctx = { reply, flow, type, markName, modules: mods.modules, missed, unlockChanges, supervisor, dir, stamp: STAMP ? STAMP.of(flow.state, dir) : undefined, loosened: LO ? loosened : undefined,
+      past: LO ? LO.groups(loosened, (w) => (unlockChanges && unlockChanges[w] && unlockChanges[w].lines) || []) : null, pastHeading: LO ? LO.HEADING : null };
+    html = render(kind, pageData, ctx);
+    // the kept copy (#149): the same result page, English only, for docs/flow-runs (the repo's facts scan refuses Hebrew letters)
+    if (kind === 'explain') kept = render(kind, pageData, Object.assign({}, ctx, { englishOnly: true }));
   } catch (e) {
     const msg = String(e.message);
     const refused = /^[a-z]+ data refused: /.test(msg);
@@ -615,6 +620,8 @@ if (require.main === module) {
   if (kind === 'questions') html = html.replace('<head>', () => '<head>\n<meta name="flow-page" content="' + require('crypto').createHash('sha1').update(html + Date.now()).digest('hex').slice(0, 16) + '">');
   fs.writeFileSync(dir + '/.flow/' + kind + '.html', html);
   process.stdout.write('Built ' + dir + '/.flow/' + kind + '.html\n');
+  // stamped with the live page's sha1: the run folder keeps it only while it matches the explain.html it was built with
+  if (kept !== undefined) fs.writeFileSync(dir + '/.flow/explain-kept.html', '<!-- kept copy of explain.html sha1:' + require('crypto').createHash('sha1').update(html).digest('hex') + ' -->\n' + kept);
   writeOverview();
   }
 }

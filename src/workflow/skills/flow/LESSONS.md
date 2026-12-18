@@ -25,3 +25,6 @@ One line per lesson: date · repo · the rule. Read at the start of every flow. 
 - 2026-12-18 · Agentio · A research flow that will also change a kit code or test file is opened as a feature flow (or splits the code part into its own flow): a research flow never opens kit sources.
 - 2026-12-18 · Agentio · Open a cited paper at its arXiv abstract page and read its status before citing it; an html mirror can hide a withdrawal.
 - 2026-12-18 · Agentio · Edits after the first review make it stale: collect every small wording fix, then ask for one re-review.
+- 2026-12-18 · Agentio · A page kept in a public repo is built in its own mode (one language, no live-only scripts); never commit a copy of the live page.
+- 2026-12-18 · Agentio · What the engine commits by itself is scanned with the repo's own scan at write time, on its final path; a file that still fails is dropped and flagged, never pushed.
+- 2026-12-18 · Agentio · When a test picks a page's scripts by position, pass new data through an existing script's config instead of adding a script.
