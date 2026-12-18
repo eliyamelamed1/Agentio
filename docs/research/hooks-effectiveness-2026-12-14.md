@@ -1,6 +1,31 @@
 # Are the kit's hooks worth it? (2026-12-14)
 
+- **Question:** How many of the kit's hook blocks stopped a real mistake, and what did the rest cost?
+- **Date:** 2026-12-14
+- **Review by:** 2027-03-14
+- **Confidence:** medium
+- **Status:** current
+- **Supports:** decisions 0024, 0028 and 0029; the knowledge map's "What we know"
+- **Run:** unknown (model, effort and minutes were not recorded) · steps: read every firing, match it to its transcript, class each block · sources: 224 firing lines of 9 sessions and their transcripts
+
+## Summary
+
 **Bottom line:** 7 of 216 blocks (3%) stopped a real mistake. 155 (72%) were friction and 54 (25%) were dead ends. About 6.9 hours were lost (wall-clock, overlaps merged, each block capped at 30 min).
+Medium confidence: the classes rest on reading each command, with no re-run (see "Not verified"). The rules have changed since (0024, 0028): the counts describe 6 to 14 Dec 2026.
+
+## Findings
+
+Source of every number: the firing logs and transcripts named under "Data", read 2026-12-14; trust high for the counts, medium for the classes and the minutes.
+
+- **F1** 216 blocks in 9 sessions: 7 (3%) caught a real mistake, 155 (72%) were friction, 54 (25%) dead ends.
+- **F2** About 6.9 hours lost (416 min, overlaps merged, each block capped at 30 min; the raw sum is 1704 min).
+- **F3** All 7 caught were process or policy slips; none was a broken build, a secret or a destructive command.
+- **F4** All 43 "checks are red" blocks of flow-proof were timeouts; none was a failing test.
+- **F5** flow-guard blocked 100 times and caught 4; 81 of its blocks were "cannot tell which files" or "reaches the kit".
+
+## Conclusion
+
+Most blocks guessed. This supports few rules that block only where damage cannot be undone, and recording the rest (0024, 0028).
 
 ## Data
 
@@ -69,7 +94,7 @@ All 7 are process or policy slips. None was a broken build, a secret, or a destr
 
 **Live example:** while this analysis ran, flow-guard blocked `node classify.js` because the script's text contains hook names. It is the same "reaches the kit" false positive.
 
-## What I could not verify
+## Not verified
 
 - **Whether CAUGHT items would have done harm.** The haiku critic and the opus builder are cost and quality policy, not bugs. The 3 "not red yet" blocks enforce test-first, but the later `red` run showed "0 tests ✓", so even the red signal is doubtful.
 - **Whether the kit / seal / scope approvals count as dead ends.** They are a deliberate human checkpoint on the agent changing its own guards. I counted them as DEAD-END because each flagged change was one the user had asked for.

@@ -44,7 +44,7 @@ Source: the owner's answers in the comments of issues 29 to 42 (15 Dec), and thi
 | Retro log: each flow's lessons, what it measured, what it left open; the owner's answers per issue | [docs/retro/](retro/INDEX.md), `docs/retro/issues/<n>.md` (`node src/scripts/issue-notes.js <n>` in the pull request that closes it) |
 | Weekly retro reviews: conclusions over the retro entries, lessons turned into issues | `docs/retro/reviews/<date>.md` (`node src/scripts/retro-review.js`, run by the weekly check) |
 | Research: one main document per topic (question, findings with sources, what is not verified, a review date); read the index before researching | [docs/research/](research/INDEX.md), format in [research/README.md](research/README.md); the index is generated (`node src/scripts/research.js --write`), overdue ones: `--overdue` |
-| Flow stats and measurements | `docs/flow-stats/`, [hooks-effectiveness-2026-12-14.md](hooks-effectiveness-2026-12-14.md), [flow-vs-prompt-2026-12-16.md](flow-vs-prompt-2026-12-16.md) |
+| Flow stats and measurements | `docs/flow-stats/`, [hooks-effectiveness-2026-12-14.md](research/hooks-effectiveness-2026-12-14.md), [flow-vs-prompt-2026-12-16.md](research/flow-vs-prompt-2026-12-16.md) |
 | The flow's pages (approved design) | [design/pages/](design/pages/) (reference pages, `STANDARD.md` wording and frame rules), [decision 0040](decisions/0040-flow-pages-are-one-structured-document-in-one-frame.md) |
 | Checking the kit by hand in a real session | [VERIFY.md](VERIFY.md) |
 
@@ -77,8 +77,8 @@ Measured facts and lessons, each with its source. Newest first within a topic.
 
 | Fact | Source |
 |---|---|
-| On 5 small tasks, 2 runs each, the flow did not beat one plain prompt: higher on 1, lower on 2, tied on 2 (blind judge); equal hidden tests; 36× the cost, 10× the tokens, 7× the time; 69% of its cost was the opus-pinned roles | [flow-vs-prompt-2026-12-16.md](flow-vs-prompt-2026-12-16.md), issue 35 |
-| Of 216 hook blocks, 7 (3%) stopped a real mistake; 155 were friction, 54 dead ends (about 6.9 h lost) | [hooks-effectiveness-2026-12-14.md](hooks-effectiveness-2026-12-14.md) |
+| On 5 small tasks, 2 runs each, the flow did not beat one plain prompt: higher on 1, lower on 2, tied on 2 (blind judge); equal hidden tests; 36× the cost, 10× the tokens, 7× the time; 69% of its cost was the opus-pinned roles | [flow-vs-prompt-2026-12-16.md](research/flow-vs-prompt-2026-12-16.md), issue 35 |
+| Of 216 hook blocks, 7 (3%) stopped a real mistake; 155 were friction, 54 dead ends (about 6.9 h lost) | [hooks-effectiveness-2026-12-14.md](research/hooks-effectiveness-2026-12-14.md) |
 | Tests caught at least 4 real bugs, all Windows path handling, all on GitHub CI; rules caught 0 code bugs; review agents found the security holes | 0029; pull requests 45 to 51 |
 | Full local test runs took 28.5% of working time (453 of 1,588 min, 4 flows); 197 to 224 s on 8 to 12 Dec | `docs/flow-stats/`, 0026 |
 | 14 of 156 test files take 84% of the suite's time | pull request 51 |

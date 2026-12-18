@@ -1,8 +1,41 @@
 # The flow against a plain prompt — 16 Dec 2026
 
+- **Question:** Does the flow give a better result than one plain prompt on small tasks, and what does it cost?
+- **Date:** 2026-12-16
+- **Review by:** 2027-03-16
+- **Confidence:** medium
+- **Status:** current
+- **Supports:** decision 0038, issue 35; the knowledge map's open question on large tasks
+- **Run:** haiku on both sides, sonnet as blind judge · effort unknown · 681 min of measured runs · 5 tasks × 2 rounds × 2 sides, then 10 judge calls · sources: the 20 runs' own records
+
+## Summary
+
 **Verdict: the flow does not beat a plain prompt on these tasks.** It scored higher on 1 of 5 tasks, lower on 2, and tied on 2; both
 sides passed every hidden test. It cost **36× the money, 10× the tokens and 7× the wall time** (both rounds: $42.64 against $1.18,
-600 min against 81 min). Rule and protocol: [src/evals/compare.md](../src/evals/compare.md) (issue 35, decision 0038). The numbers: [flow-vs-prompt-2026-12-16.json](flow-vs-prompt-2026-12-16.json) (`node src/evals/compare.js` on it gives this verdict).
+600 min against 81 min). Rule and protocol: [src/evals/compare.md](../../src/evals/compare.md) (issue 35, decision 0038). The numbers: [flow-vs-prompt-2026-12-16.json](flow-vs-prompt-2026-12-16.json) (`node src/evals/compare.js` on it gives this verdict).
+Medium confidence: small tasks only, two runs per side (see "What it cannot tell").
+
+## Findings
+
+Source of every number: [flow-vs-prompt-2026-12-16.json](flow-vs-prompt-2026-12-16.json), measured 2026-12-16 by `src/evals/compare-run.js`; trust high for what was counted (tests, time, tokens, cost), medium for the judge's scores.
+
+- **F1** The flow scored higher on 1 of 5 tasks, lower on 2, tied on 2 (blind judge, two-round mean). The rule needs 3 of 5 to call it a win.
+- **F2** Both sides passed every hidden test: 46 of 46 each (per-round mean).
+- **F3** The flow cost $42.64 against $1.18 (36.1×), 244.7M tokens against 23.8M (10.3×), 600 min against 81 min.
+- **F4** Of the flow's $42.64, $29.22 (69%) was spent by roles pinned to opus, though the session ran on haiku.
+- **F5** The flow promises 3 owner stops. Its runs needed 2 to 5 on the invented tasks and 6 to 30 on this repository's own tasks; 5 of 10 flow runs closed through their result page.
+- **F6** The same side scored 6 then 8 on one task: a 1-point gap is inside the spread between two runs.
+
+## Conclusion
+
+For small tasks (one to three files) a plain prompt gives the same tested result for far less. Whether the flow earns its cost on
+large tasks is open (the knowledge map's "What we want to know"), and so is the reason for the many owner stops in the kit's own home.
+
+## Not verified
+
+- The "about $20 more" for attempts thrown away is an estimate; it is not in the .json.
+- Whether a real owner would answer the stops better than the stand-in was not measured.
+- The research's own run record beyond what is above (the effort setting) was not recorded.
 
 ## The numbers
 
@@ -67,7 +100,7 @@ On the two invented tasks (a plain project with the kit installed) the flow ran 
   command the stop names, the approving reply it quotes, the home's installer when it asks for it, else "do what you recommend".
 - **Blind judge:** a fresh sonnet session with no tools and no project, given the task, the rubric and the two diffs (the kit's own files
   left out) as X and Y in random order; the labels came back only after scoring. Its prompt is `JUDGE` in
-  [src/evals/compare-run.js](../src/evals/compare-run.js).
+  [src/evals/compare-run.js](../../src/evals/compare-run.js).
 
 ## What it cannot tell
 

@@ -62,4 +62,4 @@ runs are averaged.
 
 One or two runs per side per task is a small sample: a model differs run to run, so a 3–2 result is a hint, not proof. The tasks are small
 (the flow is built for larger work, where its plan and review should matter more). The stand-in owner always approves: a real owner
-who sends a plan back is not measured. The first result: [docs/flow-vs-prompt-2026-12-16.md](../../docs/flow-vs-prompt-2026-12-16.md). The judge sees only the diff, not how the work went.
+who sends a plan back is not measured. The first result: [docs/research/flow-vs-prompt-2026-12-16.md](../../docs/research/flow-vs-prompt-2026-12-16.md). The judge sees only the diff, not how the work went.
