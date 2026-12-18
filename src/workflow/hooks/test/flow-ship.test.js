@@ -18,8 +18,13 @@ const PR = '{"number":12,"url":"https://github.com/o/r/pull/12"}';
 if (/^pr list --head /.test(a)) { process.stdout.write(has('pr') ? '[' + PR + ']' : '[]'); process.exit(0); }
 if (/^pr create /.test(a)) { fs.writeFileSync(D + '/pr', ''); process.stdout.write('https://github.com/o/r/pull/12\\n'); process.exit(0); }
 if (/^api repos\\/\\{owner\\}\\/\\{repo\\}\\/branches\\/main\\/protection$/.test(a)) {
+  if (has('protectfail')) { process.stderr.write('gh: Resource not accessible by integration (HTTP 403)\\n'); process.exit(1); }
   if (has('noprotect')) { process.stderr.write('gh: Branch not protected (HTTP 404)\\n'); process.exit(1); }
   process.stdout.write('{"required_status_checks":{"strict":true,"contexts":["test"]}}'); process.exit(0);
+}
+if (a === 'api repos/{owner}/{repo}/rules/branches/main?per_page=100') {
+  if (has('rulesfail')) { process.stderr.write('gh: Bad Gateway (HTTP 502)\\n'); process.exit(1); }
+  process.stdout.write(read('rules', '[]')); process.exit(0);
 }
 if (a === 'pr merge 12 --auto --merge') { fs.writeFileSync(D + '/auto', ''); process.exit(0); }
 if (a === 'pr merge 12 --disable-auto') { fs.rmSync(D + '/auto', { force: true }); process.exit(0); }
@@ -96,6 +101,48 @@ test('Main without required checks: the pull request is opened, auto-merge is no
   const r = ship(d); assert.equal(r.code, 0, r.err);
   assert.ok(calls().some((c) => /^pr create/.test(c))); assert.ok(!calls().some((c) => /^pr merge/.test(c)));
   assert.match(r.out, /Auto-merge not turned on: main has no required checks/);
+});
+
+// ---- required checks kept in a ruleset count too (issue 96): asked only when branch protection gave none ----
+const RULES = 'api repos/{owner}/{repo}/rules/branches/main?per_page=100';
+const CHECK_RULE = '[{"type":"deletion"},{"type":"required_status_checks","parameters":{"required_status_checks":[{"context":"test"}]}}]';
+const merges = () => calls().filter((c) => /^pr merge/.test(c));
+
+test('Required checks only in a ruleset: auto-merge is turned on', () => {
+  const { d } = repo(); closed(d); ctl('noprotect', ''); ctl('rules', CHECK_RULE);
+  const r = ship(d); assert.equal(r.code, 0, r.err);
+  assert.ok(calls().includes(RULES)); assert.deepEqual(merges(), [AUTO]); assert.match(r.out, /Merges when green/);
+});
+
+test('Required checks in branch protection: the rulesets are not asked', () => {
+  const { d } = repo(); closed(d);
+  const r = ship(d); assert.equal(r.code, 0, r.err);
+  assert.ok(!calls().includes(RULES)); assert.deepEqual(merges(), [AUTO]);
+});
+
+test('No required checks anywhere: both places are asked, auto-merge stays off', () => {
+  for (const rules of ['[]', '[{"type":"pull_request"},{"type":"required_status_checks","parameters":{"required_status_checks":[]}}]', '{"message":"odd"}']) {
+    const { d } = repo(); closed(d); ctl('noprotect', ''); ctl('rules', rules);
+    const r = ship(d); assert.equal(r.code, 0, r.err);
+    assert.ok(calls().includes(RULES), rules); assert.deepEqual(merges(), [], rules);
+    assert.match(r.out, /Auto-merge not turned on: main has no required checks/, rules);
+  }
+});
+
+test('GitHub does not answer which checks are required: auto-merge stays off and the line says why', () => {
+  for (const [fail, why] of [[['noprotect', 'rulesfail'], /Bad Gateway/], [['protectfail'], /Resource not accessible/], [['protectfail', 'rulesfail'], /Resource not accessible|Bad Gateway/]]) {
+    const { d } = repo(); closed(d); fail.forEach((f) => ctl(f, ''));
+    const r = ship(d); assert.equal(r.code, 0, r.err);
+    assert.deepEqual(merges(), [], fail.join()); assert.ok(calls().some((c) => /^pr create/.test(c)));
+    assert.match(r.out, /Auto-merge not turned on: GitHub did not answer which checks main requires \(/, fail.join()); assert.match(r.out, why);
+    assert.doesNotMatch(r.out, /has no required checks/);
+  }
+});
+
+test('Branch protection cannot be read but a ruleset has required checks: auto-merge is turned on', () => {
+  const { d } = repo(); closed(d); ctl('protectfail', ''); ctl('rules', CHECK_RULE);
+  const r = ship(d); assert.equal(r.code, 0, r.err);
+  assert.deepEqual(merges(), [AUTO]); assert.match(r.out, /Merges when green/);
 });
 
 test('Without the GitHub tool ship pushes, says one "not merged" line and ends with exit 0', () => {

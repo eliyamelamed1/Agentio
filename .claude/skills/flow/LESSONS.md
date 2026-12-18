@@ -9,3 +9,6 @@ One line per lesson: date · repo · the rule. Read at the start of every flow. 
 - 2026-12-17 · Agentio · A reviewer's brief copies the engine's record format word for word: the 4 header lines with the bare role (`Reviewer: codebase-owner`, no suffix), and every `## Skipped` line with "— reason:".
 - 2026-12-17 · Agentio · A reviewer runs no shell command with `<` or `>` in it, even inside quotes: the guard logs it as a file write and refuses the review.
 - 2026-12-17 · Agentio · On a phone, a pinned page bar is its own flex row in a one-screen-tall page where only the content scrolls; never position:sticky over the content.
+- 2026-12-18 · Agentio · A plan never lists an installed hook copy (.claude/hooks/**) as a task file: it cannot change while a flow is open; refresh it from src/ in its own commit after the flow closes.
+- 2026-12-18 · Agentio · While a flow is open, write and edit files with the Write and Edit tools only; an inline script inside a shell command is read as an unknown file write and blocked.
+- 2026-12-18 · Agentio · A critic or reviewer with no shell (definition-checker) gets the plan hash in its brief; it cannot run STATE hash.
