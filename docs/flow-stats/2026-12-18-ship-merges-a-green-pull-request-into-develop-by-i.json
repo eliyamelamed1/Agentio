@@ -4,7 +4,7 @@
  "type": "feature",
  "card": null,
  "mode": "auto",
- "closed": "open",
+ "closed": "done",
  "way": "loose",
  "project": {
   "kind": "other",
@@ -16,9 +16,9 @@
   ],
   "files": 817
  },
- "workMs": 8935141,
- "waitMs": 18081222,
- "totalMs": 27016363,
+ "workMs": 9104804,
+ "waitMs": 18160672,
+ "totalMs": 27265476,
  "stops": 2,
  "unplanned": [
   {
@@ -301,10 +301,16 @@
    "agents": 11
   },
   "retro": {
-   "workMs": 129225,
+   "workMs": 167282,
    "waitMs": 552084,
    "visits": 1,
    "agents": 1
+  },
+  "explain": {
+   "workMs": 131606,
+   "waitMs": 79450,
+   "visits": 1,
+   "agents": 0
   }
  },
  "reviews": {
@@ -340,8 +346,8 @@
  },
  "escapes": {
   "lensFailAfterPass": 0,
-  "reopened": 0,
-  "total": 0
+  "reopened": 2,
+  "total": 2
  },
  "files": [
   "src/scripts/board/auto-merge.js",
@@ -387,7 +393,7 @@
  ],
  "estimate": {
   "totalMin": 495,
-  "actualMin": 149,
+  "actualMin": 152,
   "tasks": [
    {
     "id": "T1",
@@ -404,7 +410,7 @@
    {
     "id": "T3",
     "estimateMin": 25,
-    "actualMin": 33,
+    "actualMin": 36,
     "redFirst": true
    },
    {
@@ -656,9 +662,14 @@
    "what": "verify test",
    "ms": 20934,
    "ok": true
+  },
+  {
+   "what": "verify test",
+   "ms": 18529,
+   "ok": true
   }
  ],
- "testMs": 552223,
+ "testMs": 570752,
  "agents": {
   "count": 20,
   "models": {
@@ -673,12 +684,12 @@
   "by": "sub-agent"
  },
  "retro": {
-  "kept": 0,
+  "kept": 1,
   "rolledBack": 0
  },
  "sealBreaks": 3,
  "blocks": {
-  "flow-guard": 21,
+  "flow-guard": 22,
   "agent-model": 1,
   "flow-proof": 1
  },
@@ -699,7 +710,7 @@
   "perTurn": 954
  },
  "kit": {
-  "sha": "577030de99ef",
+  "sha": "9768aaa59d9e",
   "files": "f4507f7596db"
  },
  "texts": {
@@ -727,7 +738,12 @@
    "Rejected: A pull_request trigger for the Action: a branch would run its own copy of the merge script with a write token.",
    "Rejected: A relayed message or a typed comment as the owner's pick: any session or page text could forge it."
   ],
-  "advice": [],
+  "advice": [
+   "After a failed review, fix every place the finding's pattern appears before the next reviewer starts (PACE: 10 failed rounds, one hole each).",
+   "Each plan task names the tests and goldens that pin what it changes, so no change stops on a kit test mid-build.",
+   "Spawn prompts write the STATE command out in full, never as a variable: 7 of 20 guard blocks were that.",
+   "The review timeline records every round, not only the last PASS (the review numbers in the stats are wrong today)."
+  ],
   "lessons": [
    "A plan that changes what a page shows names every old test and golden that pins the old look; the guard never opens a kit test as an extra file, so a missed one stops the change mid-build and turns it into an owner decis",
    "A list that decides who may merge exists once, in code both sides read (ship and the merge Action); two lists drift, and each drift is a pull request that is labeled and never merged, or merged without the owner.",
@@ -750,14 +766,14 @@
  "usage": {
   "files": {
    "sessions": 1,
-   "helpers": 64,
-   "missing": 43
+   "helpers": 66,
+   "missing": 45
   },
   "total": {
-   "input": 2636,
-   "output": 985703,
-   "cacheRead": 368696091,
-   "cacheWrite": 3516977
+   "input": 2672,
+   "output": 997984,
+   "cacheRead": 379751625,
+   "cacheWrite": 3551780
   },
   "byStep": {
    "questions": {
@@ -807,6 +823,12 @@
     "output": 30265,
     "cacheRead": 15078248,
     "cacheWrite": 96077
+   },
+   "explain": {
+    "input": 36,
+    "output": 12281,
+    "cacheRead": 11055534,
+    "cacheWrite": 34803
    }
   },
   "byTask": {
@@ -823,10 +845,10 @@
     "cacheWrite": 13136
    },
    "T3": {
-    "input": 926,
-    "output": 301795,
-    "cacheRead": 105196609,
-    "cacheWrite": 1095896
+    "input": 962,
+    "output": 314076,
+    "cacheRead": 116252143,
+    "cacheWrite": 1130699
    },
    "T4": {
     "input": 24,
@@ -885,10 +907,10 @@
   },
   "byModel": {
    "claude-opus-5-5": {
-    "input": 2490,
-    "output": 876994,
-    "cacheRead": 360392338,
-    "cacheWrite": 3195021
+    "input": 2526,
+    "output": 889275,
+    "cacheRead": 371447872,
+    "cacheWrite": 3229824
    },
    "claude-sonnet-5-5": {
     "input": 146,
@@ -899,10 +921,10 @@
   },
   "byAgent": {
    "main": {
-    "input": 1366,
-    "output": 492137,
-    "cacheRead": 314862159,
-    "cacheWrite": 1439957
+    "input": 1402,
+    "output": 504418,
+    "cacheRead": 325917693,
+    "cacheWrite": 1474760
    },
    "definition-checker": {
     "input": 84,
@@ -1201,6 +1223,16 @@
     "cacheWrite": 21549
    },
    {
+    "step": "explain",
+    "task": "T3",
+    "agent": "main",
+    "model": "claude-opus-5-5",
+    "input": 36,
+    "output": 12281,
+    "cacheRead": 11055534,
+    "cacheWrite": 34803
+   },
+   {
     "step": "questions",
     "task": null,
     "agent": "definition-checker",
@@ -1347,10 +1379,10 @@
      "effort": "unknown"
     },
     "tokens": {
-     "input": 926,
-     "output": 301795,
-     "cacheRead": 105196609,
-     "cacheWrite": 1095896
+     "input": 962,
+     "output": 314076,
+     "cacheRead": 116252143,
+     "cacheWrite": 1130699
     }
    },
    {
@@ -1730,9 +1762,12 @@
    },
    "result": {
     "mark": "not marked",
-    "size": null,
-    "waitMs": 0,
-    "changes": 0
+    "size": {
+     "items": 7,
+     "words": 2006
+    },
+    "waitMs": 79450,
+    "changes": 2
    }
   },
   "rounds": 2,
@@ -1764,7 +1799,10 @@
     "missing": []
    }
   },
-  "agreed": "unknown",
+  "agreed": {
+   "proven": 6,
+   "of": 6
+  },
   "change": {
    "files": 56,
    "added": 2355,
@@ -1773,13 +1811,13 @@
   },
   "cost": {
    "tokens": {
-    "input": 2636,
-    "output": 985703,
-    "cacheRead": 368696091,
-    "cacheWrite": 3516977
+    "input": 2672,
+    "output": 997984,
+    "cacheRead": 379751625,
+    "cacheWrite": 3551780
    },
-   "workMs": 8935141,
-   "waitMs": 18081222
+   "workMs": 9104804,
+   "waitMs": 18160672
   },
   "steps": {
    "questions": {
