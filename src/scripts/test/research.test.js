@@ -100,6 +100,8 @@ test('A document past its review date is listed overdue for that day; overdue ne
 test('The real library passes the check and its index is current', () => {
   assert.deepEqual(R.check(DIR), []);
   assert.equal(read(path.join(DIR, 'INDEX.md')), R.indexText(R.list(DIR)));
+  const topics = R.list(DIR).map((r) => r.file.replace(/-\d{4}-\d{2}-\d{2}\.md$/, ''));
+  for (const t of ['flow-vs-prompt', 'hooks-effectiveness', 'page-design', 'page-reading-tests', 'eval-tuning']) assert.ok(topics.includes(t), 'the past research "' + t + '" is in the library');
   const readme = read(path.join(DIR, 'README.md'));
   for (const k of ['Question', 'Date', 'Review by', 'Confidence', 'Status', 'Supports', 'Updates', 'Run', 'Summary', 'Findings', 'Conclusion', 'Not verified']) assert.match(readme, new RegExp(k), k);
   assert.match(readme, /main document/); assert.match(readme, /sub-document/); assert.match(readme, /90 days/);
