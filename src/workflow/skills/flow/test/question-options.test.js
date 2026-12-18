@@ -7,6 +7,7 @@ const { fs, project, cli, say, state } = H;
 const path = require('path'); const cp = require('child_process');
 const ROOT = path.resolve(__dirname, '..', '..', '..', '..', '..');
 const BUILD = path.join(ROOT, 'src', 'workflow', 'skills', 'flow', 'build-page.js');
+const { englishData } = require('./live-page.js');
 
 const valid = () => ({
   title: 'Lock an account after failed logins',
@@ -62,7 +63,7 @@ test('too long: gives, costs, why, pickWhy and the question itself have limits',
 
 test('nothing is pre-selected: the page data chooses no option, the pick is only a badge, and Use recommended is the user\'s own press', () => {
   const page = build(valid()).html;
-  const D = JSON.parse(page.slice(page.indexOf('const D = ') + 10, page.indexOf(';\n', page.indexOf('const D = '))).replace(/\\u003c/g, '<'));
+  const D = englishData(page); // the live look (every page, 18 Dec): `const D = <lang is he> ? D_HE : {...}`, the English data
   assert.equal(D.q.length, 2);
   assert.deepEqual(D.q.map((q) => q.opts.findIndex((o) => o.rec)), [0, 0], 'the pick is data, shown as a badge');
   assert.doesNotMatch(page, /aria-pressed="true"|class="opt sel/, 'no option is pressed when the page opens');

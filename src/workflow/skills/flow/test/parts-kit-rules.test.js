@@ -17,6 +17,7 @@ const { planPage } = require('../parts/plan.js');
 const { resultPage } = require('../parts/result.js');
 const { interviewPage } = require('../parts/interview.js');
 const { marksHtml } = require('../parts/index.js');
+const { withoutLook } = require('./live-page.js');
 const rd = (...p) => JSON.parse(fs.readFileSync(path.join(FX, ...p), 'utf8'));
 const planData = () => rd('pages', 'plan-real.json');
 const resultData = () => rd('explain.json');
@@ -114,7 +115,7 @@ test('files the plan missed: "Not in the plan: ..." under its ticket, the count 
   const many = { missed: [1, 2, 3, 4, 5].map((n) => ({ file: 'src/t' + n + '.test.js', kind: 'test', source: 'src/scripts/board.js', task: 'T1' })) };
   const hm = planPage(planData(), { missed: many }); assert.match(rowIn(hm, 'T1'), /Not in the plan: 5 tests that cover src\/scripts\/board\.js/);
   assert.match(hm, /data-missed-count="5"/);
-  const none = planPage(planData(), { missed: { missed: [] } }); assert.doesNotMatch(none, /data-missed-count|Not in the plan/);
+  const none = planPage(planData(), { missed: { missed: [] } }); assert.doesNotMatch(withoutLook(none), /data-missed-count|Not in the plan/); // the live look's word list is not the page
   assert.doesNotMatch(planPage(planData()), /data-missed-count/);
 });
 test('the picture and the missed files escape their text', () => {

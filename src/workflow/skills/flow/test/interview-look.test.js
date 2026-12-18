@@ -1,6 +1,6 @@
 'use strict';
-// The interview page's opt-in "live" look (parts/interview-live.js): questions.json gets `"look": "live"` and an optional `he` object
-// (the Hebrew text of the fields it overrides, same shape). Without `look` the page is byte for byte what it was.
+// The interview page's "live" look (parts/interview-live.js), the default on every page since 18 Dec (owner): questions.json may carry
+// `"look": "live"` (changes nothing) and an optional `he` object (the Hebrew text of the fields it overrides, same shape).
 // The real-browser test builds the page, opens it in Hebrew and checks the three things that broke before: it starts on Understand,
 // the footer is one box on every screen, and no English shows except the command words.
 const test = require('node:test'); const assert = require('node:assert');
@@ -40,11 +40,16 @@ const HE = {
 };
 const liveData = () => Object.assign(plainData(), { look: 'live', he: clone(HE), decided: ['The check runs on the developer machine'] });
 
-// --- plain tests: no look, nothing changes; a bad look or a bad `he` is refused with its field
-test('no `look`: the page is exactly the golden, with or without an `he` object riding along', () => {
+// --- no look is the live look; a bad look or a bad `he` is refused with its field
+// the live look is the default (owner, 18 Dec): no `look` gives the live page, the same bytes as `look: "live"`, with or without `he`
+test('no `look`: the page is the live page (exactly the golden), with or without an `he` object riding along', () => {
   const golden = fs.readFileSync(path.join(FX, 'interview-groups.html'), 'utf8');
   assert.equal(I.interviewPage(plainData()), golden);
-  assert.equal(I.interviewPage(Object.assign(plainData(), { he: clone(HE) })), golden);
+  assert.equal(I.interviewPage(Object.assign(plainData(), { look: 'live' })), golden);
+  assert.match(golden, /id="ivsw"/, 'the golden wears the live look: the language switch');
+  const withHe = I.interviewPage(Object.assign(plainData(), { he: clone(HE) }));
+  assert.equal(withHe, I.interviewPage(Object.assign(plainData(), { look: 'live', he: clone(HE) })));
+  assert.ok(withHe.includes(HE.title), 'the `he` text rides into the page');
 });
 test('validate: look is "live" or absent; any other value is refused with the field named', () => {
   assert.deepEqual(V.validate('questions', liveData()), []);
@@ -68,7 +73,7 @@ test('live look: the Heebo font link is only here, and the only addresses are th
   assert.match(h, /fonts\.googleapis\.com\/css2\?family=Heebo/);
   const urls = (h.match(/https?:\/\/[^"'\s)]+/g) || []).filter((u) => !/^https:\/\/fonts\.(googleapis|gstatic)\.com/.test(u));
   assert.deepEqual(urls, []);
-  assert.doesNotMatch(I.interviewPage(plainData()), /Heebo/);
+  assert.match(I.interviewPage(plainData()), /family=Heebo/, 'no `look` is the live look too (18 Dec)');
 });
 test('live look: every English UI string has a Hebrew one, and the other way round', () => {
   const live = require('../parts/interview-live.js');

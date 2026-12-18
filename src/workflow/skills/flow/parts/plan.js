@@ -263,7 +263,7 @@ function planPage(data, ctx) {
     title: 'Plan: ' + title, task: title, stage: 'plan', done: ['interview'], body: (ms.length || against ? MISS_CSS : '') + '<div class="cols2">' + left + right + '</div>',
     buttons: [{ label: 'Change plan', id: 'chg', kind: 'secondary' }, { label: 'Implement', id: 'impl', kind: 'secondary' }, { label: 'Auto', id: 'ok', kind: 'primary' }], script: scriptOf(text(c.reply) || REPLY),
   });
-  return data.look === 'live' ? require('./interview-live.js').stagePage(html, 'plan') : html; // opt-in look: the same dress as the interview's
+  return require('./interview-live.js').stagePage(html, 'plan'); // the interview's look, on every page (owner, 18 Dec)
 }
 
 module.exports = { planPage, notDoing, mins };

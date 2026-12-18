@@ -7,6 +7,7 @@ const test = require('node:test'); const assert = require('node:assert');
 const cp = require('child_process');
 const { ROOT, plan, fs, path } = require('./plan-fixture');
 const BUILD = path.join(ROOT, 'src', 'workflow', 'skills', 'flow', 'build-page.js');
+const { withoutLook } = require('./live-page.js');
 const doc = (f) => fs.readFileSync(path.join(ROOT, 'src', 'workflow', 'skills', 'flow', f), 'utf8');
 
 /** A fake test map: pick(root, { files: [f] }) gives the tests of `map[f]`, as scripts/test-map.js does for one changed file. */
@@ -93,7 +94,7 @@ test('The first screen counts the missed files when there are any, and says noth
   const one = build({ config: { flow: { generated: [{ when: 'src/a.js', then: ['docs/index.md'] }] } }, tasks: [['src/a.js']] });
   assert.ok(one.top.includes('1 file the plan may miss: each is listed under its ticket'));
   const none = build({ config: { flow: { generated: [{ when: 'src/a.js', then: ['docs/index.md'] }] } }, tasks: [['src/a.js', 'docs/**']] });
-  assert.ok(!none.html.includes('the plan may miss'));
+  assert.ok(!withoutLook(none.html).includes('the plan may miss')); // the live look's word list is not the page
 });
 
 test('Folders: a task that lists only folders names nothing literally, so nothing is checked or named', () => {

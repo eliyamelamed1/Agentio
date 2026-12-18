@@ -5,12 +5,13 @@ const fs = require('fs'); const os = require('os'); const path = require('path')
 const B = require('../build-page.js');
 const fx = (n) => JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures', n + '.json'), 'utf8'));
 const clone = (o) => JSON.parse(JSON.stringify(o));
+const { offline } = require('./offline.js'); // the Heebo font's two hosts are the only web addresses a page may carry
 
 for (const kind of ['questions', 'plan', 'explain']) {
   test(kind + ': the real example is valid and builds one offline page', () => {
     assert.deepEqual(B.validate(kind, fx(kind)), []);
     const html = B.render(kind, fx(kind));
-    assert.match(html, /<title>[^<]*Lock an account after failed logins/); assert.doesNotMatch(html, /https?:\/\//); assert.doesNotMatch(html, /FLOW_DATA|FLOW_TITLE/);
+    assert.match(html, /<title>[^<]*Lock an account after failed logins/); assert.doesNotMatch(offline(html), /https?:\/\//); assert.doesNotMatch(html, /FLOW_DATA|FLOW_TITLE/);
   });
 }
 test('too long: one item is longer than one screen → fail the build and name the item', () => {
@@ -212,7 +213,7 @@ for (const kind of ['questions', 'plan', 'explain', 'build']) {
     const ctx = { reply: 'ok', markName: 'proj' }; // T11: the marks' lines name the project in a home, on the questions, plan and result pages
     const want = kind === 'explain' ? PARTS.explain(clone(d), ctx) : kind === 'plan' ? PARTS.plan(clone(d), ctx) : kind === 'questions' ? PARTS.questions(clone(d), { markName: 'proj' }) : PARTS[kind](clone(d));
     assert.equal(B.render(kind, clone(d), { reply: 'ok', markName: 'proj' }), want);
-    assert.doesNotMatch(want, /https?:\/\//, 'offline');
+    assert.doesNotMatch(offline(want), /https?:\/\//, 'offline');
   });
 }
 test('PAGE plan: the chat reply reaches the page script, and the default stays /flow ok', () => {

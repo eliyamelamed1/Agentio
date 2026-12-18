@@ -110,6 +110,7 @@
     { "path": ".claude/skills/flow/parts/interview-chat.js", "pattern": "hebrew", "anyLine": true, "reason": "The installed copy of the page chat's Hebrew UI strings (owner approved, 18 Dec)." },
     { "path": ".claude/skills/flow/parts/interview-live.js", "pattern": "hebrew", "anyLine": true, "reason": "The installed copy of the live look's Hebrew UI strings (owner approved, 18 Dec)." },
     { "path": "src/workflow/skills/flow/test/interview-look.test.js", "pattern": "hebrew", "anyLine": true, "reason": "The test of the Hebrew UI strings reads them back (owner approved, 18 Dec)." },
-    { "path": "src/workflow/skills/flow/test/pages-look.test.js", "pattern": "hebrew", "anyLine": true, "reason": "The test of the Hebrew UI strings on every page reads them back (owner approved, 18 Dec)." }
+    { "path": "src/workflow/skills/flow/test/pages-look.test.js", "pattern": "hebrew", "anyLine": true, "reason": "The test of the Hebrew UI strings on every page reads them back (owner approved, 18 Dec)." },
+    { "path": "src/workflow/skills/flow/test/fixtures/pages/*.html", "pattern": "hebrew", "anyLine": true, "reason": "The goldens of the built pages: they carry the live look's own Hebrew strings, the look being the default on every page (owner, 18 Dec)." }
   ]
 }

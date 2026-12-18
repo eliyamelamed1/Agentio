@@ -1,5 +1,5 @@
 'use strict';
-// The interview page's opt-in "live" look: questions.json with `"look": "live"` (and, optionally, `he`, the Hebrew text of the fields
+// The "live" look of every page (owner, 18 Dec: the default; `"look": "live"` in an older file changes nothing). Optional `he`, the Hebrew text of the fields
 // it overrides, same shape). parts/interview.js builds the plain page, and livePage() dresses it:
 //   - Understand is its own first screen (the task in short), a Next button in the footer goes to the questions
 //   - one footer on every screen; Back, Use recommended, Next, Plan, Auto and the page marks live in it

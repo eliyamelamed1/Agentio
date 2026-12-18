@@ -106,12 +106,12 @@ function pageData(data) {
 }
 
 // ctx (optional) = { markName }: the project in a home, named in the marks' lines
-// `look: "live"` (opt-in) builds the page below, then dresses it (parts/interview-live.js); no `look` gives the page exactly as before
+// Every page is built below, then dressed in the live look (parts/interview-live.js); `look: "live"` in an older file changes nothing
 function interviewPage(data, ctx) {
   const errs = validate('questions', data);
   if (errs.length) throw new Error('interview data refused: ' + errs.join('; '));
   if (!(data.questions || []).length) throw new Error('interview data refused: questions: at least one question is needed');
-  return data.look === 'live' ? require('./interview-live.js').livePage(data, ctx, plainPage, pageData) : plainPage(data, ctx);
+  return require('./interview-live.js').livePage(data, ctx, plainPage, pageData); // the look the owner shaped, on every page (18 Dec)
 }
 
 function plainPage(data, ctx) {

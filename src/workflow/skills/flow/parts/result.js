@@ -227,7 +227,7 @@ function resultPage(data, ctx) {
   if (c.stamp !== undefined) html = html.replace('<head>', () => '<head>\n<meta name="flow-result" content="' + c.stamp + '">');
   const rpt = c.flow && c.flow.report;
   if (rpt && rpt.state === 'will' && typeof rpt.textsHash === 'string') html = html.replace('<head>', () => '<head>\n<meta name="flow-texts" content="' + rpt.textsHash + '">');
-  return data.look === 'live' ? require('./interview-live.js').stagePage(html, 'result') : html; // opt-in look: the same dress as the interview's
+  return require('./interview-live.js').stagePage(html, 'result'); // the interview's look, on every page (owner, 18 Dec)
 }
 
 module.exports = { resultPage };

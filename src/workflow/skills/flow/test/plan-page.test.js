@@ -8,6 +8,8 @@ const TMP = require('../../../../../test/tmp.js');
 const test = require('node:test'); const assert = require('node:assert');
 const { B, plan, BREAK, fs, path, ROOT } = require('./plan-fixture');
 const html = (d, opts) => B.render('plan', d || plan(), opts);
+const { offline } = require('./offline.js');
+const { withoutLook, ownScripts } = require('./live-page.js');
 const count = (s, re) => (s.match(re) || []).length;
 const at = (s, needle) => { const i = s.indexOf(needle); assert.ok(i >= 0, 'missing in the page: ' + needle); return i; };
 const between = (s, a, b) => { const i = at(s, a); const j = s.indexOf(b, i + 1); assert.ok(j >= 0, 'missing after ' + a + ': ' + b); return s.slice(i, j); };
@@ -90,7 +92,7 @@ test('No "done when" and no stop line on the plan page; the agreed lines, what c
   const brk = between(pop(s, 'p-risk'), 'What can break', '</ul>'); assert.equal(count(brk, /<li>/g), 5, 'what could break: every line');
   for (const t of d.tasks) { const p = pop(s, 'p-' + t.id); assert.ok(p.includes('<h3>' + t.id) && p.includes(t.does), 'the ticket\'s detail: ' + t.id); }
   const research = plan((x) => { x.type = 'research'; delete x.spec.canBreak; delete x.spec.agreed; }); const r = html(research);
-  assert.doesNotMatch(r, /What can break/); assert.equal(count(pop(r, 'p-rules'), /<li>/g), 0, 'no agreed lines: an empty list');
+  assert.doesNotMatch(withoutLook(r), /What can break/); assert.equal(count(pop(r, 'p-rules'), /<li>/g), 0, 'no agreed lines: an empty list');
 });
 
 test('The answer: /flow ok by default, a chat says its own word; Implement copies it where the page cannot send; two scripts at most, nothing from the web', () => {
@@ -99,8 +101,10 @@ test('The answer: /flow ok by default, a chat says its own word; Implement copie
   assert.match(s, /<button class="btn btn-secondary" type="button" id="impl">Implement<\/button>/);
   assert.match(s, /var reply="\/flow ok",/); assert.match(B.render('plan', plan(), { reply: 'kit ok' }), /var reply="kit ok",/);
   assert.match(s, /navigator\.clipboard\.writeText\(w\)/);
-  assert.equal(count(s, /<script>/g), 2, 'the shared script and the page\'s own');
-  assert.doesNotMatch(s, /https?:\/\//); assert.doesNotMatch(s, /<(link|img|iframe)\b|src=|@import|url\((?!data:)/i);
+  // the live look (every page, 18 Dec) adds its own four scripts (early theme and language, translate, live, chat) and the Heebo font links
+  assert.equal(ownScripts(s).length, 2, 'the shared script and the page\'s own');
+  assert.equal(count(s, /<script>/g), 6, 'the page\'s two and the live look\'s four');
+  assert.doesNotMatch(offline(s), /https?:\/\//); assert.doesNotMatch(offline(s), /<(link|img|iframe)\b|src=|@import|url\((?!data:)/i);
   assert.match(s, /<meta name="viewport" content="width=device-width/);
   assert.match(s, /@media\s*\(max-width/);
   assert.doesNotMatch(s, /FLOW_DATA|FLOW_TITLE|\/\*PLAN_/);
@@ -169,7 +173,7 @@ test('A plan that goes against a decision says which and why on the page, never 
   assert.deepEqual(B.validate('plan', d), []);
   const h = html(d); assert.match(between(pop(h, 'p-risk'), 'Decisions this changes', '</ul>'), /<li>0026 local runs/);
   assert.match(visible(h), /1 decision this goes against\./, 'the Risk row in Cost & limits says it without a click');
-  assert.doesNotMatch(html(plan()), /Decisions this changes|this goes against/, 'none: nothing said');
+  assert.doesNotMatch(withoutLook(html(plan())), /Decisions this changes|this goes against/, 'none: nothing said'); // the live look's word list is not the page
   const bad = plan(); bad.spec.against = 'x'; assert.match(B.validate('plan', bad).join(' '), /against must be a list/);
   const many = plan(); many.spec.against = ['a', 'b', 'c', 'd']; assert.match(B.validate('plan', many).join(' '), /against has 4 items/);
 });

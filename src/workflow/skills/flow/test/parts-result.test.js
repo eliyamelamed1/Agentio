@@ -14,6 +14,8 @@
 // Golden: fixtures/pages/result.html (with pictures) and result-nopics.html; refresh ON PURPOSE with
 //   UPDATE_GOLDEN=1 node run-tests.js --only src/workflow/skills/flow/test/parts-result.test.js   then read the git diff.
 const test = require('node:test'); const assert = require('node:assert');
+const { offline } = require('./offline.js');
+const { withoutLook } = require('./live-page.js');
 const fs = require('fs'); const path = require('path');
 const FX = path.join(__dirname, 'fixtures', 'pages');
 const HOOKS = path.join(__dirname, '..', '..', '..', 'hooks');
@@ -79,7 +81,7 @@ test('refused with the field named; same data in any key order gives the same by
   const d = full(); d.summary.colour = 'red'; assert.throws(() => resultPage(d, ctxFull()), /summary\.colour/);
   const e = full(); e.extras[0].size = 1; assert.throws(() => resultPage(e, ctxFull()), /extras\[0\]\.size/);
   assert.equal(resultPage(withPics(full()), ctxFull()), resultPage(reorder(withPics(full())), ctxFull()));
-  assert.doesNotMatch(resultPage(withPics(full()), ctxFull()), /https?:\/\//);
+  assert.doesNotMatch(offline(resultPage(withPics(full()), ctxFull())), /https?:\/\//); // only the Heebo font's two hosts (the live look, 18 Dec)
 });
 
 test('pictures: Before and After for desktop and phone, as data: URIs of the png files, Before first', () => {
@@ -101,7 +103,7 @@ test('no pictures unless the task changed something visible: no screens, or none
   const gone = withPics(full()); gone.screens = { desktop: 'missing-1.png', phone: 'missing-2.png', before: { desktop: 'missing-3.png' } };
   const out = withPics(full()); out.screens = { desktop: '../' + path.basename(__filename), phone: 'https://example.com/x.png' };
   for (const h of [none, resultPage(gone, ctxFull()), resultPage(out, ctxFull()), resultPage(withPics(full()), Object.assign(ctxFull(), { dir: path.join(FX, 'nowhere') }))]) {
-    assert.doesNotMatch(h, /id="shots"|<img|data:image|class="ba"|Before \u2192 After/);
+    assert.doesNotMatch(withoutLook(h), /id="shots"|<img|data:image|class="ba"|Before \u2192 After/); // the live look's word list is not the page
   }
   assert.equal(resultPage(gone, ctxFull()), none, 'screens with no readable file: the same page as without screens');
 });
@@ -161,7 +163,8 @@ test('the stamp and the texts hash are meta tags in the head, in the order build
   const h = resultPage(full(), ctxFull());
   assert.ok(h.includes('<meta name="flow-result" content="' + HEX('b') + '">') && h.includes('<meta name="flow-texts" content="' + HEX('c') + '">'));
   assert.ok(h.indexOf('flow-texts') < h.indexOf('flow-result') && h.indexOf('flow-result') < h.indexOf('<style>'), 'both inside the head, before the style');
-  assert.match(h, /^<!DOCTYPE html>\n<html lang="en"><head>\n<meta name="flow-texts"/);
+  // right after the live look's early script (saved theme and language, every page since 18 Dec), the first thing in the head
+  assert.match(h, /^<!DOCTYPE html>\n<html lang="en"><head><script>\(function\(\)\{try\{var t=localStorage[^<]*<\/script>\n<meta name="flow-texts"/);
   const c = ctxFull(); delete c.stamp; c.flow.report.state = 'off'; const none = resultPage(full(), c); assert.doesNotMatch(none, /name="flow-result"|name="flow-texts"/);
   assert.throws(() => resultPage(full(), Object.assign(ctxFull(), { stamp: 'zz' })), /stamp/);
 });
@@ -198,7 +201,7 @@ test('foot: Not approved, then Approve (the primary one); Approve copies the rep
   const foot = (h.match(/<div class="foot">[\s\S]*?<\/div><\/div>/) || [''])[0];
   assert.match(foot, /<button class="btn btn-secondary" type="button" id="notok">Not approved<\/button><button class="btn btn-primary" type="button" id="approve">Approve<\/button>/);
   assert.ok(h.includes('"/flow ok"'), 'the reply the script copies'); assert.ok(resultPage(full(), Object.assign(ctxFull(), { reply: 'ok' })).includes('"ok"'));
-  assert.doesNotMatch(h, /Copy my answer|Change plan/);
+  assert.doesNotMatch(withoutLook(h), /Copy my answer|Change plan/); // the live look's word list is not the page
 });
 test('text from the data is escaped', () => {
   const d = full(); d.title = 'A <b>x</b> & "q"'; d.summary.why = '<img src=x onerror=alert(1)>'; d.changes[0].title = '<script>1</script>';

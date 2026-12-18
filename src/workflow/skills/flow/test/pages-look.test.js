@@ -1,6 +1,6 @@
 'use strict';
-// The plan, build and result pages' opt-in "live" look (the interview's look, parts/interview-live.js, shared): plan.json, build.json and
-// explain.json get `"look": "live"`. Without it each page is byte for byte what it was. With it a page carries the same top bar (stage marks,
+// The plan, build and result pages' "live" look (the interview's look, parts/interview-live.js, shared), the default since 18 Dec (owner):
+// `"look": "live"` in plan.json, build.json or explain.json changes nothing. Every page carries the same top bar (stage marks,
 // theme menu, language switch), the same fixed footer (same box as the interview's), the page marks in that footer and the floating chat.
 // The Hebrew switch changes the UI strings (rtl, Heebo); the data of a page (its titles, rules, tickets) stays in the language it was written in.
 const test = require('node:test'); const assert = require('node:assert');
@@ -26,11 +26,14 @@ const PAGES = {
 };
 const interviewHtml = () => interviewPage(live(JSON.parse(read('pages', 'questions-groups.json'))));
 
-// --- plain tests: no look, nothing changes; a bad look is refused with its field named
-test('no `look`: the plan and build pages are exactly their goldens, and no page of any kind carries the look', () => {
+// --- no look is the live look (owner, 18 Dec); a bad look is refused with its field named
+test('no `look`: the plan and build pages are exactly their goldens, and every page of any kind carries the look', () => {
   assert.equal(planPage(planData()), read('pages', 'plan-real.html'));
   assert.equal(buildPage(buildData()), read('pages', 'build.html'));
-  for (const html of [planPage(planData()), buildPage(buildData()), resultPage(explainData(), ctx)]) assert.doesNotMatch(html, /Heebo|ivsw|ivthb/);
+  assert.equal(planPage(planData(), ctx), PAGES.plan(), 'no look is the same bytes as `look: "live"`');
+  assert.equal(buildPage(buildData()), PAGES.build());
+  assert.equal(resultPage(explainData(), ctx), PAGES.result());
+  for (const html of [planPage(planData()), buildPage(buildData()), resultPage(explainData(), ctx)]) assert.match(html, /Heebo[\s\S]*id="ivthb"[\s\S]*id="ivsw"/);
 });
 test('validate: look is "live" or absent on plan, build and explain data; any other value is refused with the field named', () => {
   for (const [kind, data] of [['plan', planData()], ['build', buildData()], ['explain', explainData()]]) {
@@ -104,8 +107,9 @@ test('Pages look — when the plan, build and result pages are built — should 
         assert.equal(await page.getAttribute('html', 'lang'), 'he', who);
         assert.deepEqual(await texts(page, '.steps-nav a'), ['ראיון', 'תוכנית', 'בנייה', 'תוצאה'], who + ': the stage marks in Hebrew');
         assert.deepEqual(await footBox(page), wantHe, who + ': the footer in Hebrew is the interview\'s footer in Hebrew');
-        const words = { plan: ['#ok', 'אישור'], result: ['#approve', 'אישור'] }[name];
-        if (words) assert.equal((await page.textContent(words[0])).trim(), words[1], who + ': the footer button');
+        // the plan's foot is Change plan, Implement and Auto (#ok); the result's is Not approved and Approve
+        const words = { plan: [['#chg', 'שינוי התוכנית'], ['#impl', 'ביצוע'], ['#ok', 'מצב Auto']], result: [['#approve', 'אישור']] }[name] || [];
+        for (const [sel, word] of words) assert.equal((await page.textContent(sel)).trim(), word, who + ': the footer button ' + sel);
         assert.match(await page.innerText('.cols2'), /[\u0590-\u05FF]/, who + ': Hebrew UI text in the body');
         await page.context().close();
       }

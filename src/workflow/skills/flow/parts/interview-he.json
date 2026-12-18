@@ -35,7 +35,7 @@
       "Then one check of all the pieces together": "ואז בדיקה אחת של כל החלקים יחד", "Risk": "סיכון", "What": "מה", "What can break": "מה עלול להישבר",
       "Decisions this changes": "החלטות שהדף משנה", "Work breakdown": "פירוק העבודה", "Spec": "אפיון", "Rule": "כלל", "How we check": "איך בודקים",
       "automatic test": "בדיקה אוטומטית", "Exact rules": "הכללים המדויקים", "Tickets": "משימות", "ID": "מזהה", "What gets built": "מה נבנה", "Time": "זמן",
-      "Model": "מודל", "Total": "סה״כ", "Why": "למה", "Test": "בדיקה", "Files": "קבצים", "Change plan": "שינוי התוכנית", "Approve": "אישור",
+      "Model": "מודל", "Total": "סה״כ", "Why": "למה", "Test": "בדיקה", "Files": "קבצים", "Change plan": "שינוי התוכנית", "Implement": "ביצוע", "Auto": "מצב Auto", "Approve": "אישור",
       "Not approved": "לא מאושר", "Nothing listed": "לא רשום כלום", "No tests listed": "אין בדיקות ברשימה", "no estimate yet": "עדיין אין הערכה",
       "Write what to change in the chat.": "כתוב בצ'אט מה לשנות.", "Write what is wrong in the chat.": "כתוב בצ'אט מה לא תקין.",
       "Before → After": "לפני ← אחרי", "Desktop": "מחשב", "Phone": "טלפון", "Before": "לפני", "Outside the plan": "מחוץ לתוכנית", "Detail": "פירוט", "Verdict": "הכרעה",

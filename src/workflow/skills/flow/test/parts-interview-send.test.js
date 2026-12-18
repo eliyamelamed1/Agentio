@@ -6,11 +6,12 @@
 const test = require('node:test'); const assert = require('node:assert');
 const fs = require('fs'); const path = require('path'); const vm = require('vm');
 const I = require('../parts/interview.js');
+const { pageScript } = require('./live-page.js');
 const data = () => JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures', 'pages', 'questions-groups.json'), 'utf8'));
 
 function boot(comments, clip, stamp) {
   const h = I.interviewPage(data());
-  const run = [...h.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => m[1]).pop();
+  const run = pageScript(h); // the page's own script; the live look's scripts (every page, 18 Dec) follow it
   const els = {}; const timers = []; const sets = []; const copied = [];
   const el = (id) => els[id] || (els[id] = {
     id, style: {}, dataset: {}, firstChild: {}, hidden: false, disabled: false, textContent: '', innerHTML: '', value: '', on: {},
@@ -19,7 +20,7 @@ function boot(comments, clip, stamp) {
   const db = { doc: (p) => ({ set: (o) => { sets.push({ path: p, data: o }); return Promise.resolve(); }, onSnapshot() {} }),
     collection: () => ({ onSnapshot() {}, get: () => Promise.resolve({ docs: [] }), add: () => Promise.resolve({ id: 'x' }) }) };
   const ctx = vm.createContext({
-    document: { getElementById: el, querySelector: (s) => (stamp && s === 'meta[name="flow-page"]' ? { content: stamp } : null) }, window: { claude: { use: (n) => Promise.resolve(n === 'db' ? db : n === 'comments' ? comments : null) } },
+    document: { documentElement: { lang: 'en' }, getElementById: el, querySelector: (s) => (stamp && s === 'meta[name="flow-page"]' ? { content: stamp } : null) }, window: { claude: { use: (n) => Promise.resolve(n === 'db' ? db : n === 'comments' ? comments : null) } },
     navigator: { clipboard: clip || { writeText: (t) => { copied.push(t); return Promise.resolve(); } } },
     setTimeout: (f) => { timers.push(f); return 0; }, setInterval: () => 0, Date, JSON, Set, Math, Array, Object, String, Number, Promise, parseFloat, isFinite, encodeURIComponent,
   });

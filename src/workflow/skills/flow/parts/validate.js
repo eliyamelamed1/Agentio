@@ -34,7 +34,7 @@ const SPEC = Object.assign({}, ITEM, {
   }),
 });
 
-// the opt-in look (parts/interview-live.js): `look` is "live" or absent
+// the look (parts/interview-live.js) is on every page: `look` is "live" (older files) or absent
 const LOOKS = ['live'];
 const LOOK = (v, p, errs) => {
   if (LOOKS.indexOf(v) < 0) errs.push(p + ': unknown look ' + JSON.stringify(v) + ' (known: ' + LOOKS.join(', ') + ')');

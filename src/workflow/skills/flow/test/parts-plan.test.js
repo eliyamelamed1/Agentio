@@ -11,6 +11,8 @@
 //   real .flow/plan.json). To change them ON PURPOSE (a look or markup change approved in the same PR):
 //   UPDATE_GOLDEN=1 node run-tests.js --only src/workflow/skills/flow/test/parts-plan.test.js   then read the git diff.
 const test = require('node:test'); const assert = require('node:assert');
+const { offline } = require('./offline.js');
+const { pageScript } = require('./live-page.js');
 const fs = require('fs'); const path = require('path'); const vm = require('vm');
 const FX = path.join(__dirname, 'fixtures');
 const { planPage } = require('../parts/plan.js');
@@ -42,7 +44,7 @@ test('same data in any key order gives the same bytes', () => {
   for (const [, f] of KINDS) assert.equal(planPage(f()), planPage(reorder(f())));
 });
 test('no network: no http(s):// anywhere in the output', () => {
-  for (const [, f] of KINDS) assert.doesNotMatch(planPage(f()), /https?:\/\//);
+  for (const [, f] of KINDS) assert.doesNotMatch(offline(planPage(f())), /https?:\/\//); // only the Heebo font's two hosts (the live look, 18 Dec)
 });
 test('a plan field the parts do not know is refused, naming the field; so is a missing tasks list', () => {
   const d = realData(); d.spec.colour = 'red';
@@ -113,7 +115,8 @@ test('Cost & limits: build time, lines and stacked PRs as numbers; the real plan
   assert.match(h, new RegExp('<span class="fig">~' + d.lines + '</span><span class="cap">Lines</span>'));
   assert.match(h, new RegExp('<span class="fig">' + d.parts.length + '</span><span class="cap">Stacked PRs</span>'));
   const o = planPage(oldData());
-  assert.doesNotMatch(o, /Stacked PRs/); assert.doesNotMatch(o, /<span class="cap">Lines/);
+  // the figure's caption, not the live look's Hebrew word list (every page, 18 Dec), which names every label it can swap
+  assert.doesNotMatch(o, /<span class="cap">Stacked PRs/); assert.doesNotMatch(o, /<span class="cap">Lines/);
   assert.match(o, /<span class="cap">Build time<\/span>/);
 });
 test('Not doing: one line per item of the tail; Risk: a popover with every canBreak and against line', () => {
@@ -223,8 +226,7 @@ test('Plan buttons: the foot is Change plan, Implement (secondary) then Auto (pr
 // --- the page script: Implement and Auto send a stamped press (or copy the words); Change plan shows a hint
 const STAMP = '0123456789abcdef0123456789abcdef01234567';
 function run(html, comments) {
-  const scripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => m[1]);
-  const mine = scripts[scripts.length - 1];
+  const mine = pageScript(html); // the page's own script; the live look's scripts follow it
   const el = (id) => ({ id, listeners: {}, textContent: '', style: {}, addEventListener(t, fn) { this.listeners[t] = fn; }, setAttribute() {}, insertBefore() {} });
   const els = { ok: el('ok'), chg: el('chg'), impl: el('impl') }; const foot = el('foot'); const copied = [];
   const doc = {

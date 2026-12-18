@@ -11,6 +11,7 @@ const test = require('node:test'); const assert = require('node:assert');
 const H = require('../../../../guards/test/helper');
 const { fs, path, cp, project, cli, say, setState, gitInit, tmp, L } = H;
 const BUILD = path.join(__dirname, '..', 'build-page.js');
+const { withoutLook } = require('./live-page.js');
 const fx = (n) => JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures', n + '.json'), 'utf8'));
 
 // ---- the stand-in GitHub tool: logs each call, answers like gh; the file "fail" in its folder makes every call fail ----
@@ -67,7 +68,7 @@ test('Reporting off: the Record part says "Not reported: reporting is off" and s
   assert.ok(p, 'the Record part has a reporting panel');
   assert.equal(p.state, 'off'); assert.match(p.line, /^Not reported: reporting is off/); assert.ok(!p.body, 'no copy is shown: nothing is sent');
   // the page draws the panel (parts/result.js reporting()): its line is on the page, and with no copy there is no "exact comment"
-  assert.match(html, /id="reporting"/); assert.ok(html.includes(p.line), 'the panel line is drawn'); assert.doesNotMatch(html, /The exact comment/);
+  assert.match(html, /id="reporting"/); assert.ok(html.includes(p.line), 'the panel line is drawn'); assert.doesNotMatch(withoutLook(html), /The exact comment/); // the live look's word list is not the page
 });
 
 test('A chat page (no flow state) has no reporting panel', () => {
