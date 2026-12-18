@@ -25,7 +25,7 @@ const FACET = { workflow: '', team: 'model · effort', guides: '', guards: 'even
 const CLAIMS = {
   workflow: [{ p: 'src/workflow', tree: true }], team: [{ p: 'src/team', tree: true }], guides: [{ p: 'src/guides', tree: true }], guards: [{ p: 'src/guards', tree: true }],
   factory: [{ p: 'src/factory', tree: true }], evals: [{ p: 'src/evals', tree: true }], vendor: [{ p: 'src/vendor', tree: true }], decisions: [{ p: 'docs/decisions', tree: true }],
-  repo: [{ p: 'src' }, { p: 'src/scripts', tree: true }, { p: 'test', tree: true }, { p: 'src/chat-pack', tree: true }, { p: 'projects', tree: true }, { p: '.claude', tree: true }, { p: '.github', tree: true }, { p: 'docs' }, { p: 'docs/flow-stats', tree: true }, { p: 'docs/flow-reports', tree: true }, { p: 'docs/flow-runs', tree: true }, { p: 'docs/retro', tree: true }, { p: 'docs/design', tree: true }],
+  repo: [{ p: 'src' }, { p: 'src/scripts', tree: true }, { p: 'test', tree: true }, { p: 'src/chat-pack', tree: true }, { p: 'projects', tree: true }, { p: '.claude', tree: true }, { p: '.github', tree: true }, { p: 'docs' }, { p: 'docs/flow-stats', tree: true }, { p: 'docs/flow-reports', tree: true }, { p: 'docs/flow-runs', tree: true },{ p: 'docs/retro', tree: true }, { p: 'docs/design', tree: true }],
 };
 /** The folders that are not a part: one line each (a small mapping, as the ticket allows). A folder missing here fails the build. */
 const OTHER = {

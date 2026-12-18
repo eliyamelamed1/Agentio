@@ -12,3 +12,6 @@ One line per lesson: date · repo · the rule. Read at the start of every flow. 
 - 2026-12-18 · Agentio · A save from a page carries the identity of what the page was built from (a fingerprint), and the server refuses a save that does not match: a page left open over changed data must not save by position.
 - 2026-12-18 · Agentio · A process that records itself in a file removes that record on every exit it controls, and whoever reads the record checks the pid is alive.
 - 2026-12-18 · Agentio · When a text tells the owner what to type, a test types exactly that after doing only what the text says; a hidden extra step (a page button) is a bug in the text or the code.
+- 2026-12-18 · Agentio · A plan never lists an installed hook copy (.claude/hooks/**) as a task file: it cannot change while a flow is open; refresh it from src/ in its own commit after the flow closes.
+- 2026-12-18 · Agentio · While a flow is open, write and edit files with the Write and Edit tools only; an inline script inside a shell command is read as an unknown file write and blocked.
+- 2026-12-18 · Agentio · A critic or reviewer with no shell (definition-checker) gets the plan hash in its brief; it cannot run STATE hash.
