@@ -23,6 +23,7 @@ Object.assign(process.env, { GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@t', GIT_
 
 const INSTALL = `const fs = require('fs'); const a = process.argv.slice(2);
 if (process.env.FAKE_INSTALL_UNIGNORE && !a.includes('--check')) fs.writeFileSync('.git/info/exclude', '');
+if (!a.includes('--check')) fs.writeFileSync('.git/install-args', a.join(' '));
 if (process.env.FAKE_INSTALL_FAIL && !a.includes('--check')) { fs.mkdirSync('.claude', { recursive: true }); fs.writeFileSync('.claude/kit.js', 'half'); console.error('install broke: disk full'); process.exit(1); }
 const src = fs.readFileSync('src/kit.js', 'utf8'); const cur = fs.existsSync('.claude/kit.js') ? fs.readFileSync('.claude/kit.js', 'utf8') : null;
 if (a.includes('--check')) { if (cur !== src) { console.error('differs   .claude/kit.js'); process.exit(1); } process.exit(0); }
@@ -139,6 +140,38 @@ test('a project inside a home that calls itself a home (its own config and insta
   fs.writeFileSync(H.L.statePath(p).replace(/\.json$/, '.ship.json'), JSON.stringify({ 'feat/x': { pr: 12, url: 'u', sha: head(d), flow: 'old', at: 'x' } }));
   const r = H.run(path.join(H.HOOKS, 'flow-state.js'), ['--project', 'p', 'ship'], { cwd: d }, { cwdProc: d });
   assert.ok(!fs.existsSync(p + '/ran'), 'install.js of the project did not run: ' + r.err + r.out);
+});
+
+test('a repo of its own inside a home whose flow is open, shipped from its own folder: refused, its install.js does not run', () => {
+  const { d } = home(); closed(d); assert.equal(cli(d, 'start', 'feature', 'the home works').code, 0);
+  const p = d + '/projects/p'; const po = tmp('refreshpo-'); git(po, 'init -q --bare');
+  write(p, 'agentio.config.json', '{"home":true}\n'); write(p, 'install.js', "require('fs').writeFileSync('ran', 'x');\n"); write(p, '.gitignore', 'ran\n');
+  gitInit(p); git(p, 'remote add origin "' + po + '"'); git(p, 'switch -q -c feat/p');
+  const br = git(p, 'rev-parse --abbrev-ref HEAD').stdout.trim();
+  fs.mkdirSync(path.dirname(H.L.statePath(p)), { recursive: true });
+  fs.writeFileSync(H.L.statePath(p).replace(/\.json$/, '.ship.json'), JSON.stringify({ [br]: { pr: 12, url: 'u', sha: head(p), flow: 'old', at: 'x' } }));
+  const r = cli(p, 'ship'); // the session's folder, as the command says it, is the project's own
+  assert.ok(!fs.existsSync(p + '/ran'), 'install.js of the project did not run: ' + r.err + r.out);
+  assert.equal(r.code, 1); assert.match(r.err, /a flow is open in this home/);
+});
+
+test('parts: a file git writes with CRLF on checkout, and a refresh commit left by a failed first ship, do not refuse part 1', () => {
+  const { d, origin } = home();
+  write(d, '.gitattributes', '* text=auto eol=lf\n*.cmd text eol=crlf\n'); write(d, 'run.cmd', '@echo one\n'); git(d, 'add -A'); git(d, 'commit -qm cmd'); git(d, 'rm -q --cached -r .'); git(d, 'reset -q --hard');
+  closed(d, { before: () => { git(d, 'branch feat/p1'); commit(d, 'src/two.js', 'part two\n'); } });
+  git(d, 'branch -m feat/p2'); setState(d, { parts: [{ n: 1, title: 'one', tasks: ['T1'] }, { n: 2, title: 'two', tasks: ['T2'] }] });
+  git(d, 'switch -q feat/p1'); assert.match(fs.readFileSync(d + '/run.cmd', 'utf8'), /\r\n/, 'CRLF on disk');
+  git(d, 'remote set-url origin "' + d + '/missing"'); // the first push fails: the refresh commit stays on feat/p1
+  let r = ship(d, '--part', '1'); assert.equal(r.code, 1); assert.match(r.err, /push/);
+  assert.equal(git(d, 'log -1 --format=%s').stdout.trim(), SUBJECT);
+  git(d, 'remote set-url origin "' + origin + '"');
+  r = ship(d, '--part', '1'); assert.equal(r.code, 0, r.err + r.out); assert.equal(show(origin, 'feat/p1', '.claude/kit.js'), 'v2\n');
+});
+
+test('a home installed for cloud sessions is installed with --cloud again', () => {
+  const { d } = home(); closed(d, { before: () => commit(d, '.claude/agentio-cloud-setup.sh', '#!/bin/sh\n') });
+  assert.equal(ship(d).code, 0); assert.equal(fs.readFileSync(d + '/.git/install-args', 'utf8'), '--home --cloud .');
+  const w = home(); closed(w.d); assert.equal(ship(w.d).code, 0); assert.equal(fs.readFileSync(w.d + '/.git/install-args', 'utf8'), '--home .');
 });
 
 test('a repo that is not a home: no install, no commit; its stale .claude/ still stops ship at the check', () => {

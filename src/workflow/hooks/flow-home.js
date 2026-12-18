@@ -147,7 +147,9 @@ function outsideHash(dir, ref) {
   const ls = git(['ls-files', '-z'].concat(ref ? [] : ['-c'], ['-o', '--exclude-standard', '--', '.'], skip.map((s) => ':(exclude)' + s)));
   if (ls.status !== 0 || git(['check-ignore', '-q', '.']).status === 0) return ref ? null : L.treeHash(dir, skip);
   const files = Array.from(new Set(ls.stdout.split('\0').filter((f) => f && !/\n/.test(f)))).filter((f) => { try { return fs.statSync(dir + '/' + f).isFile(); } catch (e) { return false; } });
-  const ids = files.length ? git(['hash-object', '--no-filters', '--stdin-paths'], files.join('\n') + '\n') : { status: 0, stdout: '' };
+  // The blob id git would store (its clean filters and eol rules applied), so a file on disk and the same file committed on a branch
+  // give the same id even where a checkout writes CRLF.
+  const ids = files.length ? git(['hash-object', '--stdin-paths'], files.join('\n') + '\n') : { status: 0, stdout: '' };
   if (ids.status !== 0) return ref ? null : L.treeHash(dir, skip);
   const blob = new Map(files.map((f, i) => [f, ids.stdout.split('\n')[i]]));
   if (ref) { // "<mode> blob <id>\t<path>" for each file committed at ref

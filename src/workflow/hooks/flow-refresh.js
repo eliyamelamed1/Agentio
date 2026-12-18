@@ -23,16 +23,26 @@ function unverified(dir, git, state) {
   const was = state.verifiedOutside;
   if (!was) return 'No green check is recorded for this flow: ship refreshes .claude/ only from code that passed the checks. Nothing was pushed. Way on: open a flow for this work and run its checks there.';
   if (H.outsideHash(dir) === was) return null;
-  // A lower part: its branch is an ancestor of the branch that was checked (the last part's).
-  const me = git(dir, ['rev-parse', '--abbrev-ref', 'HEAD']).out;
-  for (const tip of list(git(dir, ['for-each-ref', '--contains', 'HEAD', '--format=%(refname:short)', 'refs/heads']))) if (tip !== me && H.outsideHash(dir, tip) === was) return null;
+  // A lower part: outside .claude/ its branch is a commit of the branch that was checked (the last part's). Compared by content,
+  // so a refresh commit left by a failed earlier ship (it changes .claude/ only) does not count.
+  const me = git(dir, ['rev-parse', '--abbrev-ref', 'HEAD']).out; const mine = H.outsideHash(dir, 'HEAD');
+  for (const tip of list(git(dir, ['for-each-ref', '--format=%(refname:short)', 'refs/heads']))) {
+    if (tip === me || H.outsideHash(dir, tip) !== was) continue;
+    const base = git(dir, ['merge-base', 'HEAD', tip]).out;
+    if (base && mine && H.outsideHash(dir, base) === mine) return null;
+  }
   return 'Files changed since the last green check (outside .claude/): ship refuses to refresh .claude/ until the tree is as verified. Nothing was pushed. Way on: take that change off this branch (it ships later, in a flow of its own), or open a flow for it and run its checks there.';
 }
 
-/** The open flows that run on this home's copy: its own projects, and every git worktree of it (a session there runs this
- *  checkout's hooks too), "<worktree>/<project>" each. */
+/** The open flows that run on this home's copy, or on a home above it: its own projects, every folder above it (a home there and
+ *  its projects: a session there runs that copy, and the folder a command names is the agent's to choose), and every git worktree
+ *  of it (a session there runs this checkout's hooks too), "<worktree>/<project>" each. */
 function openFlows(dir, git) {
   const out = H.openProjects(dir).map((p) => H.nameOf(dir, p));
+  for (let up = path.dirname(dir); up !== path.dirname(up); up = path.dirname(up)) {
+    for (const p of H.isHome(up) ? H.projects(up) : [up]) if (H.isOpen(p)) out.push(p);
+  }
+  if (H.isOpen(path.parse(dir).root)) out.push(path.parse(dir).root);
   const wts = list(git(dir, ['worktree', 'list', '--porcelain'])).filter((l) => l.startsWith('worktree ')).map((l) => l.slice(9));
   for (const wt of wts) {
     if (!fs.existsSync(wt) || H.same(fs.realpathSync(wt), fs.realpathSync(dir))) continue;
@@ -77,7 +87,9 @@ function refresh(dir, o) {
       if (clash.length) git(dir, ['checkout', '--ours', '--'].concat(clash)); // .claude/ only: the install below writes it fresh
     }
   }
-  const r = cp.spawnSync(process.execPath, ['install.js', '--home', '.'], { cwd: dir, encoding: 'utf8', timeout: INSTALL_SEC * 1000, windowsHide: true });
+  // A home installed for cloud sessions (its setup script in .claude/, hooks kept out of the settings) is installed the same way again.
+  const cloud = fs.existsSync(dir + '/.claude/agentio-cloud-setup.sh') ? ['--cloud'] : [];
+  const r = cp.spawnSync(process.execPath, ['install.js', '--home'].concat(cloud, '.'), { cwd: dir, encoding: 'utf8', timeout: INSTALL_SEC * 1000, windowsHide: true });
   if (r.error || r.status !== 0) {
     undo();
     const said = ((r.stderr || '') + '\n' + (r.stdout || '')).split(/\r?\n/).filter((l) => /\S/.test(l) && !/^Warning:/.test(l))[0];
