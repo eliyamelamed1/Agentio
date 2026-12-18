@@ -12,3 +12,6 @@ One line per lesson: date · repo · the rule. Read at the start of every flow. 
 - 2026-12-18 · Agentio · A wording change is swept once: grep the whole repo for the old phrase before the first review and put every hit in the plan; four review rounds each found the next stale line.
 - 2026-12-18 · Agentio · When a change starts reading a config key, check what a fresh install puts there (the example config) and what the remote really has: the installer names develop where origin has only main.
 - 2026-12-18 · Agentio · After a fix in review, one fresh reviewer writes one clean record for the final code: parts signed for an older version are refused.
+- 2026-12-18 · Agentio · A plan never lists an installed hook copy (.claude/hooks/**) as a task file: it cannot change while a flow is open; refresh it from src/ in its own commit after the flow closes.
+- 2026-12-18 · Agentio · While a flow is open, write and edit files with the Write and Edit tools only; an inline script inside a shell command is read as an unknown file write and blocked.
+- 2026-12-18 · Agentio · A critic or reviewer with no shell (definition-checker) gets the plan hash in its brief; it cannot run STATE hash.

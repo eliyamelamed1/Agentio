@@ -5,6 +5,7 @@ One entry per flow: its lessons, what it measured and what it left open. Written
 | Date | Flow | Issues not opened |
 |---|---|---|
 | 2026-12-18 | [STATE ship targets develop; push guard covers develop; docs and decision (issue 94)](2026-12-18-state-ship-targets-develop-push-guard-covers-develop-docs-an.md) | 1 |
+| 2026-12-18 | [STATE ship sees the base branch's required checks from rulesets too; native auto-merge rule written down (issue 96)](2026-12-18-state-ship-sees-the-base-branch-s-required-checks-from-rules.md) |  |
 | 2026-12-17 | [Stage pages from one component library: interview groups, certainty, build page, shared nav/foot; fix PR 103 red test](2026-12-17-stage-pages-from-one-component-library-interview-groups-cert.md) |  |
 | 2026-12-17 | [Mirror the flow's live state, Q&A, approvals and claim into one 'Flow state' comment on the task's GitHub issue (#108)](2026-12-17-mirror-the-flow-s-live-state-q-a-approvals-and-claim-into-on.md) |  |
 | 2026-12-17 | [Automatic flow: Claude approves its own plan (critic still runs) and runs to Staging without waiting; chosen by a separate command or an interview answer](2026-12-17-automatic-flow-claude-approves-its-own-plan-critic-still-run.md) |  |

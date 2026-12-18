@@ -27,7 +27,7 @@ const PR = '{"number":12,"url":"https://github.com/o/r/pull/12"}';
 if (/^pr list --head /.test(a)) { process.stdout.write(has('pr') ? '[' + PR + ']' : '[]'); process.exit(0); }
 if (/^pr create /.test(a)) { if (args.includes('--body-file')) fs.writeFileSync(D + '/body', fs.readFileSync(0, 'utf8')); fs.writeFileSync(D + '/pr', ''); process.stdout.write('https://github.com/o/r/pull/12\\n'); process.exit(0); }
 if (/^api repos\\/\\{owner\\}\\/\\{repo\\}\\/branches\\/[^/]+\\/protection$/.test(a)) { process.stdout.write('{"required_status_checks":{"strict":true,"contexts":["test"]}}'); process.exit(0); }
-if (a === 'pr merge 12 --auto --merge') { process.exit(0); }
+if (a === 'api -X POST repos/{owner}/{repo}/issues/12/labels -f labels[]=auto-merge') { process.stdout.write('[]'); process.exit(0); }
 process.stderr.write('unknown gh call: ' + a + '\\n'); process.exit(2);
 `);
 if (process.platform === 'win32') fs.writeFileSync(GH + '/gh.cmd', '@"' + process.execPath + '" "%~dp0gh-fake.js" %*\r\n');
@@ -36,7 +36,7 @@ process.env.PATH = GH + path.delimiter + process.env.PATH;
 const reset = () => { for (const f of fs.readdirSync(GH)) if (!/^gh(\.cmd|-fake\.js)?$/.test(f)) fs.rmSync(GH + '/' + f); };
 const calls = () => { try { return fs.readFileSync(GH + '/log.jsonl', 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l).args.join(' ')); } catch (e) { return []; } };
 const body = () => (fs.existsSync(GH + '/body') ? fs.readFileSync(GH + '/body', 'utf8') : null);
-const AUTO = 'pr merge 12 --auto --merge';
+const AUTO = 'api -X POST repos/{owner}/{repo}/issues/12/labels -f labels[]=auto-merge'; // the auto-merge label (issue 125)
 
 const ok = (r) => assert.equal(r.status, 0, r.stderr);
 const remoteHas = (origin, branch) => git(origin, 'rev-parse -q --verify refs/heads/' + branch).status === 0;
@@ -117,7 +117,7 @@ test('auto-ship: a split plan stacks on develop: part 1 goes to develop with aut
   ok(git(d, 'switch -q -c part-2')); commit(d, 'src/logout.js', 'module.exports = 2;\n'); reset();
   const two = HH.cli(d, 'ship', '--part', '2'); assert.equal(two.code, 0, two.err);
   assert.ok(calls().includes('pr create --base part-1 --head part-2 --fill --title add login · part 2 of 2 --body-file -'), calls().join(' | '));
-  assert.ok(!calls().some((c) => /^pr merge/.test(c)), 'no auto-merge into another part'); assert.match(two.out, /stacks on part-1/);
+  assert.ok(!calls().includes(AUTO), 'no auto-merge into another part'); assert.match(two.out, /stacks on part-1/);
 });
 
 test('auto-ship: Plan mode ships to main as before (base, checks and auto-merge on main, no body of its own)', () => {

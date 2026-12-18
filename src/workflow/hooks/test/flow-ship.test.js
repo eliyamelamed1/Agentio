@@ -15,15 +15,34 @@ const args = process.argv.slice(2); const a = args.join(' ');
 fs.appendFileSync(D + '/log.jsonl', JSON.stringify({ args, cwd: process.cwd() }) + '\\n');
 const has = (f) => fs.existsSync(D + '/' + f); const read = (f, d) => (has(f) ? fs.readFileSync(D + '/' + f, 'utf8') : d);
 const PR = '{"number":12,"url":"https://github.com/o/r/pull/12"}';
+const NOGQL = 'HTTP 403: GitHub GraphQL is not available from Claude Code sessions; use the REST API';
+if (/^pr (list|create|view|merge) /.test(a) && has('nographql')) { process.stderr.write(NOGQL + '\\n'); process.exit(1); }
 if (/^pr list --head /.test(a)) { process.stdout.write(has('pr') ? '[' + PR + ']' : '[]'); process.exit(0); }
 if (/^pr create /.test(a)) { fs.writeFileSync(D + '/pr', ''); process.stdout.write('https://github.com/o/r/pull/12\\n'); process.exit(0); }
+// REST: the open pull requests into a base, and a new one from the JSON on stdin.
+if (/^api repos\\/\\{owner\\}\\/\\{repo\\}\\/pulls\\?state=open&base=[^ ]+&per_page=100$/.test(a)) {
+  process.stdout.write(has('pr') ? '[{"number":12,"html_url":"https://github.com/o/r/pull/12","head":{"ref":"feat/x"}},{"number":9,"html_url":"https://github.com/o/r/pull/9","head":{"ref":"other"}}]' : '[]'); process.exit(0);
+}
+if (a === 'api -X POST repos/{owner}/{repo}/pulls --input -') {
+  fs.writeFileSync(D + '/pr', ''); fs.writeFileSync(D + '/restbody', fs.readFileSync(0, 'utf8'));
+  process.stdout.write('{"number":12,"html_url":"https://github.com/o/r/pull/12"}'); process.exit(0);
+}
+// The auto-merge label: on, off (404 when it is not there), read.
+if (a === 'api -X POST repos/{owner}/{repo}/issues/12/labels -f labels[]=auto-merge') { fs.writeFileSync(D + '/auto', ''); process.stdout.write('[{"name":"auto-merge"}]'); process.exit(0); }
+if (a === 'api -X DELETE repos/{owner}/{repo}/issues/12/labels/auto-merge') {
+  if (!has('auto')) { process.stderr.write('gh: Label does not exist (HTTP 404)\\n'); process.exit(1); }
+  fs.rmSync(D + '/auto', { force: true }); process.stdout.write('[]'); process.exit(0);
+}
+if (a === 'api repos/{owner}/{repo}/issues/12/labels') { process.stdout.write(has('auto') ? '[{"name":"auto-merge"}]' : '[]'); process.exit(0); }
 if (/^api repos\\/\\{owner\\}\\/\\{repo\\}\\/branches\\/(main|develop)\\/protection$/.test(a)) {
+  if (has('protectfail')) { process.stderr.write('gh: Resource not accessible by integration (HTTP 403)\\n'); process.exit(1); }
   if (has('noprotect')) { process.stderr.write('gh: Branch not protected (HTTP 404)\\n'); process.exit(1); }
   process.stdout.write('{"required_status_checks":{"strict":true,"contexts":["test"]}}'); process.exit(0);
 }
-if (a === 'pr merge 12 --auto --merge') { fs.writeFileSync(D + '/auto', ''); process.exit(0); }
-if (a === 'pr merge 12 --disable-auto') { fs.rmSync(D + '/auto', { force: true }); process.exit(0); }
-if (/^pr view 12 /.test(a)) { process.stdout.write(JSON.stringify({ state: 'OPEN', autoMergeRequest: has('auto') ? { mergeMethod: 'MERGE' } : null })); process.exit(0); }
+if (a === 'api repos/{owner}/{repo}/rules/branches/main?per_page=100') {
+  if (has('rulesfail')) { process.stderr.write('gh: Bad Gateway (HTTP 502)\\n'); process.exit(1); }
+  process.stdout.write(read('rules', '[]')); process.exit(0);
+}
 if (/^pr list --state open /.test(a)) { process.stdout.write(read('prs', '[]')); process.exit(0); }
 if (/^run list /.test(a)) { process.stdout.write(read('runs', '[]')); process.exit(0); }
 process.stderr.write('unknown gh call: ' + a + '\\n'); process.exit(2);
@@ -35,7 +54,8 @@ const ctl = (f, v) => (v === null ? fs.rmSync(GH + '/' + f, { force: true }) : f
 const calls = () => { try { return fs.readFileSync(GH + '/log.jsonl', 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l).args.join(' ')); } catch (e) { return []; } };
 /** A clean stand-in: no pull request yet, main protected, nothing logged. */
 const reset = () => { for (const f of fs.readdirSync(GH)) if (!/^gh(\.cmd|-fake\.js)?$/.test(f)) fs.rmSync(GH + '/' + f); };
-const AUTO = 'pr merge 12 --auto --merge'; const OFF = 'pr merge 12 --disable-auto';
+// Auto-merge is the auto-merge label (the auto-merge Action merges a labeled green pull request, issue 125), set and removed through REST.
+const AUTO = 'api -X POST repos/{owner}/{repo}/issues/12/labels -f labels[]=auto-merge'; const OFF = 'api -X DELETE repos/{owner}/{repo}/issues/12/labels/auto-merge';
 /** The log emptied; the pull request and its auto-merge stay as they are. */
 const relog = () => fs.rmSync(GH + '/log.jsonl', { force: true });
 
@@ -96,6 +116,64 @@ test('Main without required checks: the pull request is opened, auto-merge is no
   const r = ship(d); assert.equal(r.code, 0, r.err);
   assert.ok(calls().some((c) => /^pr create/.test(c))); assert.ok(!calls().some((c) => /^pr merge/.test(c)));
   assert.match(r.out, /Auto-merge not turned on: main has no required checks/);
+});
+
+// ---- required checks kept in a ruleset count too (issue 96): asked only when branch protection gave none ----
+const RULES = 'api repos/{owner}/{repo}/rules/branches/main?per_page=100';
+const CHECK_RULE = '[{"type":"deletion"},{"type":"required_status_checks","parameters":{"required_status_checks":[{"context":"test"}]}}]';
+const merges = () => calls().filter((c) => c === AUTO || /^pr merge/.test(c));
+
+// ---- a cloud session (issue 125): GraphQL is refused, so ship opens the pull request through REST and labels it there ----
+test('GraphQL refused: ship opens the pull request through REST and turns auto-merge on with the label', () => {
+  const { d, origin } = repo(); closed(d); ctl('nographql', '');
+  const r = ship(d); assert.equal(r.code, 0, r.err);
+  assert.ok(remoteHas(origin, 'feat/x'));
+  assert.deepEqual(calls(), ['pr list --head feat/x --base main --state open --json number,url --limit 1',
+    'api repos/{owner}/{repo}/pulls?state=open&base=main&per_page=100', 'api -X POST repos/{owner}/{repo}/pulls --input -',
+    'api repos/{owner}/{repo}/branches/main/protection', AUTO]);
+  const sent = JSON.parse(fs.readFileSync(GH + '/restbody', 'utf8'));
+  assert.deepEqual([sent.head, sent.base, sent.title], ['feat/x', 'main', 'add login']);
+  assert.match(r.out, /https:\/\/github\.com\/o\/r\/pull\/12/); assert.match(r.out, /Merges when green/);
+  // Again: the open pull request is found through REST (by its branch), not opened twice.
+  relog(); const again = ship(d); assert.equal(again.code, 0, again.err);
+  assert.ok(!calls().includes('api -X POST repos/{owner}/{repo}/pulls --input -'), 'no second pull request'); assert.match(again.out, /#12 \(open already\)/);
+});
+
+test('Required checks only in a ruleset: auto-merge is turned on', () => {
+  const { d } = repo(); closed(d); ctl('noprotect', ''); ctl('rules', CHECK_RULE);
+  const r = ship(d); assert.equal(r.code, 0, r.err);
+  assert.ok(calls().includes(RULES)); assert.deepEqual(merges(), [AUTO]); assert.match(r.out, /Merges when green/);
+});
+
+test('Required checks in branch protection: the rulesets are not asked', () => {
+  const { d } = repo(); closed(d);
+  const r = ship(d); assert.equal(r.code, 0, r.err);
+  assert.ok(!calls().includes(RULES)); assert.deepEqual(merges(), [AUTO]);
+});
+
+test('No required checks anywhere: both places are asked, auto-merge stays off', () => {
+  for (const rules of ['[]', '[{"type":"pull_request"},{"type":"required_status_checks","parameters":{"required_status_checks":[]}}]', '{"message":"odd"}']) {
+    const { d } = repo(); closed(d); ctl('noprotect', ''); ctl('rules', rules);
+    const r = ship(d); assert.equal(r.code, 0, r.err);
+    assert.ok(calls().includes(RULES), rules); assert.deepEqual(merges(), [], rules);
+    assert.match(r.out, /Auto-merge not turned on: main has no required checks/, rules);
+  }
+});
+
+test('GitHub does not answer which checks are required: auto-merge stays off and the line says why', () => {
+  for (const [fail, why] of [[['noprotect', 'rulesfail'], /Bad Gateway/], [['protectfail'], /Resource not accessible/], [['protectfail', 'rulesfail'], /Resource not accessible|Bad Gateway/]]) {
+    const { d } = repo(); closed(d); fail.forEach((f) => ctl(f, ''));
+    const r = ship(d); assert.equal(r.code, 0, r.err);
+    assert.deepEqual(merges(), [], fail.join()); assert.ok(calls().some((c) => /^pr create/.test(c)));
+    assert.match(r.out, /Auto-merge not turned on: GitHub did not answer which checks main requires \(/, fail.join()); assert.match(r.out, why);
+    assert.doesNotMatch(r.out, /has no required checks/);
+  }
+});
+
+test('Branch protection cannot be read but a ruleset has required checks: auto-merge is turned on', () => {
+  const { d } = repo(); closed(d); ctl('protectfail', ''); ctl('rules', CHECK_RULE);
+  const r = ship(d); assert.equal(r.code, 0, r.err);
+  assert.deepEqual(merges(), [AUTO]); assert.match(r.out, /Merges when green/);
 });
 
 test('Without the GitHub tool ship pushes, says one "not merged" line and ends with exit 0', () => {

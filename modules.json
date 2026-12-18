@@ -83,7 +83,7 @@
       { "id": "s2", "name": "Questions", "sub": "only what is unclear", "next": "you answer",
         "what": "The kit reads the code and past decisions, says back what it understood, and asks only what it could not find.",
         "when": "Flow asks; you answer on the questions page.",
-        "inside": [["Up to 5 questions", "each with a recommended answer"], ["Never again", "what a past decision already settled"]] },
+        "inside": [["Up to 12 questions", "each with a recommended answer"], ["Never again", "what a past decision already settled"]] },
       { "id": "s3", "name": "Plan", "sub": "small steps", "next": "you approve",
         "what": "The work split into small steps, each with its files and time. A fresh agent checks it before you see it.",
         "when": "Flow writes it; you approve on the plan page.",

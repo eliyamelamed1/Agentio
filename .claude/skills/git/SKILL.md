@@ -56,7 +56,7 @@ git fetch origin && git log --oneline HEAD..origin/<integration-branch>
 - **PRs target the integration branch**, not the production branch, unless told otherwise.
 - **A flow's work** ships after its final approval with `STATE ship`: it pushes the work branch, opens the PR to
   `{{config.branches.develop}}` (a config that names no develop branch, or an origin that has none: to the production branch, and ship says so)
-  and turns auto-merge on behind GitHub's required checks. A PR that changes the checks
+  and turns auto-merge on (the `auto-merge` label; the auto-merge Action merges it once GitHub's required checks pass). A PR that changes the checks
   themselves is merged by the owner. Never a raw `gh pr merge`; a plain push to a shipped branch turns auto-merge
   off until the next `STATE ship`. The owner alone releases the integration branch to the production branch; after
   `STATE auto-stop` ship only pushes the branch, no PR.
