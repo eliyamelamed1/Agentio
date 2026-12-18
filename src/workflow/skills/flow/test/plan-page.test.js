@@ -93,11 +93,12 @@ test('No "done when" and no stop line on the plan page; the agreed lines, what c
   assert.doesNotMatch(r, /What can break/); assert.equal(count(pop(r, 'p-rules'), /<li>/g), 0, 'no agreed lines: an empty list');
 });
 
-test('The answer: /flow ok by default, a chat says its own word; Approve copies it; two scripts at most, nothing from the web', () => {
+test('The answer: /flow ok by default, a chat says its own word; Implement copies it where the page cannot send; two scripts at most, nothing from the web', () => {
   const s = html();
-  assert.match(s, /<button class="btn btn-primary" type="button" id="ok">Approve<\/button>/); assert.match(s, /<button class="btn btn-secondary" type="button" id="chg">Change plan<\/button>/);
-  assert.match(s, /var reply="\/flow ok";/); assert.match(B.render('plan', plan(), { reply: 'kit ok' }), /var reply="kit ok";/);
-  assert.match(s, /navigator\.clipboard\.writeText\(reply\)/);
+  assert.match(s, /<button class="btn btn-primary" type="button" id="ok">Auto<\/button>/); assert.match(s, /<button class="btn btn-secondary" type="button" id="chg">Change plan<\/button>/);
+  assert.match(s, /<button class="btn btn-secondary" type="button" id="impl">Implement<\/button>/);
+  assert.match(s, /var reply="\/flow ok",/); assert.match(B.render('plan', plan(), { reply: 'kit ok' }), /var reply="kit ok",/);
+  assert.match(s, /navigator\.clipboard\.writeText\(w\)/);
   assert.equal(count(s, /<script>/g), 2, 'the shared script and the page\'s own');
   assert.doesNotMatch(s, /https?:\/\//); assert.doesNotMatch(s, /<(link|img|iframe)\b|src=|@import|url\((?!data:)/i);
   assert.match(s, /<meta name="viewport" content="width=device-width/);

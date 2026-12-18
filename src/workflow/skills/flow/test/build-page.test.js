@@ -59,7 +59,7 @@ test('command line: writes .flow/plan.html, or exits 1 and lists every problem',
   const esc = (t) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   const d = fx('plan'); const main = page.slice(page.indexOf('<h1>'));
   for (const t of d.tasks) { assert.ok(main.includes('data-ticket="' + t.id + '"'), 'ticket id ' + t.id); assert.ok(main.includes(esc(t.title)), 'ticket title ' + t.id); }
-  assert.ok(main.includes('id="ok"') && main.includes('Approve'), 'the answer button');
+  assert.ok(main.includes('id="ok"') && main.includes('id="impl"') && main.includes('>Auto<'), 'the answer buttons');
   assert.ok(main.includes(esc(d.title)) && main.includes(esc(d.spec.why)), 'the title and the spec');
   assert.match(page, /<meta name="flow-plan" content="[0-9a-f]{40}">/, 'the plan page carries its fingerprint');
   const bad = fx('plan'); bad.spec.how = ''; bad.tasks[0].title = ''; fs.writeFileSync(dir + '/.flow/plan.json', JSON.stringify(bad)); fs.rmSync(dir + '/.flow/plan.html');
