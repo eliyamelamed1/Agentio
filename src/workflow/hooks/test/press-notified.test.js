@@ -21,9 +21,8 @@ test('Press from the comments tool: when the tool\'s output carries the owner\'s
   H.setState(d, { answered: false, mode: null });
   tool(d, OUT);
   assert.equal(H.state(d).answered, false, 'one comment counts once');
-  // The output of the notifications tool carries the same frame.
-  const n = at(); tool(n, OUT, 'mcp__claude-code-remote__ReadNotifications');
-  assert.equal(H.state(n).answered, true);
+  // The notifications tool relays other sessions' messages, which can carry a frame of their own making: never read there.
+  for (const name of ['ReadNotifications', 'mcp__claude-code-remote__ReadNotifications']) { const n = at(); tool(n, OUT, name); assert.equal(H.state(n).answered, false, name); }
 });
 
 test('Press from the comments tool: when the output holds agent text, an old press, another page\'s, or a typed comment, should record nothing', () => {

@@ -22,8 +22,8 @@ const OLD_EVENTS = [];
 // block, so its checks share this timeout less a margin (flow-proof.js stopRoom); a run cut there counts as timed out. PreToolUse runs the pre-push gate, which accepts a recent green record at once and otherwise runs the checks with its own
 // deadline of this minus 30 s (guards/prepush.js): 300 s covers one ordinary suite; a slower one is run by hand and remembered.
 const HOOK_TIMEOUT = { UserPromptSubmit: 15, PreToolUse: 300, Stop: 900, SubagentStart: 15, SubagentStop: 15, PreCompact: 15, SessionStart: 15, PostToolUse: 15 };
-// PostToolUse on the tools that read a page's comments: a button pressed on a stop page arrives there in a session that watches the page.
-const PRESS_TOOLS = 'ArtifactComments|ReadNotifications|mcp__.*ReadNotifications';
+// PostToolUse on the comments tool: a button pressed on a stop page is read there in a session that watches the page.
+const PRESS_TOOLS = 'ArtifactComments'; // never the notifications tool: it relays other sessions' messages (flow-press.js)
 const MATCHER = 'Edit|Write|MultiEdit|NotebookEdit|Bash|PowerShell|Agent|Task|CronCreate|ScheduleWakeup|RemoteTrigger|mcp__.*send_later.*|mcp__.*trigger.*';
 /** The hooks block. dir is the .claude folder the commands point at: "${CLAUDE_PROJECT_DIR}/.claude" or an absolute path (a path
  *  to its hooks/ folder is read as that .claude folder). PreToolUse has "onFailure": "block" (Claude Code v2.1.295+): a guard that

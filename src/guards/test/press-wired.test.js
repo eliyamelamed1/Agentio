@@ -12,8 +12,8 @@ test('Press hook wired: when a project is installed, should run the launcher on 
   const w = U.wanted('${CLAUDE_PROJECT_DIR}/.claude');
   assert.ok(w.PostToolUse, 'the settings name PostToolUse');
   const m = new RegExp('^(?:' + w.PostToolUse.matcher + ')$');
-  for (const t of ['ArtifactComments', 'ReadNotifications', 'mcp__claude-code-remote__ReadNotifications']) assert.ok(m.test(t), t);
-  for (const t of ['Bash', 'Edit', 'Read']) assert.ok(!m.test(t), t + ' is not watched');
+  assert.ok(m.test('ArtifactComments'));
+  for (const t of ['Bash', 'Edit', 'Read', 'ReadNotifications', 'mcp__claude-code-remote__ReadNotifications']) assert.ok(!m.test(t), t + ' is not watched (it relays other sessions\' messages)');
   assert.match(w.PostToolUse.hooks[0].command, /launch\.js" PostToolUse$/);
   assert.ok(U.EVENTS.includes('PostToolUse') && EVENTS.includes('PostToolUse'));
   assert.ok(U.HOOK_TIMEOUT.PostToolUse > 0);

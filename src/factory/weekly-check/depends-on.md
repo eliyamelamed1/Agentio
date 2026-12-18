@@ -20,7 +20,7 @@ What the kit's code reads from Claude Code. A change to any line is the first th
 - `SessionStart` (matcher `compact`; `source`: `compact`): its `additionalContext` (in `hookSpecificOutput`) gives the flow's state
   back after a compaction. Never blocks. Nothing in the kit starts a compaction or changes when one happens: only the user types /compact.
   The flow record counts each compaction from the session file's `compactMetadata` (trigger, size before and after).
-- `PostToolUse` (matcher `ArtifactComments|ReadNotifications|mcp__.*ReadNotifications`): `tool_response` is the tool's printed
+- `PostToolUse` (matcher `ArtifactComments`; never the notifications tool, which relays other sessions): `tool_response` is the tool's printed
   text, read for a page press (`workflow/hooks/flow-press.js`): the comments tool's frame `=== BEGIN ARTIFACT COMMENTS <token>`, its
   attribution rows `[the user (owner), posted by the artifact, sent to you — <time>]`, `[anchored at] #<id>` and viewer lines
   `<token>| `. Its `additionalContext` (in `hookSpecificOutput`) tells the agent. Never blocks.

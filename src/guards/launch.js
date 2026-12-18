@@ -20,7 +20,7 @@ const L = engine('flow-lib'); const H = engine('flow-home'); const T = engine('f
 const F = require('./firings'); const RO = require('./rules-off');
 // SubagentStart/SubagentStop: the helper ledger only (flow-proof's rule, flow-helpers.js); never blocked, nothing printed.
 // PreCompact/SessionStart (ADD_ONLY): text only (flow-compact's rule): never blocked, the text capped at COMPACT_MAX and logged.
-// PostToolUse (the comments and notifications tools only): a page press read from the tool's output (flow-press.js); never blocked.
+// PostToolUse (the comments tool only): a page press read from the tool's output (flow-press.js); never blocked.
 const EVENTS = ['UserPromptSubmit', 'PreToolUse', 'Stop', 'SubagentStart', 'SubagentStop', 'PreCompact', 'SessionStart', 'PostToolUse'];
 const ADD_ONLY = ['PreCompact', 'SessionStart'];
 const COMPACT_MAX = 10000; // Claude Code's cap on the text of either event (documented)

@@ -1,8 +1,9 @@
 #!/usr/bin/env node
 'use strict';
-// PostToolUse hook on the comments tool (ArtifactComments) and the notifications tool (ReadNotifications). In a session that watches
-// its page, a button pressed on a stop page arrives as a notification and is read with these tools, never as a prompt (issue 125, flow
-// 2). This hook reads only what the tool printed, never the agent's words: a comment counts as the owner's press when
+// PostToolUse hook on the comments tool (ArtifactComments) only. In a session that watches its page, a button pressed on a stop page
+// arrives as a notification, and the agent reads it with the comments tool, never as a prompt (issue 125, flow 2). Never the
+// notifications tool: its output relays other sessions' messages, which can carry a frame of their own making. This hook reads only
+// what the comments tool printed, never the agent's words: a comment counts as the owner's press when
 // - it sits inside the tool's frame ("=== BEGIN ARTIFACT COMMENTS <token>" ... the same token's END line), on a tool-emitted
 //   attribution row "[the user (owner), posted by the artifact, sent to you — <time>]" (the owner's account, sent by the page itself);
 //   a viewer's own lines start with "<token>| ", so a comment body cannot make that row;
@@ -14,7 +15,7 @@
 const L = require('./flow-lib');
 const H = require('./flow-home');
 
-const TOOL = /^(?:ArtifactComments|(?:mcp__.+__)?ReadNotifications)$/;
+const TOOL = /^ArtifactComments$/;
 const OWNER_PRESS = 'the user (owner), posted by the artifact, sent to you';
 const SEEN_MAX = 50;
 
