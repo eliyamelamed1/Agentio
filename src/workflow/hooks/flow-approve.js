@@ -87,6 +87,20 @@ function resultFirst(root, dir, state, cli) {
   const open = L.unfinished(dir, state); // added from the kept list but not changed since: not done yet
   return open.length ? 'Nothing was approved: ' + open.join(', ') + ' was added but has not changed since. Finish it and rebuild the page, or the user drops it (/flow drop <file>).' : null;
 }
+/** Auto mode at the result stop (issues 125, 128): the files kept to add never wait for a typed line. A kept file the final work never
+ *  needed is dropped (state.autoDropped); a kept owner-only file (the safety list) is kept for the owner (state.ownerWaits): the flow
+ *  closes and ship opens its pull request without auto-merge, naming it. Changes the state in place; the lines say what happened. */
+function autoSettle(state) {
+  const keep = L.needAdd(state);
+  if (!keep.length) return [];
+  const owner = keep.filter((f) => L.SAFETY_FILES.test(f));
+  const drop = keep.filter((f) => !owner.includes(f));
+  state.needAdd = (state.needAdd || []).filter((f) => !keep.includes(f));
+  if (drop.length) state.autoDropped = [...new Set((state.autoDropped || []).concat(drop))];
+  if (owner.length) state.ownerWaits = [...new Set((state.ownerWaits || []).concat(owner))];
+  return [].concat(drop.length ? 'Dropped by Auto (the final work never needed them): ' + drop.join(', ') : [],
+    owner.length ? 'Waits for the owner (only the owner may change it): ' + owner.join(', ') + '. Ship opens the pull request without auto-merge and names it.' : []);
+}
 /** Auto mode's own checks past the user's: a GREEN last run of the code as it is (green: the flow's verify-ran check), the review passed,
  *  nothing parked that only the user can give (flow-supervisor.js USER_ONLY: a secret, an access, a push or publish, spending, deleting
  *  data). Why not, or null. */
@@ -180,4 +194,4 @@ function reviewed(dir, base) {
   }
   return { base, sha: h.digest('hex') };
 }
-module.exports = { plan, waits, result, resultWaits, resultFirst, decided, reviewed };
+module.exports = { plan, waits, result, resultWaits, resultFirst, autoSettle, decided, reviewed };
