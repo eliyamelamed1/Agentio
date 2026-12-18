@@ -106,14 +106,18 @@ function autoSettle(state) {
  *  data). Why not, or null. */
 function autoWhy(dir, state, green) {
   if (!green) return 'the last full run is not GREEN for the code as it is (.flow/VERIFY.md). Run STATE verify until it is.';
-  if (state.reviewOpen) return 'the review did not pass (still failing after ' + (state.reviewRounds || 0) + ' rounds' + (state.reviewFindings ? ', ' + state.reviewFindings : '') + '). Auto mode never ships a problem.';
+  // A review still failing after its last round (owner's answer Q3, issue 128): no stop. The flow closes, the explain page leads with the
+  // findings (checked in result()), and ship opens the pull request without auto-merge: the merge waits for the owner's look.
+  if (state.reviewOpen) state.reviewWaits = 'the review still fails after ' + (state.reviewRounds || 0) + ' rounds' + (state.reviewFindings ? ' (' + state.reviewFindings + ')' : '');
   // The review gate's own check (flow-state.js keeps its mode): retro's records (docs/retro, docs/flow-stats, the decision) change the
   // code after the review, so the record is not checked again here; strong mode only.
   if (state.reviewMode !== 'strong') return 'the review was not seen as written by a separate agent (weak mode: the hooks named no agent in this flow). Spawn the reviewer as a fresh agent that writes .flow/REVIEW.md with the Write tool. ' + IND.RULE + '.';
   // A change after the review is recorded (flow-loose-guard.js late: "after-review"); in auto mode no one sees it, so it is never shipped.
   // Only records since the last review pass count; the engine's own retro records are written by the engine, not through the guard.
+  // A file put back exactly as reviewed (the project equals the review's snapshot) clears by itself (issue 128).
+  const asReviewed = !!(state.reviewed && state.reviewed.sha === reviewed(dir, state.reviewed.base).sha);
   const late = (state.loosened || []).find((x) => x && x.kind === 'after-review' && String(x.at || '') >= String(state.reviewPassAt || ''));
-  if (late) return 'a change was made after the review (' + late.what + '): auto mode never ships unreviewed code. Have a fresh reviewer review the code as it is (back to review), then auto-ok.';
+  if (late && !asReviewed) return 'a change was made after the review (' + late.what + '): auto mode never ships unreviewed code. Have a fresh reviewer review the code as it is (back to review), then auto-ok.';
   // The project as the review saw it (reviewed(), kept at the review pass): any change since, committed or not and of any flow type,
   // but the engine's own records, is unreviewed.
   if (!state.reviewed) return 'no snapshot of the reviewed project was kept at the review pass: auto mode cannot tell that what it ships was reviewed. Have a fresh reviewer pass the review gate again, or run auto-stop.';
@@ -159,6 +163,8 @@ function result(dir, state, by, ctx) {
   const sending = require('./flow-report').onClose(state, dir); // reporting on: the record to send, kept in the state
   // Auto mode: the open points it decided itself (none of them the user's alone) go into the pull request's body.
   const left = by === 'auto' && decided(state).length ? 'Parked points auto mode decided (write each, with what you chose, in the PR body):\n' + decided(state).join('\n') : null;
+  const revWaits = by === 'auto' && state.reviewWaits ? 'Waits for the owner: ' + state.reviewWaits + '. Ship opens the pull request without auto-merge; the findings lead the result page.' : null;
+  if (revWaits) kept = (kept ? kept + '\n' : '') + revWaits;
   return { ok: true, send: !!sending, lines: [say.done() + (sending ? '\n' + sending : '') + (tail ? '\n' + tail : '') + (inst ? '\n' + inst : '')].concat(kept || [], left || []) };
 }
 /** The parked points auto mode decided itself (none on the user-only list), one "- what (task): why" line each (the PR body too). */
