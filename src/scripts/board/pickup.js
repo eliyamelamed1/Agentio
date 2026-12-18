@@ -28,11 +28,13 @@ const promptFor = (c) => 'Board pickup: build issue #' + c.number + ' ("' + Stri
 function pick(cards, opts) {
   const max = (opts && opts.max) || MAX;
   const running = cards.filter((c) => c.working).length;
-  const skipped = []; const ready = [];
+  const skipped = [];
+  const ready = [];
   for (const c of cards) {
     if (c.column !== APPROVED || c.working) continue;
     const why = !c.proven ? 'its approval is not proven the owner\'s' : !c.mode ? 'no mode label' : (c.labels || []).includes(HOLD) ? 'on hold' : null;
-    if (why) skipped.push({ number: c.number, why }); else ready.push(c);
+    if (why) skipped.push({ number: c.number, why });
+    else ready.push(c);
   }
   ready.sort((a, b) => a.number - b.number);
   const room = Math.max(0, max - running);
