@@ -210,11 +210,22 @@ function turn(input) {
     const mark = () => JSON.stringify([state.answered, state.approvals, state.active, state.mode]);
     const before = mark(); // the issue's Flow state comment follows these (flow-issue.js)
     let okUsed = false; // a bare ok already spent on a stop: it is not also the answer to a question
+    // The interview page's Plan / Auto buttons and the plan page's Auto / Implement buttons send their text as an artifact comment from
+    // the page (#111, #125): read here; a typed comment is never a press, and everything else below reads `prompt`, the typed words.
+    const heard = prompt ? null : require('./flow-said').saidFrom(input.prompt);
+    const pressed = !!(heard && heard.via === 'comment' && heard.page);
+    const planPress = pressed ? ((/^Plan: approve\s*\r?\n\s*Mode: (auto|implement)\s*$/i.exec(heard.text) || [])[1] || '').toLowerCase() || null : null;
     if (verb === 'off') { state.paused = true; receipt(dir, 'pausing the flow'); out.push('Flow paused by the user. Hooks are quiet until /flow on. Answer normally.'); }
     else if (verb === 'on') { state.paused = false; receipt(dir, 'resuming the flow'); out.push('Flow resumed.'); }
     else if (verb === 'stop') { state.active = false; state.stopped = new Date().toISOString(); T.add(dir, { k: 'end', how: 'stopped' }); try { L.writeState(dir, state); } catch (e) { /* the stop is written again below */ } try { ST.write(dir, root, state); } catch (e) { /* a stopped flow has its record too (closed: stopped); a failed write must not keep it open */ } receipt(dir, 'stopping the flow'); const back = state.card && L.factory() ? L.factory().onStopped(dir, state) : null; out.push('The user stopped the flow. It is closed; hooks are quiet. Say so in one line.' + (back ? '\n' + back : '')); }
     else if (verb === 'strict' || verb === 'trust') { /* the way, taken above for every flow (flow-loose.js): never an answer */ }
     else if (state.paused) { /* paused: no other command applies */ }
+    else if (planPress && AP.waits(state) && !state.approvedPlan) { // the plan page's Auto / Implement button (flow-said page): the owner's own press is the plan ok and the mode
+      out.push(M.set(state, planPress));
+      receipt(dir, planPress + ' mode (the plan page press)');
+      kept(state, 'mode');
+      approve();
+    }
     else if (verb === 'auto' || verb === 'plan') { // the mode, only before the plan ok (flow-mode.js)
       if (state.approvals.plan || state.approvedPlan) out.push(M.late(state)); // a plan was approved once: a replan (approvals.plan false again) is no new start
       else { out.push(M.set(state, verb)); receipt(dir, verb + ' mode'); kept(state, 'mode'); }
@@ -255,9 +266,7 @@ function turn(input) {
     if (prompt && RP.fromUser(prompt) && !plainOk && !cmd && !approveNamed && !answerOnly && !asked && !state.paused && (state.phase === 'plan' || RP.ready(state)) && !state.approvals.plan && !kitOk && !sealOk && !scopeOk && !depthOk && !report && !compact) T.add(dir, { k: 'ask', page: 'plan' });
     // The page's last part " · Unclear: <text>" (its "What was unclear" box; build-page.js refuses "·" and "unclear:" in labels and
     // titles) is never an answer: cut at its LAST occurrence.
-    // The interview page's Plan / Auto mode buttons send their answer as an artifact comment (#111): that text is read here, as the
-    // questions page's answer only. Everything else above and below reads `prompt`, the typed words, so a comment approves nothing.
-    const heard = prompt ? null : require('./flow-said').saidFrom(input.prompt);
+    // A comment's text (heard, above) is the questions page's answer only; a typed comment approves nothing.
     const page = prompt || (heard && heard.via === 'comment' ? heard.text : '');
     let cut = null;
     for (const m of page.matchAll(/(?:^|\s+·\s+)Unclear:\s*/g)) if (/\S/.test(page.slice(m.index + m[0].length))) cut = m;
@@ -274,7 +283,7 @@ function turn(input) {
     // A "<label>: NOT ANSWERED" part inside the Unclear text (a label that held " · Unclear:") still leaves that question open.
     const open = (re) => re.test(said) || (!!unclear && /:\s*NOT ANSWERED/.test(unclear[1]) && re.test(unclear[1]));
     if (answers && (!picks || open(/Read-back:\s*NOT ANSWERED/)) && open(/NOT ANSWERED/)) out.push('Some questions are NOT ANSWERED. Nothing is picked for the user: ask those again (a new page, STATE asked) and wait.');
-    else if (answers) { state.answered = true; receipt(dir, 'the answers to the questions page'); kept(state, 'answers'); const to = M.fromAnswer(said); const voided = !!to && M.agentWrote(dir); if (voided) out.push('[flow] The mode in the answer was ignored: .flow/questions.json (written by the agent) holds a "Mode: auto/plan" text, so the pick cannot be told from it. Say so in one line and ask the user to type flow auto or flow plan.'); else if (to) { out.push(M.set(state, to)); receipt(dir, to + ' mode'); kept(state, 'mode'); } out.push((picks ? 'The user took your picks: write the pick of every question they did not answer (pick and pickWhy of .flow/questions.json), each other answer' : 'The user answered the questions. Write each answer') + ', and the confirmed read-back lines word for word, to .flow/DECISIONS.md, then run: ' + STATE_CLI + ' next'); }
+    else if (answers) { state.answered = true; receipt(dir, 'the answers to the questions page'); kept(state, 'answers'); const to = M.fromAnswer(said); const voided = !!to && !pressed && M.agentWrote(dir); /* a pasted line can carry the agent's text; a press is the owner's click on the button that names the mode */ if (voided) out.push('[flow] The mode in the answer was ignored: .flow/questions.json (written by the agent) holds a "Mode: auto/plan" text, so the pick cannot be told from it. Say so in one line and ask the user to type flow auto or flow plan.'); else if (to) { out.push(M.set(state, to)); receipt(dir, to + ' mode'); kept(state, 'mode'); } out.push((picks ? 'The user took your picks: write the pick of every question they did not answer (pick and pickWhy of .flow/questions.json), each other answer' : 'The user answered the questions. Write each answer') + ', and the confirmed read-back lines word for word, to .flow/DECISIONS.md, then run: ' + STATE_CLI + ' next'); }
     else if (asked && asText && !okUsed && !approveNamed && !sealOk && !scopeOk && !depthOk && !report && !compact && prompt && !state.paused) {
       receipt(dir, 'an answer to "' + String(asked).slice(0, 40) + '"'); out.push('You had asked the user: "' + asked + '". This message is their answer.');
       state.needYou = null; state.needBy = null; state.needKind = null; state.redNoted = false;
