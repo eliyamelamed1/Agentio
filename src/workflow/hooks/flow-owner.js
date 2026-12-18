@@ -11,7 +11,8 @@
 //    (Staging), and the owner releases develop to main.
 const SAFETY_FILES = /^(\.git|\.claude)(\/|$)|(^|\/)agentio\.config\.json$|^install\.js$|(^|\/)(\.github|\.husky|\.circleci)(\/|$)|(^|\/)\.gitlab-ci\.yml$|(^|\/)\.env(?!\.(example|sample|template|dist)$)(\.[\w.-]+)?$/i;
 // The three guard rules with the files they need to work: the guards' own helpers (secret patterns, command reading, receipts), the
-// launcher that runs them (and its rule switches, rules-off.js, and log, firings.js), and the shell parsers that read a push command. A change to one of those could switch a rule off.
+// launcher that runs them (and its rule switches, rules-off.js, and log, firings.js), and the shell parsers that read a push command. A
+// change to one of those could switch a rule off.
 const OWNER_ONLY = /^(src\/scripts\/board\/.+|src\/workflow\/hooks\/flow-owner\.js|src\/guards\/rules\/(secrets|force-push|push-main)\.js|src\/guards\/(secrets|cmd|common|receipts|launch|rules-off|firings)\.js|src\/workflow\/hooks\/flow-(shell|walk)\.js)$/;
 const ownerMerges = (f) => (SAFETY_FILES.test(f) && !/^\.claude\//.test(f)) || OWNER_ONLY.test(f);
 
