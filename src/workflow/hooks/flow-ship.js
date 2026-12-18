@@ -259,6 +259,10 @@ function ship(dir, root, state, args) {
 /** Auto-merge off the way it was turned on: the label, or GitHub's own (via 'native'). */
 function autoOff(G, n, via) {
   if (via === 'label') return labelOff(G, n); // anything else, a record with no way included (an older kit's), is GitHub's own
+  // Read it through REST first: off already (never turned on, a stacked part, no required checks) is off, also where GraphQL is refused.
+  const now = G(['api', 'repos/{owner}/{repo}/pulls/' + n]);
+  const p = now.ok ? json(now.out, null) : null;
+  if (p && typeof p === 'object' && 'auto_merge' in p && !p.auto_merge) return { ok: true };
   const r = G(['pr', 'merge', String(n), '--disable-auto']);
   return r.ok || /not enabled|auto-merge is not/i.test(r.why || '') ? { ok: true } : r; // GraphQL refused: not known to be off, so it is no ok
 }

@@ -17,6 +17,7 @@ const has = (f) => fs.existsSync(D + '/' + f); const read = (f, d) => (has(f) ? 
 const PR = '{"number":12,"url":"https://github.com/o/r/pull/12"}';
 const NOGQL = 'HTTP 403: GitHub GraphQL is not available from Claude Code sessions; use the REST API';
 if (/^pr (list|create|view|merge) /.test(a) && has('nographql')) { process.stderr.write(NOGQL + '\\n'); process.exit(1); }
+if (a === 'api repos/{owner}/{repo}/pulls/12') { process.stdout.write(JSON.stringify({ number: 12, auto_merge: has('auto') ? { merge_method: 'merge' } : null })); process.exit(0); }
 if (a === 'pr merge 12 --auto --merge') { fs.writeFileSync(D + '/auto', ''); process.exit(0); }
 if (a === 'pr merge 12 --disable-auto') { fs.rmSync(D + '/auto', { force: true }); process.exit(0); }
 if (/^pr list --head /.test(a)) { process.stdout.write(has('pr') ? '[' + PR + ']' : '[]'); process.exit(0); }
@@ -58,6 +59,7 @@ const calls = () => { try { return fs.readFileSync(GH + '/log.jsonl', 'utf8').sp
 const reset = () => { for (const f of fs.readdirSync(GH)) if (!/^gh(\.cmd|-fake\.js)?$/.test(f)) fs.rmSync(GH + '/' + f); };
 // Into main no auto-merge Action merges (it merges only into develop, issue 125): GitHub's own auto-merge, as before.
 const AUTO = 'pr merge 12 --auto --merge'; const OFF = 'pr merge 12 --disable-auto';
+const READ = 'api repos/{owner}/{repo}/pulls/12'; // is GitHub's own auto-merge on? read through REST before turning it off
 /** The log emptied; the pull request and its auto-merge stay as they are. */
 const relog = () => fs.rmSync(GH + '/log.jsonl', { force: true });
 
@@ -200,7 +202,7 @@ test('A plain git push to a shipped branch turns auto-merge off first and says s
   const { d } = repo(); closed(d); assert.equal(ship(d).code, 0);
   commit(d, 'src/login.js', 'module.exports = 2;\n'); relog();
   const p = bash(d, 'git push origin feat/x'); assert.equal(p.code, 0, p.err);
-  assert.deepEqual(calls(), [OFF]); assert.match(p.out, /\[ship\] Auto-merge of pull request #12 \(feat\/x\) is turned off/);
+  assert.deepEqual(calls(), [READ, OFF]); assert.match(p.out, /\[ship\] Auto-merge of pull request #12 \(feat\/x\) is turned off/);
   relog(); assert.deepEqual((bash(d, 'git push origin other'), calls()), [], 'a push of another branch touches nothing');
   const r = ship(d); assert.equal(r.code, 0, r.err); assert.ok(calls().includes(AUTO), 'the fix touched no test: on again');
 });
@@ -211,7 +213,15 @@ test('A ship record from before the auto-merge Action (no "via"): a push turns G
   delete recs['feat/x'].via; fs.writeFileSync(f, JSON.stringify(recs)); // as the older kit wrote it
   commit(d, 'src/login.js', 'module.exports = 4;\n'); relog();
   const p = bash(d, 'git push origin feat/x'); assert.equal(p.code, 0, p.err);
-  assert.deepEqual(calls(), [OFF]);
+  assert.deepEqual(calls(), [READ, OFF]);
+});
+
+test('A cloud session (GraphQL refused) re-ships a test fix where auto-merge was never on: REST shows it off, the fix is pushed (review of #125)', () => {
+  const { d } = repo(); closed(d); ctl('noprotect', ''); ctl('rules', '[]'); // no required checks: auto-merge is not turned on
+  assert.match(ship(d).out, /Auto-merge not turned on/);
+  ctl('nographql', ''); commit(d, 'src/_tests/login.test.js', '// changed\n'); relog();
+  const r = ship(d); assert.equal(r.code, 0, r.err);
+  assert.doesNotMatch(r.out, /could not be turned off/); assert.ok(calls().includes(READ)); assert.ok(!calls().includes(OFF), 'nothing to turn off');
 });
 
 test('A re-ship whose fix changes a test file does not turn auto-merge on (it needs a reviewer\'s PASS); a fix that changes none does', () => {
