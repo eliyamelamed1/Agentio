@@ -143,7 +143,15 @@ const runRel = (state) => RUNS + '/' + (state.statsFile ? path.posix.basename(st
 // the log's page-mark words and unclear notes, and the same texts in the stats record; the local log keeps the words.
 const ENT = { '&amp;': '&', '&lt;': '<', '&gt;': '>', '&quot;': '"', '&#39;': "'", '&#x27;': "'" };
 const sha256 = (t) => 'sha256:' + crypto.createHash('sha256').update(String(t)).digest('hex');
-const privatePage = (html) => html.replace(/<q>([\s\S]*?)<\/q>/g, (m, q) => '<q>' + sha256(q.replace(/&(?:amp|lt|gt|quot|#39|#x27);/g, (e) => ENT[e])) + '</q>');
+const ESC = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }; // the page builder's escaping (parts/index.js esc)
+/** The page with the receipt quotes, and every plan change the supervisor took from the owner's words (its log, out of the repo), as sha256. */
+function privatePage(html, dir) {
+  let out = html.replace(/<q>([\s\S]*?)<\/q>/g, (m, q) => '<q>' + sha256(q.replace(/&(?:amp|lt|gt|quot|#39|#x27);/g, (e) => ENT[e])) + '</q>');
+  let said = [];
+  try { said = require('./flow-supervisor').list(dir).filter((x) => x.kind === 'replan' && typeof x.what === 'string' && x.what.trim()).map((x) => x.what); } catch (e) { /* no supervisor log */ }
+  for (const w of said) for (const form of [w.replace(/[&<>"']/g, (c) => ESC[c]), w]) out = out.split(form).join(sha256(w));
+  return out;
+}
 const SAID = ['words', 'unclear'];
 const hashed = (v) => (typeof v === 'string' && v ? sha256(v) : Array.isArray(v) ? v.map(hashed) : v);
 const privateEvent = (e) => { const o = Object.assign({}, e); for (const k of SAID) o[k] = hashed(o[k]); for (const k of SAID) if (o[k] === undefined) delete o[k]; return o; };
@@ -153,7 +161,7 @@ const privateRecord = (r) => (r && r.texts ? Object.assign({}, r, { texts: Objec
 function writeRun(dir, state) {
   const rel = runRel(state);
   const d = path.join(dir, rel);
-  const page = privatePage(fs.readFileSync(path.join(L.flowDir(dir), 'explain.html'), 'utf8'));
+  const page = privatePage(fs.readFileSync(path.join(L.flowDir(dir), 'explain.html'), 'utf8'), dir);
   const lines = T.read(dir).map((e) => JSON.stringify(privateEvent(e)));
   const rec = privateRecord(state.statsFile ? L.readJson(path.join(dir, state.statsFile), null) : null);
   if (rec) lines.push(JSON.stringify({ k: 'stats', file: state.statsFile, record: rec }));

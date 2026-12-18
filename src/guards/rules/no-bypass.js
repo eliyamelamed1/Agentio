@@ -37,6 +37,7 @@ function ghWhy(a) {
     if (GH_FIELD.test(w)) { fields = true; if (/^--input(=|$)/.test(w)) input = true; values.push(/^-[fF]./.test(w) ? w.slice(2) : /=/.test(w) && /^--/.test(w) ? w.slice(w.indexOf('=') + 1) : a[i + 1] || ''); }
     if (GH_VALUE.test(w)) i++; else if (path === null && !/^-/.test(w)) path = w;
   }
+  if (path !== null) path = path.replace(/[?#].*$/, '').replace(/^\/+/, ''); // GitHub ignores a query or fragment, and a leading slash: so do the checks
   const writes = method ? /^(PUT|PATCH|POST|DELETE)$/.test(method) : fields; // gh sends POST once a field is given
   if (writes && /\/pulls\/[^/]+\/merge$/.test(path || '')) return MERGE; // the same merge, through the API
   if (writes && method !== 'DELETE' && /\/pulls\/[^/]+\/ccr\/auto_merge\/?$/.test(path || '')) return MERGE; // GitHub's own auto-merge

@@ -27,7 +27,9 @@ const PR = '{"number":12,"url":"https://github.com/o/r/pull/12"}';
 if (/^pr list --head /.test(a)) { process.stdout.write(has('pr') ? '[' + PR + ']' : '[]'); process.exit(0); }
 if (/^pr create /.test(a)) { if (args.includes('--body-file')) fs.writeFileSync(D + '/body', fs.readFileSync(0, 'utf8')); fs.writeFileSync(D + '/pr', ''); process.stdout.write('https://github.com/o/r/pull/12\\n'); process.exit(0); }
 if (/^api repos\\/\\{owner\\}\\/\\{repo\\}\\/branches\\/[^/]+\\/protection$/.test(a)) { process.stdout.write('{"required_status_checks":{"strict":true,"contexts":["test"]}}'); process.exit(0); }
-if (a === 'api -X POST repos/{owner}/{repo}/issues/12/labels -f labels[]=auto-merge') { process.stdout.write('[]'); process.exit(0); }
+if (a === 'api -X POST repos/{owner}/{repo}/issues/12/labels -f labels[]=auto-merge') { fs.writeFileSync(D + '/auto', ''); process.stdout.write('[]'); process.exit(0); }
+if (a === 'api repos/{owner}/{repo}/issues/12/labels') { process.stdout.write(has('auto') ? '[{"name":"auto-merge"}]' : '[]'); process.exit(0); }
+if (a === 'api -X DELETE repos/{owner}/{repo}/issues/12/labels/auto-merge') { fs.rmSync(D + '/auto', { force: true }); process.stdout.write('[]'); process.exit(0); }
 // The auto-merge Action is on the develop branches here (a file 'noaction' takes it away); main never has one asked.
 if (/^api repos\\/\\{owner\\}\\/\\{repo\\}\\/contents\\/\\.github\\/workflows\\/auto-merge\\.yml\\?ref=/.test(a)) { if (has('noaction')) { process.stderr.write('gh: Not Found (HTTP 404)\\n'); process.exit(1); } process.stdout.write('{}'); process.exit(0); }
 if (a === 'pr merge 12 --auto --merge') { process.exit(0); }
@@ -40,6 +42,7 @@ const reset = () => { for (const f of fs.readdirSync(GH)) if (!/^gh(\.cmd|-fake\
 const calls = () => { try { return fs.readFileSync(GH + '/log.jsonl', 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l).args.join(' ')); } catch (e) { return []; } };
 const body = () => (fs.existsSync(GH + '/body') ? fs.readFileSync(GH + '/body', 'utf8') : null);
 const AUTO = 'api -X POST repos/{owner}/{repo}/issues/12/labels -f labels[]=auto-merge'; // the auto-merge label (issue 125)
+const LABEL_OFF = 'api -X DELETE repos/{owner}/{repo}/issues/12/labels/auto-merge';
 const NATIVE = 'pr merge 12 --auto --merge'; // GitHub's own auto-merge: where no auto-merge Action merges (main, a project without it)
 const ACTION = (b) => 'api repos/{owner}/{repo}/contents/.github/workflows/auto-merge.yml?ref=' + b; // is the Action on that branch?
 
@@ -104,6 +107,18 @@ test('auto-ship: develop without the auto-merge Action (another project): GitHub
   const r = HH.cli(d, 'ship'); assert.equal(r.code, 0, r.err);
   assert.deepEqual(calls().slice(-2), [ACTION('develop'), NATIVE]); assert.ok(!calls().includes(AUTO));
   assert.match(r.out, /Merges when green/);
+});
+
+test('auto-ship: into develop the label comes off the way it went on: a push from outside ship, and a re-ship whose fix changes a test (review of #125)', () => {
+  const { d } = repo(); autoClosed(d, 'src/login.js');
+  assert.equal(HH.cli(d, 'ship').code, 0); assert.ok(calls().includes(AUTO));
+  assert.equal(JSON.parse(fs.readFileSync(HH.L.statePath(d).replace(/\.json$/, '.ship.json'), 'utf8'))['feat/x'].via, 'label', 'the ship record keeps the way');
+  reset(); fs.writeFileSync(GH + '/auto', '');
+  const lines = require('../flow-ship').off(d, ['feat/x']);
+  assert.deepEqual(calls(), [LABEL_OFF]); assert.match(lines.join('\n'), /is turned off/);
+  fs.writeFileSync(GH + '/auto', ''); fs.writeFileSync(d + '/src/login.test.js', '// weaker\n'); ok(git(d, 'add -A')); ok(git(d, 'commit -qm weaker')); reset(); fs.writeFileSync(GH + '/auto', '');
+  const r = HH.cli(d, 'ship'); assert.equal(r.code, 0, r.err); assert.match(r.out, /Needs a reviewer's PASS/);
+  assert.ok(calls().includes(LABEL_OFF), 'the label goes off before the fix is pushed: ' + calls().join(' | ')); assert.ok(!calls().includes(AUTO));
 });
 
 test('auto-ship: Implement (the plan page press) ships like Auto, to develop, after the owner\'s ok of the result (review of #125)', () => {

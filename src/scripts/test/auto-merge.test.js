@@ -72,6 +72,19 @@ test('auto-merge: an owner-only file on the second page of the files (past the f
   assert.deepEqual(out.merged, []); assert.ok(!calls.some((c) => /pulls\/7\/merge/.test(c)));
 });
 
+test('auto-merge: a renamed owner-only file (its old name on the safety list) → skip (review of #125)', async () => {
+  const calls = [];
+  const api = async (method, path) => {
+    calls.push(method + ' ' + path);
+    if (method === 'GET' && /\/pulls\?/.test(path)) return [pr({ number: 8 })];
+    if (method === 'GET' && /\/pulls\/8\/files/.test(path)) return [{ filename: 'docs/old-ci.yml', previous_filename: '.github/workflows/ci.yml', status: 'renamed' }];
+    if (method === 'GET' && /\/pulls\/8$/.test(path)) return pr({ number: 8 });
+    return {};
+  };
+  const out = await run({ api, repo: 'o/r', trunk: 'develop', log: () => {} });
+  assert.deepEqual(out.merged, []); assert.ok(!calls.some((c) => /pulls\/8\/merge/.test(c)));
+});
+
 test('auto-merge: nothing merged → no follow-up workflows', async () => {
   const calls = [];
   const api = async (method, path) => { calls.push(method + ' ' + path); return /\/pulls\?/.test(path) ? [] : {}; };

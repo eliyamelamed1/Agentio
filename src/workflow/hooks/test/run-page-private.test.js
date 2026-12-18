@@ -29,3 +29,17 @@ test('Private words: when the owner\'s message holds a private fact, should leav
   assert.ok(log.includes('sha256:' + sha(said)), 'the log keeps the sha256 of the words');
   assert.ok(T.read(d).some((e) => e.words === said), 'the local log (out of the repo) keeps the words');
 });
+
+test('Private words: a plan change the supervisor took from the owner\'s message: its words leave the committed page as their sha256 (review of #125)', () => {
+  const d = H.project(); H.at(d, 'explain');
+  const words = said + ' <now> & "then"';
+  const esc = (s) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  fs.writeFileSync(d + '/.flow/explain.html', '<html><body><ul><li>Plan change, your words: ' + esc(words) + ' — approved: it fits</li></ul></body></html>');
+  const SV = require('../flow-supervisor'); const was = SV.list;
+  SV.list = () => [{ kind: 'replan', what: words, verdict: 'approved', why: 'it fits' }, { kind: 'unlock', what: 'src/a.test.js', verdict: 'approved' }];
+  try {
+    const rel = S.writeRun(d, H.state(d));
+    const page = fs.readFileSync(d + '/' + rel + '/result.html', 'utf8');
+    assert.doesNotMatch(page, /[\u0590-\u05FF]/); assert.ok(page.includes('Plan change, your words: sha256:' + sha(words)), page);
+  } finally { SV.list = was; }
+});

@@ -22,8 +22,10 @@ function fromIssue(i, comments) {
   return { number: c.number, title: c.title, url: c.url, column: c.column, mode: m ? m[1] : null, proven: !!i.author_association && trusted(i), working: c.working, labels };
 }
 /** The session prompt for one card: the flow on its issue (an approved card skips the interview, BOARD.md). */
-const promptFor = (c) => 'Board pickup: build issue #' + c.number + ' ("' + String(c.title).slice(0, 120) + '"), mode ' + c.mode + '. Run the flow on it: '
-  + 'STATE start feature "' + String(c.title).replace(/["\\]/g, ' ').slice(0, 120) + '" --issue ' + c.number + ', then follow the flow skill to the end.';
+// The title is anyone's text and ends up on a shell line: only letters, digits, spaces and plain punctuation stay.
+const plain = (t) => String(t).replace(/[^\p{L}\p{N} .,:#~'()\-_/+]/gu, ' ').replace(/[()]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 120);
+const promptFor = (c) => 'Board pickup: build issue #' + c.number + ' (' + plain(c.title) + '), mode ' + c.mode + '. Run the flow on it: '
+  + 'STATE start feature "' + plain(c.title) + '" --issue ' + c.number + ', then follow the flow skill to the end.';
 /** cards → { start, waiting, skipped, running }: at most `max` cards running at once, the oldest (lowest number) first. */
 function pick(cards, opts) {
   const max = (opts && opts.max) || MAX;

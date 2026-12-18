@@ -29,6 +29,11 @@ test('Auto pickup: when a card is not proven, claimed, on hold or in another col
   assert.deepEqual(r.skipped.map((s) => s.number).sort(), [20, 22, 24]);
 });
 
+test('Auto pickup: a title with shell characters reaches the session prompt as plain words (review of #125)', () => {
+  const p = P.promptFor(card(30, { title: 'Fix `rm -rf ~` and $(whoami) "x" \\ y; z | w' }));
+  assert.doesNotMatch(p, /[`$\\|;]/); assert.match(p, /--issue 30\b/); assert.match(p, /Fix rm -rf ~ and whoami/);
+});
+
 test('Auto pickup: a card read from GitHub: proven only for a trusted author with a mode label', () => {
   const issue = (labels, login) => ({ number: 5, title: 't', html_url: 'u', labels: labels.map((name) => ({ name })), user: { login }, author_association: login === 'owner' ? 'OWNER' : 'NONE' });
   const c = P.fromIssue(issue(['Approved (task)', 'mode: auto'], 'owner'), []);

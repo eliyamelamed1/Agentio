@@ -39,7 +39,7 @@ async function run({ api, repo, trunk, log }) {
     const files = [];
     for (let page = 1; page <= 30; page++) { // every page: an owner-only file past the first 100 must still stop the merge (GitHub lists up to 3000)
       const got = [].concat(await api('GET', 'repos/' + repo + '/pulls/' + listed.number + '/files?per_page=100&page=' + page) || []);
-      files.push(...got.map((f) => f.filename));
+      for (const f of got) files.push(...[f.filename, f.previous_filename].filter(Boolean)); // a rename moves an owner-only file away: its old name counts
       if (got.length < 100) break;
     }
     const d = decide(pr, files, trunk);
