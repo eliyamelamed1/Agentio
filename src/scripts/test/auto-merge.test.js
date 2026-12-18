@@ -23,12 +23,13 @@ test('auto-merge: no label, draft, fork or other base → skip', () => {
 
 test('auto-merge: an owner-only file → skip, naming the file', () => {
   for (const f of ['.github/workflows/ci.yml', 'run-tests.js', 'src/scripts/test-map.js', 'src/scripts/board/auto-merge.js', 'src/scripts/board/data.js',
-    'src/workflow/hooks/flow-lib.js', 'install.js', 'agentio.config.json', '.claude/hooks/x.js', '.env', '.husky/pre-push']) {
+    'src/workflow/hooks/flow-lib.js', 'install.js', 'agentio.config.json', '.env', '.husky/pre-push']) {
     assert.ok(ownerOnly(f), f + ' is owner-only');
     const d = decide(pr(), ['src/ok.js', f], 'develop');
     assert.equal(d.action, 'skip', f); assert.match(d.why, new RegExp(f.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
   }
   assert.ok(!ownerOnly('.env.example')); assert.ok(!ownerOnly('src/workflow/hooks/flow-ship.js'));
+  assert.ok(!ownerOnly('.claude/hooks/x.js'), 'the installed copy merges with its sources: CI checks it matches them (review of #125)');
 });
 
 test('auto-merge: checks not green yet → wait, never merge', () => {

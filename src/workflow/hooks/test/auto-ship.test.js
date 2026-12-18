@@ -137,6 +137,12 @@ test('auto-ship: Implement (the plan page press) ships like Auto, to develop, af
   assert.match(body(), /Implement \(the user's press; the user approved the result\)/);
 });
 
+test('auto-ship: a change to the installed copy (.claude/) beside its sources still merges by itself: CI checks that copy against the sources (review of #125)', () => {
+  const { d } = repo(); autoClosed(d, '.claude/hooks/flow-x.js');
+  const r = HH.cli(d, 'ship'); assert.equal(r.code, 0, r.err);
+  assert.ok(calls().includes(AUTO), calls().join(' | ')); assert.doesNotMatch(r.out, /You merge this one/);
+});
+
 test('auto-ship: the develop branch comes from agentio.config.json branches.develop', () => {
   const { d } = repo({ develop: 'staging' }); autoClosed(d);
   const r = HH.cli(d, 'ship'); assert.equal(r.code, 0, r.err);

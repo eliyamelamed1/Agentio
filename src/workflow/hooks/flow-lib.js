@@ -239,9 +239,10 @@ const SAFETY_FILES = /^(\.git|\.claude)(\/|$)|(^|\/)agentio\.config\.json$|^inst
 const NEVER_ADD = { test: (r) => SAFETY_FILES.test(r) || /^\.flow(\/|$)/i.test(r) };
 // The one list of files whose pull request only the owner merges (issue 125): the safety list, the files that decide what checks the
 // work, the merge and board scripts, and this list's own source. STATE ship leaves auto-merge off for them, and the auto-merge Action
-// skips them: both read this.
+// skips them: both read this. Not .claude/: it is the installed copy every kit change refreshes beside its sources, and CI fails a copy
+// that does not match them (test/home-install.test.js), so it merges with the reviewed sources.
 const OWNER_CHECKS = /^(run-tests\.js|src\/scripts\/test-map\.js|src\/scripts\/board\/.+|src\/workflow\/hooks\/flow-lib\.js)$/;
-const ownerMerges = (f) => SAFETY_FILES.test(f) || OWNER_CHECKS.test(f);
+const ownerMerges = (f) => (SAFETY_FILES.test(f) && !/^\.claude\//.test(f)) || OWNER_CHECKS.test(f);
 const ADD_MAX = 10; // more kept files than this is a plan problem, not a list for the user to click through
 /** A name the user can type as one `/flow add` word, inside the project, not on the safety list. */
 const addable = (rel) => typeof rel === 'string' && rel.length <= 200 && /^[\w@+.-]+(\/[\w@+.-]+)*$/.test(rel) && !rel.split('/').includes('..') && !NEVER_ADD.test(rel);
