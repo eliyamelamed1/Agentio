@@ -21,12 +21,12 @@ const list = (r) => (r.ok ? r.out.split(/\r?\n/).filter(Boolean) : []);
 /** Why the branch is not the code of the last green check, or null. git: flow-ship's runner ({ ok, out, why }). */
 function unverified(dir, git, state) {
   const was = state.verifiedOutside;
-  if (!was) return 'No green check is recorded for this flow: ship refreshes .claude/ only from code that passed the checks. Nothing was pushed.';
+  if (!was) return 'No green check is recorded for this flow: ship refreshes .claude/ only from code that passed the checks. Nothing was pushed. Way on: open a flow for this work and run its checks there.';
   if (H.outsideHash(dir) === was) return null;
   // A lower part: its branch is an ancestor of the branch that was checked (the last part's).
   const me = git(dir, ['rev-parse', '--abbrev-ref', 'HEAD']).out;
   for (const tip of list(git(dir, ['for-each-ref', '--contains', 'HEAD', '--format=%(refname:short)', 'refs/heads']))) if (tip !== me && H.outsideHash(dir, tip) === was) return null;
-  return 'Files changed since the last green check (outside .claude/): ship refuses to refresh .claude/ until the tree is as verified. Nothing was pushed.';
+  return 'Files changed since the last green check (outside .claude/): ship refuses to refresh .claude/ until the tree is as verified. Nothing was pushed. Way on: take that change off this branch (it ships later, in a flow of its own), or open a flow for it and run its checks there.';
 }
 
 /** The open flows that run on this home's copy: its own projects, and every git worktree of it (a session there runs this

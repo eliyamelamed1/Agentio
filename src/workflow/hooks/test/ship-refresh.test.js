@@ -78,6 +78,7 @@ test('.claude/ already fresh: no commit, the push as before', () => {
 test('a file outside .claude/ changed after the green check, or none recorded: refused, nothing pushed, nothing committed', () => {
   let w = home(); closed(w.d); commit(w.d, 'src/other.js', 'after the check\n'); let before = head(w.d);
   let r = ship(w.d); assert.equal(r.code, 1); assert.match(r.err, /changed since the last green check/); assert.match(r.err, /nothing was pushed/i);
+  assert.match(r.err, /Way on: take that change off this branch .*or open a flow for it/, 'a way on that works after the close');
   assert.equal(head(w.d), before); assert.ok(!remoteHas(w.origin, 'feat/x'));
   w = home(); closed(w.d, { verified: false }); before = head(w.d);
   r = ship(w.d); assert.equal(r.code, 1); assert.match(r.err, /No green check is recorded/); assert.equal(head(w.d), before); assert.ok(!remoteHas(w.origin, 'feat/x'));

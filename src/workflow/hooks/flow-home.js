@@ -164,7 +164,7 @@ function installLine(home, state) {
   if (!fs.existsSync(home + '/install.js')) return null;
   const was = state.verifiedOutside;
   if (!was) return '[flow] No green check is recorded: ship refuses to refresh .claude/ from the sources.';
-  if (outsideHash(home) !== was) return '[flow] Files changed since the last green check: ship refuses to refresh .claude/ until the tree is as verified.';
+  if (outsideHash(home) !== was) return '[flow] Files changed since the last green check: ship refuses to refresh .claude/ until the tree is as verified: take that change off the branch, or open a flow for it.';
   return '[flow] Ship refreshes .claude/ itself: it runs install.js --home, commits the copy and pushes. No install by hand.';
 }
 
