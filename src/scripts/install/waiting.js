@@ -1,7 +1,7 @@
 'use strict';
 // install.js --home --check while the home's own flow is open with an approved plan: a difference in a file the plan's tasks name, whose
-// live copy in .claude/ is as it was at the commit the flow opened on (state.openedAt; HEAD for an older flow), waits for the flow to close (the closing message then says to run
-// node install.js --home). Any doubt (no state, unreadable, another folder's flow, plan not approved or changed, git fails) gives null,
+// live copy in .claude/ is as it was at the commit the flow opened on (state.openedAt; HEAD for an older flow), waits for the flow to close (then STATE ship runs
+// node install.js --home itself and commits .claude/, workflow/hooks/flow-refresh.js). Any doubt (no state, unreadable, another folder's flow, plan not approved or changed, git fails) gives null,
 // and every difference fails as before.
 const fs = require('fs'); const os = require('os'); const path = require('path'); const cp = require('child_process');
 const { ROOT, KIT, fwd } = require('./util');
