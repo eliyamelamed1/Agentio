@@ -34,8 +34,14 @@ const SPEC = Object.assign({}, ITEM, {
   }),
 });
 
+// the opt-in look (parts/interview-live.js): `look` is "live" or absent
+const LOOKS = ['live'];
+const LOOK = (v, p, errs) => {
+  if (LOOKS.indexOf(v) < 0) errs.push(p + ': unknown look ' + JSON.stringify(v) + ' (known: ' + LOOKS.join(', ') + ')');
+};
+
 const PLAN = O({
-  title: S, type: S, estimate: N, lines: N, spec: O(SPEC), tasks: A(O(ITEM)),
+  look: LOOK, title: S, type: S, estimate: N, lines: N, spec: O(SPEC), tasks: A(O(ITEM)),
   lenses: A(S), // read by factory/lib.js lensesFor
   parts: A(O({ title: S, tasks: A(S), estimate: N, lines: N })),
 });
@@ -45,7 +51,7 @@ const VIEWS = { desktop: S, phone: S };
 const SCREENS = O(Object.assign({ before: O(VIEWS) }, VIEWS));
 const IMPROVE = (v, p, errs) => (Array.isArray(v) ? check(A(S), v, p, errs) : check(O({ none: S }), v, p, errs));
 const EXPLAIN = O({
-  title: S,
+  look: LOOK, title: S,
   summary: O(Object.assign({}, ITEM, { meta: S })),
   changes: A(O(ITEM)),
   review: O({ fixed: A(O({ finding: S, fix: S })), left: A(O({ finding: S, why: S })) }),
@@ -85,11 +91,7 @@ const QUESTIONS_FIELDS = {
   understanding: O({ score: N, bar: N, unknown: A(S) }), // bar is a number like score (pages.md; build-page.js checks 0-100)
   decided: A(S),
 };
-// the opt-in look (parts/interview-live.js): `look` is "live" or absent; `he` holds the Hebrew text of the fields it overrides, same shape
-const LOOKS = ['live'];
-const LOOK = (v, p, errs) => {
-  if (LOOKS.indexOf(v) < 0) errs.push(p + ': unknown look ' + JSON.stringify(v) + ' (known: ' + LOOKS.join(', ') + ')');
-};
+// `he` holds the Hebrew text of the fields the interview's look overrides, same shape
 const QUESTIONS = O(Object.assign({}, QUESTIONS_FIELDS, { look: LOOK, he: O(QUESTIONS_FIELDS) }));
 
 // `he` overrides by position, so it may not list more questions or options than the page has: [error, ...]
@@ -123,7 +125,7 @@ const STATE = (v, p, errs) => {
   else if (TICKET_STATES.indexOf(v) < 0) errs.push(p + ': unknown state "' + v + '" (known: ' + TICKET_STATES.join(', ') + ')');
 };
 const BUILD = O({
-  title: S, step: STEP, current: S,
+  look: LOOK, title: S, step: STEP, current: S,
   tickets: A(O({ id: S, title: S, state: STATE, role: S, skills: A(S), rule: S, model: S, estimate: N })),
 });
 

@@ -5,7 +5,8 @@
 //                            and mirrors the stylesheet's left/right rules.
 //   liveRuntime(C): the page marks as buttons, the theme menu, the task-details popup, the Understand screen with its Next button,
 //                   the one footer, the language switch, and the Back / Use recommended pair that lives in the footer.
-// C = { en: ui strings, he: ui strings, html: { en: {card, hd, bd}, he: {card, hd, bd} } }; the page's own ids are used as they are.
+// C = { en: ui strings, he: ui strings, html: { en: {card, hd, bd}, he: {card, hd, bd} }, stage? }; the page's own ids are used as they
+// are. `stage` (plan, build, result) runs only the marks, the theme menu and the language switch: those pages have no Understand screen.
 
 function translateRuntime(X, PS) {
   if (document.documentElement.lang !== 'he') return;
@@ -124,7 +125,7 @@ function liveRuntime(C) {
     mk.appendChild(box);
     mk.appendChild(status);
     // into the footer, before the buttons
-    if (foot && actions) { foot.insertBefore(mk, actions); mk.classList.add('ivinfoot'); var b = mk.querySelector('b'); if (b) b.textContent = L.howWas; }
+    if (foot && actions) { foot.insertBefore(mk, actions); mk.classList.add('ivinfoot'); var b = mk.querySelector('b'); if (b) b.textContent = mk.getAttribute('data-page') === 'result' ? L.markFirst : L.howWas; }
   }
 
   // The theme menu: one button with the current theme, a small menu of named previews; the choice is kept (localStorage may be absent)
@@ -248,10 +249,11 @@ function liveRuntime(C) {
 
   markButtons();
   themeMenu();
+  languageSwitch();
+  if (C.stage) return; // the plan, build and result pages: the top bar, the marks in the footer, the themes and the language are all they take
   detailsPopup();
   var showUnderstand = understandScreen();
   dropSectionOne();
-  languageSwitch();
   footerPair(showUnderstand);
 }
 

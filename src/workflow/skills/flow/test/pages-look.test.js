@@ -1,0 +1,108 @@
+'use strict';
+// The plan, build and result pages' opt-in "live" look (the interview's look, parts/interview-live.js, shared): plan.json, build.json and
+// explain.json get `"look": "live"`. Without it each page is byte for byte what it was. With it a page carries the same top bar (stage marks,
+// theme menu, language switch), the same fixed footer (same box as the interview's), the page marks in that footer and the floating chat.
+// The Hebrew switch changes the UI strings (rtl, Heebo); the data of a page (its titles, rules, tickets) stays in the language it was written in.
+const test = require('node:test'); const assert = require('node:assert');
+const fs = require('fs'); const os = require('os'); const path = require('path');
+const { chromium } = require('playwright');
+const { planPage } = require('../parts/plan.js');
+const { buildPage } = require('../parts/build.js');
+const { resultPage } = require('../parts/result.js');
+const { interviewPage } = require('../parts/interview.js');
+const V = require('../parts/validate.js');
+
+const FX = path.join(__dirname, 'fixtures', 'pages');
+const read = (...p) => fs.readFileSync(path.join(__dirname, 'fixtures', ...p), 'utf8');
+const live = (d) => Object.assign(d, { look: 'live' });
+const planData = () => JSON.parse(read('pages', 'plan-real.json'));
+const buildData = () => JSON.parse(read('pages', 'build-real.json'));
+const explainData = () => JSON.parse(read('explain.json'));
+const ctx = { dir: FX, markName: 'shop' };
+const PAGES = {
+  plan: () => planPage(live(planData()), ctx),
+  build: () => buildPage(live(buildData())),
+  result: () => resultPage(live(explainData()), ctx),
+};
+const interviewHtml = () => interviewPage(live(JSON.parse(read('pages', 'questions-groups.json'))));
+
+// --- plain tests: no look, nothing changes; a bad look is refused with its field named
+test('no `look`: the plan and build pages are exactly their goldens, and no page of any kind carries the look', () => {
+  assert.equal(planPage(planData()), read('pages', 'plan-real.html'));
+  assert.equal(buildPage(buildData()), read('pages', 'build.html'));
+  for (const html of [planPage(planData()), buildPage(buildData()), resultPage(explainData(), ctx)]) assert.doesNotMatch(html, /Heebo|ivsw|ivthb/);
+});
+test('validate: look is "live" or absent on plan, build and explain data; any other value is refused with the field named', () => {
+  for (const [kind, data] of [['plan', planData()], ['build', buildData()], ['explain', explainData()]]) {
+    assert.deepEqual(V.validate(kind, live(data)), [], kind);
+    assert.ok(V.validate(kind, Object.assign(data, { look: 'fancy' })).some((e) => e.startsWith('look:') && e.includes('live')), kind);
+    assert.ok(V.validate(kind, Object.assign(data, { look: 3 })).some((e) => e.startsWith('look:')), kind);
+  }
+  assert.throws(() => planPage(Object.assign(planData(), { look: 'fancy' })), /look/);
+  assert.throws(() => buildPage(Object.assign(buildData(), { look: 'fancy' })), /look/);
+  assert.throws(() => resultPage(Object.assign(explainData(), { look: 'fancy' }), ctx), /look/);
+});
+test('live look: the same data in any key order gives the same bytes, and the only addresses are the font host', () => {
+  const rev = (o) => { const b = {}; Object.keys(o).reverse().forEach((k) => { b[k] = o[k]; }); return b; };
+  assert.equal(planPage(live(rev(planData())), ctx), PAGES.plan());
+  assert.equal(buildPage(live(rev(buildData()))), PAGES.build());
+  for (const make of Object.values(PAGES)) {
+    const urls = (make().match(/https?:\/\/[^"'\s)]+/g) || []).filter((u) => !/^https:\/\/fonts\.(googleapis|gstatic)\.com/.test(u));
+    assert.deepEqual(urls, []);
+  }
+});
+
+// --- the real browser
+const VIEWPORTS = [{ width: 1280, height: 800 }, { width: 390, height: 844 }];
+const footBox = (page) => page.evaluate(() => { const r = document.querySelector('.foot').getBoundingClientRect(); return { top: r.top, height: r.height }; });
+// the visible texts of the page that are still English words: the nav's stage names and the page's own labels
+const texts = (page, sel) => page.evaluate((s) => Array.from(document.querySelectorAll(s)).map((e) => e.textContent.trim()), sel);
+
+async function open(browser, file, viewport, hebrew) {
+  const page = await (await browser.newContext({ viewport })).newPage();
+  await page.route(/fonts\.(googleapis|gstatic)\.com/, (r) => r.abort());
+  await page.goto('file://' + file);
+  if (hebrew) await Promise.all([page.waitForNavigation(), page.click('#ivsw')]);
+  return page;
+}
+
+test('Pages look — when the plan, build and result pages are built — should carry the theme, language switch and the shared footer', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pages-look-'));
+  const files = {};
+  Object.entries(Object.assign({ interview: interviewHtml }, PAGES)).forEach(([name, make]) => { files[name] = path.join(dir, name + '.html'); fs.writeFileSync(files[name], make()); });
+  const browser = await chromium.launch();
+  try {
+    for (const vp of VIEWPORTS) {
+      const at = vp.width + 'x' + vp.height;
+      const ref = await open(browser, files.interview, vp, false);
+      const want = await footBox(ref);
+      const wantHe = await (async () => { const p = await open(browser, files.interview, vp, true); return footBox(p); })();
+      for (const name of Object.keys(PAGES)) {
+        const page = await open(browser, files[name], vp, false);
+        const who = at + ' ' + name;
+        assert.ok(await page.isVisible('#ivthb'), who + ': the theme menu');
+        assert.ok(await page.isVisible('#ivsw'), who + ': the language switch');
+        assert.deepEqual(await texts(page, '.steps-nav a'), ['Interview', 'Plan', 'Build', 'Result'], who + ': the stage marks');
+        assert.deepEqual(await footBox(page), want, who + ': the footer is the interview\'s footer');
+        assert.ok(await page.isVisible('.ivchatbtn'), who + ': the floating chat');
+        // the page marks sit in the footer (the build page has none: it only reports progress)
+        assert.equal(await page.locator('.foot .ivmkb').count(), name === 'build' ? 0 : 4, who + ': the page marks');
+        // the theme menu keeps its choice
+        await page.click('#ivthb'); await page.click('#ivthp [data-th="dark"]');
+        assert.equal(await page.getAttribute('html', 'data-iv-theme'), 'dark', who);
+        await page.reload();
+        assert.equal(await page.getAttribute('html', 'data-iv-theme'), 'dark', who + ': kept across a reload');
+        // Hebrew: rtl, the UI strings change, the footer does not move
+        await Promise.all([page.waitForNavigation(), page.click('#ivsw')]);
+        assert.equal(await page.getAttribute('html', 'dir'), 'rtl', who);
+        assert.equal(await page.getAttribute('html', 'lang'), 'he', who);
+        assert.deepEqual(await texts(page, '.steps-nav a'), ['ראיון', 'תוכנית', 'בנייה', 'תוצאה'], who + ': the stage marks in Hebrew');
+        assert.deepEqual(await footBox(page), wantHe, who + ': the footer in Hebrew is the interview\'s footer in Hebrew');
+        const words = { plan: ['#ok', 'אישור'], result: ['#approve', 'אישור'] }[name];
+        if (words) assert.equal((await page.textContent(words[0])).trim(), words[1], who + ': the footer button');
+        assert.match(await page.innerText('.cols2'), /[\u0590-\u05FF]/, who + ': Hebrew UI text in the body');
+        await page.context().close();
+      }
+    }
+  } finally { await browser.close(); fs.rmSync(dir, { recursive: true, force: true }); }
+});
