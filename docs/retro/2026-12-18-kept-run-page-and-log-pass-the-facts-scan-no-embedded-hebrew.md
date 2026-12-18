@@ -1,6 +1,6 @@
 # Kept run page and log pass the facts scan: no embedded Hebrew UI strings (#149), private facts scrubbed from log (#150)
 
-- **Date:** 2026-12-18 · **Type:** feature · **Decision:** [0049-kept-run-folders-pass-the-repo-s-facts-scan](../decisions/0049-kept-run-folders-pass-the-repo-s-facts-scan.md)
+- **Date:** 2026-12-18 · **Type:** feature · **Decision:** [0050-kept-run-folders-pass-the-repo-s-facts-scan](../decisions/0050-kept-run-folders-pass-the-repo-s-facts-scan.md)
 
 1. A page kept in a public repo is built in its own mode (one language, no live-only scripts); never commit a copy of the live page.
    What happened: the kept result page embedded the Hebrew switch strings, so every Auto run's result.html failed the facts scan (#149).
