@@ -3,7 +3,7 @@
 // The same on GitHub's side: no merge past the required checks as an admin (gh pr merge --admin), no write to a branch's protection or to
 // the rulesets through the API (gh api). Reading them is not touched. No raw `gh pr merge` at all, in any form: a pull request merges
 // only through STATE ship (workflow/hooks/flow-ship.js: it runs gh from node, never through the agent's shell, and decides when
-// auto-merge may be on). Turning auto-merge off (--disable-auto) stays free.
+// auto-merge may be on). Turning auto-merge off (--disable-auto, or removing the auto-merge label) stays free; ship's label and the auto-merge Action merge (issue 125).
 const C = require('../cmd'); const { engine, HOOKS } = require('../common');
 const OFF = 'turning the git hooks off';
 const MERGE = 'a raw gh pr merge is not the way: a pull request merges only through STATE ship (node "' + engine('flow-lib').norm(HOOKS) + '/flow-state.js" ship) and GitHub\'s required checks. It turns auto-merge on when the rules allow it.';
