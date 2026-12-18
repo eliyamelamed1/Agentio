@@ -11,6 +11,7 @@
 //  - A failed install puts .claude/ back as committed and undoes the merge.
 const fs = require('fs');
 const cp = require('child_process');
+const path = require('path');
 const H = require('./flow-home');
 const INSTALL_SEC = 180;
 const SUBJECT = 'Installed copy (.claude/) refreshed';
@@ -28,21 +29,36 @@ function unverified(dir, git, state) {
   return 'Files changed since the last green check (outside .claude/): ship refuses to refresh .claude/ until the tree is as verified. Nothing was pushed.';
 }
 
+/** The open flows that run on this home's copy: its own projects, and every git worktree of it (a session there runs this
+ *  checkout's hooks too), "<worktree>/<project>" each. */
+function openFlows(dir, git) {
+  const out = H.openProjects(dir).map((p) => H.nameOf(dir, p));
+  const wts = list(git(dir, ['worktree', 'list', '--porcelain'])).filter((l) => l.startsWith('worktree ')).map((l) => l.slice(9));
+  for (const wt of wts) {
+    if (!fs.existsSync(wt) || H.same(fs.realpathSync(wt), fs.realpathSync(dir))) continue;
+    for (const p of H.isHome(wt) ? H.projects(wt) : [wt]) if (H.isOpen(p)) out.push(path.basename(wt) + (H.same(p, wt) ? '' : '/' + path.basename(p)));
+  }
+  return out;
+}
+
 /** { lines } (what it did, maybe nothing) or { stop } (the reason; nothing committed, the tree as it was).
  *  o: { git, state, part, recs, again, flowId } as flow-ship.js has them. */
 function refresh(dir, o) {
   const { git, state, part, recs, again, flowId } = o;
   if (!H.isHome(dir) || !fs.existsSync(dir + '/install.js')) return { lines: [] };
-  const open = H.openProjects(dir);
-  if (open.length) return { stop: 'a flow is open in this home (' + open.map((p) => H.nameOf(dir, p)).join(', ') + '): install.js rewrites the copy every flow here runs on, so ship refreshes .claude/ only when none is open. Nothing was pushed.' };
+  const open = openFlows(dir, git);
+  if (open.length) return { stop: 'a flow is open in this home (' + open.join(', ') + '): install.js rewrites the copy every flow here runs on, so ship refreshes .claude/ only when none is open. Nothing was pushed.' };
+  // Untracked files already in .claude/ (a settings.local.json, a Claude Code worktree) are the user's: never staged, never cleaned.
+  const own = new Set(list(git(dir, ['ls-files', '-o', '--exclude-standard', '--', '.claude'])));
   if (!again) { const why = unverified(dir, git, state); if (why) return { stop: why }; }
   let merging = false;
   let below = null;
   const undo = () => {
     if (merging) git(dir, ['merge', '--abort']);
     git(dir, ['restore', '--source=HEAD', '--staged', '--worktree', '--', '.claude']);
-    git(dir, ['clean', '-fdq', '--', '.claude']);
+    const made = added(); if (made.length) git(dir, ['clean', '-fq', '--'].concat(made));
   };
+  const added = () => list(git(dir, ['ls-files', '-o', '--exclude-standard', '--', '.claude'])).filter((f) => !own.has(f));
   if (part > 1) {
     below = Object.keys(recs).find((k) => recs[k] && recs[k].flow === flowId && recs[k].part === part - 1) || null;
     const ref = !below ? null : git(dir, ['rev-parse', '-q', '--verify', 'refs/heads/' + below]).ok ? below : git(dir, ['rev-parse', '-q', '--verify', 'refs/remotes/origin/' + below]).ok ? 'origin/' + below : null;
@@ -64,7 +80,7 @@ function refresh(dir, o) {
   }
   const elsewhere = list(git(dir, ['diff', '--name-only', 'HEAD'])).filter((f) => !inCopy(f));
   if (elsewhere.length) { undo(); git(dir, ['restore', '--source=HEAD', '--staged', '--worktree', '--'].concat(elsewhere)); return { stop: 'install.js --home changed files outside .claude/ (' + elsewhere.slice(0, 3).join(', ') + '): put back; commit them yourself if they belong, then ship again. Nothing was pushed.' }; }
-  git(dir, ['add', '-A', '--', '.claude']);
+  git(dir, ['add', '-u', '--', '.claude']); const made = added(); if (made.length) git(dir, ['add', '--'].concat(made));
   const staged = git(dir, ['diff', '--cached', '--quiet']).ok === false;
   if (!staged && !merging) return { lines: [] };
   const subject = SUBJECT + (state && state.issue ? ' (#' + state.issue + ')' : '');

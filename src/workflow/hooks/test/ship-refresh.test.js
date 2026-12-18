@@ -99,9 +99,27 @@ test('another flow open in the home (a project\'s): refused, the running copy is
   assert.equal(fs.readFileSync(d + '/.claude/kit.js', 'utf8'), 'v1\n'); assert.ok(!remoteHas(origin, 'feat/x'));
 });
 
-test('a repo that is not a home ships with no install and no extra commit', () => {
-  const { d, origin } = home(false); closed(d, { before: () => commit(d, '.claude/kit.js', 'v2\n') }); const before = head(d);
-  const r = ship(d); assert.equal(r.code, 0, r.err + r.out); assert.equal(head(d), before); assert.ok(remoteHas(origin, 'feat/x'));
+test('a flow open in a git worktree of the home (its sessions run this copy too): refused, the copy not touched', () => {
+  const { d, origin } = home(); closed(d);
+  const wt = tmp('refreshwt-') + '/wt'; assert.equal(git(d, 'worktree add -q "' + wt + '" -b feat/wt').status, 0);
+  assert.equal(cli(wt, 'start', 'feature', 'y').code, 0);
+  const r = ship(d); assert.equal(r.code, 1); assert.match(r.err, /a flow is open in this home \(wt\)/);
+  assert.equal(fs.readFileSync(d + '/.claude/kit.js', 'utf8'), 'v1\n'); assert.ok(!remoteHas(origin, 'feat/x'));
+});
+
+test('untracked files already in .claude/ are the user\'s: never committed, never removed, also when the install fails', () => {
+  const { d, origin } = home(); closed(d); write(d, '.claude/settings.local.json', '{}\n');
+  process.env.FAKE_INSTALL_FAIL = '1'; try { assert.equal(ship(d).code, 1); } finally { delete process.env.FAKE_INSTALL_FAIL; }
+  assert.ok(fs.existsSync(d + '/.claude/settings.local.json'), 'kept after a failed install');
+  const r = ship(d); assert.equal(r.code, 0, r.err + r.out);
+  assert.deepEqual(git(d, 'diff --name-only HEAD~1 HEAD').stdout.trim().split('\n'), ['.claude/kit.js']);
+  assert.ok(fs.existsSync(d + '/.claude/settings.local.json')); assert.equal(git(origin, 'cat-file -e feat/x:.claude/settings.local.json').status === 0, false);
+});
+
+test('a repo that is not a home: no install, no commit; its stale .claude/ still stops ship at the check', () => {
+  const { d, origin } = home(false); closed(d); const before = head(d);
+  const r = ship(d); assert.equal(r.code, 1); assert.match(r.err, /install\.js --home --check/);
+  assert.equal(head(d), before); assert.equal(fs.readFileSync(d + '/.claude/kit.js', 'utf8'), 'v1\n'); assert.ok(!remoteHas(origin, 'feat/x'));
 });
 
 test('a re-ship after a fix refreshes again, with no green check to compare', () => {
