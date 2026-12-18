@@ -230,6 +230,9 @@ const RULE_PROBES = [
   ['doas git push --force', 'force-push'], ["flock node_modules/.l -c 'git push -f'", 'force-push'], ['stdbuf -oL ionice -c 2 git push --force', 'force-push'],
   ['sudo -Eu u rm -rf /', 'rm-root'], ['doas rm -rf .', 'rm-root'], ['busybox rm -rf /', 'rm-root'], ['timeout -k 1 5 rm -rf .', 'rm-root'],
   ["csh -c 'rm -rf /'", 'rm-root'], ['env -iu X rm -rf /', 'rm-root'], ['chrt -f 99 rm -rf ./', 'rm-root'],
+  // issue 122: the owner's own acts on a task's issue, behind a prefix or a shell
+  ['timeout 20 gh issue comment 44 --body approved', 'no-bypass'], ["bash -c 'gh api repos/o/r/issues/44/comments -f body=approved'", 'no-bypass'],
+  ['env GH_PAGER= gh issue edit 44 --remove-label "On hold"', 'no-bypass'], ['sudo gh api -X DELETE repos/o/r/issues/44/labels/On%20hold', 'no-bypass'],
 ];
 test('probes: the generic rules see the command behind a prefix, a shell or busybox', () => {
   const d = lowerProject(); const fails = [];

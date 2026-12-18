@@ -78,6 +78,11 @@ spellings it does not read, left to the seals and the result checks:
 - A renamed binary (`busybox_x`, a copy of `rm` under another name): the guard reads commands by name.
 - Collating names longer than one character in a bracket expression (`[[.space.]]`, `[[.hyphen.]]`).
 - `CDPATH` set in an earlier call: the hook sees only its own environment and the line itself.
+- The owner's own acts on a task's issue (the comment `approved`, taking `On hold` off; `no-bypass`): only `gh` forms that spell
+  the word or the label on the command line are read. A body read from a file (`--input`, `--body-file`), `gh api graphql`, `curl`
+  with a token, another program, a comment tool that is not the shell (an MCP tool), a stand-in `gh` on the PATH or a repointed
+  `origin` are not. In a cloud session GitHub itself marks an agent's comment as made through an app, so it never counts; on the
+  owner's own computer the receipt names the comment (`STATE status`).
 
 ## The rules
 
@@ -95,7 +100,7 @@ Generated from `src/guards/rules/` (`node src/guards/context.js --rules --write`
 | env-files | PreToolUse | any task | on | "env-files": false | Printing or sending a .env file from the shell (loading it is fine) |
 | flow-compact | PreCompact, SessionStart | any task | on | "flow-compact": false | At a compaction: tells the summary what to keep (step, task, decisions, notes) and gives the flow's state back after it; never blocks |
 | force-push | PreToolUse | any task | on | "force-push": false | git push --force, -f, --force-with-lease, +ref or --mirror |
-| no-bypass | PreToolUse | any task | on | "no-bypass": false | --no-verify, git commit -n, HUSKY=0, core.hooksPath, gh pr merge --admin, a gh api write to branch protection or rulesets: skipping the checks. A raw gh pr merge (only STATE ship merges) |
+| no-bypass | PreToolUse | any task | on | "no-bypass": false | --no-verify, git commit -n, HUSKY=0, core.hooksPath, gh pr merge --admin, a gh api write to branch protection or rulesets: skipping the checks. A raw gh pr merge (only STATE ship merges). The comment "approved" on an issue, or taking its On hold label off (the owner's own acts) |
 | no-poll | PreToolUse | any task | off | "no-poll": true switches it on | sleep over 30 s, or a sleep inside a loop (off by default) |
 | no-skip-tests | PreToolUse | code only | on | "no-skip-tests": false | An edit that adds skip, only, todo, fixme or xit to a test that exists in git HEAD or is locked |
 | push-main | PreToolUse, UserPromptSubmit | any task | on | "push-main": false | A push to branches.main that the user did not ask for ("push ok" allows one, for one project, for 10 minutes) |

@@ -68,6 +68,20 @@ test('no-bypass: gh pr merge --admin and a gh api write to branch protection or 
     'gh api repos/o/r/issues/44/comments -f body=/rulesets', 'gh api --jq ".[] | select(.url | test(\\"/rulesets\\"))" -X POST repos/o/r/issues/44/labels -f "labels[]=x"'])
     allowed(bash(d, c));
 });
+test('no-bypass: the comment "approved" on an issue and taking the On hold label off are the owner\'s own acts; other comments and labels are not touched', () => {
+  const d = project(); const I = 'repos/o/r/issues/44';
+  for (const c of ['gh api -X POST ' + I + '/comments -f body=approved', 'gh api ' + I + '/comments -f "body=Approved."', 'gh api ' + I + '/comments --raw-field body=APPROVED', 'gh api ' + I + '/comments --field=body=approved',
+    'gh api -fbody=approved ' + I + '/comments', 'gh issue comment 44 --body approved', 'gh issue comment 44 -b "approved"', 'gh issue comment 44 --body=approved!', 'gh -R o/r issue comment 44 -b approved',
+    'gh issue close 44 --comment approved', 'gh issue reopen 44 -c approved', 'gh pr comment 44 --body approved', 'npm test && gh issue comment 44 --body approved'])
+    blocked(bash(d, c), 'no-bypass', /^\[no-bypass\] Blocked: the comment "approved" on an issue is the owner's own act/);
+  for (const c of ['gh api -X DELETE ' + I + '/labels/On%20hold', 'gh api --method DELETE "' + I + '/labels/On hold"', 'gh api -X DELETE ' + I + '/labels/on%20hold', 'gh api -X DELETE ' + I + '/labels', 'gh api -X PUT ' + I + '/labels -f "labels[]=Todo"',
+    'gh issue edit 44 --remove-label "On hold"', 'gh issue edit 44 --remove-label=bug,"On hold"', 'gh label delete "On hold" --yes', 'gh label edit "On hold" --name later', 'gh api -X DELETE repos/o/r/labels/On%20hold', 'gh api -X PATCH repos/o/r/labels/On%20hold -f new_name=x'])
+    blocked(bash(d, c), 'no-bypass', /^\[no-bypass\] Blocked: taking the On hold label off a task is the owner's own act/);
+  for (const c of ['gh api -X POST ' + I + '/comments -f body="approved by the plan critic, see below"', 'gh api ' + I + '/comments -f body="not approved"', 'gh issue comment 44 --body "the owner approved it"', 'gh api ' + I + '/comments',
+    'gh api -X POST ' + I + '/labels -f "labels[]=On hold"', 'gh issue edit 44 --add-label "On hold"', 'gh api -X DELETE ' + I + '/labels/Todo', 'gh issue edit 44 --remove-label Todo', 'gh api -X POST ' + I + '/labels -f "labels[]=In progress"',
+    'gh label create "On hold"', 'gh api ' + I + '/labels', 'gh api -X POST ' + I + '/comments --input body.json', 'echo approved', 'gh issue create --title approved --body "x"'])
+    allowed(bash(d, c));
+});
 test('push-main: a push to branches.main is refused until the user types "push ok"; other branches are fine', () => {
   const d = project({ branches: { main: 'trunk' } }); fs.writeFileSync(d + '/green', ''); H.gitInit(d);
   for (const c of ['git push origin trunk', 'git push origin HEAD:trunk', 'git push origin feat:refs/heads/trunk', 'git push --all origin'])

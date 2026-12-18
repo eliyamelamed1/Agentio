@@ -199,6 +199,9 @@ if (verb === 'start') {
   if (state && state.active) fail('a flow is already open: "' + state.task + '" (phase ' + state.phase + '). Finish it, or ask the user.');
   let prev = null;
   if (issueNo) { const cl = require('./flow-issue').claimCheck(dir, issueNo); if (cl.refuse) fail(cl.refuse); if (cl.line) io.err(cl.line + '\n'); prev = cl.body; } // another agent's fresh claim: not opened; an old Flow state: kept for RESUME.md
+  // The owner's board approval, read once from the issue (flow-board-ok.js): On hold refuses the start; a grant is taken below.
+  const board = issueNo ? require('./flow-board-ok').read(dir, issueNo) : null;
+  if (board && board.held) fail('Issue #' + issueNo + ' is not started: ' + board.why + '.');
   let card = null; // a factory card: checked before anything moves, so a refused card leaves no trace
   let warn = [];
   if (cardId !== null) { const Fx = L.factory(); const got = Fx ? Fx.prepareStart(dir, cardId, L.TYPES[type]) : { error: 'this kit has no factory (factory/lib.js).' }; if (got.error) io.err('[factory] ' + got.error + '\n'), exit(1); card = got.card; warn = got.warn || []; }
@@ -207,6 +210,12 @@ if (verb === 'start') {
   if (old.length) { const h = F + '/history/' + new Date().toISOString().replace(/[:.]/g, '-'); fs.mkdirSync(h, { recursive: true }); for (const f of old) fs.renameSync(F + '/' + f, h + '/' + f); } if (prev) require('./flow-issue').resume(dir, prev);
   state = { active: true, paused: false, type, task: words.join(' ').trim() || (card && card.title) || '', phases: L.TYPES[type], phase: L.TYPES[type][0], approvals: { plan: false, explain: false }, tasks: [], current: null, proofRounds: 0, reviewRounds: 0, verified: false, started: new Date().toISOString() };
   if (issueNo) state.issue = issueNo;
+  if (board && board.ok) { // Auto mode and the interview, by the owner's own comment on the issue: the same receipts a typed pick leaves
+    const said = 'board approval: ' + board.url; const kept = { at: new Date().toISOString(), prompt: said, by: 'board' };
+    state.mode = 'auto'; state.asked = true; state.answered = true; state.receipts = { mode: kept, answers: kept }; if (board.title) state.task = board.title;
+    try { L.guard('receipts').record(dir, { session_id: process.env.CLAUDE_CODE_SESSION_ID || null, prompt: said }, 'auto mode and the interview answers, by the owner\'s board approval of issue #' + issueNo); } catch (e) { /* no guards installed */ }
+    fs.mkdirSync(F, { recursive: true }); fs.writeFileSync(F + '/DECISIONS.md', '# Decisions\n\n## Owner answers\n\nFrom the issue\'s Interview answers comment; the owner approved it and the plan below on ' + board.at + ' (' + board.url + ').\n\n' + board.answers.replace(/^#+\s.*$/gm, '').trim() + '\n\n## Enriched plan (from the issue)\n\n' + board.plan.replace(/^(#+)\s/gm, '##$1 ').trim() + '\n');
+  }
   else state.issueWanted = true; // the GitHub issue the Flow state comment mirrors into; none given: the flow opens one (flow-issue.js)
   state.kitBase = K.snapshot(root); state.switches = L.switchesAt(dir); // the tamper check compares against the kit as it is when the flow opens; an owner's switch false now stays false (flow-lib switchFloor)
   { const g = require('child_process').spawnSync('git', ['rev-parse', '--verify', '-q', 'HEAD'], { cwd: dir, encoding: 'utf8' }); if (g.status === 0 && /^[0-9a-f]{40,64}$/.test(g.stdout.trim())) state.openedAt = g.stdout.trim(); } // install.js --check compares the live copy with it (scripts/install/waiting.js)
@@ -215,6 +224,7 @@ if (verb === 'start') {
   // The guides this task uses (guards/context.js guidesForFlow): a research task is told to skip the code-only ones.
   let guides = ''; try { const g = L.guard('context').guidesForFlow(root, type); if (g.skip.length) guides = '\nGuides for a ' + type + ' task: ' + (g.use.join(', ') || 'none') + '. The ' + g.skip.length + ' code-only guides do not apply.'; } catch (e) { /* no guards installed */ }
   const decided = DEC.startLine(dir); // what is decided is not asked again (docs/decisions/0006)
+  if (board) warn = warn.concat(board.ok ? 'Board approval: the owner approved this task on its issue (' + board.url + '). The flow is in Auto mode and the interview is done: the owner\'s answers and the Enriched plan are in .flow/DECISIONS.md. Read them, build that plan, and run STATE next; something truly still open: ask it (STATE asked).' : 'Board approval: none (' + board.why + '). The flow asks the owner as usual.');
   const depthNote = P.depthNote(L, root); if (depthNote) warn = warn.concat(depthNote);
   warn = warn.concat(require('./flow-ship').startLines(dir, root)); // what is red on GitHub, at most 5 lines; nothing when all is green
   const noFlow = LO.fromNoFlow(dir, state); if (noFlow) warn = warn.concat(noFlow + ' file' + (noFlow > 1 ? 's' : '') + ' edited with no flow open since the last flow: taken into this flow\'s record; its result page lists them.');

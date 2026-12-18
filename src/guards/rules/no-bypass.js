@@ -13,8 +13,28 @@ const NO_VERIFY = '--no-veri(?:fy?)?';
 const GH_VALUE = /^(-[XfFHqtp]|--(method|raw-field|field|header|input|jq|template|hostname|cache|preview))$/;
 const GH_FIELD = /^(-[fF]|--(raw-field|field|input))(=|$)|^-[fF]./;
 const PROTECTED = /\/branches\/[^/]+\/protection|\/rulesets/;
+// The owner's own acts on a task's issue (workflow/hooks/flow-board-ok.js, issue 122): the comment "approved" lets the task run in Auto
+// mode, and taking the "On hold" label off releases a held task. The agent's shell may do neither. A tripwire, not a sandbox
+// (docs/decisions/0018): a body read from a file, graphql, curl, or a comment tool that is not the shell are not seen.
+const APPROVE = 'the comment "approved" on an issue is the owner\'s own act: it lets the task run alone, so only the owner writes it. Tell the owner the task is ready.';
+const RELEASE = 'taking the On hold label off a task is the owner\'s own act: only the owner releases a held task. Leave the task and take another.';
+const OWN = [APPROVE, RELEASE];
+const WORD = /^\s*approved[.!]?\s*$/i; const HOLD = /^on(?:%20|\+|\s)hold$/i;
+const TEXT_FLAG = /^(?:--body|-b|--comment|-c)$/; const UNLABEL = /^--remove-label$/;
+/** a: the words after `gh`. The owner's own act it would do, or null. */
+function ownerAct(a) {
+  for (let i = 0; i < a.length; i++) {
+    const w = a[i]; const eq = /^(--[a-z-]+)=([\s\S]*)$/.exec(w); const flag = eq ? eq[1] : w; const value = eq ? eq[2] : a[i + 1];
+    if (TEXT_FLAG.test(flag) && WORD.test(value || '')) return APPROVE;
+    if (/(?:^|=|^-[fF])body=\s*approved[.!]?\s*$/i.test(w)) return APPROVE; // gh api -f body=approved, --field=body=approved, -fbody=approved
+    if (UNLABEL.test(flag) && String(value || '').split(',').some((l) => HOLD.test(l.trim()))) return RELEASE;
+  }
+  const label = a.indexOf('label'); if (label >= 0 && /^(delete|edit)$/.test(a[label + 1] || '') && a.slice(label + 2).some((w) => HOLD.test(w))) return RELEASE;
+  return null;
+}
 /** a: the words after `gh`. */
 function ghWhy(a) {
+  const own = ownerAct(a); if (own) return own;
   const pr = a.indexOf('pr'); if (pr >= 0 && a[pr + 1] === 'merge' && a.some((w) => /^--admin(=|$)/.test(w))) return 'gh pr merge --admin';
   if (pr >= 0 && a[pr + 1] === 'merge' && !a.includes('--disable-auto')) return MERGE;
   const at = a.findIndex((w) => !/^-/.test(w)); if (a[at] !== 'api') return null;
@@ -27,6 +47,9 @@ function ghWhy(a) {
   }
   const writes = method ? /^(PUT|PATCH|POST|DELETE)$/.test(method) : fields; // gh sends POST once a field is given
   if (writes && /\/pulls\/[^/]+\/merge$/.test(path || '')) return MERGE; // the same merge, through the API
+  // The On hold label taken off through the API: that one label, every label of the issue (DELETE or a PUT that replaces them), or the label itself.
+  if (/^(DELETE|PATCH)$/.test(method || '') && HOLD.test(decodeURIComponent(String(path || '').split('/labels/')[1] || ''))) return RELEASE;
+  if (/^(DELETE|PUT)$/.test(method || '') && /\/issues\/[^/]+\/labels$/.test(path || '')) return RELEASE;
   return writes && PROTECTED.test(path || '') ? 'changing the branch protection or the rulesets with gh api' : null;
 }
 function why(c) {
@@ -42,10 +65,10 @@ module.exports = {
   id: 'no-bypass', NO_VERIFY,
   covers: ['src/guides/git'],
   event: 'PreToolUse', applies: 'any task', defaultOn: true,
-  what: '--no-verify, git commit -n, HUSKY=0, core.hooksPath, gh pr merge --admin, a gh api write to branch protection or rulesets: skipping the checks. A raw gh pr merge (only STATE ship merges)',
+  what: '--no-verify, git commit -n, HUSKY=0, core.hooksPath, gh pr merge --admin, a gh api write to branch protection or rulesets: skipping the checks. A raw gh pr merge (only STATE ship merges). The comment "approved" on an issue, or taking its On hold label off (the owner\'s own acts)',
   run(input) {
     if (input.tool_name !== 'Bash' && input.tool_name !== 'PowerShell') return null;
-    for (const c of C.commands((input.tool_input || {}).command, input.cwd)) { const w = why(c); if (w) return { block: w === MERGE ? w : w + ' skips the checks. Fix what the check found, or report it.' }; }
+    for (const c of C.commands((input.tool_input || {}).command, input.cwd)) { const w = why(c); if (w) return { block: w === MERGE || OWN.includes(w) ? w : w + ' skips the checks. Fix what the check found, or report it.' }; }
     return null;
   },
 };
