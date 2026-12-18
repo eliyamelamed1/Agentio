@@ -7,12 +7,13 @@ const H = require('./helper');
 
 const page = (d) => fs.writeFileSync(d + '/.flow/questions.json', JSON.stringify({
   title: 't', readBack: { who: 'x', examples: ['a'] },
-  questions: [{ key: 'scope', label: 'Scope', question: 'How wide?', options: [{ id: 'a', title: 'Narrow' }, { id: 'b', title: 'Wide' }] }],
+  questions: [{ key: 'scope', label: 'Scope', question: 'How wide?', options: [{ id: 'fail', title: 'Narrow' }, { id: 'list', title: 'Wide' }] }],
 }));
 const at = () => { const d = H.project(); H.at(d, 'questions', { asked: true, answered: false }); page(d); return d; };
 
 test('Answers shape: when a plain question arrives at the questions stop, should not record answers and should keep the stop', () => {
-  for (const q of ['what does this cost?', 'how long will it take ?', '\u05de\u05d4 \u05d6\u05d4?']) {
+  // A hidden option id or key ("fail", "list") inside a word or as a word is no name the page shows (review round 1).
+  for (const q of ['what does this cost?', 'how long will it take ?', '\u05de\u05d4 \u05d6\u05d4?', 'why did the last run fail?', 'is the list ready?', 'how narrowly is it scoped?']) {
     const d = at(); const r = H.say(d, q);
     assert.equal(H.state(d).answered, false, q + '\n' + r.out);
     assert.match(r.out, /not the answers/i, 'named to the agent in one line');

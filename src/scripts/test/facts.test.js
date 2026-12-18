@@ -20,6 +20,11 @@ test('Hebrew is allowed only in the kit\'s own UI string files and their tests, 
   assert.deepEqual(allow.map((a) => a.path).sort(), ['.claude/skills/flow/parts/interview-chat.js', '.claude/skills/flow/parts/interview-he.json', '.claude/skills/flow/parts/interview-live.js', 'src/workflow/skills/flow/parts/interview-chat.js', 'src/workflow/skills/flow/parts/interview-he.json', 'src/workflow/skills/flow/parts/interview-live.js',
     'src/workflow/skills/flow/test/interview-look.test.js', 'src/workflow/skills/flow/test/pages-look.test.js']);
   for (const a of allow) assert.ok(!/[*?]/.test(a.path) && /Hebrew UI/.test(a.reason), a.path + ': an exact path with its reason');
+  // Every Hebrew entry with a glob: the engine's approval words (older), and the built pages' goldens, which carry the look's own strings
+  // (the look is the default, owner 18 Dec). Nothing wider.
+  const globs = JSON.parse(fs.readFileSync(path.join(ROOT, 'src', 'scripts', 'facts-allow.json'), 'utf8')).allow.filter((a) => a.pattern === 'hebrew' && /[*?]/.test(a.path));
+  assert.deepEqual(globs.map((a) => a.path), ['**/hooks/flow-lib.js', 'src/workflow/skills/flow/test/fixtures/pages/*.html']);
+  assert.match(globs[1].reason, /goldens of the built pages/);
   const d = tmp(); put(d, 'src/notes.md', 'note ' + HEB + '\n'); put(d, 'src/workflow/skills/flow/parts/interview-he.json', '{"a":"' + HEB + '"}\n');
   const r = S.scanRepo(d, { allow });
   assert.deepEqual(r.findings.map((f) => f.file + ' ' + f.pattern), ['src/notes.md hebrew'], 'any other file with Hebrew still fails');

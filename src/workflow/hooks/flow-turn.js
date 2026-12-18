@@ -30,17 +30,18 @@ function parts(input) {
 /** The same as one text; run alone, the file prints it. */
 const run = (input) => parts(input).map((p) => p.text).join('\n') + '\n';
 
-/** A plain question typed at the questions stop: it ends in "?" and names no question or option of the page (.flow/questions.json),
- *  so it is a message to answer, not the answers. A hand-typed reply in any language, or the page's copied text, still counts. */
+/** A plain question typed at the questions stop: it ends in "?" and names, as whole words, no question label or option title the page
+ *  shows (.flow/questions.json; never the hidden keys and ids), so it is a message to answer, not the answers. A hand-typed reply in
+ *  any language, or the page's copied text, still counts. */
 function plainQuestion(dir, text) {
-  if (!/[?\u061f]\s*$/.test(text)) return false;
-  const low = text.toLowerCase();
+  if (!/[?\u061f]\s*$/.test(text) || /^Read-back:/im.test(text)) return false;
   const names = [];
   try {
     const q = JSON.parse(fs.readFileSync(L.flowDir(dir) + '/questions.json', 'utf8'));
-    for (const x of q.questions || []) { names.push(x.label, x.key); for (const o of x.options || []) names.push(o.title, o.id && String(o.id).length > 1 ? o.id : null); }
+    for (const x of q.questions || []) { names.push(x.label); for (const o of x.options || []) names.push(o.title); }
   } catch { /* no page file: nothing it can name */ }
-  return /^Read-back:/im.test(text) ? false : !names.some((n) => typeof n === 'string' && n.trim().length > 1 && low.includes(n.trim().toLowerCase()));
+  const word = (n) => new RegExp('(?<![\\p{L}\\p{N}])' + n.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?![\\p{L}\\p{N}])', 'iu');
+  return !names.some((n) => typeof n === 'string' && n.trim().length > 1 && word(n).test(text));
 }
 module.exports = { run, parts, ANSWER, ALARM, PHASE };
 if (require.main === module) process.stdout.write(run(L.readStdin()));
