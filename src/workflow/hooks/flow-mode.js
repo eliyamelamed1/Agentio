@@ -5,8 +5,8 @@
 // before the plan is first approved.
 // Only flow-turn.js sets it, from the person's own typed words (flow-said.js), with a receipt; it is kept in the flow state (state.mode).
 // The one other pick: the owner's own comment "approved" on the task's issue, read from GitHub by the hook that guards the start on that
-// issue (flow-board-ok.js; flow-state.js start takes it and sets Auto with its receipt). Never a label, a relayed message or anything an
-// agent wrote.
+// issue (flow-board-ok.js; flow-state.js start takes it and sets Auto with its receipt). Never a label or a relayed message; what an agent
+// could still forge is listed in guards/README.md, Known limits.
 // A flow with no mode (an old one, or one not picked yet) is Plan mode: never auto.
 const MODES = ['plan', 'auto'];
 const PART = /^mode:\s*(auto|plan)$/i; // the whole last segment of the answer, any case
