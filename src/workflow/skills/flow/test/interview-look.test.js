@@ -111,6 +111,8 @@ async function openHebrew(browser, file, viewport) {
     window.claude = { use: async (n) => (n === 'comments' ? { canSendToClaude: async () => 'available', anchorFor: async () => ({}), sendToClaude: async (m) => { window.__sent.push(m.text); } } : null) };
   });
   await page.goto('file://' + file);
+  // on a phone the switch sits in the ⋯ menu (layout B, owner 18 Dec)
+  if (!(await page.isVisible('#ivsw')) && await page.isVisible('#ivmore')) await page.click('#ivmore');
   await Promise.all([page.waitForNavigation(), page.click('#ivsw')]);
   await page.waitForSelector('html[lang="he"]', { state: 'attached' }); // the reload can still be loading under load (a flaky run, 18 Dec)
   await page.waitForLoadState('load');

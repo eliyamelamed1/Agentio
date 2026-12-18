@@ -1,7 +1,8 @@
 'use strict';
 // The plan, build and result pages' "live" look (the interview's look, parts/interview-live.js, shared), the default since 18 Dec (owner):
 // `"look": "live"` in plan.json, build.json or explain.json changes nothing. Every page carries the same top bar (stage marks,
-// theme menu, language switch), the same fixed footer (same box as the interview's), the page marks in that footer and the floating chat.
+// theme menu, language switch; on a phone the last two in the ⋯ menu), the same fixed footer (same box as the interview's, no page
+// marks since the phone layout B) and the floating chat.
 // The Hebrew switch changes the UI strings (rtl, Heebo); the data of a page (its titles, rules, tickets) stays in the language it was written in.
 const test = require('node:test'); const assert = require('node:assert');
 const fs = require('fs'); const os = require('os'); const path = require('path');
@@ -61,8 +62,13 @@ const footBox = (page) => page.evaluate(() => { const r = document.querySelector
 // the visible texts of the page that are still English words: the nav's stage names and the page's own labels
 const texts = (page, sel) => page.evaluate((s) => Array.from(document.querySelectorAll(s)).map((e) => e.textContent.trim()), sel);
 
+/** On a phone the theme menu and the language switch sit in the ⋯ menu (layout B, owner 18 Dec): open it when they are not in sight. */
+async function menu(page) {
+  if (!(await page.isVisible('#ivsw')) && await page.isVisible('#ivmore')) await page.click('#ivmore');
+}
 /** The language switch reloads the page: wait for the Hebrew page itself, not only the navigation (a flaky run under load, 18 Dec). */
 async function toHebrew(page) {
+  await menu(page);
   await Promise.all([page.waitForNavigation(), page.click('#ivsw')]);
   await page.waitForSelector('html[lang="he"]', { state: 'attached' });
   await page.waitForLoadState('load');
@@ -89,13 +95,14 @@ test('Pages look — when the plan, build and result pages are built — should 
       for (const name of Object.keys(PAGES)) {
         const page = await open(browser, files[name], vp, false);
         const who = at + ' ' + name;
+        await menu(page);
         assert.ok(await page.isVisible('#ivthb'), who + ': the theme menu');
         assert.ok(await page.isVisible('#ivsw'), who + ': the language switch');
         assert.deepEqual(await texts(page, '.steps-nav a'), ['Interview', 'Plan', 'Build', 'Result'], who + ': the stage marks');
         assert.deepEqual(await footBox(page), want, who + ': the footer is the interview\'s footer');
         assert.ok(await page.isVisible('.ivchatbtn'), who + ': the floating chat');
-        // the page marks sit in the footer (the build page has none: it only reports progress)
-        assert.equal(await page.locator('.foot .ivmkb').count(), name === 'build' ? 0 : 4, who + ': the page marks');
+        // no page marks in the footer, on any page (phone layout B, owner 18 Dec: the marks are typed in the chat only)
+        assert.equal(await page.locator('.foot .ivmkb, #marks').count(), 0, who + ': no page marks');
         // the theme menu keeps its choice
         await page.click('#ivthb'); await page.click('#ivthp [data-th="dark"]');
         assert.equal(await page.getAttribute('html', 'data-iv-theme'), 'dark', who);

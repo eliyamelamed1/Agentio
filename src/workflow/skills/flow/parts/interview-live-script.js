@@ -3,10 +3,10 @@
 // SOURCE into the page and calls them there.
 //   translateRuntime(X, PS): in Hebrew, swaps every English text of the page (exact strings X, then patterns PS), also after each redraw,
 //                            and mirrors the stylesheet's left/right rules.
-//   liveRuntime(C): the page marks as buttons, the theme menu, the task-details popup, the Understand screen with its Next button,
+//   liveRuntime(C): the ⋯ menu (phone), the theme menu, the task-details popup, the Understand screen with its Next button,
 //                   the one footer, the language switch, and the Back / Use recommended pair that lives in the footer.
 // C = { en: ui strings, he: ui strings, html: { en: {card, hd, bd}, he: {card, hd, bd} }, stage? }; the page's own ids are used as they
-// are. `stage` (plan, build, result) runs only the marks, the theme menu and the language switch: those pages have no Understand screen.
+// are. `stage` (plan, build, result) runs only the ⋯ menu, the theme menu and the language switch: those pages have no Understand screen.
 
 function translateRuntime(X, PS) {
   if (document.documentElement.lang !== 'he') return;
@@ -69,63 +69,16 @@ function liveRuntime(C) {
   var foot = document.querySelector('.foot');
   var actions = document.querySelector('.foot .actions');
 
-  // Send a text to the session as a comment on the page (the channel the Plan and Auto buttons use), else copy it
-  var deliver = async function (text, anchor, status) {
-    try {
-      var c = window.claude && window.claude.use ? await window.claude.use('comments') : null;
-      if (c && (await c.canSendToClaude()) === 'available') { await c.sendToClaude({ anchor: await c.anchorFor(anchor), text: text }); status.textContent = L.markSent; return; }
-    } catch (e) { /* no comments capability: copy */ }
-    try { await navigator.clipboard.writeText(text); status.textContent = L.markCopied; } catch (e) { status.textContent = text; }
-  };
-
-  // The page marks are buttons: Clear sends at once; the others open a short box for what, then send. The words of each line come from
-  // the page's own mark lines (they carry the project's name).
-  function markButtons() {
-    var mk = byId('marks');
-    if (!mk) return;
-    var lines = {};
-    mk.querySelectorAll('[data-page-mark]').forEach(function (li) { lines[li.getAttribute('data-page-mark')] = li.querySelector('code').textContent.trim(); });
-    Array.prototype.forEach.call(mk.querySelectorAll('p,ul'), function (n) { n.hidden = true; n.style.display = 'none'; });
-    var row = document.createElement('div');
-    row.className = 'ivmk';
-    var box = document.createElement('div');
-    box.className = 'ivmkbox';
-    box.hidden = true;
-    var input = document.createElement('input');
-    input.type = 'text';
-    input.placeholder = L.markPlaceholder;
-    input.setAttribute('aria-label', L.markPlaceholder);
-    var go = document.createElement('button');
-    go.type = 'button';
-    go.className = 'ivmkgo';
-    go.textContent = L.markSend;
-    box.appendChild(input);
-    box.appendChild(go);
-    var status = document.createElement('p');
-    status.className = 'ivmkst';
-    status.setAttribute('role', 'status');
-    status.textContent = L.markHint;
-    var cur = null;
-    [['clear', L.markClear], ['long', L.markLong], ['unclear', L.markUnclear], ['missing', L.markMissing]].forEach(function (m) {
-      var bt = document.createElement('button');
-      bt.type = 'button';
-      bt.className = 'ivmkb';
-      bt.textContent = m[1];
-      bt.setAttribute('aria-pressed', 'false');
-      bt.addEventListener('click', function () {
-        row.querySelectorAll('.ivmkb').forEach(function (x) { x.setAttribute('aria-pressed', String(x === bt)); });
-        cur = m;
-        if (m[0] === 'clear') { box.hidden = true; deliver(lines.clear, bt, status); } else { box.hidden = false; input.value = ''; input.focus(); }
-      });
-      row.appendChild(bt);
-    });
-    go.addEventListener('click', function () { if (cur) deliver(lines[cur[0]] + ' ' + (input.value.trim() || cur[1]), go, status); });
-    input.addEventListener('keydown', function (e) { if (e.key === 'Enter') go.click(); });
-    mk.appendChild(row);
-    mk.appendChild(box);
-    mk.appendChild(status);
-    // into the footer, before the buttons
-    if (foot && actions) { foot.insertBefore(mk, actions); mk.classList.add('ivinfoot'); var b = mk.querySelector('b'); if (b) b.textContent = mk.getAttribute('data-page') === 'result' ? L.markFirst : L.howWas; }
+  // The ⋯ menu (phone only: on a wide screen the button is hidden and its box shows its contents in the bar): the theme menu and the
+  // language switch. A click outside it or Esc closes it.
+  function moreMenu() {
+    var mb = byId('ivmore'), mp = byId('ivmorep');
+    if (!mb || !mp) return;
+    var set = function (open) { mp.classList.toggle('open', open); mb.setAttribute('aria-expanded', String(open)); };
+    mb.setAttribute('aria-label', L.menu);
+    mb.addEventListener('click', function (e) { e.stopPropagation(); set(!mp.classList.contains('open')); });
+    document.addEventListener('click', function (e) { if (mp.classList.contains('open') && !mp.contains(e.target)) set(false); });
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && mp.classList.contains('open')) { set(false); mb.focus(); } });
   }
 
   // The theme menu: one button with the current theme, a small menu of named previews; the choice is kept (localStorage may be absent)
@@ -247,10 +200,10 @@ function liveRuntime(C) {
     sync();
   }
 
-  markButtons();
+  moreMenu();
   themeMenu();
   languageSwitch();
-  if (C.stage) return; // the plan, build and result pages: the top bar, the marks in the footer, the themes and the language are all they take
+  if (C.stage) return; // the plan, build and result pages: the top bar, the themes and the language are all they take
   detailsPopup();
   var showUnderstand = understandScreen();
   dropSectionOne();

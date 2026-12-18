@@ -115,14 +115,11 @@ test('a view with one picture shows just that one, labelled; the other view with
   assert.match(desk, /After/); assert.doesNotMatch(desk, /Before/); assert.equal((desk.match(/<img /g) || []).length, 1);
 });
 
-test('the page marks lead the page, with the lines build-page.js gives; a home names the project', () => {
+test('the page leads with no marks (phone layout B, owner 18 Dec: no page shows them), the same as build-page.js gives; in a home too', () => {
   const h = resultPage(full(), ctxFull()); const old = B.render('explain', full(), ctxFull());
-  const lines = old.match(/<code>flow page [^<]*<\/code>/g); assert.equal(lines.length, 4);
-  for (const l of lines) assert.ok(h.includes(l), 'the line to copy: ' + l);
-  assert.match(h, /<div class="pmarks first" id="marks" data-page="result"/); assert.match(h, /Mark this page first/); assert.match(h, /closes the flow/);
-  for (const k of ['clear', 'long', 'unclear', 'missing']) assert.ok(h.includes('data-page-mark="' + k + '"'), k);
-  assert.ok(h.indexOf('id="marks"') < h.indexOf('class="cols2"') + h.slice(h.indexOf('class="cols2"')).indexOf('<section') && h.indexOf('id="marks"') < h.indexOf('class="fsec'), 'before every other part of the page');
-  const plain = resultPage(full(), Object.assign(ctxFull(), { markName: null })); assert.ok(plain.includes('<code>flow page clear</code>'));
+  for (const page of [h, old]) assert.doesNotMatch(page, /<code>flow page |class="pmarks|id="marks"|data-page-mark|Mark this page first/);
+  assert.ok(h.indexOf('class="fsec') > h.indexOf('class="cols2"'), 'the page\'s own parts lead it');
+  const plain = resultPage(full(), Object.assign(ctxFull(), { markName: null })); assert.ok(!plain.includes('flow page clear'));
   const evil = resultPage(full(), Object.assign(ctxFull(), { markName: '<b>x</b>' })); assert.ok(!evil.includes('<b>x</b>'));
 });
 test('the data bridge: the very NOTE and X lines build-page.js writes for the same data, so the hooks read the same items', () => {
@@ -211,7 +208,7 @@ test('text from the data is escaped', () => {
 test('a plain result (no flow behind it, nothing recorded) builds: no lead parts, no stamp, no panel', () => {
   const h = resultPage(base(), {});
   assert.doesNotMatch(h, /Extra files I changed|Needs you \(|What I did past a rule|id="reporting"|name="flow-result"|id="shots"/);
-  assert.match(h, /id="marks"/); assert.ok(bridge(h, 'NOTE') && bridge(h, 'X'));
+  assert.doesNotMatch(h, /id="marks"/, 'no page marks'); assert.ok(bridge(h, 'NOTE') && bridge(h, 'X'));
   assert.ok(SU.pageProblems !== undefined);
 });
 

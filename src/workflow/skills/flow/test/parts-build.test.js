@@ -39,8 +39,8 @@ test('Step N of 9 names the flow step, and the page has no foot', () => {
   const h = buildPage(data());
   assert.match(h, /Step 4 of 9: Build/);
   assert.match(buildPage(Object.assign(data(), { step: 7 })), /Step 7 of 9: Review/);
-  // the live look (every page, 18 Dec) gives every page the same footer box; on the build page it stays empty: no button, no marks
-  assert.match(h, /<div class="foot"><div class="ivinfoot ivnomk" aria-hidden="true"><\/div><div class="actions"><\/div><\/div>/);
+  // the live look (every page, 18 Dec) gives every page the same footer box; on the build page it stays empty: no button (and no page marks on any page)
+  assert.match(h, /<div class="foot"><div class="actions"><\/div><\/div>/);
   assert.equal((h.match(/class="foot"/g) || []).length, 1);
 });
 test('nav: stage Build is current, Interview and Plan are done', () => {

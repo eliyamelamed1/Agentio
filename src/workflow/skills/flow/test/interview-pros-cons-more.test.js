@@ -107,10 +107,11 @@ test('the page\'s own words are plain: the left column is "Understand" with the 
   assert.doesNotMatch(visible, /read-back|readback|This is what I understood/i, 'the words the user did not understand stay off the page');
 });
 
-// ---- the "What was unclear" box: replaced by the page marks (flow page unclear: ...), which the same hook path keeps ----
-test('every questions page carries the marks, with the "unclear:" line to copy, above the buttons that send the answer', () => {
+// ---- the "What was unclear" box: replaced by the page marks (flow page unclear: ...), which the same hook path keeps; since the phone
+// layout B (owner, 18 Dec) the marks are typed in the chat only, the page shows no line to copy ----
+test('every questions page carries no marks and no "unclear:" line to copy; the buttons that send the answer stay', () => {
   const r = build(page()); assert.equal(r.code, 0, r.err);
-  assert.match(r.html, /<code>flow page unclear:<\/code>/); assert.ok(r.html.indexOf('id="marks"') < r.html.indexOf('id="auto"'));
+  assert.doesNotMatch(r.html, /<code>flow page unclear:<\/code>|id="marks"/); assert.ok(r.html.includes('id="auto"'));
   assert.doesNotMatch(r.html, /id="unclear"/, 'the old box is gone: one way to say what was unclear');
 });
 

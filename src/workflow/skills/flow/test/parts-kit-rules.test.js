@@ -1,7 +1,7 @@
 'use strict';
-// T11: the new-look pages keep the kit's page rules (pages.md): the page marks, the "What we change" picture, the files the plan missed.
+// T11: the new-look pages keep the kit's page rules (pages.md): the "What we change" picture, the files the plan missed; and, since the
+// phone layout B (owner, 18 Dec), no page marks on any page (parts/index.js no longer has marksHtml).
 // API under test:
-//   parts/index.js        marksHtml(page, name)  the four mark lines (clear, long:, unclear:, missing:) as copyable lines; name prefixes them
 //   parts/plan.js         planPage(data, ctx)    ctx = { reply, markName, modules, missed }; modules = { m, dir } | { none: true }; missed = the
 //                         content of .flow/plan-missed.json ({ missed: [{ file, kind, source, task }], notes })
 //   parts/result.js       resultPage(data, ctx)  ctx.modules as for the plan
@@ -52,25 +52,20 @@ test('no part requires plan-page.js or build-page.js, not even in a comment-free
   }
 });
 
-test('marksHtml: the four lines to copy, the project name in a home, the result page first and before the ok', () => {
-  const h = marksHtml('plan', 'shop');
-  for (const k of KEYS) assert.ok(h.includes('<code>flow page shop ' + k + '</code>'), k);
-  assert.match(h, /data-page="plan"/); assert.match(h, /id="marks"/); assert.doesNotMatch(h, /class="pmarks first"/);
-  const bare = marksHtml('interview', ''); for (const k of KEYS) assert.ok(bare.includes('<code>flow page ' + k + '</code>'), k);
-  const r = marksHtml('result', null); assert.match(r, /class="pmarks first"/); assert.match(r, /Mark this page first/); assert.match(r, /closes the flow/);
-  assert.ok(!marksHtml('plan', '<b>x</b>').includes('<b>x</b>'), 'the name is escaped');
+// The phone layout B (owner, 18 Dec): no page shows the marks; they are typed in the chat only (the engine's verbs stay)
+test('marksHtml is gone: the parts library has no page-marks part, and no part writes one', () => {
+  assert.equal(marksHtml, undefined, 'parts/index.js exports no marksHtml');
+  for (const f of fs.readdirSync(PARTS).filter((x) => x.endsWith('.js') || x.endsWith('.css'))) {
+    const src = fs.readFileSync(path.join(PARTS, f), 'utf8');
+    assert.doesNotMatch(src, /pmarks|data-page-mark|ivmkb|marksHtml/, f);
+  }
 });
-test('the marks are on the interview, plan and result pages, above the approval line (result: first)', () => {
-  const pl = planPage(planData(), { markName: 'shop' });
-  for (const k of KEYS) assert.ok(pl.includes('<code>flow page shop ' + k + '</code>'), 'plan ' + k);
-  assert.match(pl, /data-page="plan"/); assert.ok(pl.indexOf('id="marks"') < pl.indexOf('class="foot"'), 'plan: marks above the foot with Approve');
-  const iv = interviewPage(ask(), { markName: 'shop' });
-  for (const k of KEYS) assert.ok(iv.includes('<code>flow page shop ' + k + '</code>'), 'interview ' + k);
-  assert.match(iv, /data-page="interview"/); assert.ok(iv.indexOf('id="marks"') < iv.indexOf('class="foot"'));
-  const rs = resultPage(resultData(), { markName: 'shop' });
-  for (const k of KEYS) assert.ok(rs.includes('<code>flow page shop ' + k + '</code>'), 'result ' + k);
-  assert.match(rs, /class="pmarks first" id="marks" data-page="result"/); assert.ok(rs.indexOf('id="marks"') < rs.indexOf('class="fsec'), 'result: marks first');
-  for (const h of [planPage(planData()), interviewPage(ask())]) assert.ok(h.includes('<code>flow page clear</code>'), 'no home: no name');
+test('no marks on the interview, plan and result pages, in a home or not; each keeps its footer', () => {
+  const pages = { plan: planPage(planData(), { markName: 'shop' }), interview: interviewPage(ask(), { markName: 'shop' }), result: resultPage(resultData(), { markName: 'shop' }) };
+  for (const [name, h] of Object.entries(pages).concat([['plan, no home', planPage(planData())], ['interview, no home', interviewPage(ask())]])) {
+    for (const k of KEYS) assert.ok(!h.includes('flow page shop ' + k) && !h.includes('<code>flow page ' + k), name + ' ' + k);
+    assert.doesNotMatch(h, /id="marks"|class="pmarks/, name); assert.match(h, /class="foot"/, name);
+  }
 });
 
 test('What we change: the modules picture with the touched boxes marked + new and ~ changed, on the plan and the result page', () => {

@@ -95,7 +95,7 @@ test('overview command line: a new folder without a box, or no modules.json, fai
 test('plan page: "What we change" marks the touched boxes ~ (exists) or + (new folder), the rest stay plain', () => {
   const dir = project(); const d = fx('plan'); d.tasks[0].files.push('tools/gen.js', 'README.md');
   const html = B.render('plan', d, { modules: { m: MODS(), dir } });
-  const i = html.indexOf('id="wchange"'); assert.ok(i > html.indexOf('data-ticket='), 'in the right column, after the tickets'); assert.ok(i < html.indexOf('id="marks"'), 'before the marks');
+  const i = html.indexOf('id="wchange"'); assert.ok(i > html.indexOf('data-ticket='), 'in the right column, after the tickets'); assert.ok(i < html.indexOf('class="foot"'), 'before the footer (the page has no marks since the phone layout B)');
   const fig = html.slice(i, html.indexOf('</section>', i));
   assert.match(fig, /What we change/);
   assert.match(fig, /data-mx="src" data-mark="~"/, 'src/ exists: changed');

@@ -6,7 +6,7 @@
 //   Cost & limits (Price, Waves of decision 0031, Not doing, Risk in a popover). Right: Spec (the agreed lines as When -> Then) and Tickets
 //   (one row per task, its title opens the ticket in a popover), Total. Foot: Change plan, Approve ("/flow ok" is copied).
 // Works with the older plan.json (no parts, no page, no estimate): every row falls back to what the plan has, a missing number is a dash.
-const { esc, icon, list, text, sentence, sectionHeader, table, shell, marksHtml } = require('./index.js');
+const { esc, icon, list, text, sentence, sectionHeader, table, shell } = require('./index.js');
 const { changePicture } = require('./change-picture.js');
 const { validate } = require('./validate.js');
 const fs = require('fs');
@@ -243,9 +243,7 @@ const scriptOf = (reply) => '(function(){'
   + 'impl.addEventListener("click",function(){press(impl,"implement",reply,".")});'
   + 'chg.addEventListener("click",function(){st.textContent="Write what to change in the chat."})})();';
 
-// ctx (optional) = { reply, markName, modules, missed, type }: reply is the word Approve copies ("/flow ok"; a chat passes "ok"); markName
-// the
-// project in a home (the marks' lines); modules { m, dir } | { none: true } (the "What we change" picture); missed the content of
+// ctx (optional) = { reply, modules, missed, type }: reply is the word Approve copies ("/flow ok"; a chat passes "ok"); modules { m, dir } | { none: true } (the "What we change" picture); missed the content of
 // .flow/plan-missed.json (the files the plan missed, under their tickets); type the flow's type (a research plan has no picture line).
 function planPage(data, ctx) {
   const c = ctx || {};
@@ -258,7 +256,7 @@ function planPage(data, ctx) {
   const against = againstBox(data);
   const left = '<div class="a">' + against + missedCount(c.missed) + understand(data) + '</div>';
   const right = '<div class="b"><p class="colhead2">Work breakdown</p>' + specSection(data) + ticketsSection(data, ms)
-    + changePicture('plan', data, c) + marksHtml('plan', c.markName) + '</div>';
+    + changePicture('plan', data, c) + '</div>';
   const html = shell({
     title: 'Plan: ' + title, task: title, stage: 'plan', done: ['interview'], body: (ms.length || against ? MISS_CSS : '') + '<div class="cols2">' + left + right + '</div>',
     buttons: [{ label: 'Change plan', id: 'chg', kind: 'secondary' }, { label: 'Implement', id: 'impl', kind: 'secondary' }, { label: 'Auto', id: 'ok', kind: 'primary' }], script: scriptOf(text(c.reply) || REPLY),

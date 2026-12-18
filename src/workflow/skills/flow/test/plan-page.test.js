@@ -32,9 +32,10 @@ const PAGE = {
 };
 const withPage = () => plan((d) => { d.spec.page = JSON.parse(JSON.stringify(PAGE)); });
 
-test('The plan page reads top to bottom: Understand, Check, Cost & limits, then the Spec and the tickets, the marks, and the answer buttons', () => {
+test('The plan page reads top to bottom: Understand, Check, Cost & limits, then the Spec and the tickets, and the answer buttons', () => {
   const s = html(withPage());
-  const marks = ['>Understand<', '>Check<', '>Cost &amp; limits<', 'id="spec"', 'data-ticket="T1"', 'id="marks"', 'id="chg"', 'id="ok"'];
+  assert.ok(!s.includes('id="marks"'), 'no page marks (phone layout B, owner 18 Dec)');
+  const marks = ['>Understand<', '>Check<', '>Cost &amp; limits<', 'id="spec"', 'data-ticket="T1"', 'id="chg"', 'id="ok"'];
   marks.reduce((prev, m) => { const i = at(s, m); assert.ok(i > prev, m + ' is in order'); return i; }, -1);
   assert.equal(count(s, /<details/g), 0, 'nothing is folded: the details sit in popovers a click opens');
   assert.equal(count(s, /<div class="pop" id="[^"]+" popover>/g), count(s, /class="pop"/g), 'every popover starts closed (the popover attribute)');
