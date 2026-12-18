@@ -187,6 +187,17 @@ test('a repo of its own inside a home, a flow open in a worktree of that home: r
   assert.equal(r.code, 1); assert.match(r.err, /a flow is open in this home \(w\)/);
 });
 
+test('parts: the install fails while part 2 takes part 1: the merge is undone, no MERGE_HEAD left, tree clean', () => {
+  const { d, origin } = home();
+  closed(d, { before: () => { git(d, 'branch feat/p1'); commit(d, 'src/two.js', 'part two\n'); } });
+  git(d, 'branch -m feat/p2'); setState(d, { parts: [{ n: 1, title: 'one', tasks: ['T1'] }, { n: 2, title: 'two', tasks: ['T2'] }] });
+  git(d, 'switch -q feat/p1'); assert.equal(ship(d, '--part', '1').code, 0); git(d, 'switch -q feat/p2'); const before = head(d);
+  process.env.FAKE_INSTALL_FAIL = '1'; let r; try { r = ship(d, '--part', '2'); } finally { delete process.env.FAKE_INSTALL_FAIL; }
+  assert.equal(r.code, 1); assert.match(r.err, /disk full/);
+  assert.notEqual(git(d, 'rev-parse -q --verify MERGE_HEAD').status, 0, 'no merge left in progress');
+  assert.equal(head(d), before); assert.equal(git(d, 'status --porcelain').stdout, ''); assert.ok(!remoteHas(origin, 'feat/p2'));
+});
+
 test('a repo that is not a home: no install, no commit; its stale .claude/ still stops ship at the check', () => {
   const { d, origin } = home(false); closed(d); const before = head(d);
   const r = ship(d); assert.equal(r.code, 1); assert.match(r.err, /install\.js --home --check/);

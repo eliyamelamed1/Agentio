@@ -73,11 +73,12 @@ function refresh(dir, o) {
   if (!again) { const why = unverified(dir, git, state); if (why) return { stop: why }; }
   let merging = false;
   let below = null;
-  const undo = () => {
-    if (merging) git(dir, ['merge', '--abort']);
-    git(dir, ['restore', '--source=HEAD', '--staged', '--worktree', '--', '.claude']);
+  // Restore first, then abort: git refuses to abort a merge whose staged files the install has rewritten (MERGE_HEAD would stay).
+  const undo = (more) => {
+    git(dir, ['restore', '--source=HEAD', '--staged', '--worktree', '--', '.claude'].concat(more || []));
     const made = added();
     if (made.length) git(dir, ['clean', '-fq', '--'].concat(made));
+    if (merging) git(dir, ['merge', '--abort']);
   };
   const added = () => list(git(dir, ['ls-files', '-o', '--exclude-standard', '--', '.claude'])).filter((f) => !own.has(f));
   if (part > 1) {
@@ -102,7 +103,7 @@ function refresh(dir, o) {
     return { stop: '`node install.js --home .` ' + (r.error && r.error.code === 'ETIMEDOUT' ? 'did not end within ' + INSTALL_SEC + ' s' : 'failed: ' + String(said || 'exit ' + r.status).trim().slice(0, 300)) + '. .claude/ is back as committed; nothing was pushed.' };
   }
   const elsewhere = list(git(dir, ['diff', '--name-only', 'HEAD'])).filter((f) => !inCopy(f));
-  if (elsewhere.length) { undo(); git(dir, ['restore', '--source=HEAD', '--staged', '--worktree', '--'].concat(elsewhere)); return { stop: 'install.js --home changed files outside .claude/ (' + elsewhere.slice(0, 3).join(', ') + '): put back; commit them yourself if they belong, then ship again. Nothing was pushed.' }; }
+  if (elsewhere.length) { undo(elsewhere); return { stop: 'install.js --home changed files outside .claude/ (' + elsewhere.slice(0, 3).join(', ') + '): put back; commit them yourself if they belong, then ship again. Nothing was pushed.' }; }
   git(dir, ['add', '-u', '--', '.claude']);
   const made = added();
   if (made.length) git(dir, ['add', '--'].concat(made));
