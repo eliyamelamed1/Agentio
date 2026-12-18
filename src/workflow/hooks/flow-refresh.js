@@ -56,7 +56,8 @@ function refresh(dir, o) {
   const undo = () => {
     if (merging) git(dir, ['merge', '--abort']);
     git(dir, ['restore', '--source=HEAD', '--staged', '--worktree', '--', '.claude']);
-    const made = added(); if (made.length) git(dir, ['clean', '-fq', '--'].concat(made));
+    const made = added();
+    if (made.length) git(dir, ['clean', '-fq', '--'].concat(made));
   };
   const added = () => list(git(dir, ['ls-files', '-o', '--exclude-standard', '--', '.claude'])).filter((f) => !own.has(f));
   if (part > 1) {
@@ -80,7 +81,9 @@ function refresh(dir, o) {
   }
   const elsewhere = list(git(dir, ['diff', '--name-only', 'HEAD'])).filter((f) => !inCopy(f));
   if (elsewhere.length) { undo(); git(dir, ['restore', '--source=HEAD', '--staged', '--worktree', '--'].concat(elsewhere)); return { stop: 'install.js --home changed files outside .claude/ (' + elsewhere.slice(0, 3).join(', ') + '): put back; commit them yourself if they belong, then ship again. Nothing was pushed.' }; }
-  git(dir, ['add', '-u', '--', '.claude']); const made = added(); if (made.length) git(dir, ['add', '--'].concat(made));
+  git(dir, ['add', '-u', '--', '.claude']);
+  const made = added();
+  if (made.length) git(dir, ['add', '--'].concat(made));
   const staged = git(dir, ['diff', '--cached', '--quiet']).ok === false;
   if (!staged && !merging) return { lines: [] };
   const subject = SUBJECT + (state && state.issue ? ' (#' + state.issue + ')' : '');
