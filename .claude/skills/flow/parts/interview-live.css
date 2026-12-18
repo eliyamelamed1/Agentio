@@ -27,7 +27,7 @@ html[lang=he] body,html[lang=he] button,html[lang=he] input,html[lang=he] textar
 
 /* Understand: the task card (left) */
 .ivcard{background:var(--accent-soft);border:1px solid color-mix(in srgb,var(--accent) 20%,transparent);border-radius:12px;padding:16px 18px 14px;margin:8px 0 12px}
-.topnav h1{display:none!important}
+body:not(.ivs) .topnav h1{display:none!important}
 .ivcard .nm{margin:6px 0 10px;padding:0 0 10px;border-bottom:1px solid color-mix(in srgb,var(--accent) 20%,transparent);font-size:13px;font-weight:600;color:var(--ink-2)}
 .ivcard .k{margin:0;font-size:11px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:var(--accent)}
 .ivcard h3{margin:4px 0 6px;font-size:16.5px;font-weight:650;line-height:1.35;color:var(--ink)}
@@ -65,12 +65,22 @@ html[lang=he] body,html[lang=he] button,html[lang=he] input,html[lang=he] textar
 .foot .ivq .ivsb,.foot .ivnext{font-size:14px!important;font-weight:500!important;padding:9px 16px!important;line-height:1.2!important;min-height:38px}
 body.iv-u-on .foot .actions > :not(.ivnext){display:none!important}body:not(.iv-u-on) .foot .ivnext{display:none!important}
 @media(max-width:860px){
-  .ivinfoot>b,.ivinfoot .ivmkst{display:none}.foot{gap:8px}
+  .ivinfoot>b,.ivinfoot .ivmkst{display:none!important}.foot{gap:8px}
   .foot .actions{width:100%!important;flex-wrap:nowrap!important;gap:8px!important}
   .foot .ivq{flex:2;display:flex;gap:8px;min-width:0}
   .foot .ivq .ivsb,.foot .actions .btn{flex:1 1 0;min-width:0;padding-inline:8px!important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .ivinfoot .ivmkbox input{width:auto;flex:1}
 }
+
+/* the plan, build and result pages (body.ivs): the same footer box as the interview's (buttons the same size, an empty row kept for a page
+   with none), the task name kept in the top bar, a page's status line as a note above the footer instead of a line inside it */
+.foot .actions{min-height:38px}.ivinfoot{min-height:28px;flex-wrap:nowrap}.ivnomk{flex:1}
+.foot .actions .btn{font-size:14px!important;font-weight:500!important;padding:9px 16px!important;line-height:1.2!important;min-height:38px}
+.foot{position:relative}.foot > .status-line{position:absolute;inset-inline-start:20px;bottom:calc(100% + 8px);margin:0!important;padding:6px 12px;border:1px solid var(--line);border-radius:8px;background:var(--surface);box-shadow:0 6px 18px color-mix(in srgb,var(--ink) 12%,transparent);font-size:13px;z-index:44}.foot > .status-line:empty{display:none}
+:root[data-iv-theme=dark] .fb.problems .stat.lead .fig{color:var(--ink)}
+body.ivs .topnav h1{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@media(min-width:861px){body.ivs .topnav h1{max-width:34vw}}
+@media(max-width:860px){body.ivs .topnav h1{white-space:normal}}
 
 /* colour themes: each sets the page's own tokens; the menu in the top bar keeps the choice */
 :root{--pane:#EEEFF6}

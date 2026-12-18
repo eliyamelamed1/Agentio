@@ -2,9 +2,10 @@
 // The live look's one floating chat: the page's script runs chat() (its SOURCE is written into the page, like interview-script.js's
 // runtime). It opens large and quiet; a reference (a question, or one of its options) comes from an "Ask" button next to it.
 // Claude answers through the page's own "sample" capability; "Send to the session" hands the message, with its reference, to the
-// working session through the page's comment channel. Page globals: D (the data of this page).
+// working session through the page's comment channel. Page globals: D (the data of the interview page). `stage` (plan, build, result):
+// the same chat on those pages, with the page's text as its context and no question or option to point at.
 /* global D */
-function chat() {
+function chat(stage) {
   var he = document.documentElement.lang === 'he';
   var T = he ? {
     title: 'צ\'אט עם Claude', open: 'צ\'אט', ask: 'שאל', about: 'על', q: 'שאלה', opt: 'אפשרות',
@@ -17,6 +18,7 @@ function chat() {
     copied: 'Copied: paste it in the session chat', empty: 'Ask about the task or a question, or press "Ask" next to a question or option.', thinking: 'Thinking…', close: 'Close', clear: 'Remove reference',
     noAsk: 'The page\'s Claude is not available here; sent to the session instead.', fromChat: 'From the page chat'
   };
+  if (stage) T.empty = he ? 'שאל על הדף, או בקש שינוי.' : 'Ask about this page, or request a change.';
   var data = typeof D !== 'undefined' ? D : null;
   var Q = data && data.q ? data.q : [];
   var ref = null;
@@ -85,6 +87,11 @@ function chat() {
 
   // The context the page's Claude gets: the task, every question with its options, and the reference.
   var context = function () {
+    if (stage) { // the plan, build and result pages: the page's own text is the context
+      var body = document.querySelector('.inner');
+      return 'You answer the owner inside the ' + stage + ' page of the task "' + document.title + '". Answer in ' + (he ? 'Hebrew' : 'English') + ', short and plain.\nThe page says:\n'
+        + (body ? body.innerText : '').slice(0, 9000);
+    }
     var lines = ['You answer the owner inside the interview page of the task "' + (data ? data.title : '') + '". Answer in ' + (he ? 'Hebrew' : 'English') + ', short and plain.'];
     if (data && data.who) lines.push('Who it is for: ' + data.who);
     Q.forEach(function (q, k) {

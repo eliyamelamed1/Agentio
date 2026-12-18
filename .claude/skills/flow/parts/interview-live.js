@@ -5,6 +5,7 @@
 //   - one footer on every screen; Back, Use recommended, Next, Plan, Auto and the page marks live in it
 //   - a Hebrew/English switch in the top corner that changes everything (UI text, data, rtl, the Heebo font)
 //   - a task-details popup, colour themes (kept in localStorage), one floating chat that can point at a question or an option
+// stagePage() gives the plan, build and result pages the same top bar, footer, themes, language switch and chat (UI text only).
 // The Heebo font is a link to the font host (the one address this look uses); the plain page has no address at all.
 // What the browser runs is in interview-live-script.js and interview-chat.js; the CSS is interview-live.css; the Hebrew UI text is
 // interview-he.json (ui: the look's own strings, exact + patterns: the plain page's strings, swapped in the browser).
@@ -24,7 +25,7 @@ const UI_EN = {
   about: 'About the task', details: 'Task details', close: 'Close', behaviours: 'The behaviours', decided: 'Already decided', notDoing: 'Not doing',
   understand: 'Understand', next: 'Next: questions →', back: '← Back', useRecommended: 'Use recommended', howWas: 'How was this page?',
   markClear: 'Clear', markLong: 'Too long', markUnclear: 'Unclear', markMissing: 'Missing something', markPlaceholder: 'What exactly? (optional)',
-  markSend: 'Send', markSent: 'Sent to Claude', markCopied: 'Copied: paste it in the chat', markHint: 'A mark approves nothing.', theme: 'Color theme',
+  markSend: 'Send', markSent: 'Sent to Claude', markCopied: 'Copied: paste it in the chat', markHint: 'A mark approves nothing.', markFirst: 'Mark before your ok: it closes the flow', theme: 'Color theme',
   openOne: '1 open question', openMany: '{n} open questions', decidedOne: '1 decision already made', decidedMany: '{n} decisions already made',
 };
 
@@ -98,14 +99,14 @@ function detailsHtml(d, ui) {
 }
 
 // ---- the top bar: task details, theme menu, language switch; and the popup they open
-function topHtml() {
+function topHtml(withDetails) {
   const themes = THEMES.map(([id, bg, pane, ac, en, he]) => '<button type="button" role="menuitemradio" data-th="' + id + '" data-en="' + esc(en) + '" data-he="' + esc(he) + '" aria-checked="false">'
     + '<span class="pv" style="background:' + bg + '"><i style="background:' + pane + '"></i><b style="background:' + ac + '"></b></span><span class="tx"></span></button>').join('');
-  return '<div class="ivtop"><button type="button" class="ivsb ivdet" id="ivdet"></button>'
+  return '<div class="ivtop">' + (withDetails ? '<button type="button" class="ivsb ivdet" id="ivdet"></button>' : '')
     + '<div class="ivth" id="ivth"><button type="button" class="ivthb" id="ivthb" aria-haspopup="true" aria-expanded="false"><span class="sw"></span><span class="nm"></span></button>'
     + '<div class="ivthp" id="ivthp" role="menu" hidden>' + themes + '</div></div>'
     + '<button type="button" class="ivsw" id="ivsw" role="switch" aria-label="עברית / English"><span class="l-en">EN</span><span class="tr"><span class="kn"></span></span><span class="l-he">עב</span></button></div>'
-    + '<dialog class="ivdlg" id="ivdlg" aria-labelledby="ivdlgh"><div id="ivdlgb"></div></dialog>';
+    + (withDetails ? '<dialog class="ivdlg" id="ivdlg" aria-labelledby="ivdlgh"><div id="ivdlgb"></div></dialog>' : '');
 }
 
 // the popup's rules, copied for the Understand screen's right pane (the same facts, the same look)
@@ -123,6 +124,16 @@ const replaceOnce = (page, find, put, what) => {
   return page.replace(find, () => put);
 };
 
+// The pieces every live page shares, whatever its stage: the early script (saved language and theme), the font and the stylesheet
+// (plus `css`, the page's own extra rules), the top bar's html (`top`: theme menu, language switch) and the browser scripts that follow
+// the page's own (`tail`).
+function dress(page, o) {
+  let out = replaceOnce(page, '<head>', '<head>' + EARLY, '<head>');
+  out = replaceOnce(out, '</head>', FONT_LINK + (o.css || '') + '<style>' + CSS + '</style></head>', '</head>');
+  out = replaceOnce(out, '</ol></nav>', '</ol>' + o.top + '</nav>', 'top bar');
+  return replaceOnce(out, '</body></html>', o.tail + '</body></html>', 'page end');
+}
+
 // plainPage(data, ctx) -> the plain page's html; pageData(data) -> the data its script holds
 function livePage(data, ctx, plainPage, pageData) {
   const heData = hebrewData(data);
@@ -134,10 +145,28 @@ function livePage(data, ctx, plainPage, pageData) {
 
   let page = plainPage(enData, ctx);
   page = replaceOnce(page, 'const D = ', HE_DATA_PRELUDE(pageData(heData)), 'const D');
-  page = replaceOnce(page, '<head>', '<head>' + EARLY, '<head>');
-  page = replaceOnce(page, '</head>', FONT_LINK + '<style>' + understandCss() + '</style><style>' + CSS + '</style></head>', '</head>');
-  page = replaceOnce(page, '</ol></nav>', '</ol>' + topHtml() + '</nav>', 'top bar');
-  return replaceOnce(page, '</body></html>', call(translateRuntime, [exact, HE.patterns]) + call(liveRuntime, [Object.assign({}, ui, { html })]) + call(chat, []) + '</body></html>', 'page end');
+  return dress(page, {
+    css: '<style>' + understandCss() + '</style>', top: topHtml(true),
+    tail: call(translateRuntime, [exact, HE.patterns]) + call(liveRuntime, [Object.assign({}, ui, { html })]) + call(chat, []),
+  });
 }
 
-module.exports = { livePage, UI_EN, hebrewData };
+// ---- the plan, build and result pages: the same dress around a stage page (shell() output) ----
+// Their text is the page's own English; the Hebrew switch changes the UI strings (HE.stage: labels, table heads, buttons), not the data
+// of the page (its titles, rules and tickets stay as written). The page has the same fixed footer as the interview: its own buttons
+// (ids and listeners untouched) and the page marks; a page with no footer (build) gets an empty one.
+const NO_FOOT = '<div class="foot"><div class="actions"></div></div>';
+const NO_MARKS = '<div class="ivinfoot ivnomk" aria-hidden="true"></div>'; // keeps the room the marks take, so the footer is the same box
+function stagePage(plain, stage) {
+  let page = plain.includes('<div class="foot">') ? plain : replaceOnce(plain, '</main>', NO_FOOT + '</main>', 'main');
+  if (!page.includes('id="marks"')) page = replaceOnce(page, '<div class="foot">', '<div class="foot">' + NO_MARKS, 'footer');
+  page = replaceOnce(page, '<body>', '<body class="ivs">', '<body>');
+  const exact = Object.assign({}, HE.exact, HE.stage.exact);
+  const patterns = HE.stage.patterns.concat(HE.patterns);
+  return dress(page, {
+    top: topHtml(false),
+    tail: call(translateRuntime, [exact, patterns]) + call(liveRuntime, [{ en: UI_EN, he: HE.ui, html: { en: {}, he: {} }, stage }]) + call(chat, [stage]),
+  });
+}
+
+module.exports = { livePage, stagePage, UI_EN, hebrewData };

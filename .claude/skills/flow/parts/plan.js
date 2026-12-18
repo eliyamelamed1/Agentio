@@ -252,10 +252,11 @@ function planPage(data, ctx) {
   const left = '<div class="a">' + against + missedCount(c.missed) + understand(data) + '</div>';
   const right = '<div class="b"><p class="colhead2">Work breakdown</p>' + specSection(data) + ticketsSection(data, ms)
     + changePicture('plan', data, c) + marksHtml('plan', c.markName) + '</div>';
-  return shell({
+  const html = shell({
     title: 'Plan: ' + title, task: title, stage: 'plan', done: ['interview'], body: (ms.length || against ? MISS_CSS : '') + '<div class="cols2">' + left + right + '</div>',
     buttons: [{ label: 'Change plan', id: 'chg', kind: 'secondary' }, { label: 'Approve', id: 'ok', kind: 'primary' }], script: scriptOf(text(c.reply) || REPLY),
   });
+  return data.look === 'live' ? require('./interview-live.js').stagePage(html, 'plan') : html; // opt-in look: the same dress as the interview's
 }
 
 module.exports = { planPage, notDoing, mins };
