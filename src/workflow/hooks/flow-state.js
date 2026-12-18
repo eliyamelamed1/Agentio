@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 'use strict';
 // The one way to open a flow and to move between phases. Not a Claude Code event: the agent calls it.
-//   start <type> "<task>" | asked | serve (flow-serve.js) | next | task <id> | red | verify | status | hash | plan-diff | test-changes | waves | need "<text>" | replan [--start|--cancel] (flow-replan.js)
+// start <type> "<task>" | asked | serve (flow-serve.js) | next | task <id> | red | verify | status | hash | plan-diff | test-changes |
+// waves | need "<text>" | replan [--start|--cancel] (flow-replan.js)
 //   auto-ok: in Auto mode only, the agent approves the plan a fresh critic signed (flow-approve.js)
 //   extra <file> "<why>": a file the plan missed, opened for the current task with its reason (flow-extra.js)
 //   unlock <test file>: a wrong locked test opens for the one fix the supervisor signed in .flow/UNLOCK-<task>.md (flow-unlock.js)
@@ -238,14 +239,17 @@ if (verb === 'status') { let got = []; try { const R = L.guard('receipts'); got 
 if (verb === 'asked') {
   if (state.phase !== 'questions') fail('asked is for the questions phase only.');
   if (!exists('questions.html')) fail('.flow/questions.html is missing. Build it first.');
-  state.asked = true; state.answered = false; done('The questions page is shown. Stop and wait for the answers.\nTo serve the page on this machine (answers and chat saved as they happen), run: ' + STATE_CMD + ' serve');
+  state.asked = true;
+  state.answered = false;
+  done('The questions page is shown. Stop and wait for the answers.\nTo serve the page on this machine (answers and chat saved as they happen), run: ' + STATE_CMD + ' serve');
 }
 // The questions page served on this machine (flow-serve.js): nothing starts in a cloud session or with no free port; the paste way stays.
 if (verb === 'serve') {
   if (state.phase !== 'questions' || !state.asked) fail('serve is for the questions phase, after STATE asked.');
   const r = require('./flow-serve').offer(dir);
   if (r.started) { state.serve = true; done(r.lines.join('\n')); }
-  io.out(where + r.lines.join('\n') + '\n'); exit(0);
+  io.out(where + r.lines.join('\n') + '\n');
+  exit(0);
 }
 // A file the approved plan missed: recorded with its reason, opened for the current task, shown first at the end (flow-extra.js).
 if (verb === 'extra') { const r = require('./flow-extra').record(dir, state, rest); if (r.error) fail(r.error); if (r.changed) done(r.text); io.out(where + r.text + '\n'); exit(0); }

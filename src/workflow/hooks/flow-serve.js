@@ -47,7 +47,8 @@ function start(dir) {
   fs.rmSync(file(dir), { force: true });
   const out = fs.openSync(logFile(dir), 'w');
   const child = require('child_process').spawn(process.execPath, args, { detached: true, stdio: ['ignore', out, out], windowsHide: true });
-  fs.closeSync(out); child.unref();
+  fs.closeSync(out);
+  child.unref();
   const got = firstLine(dir);
   const s = L.readJson(file(dir), null);
   if (!got.error && s && s.pid === child.pid && s.url === got.url) return got;

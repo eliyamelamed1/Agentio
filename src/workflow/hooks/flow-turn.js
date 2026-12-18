@@ -111,7 +111,8 @@ function turn(input) {
     const target = reset[1] ? (homeRepo ? pick(reset[1]) : reset[1].toLowerCase() === nameOf(root).toLowerCase() ? root : null) : homeRepo ? H.activeProject(homeRepo, input.cwd) : root;
     if (!target) say('[flow] Nothing was reset: no project "' + (reset[1] || '') + '"' + (homeRepo ? '. Projects: ' + ['home'].concat(H.names(homeRepo)).join(', ') : '') + '.');
     const gone = L.readState(target); const back = gone && !gone.corrupt && gone.card && L.factory() ? L.factory().onStopped(target, gone) : null; // before the state goes
-    FS.stop(target); for (const f of [L.statePath(target), L.mirrorPath(target)]) fs.rmSync(f, { force: true });
+    FS.stop(target);
+    for (const f of [L.statePath(target), L.mirrorPath(target)]) fs.rmSync(f, { force: true });
     S.drop(target); IND.drop(target); receipt(target, 'a reset of the flow state');
     say('[flow] The user cleared the flow state of ' + nameOf(target) + ' (' + L.statePath(target) + '). No flow is open there now. Say so in one line.' + (back ? '\n' + back : ''));
   }
@@ -217,7 +218,10 @@ function turn(input) {
     const fromPage = atQuestions && (verb === 'auto' || verb === 'plan' || verb === 'ok' || plainOk) ? FS.submitted(dir) : null;
     const pageAnswers = () => {
       if (fromPage.open) return 'Some questions are NOT ANSWERED on the served page. Nothing is picked for the user: ask them to answer those there and type flow auto or flow plan again.';
-      state.answered = true; receipt(dir, 'the answers to the questions page'); kept(state, 'answers'); T.add(dir, { k: 'interview', fix: false, unclear: null });
+      state.answered = true;
+      receipt(dir, 'the answers to the questions page');
+      kept(state, 'answers');
+      T.add(dir, { k: 'interview', fix: false, unclear: null });
       return 'The user answered the questions on the served page. Read them with: ' + FS.answersCmd(dir) + ' and write each answer, and the confirmed read-back lines word for word, to .flow/DECISIONS.md, then run: ' + STATE_CLI + ' next';
     };
     if (verb === 'off') { state.paused = true; receipt(dir, 'pausing the flow'); out.push('Flow paused by the user. Hooks are quiet until /flow on. Answer normally.'); }

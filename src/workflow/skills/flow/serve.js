@@ -63,7 +63,8 @@ function readThreads(dir, list) {
 }
 function saveThread(dir, key, msgs) {
   const f = readJson(flowFile(dir, 'threads.json'), {});
-  if (key === 'c') f.c = { msgs }; else (f.q = f.q || {})[key] = { msgs };
+  if (key === 'c') f.c = { msgs };
+  else (f.q = f.q || {})[key] = { msgs };
   writeJson(flowFile(dir, 'threads.json'), f);
 }
 
@@ -105,7 +106,8 @@ const send = (res, status, body, type) => {
 };
 // the whole body as text, or null when it is over MAX_BODY (read to the end, kept no further)
 const readBody = (req) => new Promise((resolve, reject) => {
-  const parts = []; let size = 0;
+  const parts = [];
+  let size = 0;
   req.on('data', (b) => { size += b.length; if (size <= MAX_BODY) parts.push(b); });
   req.on('end', () => resolve(size > MAX_BODY ? null : Buffer.concat(parts).toString('utf8')));
   req.on('error', reject);
@@ -117,7 +119,8 @@ async function handlePost(ctx, req, res, route) {
   if (!/^application\/json\b/.test(req.headers['content-type'] || '')) return send(res, 415, { error: 'JSON only' });
   const text = await readBody(req);
   if (text === null) return send(res, 413, { error: 'too large' });
-  let body; try { body = JSON.parse(text); } catch (e) { return send(res, 400, { error: 'not JSON' }); }
+  let body;
+  try { body = JSON.parse(text); } catch (e) { return send(res, 400, { error: 'not JSON' }); }
   const out = applyWrite(ctx, route, body);
   if (!out) return send(res, 400, { error: 'unknown document' });
   ctx.lastSave = Date.now();
@@ -197,7 +200,8 @@ function answersText(dir) {
 }
 /** The answers once the owner pressed Start: { at, open } (open: how many questions have no answer), else null. */
 function submitted(dir) {
-  const list = questionList(questionsData(dir)); const a = readAnswers(dir, list);
+  const list = questionList(questionsData(dir));
+  const a = readAnswers(dir, list);
   if (!a.exists || !a.data.submitted) return null;
   const open = list.filter((q, k) => answerText(q, a.data.ans[k] === undefined ? null : a.data.ans[k]) === 'NOT ANSWERED').length;
   return { at: a.data.submitted, open };
@@ -205,7 +209,9 @@ function submitted(dir) {
 
 // The owner's chat messages that no Claude message answers yet (the last message of a thread is the owner's), one line each
 function unanswered(dir) {
-  const list = questionList(questionsData(dir)); const order = pageOrder(list); const f = readJson(flowFile(dir, 'threads.json'), {});
+  const list = questionList(questionsData(dir));
+  const order = pageOrder(list);
+  const f = readJson(flowFile(dir, 'threads.json'), {});
   const owner = (t) => { const m = (t && t.msgs) || []; return m.length && m[m.length - 1].who === 'You' ? m[m.length - 1].text : null; };
   const lines = [];
   if (owner(f.c)) lines.push('The owner wrote in the chat of the check screen (c): ' + owner(f.c));
@@ -220,7 +226,8 @@ function wait(dir) {
   const reply = 'node "' + __filename.replace(/\\/g, '/') + '" reply <q> "<text>" --dir "' + dir.replace(/\\/g, '/') + '"';
   const end = (text) => { process.stdout.write(text + '\n'); process.exit(0); };
   const tick = () => {
-    let got = []; try { got = unanswered(dir); } catch (e) { /* no questions.json now: nothing to answer */ }
+    let got = [];
+    try { got = unanswered(dir); } catch (e) { /* no questions.json now: nothing to answer */ }
     if (got.length) return end(got.join('\n') + '\nAnswer each with: ' + reply + ', then run wait again.');
     if (!fs.existsSync(path.join(dir, '.flow'))) return end('.flow is gone: the flow is closed, nothing to wait for.');
     if (!fs.existsSync(flowFile(dir, 'serve.json'))) return end('The server stopped (.flow/serve.json is gone): nothing to wait for.');
@@ -250,7 +257,8 @@ function main() {
     if (cmd === 'wait') return wait(o.dir);
     if (cmd !== undefined) throw new Error('unknown command "' + cmd + '"\n' + HELP);
     questionsData(o.dir); // refuse to start without a readable questions.json
-  } catch (e) { process.stderr.write('serve.js: ' + e.message + '\n'); process.exit(1); }
+  } catch (e) { process.stderr.write('serve.js: ' + e.message + '\n');
+  process.exit(1); }
   serve(o.dir, Number.isInteger(o.port) && o.port > 0 ? o.port : START_PORT, !!o.record);
 }
 
