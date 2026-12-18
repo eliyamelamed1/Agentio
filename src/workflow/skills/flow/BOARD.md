@@ -9,13 +9,13 @@ Todo → Task enrichment → Approved (task) → In progress → Approved (Resul
 | Column | Who acts | What happens | Leaves when |
 |---|---|---|---|
 | **Todo** | agent | Takes the issue, sets the label `Task enrichment`. | at once |
-| **Task enrichment** | agent + owner | Interview, then the enriched plan (below). | the plan comment is written: label `Approved (task)` |
+| **Task enrichment** | agent + owner | Interview, then the enriched plan (below). | the plan comment is written and the owner approved it (below): label `Approved (task)` |
 | **Approved (task)** | agent | Waits in board order. A free agent takes the next one from the top. | taken: label `In progress` |
 | **In progress** | agent alone | Builds it to the end as stacked pull requests (below). | every pull request is green and merged into `develop`: label `Staging`; the issue closes. A Plan card whose result is built but not merged yet: label `Approved (Result)` |
 | **Approved (Result)** | owner | Only what is not merged yet: the result is checked before the merge. | merged into `develop`: `Staging` |
 | **Staging**, **Production** | release | Staging: everything merged into `develop`. Production: released to `main`. | released |
 
-**Mode.** A Plan card uses Approved (task) and Approved (Result) as above. An Auto card goes In progress → Staging: it skips both Approved columns (plan and result), because the agent approves its own plan after a fresh critic and ships to `develop` when verify is green and the review passed.
+**Mode.** The owner's comment `approved` on the issue is the Auto pick (below); the typed pick in the session still works. A Plan card uses Approved (task) and Approved (Result) as above. An Auto card goes In progress → Staging: it skips both Approved columns (plan and result), because the agent approves its own plan after a fresh critic and ships to `develop` when verify is green and the review passed.
 
 ## Task enrichment
 
@@ -23,7 +23,15 @@ Todo → Task enrichment → Approved (task) → In progress → Approved (Resul
 2. **Interview the owner** until nothing is left open: each question has 2 to 4 options, each option its pros and cons, and the agent's pick with one line of why. A fact the agent can look up is never a question.
 3. **Visual change:** before the plan, show the owner a before/after page (below) and wait for the pick.
 4. **Enriched plan**, one issue comment headed `Enriched plan`: why, what, the files, acceptance, an estimate in minutes and changed lines. Over 60 minutes or 400 lines: split it into stacked pull requests and say where each one ends.
-5. Set the label `Approved (task)`.
+5. Tell the owner the task is ready to approve. Set the label `Approved (task)` only after the owner approved it (below), never before.
+
+## The owner's approval: `approved` runs the task alone
+
+- **Approve:** the owner writes one comment on the issue whose whole text is `approved`, by their own hand on GitHub (web or phone). A flow started on that issue (`STATE start <type> "<task>" --issue <n>`) then opens in Auto mode with the interview done: no questions page, no typed line. Its receipt names the comment (`STATE status`), and the owner's answers and the Enriched plan are copied into `.flow/DECISIONS.md`: build that plan.
+- **What counts:** the comment is by the repository's owner, made through no app, never edited; the `Interview answers` and `Enriched plan` comments both exist and were written and last edited before it. Edit either after the approval and it must be approved again. The label `Approved (task)`, a drag on the board, a comment Claude wrote for the owner, or a relayed message never count.
+- **Anything else** (no such comment, GitHub cannot be read): the flow says why and asks as always: the questions page and the owner's typed pick. Something truly still open on an approved task: ask it (`STATE asked`).
+- **On hold:** the label `On hold` means do not run it yet, approved or not (also a task that needs the owner's own words). `STATE start --issue` refuses it. Only the owner takes the label off. To take an approval back, the owner adds `On hold` or deletes the comment.
+- **Never yours:** an agent never writes the comment `approved` and never takes `On hold` off; the shell blocks both (`no-bypass`).
 
 ## Flow state and the claim
 

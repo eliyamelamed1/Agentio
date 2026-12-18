@@ -107,6 +107,14 @@ _Avoid_: spec, ticket description
 The column of tasks whose **enriched plan** the owner accepted; only the owner puts a card there.
 _Avoid_: ready, approved
 
+**Board approval**:
+The owner's own comment `approved` on a task's issue, written after its interview answers and **enriched plan**: a flow started on that issue runs in Auto mode with no typed line. The label and a drag on the board are not it.
+_Avoid_: auto label, self-approval
+
+**On hold**:
+The label the owner puts on a task that must not be run yet; only the owner takes it off.
+_Avoid_: paused, blocked
+
 **Approved (Result)**:
 The column of built and merged tasks that wait for the owner to check the result.
 _Avoid_: done, review

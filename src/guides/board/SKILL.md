@@ -15,14 +15,14 @@ Run `node src/scripts/board.js task --title T --type Feature --why W --what X [-
 1. One issue. Title: what changes, for whom, in plain words. Body: `## Why` then `## What` (a real example, acceptance in Given / When / Then, what is out of scope). End with the attribution lines.
 2. Two labels: one column (`Backlog` for an idea, `Todo` when ready to pick) and one `type: X`: Bug, Design, Docs, Feature, Process, Research, Setup.
 3. A feature built in parts: title `<name> · part N of M`, and the label `feature: <slug>` on every part. The board shows them as one "Stacked" frame.
-4. Never set `Approved (task)`: only the owner does. Never move a card into it.
+4. Never set `Approved (task)` before the owner approved the task, and never write the comment `approved` on an issue: that comment is the owner's own act and lets the task run alone (`BOARD.md` of the flow skill).
 
 ## Columns, left to right
 
 Backlog → Todo → Task enrichment → Approved (task) → In progress → Approved (Result) → Staging → Production.
 
 - Todo is Claude's. Claude takes it and moves it to Task enrichment (interview, then plan).
-- A task flagged "On hold" is never taken. Check the page's `flags` before taking any task.
+- A task with the label `On hold`, or flagged "On hold" on the page, is never taken, and the flow refuses to start on the label. Check the labels and the page's `flags` before taking any task. Only the owner takes the label off.
 - Every other task is Claude's to work on.
 
 ## Waiting for the owner

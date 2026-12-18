@@ -65,7 +65,7 @@ module.exports = {
   id: 'no-bypass', NO_VERIFY,
   covers: ['src/guides/git'],
   event: 'PreToolUse', applies: 'any task', defaultOn: true,
-  what: '--no-verify, git commit -n, HUSKY=0, core.hooksPath, gh pr merge --admin, a gh api write to branch protection or rulesets: skipping the checks. A raw gh pr merge (only STATE ship merges). The comment "approved" on an issue, or taking its On hold label off (the owner\'s own acts)',
+  what: '--no-verify, commit -n, HUSKY=0, core.hooksPath, a raw gh pr merge (only STATE ship merges), gh api writes to branch protection or rulesets. The owner\'s own acts: the comment "approved", On hold off',
   run(input) {
     if (input.tool_name !== 'Bash' && input.tool_name !== 'PowerShell') return null;
     for (const c of C.commands((input.tool_input || {}).command, input.cwd)) { const w = why(c); if (w) return { block: w === MERGE || OWN.includes(w) ? w : w + ' skips the checks. Fix what the check found, or report it.' }; }
