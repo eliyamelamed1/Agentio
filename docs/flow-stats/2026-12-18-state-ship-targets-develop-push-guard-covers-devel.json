@@ -4,7 +4,7 @@
  "type": "feature",
  "card": null,
  "mode": "auto",
- "closed": "open",
+ "closed": "done",
  "way": "loose",
  "project": {
   "kind": "other",
@@ -16,9 +16,9 @@
   ],
   "files": 794
  },
- "workMs": 18102347,
- "waitMs": 3290974,
- "totalMs": 21393321,
+ "workMs": 62290584,
+ "waitMs": 4934312,
+ "totalMs": 67224896,
  "stops": 2,
  "unplanned": [
   {
@@ -96,8 +96,14 @@
    "agents": 9
   },
   "retro": {
-   "workMs": 92760,
+   "workMs": 201139,
    "waitMs": 4064,
+   "visits": 1,
+   "agents": 2
+  },
+  "explain": {
+   "workMs": 44079858,
+   "waitMs": 1643338,
    "visits": 1,
    "agents": 1
   }
@@ -150,8 +156,8 @@
  },
  "escapes": {
   "lensFailAfterPass": 0,
-  "reopened": 0,
-  "total": 0
+  "reopened": 1,
+  "total": 1
  },
  "files": [
   "src/workflow/hooks/flow-ship.js",
@@ -177,7 +183,7 @@
  ],
  "estimate": {
   "totalMin": 55,
-  "actualMin": 302,
+  "actualMin": 1038,
   "tasks": [
    {
     "id": "T1",
@@ -256,15 +262,25 @@
    "what": "verify test",
    "ms": 7121,
    "ok": true
+  },
+  {
+   "what": "verify test",
+   "ms": 7993,
+   "ok": true
+  },
+  {
+   "what": "verify test",
+   "ms": 5630,
+   "ok": true
   }
  ],
- "testMs": 48096,
+ "testMs": 61719,
  "agents": {
-  "count": 14,
+  "count": 16,
   "models": {
    "definition-checker · opus": 2,
    "codebase-owner · opus": 11,
-   "general-purpose · unknown": 1
+   "general-purpose · unknown": 3
   }
  },
  "pace": {
@@ -272,23 +288,44 @@
   "by": "sub-agent"
  },
  "retro": {
-  "kept": 0,
+  "kept": 1,
   "rolledBack": 0
  },
  "sealBreaks": 0,
  "blocks": {
-  "flow-guard": 15,
+  "flow-guard": 17,
   "rm-root": 2,
   "config-rules": 1,
   "push-main": 1
  },
- "hooks": null,
+ "hooks": {
+  "flow-guard": {
+   "helped": 3,
+   "friction": 12,
+   "deadEnd": 0
+  },
+  "rm-root": {
+   "helped": 0,
+   "friction": 2,
+   "deadEnd": 0
+  },
+  "config-rules": {
+   "helped": 0,
+   "friction": 1,
+   "deadEnd": 0
+  },
+  "push-main": {
+   "helped": 0,
+   "friction": 1,
+   "deadEnd": 0
+  }
+ },
  "cost": {
   "alwaysLoaded": 6580,
   "perTurn": 954
  },
  "kit": {
-  "sha": "2563ef26e7e3",
+  "sha": "b209827d1502",
   "files": "33116a2aea25"
  },
  "texts": {
@@ -317,7 +354,7 @@
    "Rejected: Patching each caller of mainOf instead of one function that names the landing branch"
   ],
   "advice": [
-   "Before the first review of a reworded rule: grep the whole repo for the old phrase, fix every hit, give reviewers the list (about 19 min of rework here)",
+   "Before the first review of a reworded rule: grep the whole repo for the old phrase, fix every hit, give reviewers the list (most of review's 20 min here)",
    "Code that starts reading a config key is run once with the installer's example value against a remote that lacks it",
    "Finish every fix and verify before the next-round reviewers start; give each the hash taken after the last fix",
    "The timeline should show idle time (a usage limit: 4 h 25 here) apart from work"
@@ -344,14 +381,14 @@
  "usage": {
   "files": {
    "sessions": 1,
-   "helpers": 19,
-   "missing": 6
+   "helpers": 23,
+   "missing": 8
   },
   "total": {
-   "input": 569,
-   "output": 231167,
-   "cacheRead": 33318851,
-   "cacheWrite": 1136811
+   "input": 641,
+   "output": 249776,
+   "cacheRead": 40637829,
+   "cacheWrite": 1524289
   },
   "byStep": {
    "questions": {
@@ -391,10 +428,16 @@
     "cacheWrite": 701826
    },
    "retro": {
-    "input": 35,
-    "output": 16909,
-    "cacheRead": 3688264,
-    "cacheWrite": 105528
+    "input": 65,
+    "output": 23912,
+    "cacheRead": 5710970,
+    "cacheWrite": 147974
+   },
+   "explain": {
+    "input": 42,
+    "output": 11606,
+    "cacheRead": 5296272,
+    "cacheWrite": 345032
    },
    "verify": {
     "input": 4,
@@ -431,10 +474,10 @@
   },
   "byModel": {
    "claude-fable-5-2": {
-    "input": 215,
-    "output": 90372,
-    "cacheRead": 25484031,
-    "cacheWrite": 521146
+    "input": 287,
+    "output": 108981,
+    "cacheRead": 32803009,
+    "cacheWrite": 908624
    },
    "claude-opus-5-5": {
     "input": 354,
@@ -445,10 +488,10 @@
   },
   "byAgent": {
    "main": {
-    "input": 199,
-    "output": 83430,
-    "cacheRead": 24931344,
-    "cacheWrite": 431369
+    "input": 235,
+    "output": 90392,
+    "cacheRead": 30686931,
+    "cacheWrite": 731554
    },
    "definition-checker": {
     "input": 74,
@@ -463,10 +506,10 @@
     "cacheWrite": 498398
    },
    "general-purpose": {
-    "input": 16,
-    "output": 6942,
-    "cacheRead": 552687,
-    "cacheWrite": 89777
+    "input": 52,
+    "output": 18589,
+    "cacheRead": 2116078,
+    "cacheWrite": 177070
    }
   },
   "rows": [
@@ -565,10 +608,20 @@
     "task": null,
     "agent": "main",
     "model": "claude-fable-5-2",
-    "input": 19,
-    "output": 9967,
-    "cacheRead": 3135577,
-    "cacheWrite": 15751
+    "input": 24,
+    "output": 11133,
+    "cacheRead": 4110236,
+    "cacheWrite": 20560
+   },
+   {
+    "step": "explain",
+    "task": null,
+    "agent": "main",
+    "model": "claude-fable-5-2",
+    "input": 31,
+    "output": 5796,
+    "cacheRead": 4780928,
+    "cacheWrite": 295376
    },
    {
     "step": "questions",
@@ -625,10 +678,20 @@
     "task": null,
     "agent": "general-purpose",
     "model": "claude-fable-5-2",
-    "input": 16,
-    "output": 6942,
-    "cacheRead": 552687,
-    "cacheWrite": 89777
+    "input": 41,
+    "output": 12779,
+    "cacheRead": 1600734,
+    "cacheWrite": 127414
+   },
+   {
+    "step": "explain",
+    "task": null,
+    "agent": "general-purpose",
+    "model": "claude-fable-5-2",
+    "input": 11,
+    "output": 5810,
+    "cacheRead": 515344,
+    "cacheWrite": 49656
    }
   ],
   "tasks": [
@@ -721,6 +784,9 @@
   },
   {
    "kind": "test-changed"
+  },
+  {
+   "kind": "cut"
   }
  ],
  "notes": {
@@ -752,10 +818,10 @@
     "mark": "not marked",
     "size": {
      "items": 6,
-     "words": 1695
+     "words": 1794
     },
-    "waitMs": 0,
-    "changes": 0
+    "waitMs": 1643338,
+    "changes": 1
    }
   },
   "rounds": 1,
@@ -799,13 +865,13 @@
   },
   "cost": {
    "tokens": {
-    "input": 569,
-    "output": 231167,
-    "cacheRead": 33318851,
-    "cacheWrite": 1136811
+    "input": 641,
+    "output": 249776,
+    "cacheRead": 40637829,
+    "cacheWrite": 1524289
    },
-   "workMs": 18102347,
-   "waitMs": 3290974
+   "workMs": 62290584,
+   "waitMs": 4934312
   },
   "steps": {
    "questions": {
@@ -900,14 +966,14 @@
   },
   "rework": {
    "ms": 17057963,
-   "share": 0.94,
+   "share": 0.27,
    "tokens": {
     "input": 297,
     "output": 122571,
     "cacheRead": 13889640,
     "cacheWrite": 687506
    },
-   "tokenShare": 0.42
+   "tokenShare": 0.35
   }
  }
 }
