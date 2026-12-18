@@ -30,6 +30,18 @@ test('Private words: when the owner\'s message holds a private fact, should leav
   assert.ok(T.read(d).some((e) => e.words === said), 'the local log (out of the repo) keeps the words');
 });
 
+test('Private words: the page-mark words and unclear notes the reporting panel copies leave the committed page as their sha256 (review of #125)', () => {
+  const d = H.project(); H.at(d, 'explain');
+  const mark = said + ' "too long" <here>'; const note = 'the second step was unclear to me';
+  T.add(d, { k: 'mark', page: 'plan', mark: 'long', words: mark }); T.add(d, { k: 'interview', fix: false, unclear: note });
+  const esc = (s) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const json = JSON.stringify({ rpt: { copy: 'plan page, long: ' + mark + '\nunclear: ' + note } }).replace(/</g, '\\u003c');
+  fs.writeFileSync(d + '/.flow/explain.html', '<html><body><pre>plan page, long: ' + esc(mark) + '\nunclear: ' + esc(note) + '</pre><script>const X = ' + json + ';</script></body></html>');
+  const page = fs.readFileSync(d + '/' + S.writeRun(d, H.state(d)) + '/result.html', 'utf8');
+  assert.doesNotMatch(page, /[\u0590-\u05FF]|too long|second step/, page);
+  assert.equal(page.split('sha256:' + sha(mark)).length - 1, 2); assert.equal(page.split('sha256:' + sha(note)).length - 1, 2);
+});
+
 test('Private words: a short quote ("1", "ok") is hashed only where it is a quote, never elsewhere on the page (review of #125)', () => {
   const d = H.project(); H.at(d, 'explain');
   const rest = '<style>.a{width:1px}</style><a href="#ok">ok 2026-12-18 10:01</a>';

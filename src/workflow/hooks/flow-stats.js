@@ -156,6 +156,14 @@ function privatePage(html, dir) {
   for (const t of quotes.filter((x) => x.trim())) out = out.split('"' + asJson(t) + '"').join('"' + sha256(t) + '"');
   const LABEL = 'Plan change, your words: '; // parts/result-items.js SVK.replan
   for (const w of said) for (const form of [asJson(w), w.replace(/[&<>"']/g, (c) => ESC[c]), w]) out = out.split(LABEL + form).join(LABEL + sha256(w));
+  // The page-mark words and unclear notes the flow kept (its timeline, out of the repo): the reporting panel copies them, so they go
+  // wherever the page carries them, as kept and as the timeline summary shortens them. Under 8 characters they are no sentence of the
+  // owner's and could match the page's own text (a date, a class), so they stay.
+  const typed = [];
+  for (const e of T.read(dir)) for (const k of SAID) if (typeof e[k] === 'string' && e[k].trim()) typed.push(e[k], e[k].replace(/\s+/g, ' ').trim().slice(0, T.WORDS_MAX));
+  for (const w of [...new Set(typed)].filter((x) => x.length >= 8).sort((a, b) => b.length - a.length)) {
+    for (const form of [asJson(w), w.replace(/[&<>"']/g, (c) => ESC[c]), w]) out = out.split(form).join(sha256(w));
+  }
   return out;
 }
 const SAID = ['words', 'unclear'];
