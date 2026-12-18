@@ -73,6 +73,21 @@ function records(dir) { const j = L.readJson(file(dir), null); return j && typeo
 function keep(dir, recs) { fs.mkdirSync(L.stateHome(), { recursive: true }); const t = file(dir) + '.' + process.pid + '.tmp'; fs.writeFileSync(t, JSON.stringify(recs)); fs.renameSync(t, file(dir)); }
 const ghIn = (dir, sec) => { const { gh } = require('./flow-report-send'); const until = Date.now() + sec * 1000; return (args, input) => gh(args, input || '', until, { cwd: dir, limit: sec }); };
 const json = (text, d) => { try { return JSON.parse(text); } catch (e) { return d; } };
+/** Whether GitHub requires checks on a branch: { has, why }. It keeps them in two places and either counts: branch protection, and
+ *  the rulesets (asked only when protection gave none; GitHub lists enforced rules only). `why` is set when nothing was found and a
+ *  read failed, so "none" is not known: "Branch not protected" is an answer, any other failure is not. */
+function requiredChecks(G, branch) {
+  const at = 'repos/{owner}/{repo}/';
+  const b = encodeURIComponent(branch);
+  const p = G(['api', at + 'branches/' + b + '/protection']);
+  const rsc = (p.ok && (json(p.out, {}) || {}).required_status_checks) || {};
+  if ([].concat(rsc.contexts || [], rsc.checks || []).length) return { has: true };
+  const r = G(['api', at + 'rules/branches/' + b + '?per_page=100']);
+  const rules = r.ok ? json(r.out, null) : null;
+  const has = Array.isArray(rules) && rules.some((x) => x && x.type === 'required_status_checks' && ((x.parameters || {}).required_status_checks || []).length > 0);
+  const failed = !p.ok && !/Branch not protected/i.test(p.why || '') ? p : !r.ok ? r : null;
+  return { has, why: has || !failed ? null : failed.why };
+}
 
 /** STATE ship [--part N]. { code, out (the lines), err (the reason of a refusal) }. */
 function ship(dir, root, state, args) {
@@ -194,9 +209,8 @@ function ship(dir, root, state, args) {
   const checker = all.find(CHECKER); if (checker) return done('You merge this one: it changes what checks the work (' + checker + ').');
   if (hit) return done('Needs a reviewer\'s PASS: not turned on. The fix since the last ship changes ' + hit + ', and a review outside a flow is not checked yet: the owner merges this one.');
   save(head);
-  r = G(['api', 'repos/{owner}/{repo}/branches/' + encodeURIComponent(trunk) + '/protection']);
-  const rsc = (r.ok && (json(r.out, {}) || {}).required_status_checks) || {};
-  if (![].concat(rsc.contexts || [], rsc.checks || []).length) return done('Auto-merge not turned on: ' + trunk + ' has no required checks.');
+  const req = requiredChecks(G, trunk);
+  if (!req.has) return done('Auto-merge not turned on: ' + (req.why ? 'GitHub did not answer which checks ' + trunk + ' requires (' + req.why + '). Run STATE ship again.' : trunk + ' has no required checks.'));
   r = G(['pr', 'merge', String(pr.number), '--auto', '--merge']); if (!r.ok) return done('not merged: ' + r.why + '.');
   return done('Merges when green: auto-merge is on.' + (trunk !== main ? ' It goes to ' + trunk + ' (Staging); the owner releases it to ' + main + '.' : ''));
 }
