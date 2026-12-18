@@ -25,7 +25,8 @@ function unverified(dir, git, state) {
   if (H.outsideHash(dir) === was) return null;
   // A lower part: outside .claude/ its branch is a commit of the branch that was checked (the last part's). Compared by content,
   // so a refresh commit left by a failed earlier ship (it changes .claude/ only) does not count.
-  const me = git(dir, ['rev-parse', '--abbrev-ref', 'HEAD']).out; const mine = H.outsideHash(dir, 'HEAD');
+  const me = git(dir, ['rev-parse', '--abbrev-ref', 'HEAD']).out;
+  const mine = H.outsideHash(dir, 'HEAD');
   for (const tip of list(git(dir, ['for-each-ref', '--format=%(refname:short)', 'refs/heads']))) {
     if (tip === me || H.outsideHash(dir, tip) !== was) continue;
     const base = git(dir, ['merge-base', 'HEAD', tip]).out;
