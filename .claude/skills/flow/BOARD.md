@@ -22,7 +22,7 @@ Todo → Task enrichment → Approved (task) → In progress → Approved (Resul
 1. **Read first:** the issue body and every comment (they bind), `docs/README.md`, the decisions index, the code the task touches. Never ask what is decided there.
 2. **Interview the owner** until nothing is left open: each question has 2 to 4 options, each option its pros and cons, and the agent's pick with one line of why. A fact the agent can look up is never a question.
 3. **Visual change:** before the plan, show the owner a before/after page (below) and wait for the pick.
-4. **Enriched plan**, one issue comment headed `Enriched plan`: why, what, the files, acceptance, an estimate in minutes and changed lines. Over 60 minutes or 400 lines: split it into stacked pull requests and say where each one ends.
+4. **Enriched plan**, one issue comment headed `Enriched plan`, behaviour first (issue 125): what the owner gets ("When X → Y", what they see, what they no longer do), then why, then short: the files, acceptance, an estimate in minutes and changed lines. Over 60 minutes or 400 lines: split it into stacked pull requests and say where each one ends.
 5. Set the label `Approved (task)`.
 
 ## Flow state and the claim
