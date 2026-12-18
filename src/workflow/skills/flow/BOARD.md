@@ -25,6 +25,10 @@ Todo → Task enrichment → Approved (task) → In progress → Approved (Resul
 4. **Enriched plan**, one issue comment headed `Enriched plan`, behaviour first (issue 125): what the owner gets ("When X → Y", what they see, what they no longer do), then why, then short: the files, acceptance, an estimate in minutes and changed lines. Over 60 minutes or 400 lines: split it into stacked pull requests and say where each one ends.
 5. Set the label `Approved (task)`.
 
+## Auto pickup
+
+Approved cards start by themselves, at most 6 at once. A scheduled task on the owner's claude.ai account ("Board pickup", every 30 minutes, a fresh cloud session of this repo on `develop`) runs `node src/scripts/board/pickup.js` and opens one cloud session per card it lists under `start`, with that card's prompt (`STATE start … --issue N`). A card starts only in `Approved (task)`, by a trusted author, with a `mode:` label (the flow writes it from the owner's own pick), unclaimed and without the label `On hold`; the oldest first; the rest wait for a free place. Its ID is recorded in the pull request that added it. Stop it: disable the scheduled task, or label a card `On hold`.
+
 ## Flow state and the claim
 
 - **Open the flow on the issue:** `STATE start <type> "<task>" --issue <n>`. A flow started with no `--issue` opens its own issue (Task enrichment column).
