@@ -206,7 +206,8 @@ if (verb === 'start') {
   if (!L.isType(type)) fail('unknown type "' + type + '". Use: ' + Object.keys(L.TYPES).join(', '));
   if (!words.join(' ').trim() && cardId === null) fail('give the task in one line: start ' + type + ' "<task>"');
   if (state && state.active) fail('a flow is already open: "' + state.task + '" (phase ' + state.phase + '). Finish it, or ask the user.');
-  let prev = null; let approvedCard = false;
+  let prev = null;
+  let approvedCard = false;
   if (issueNo) { const cl = require('./flow-issue').claimCheck(dir, issueNo); if (cl.refuse) fail(cl.refuse); if (cl.line) io.err(cl.line + '\n'); prev = cl.body; approvedCard = !!cl.approved; } // another agent's fresh claim: not opened; an old Flow state: kept for RESUME.md
   let card = null; // a factory card: checked before anything moves, so a refused card leaves no trace
   let warn = [];
@@ -270,7 +271,8 @@ if (verb === 'auto-ok') {
   if (require('./flow-mode').mode(state) !== 'auto') fail('Nothing was approved: this flow is in Plan mode, so the ' + (atResult ? 'result' : 'plan') + ' waits for the user\'s own /flow ok. Show .flow/' + (atResult ? 'explain' : 'plan') + '.html and wait for it.');
   if (RP.ready(state)) fail('Nothing was approved: the changed plan (a replan) waits for the user\'s own /flow ok, in Auto mode too: plan changes only come from the user\'s words. Show .flow/plan.html and wait for it.');
   if (!pickd) fail('Nothing was approved: auto mode has no receipt of the user\'s pick. Ask the user to pick it again (flow auto), or wait for their /flow ok.');
-  // Auto closes by itself (issue 128): files kept to add are settled by the engine first (dropped, or kept for the owner), never a typed line.
+  // Auto closes by itself (issue 128): files kept to add are settled by the engine first (dropped, or kept for the owner), never a typed
+  // line.
   const settled = atResult ? AP.autoSettle(state) : [];
   if (atResult) { const first = AP.resultFirst(root, dir, state, STATE_CMD); if (first) fail(first); }
   if (state.kitChanged) fail(K.loudLine(state.kitChanged) + ' Nothing was approved. Tell the user this line as it is.');
