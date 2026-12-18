@@ -324,8 +324,8 @@ function turn(input) {
     const good = stop ? C.line(dir, state) : null; // a stop where the work is saved: a good moment to type /compact (flow-compact.js)
     phase.push(
       '[flow] Task: ' + state.task + ' (type: ' + state.type + ')',
-      'Start your reply with this step list (= your task list), then ONE short line on what you do next:',
-      L.stepList(state),
+      'Start your reply with this step list (= your task list) as a "- " list, one step per line, then ONE short line on what you do next:',
+      L.stepList(state).split('\n').map((l) => '- ' + l).join('\n'),
       wait ? 'NEED YOU: ' + wait + '\nEnd your reply with: 🔴 Need you: <that, in under 12 words>. Do not continue past this point.' + (good ? '\n' + good : '') : 'Nothing waits for the user. Keep going alone; do not ask for permission.' + (L.autoStop(state) ? '\n' + L.autoStop(state) : ''),
       'Commands: STATE = ' + STATE_CLI + ' · PAGE = ' + PAGE_CLI + ' (run from the repo root).',
       'Rules: follow the flow skill. Change phase only with: STATE next (it checks the gate). Stay inside the task files. Record decisions in .flow/DECISIONS.md, out-of-scope ideas in .flow/LATER.md.'
