@@ -15,3 +15,6 @@ One line per lesson: date · repo · the rule. Read at the start of every flow. 
 - 2026-12-17 · Agentio · A self-approval must re-check everything the user's ok checked by looking: that what ships is exactly what was reviewed (a snapshot at the review pass), and that the critic and reviewer were separate agents (strong mode).
 - 2026-12-17 · Agentio · A user's pick is read only from text no agent could write; where the agent's page carries it, void the pick on any agent text that could hold it, checked as built (parsed data), not as raw bytes.
 - 2026-12-17 · Agentio · A reviewer brief names the exact record format the engine parses ("Reviewed: <class> <hash>", flat Skipped lines with "reason:") and forbids writing any other file.
+- 2026-12-18 · Agentio · A check that reads the outside world for an approval runs in the hook, in Claude Code's own environment, never in a command the agent starts: the agent sets that command's PATH and variables.
+- 2026-12-18 · Agentio · Before offering the owner a way to prove an act, list who else already does that act with the owner's login (the engine, old installed copies, other agents); if any does, it is not a proof and not a pick on the questions page.
+- 2026-12-18 · Agentio · A heading says nothing about who wrote it: text taken from an issue counts only from the account that may write it.

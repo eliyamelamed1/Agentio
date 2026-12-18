@@ -1,0 +1,6 @@
+# 0046 The owner's own comment approved on a task's issue is an Auto pick; a label never is
+
+- **Decision:** A flow started on an issue opens in Auto, interview done, when the repo owner's own never-edited comment approved (through no app) is newer than the owner's answers and plan comments; else it asks.; The hook that guards STATE start reads GitHub in Claude Code's own environment; the start only takes that reading. The label On hold refuses the start; only the owner takes it off.; The agent's shell may not write that comment, take On hold off, or make a gh alias. This extends 0041 (a second valid pick) and 0045; the typed pick stays.
+- **Why:** The owner approved 9 board tasks and still had to type a line into 9 sessions; an orchestrator cannot pass a pick on. An agent must not be able to grant itself Auto, and GitHub records who wrote a comment and through which app.
+- **Rejected:** The label Approved (task) by hand as the proof (the owner's wish): agents, the engine and old copies set it with the owner's login; Reading GitHub from the STATE start command: its PATH is the agent's, so a stand-in gh granted Auto; A standing setting typed once for tasks not from the board, and a drag on the board as the approval
+- **Date:** 2026-12-18
