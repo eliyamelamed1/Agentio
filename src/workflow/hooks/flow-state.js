@@ -249,7 +249,10 @@ if (verb === 'status') { let got = []; try { const R = L.guard('receipts'); got 
 if (verb === 'asked') {
   if (state.phase !== 'questions') fail('asked is for the questions phase only.');
   if (!exists('questions.html')) fail('.flow/questions.html is missing. Build it first.');
-  state.asked = true; state.answered = false; done('The questions page is shown. Stop and wait for the answers.');
+  // The page's stamp and the time it was shown: a press read from the comments tool counts only for this page (flow-press.js).
+  const stamp = /<meta name="flow-page" content="([0-9a-f]{8,64})">/.exec(fs.readFileSync(L.flowDir(dir) + '/questions.html', 'utf8'));
+  state.asked = true; state.answered = false; state.pageStamp = stamp ? stamp[1] : null; state.askedAt = new Date().toISOString();
+  done('The questions page is shown. Stop and wait for the answers.');
 }
 // A file the approved plan missed: recorded with its reason, opened for the current task, shown first at the end (flow-extra.js).
 if (verb === 'extra') { const r = require('./flow-extra').record(dir, state, rest); if (r.error) fail(r.error); if (r.changed) done(r.text); io.out(where + r.text + '\n'); exit(0); }

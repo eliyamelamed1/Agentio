@@ -43,6 +43,12 @@ test('Press from the comments tool: when the output holds agent text, an old pre
     const r = tool(d, text);
     assert.equal(H.state(d).answered, false, why + '\n' + r.out); assert.ok(!H.state(d).mode, why);
   }
+  // The plan page: its stamp is the plan's hash; a press for an older plan counts nothing.
+  const plan = (stamp) => OUT.replace('  [anchored at] #auto', '  [anchored at] #ok')
+    .replace(/(sent to you — 2026-12-18T18:05\]\n)[\s\S]*?(\n {2}\[Claude)/, '$1      84c78867| Plan: approve\n      84c78867| Page: ' + stamp + '\n      84c78867| Mode: auto$2');
+  const pl = H.project(); H.at(pl, 'plan'); tool(pl, plan('ffffffffffffffff')); assert.equal(H.state(pl).approvals.plan, false, 'an older plan');
+  const pk = H.project(); H.at(pk, 'plan'); const rk = tool(pk, plan(H.L.planHash(pk)));
+  assert.equal(H.state(pk).approvals.plan, true, rk.out); assert.equal(H.state(pk).mode, 'auto');
   // Another tool, or no PostToolUse event: nothing.
   const o = at(); tool(o, OUT, 'Bash'); assert.equal(H.state(o).answered, false);
   const p = at(); H.hook('flow-press.js', p, { hook_event_name: 'UserPromptSubmit', session_id: 'test-session', tool_name: 'ArtifactComments', tool_response: OUT });

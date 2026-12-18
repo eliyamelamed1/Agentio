@@ -219,14 +219,14 @@ test('PAGE plan: the chat reply reaches the page script, and the default stays /
   const ok = B.render('plan', fx('plan'), { reply: 'ok "yes"' }); assert.ok(ok.includes(JSON.stringify('ok "yes"')), 'the script holds the reply, escaped');
   assert.ok(B.render('plan', fx('plan')).includes(JSON.stringify('/flow ok')));
 });
-test('PAGE <kind> on the command line: .flow/<kind>.html is the parts output (a plan page only adds its flow-plan fingerprint)', () => {
+test('PAGE <kind> on the command line: .flow/<kind>.html is the parts output (a plan page only adds its flow-plan fingerprint, a questions page its flow-page stamp)', () => {
   for (const kind of ['questions', 'plan', 'explain', 'build']) {
     const dir = TMP.make('flowt7-'); const d = dataOf(kind);
     const r = cli(kind, dir, { ['.flow/' + kind + '.json']: d }); assert.equal(r.code, 0, kind + ': ' + r.err);
     // what the command line hands the parts: the project's modules (none here), the plan-missed.json it wrote, and for the result page the folder
     const ctx = kind === 'plan' ? { modules: { none: true }, missed: JSON.parse(fs.readFileSync(dir + '/.flow/plan-missed.json', 'utf8')) } : kind === 'explain' ? { dir, modules: { none: true } } : undefined;
     const want = PARTS[kind](clone(d), ctx);
-    assert.equal(r.html.replace(/\n<meta name="flow-plan" content="[0-9a-f]+">/, ''), want, kind);
+    assert.equal(r.html.replace(/\n<meta name="flow-(?:plan|page)" content="[0-9a-f]+">/, ''), want, kind);
   }
 });
 test('PAGE build: a bad build.json is refused with the field named, and nothing is written', () => {

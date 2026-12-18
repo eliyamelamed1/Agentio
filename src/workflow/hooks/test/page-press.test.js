@@ -68,6 +68,13 @@ test('Page press: when Auto or Implement is pressed on the plan page, should app
   const t = H.project(); H.at(t, 'plan'); H.say(t, cloud('Plan: approve\nMode: auto', false, TOKEN, '#ok')); assert.equal(H.state(t).approvals.plan, false);
   const ch = H.project(); H.at(ch, 'plan'); H.say(ch, cloud('Plan: approve\nMode: auto', true, TOKEN, '#chat')); assert.equal(H.state(ch).approvals.plan, false, 'not from a button');
   const b = H.project(); H.at(b, 'build'); H.say(b, cloud('Plan: approve\nMode: auto')); assert.ok(!H.state(b).mode);
+  // The page's stamp line right before the Mode line (flow 2): the press still counts on the prompt path.
+  const s = H.project(); H.at(s, 'plan');
+  H.say(s, cloud('Plan: approve\nPage: 0123456789abcdef\nMode: auto', true, TOKEN, '#ok'));
+  assert.equal(H.state(s).approvals.plan, true); assert.equal(H.state(s).mode, 'auto');
+  const q = H.project(); H.at(q, 'questions', { asked: true, answered: false });
+  H.say(q, cloud('Read-back: right · Scope: A\nPage: 0123456789abcdef\nMode: plan', true, TOKEN, '#plan'));
+  assert.equal(H.state(q).answered, true); assert.equal(H.state(q).mode, 'plan');
 });
 
 test('Page press: when a mode is picked, should label the card with it', () => {

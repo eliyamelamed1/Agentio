@@ -8,7 +8,7 @@ const fs = require('fs'); const path = require('path'); const vm = require('vm')
 const I = require('../parts/interview.js');
 const data = () => JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures', 'pages', 'questions-groups.json'), 'utf8'));
 
-function boot(comments, clip) {
+function boot(comments, clip, stamp) {
   const h = I.interviewPage(data());
   const run = [...h.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => m[1]).pop();
   const els = {}; const timers = []; const sets = []; const copied = [];
@@ -19,7 +19,7 @@ function boot(comments, clip) {
   const db = { doc: (p) => ({ set: (o) => { sets.push({ path: p, data: o }); return Promise.resolve(); }, onSnapshot() {} }),
     collection: () => ({ onSnapshot() {}, get: () => Promise.resolve({ docs: [] }), add: () => Promise.resolve({ id: 'x' }) }) };
   const ctx = vm.createContext({
-    document: { getElementById: el }, window: { claude: { use: (n) => Promise.resolve(n === 'db' ? db : n === 'comments' ? comments : null) } },
+    document: { getElementById: el, querySelector: (s) => (stamp && s === 'meta[name="flow-page"]' ? { content: stamp } : null) }, window: { claude: { use: (n) => Promise.resolve(n === 'db' ? db : n === 'comments' ? comments : null) } },
     navigator: { clipboard: clip || { writeText: (t) => { copied.push(t); return Promise.resolve(); } } },
     setTimeout: (f) => { timers.push(f); return 0; }, setInterval: () => 0, Date, JSON, Set, Math, Array, Object, String, Number, Promise, parseFloat, isFinite, encodeURIComponent,
   });
@@ -105,4 +105,9 @@ test('the clipboard rejects -> "Could not copy", never "Copied", and the text si
   assert.equal(b.el('copied').textContent, 'Could not copy \u2014 select the text and copy it');
   assert.equal(b.el('copybox').hidden, false);
   assert.equal(b.el('copybox').value.split('\n').pop(), 'Mode: plan');
+});
+
+test('the page stamp: the sent text carries "Page: <stamp>" right before its Mode line (flow-press.js counts only this page)', async () => {
+  const s = stub(); const b = boot(s.c, null, '0123456789abcdef'); await answerAll(b); b.el('auto').on.click(); await b.flush();
+  assert.deepEqual(s.sent[0].text.split('\n').slice(-2), ['Page: 0123456789abcdef', 'Mode: auto']);
 });

@@ -230,7 +230,7 @@ function turn(input) {
     const fromPage = !!(heard && heard.via === 'comment' && heard.page);
     const lastMode = heard ? (M.fromAnswer(heard.text) || ((/\bMode: (implement)\s*$/i.exec(heard.text) || [])[1] || '').toLowerCase() || null) : null;
     const pressed = fromPage && !!lastMode && heard.anchor === '#' + lastMode;
-    const planMode = fromPage ? ((/^Plan: approve\s*\r?\n\s*Mode: (auto|implement)\s*$/i.exec(heard.text) || [])[1] || '').toLowerCase() : '';
+    const planMode = fromPage ? ((/^Plan: approve\s*\r?\n(?:\s*Page: [0-9a-f]{8,64}\s*\r?\n)?\s*Mode: (auto|implement)\s*$/i.exec(heard.text) || [])[1] || '').toLowerCase() : '';
     const planPress = planMode && heard.anchor === (planMode === 'auto' ? '#ok' : '#impl') ? planMode : null;
     if (verb === 'off') { state.paused = true; receipt(dir, 'pausing the flow'); out.push('Flow paused by the user. Hooks are quiet until /flow on. Answer normally.'); }
     else if (verb === 'on') { state.paused = false; receipt(dir, 'resuming the flow'); out.push('Flow resumed.'); }
