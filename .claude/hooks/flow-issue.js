@@ -122,13 +122,17 @@ function findComment(repo, n, until, login) {
     if (list.length < PAGE_SIZE) return { ok: true, comment: null };
   }
 }
-/** Puts the one column label on the issue and takes the other column labels off; other labels stay. */
-function setColumn(repo, n, column, until) {
+/** Puts the one column label (and the one mode label, when picked) on the issue and takes the other column and mode labels off;
+ *  other labels stay. */
+function setColumn(repo, n, column, until, mode) {
   const r = api([`repos/${repo}/issues/${n}/labels`], null, until);
   if (!r.ok) return r;
   const have = (r.json || []).map((l) => l.name);
-  for (const old of have.filter((l) => COLUMNS.includes(l) && l !== column)) { const x = api(['-X', 'DELETE', `repos/${repo}/issues/${n}/labels/${encodeURIComponent(old)}`], null, until); if (!x.ok) return x; }
-  return have.includes(column) ? { ok: true } : api(['-X', 'POST', `repos/${repo}/issues/${n}/labels`, '--input', '-'], { labels: [column] }, until);
+  const want = [column].concat(mode ? [mode] : []);
+  const stale = have.filter((l) => !want.includes(l) && (COLUMNS.includes(l) || (mode && MODE_LABEL.test(l))));
+  for (const old of stale) { const x = api(['-X', 'DELETE', `repos/${repo}/issues/${n}/labels/${encodeURIComponent(old)}`], null, until); if (!x.ok) return x; }
+  const add = want.filter((l) => !have.includes(l));
+  return add.length ? api(['-X', 'POST', `repos/${repo}/issues/${n}/labels`, '--input', '-'], { labels: add }, until) : { ok: true };
 }
 
 /** Assigns the issue to the GitHub account (hold) or takes it off. All agents may share one account: the Claimed by line says which session. */
@@ -153,7 +157,7 @@ function sync(dir, state, info) {
   const w = found.comment ? api(['-X', 'PATCH', `repos/${repo}/issues/comments/${found.comment.id}`, '--input', '-'], body, until)
     : api(['-X', 'POST', `repos/${repo}/issues/${n}/comments`, '--input', '-'], body, until);
   if (!w.ok) return fail(w.why);
-  if (o.column) { const c = setColumn(repo, n, o.column, until); if (!c.ok) return fail(c.why); }
+  if (o.column) { const c = setColumn(repo, n, o.column, until, o.mode); if (!c.ok) return fail(c.why); }
   if (state.claim) { const a = assign(repo, n, state.active, until); if (!a.ok) return fail(a.why); } // held while building; released at finish or stop
   return { ok: true, id: w.json && w.json.id, line: null };
 }
@@ -183,13 +187,16 @@ function columnFor(state) {
   if (p === 'plan') return state.approvals && state.approvals.plan ? 'Approved (task)' : 'Task enrichment (interview + plan)';
   return 'In progress';
 }
+/** The card's mode label ("mode: auto" / "mode: implement" / "mode: plan"), or null before a pick; sync keeps one on the issue. */
+const MODE_LABEL = /^mode: /;
+const modeLabel = (state) => (state && require('./flow-mode').MODES.includes(state.mode) ? 'mode: ' + state.mode : null);
 /** What sync needs beside the state, read from the flow folder and git. */
 function infoOf(dir, state) {
   const read = (f) => { try { return fs.readFileSync(path.join(dir, '.flow', f), 'utf8'); } catch (e) { return ''; } };
   const b = cp.spawnSync('git', ['rev-parse', '--abbrev-ref', 'HEAD'], { cwd: dir, encoding: 'utf8' });
   const branch = String(b.stdout || '').trim() || null;
   const shipped = branch ? require('./flow-ship').records(dir)[branch] : null; // STATE ship keeps the pull request per branch
-  return { decisions: read('DECISIONS.md'), branch, pr: state.pr || (shipped && shipped.url) || null, column: columnFor(state), now: new Date().toISOString() };
+  return { decisions: read('DECISIONS.md'), branch, pr: state.pr || (shipped && shipped.url) || null, column: columnFor(state), mode: modeLabel(state), now: new Date().toISOString() };
 }
 const resultFile = (dir) => path.join(dir, '.flow', 'issue.json');
 /** The writer's run: one at a time; a write asked for while one runs is done right after it, with the state as it is then. */
@@ -291,6 +298,6 @@ function beat(dir, state) {
   write(dir, state);
 }
 
-module.exports = { MARKER, COLUMNS, render, sections, sync, lock, unlock, repoOf, columnFor, infoOf, run, write, lastLine, claimCheck, claim, open, before, resume, beat };
+module.exports = { MARKER, COLUMNS, render, sections, sync, lock, unlock, repoOf, columnFor, modeLabel, infoOf, run, write, lastLine, claimCheck, claim, open, before, resume, beat };
 
 if (require.main === module && process.argv[2] === '--write' && process.argv[3]) { try { run(path.resolve(process.argv[3])); } catch (e) { /* never a crash in the background */ } }
