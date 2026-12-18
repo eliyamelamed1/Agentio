@@ -15,6 +15,16 @@ test('The real repo passes the scan: no private fact outside the config, the lic
   const r = S.scanRepo(ROOT);
   assert.deepEqual(r.findings.map((f) => f.file + ':' + f.line + ' ' + f.pattern + ' ' + f.text), []);
 });
+test('Hebrew is allowed only in the kit\'s own UI string files and their tests, nothing wider (owner, 18 Dec)', () => {
+  const allow = JSON.parse(fs.readFileSync(path.join(ROOT, 'src', 'scripts', 'facts-allow.json'), 'utf8')).allow.filter((a) => a.pattern === 'hebrew' && /Hebrew UI/.test(a.reason)); // the language switch's entries (older ones keep their own reasons)
+  assert.deepEqual(allow.map((a) => a.path).sort(), ['.claude/skills/flow/parts/interview-chat.js', '.claude/skills/flow/parts/interview-he.json', '.claude/skills/flow/parts/interview-live.js', 'src/workflow/skills/flow/parts/interview-chat.js', 'src/workflow/skills/flow/parts/interview-he.json', 'src/workflow/skills/flow/parts/interview-live.js',
+    'src/workflow/skills/flow/test/interview-look.test.js', 'src/workflow/skills/flow/test/pages-look.test.js']);
+  for (const a of allow) assert.ok(!/[*?]/.test(a.path) && /Hebrew UI/.test(a.reason), a.path + ': an exact path with its reason');
+  const d = tmp(); put(d, 'src/notes.md', 'note ' + HEB + '\n'); put(d, 'src/workflow/skills/flow/parts/interview-he.json', '{"a":"' + HEB + '"}\n');
+  const r = S.scanRepo(d, { allow });
+  assert.deepEqual(r.findings.map((f) => f.file + ' ' + f.pattern), ['src/notes.md hebrew'], 'any other file with Hebrew still fails');
+});
+
 test('Any Agentio file that matches a private-fact pattern outside the config and allowlist fails the scan and names file, line and pattern', () => {
   const d = tmp();
   put(d, 'src/guides/x/SKILL.md', 'fine line\nuse ' + APP + ' here\nand ' + KEY + ' there\n');
