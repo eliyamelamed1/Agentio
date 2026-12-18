@@ -44,6 +44,7 @@ Source: the owner's answers in the comments of issues 29 to 42 (15 Dec), and thi
 | Retro log: each flow's lessons, what it measured, what it left open; the owner's answers per issue | [docs/retro/](retro/INDEX.md), `docs/retro/issues/<n>.md` (`node src/scripts/issue-notes.js <n>` in the pull request that closes it) |
 | Weekly retro reviews: conclusions over the retro entries, lessons turned into issues | `docs/retro/reviews/<date>.md` (`node src/scripts/retro-review.js`, run by the weekly check) |
 | Flow stats and measurements | `docs/flow-stats/`, [hooks-effectiveness-2026-12-14.md](hooks-effectiveness-2026-12-14.md), [flow-vs-prompt-2026-12-16.md](flow-vs-prompt-2026-12-16.md) |
+| Research: what self-improving harness papers teach Agentio, ranked changes, the loop | [meta-harness-2026-12-18.md](meta-harness-2026-12-18.md) |
 | The flow's pages (approved design) | [design/pages/](design/pages/) (reference pages, `STANDARD.md` wording and frame rules), [decision 0040](decisions/0040-flow-pages-are-one-structured-document-in-one-frame.md) |
 | Checking the kit by hand in a real session | [VERIFY.md](VERIFY.md) |
 
