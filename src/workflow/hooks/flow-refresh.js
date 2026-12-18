@@ -39,9 +39,13 @@ function unverified(dir, git, state) {
  *  command names is the agent's to choose, so a home above counts): that folder, its projects when it is a home, and every git
  *  worktree of its repo with the worktree's projects (a session there runs the same hooks). Named "<project>" or "<worktree>[/<p>]". */
 function openFlows(dir, git) {
-  const out = new Set(); const seen = new Set(); const real = (p) => { try { return fs.realpathSync(p); } catch (e) { return null; } };
+  const out = new Set();
+  const seen = new Set();
+  const real = (p) => { try { return fs.realpathSync(p); } catch (e) { return null; } };
   const at = (folder, name) => {
-    const r = real(folder); if (!r || seen.has(r)) return; seen.add(r);
+    const r = real(folder);
+    if (!r || seen.has(r)) return;
+    seen.add(r);
     for (const p of H.isHome(folder) ? H.projects(folder) : [folder]) if (H.isOpen(p)) out.add(H.same(p, folder) ? name : H.same(folder, dir) ? H.nameOf(dir, p) : name + '/' + path.basename(p));
   };
   for (let up = dir; ; up = path.dirname(up)) {
