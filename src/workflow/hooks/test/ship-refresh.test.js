@@ -22,6 +22,7 @@ process.env.PATH = GH + path.delimiter + process.env.PATH;
 Object.assign(process.env, { GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@t', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@t' });
 
 const INSTALL = `const fs = require('fs'); const a = process.argv.slice(2);
+if (process.env.FAKE_INSTALL_UNIGNORE && !a.includes('--check')) fs.writeFileSync('.git/info/exclude', '');
 if (process.env.FAKE_INSTALL_FAIL && !a.includes('--check')) { fs.mkdirSync('.claude', { recursive: true }); fs.writeFileSync('.claude/kit.js', 'half'); console.error('install broke: disk full'); process.exit(1); }
 const src = fs.readFileSync('src/kit.js', 'utf8'); const cur = fs.existsSync('.claude/kit.js') ? fs.readFileSync('.claude/kit.js', 'utf8') : null;
 if (a.includes('--check')) { if (cur !== src) { console.error('differs   .claude/kit.js'); process.exit(1); } process.exit(0); }
@@ -115,6 +116,18 @@ test('untracked files already in .claude/ are the user\'s: never committed, neve
   const r = ship(d); assert.equal(r.code, 0, r.err + r.out);
   assert.deepEqual(git(d, 'diff --name-only HEAD~1 HEAD').stdout.trim().split('\n'), ['.claude/kit.js']);
   assert.ok(fs.existsSync(d + '/.claude/settings.local.json')); assert.equal(git(origin, 'cat-file -e feat/x:.claude/settings.local.json').status === 0, false);
+});
+
+test('a .claude/ file ignored before the install and not after (its ignore rule dropped): never committed, never removed', () => {
+  for (const fail of [true, false]) {
+    const { d, origin } = home(); closed(d); write(d, '.claude/settings.local.json', '{"env":{"TOKEN":"x"}}\n'); fs.appendFileSync(d + '/.git/info/exclude', '.claude/settings.local.json\n');
+    process.env.FAKE_INSTALL_UNIGNORE = '1'; if (fail) process.env.FAKE_INSTALL_FAIL = '1';
+    let r; try { r = ship(d); } finally { delete process.env.FAKE_INSTALL_UNIGNORE; delete process.env.FAKE_INSTALL_FAIL; }
+    assert.equal(r.code, fail ? 1 : 0, r.err + r.out);
+    assert.ok(fs.existsSync(d + '/.claude/settings.local.json'), 'kept');
+    assert.notEqual(git(d, 'cat-file -e HEAD:.claude/settings.local.json').status, 0, 'not committed');
+    if (!fail) assert.notEqual(git(origin, 'cat-file -e feat/x:.claude/settings.local.json').status, 0, 'not pushed');
+  }
 });
 
 test('a repo that is not a home: no install, no commit; its stale .claude/ still stops ship at the check', () => {

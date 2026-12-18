@@ -49,7 +49,8 @@ function refresh(dir, o) {
   const open = openFlows(dir, git);
   if (open.length) return { stop: 'a flow is open in this home (' + open.join(', ') + '): install.js rewrites the copy every flow here runs on, so ship refreshes .claude/ only when none is open. Nothing was pushed.' };
   // Untracked files already in .claude/ (a settings.local.json, a Claude Code worktree) are the user's: never staged, never cleaned.
-  const own = new Set(list(git(dir, ['ls-files', '-o', '--exclude-standard', '--', '.claude'])));
+  // Ignored ones too: the install can drop an ignore rule (the packs' block in .git/info/exclude) and leave such a file untracked.
+  const own = new Set(list(git(dir, ['ls-files', '-o', '--', '.claude'])));
   if (!again) { const why = unverified(dir, git, state); if (why) return { stop: why }; }
   let merging = false;
   let below = null;
