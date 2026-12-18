@@ -224,6 +224,10 @@ function ship(dir, root, state, args) {
   if (!all && git(dir, ['fetch', 'origin', trunk], GH_SEC).ok) all = names(git(dir, ['diff', '--name-only', 'origin/' + trunk + '...HEAD']));
   if (!all) return done('not merged: the branch cannot be compared with origin/' + trunk + '.');
   const checker = all.find(CHECKER); if (checker) return done('You merge this one: it changes what checks the work (' + checker + ').');
+  // Auto closed around owner-only files it kept (flow-approve autoSettle): the work is in the pull request, the merge is the owner's.
+  const waits = own && Array.isArray(state.ownerWaits) ? state.ownerWaits : [];
+  if (waits.length) return done('Waits for you: only the owner may change ' + waits.join(', ') + '. Auto-merge not turned on; add it and merge.');
+  if (own && state.reviewWaits) return done('Waits for you: ' + state.reviewWaits + ' (findings first on the result page). Auto-merge not turned on.');
   if (hit) return done('Needs a reviewer\'s PASS: not turned on. The fix since the last ship changes ' + hit + ', and a review outside a flow is not checked yet: the owner merges this one.');
   save(head);
   const req = requiredChecks(G, trunk);
