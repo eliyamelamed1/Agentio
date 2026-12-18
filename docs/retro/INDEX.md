@@ -1,6 +1,6 @@
 # Retro log
 
-One entry per flow: its lessons, what it measured and what it left open. Written by the flow (`flow-state.js decision`); linked from the knowledge map (../README.md). A line `- Issue: <title>` is opened as a Backlog issue by `node src/scripts/retro-issues.js`.
+One entry per flow: its lessons, what it measured and what it left open. Written by the flow (`flow-state.js decision`); linked from the knowledge map (../README.md). A line `- Issue: <title>` is opened as a Backlog issue when the flow records it (offline: later, by `node src/scripts/retro-issues.js`).
 
 | Date | Flow | Issues not opened |
 |---|---|---|
