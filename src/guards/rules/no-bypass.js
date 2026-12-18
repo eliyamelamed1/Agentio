@@ -77,10 +77,15 @@ function why(c) {
  *  Read for the folder the command runs in, the session's, and the project a --project names; one read per GitHub repo. */
 function witnessStart(c, input) {
   try {
-    const w = c.words; const at = w.indexOf('--issue'); const n = at >= 0 ? Number(String(w[at + 1] || '').replace(/^#/, '')) : NaN;
+    const w = c.words;
+    const at = w.indexOf('--issue');
+    const n = at >= 0 ? Number(String(w[at + 1] || '').replace(/^#/, '')) : NaN;
     if (!(n >= 1) || !w.includes('start') || !w.some((x) => C.base(x) === 'flow-state.js')) return;
-    const path = require('path'); const I = engine('flow-issue'); const root = engine('flow-lib').projectDir(input);
-    const named = w[w.indexOf('--project') + 1]; const dirs = [c.here, input.cwd, root].concat(w.includes('--project') && named ? [path.join(root, 'projects', named)] : []);
+    const path = require('path');
+    const I = engine('flow-issue');
+    const root = engine('flow-lib').projectDir(input);
+    const named = w[w.indexOf('--project') + 1];
+    const dirs = [c.here, input.cwd, root].concat(w.includes('--project') && named ? [path.join(root, 'projects', named)] : []);
     const seen = new Set();
     for (const d of dirs) { const repo = d ? I.repoOf(d) : null; if (!repo || seen.has(repo)) continue; seen.add(repo); engine('flow-board-ok').witness(d, n); }
   } catch (e) { /* nothing kept: the start grants nothing */ }

@@ -73,17 +73,26 @@ const keptFile = (repo, n) => require('./flow-lib').stateHome() + '/board-ok-' +
 /** The hook's part: reads issue n for the project in dir and keeps the answer for the start that follows. Never throws. */
 function witness(dir, n) {
   try {
-    const fs = require('fs'); const repo = require('./flow-issue').repoOf(dir); if (!repo || !(n >= 1)) return;
-    const f = keptFile(repo, n); fs.mkdirSync(require('path').dirname(f), { recursive: true });
-    const tmp = f + '.' + process.pid + '.tmp'; fs.writeFileSync(tmp, JSON.stringify({ repo, issue: n, at: Date.now(), result: read(dir, n) })); fs.renameSync(tmp, f);
+    const fs = require('fs');
+    const repo = require('./flow-issue').repoOf(dir);
+    if (!repo || !(n >= 1)) return;
+    const f = keptFile(repo, n);
+    fs.mkdirSync(require('path').dirname(f), { recursive: true });
+    const tmp = f + '.' + process.pid + '.tmp';
+    fs.writeFileSync(tmp, JSON.stringify({ repo, issue: n, at: Date.now(), result: read(dir, n) }));
+    fs.renameSync(tmp, f);
   } catch (e) { /* nothing kept: the start gets no grant */ }
 }
 /** The start's part: the answer the hook kept for this repo and issue, used once; none or an old one grants nothing. */
 function taken(dir, n) {
   const none = { ok: false, why: 'the hook that guards this command kept no reading of the issue (run STATE start with the Bash tool, as one plain command)' };
   try {
-    const fs = require('fs'); const repo = require('./flow-issue').repoOf(dir); if (!repo) return { ok: false, why: 'the project is not on GitHub' };
-    const f = keptFile(repo, n); const k = JSON.parse(fs.readFileSync(f, 'utf8')); fs.rmSync(f, { force: true });
+    const fs = require('fs');
+    const repo = require('./flow-issue').repoOf(dir);
+    if (!repo) return { ok: false, why: 'the project is not on GitHub' };
+    const f = keptFile(repo, n);
+    const k = JSON.parse(fs.readFileSync(f, 'utf8'));
+    fs.rmSync(f, { force: true });
     return k && k.repo === repo && k.issue === n && Date.now() - k.at < KEPT_MS && k.result && typeof k.result.ok === 'boolean' ? k.result : none;
   } catch (e) { return none; }
 }
