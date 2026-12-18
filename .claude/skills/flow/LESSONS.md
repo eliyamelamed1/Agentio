@@ -9,3 +9,6 @@ One line per lesson: date · repo · the rule. Read at the start of every flow. 
 - 2026-12-17 · Agentio · A reviewer's brief copies the engine's record format word for word: the 4 header lines with the bare role (`Reviewer: codebase-owner`, no suffix), and every `## Skipped` line with "— reason:".
 - 2026-12-17 · Agentio · A reviewer runs no shell command with `<` or `>` in it, even inside quotes: the guard logs it as a file write and refuses the review.
 - 2026-12-17 · Agentio · On a phone, a pinned page bar is its own flex row in a one-screen-tall page where only the content scrolls; never position:sticky over the content.
+- 2026-12-18 · Agentio · A wording change is swept once: grep the whole repo for the old phrase before the first review and put every hit in the plan; four review rounds each found the next stale line.
+- 2026-12-18 · Agentio · When a change starts reading a config key, check what a fresh install puts there (the example config) and what the remote really has: the installer names develop where origin has only main.
+- 2026-12-18 · Agentio · After a fix in review, one fresh reviewer writes one clean record for the final code: parts signed for an older version are refused.

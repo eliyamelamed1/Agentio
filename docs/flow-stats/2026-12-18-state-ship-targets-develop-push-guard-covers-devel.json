@@ -1,0 +1,913 @@
+{
+ "v": 2,
+ "date": "2026-12-18",
+ "type": "feature",
+ "card": null,
+ "mode": "auto",
+ "closed": "open",
+ "way": "loose",
+ "project": {
+  "kind": "other",
+  "kindFrom": "files",
+  "languages": [
+   "JavaScript",
+   "HTML",
+   "Shell"
+  ],
+  "files": 794
+ },
+ "workMs": 18102347,
+ "waitMs": 3290974,
+ "totalMs": 21393321,
+ "stops": 2,
+ "unplanned": [
+  {
+   "step": "review",
+   "cause": "turn ended",
+   "ms": 33468
+  },
+  {
+   "step": "review",
+   "cause": "turn ended",
+   "ms": 1970
+  },
+  {
+   "step": "review",
+   "cause": "turn ended",
+   "ms": 78237
+  },
+  {
+   "step": "review",
+   "cause": "turn ended",
+   "ms": 48469
+  },
+  {
+   "step": "review",
+   "cause": "turn ended",
+   "ms": 110044
+  },
+  {
+   "step": "retro",
+   "cause": "turn ended",
+   "ms": 4064
+  }
+ ],
+ "phases": {
+  "questions": {
+   "workMs": 145588,
+   "waitMs": 3014661,
+   "visits": 1,
+   "agents": 0
+  },
+  "plan": {
+   "workMs": 307940,
+   "waitMs": 61,
+   "visits": 1,
+   "agents": 2
+  },
+  "tests": {
+   "workMs": 61848,
+   "waitMs": 0,
+   "visits": 1,
+   "agents": 0
+  },
+  "build": {
+   "workMs": 166257,
+   "waitMs": 0,
+   "visits": 1,
+   "agents": 0
+  },
+  "simplify": {
+   "workMs": 210659,
+   "waitMs": 0,
+   "visits": 1,
+   "agents": 1
+  },
+  "verify": {
+   "workMs": 15069,
+   "waitMs": 0,
+   "visits": 1,
+   "agents": 1
+  },
+  "review": {
+   "workMs": 17102226,
+   "waitMs": 272188,
+   "visits": 1,
+   "agents": 9
+  },
+  "retro": {
+   "workMs": 92760,
+   "waitMs": 4064,
+   "visits": 1,
+   "agents": 1
+  }
+ },
+ "reviews": {
+  "rounds": 2,
+  "failRounds": 1,
+  "byLens": {
+   "code": {
+    "rounds": 2,
+    "fail": 1,
+    "findings": 28,
+    "sev": {
+     "low": 19
+    },
+    "real": 1,
+    "judged": 1,
+    "reviewMs": 17102226,
+    "round1": 10,
+    "later": 18,
+    "afterPass": 0,
+    "critAfterPass": 0
+   }
+  }
+ },
+ "findingCategories": {
+  "code-stale-docs": 4,
+  "code-style": 1,
+  "test-done-when": 1,
+  "arch-fit": 1,
+  "kit-budget": 1,
+  "sec-input": 1,
+  "sec-injection": 1,
+  "sec-authz": 1,
+  "sec-secrets": 1,
+  "sec-deps": 1,
+  "sec-file-shell": 1,
+  "sec-exposure": 1,
+  "second-prod": 5,
+  "second-acceptance": 1
+ },
+ "findings": {
+  "total": 28,
+  "real": 1,
+  "judged": 1,
+  "severity": {
+   "low": 19
+  },
+  "perReviewHour": 5.9
+ },
+ "escapes": {
+  "lensFailAfterPass": 0,
+  "reopened": 0,
+  "total": 0
+ },
+ "files": [
+  "src/workflow/hooks/flow-ship.js",
+  "src/workflow/hooks/test/flow-ship.test.js",
+  ".claude/hooks/flow-ship.js",
+  "src/workflow/hooks/flow-parts.js",
+  ".claude/hooks/flow-parts.js",
+  "src/workflow/hooks/test/flow-parts.test.js",
+  "src/workflow/hooks/test/auto-ship.test.js",
+  "src/guards/rules/push-main.js",
+  "src/guards/test/rules.test.js",
+  "src/guards/README.md",
+  ".claude/guards/rules/push-main.js",
+  "docs/guide.html",
+  "src/workflow/INSTALL.md",
+  "src/guides/git/SKILL.md",
+  "src/guides/ship-pr/SKILL.md",
+  ".claude/skills/git/SKILL.md",
+  ".claude/skills/ship-pr/SKILL.md",
+  "src/workflow/skills/flow/SKILL.md",
+  ".claude/skills/flow/SKILL.md",
+  "docs/retro/issues/94.md"
+ ],
+ "estimate": {
+  "totalMin": 55,
+  "actualMin": 302,
+  "tasks": [
+   {
+    "id": "T1",
+    "estimateMin": 25,
+    "actualMin": 2,
+    "redFirst": true
+   },
+   {
+    "id": "T2",
+    "estimateMin": 15,
+    "actualMin": 1,
+    "redFirst": true
+   },
+   {
+    "id": "T3",
+    "estimateMin": 8,
+    "actualMin": 0,
+    "redFirst": false
+   },
+   {
+    "id": "T4",
+    "estimateMin": 7,
+    "actualMin": 4,
+    "redFirst": null
+   }
+  ],
+  "missing": 0
+ },
+ "runs": [
+  {
+   "what": "red",
+   "ms": 5243,
+   "ok": false
+  },
+  {
+   "what": "red",
+   "ms": 2372,
+   "ok": true
+  },
+  {
+   "what": "red",
+   "ms": 2253,
+   "ok": false
+  },
+  {
+   "what": "verify test",
+   "ms": 4868,
+   "ok": true
+  },
+  {
+   "what": "verify test",
+   "ms": 5428,
+   "ok": true
+  },
+  {
+   "what": "verify test",
+   "ms": 5247,
+   "ok": true
+  },
+  {
+   "what": "verify test",
+   "ms": 5191,
+   "ok": true
+  },
+  {
+   "what": "verify test",
+   "ms": 5152,
+   "ok": true
+  },
+  {
+   "what": "verify test",
+   "ms": 5221,
+   "ok": true
+  },
+  {
+   "what": "verify test",
+   "ms": 7121,
+   "ok": true
+  }
+ ],
+ "testMs": 48096,
+ "agents": {
+  "count": 14,
+  "models": {
+   "definition-checker · opus": 2,
+   "codebase-owner · opus": 11,
+   "general-purpose · unknown": 1
+  }
+ },
+ "pace": {
+  "none": false,
+  "by": "sub-agent"
+ },
+ "retro": {
+  "kept": 0,
+  "rolledBack": 0
+ },
+ "sealBreaks": 0,
+ "blocks": {
+  "flow-guard": 15,
+  "rm-root": 2,
+  "config-rules": 1,
+  "push-main": 1
+ },
+ "hooks": null,
+ "cost": {
+  "alwaysLoaded": 6580,
+  "perTurn": 954
+ },
+ "kit": {
+  "sha": "2563ef26e7e3",
+  "files": "33116a2aea25"
+ },
+ "texts": {
+  "task": "STATE ship targets develop; push guard covers develop; docs and decision (issue 94)",
+  "plan": [
+   "A finished task ships to develop; main is reached only by the release pull request",
+   "Work lands on develop and main is the release, but a Plan-mode ship still opens its pull request against main, and a direct push to develop is not blocked.",
+   "One function names the branch work lands on (branches.develop, else main with a notice). Ship, the red-run line and the docs use it; the push rule covers develop too."
+  ],
+  "agreed": [
+   "When a finished task is shipped and the config names a develop branch → its pull request opens against develop, never main.",
+   "When an older project has no develop branch in its config → the ship goes to main and prints one line saying so, every time.",
+   "When an agent pushes straight to develop → blocked like a push to main; the owner's \"push ok\" allows exactly one push.",
+   "When a pull request to develop is opened → it needs the 2 ci checks, like main; nobody bypasses, a hotfix takes the same path.",
+   "When someone opens the repo on GitHub or opens a new pull request → develop is the default branch.",
+   "When a task starts → the \"last run is red\" line looks at develop, where work lands."
+  ],
+  "decision": [
+   "Work lands on develop: ship targets it, the push rule guards it, main only by the release",
+   "STATE ship opens every pull request against branches.develop; no develop in the config or on origin: main, with one line saying so. This replaces 0027's line \"to the main branch\".",
+   "The push-main rule blocks a direct push to branches.develop like main. develop is GitHub's default branch, protected like main (pull request + 2 ci checks), no bypass for anyone.",
+   "A hotfix is a pull request to develop and reaches main by the normal release pull request; the owner alone releases develop to main.",
+   "Why: The owner's answers on issue 94 (17 Dec): develop is where work lands and main is the release, but ship still targeted main, new pull requests opened against main, and nothing stopped a push to develop. One path, al",
+   "Rejected: Leaving the push rule on main only and relying on GitHub protection for develop",
+   "Rejected: A hotfix path straight to main, or an admin bypass of the required checks",
+   "Rejected: Patching each caller of mainOf instead of one function that names the landing branch"
+  ],
+  "advice": [
+   "Before the first review of a reworded rule: grep the whole repo for the old phrase, fix every hit, give reviewers the list (about 19 min of rework here)",
+   "Code that starts reading a config key is run once with the installer's example value against a remote that lacks it",
+   "Finish every fix and verify before the next-round reviewers start; give each the hash taken after the last fix",
+   "The timeline should show idle time (a usage limit: 4 h 25 here) apart from work"
+  ],
+  "lessons": [
+   "A reviewer asked to find a stale wording gets a full list in its brief: grep the whole repo for the old phrase before the first review and give every hit.",
+   "A default that comes from the installer's example config is tested as the common case: when a change starts reading a config key, check what a fresh install puts there and what the remote really has.",
+   "After any fix in review, one fresh reviewer writes one clean record for the final code; parts signed for an older version are refused.",
+   "`src/workflow/README.md` line 9 still says \"pushing to main\": a kit file outside the plan is refused while a flow is open; it is reworded right after the close.",
+   "A repository settings write (default branch) is refused by the session's GitHub proxy (403); a branch protection write is blocked by the kit's own no-bypass rule. Both go to a browser prompt (issue 126).",
+   "Follow-up: validate `branches.main` and `branches.develop` with SAFE_BRANCH in `flow-ship.js` branchOf; push-main does not see `git push origin @` (both older than this change).",
+   "Issue: Validate configured branch names before they reach git and gh (flow-ship branchOf)",
+   "Fact: from a cloud session, GitHub repository settings cannot be changed (403 \"Repository settings writes are not permitted through this proxy\"), source: issue 94 flow, 18 Dec 2026.",
+   "Open question answered: where does a finished task's pull request go? To `branches.develop`; main only by the release pull request (this flow's decision record)."
+  ],
+  "pace": [
+   "Change: add to `## Self-check before review` in `.claude/skills/flow/review.md` the line \"a change that rewords a rule or renames a default: grep the whole repo for the old phrase, fix every hit the plan allows, and give",
+   "Change: add to `## Self-check before review` in `.claude/skills/flow/review.md` the line \"code that starts reading a config key is run once with the value the installer's example config puts there, against a remote that ",
+   "Change: add to `## After the review` in `.claude/skills/flow/review.md` the line \"finish every fix of a round and run `STATE verify` before spawning any reviewer of the next round, and give each of them the `STATE hash` "
+  ],
+  "marks": [],
+  "unclear": []
+ },
+ "usage": {
+  "files": {
+   "sessions": 1,
+   "helpers": 19,
+   "missing": 6
+  },
+  "total": {
+   "input": 569,
+   "output": 231167,
+   "cacheRead": 33318851,
+   "cacheWrite": 1136811
+  },
+  "byStep": {
+   "questions": {
+    "input": 26,
+    "output": 13284,
+    "cacheRead": 1735602,
+    "cacheWrite": 67914
+   },
+   "plan": {
+    "input": 98,
+    "output": 33167,
+    "cacheRead": 4666275,
+    "cacheWrite": 149162
+   },
+   "tests": {
+    "input": 12,
+    "output": 5400,
+    "cacheRead": 1270831,
+    "cacheWrite": 7912
+   },
+   "build": {
+    "input": 30,
+    "output": 14660,
+    "cacheRead": 3656135,
+    "cacheWrite": 23369
+   },
+   "simplify": {
+    "input": 53,
+    "output": 14523,
+    "cacheRead": 3363249,
+    "cacheWrite": 78661
+   },
+   "review": {
+    "input": 311,
+    "output": 131530,
+    "cacheRead": 14793008,
+    "cacheWrite": 701826
+   },
+   "retro": {
+    "input": 35,
+    "output": 16909,
+    "cacheRead": 3688264,
+    "cacheWrite": 105528
+   },
+   "verify": {
+    "input": 4,
+    "output": 1694,
+    "cacheRead": 145487,
+    "cacheWrite": 2439
+   }
+  },
+  "byTask": {
+   "T1": {
+    "input": 16,
+    "output": 6987,
+    "cacheRead": 1706839,
+    "cacheWrite": 10557
+   },
+   "T2": {
+    "input": 15,
+    "output": 8213,
+    "cacheRead": 1805525,
+    "cacheWrite": 11872
+   },
+   "T3": {
+    "input": 5,
+    "output": 1402,
+    "cacheRead": 702071,
+    "cacheWrite": 4787
+   },
+   "T4": {
+    "input": 63,
+    "output": 19675,
+    "cacheRead": 4221267,
+    "cacheWrite": 85165
+   }
+  },
+  "byModel": {
+   "claude-fable-5-2": {
+    "input": 215,
+    "output": 90372,
+    "cacheRead": 25484031,
+    "cacheWrite": 521146
+   },
+   "claude-opus-5-5": {
+    "input": 354,
+    "output": 140795,
+    "cacheRead": 7834820,
+    "cacheWrite": 615665
+   }
+  },
+  "byAgent": {
+   "main": {
+    "input": 199,
+    "output": 83430,
+    "cacheRead": 24931344,
+    "cacheWrite": 431369
+   },
+   "definition-checker": {
+    "input": 74,
+    "output": 19374,
+    "cacheRead": 1809589,
+    "cacheWrite": 117267
+   },
+   "codebase-owner": {
+    "input": 280,
+    "output": 121421,
+    "cacheRead": 6025231,
+    "cacheWrite": 498398
+   },
+   "general-purpose": {
+    "input": 16,
+    "output": 6942,
+    "cacheRead": 552687,
+    "cacheWrite": 89777
+   }
+  },
+  "rows": [
+   {
+    "step": "questions",
+    "task": null,
+    "agent": "main",
+    "model": "claude-fable-5-2",
+    "input": 22,
+    "output": 11778,
+    "cacheRead": 1723722,
+    "cacheWrite": 62325
+   },
+   {
+    "step": "plan",
+    "task": null,
+    "agent": "main",
+    "model": "claude-fable-5-2",
+    "input": 28,
+    "output": 15299,
+    "cacheRead": 2868566,
+    "cacheWrite": 37484
+   },
+   {
+    "step": "tests",
+    "task": "T1",
+    "agent": "main",
+    "model": "claude-fable-5-2",
+    "input": 12,
+    "output": 5400,
+    "cacheRead": 1270831,
+    "cacheWrite": 7912
+   },
+   {
+    "step": "build",
+    "task": "T1",
+    "agent": "main",
+    "model": "claude-fable-5-2",
+    "input": 4,
+    "output": 1587,
+    "cacheRead": 436008,
+    "cacheWrite": 2645
+   },
+   {
+    "step": "build",
+    "task": "T2",
+    "agent": "main",
+    "model": "claude-fable-5-2",
+    "input": 15,
+    "output": 8213,
+    "cacheRead": 1805525,
+    "cacheWrite": 11872
+   },
+   {
+    "step": "build",
+    "task": "T3",
+    "agent": "main",
+    "model": "claude-fable-5-2",
+    "input": 5,
+    "output": 1402,
+    "cacheRead": 702071,
+    "cacheWrite": 4787
+   },
+   {
+    "step": "build",
+    "task": "T4",
+    "agent": "main",
+    "model": "claude-fable-5-2",
+    "input": 6,
+    "output": 3458,
+    "cacheRead": 712531,
+    "cacheWrite": 4065
+   },
+   {
+    "step": "simplify",
+    "task": "T4",
+    "agent": "main",
+    "model": "claude-fable-5-2",
+    "input": 19,
+    "output": 4690,
+    "cacheRead": 2470118,
+    "cacheWrite": 13884
+   },
+   {
+    "step": "review",
+    "task": null,
+    "agent": "main",
+    "model": "claude-fable-5-2",
+    "input": 69,
+    "output": 21636,
+    "cacheRead": 9806395,
+    "cacheWrite": 270644
+   },
+   {
+    "step": "retro",
+    "task": null,
+    "agent": "main",
+    "model": "claude-fable-5-2",
+    "input": 19,
+    "output": 9967,
+    "cacheRead": 3135577,
+    "cacheWrite": 15751
+   },
+   {
+    "step": "questions",
+    "task": null,
+    "agent": "definition-checker",
+    "model": "claude-opus-5-5",
+    "input": 4,
+    "output": 1506,
+    "cacheRead": 11880,
+    "cacheWrite": 5589
+   },
+   {
+    "step": "plan",
+    "task": null,
+    "agent": "definition-checker",
+    "model": "claude-opus-5-5",
+    "input": 70,
+    "output": 17868,
+    "cacheRead": 1797709,
+    "cacheWrite": 111678
+   },
+   {
+    "step": "simplify",
+    "task": "T4",
+    "agent": "codebase-owner",
+    "model": "claude-opus-5-5",
+    "input": 34,
+    "output": 9833,
+    "cacheRead": 893131,
+    "cacheWrite": 64777
+   },
+   {
+    "step": "verify",
+    "task": "T4",
+    "agent": "codebase-owner",
+    "model": "claude-opus-5-5",
+    "input": 4,
+    "output": 1694,
+    "cacheRead": 145487,
+    "cacheWrite": 2439
+   },
+   {
+    "step": "review",
+    "task": null,
+    "agent": "codebase-owner",
+    "model": "claude-opus-5-5",
+    "input": 242,
+    "output": 109894,
+    "cacheRead": 4986613,
+    "cacheWrite": 431182
+   },
+   {
+    "step": "retro",
+    "task": null,
+    "agent": "general-purpose",
+    "model": "claude-fable-5-2",
+    "input": 16,
+    "output": 6942,
+    "cacheRead": 552687,
+    "cacheWrite": 89777
+   }
+  ],
+  "tasks": [
+   {
+    "id": "T1",
+    "planned": {
+     "model": "unknown",
+     "effort": "unknown"
+    },
+    "real": {
+     "model": "claude-fable-5-2",
+     "effort": "unknown"
+    },
+    "tokens": {
+     "input": 16,
+     "output": 6987,
+     "cacheRead": 1706839,
+     "cacheWrite": 10557
+    }
+   },
+   {
+    "id": "T2",
+    "planned": {
+     "model": "unknown",
+     "effort": "unknown"
+    },
+    "real": {
+     "model": "claude-fable-5-2",
+     "effort": "unknown"
+    },
+    "tokens": {
+     "input": 15,
+     "output": 8213,
+     "cacheRead": 1805525,
+     "cacheWrite": 11872
+    }
+   },
+   {
+    "id": "T3",
+    "planned": {
+     "model": "unknown",
+     "effort": "unknown"
+    },
+    "real": {
+     "model": "claude-fable-5-2",
+     "effort": "unknown"
+    },
+    "tokens": {
+     "input": 5,
+     "output": 1402,
+     "cacheRead": 702071,
+     "cacheWrite": 4787
+    }
+   },
+   {
+    "id": "T4",
+    "planned": {
+     "model": "unknown",
+     "effort": "unknown"
+    },
+    "real": {
+     "model": "claude-opus-5-5",
+     "effort": "unknown"
+    },
+    "tokens": {
+     "input": 63,
+     "output": 19675,
+     "cacheRead": 4221267,
+     "cacheWrite": 85165
+    }
+   }
+  ],
+  "compactions": []
+ },
+ "loosened": [
+  {
+   "kind": "cut"
+  },
+  {
+   "kind": "outside-task"
+  },
+  {
+   "kind": "outside-task"
+  },
+  {
+   "kind": "test-setting"
+  },
+  {
+   "kind": "test-changed"
+  },
+  {
+   "kind": "test-changed"
+  }
+ ],
+ "notes": {
+  "of": 4,
+  "written": 4,
+  "missing": []
+ },
+ "comfort": {
+  "pages": {
+   "questions": {
+    "mark": "not marked",
+    "size": {
+     "items": 1,
+     "words": 431
+    },
+    "waitMs": 3014661,
+    "changes": 0
+   },
+   "plan": {
+    "mark": "not marked",
+    "size": {
+     "items": 4,
+     "words": 1397
+    },
+    "waitMs": 61,
+    "changes": 2
+   },
+   "result": {
+    "mark": "not marked",
+    "size": {
+     "items": 6,
+     "words": 1695
+    },
+    "waitMs": 0,
+    "changes": 0
+   }
+  },
+  "rounds": 1,
+  "unclear": 0
+ },
+ "setup": {
+  "system": "linux",
+  "claude": "2.1.352",
+  "checks": [
+   "test"
+  ]
+ },
+ "value": {
+  "caught": {
+   "before": {
+    "critical": 0,
+    "medium": 0,
+    "minor": 0,
+    "unknown": 0,
+    "missing": [
+     "questions"
+    ]
+   },
+   "after": {
+    "critical": 0,
+    "medium": 0,
+    "minor": 19,
+    "unknown": 9,
+    "missing": []
+   }
+  },
+  "agreed": {
+   "proven": 4,
+   "of": 6
+  },
+  "change": {
+   "files": 20,
+   "added": 202,
+   "removed": 58,
+   "newTests": 0
+  },
+  "cost": {
+   "tokens": {
+    "input": 569,
+    "output": 231167,
+    "cacheRead": 33318851,
+    "cacheWrite": 1136811
+   },
+   "workMs": 18102347,
+   "waitMs": 3290974
+  },
+  "steps": {
+   "questions": {
+    "caught": "unknown",
+    "tokens": {
+     "input": 26,
+     "output": 13284,
+     "cacheRead": 1735602,
+     "cacheWrite": 67914
+    },
+    "workMs": 145588
+   },
+   "plan": {
+    "rounds": 1,
+    "caught": {
+     "critical": 0,
+     "medium": 0,
+     "minor": 0,
+     "unknown": 0
+    },
+    "tokens": {
+     "input": 98,
+     "output": 33167,
+     "cacheRead": 4666275,
+     "cacheWrite": 149162
+    },
+    "workMs": 307940
+   },
+   "tests": {
+    "redFirst": 2,
+    "of": 3,
+    "tokens": {
+     "input": 12,
+     "output": 5400,
+     "cacheRead": 1270831,
+     "cacheWrite": 7912
+    },
+    "workMs": 61848
+   },
+   "build": {
+    "tokens": {
+     "input": 30,
+     "output": 14660,
+     "cacheRead": 3656135,
+     "cacheWrite": 23369
+    },
+    "workMs": 166257
+   },
+   "verify": {
+    "caught": {
+     "critical": 0,
+     "medium": 0,
+     "minor": 0,
+     "unknown": 0
+    },
+    "tokens": {
+     "input": 4,
+     "output": 1694,
+     "cacheRead": 145487,
+     "cacheWrite": 2439
+    },
+    "workMs": 15069
+   },
+   "mutate": {
+    "runs": 3,
+    "killed": 3,
+    "survived": 0,
+    "caught": {
+     "critical": 0,
+     "medium": 0,
+     "minor": 0,
+     "unknown": 0
+    },
+    "ms": 30227
+   },
+   "review": {
+    "rounds": 2,
+    "caught": {
+     "critical": 0,
+     "medium": 0,
+     "minor": 19,
+     "unknown": 9
+    },
+    "tokens": {
+     "input": 311,
+     "output": 131530,
+     "cacheRead": 14793008,
+     "cacheWrite": 701826
+    },
+    "workMs": 17102226
+   }
+  },
+  "rework": {
+   "ms": 17057963,
+   "share": 0.94,
+   "tokens": {
+    "input": 297,
+    "output": 122571,
+    "cacheRead": 13889640,
+    "cacheWrite": 687506
+   },
+   "tokenShare": 0.42
+  }
+ }
+}

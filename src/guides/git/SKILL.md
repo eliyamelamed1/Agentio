@@ -7,7 +7,7 @@ applies: code only
 # Git conventions
 
 This project: the integration branch is `{{config.branches.develop}}`, the production branch is
-`{{config.branches.main}}` (a flow's work reaches it only through `STATE ship` and GitHub's required checks). Gate: lint (`{{config.commands.lint}}`),
+`{{config.branches.main}}` (reached only by the release PR from the integration branch; a flow's work lands on the integration branch through `STATE ship` and GitHub's required checks). Gate: lint (`{{config.commands.lint}}`),
 typecheck (`{{config.commands.typecheck}}`), tests (`{{config.commands.test}}`).
 
 ## Commits — Conventional Commits
@@ -53,10 +53,13 @@ git fetch origin && git log --oneline HEAD..origin/<integration-branch>
 - Feature branches: `type/short-desc` (`feat/password-reset`, `fix/csv-header-scan`).
 - **PRs target the integration branch**, not the production branch, unless told otherwise.
 - **A flow's work** ships after its final approval with `STATE ship`: it pushes the work branch, opens the PR to
-  `{{config.branches.main}}` and turns auto-merge on behind GitHub's required checks. A PR that changes the checks
+  `{{config.branches.develop}}` (a config that names no develop branch, or an origin that has none: to the production branch, and ship says so)
+  and turns auto-merge on behind GitHub's required checks. A PR that changes the checks
   themselves is merged by the owner. Never a raw `gh pr merge`; a plain push to a shipped branch turns auto-merge
-  off until the next `STATE ship`. In Auto mode the PR goes to `{{config.branches.develop}}` instead (the owner alone
-  releases it to main); after `STATE auto-stop` it only pushes the branch, no PR.
+  off until the next `STATE ship`. The owner alone releases the integration branch to the production branch; after
+  `STATE auto-stop` ship only pushes the branch, no PR.
+- **A hotfix** takes the same path: a PR to the integration branch, then the normal release PR. Nobody bypasses the
+  required checks, admins included; never push to either branch.
 - **A split plan** ships part by part, each from its own branch stacked on the one before: `STATE ship --part N`.
 
 ## Before committing

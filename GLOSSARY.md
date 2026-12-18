@@ -48,7 +48,7 @@ How hard the rules hold after the plan approval. In the loose way (the normal on
 _Avoid_: trust mode, strict mode
 
 **Safety list**:
-The rules that block in both ways: secrets, a push to main, a force push, skipped tests, the approval records.
+The rules that block in both ways: secrets, a push to main or develop, a force push, skipped tests, the approval records.
 
 **Retro**:
 The **phase** after review that writes up to three **lessons** and the flow's **decision**.
