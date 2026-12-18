@@ -139,16 +139,23 @@ const records = (dir) => [require('./flow-decisions').relDir(dir), require('./fl
  *  engine rebuilds with them) as a hash: each file's path and git blob id (git hash-object, nothing written), so a plain commit changes
  *  nothing. Kept at each green verify (state.verifiedOutside), compared when the home's own flow closes (installLine). The records are
  *  written in retro and verified before it is left (flow-state.js); the close only rewrites the stats record's numbers. No git, or a
- *  folder git ignores: L.treeHash. */
-function outsideHash(dir) {
+ *  folder git ignores: L.treeHash. With `ref` (a branch: STATE ship's check of a lower part, flow-refresh.js): the files committed
+ *  there, plus the untracked files on disk as they are, so a clean checkout of `ref` gives the same hash; null when git cannot say. */
+function outsideHash(dir, ref) {
   const skip = ['.claude', '.flow'].concat(records(dir));
   const git = (args, input) => require('./flow-tree').git(dir, args, input); // no GIT_* of the caller's, no replace refs or fsmonitor (flow-tree.js)
-  const ls = git(['ls-files', '-z', '-c', '-o', '--exclude-standard', '--', '.'].concat(skip.map((s) => ':(exclude)' + s)));
-  if (ls.status !== 0 || git(['check-ignore', '-q', '.']).status === 0) return L.treeHash(dir, skip);
-  const files = Array.from(new Set(ls.stdout.split('\0').filter((f) => f && !/\n/.test(f)))).filter((f) => { try { return fs.statSync(dir + '/' + f).isFile(); } catch (e) { return false; } }).sort();
+  const ls = git(['ls-files', '-z'].concat(ref ? [] : ['-c'], ['-o', '--exclude-standard', '--', '.'], skip.map((s) => ':(exclude)' + s)));
+  if (ls.status !== 0 || git(['check-ignore', '-q', '.']).status === 0) return ref ? null : L.treeHash(dir, skip);
+  const files = Array.from(new Set(ls.stdout.split('\0').filter((f) => f && !/\n/.test(f)))).filter((f) => { try { return fs.statSync(dir + '/' + f).isFile(); } catch (e) { return false; } });
   const ids = files.length ? git(['hash-object', '--no-filters', '--stdin-paths'], files.join('\n') + '\n') : { status: 0, stdout: '' };
-  if (ids.status !== 0) return L.treeHash(dir, skip);
-  const blobs = ids.stdout.split('\n'); return crypto.createHash('sha1').update(files.map((f, i) => f + '\0' + blobs[i]).join('\n')).digest('hex');
+  if (ids.status !== 0) return ref ? null : L.treeHash(dir, skip);
+  const blob = new Map(files.map((f, i) => [f, ids.stdout.split('\n')[i]]));
+  if (ref) { // "<mode> blob <id>\t<path>" for each file committed at ref
+    const t = git(['ls-tree', '-r', '-z', '--full-tree', ref]); if (t.status !== 0) return null;
+    for (const e of t.stdout.split('\0')) { const m = /^\d+ blob ([0-9a-f]+)\t(.+)$/.exec(e); if (m && !skip.some((s) => m[2] === s || m[2].startsWith(s + '/'))) blob.set(m[2], m[1]); }
+  }
+  const all = Array.from(blob.keys()).sort();
+  return crypto.createHash('sha1').update(all.map((f) => f + '\0' + blob.get(f)).join('\n')).digest('hex');
 }
 /** The home's own flow just closed: its plan's files waited in .claude/ (install.js --check). STATE ship installs and commits them
  *  itself (flow-refresh.js), only while nothing outside .claude/ changed since the last green verify: one line says which. */

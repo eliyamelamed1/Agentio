@@ -160,6 +160,9 @@ function ship(dir, root, state, args) {
     const w = runWhy(dir, state);
     if (w) return stop(w);
   }
+  // a0. a home's installed copy (.claude/): refreshed from the sources and committed before the checks and the push (flow-refresh.js)
+  const copy = require('./flow-refresh').refresh(dir, { git, state, part, recs, again, flowId: again ? again.flow : state.started });
+  if (copy.stop) return stop('not shipped: ' + copy.stop);
   // a. the cheap checks
   for (const c of CHEAP.filter((x) => x.files.every((f) => fs.existsSync(dir + '/' + f)))) {
     const r = cp.spawnSync(process.execPath, c.args, { cwd: dir, encoding: 'utf8', timeout: CHECK_SEC * 1000, windowsHide: true });
@@ -187,7 +190,7 @@ function ship(dir, root, state, args) {
   }
   // b. the push
   const p = git(dir, ['push', '-u', 'origin', branch], PUSH_SEC); if (!p.ok) return stop('not shipped: the push of ' + branch + ' failed: ' + p.why.slice(0, 300));
-  const out = ['Pushed ' + branch + ' to origin.']; const done = (line) => ({ code: 0, out: out.concat(line), err: '' });
+  const out = copy.lines.concat('Pushed ' + branch + ' to origin.'); const done = (line) => ({ code: 0, out: out.concat(line), err: '' });
   // c. the pull request
   // gh pr (GraphQL) first; where GraphQL is refused (a cloud session) the same through REST.
   let r = G(['pr', 'list', '--head', branch, '--base', base, '--state', 'open', '--json', 'number,url', '--limit', '1']);
