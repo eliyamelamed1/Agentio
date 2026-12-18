@@ -36,6 +36,9 @@ function ownerAct(a) {
     if (/(?:^|=|^-[fF])body=\s*approved[.!]?\s*$/i.test(w)) return APPROVE; // gh api -f body=approved, --field=body=approved, -fbody=approved
     if (UNLABEL.test(flag) && String(value || '').split(',').some((l) => HOLD.test(l.trim()))) return RELEASE;
   }
+  // A gh alias whose text does either: the alias would run later under a name that says nothing.
+  const alias = a.indexOf('alias');
+  if (alias >= 0 && /^(set|import)$/.test(a[alias + 1] || '')) { const text = a.slice(alias + 2).join(' '); if (/\bapproved\b/i.test(text)) return APPROVE; if (/on(?:%20|\+|\s)hold/i.test(text)) return RELEASE; }
   const label = a.indexOf('label');
   if (label >= 0 && /^(delete|edit)$/.test(a[label + 1] || '') && a.slice(label + 2).some((w) => HOLD.test(w))) return RELEASE;
   return null;

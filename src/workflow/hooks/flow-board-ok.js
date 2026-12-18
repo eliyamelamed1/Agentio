@@ -26,6 +26,8 @@ function decide(d) {
   if (!d || !d.repo || !d.issue || !Array.isArray(d.comments)) return no('the issue could not be read');
   const owner = d.repo.owner;
   if (!owner || owner.type !== 'User' || !owner.login) return no('the repository is not owned by one user, so no one account is its owner');
+  // The account that reads must run the repository: in a clone of someone else's project, that owner's "approved" is not this user's.
+  if (!d.repo.permissions || d.repo.permissions.admin !== true) return no('this GitHub account does not run the repository, so its owner\'s approval is not this user\'s');
   if (d.issue.pull_request) return no('it is a pull request, not a task');
   if (d.issue.state !== 'open') return no('the issue is closed');
   if ((d.issue.labels || []).some((l) => String((l && l.name) || l).toLowerCase() === HOLD.toLowerCase())) return no('the owner put it On hold (the label "' + HOLD + '"); only the owner releases it, by taking the label off', true);
@@ -96,4 +98,4 @@ function taken(dir, n) {
     return k && k.repo === repo && k.issue === n && Date.now() - k.at < KEPT_MS && k.result && typeof k.result.ok === 'boolean' ? k.result : none;
   } catch (e) { return none; }
 }
-module.exports = { decide, read, witness, taken, SINCE, HOLD };
+module.exports = { decide, read, witness, taken, keptFile, SINCE, HOLD, KEPT_MS };

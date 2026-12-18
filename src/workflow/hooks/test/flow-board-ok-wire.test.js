@@ -15,7 +15,7 @@ const a = process.argv.slice(2).join(' ');
 const read = (f, d) => (fs.existsSync(D + '/' + f) ? JSON.parse(fs.readFileSync(D + '/' + f, 'utf8')) : d);
 fs.appendFileSync(D + '/log.jsonl', JSON.stringify(a) + '\\n');
 if (a === 'api user') { process.stdout.write(JSON.stringify({ login: 'owner' })); process.exit(0); }
-if (a === 'api repos/o/r') { process.stdout.write(JSON.stringify({ owner: { login: 'owner', type: 'User' }, permissions: { push: true } })); process.exit(0); }
+if (a === 'api repos/o/r') { process.stdout.write(JSON.stringify({ owner: { login: 'owner', type: 'User' }, permissions: { admin: true, push: true } })); process.exit(0); }
 if (a === 'api repos/o/r/issues/5') { if (fs.existsSync(D + '/down')) { process.stderr.write('HTTP 503'); process.exit(1); } process.stdout.write(JSON.stringify(read('issue', {}))); process.exit(0); }
 if (/^api repos\\/o\\/r\\/issues\\/5\\/comments\\?per_page=100&page=\\d+$/.test(a)) { process.stdout.write(JSON.stringify(/page=1$/.test(a) ? read('comments', []) : [])); process.exit(0); }
 if (a === 'api repos/o/r/issues/5/labels') { process.stdout.write('[]'); process.exit(0); }
@@ -88,6 +88,10 @@ test('a start the hook did not see grants nothing, whatever its own GitHub tool 
   assert.equal(state(d).mode, undefined); assert.match(r.out + r.err, /Board approval: none \(the hook that guards this command kept no reading/);
   const d2 = repo(); assert.equal(start(d2, 'feature', 'add login', '--issue', '5').code, 0); assert.equal(state(d2).mode, 'auto');
   const d3 = repo(); assert.equal(cli(d3, 'start', 'feature', 'add login', '--issue', '5').code, 0); assert.equal(state(d3).mode, undefined, 'the reading d2 used is gone');
+  // A reading older than a few minutes is not this start's: the hook reads, the reading is aged, the start gets nothing.
+  const d4 = repo(); assert.equal(H.bash(d4, 'node "' + H.HOOKS.replace(/\\/g, '/') + '/flow-state.js" start feature x --issue 5').code, 0);
+  const kept = B.keptFile('o/r', 5); const k = JSON.parse(fs.readFileSync(kept, 'utf8')); assert.equal(k.result.ok, true); k.at -= B.KEPT_MS + 1000; fs.writeFileSync(kept, JSON.stringify(k));
+  assert.equal(cli(d4, 'start', 'feature', 'x', '--issue', '5').code, 0); assert.equal(state(d4).mode, undefined, 'an old reading grants nothing');
 });
 
 test('a start with no issue reads no issue and says nothing about the board', () => {
