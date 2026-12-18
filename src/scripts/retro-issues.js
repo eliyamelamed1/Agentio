@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 'use strict';
-// Lessons that need work become board issues (docs/decisions/0033). A retro entry line "- Issue: <title>" with no "(#N)" yet is
+// Lessons that need work become board issues (docs/decisions/0033). STATE decision opens them before it seals the retro entry
+// (flow-retro-log.js openIssues); this CLI opens the ones left (offline then). A line "- Issue: <title>" with no "(#N)" yet is
 // opened as a GitHub issue labelled Backlog, and " (#N)" is written after the line so it is never opened twice.
 //   node src/scripts/retro-issues.js [--dry] [dir]     dir: the retro folder (default: the project's, beside its decisions folder)
 // Needs `gh` signed in and an `origin` remote on github.com. Offline or with --dry it only lists what it would open.
@@ -13,16 +14,17 @@ function repoOf(url) { const m = /github\.com[:/]([^/\s]+)\/([^/\s]+?)(?:\.git)?
 /** Opens every unlinked Issue line in dir. open(title, body) returns the new issue number or throws. Returns [{ file, title, number }]. */
 function openAll(dir, open) {
   const done = [];
+  let failed = null;
   for (const e of RL.list(dir)) {
-    if (!e.open) continue;
-    const file = path.join(dir, e.file); const lines = fs.readFileSync(file, 'utf8').split('\n');
-    for (const l of RL.issueLines(lines.join('\n')).filter((x) => !x.linked)) {
-      const number = open(l.title, 'From the retro of "' + e.title + '" (' + e.date + '): docs/retro/' + e.file);
-      lines[l.index] = lines[l.index].replace(/\s*$/, '') + ' (#' + number + ')'; done.push({ file: e.file, title: l.title, number });
-      fs.writeFileSync(file, lines.join('\n')); // after each one: a later failure never reopens this one
-    }
+    if (!e.open || failed) continue;
+    const file = path.join(dir, e.file);
+    const r = RL.openIssues(fs.readFileSync(file, 'utf8'), open, 'From the retro of "' + e.title + '" (' + e.date + '): docs/retro/' + e.file);
+    if (r.opened.length) fs.writeFileSync(file, r.text); // what opened is written even when a later one fails: never reopened
+    for (const x of r.opened) done.push({ file: e.file, title: x.title, number: x.number });
+    failed = r.failed;
   }
   if (done.length) fs.writeFileSync(path.join(dir, 'INDEX.md'), RL.indexText(RL.list(dir)));
+  if (failed) throw new Error(failed);
   return done;
 }
 

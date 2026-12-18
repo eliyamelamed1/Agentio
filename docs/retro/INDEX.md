@@ -5,6 +5,8 @@ One entry per flow: its lessons, what it measured and what it left open. Written
 | Date | Flow | Issues not opened |
 |---|---|---|
 | 2026-12-18 | [STATE ship sees the base branch's required checks from rulesets too; native auto-merge rule written down (issue 96)](2026-12-18-state-ship-sees-the-base-branch-s-required-checks-from-rules.md) |  |
+| 2026-12-18 | [Ship merges a green pull request into develop by itself, also from a cloud session and when already green (REST)](2026-12-18-ship-merges-a-green-pull-request-into-develop-by-itself-also.md) |  |
+| 2026-12-18 | [Auto runs with no stops: the four approved check changes, the retro-issues seal fix, and an end-to-end no-stops test](2026-12-18-auto-runs-with-no-stops-the-four-approved-check-changes-the.md) | 1 |
 | 2026-12-18 | [Interview page: local answers server, parts 2 and 3 (issue 102)](2026-12-18-interview-page-local-answers-server-parts-2-and-3-issue-102.md) | 2 |
 | 2026-12-17 | [Stage pages from one component library: interview groups, certainty, build page, shared nav/foot; fix PR 103 red test](2026-12-17-stage-pages-from-one-component-library-interview-groups-cert.md) |  |
 | 2026-12-17 | [Mirror the flow's live state, Q&A, approvals and claim into one 'Flow state' comment on the task's GitHub issue (#108)](2026-12-17-mirror-the-flow-s-live-state-q-a-approvals-and-claim-into-on.md) |  |

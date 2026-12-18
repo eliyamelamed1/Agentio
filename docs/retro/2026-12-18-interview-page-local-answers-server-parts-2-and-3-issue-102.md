@@ -1,6 +1,6 @@
 # Interview page: local answers server, parts 2 and 3 (issue 102)
 
-- **Date:** 2026-12-18 · **Type:** feature · **Decision:** [0046-a-local-server-saves-the-interview-page-s-answers-and-chat-t](../decisions/0046-a-local-server-saves-the-interview-page-s-answers-and-chat-t.md)
+- **Date:** 2026-12-18 · **Type:** feature · **Decision:** [0049-a-local-server-saves-the-interview-page-s-answers-and-chat-t](../decisions/0049-a-local-server-saves-the-interview-page-s-answers-and-chat-t.md)
 
 ## Lessons
 - A save from a page carries the identity of what the page was built from, and the server refuses a save that does not match. What happened: the page saved answers by position, so a page left open while the questions were rebuilt saved answers under other questions; only the third reviewer, asked to break each agreed line, found it.

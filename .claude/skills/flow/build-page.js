@@ -610,6 +610,9 @@ if (require.main === module) {
     process.exit(1);
   }
   if (kind === 'plan') html = html.replace('<head>', () => '<head>\n<meta name="flow-plan" content="' + planHash(dir + '/.flow') + '">');
+  // The questions page's stamp: its press ends "Page: <stamp>" before the Mode line, and STATE asked records it, so a press read from
+  // the comments tool (flow-press.js) counts only for the page shown now.
+  if (kind === 'questions') html = html.replace('<head>', () => '<head>\n<meta name="flow-page" content="' + require('crypto').createHash('sha1').update(html + Date.now()).digest('hex').slice(0, 16) + '">');
   fs.writeFileSync(dir + '/.flow/' + kind + '.html', html);
   process.stdout.write('Built ' + dir + '/.flow/' + kind + '.html\n');
   writeOverview();

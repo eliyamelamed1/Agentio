@@ -15,13 +15,32 @@ test('The real repo passes the scan: no private fact outside the config, the lic
   const r = S.scanRepo(ROOT);
   assert.deepEqual(r.findings.map((f) => f.file + ':' + f.line + ' ' + f.pattern + ' ' + f.text), []);
 });
+test('Hebrew is allowed only in the kit\'s own UI string files and their tests, nothing wider (owner, 18 Dec)', () => {
+  const allow = JSON.parse(fs.readFileSync(path.join(ROOT, 'src', 'scripts', 'facts-allow.json'), 'utf8')).allow.filter((a) => a.pattern === 'hebrew' && /Hebrew UI/.test(a.reason)); // the language switch's entries (older ones keep their own reasons)
+  assert.deepEqual(allow.map((a) => a.path).sort(), ['.claude/skills/flow/parts/interview-chat.js', '.claude/skills/flow/parts/interview-he.json', '.claude/skills/flow/parts/interview-live.js', 'src/workflow/skills/flow/parts/interview-chat.js', 'src/workflow/skills/flow/parts/interview-he.json', 'src/workflow/skills/flow/parts/interview-live.js',
+    'src/workflow/skills/flow/test/interview-look.test.js', 'src/workflow/skills/flow/test/pages-look.test.js']);
+  for (const a of allow) assert.ok(!/[*?]/.test(a.path) && /Hebrew UI/.test(a.reason), a.path + ': an exact path with its reason');
+  // Every Hebrew entry with a glob: the engine's approval words (older), and the built pages' goldens, which carry the look's own strings
+  // (the look is the default, owner 18 Dec). Nothing wider.
+  const globs = JSON.parse(fs.readFileSync(path.join(ROOT, 'src', 'scripts', 'facts-allow.json'), 'utf8')).allow.filter((a) => a.pattern === 'hebrew' && /[*?]/.test(a.path));
+  assert.deepEqual(globs.map((a) => a.path), ['**/hooks/flow-lib.js', 'src/workflow/skills/flow/test/fixtures/pages/*.html']);
+  assert.match(globs[1].reason, /goldens of the built pages/);
+  const d = tmp(); put(d, 'src/notes.md', 'note ' + HEB + '\n'); put(d, 'src/workflow/skills/flow/parts/interview-he.json', '{"a":"' + HEB + '"}\n');
+  const r = S.scanRepo(d, { allow });
+  assert.deepEqual(r.findings.map((f) => f.file + ' ' + f.pattern), ['src/notes.md hebrew'], 'any other file with Hebrew still fails');
+});
+
 test('Any Agentio file that matches a private-fact pattern outside the config and allowlist fails the scan and names file, line and pattern', () => {
   const d = tmp();
   put(d, 'src/guides/x/SKILL.md', 'fine line\nuse ' + APP + ' here\nand ' + KEY + ' there\n');
   put(d, 'a.js', '// by ' + FIRST + '\nconst p = "' + PATH_ + '";\n');
   put(d, 'b.md', 'see https://x.' + HOST + '/db\nsay ' + HEB + '\n');
   put(d, 'c.md', 'C:/Us' + 'ers/someone/Desktop/x\n');
+  // A chance run of letters inside an embedded image's base64 names nothing; the same letters in the line's own text still fail.
+  put(d, 'e.html', '<img src="data:image/png;base64,AAAA' + APP + 'BBBB==">\n<img src="data:image/png;base64,AAAA"> ' + APP + '\n');
   const r = S.scanRepo(d);
+  assert.equal(r.findings.some((f) => f.file === 'e.html' && f.line === 1), false, 'base64 of an image is not text');
+  assert.ok(r.findings.some((f) => f.file === 'e.html' && f.line === 2 && f.pattern === 'private-app-name'), 'text beside an image still counts');
   const hit = (file, line, pattern) => assert.ok(r.findings.some((f) => f.file === file && f.line === line && f.pattern === pattern), file + ':' + line + ' ' + pattern + '\n' + JSON.stringify(r.findings));
   hit('src/guides/x/SKILL.md', 2, 'private-app-name'); hit('src/guides/x/SKILL.md', 3, 'ticket-key');
   hit('a.js', 1, 'owner-name'); hit('a.js', 2, 'private-app-path');

@@ -55,7 +55,7 @@ git fetch origin && git log --oneline HEAD..origin/<integration-branch>
 - Feature branches: `type/short-desc` (`feat/password-reset`, `fix/csv-header-scan`).
 - **PRs target the integration branch**, not the production branch, unless told otherwise.
 - **A flow's work** ships after its final approval with `STATE ship`: it pushes the work branch, opens the PR to
-  `{{config.branches.main}}` and turns auto-merge on (the `auto-merge` label; the auto-merge Action merges it once GitHub's required checks pass). A PR that changes the checks
+  `{{config.branches.main}}` and turns auto-merge on (into a develop branch that has the auto-merge Action, the `auto-merge` label, which the Action merges once GitHub's required checks pass; elsewhere GitHub's own auto-merge). A PR that changes the checks
   themselves is merged by the owner. Never a raw `gh pr merge`; a plain push to a shipped branch turns auto-merge
   off until the next `STATE ship`. In Auto mode the PR goes to `{{config.branches.develop}}` instead (the owner alone
   releases it to main); after `STATE auto-stop` it only pushes the branch, no PR.

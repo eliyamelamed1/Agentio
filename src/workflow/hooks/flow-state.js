@@ -149,8 +149,17 @@ function evalsGate() {
 const NO_DECISION = 'no decision record yet. Write .flow/decision.json and run: ' + STATE_CMD + ' decision, or: ' + STATE_CMD + ' decision --none "<reason>" when nothing was decided.';
 /** The review records of this round: the code (or result) review, and a factory card's lens records. */
 const reviewRecords = () => [['code', read('REVIEW.md')]].concat(['security', 'second', 'page'].map((l) => [l, read('REVIEW-' + l + '.md')])).filter((x) => x[1]);
+/** A card taken from Approved (task) has no interview stop: the agent decides from docs/README.md and the issue and writes each choice
+ *  with its why as "- " lines under "## Choices" in .flow/DECISIONS.md; they are kept in the state for the pull request (flow-ship). */
+function approvedChoices() {
+  const sec = /^## Choices[ \t]*\r?\n([\s\S]*?)(?=^## |(?![\s\S]))/m.exec(read('DECISIONS.md') || '');
+  const lines = sec ? sec[1].split(/\r?\n/).map((l) => l.trim()).filter((l) => l.startsWith('- ')).slice(0, 20) : [];
+  if (!lines.length) return 'this card was approved on the board (Approved (task)), so there is no interview stop. Decide from docs/README.md and the issue, write each choice and its why as "- <choice> — why: <why>" lines under "## Choices" in .flow/DECISIONS.md, then run next again.';
+  state.choices = lines;
+  return null; // no mode stop here either: with no pick the flow runs as Plan, so the plan stop waits for the owner's own press, pick or ok
+}
 const GATES = {
-  questions: () => (!state.asked ? 'every flow starts by interviewing the user: write .flow/questions.json (readBack and at least one question; each option gives and costs, your pick marked, nothing pre-selected), build the page, run: flow-state.js asked, and wait for the user.' : !state.answered ? 'the questions page waits for the user. Stop until they answer every question.' : require('./flow-mode').why(state) || (state.card ? FAC().leaveQuestions(dir, state) : null)), // a mode is picked every task (flow-mode.js)
+  questions: () => (state.approvedCard ? approvedChoices() : !state.asked ? 'every flow starts by interviewing the user: write .flow/questions.json (readBack and at least one question; each option gives and costs, your pick marked, nothing pre-selected), build the page, run: flow-state.js asked, and wait for the user.' : !state.answered ? 'the questions page waits for the user. Stop until they answer every question.' : require('./flow-mode').why(state) || (state.card ? FAC().leaveQuestions(dir, state) : null)), // a mode is picked every task (flow-mode.js)
   reproduce: () => { loadTasks(); return null; },
   plan: () => {
     if (!state.approvals.plan) return require('./flow-mode').mode(state) === 'auto' ? 'the plan is not approved. Build the plan page, have a fresh critic sign it, then run STATE auto-ok (auto mode: the user\'s pick; only that or the user\'s /flow ok approves it).' : 'the plan is not approved. Build the plan page, show it, and wait. Only the user can approve it (/flow ok).';
@@ -198,7 +207,8 @@ if (verb === 'start') {
   if (!words.join(' ').trim() && cardId === null) fail('give the task in one line: start ' + type + ' "<task>"');
   if (state && state.active) fail('a flow is already open: "' + state.task + '" (phase ' + state.phase + '). Finish it, or ask the user.');
   let prev = null;
-  if (issueNo) { const cl = require('./flow-issue').claimCheck(dir, issueNo); if (cl.refuse) fail(cl.refuse); if (cl.line) io.err(cl.line + '\n'); prev = cl.body; } // another agent's fresh claim: not opened; an old Flow state: kept for RESUME.md
+  let approvedCard = false;
+  if (issueNo) { const cl = require('./flow-issue').claimCheck(dir, issueNo); if (cl.refuse) fail(cl.refuse); if (cl.line) io.err(cl.line + '\n'); prev = cl.body; approvedCard = !!cl.approved; } // another agent's fresh claim: not opened; an old Flow state: kept for RESUME.md
   let card = null; // a factory card: checked before anything moves, so a refused card leaves no trace
   let warn = [];
   if (cardId !== null) { const Fx = L.factory(); const got = Fx ? Fx.prepareStart(dir, cardId, L.TYPES[type]) : { error: 'this kit has no factory (factory/lib.js).' }; if (got.error) io.err('[factory] ' + got.error + '\n'), exit(1); card = got.card; warn = got.warn || []; }
@@ -207,7 +217,8 @@ if (verb === 'start') {
   if (old.length) { const h = F + '/history/' + new Date().toISOString().replace(/[:.]/g, '-'); fs.mkdirSync(h, { recursive: true }); for (const f of old) fs.renameSync(F + '/' + f, h + '/' + f); } if (prev) require('./flow-issue').resume(dir, prev);
   state = { active: true, paused: false, type, task: words.join(' ').trim() || (card && card.title) || '', phases: L.TYPES[type], phase: L.TYPES[type][0], approvals: { plan: false, explain: false }, tasks: [], current: null, proofRounds: 0, reviewRounds: 0, verified: false, started: new Date().toISOString() };
   if (issueNo) state.issue = issueNo;
-  else state.issueWanted = true; // the GitHub issue the Flow state comment mirrors into; none given: the flow opens one (flow-issue.js)
+  else state.issueWanted = true;
+  if (approvedCard) state.approvedCard = true; // taken from Approved (task): no interview stop, the agent writes its choices (questions gate) // the GitHub issue the Flow state comment mirrors into; none given: the flow opens one (flow-issue.js)
   state.kitBase = K.snapshot(root); state.switches = L.switchesAt(dir); // the tamper check compares against the kit as it is when the flow opens; an owner's switch false now stays false (flow-lib switchFloor)
   { const g = require('child_process').spawnSync('git', ['rev-parse', '--verify', '-q', 'HEAD'], { cwd: dir, encoding: 'utf8' }); if (g.status === 0 && /^[0-9a-f]{40,64}$/.test(g.stdout.trim())) state.openedAt = g.stdout.trim(); } // install.js --check compares the live copy with it (scripts/install/waiting.js)
   if (card) { state.card = card; L.factory().onStart(dir, state); }
@@ -238,7 +249,13 @@ if (verb === 'status') { let got = []; try { const R = L.guard('receipts'); got 
 if (verb === 'asked') {
   if (state.phase !== 'questions') fail('asked is for the questions phase only.');
   if (!exists('questions.html')) fail('.flow/questions.html is missing. Build it first.');
-  state.asked = true; state.answered = false; done('The questions page is shown. Stop and wait for the answers.');
+  // The page's stamp and the time it was shown: a press read from the comments tool counts only for this page (flow-press.js).
+  const stamp = /<meta name="flow-page" content="([0-9a-f]{8,64})">/.exec(fs.readFileSync(L.flowDir(dir) + '/questions.html', 'utf8'));
+  state.asked = true;
+  state.answered = false;
+  state.pageStamp = stamp ? stamp[1] : null;
+  state.askedAt = new Date().toISOString();
+  done('The questions page is shown. Stop and wait for the answers.');
 }
 // A file the approved plan missed: recorded with its reason, opened for the current task, shown first at the end (flow-extra.js).
 if (verb === 'extra') { const r = require('./flow-extra').record(dir, state, rest); if (r.error) fail(r.error); if (r.changed) done(r.text); io.out(where + r.text + '\n'); exit(0); }
@@ -260,6 +277,9 @@ if (verb === 'auto-ok') {
   if (require('./flow-mode').mode(state) !== 'auto') fail('Nothing was approved: this flow is in Plan mode, so the ' + (atResult ? 'result' : 'plan') + ' waits for the user\'s own /flow ok. Show .flow/' + (atResult ? 'explain' : 'plan') + '.html and wait for it.');
   if (RP.ready(state)) fail('Nothing was approved: the changed plan (a replan) waits for the user\'s own /flow ok, in Auto mode too: plan changes only come from the user\'s words. Show .flow/plan.html and wait for it.');
   if (!pickd) fail('Nothing was approved: auto mode has no receipt of the user\'s pick. Ask the user to pick it again (flow auto), or wait for their /flow ok.');
+  // Auto closes by itself (issue 128): files kept to add are settled by the engine first (dropped, or kept for the owner), never a typed
+  // line.
+  const settled = atResult ? AP.autoSettle(state) : [];
   if (atResult) { const first = AP.resultFirst(root, dir, state, STATE_CMD); if (first) fail(first); }
   if (state.kitChanged) fail(K.loudLine(state.kitChanged) + ' Nothing was approved. Tell the user this line as it is.');
   sealGate('Nothing was approved.');
@@ -273,7 +293,7 @@ if (verb === 'auto-ok') {
   if (!r.ok) fail(r.lines.join(' '));
   save();
   if (r.send && !require('./flow-report').start(['--last', dir, state.report.file])) r.lines.push('The flow report sender could not be started: nothing was sent. Retry: ' + STATE_CMD + ' report send');
-  io.out(where + said.concat(r.lines).join('\n') + '\n');
+  io.out(where + said.concat(r.lines, settled).join('\n') + '\n');
   exit(0);
 }
 // Auto mode's loud stop: what auto-ok refused could not be fixed (2 retries, then another way). The flow closes as stopped, like the
@@ -310,8 +330,11 @@ if (verb === 'decision') {
     state.decision = { file: w.file }; said = 'Decision kept: ' + w.file + ' (index: ' + w.index + ').';
   }
   // The retro, kept in the project beside the decisions (flow-retro-log.js, docs/decisions/0033): .flow/ is never committed.
-  const rl = require('./flow-retro-log').write(dir, { task: state.task, type: state.type, date: new Date().toISOString().slice(0, 10), retro: (() => { try { return fs.readFileSync(F + '/RETRO.md', 'utf8'); } catch (e) { return ''; } })(), decision: state.decision });
-  S.accept(dir, [rl.file, rl.index]); state.retroFile = rl.file; said += '\nRetro kept: ' + rl.file + '.';
+  const RL = require('./flow-retro-log');
+  const rl = RL.write(dir, { open: RL.ghOpener(dir), task: state.task, type: state.type, date: new Date().toISOString().slice(0, 10), retro: (() => { try { return fs.readFileSync(F + '/RETRO.md', 'utf8'); } catch (e) { return ''; } })(), decision: state.decision });
+  S.accept(dir, [rl.file, rl.index]);
+  state.retroFile = rl.file;
+  said += '\nRetro kept: ' + rl.file + '.' + (RL.issuesLine(rl) ? ' ' + RL.issuesLine(rl) : '');
   // Every record the flow lands in the repo is written now, in retro, so the green full run that leaving retro needs comes after them.
   const sf = ST.writeKept(dir, root, state, S.accept, io.err); const g = DEC.rebuildGuide(dir); if (g && g.file) S.accept(dir, [g.file].concat(g.also));
   done(said + (sf ? '\nStats: ' + sf + '.' : '') + (g ? (g.file ? ' Guide page rebuilt: ' + g.file + '.' : ' ' + g.error) : '') + (isCode() && !ran() ? '\nNow run: ' + STATE_CMD + ' verify (a full run after the flow\'s last record), then next.' : ''));

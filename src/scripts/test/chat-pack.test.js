@@ -60,10 +60,10 @@ for (const type of ['build', 'code', 'research']) {
     const d = chatPlan(type);
     assert.deepEqual([...s.matchAll(/<tr data-ticket="([^"]+)">/g)].map((m) => m[1]), d.tasks.map((t) => t.id));
     for (const t of d.tasks) assert.match(s, new RegExp('data-ticket="' + t.id + '"[\\s\\S]*?<span class="chip">' + t.model.split(' ')[0]));
-    assert.match(s, /id="ok"[^>]*>Approve/); assert.doesNotMatch(s, /data-stop|<textarea/, 'no stop line, no notes box');
+    assert.match(s, /id="ok"[^>]*>Auto/); assert.match(s, /id="impl"[^>]*>Implement/); assert.doesNotMatch(require('../../workflow/skills/flow/test/live-page.js').withoutLook(s), /data-stop|<textarea/, 'no stop line, no notes box (the live look\'s chat is its own)');
     const risk = s.indexOf('<h3>What can break</h3>'); const rows = risk < 0 ? '' : s.slice(risk, s.indexOf('</ul>', risk));
     assert.equal((rows.match(/<li>/g) || []).length, type === 'research' ? 0 : 3, 'can-break rows');
-    assert.match(s, /var reply="ok";/); assert.doesNotMatch(s, /\/flow ok/, 'no Claude Code command in a chat page');
+    assert.match(s, /var reply="ok",/); assert.doesNotMatch(s, /\/flow ok/, 'no Claude Code command in a chat page');
     assert.ok(fs.existsSync(wd + '/.flow/plan.html'));
   });
 }
@@ -85,8 +85,8 @@ test('the builder keeps /flow ok as the default reply, and --reply works before 
   const wd = tmp('chatwork-'); fs.mkdirSync(wd + '/.flow'); fs.writeFileSync(wd + '/.flow/plan.json', JSON.stringify(plan()));
   const b = path.join(FLOW, 'build-page.js');
   let r = cp.spawnSync(process.execPath, [b, 'plan', '--dir', wd], { encoding: 'utf8' }); assert.equal(r.status, 0, r.stderr);
-  const dflt = fs.readFileSync(wd + '/.flow/plan.html', 'utf8'); assert.match(dflt, /var reply="\/flow ok";/);  r = cp.spawnSync(process.execPath, [b, '--reply', 'ok "yes"', '--dir', wd, 'plan'], { encoding: 'utf8' }); assert.equal(r.status, 0, r.stderr);
-  const s = fs.readFileSync(wd + '/.flow/plan.html', 'utf8'); assert.match(s, /var reply="ok \\"yes\\"";/, 'the script keeps the reply, escaped');
+  const dflt = fs.readFileSync(wd + '/.flow/plan.html', 'utf8'); assert.match(dflt, /var reply="\/flow ok",/);  r = cp.spawnSync(process.execPath, [b, '--reply', 'ok "yes"', '--dir', wd, 'plan'], { encoding: 'utf8' }); assert.equal(r.status, 0, r.stderr);
+  const s = fs.readFileSync(wd + '/.flow/plan.html', 'utf8'); assert.match(s, /var reply="ok \\"yes\\"",/, 'the script keeps the reply, escaped');
 });
 
 test('pages.md: its plan.json example builds, and every field it shows is one the builder reads', () => {

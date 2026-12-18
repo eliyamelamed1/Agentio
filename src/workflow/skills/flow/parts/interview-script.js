@@ -236,7 +236,8 @@ function runtime() {
   function send(mode) {
     const ord = showOrder(Q);
     const threads = ord.concat(["c"]).map((q) => { const t = TH[q] || []; return t.length ? ["", (q !== "c" ? "Q" + (ord.indexOf(q) + 1) : "Check") + " thread:"].concat(t.map((m) => m.who + " " + m.t + ": " + m.text)) : []; }).filter((t) => t.length);
-    const build = (th) => [TITLE, ""].concat(ord.map((k, p) => (p + 1) + ". " + Q[k].title + " " + (lab(k) || NO_ANSWER)), ["", "What changes:"], allLines().map((l) => "- " + l), th.reduce((x, y) => x.concat(y), []), [mode === "auto" ? AUTO_LINE : PLAN_LINE]).join("\n");
+    const stamp = ((document.querySelector && document.querySelector('meta[name="flow-page"]')) || {}).content; // the page shown now (build-page.js); right before the Mode line
+    const build = (th) => [TITLE, ""].concat(ord.map((k, p) => (p + 1) + ". " + Q[k].title + " " + (lab(k) || NO_ANSWER)), ["", "What changes:"], allLines().map((l) => "- " + l), th.reduce((x, y) => x.concat(y), []), stamp ? ["Page: " + stamp] : [], [mode === "auto" ? AUTO_LINE : PLAN_LINE]).join("\n");
     const fit = threads.slice(); // over the limit: the threads go first (last first); the answers and the mode line stay
     while (bytes(build(fit)) > MAX_SEND && fit.length) fit.pop();
     if (DB) DB.doc("answers/main").set({ ans: ans.slice(), submitted: new Date().toISOString(), mode }).catch(() => {});
