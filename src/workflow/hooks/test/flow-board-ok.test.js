@@ -52,6 +52,11 @@ test('the answers and the plan must both be there, and both older than the appro
   // Two plans, both older than the approval: the newest is the one that comes back.
   assert.match(B.decide(good({ comments: [answers, comment('## Enriched plan\n\nthe first plan', 5), plan, ok] })).plan, /T1/);
   assert.match(B.decide(good({ comments: [answers, plan, comment('## Enriched plan\n\nthe second plan', 25), ok] })).plan, /the second plan/);
+  // Another account's "plan" or "answers" is never the task's: not picked, and it neither stands in for a missing one nor blocks.
+  const other = { user: { login: 'someone', type: 'User' } };
+  assert.match(B.decide(good({ comments: [answers, plan, comment('## Enriched plan\n\na stranger\'s plan', 25, other), ok] })).plan, /T1/);
+  assert.equal(B.decide(good({ comments: [answers, plan, ok, comment('## Enriched plan\n\na stranger\'s plan', 40, other)] })).ok, true);
+  no(good({ comments: [answers, comment('## Enriched plan\n\na stranger\'s plan', 20, other), ok] }), /no "Enriched plan" comment/);
   // A newer approval covers what was written before it.
   assert.equal(B.decide(good({ comments: [answers, plan, ok, comment('## Enriched plan\n\nanother plan', 40), comment('approved', 50)] })).ok, true);
 });

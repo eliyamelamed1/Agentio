@@ -36,7 +36,7 @@ function decide(d) {
   if (!ok) return no('no comment "approved" written by the owner\'s own hand (the repository owner, through no app, never edited)');
   const got = {};
   for (const [name, re] of KINDS) {
-    const all = d.comments.filter((c) => re.test(String(c.body || '')));
+    const all = d.comments.filter((c) => !!c && !!c.user && c.user.login === owner.login && re.test(String(c.body || ''))); // the owner's account only: on a public repo anyone can post one
     if (!all.length) return no('the issue has no "' + name + '" comment');
     if (all.some((c) => !(time(c.created_at) < time(ok.created_at) && time(c.updated_at) < time(ok.created_at)))) return no('a "' + name + '" comment changed after the approval, so the owner did not approve this one');
     got[name] = String(all.sort((a, b) => time(b.created_at) - time(a.created_at))[0].body);
