@@ -42,7 +42,8 @@ function pick(cards, opts) {
 module.exports = { pick, fromIssue, promptFor, MAX };
 
 if (require.main === module) {
-  const repo = process.argv[2] || process.env.GITHUB_REPOSITORY || 'eliyamelamed1/agentio';
+  const repo = process.argv[2] || process.env.GITHUB_REPOSITORY;
+  if (!repo) { process.stderr.write('usage: pickup.js <owner/name> (or GITHUB_REPOSITORY)\n'); process.exit(2); }
   const issues = all(ghGet, `repos/${repo}/issues?state=open`).filter((i) => !i.pull_request);
   const cards = issues.map((i) => fromIssue(i, all(ghGet, `repos/${repo}/issues/${i.number}/comments`)));
   process.stdout.write(JSON.stringify(pick(cards), null, 1) + '\n');
