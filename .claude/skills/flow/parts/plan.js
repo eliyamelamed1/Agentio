@@ -6,7 +6,7 @@
 //   Cost & limits (Price, Waves of decision 0031, Not doing, Risk in a popover). Right: Spec (the agreed lines as When -> Then) and Tickets
 //   (one row per task, its title opens the ticket in a popover), Total. Foot: Change plan, Approve ("/flow ok" is copied).
 // Works with the older plan.json (no parts, no page, no estimate): every row falls back to what the plan has, a missing number is a dash.
-const { esc, icon, list, text, sentence, sectionHeader, table, shell, marksHtml } = require('./index.js');
+const { esc, icon, list, text, sentence, sectionHeader, table, shell } = require('./index.js');
 const { changePicture } = require('./change-picture.js');
 const { validate } = require('./validate.js');
 const fs = require('fs');
@@ -222,23 +222,29 @@ function ticketsSection(d, ms) {
     + '<p class="total">' + icon(I.today) + '<b>Total</b> ' + esc(total === null ? 'no estimate yet' : mins(total)) + '</p>' + pops + '</section>';
 }
 
-// the page's own script: popovers sit next to their button; Approve copies the reply; Change plan says where to write
+// the page's own script: popovers sit next to their button; Implement and Auto send the press to Claude as a comment from the page,
+// anchored on the button: "Plan: approve", the page's stamp (its flow-plan meta: the plan hash) and the Mode line (flow-turn.js and
+// flow-press.js read it as the owner's approval). Where the page cannot send, they copy the words (Implement the reply, Auto
+// "flow auto"); Change plan says where to write.
 const scriptOf = (reply) => '(function(){'
   + 'var last=null;[].forEach.call(document.querySelectorAll("[popovertarget]"),function(b){b.addEventListener("click",function(){last=b})});'
   + '[].forEach.call(document.querySelectorAll("[popover]"),function(p){p.addEventListener("toggle",function(e){'
   + 'var b=last||document.querySelector(\'[popovertarget="\'+p.id+\'"]\');if(b)b.setAttribute("aria-expanded",e.newState==="open");if(e.newState!=="open"||!b)return;'
   + 'var r=b.getBoundingClientRect(),w=p.offsetWidth,h=p.offsetHeight,x=Math.min(Math.max(8,r.left),innerWidth-w-8),y=r.bottom+6;'
   + 'if(y+h>innerHeight-8)y=Math.max(8,r.top-h-6);p.style.left=x+"px";p.style.top=y+"px"})});'
-  + 'var foot=document.querySelector(".foot"),ok=document.getElementById("ok"),chg=document.getElementById("chg");if(!foot||!ok||!chg)return;'
+  + 'var foot=document.querySelector(".foot"),ok=document.getElementById("ok"),impl=document.getElementById("impl"),chg=document.getElementById("chg");if(!foot||!ok||!impl||!chg)return;'
   + 'var st=document.createElement("p");st.className="status-line";st.setAttribute("role","status");st.style.margin="0 12px 0 0";st.style.alignSelf="center";foot.insertBefore(st,foot.firstChild);'
-  + 'var reply=' + JSON.stringify(reply) + ';'
-  + 'ok.addEventListener("click",function(){var say=function(t){st.textContent=t};'
-  + 'try{navigator.clipboard.writeText(reply).then(function(){say("Copied: "+reply+". Paste it in the chat.")},function(){say("Type "+reply+" in the chat.")})}catch(x){say("Type "+reply+" in the chat.")}});'
+  + 'var reply=' + JSON.stringify(reply) + ',say=function(t){st.textContent=t};'
+  + 'var copy=function(w,then){try{navigator.clipboard.writeText(w).then(function(){say("Copied: "+w+". Paste it in the chat"+then)},function(){say("Type "+w+" in the chat"+then)})}catch(x){say("Type "+w+" in the chat"+then)}};'
+  + 'var press=function(btn,mode,w,then){var m=document.querySelector(\'meta[name="flow-plan"]\'),text="Plan: approve\\n"+(m&&m.content?"Page: "+m.content+"\\n":"")+"Mode: "+mode;'
+  + '(async function(){try{var c=window.claude&&window.claude.use?await window.claude.use("comments"):null;'
+  + 'if(c&&(await c.canSendToClaude())==="available"){await c.sendToClaude({anchor:await c.anchorFor(btn),text:text});say("Sent to Claude");return}}catch(x){}copy(w,then)})()};'
+  + 'ok.addEventListener("click",function(){press(ok,"auto","flow auto",", then "+reply+".")});'
+  + 'impl.addEventListener("click",function(){press(impl,"implement",reply,".")});'
   + 'chg.addEventListener("click",function(){st.textContent="Write what to change in the chat."})})();';
 
-// ctx (optional) = { reply, markName, modules, missed, type }: reply is the word Approve copies ("/flow ok"; a chat passes "ok"); markName
-// the
-// project in a home (the marks' lines); modules { m, dir } | { none: true } (the "What we change" picture); missed the content of
+// ctx (optional) = { reply, modules, missed, type }: reply is the word Approve copies ("/flow ok"; a chat passes "ok"); modules { m, dir }
+// | { none: true } (the "What we change" picture); missed the content of
 // .flow/plan-missed.json (the files the plan missed, under their tickets); type the flow's type (a research plan has no picture line).
 function planPage(data, ctx) {
   const c = ctx || {};
@@ -251,12 +257,12 @@ function planPage(data, ctx) {
   const against = againstBox(data);
   const left = '<div class="a">' + against + missedCount(c.missed) + understand(data) + '</div>';
   const right = '<div class="b"><p class="colhead2">Work breakdown</p>' + specSection(data) + ticketsSection(data, ms)
-    + changePicture('plan', data, c) + marksHtml('plan', c.markName) + '</div>';
+    + changePicture('plan', data, c) + '</div>';
   const html = shell({
     title: 'Plan: ' + title, task: title, stage: 'plan', done: ['interview'], body: (ms.length || against ? MISS_CSS : '') + '<div class="cols2">' + left + right + '</div>',
-    buttons: [{ label: 'Change plan', id: 'chg', kind: 'secondary' }, { label: 'Approve', id: 'ok', kind: 'primary' }], script: scriptOf(text(c.reply) || REPLY),
+    buttons: [{ label: 'Change plan', id: 'chg', kind: 'secondary' }, { label: 'Implement', id: 'impl', kind: 'secondary' }, { label: 'Auto', id: 'ok', kind: 'primary' }], script: scriptOf(text(c.reply) || REPLY),
   });
-  return data.look === 'live' ? require('./interview-live.js').stagePage(html, 'plan') : html; // opt-in look: the same dress as the interview's
+  return require('./interview-live.js').stagePage(html, 'plan'); // the interview's look, on every page (owner, 18 Dec)
 }
 
 module.exports = { planPage, notDoing, mins };

@@ -20,15 +20,21 @@ What the kit's code reads from Claude Code. A change to any line is the first th
 - `SessionStart` (matcher `compact`; `source`: `compact`): its `additionalContext` (in `hookSpecificOutput`) gives the flow's state
   back after a compaction. Never blocks. Nothing in the kit starts a compaction or changes when one happens: only the user types /compact.
   The flow record counts each compaction from the session file's `compactMetadata` (trigger, size before and after).
+- `PostToolUse` (matcher `ArtifactComments`; never the notifications tool, which relays other sessions): `tool_response` is the tool's printed
+  text, read for a page press (`workflow/hooks/flow-press.js`): the comments tool's frame `=== BEGIN ARTIFACT COMMENTS <token>`, its
+  attribution rows `[the user (owner), posted by the artifact, sent to you — <time>]`, `[anchored at] #<id>` and viewer lines
+  `<token>| `. Its `additionalContext` (in `hookSpecificOutput`) tells the agent. Never blocks.
 
 ## Hook input fields
 
-`session_id`, `cwd`, `prompt`, `hook_event_name`, `tool_name`, `tool_input` (`file_path`, `content`, `command`, `old_string`,
+`session_id`, `cwd`, `prompt`, `hook_event_name`, `tool_name`, `tool_response`, `tool_input` (`file_path`, `content`, `command`, `old_string`,
 `new_string`, `edits`, `replace_all`, `notebook_path`, `new_source`), `agent_id` and `agent_type` (who wrote what: independence),
 `transcript_path` (also how `install.js --doctor` tells a real Claude Code firing from a test; a user message the supervisor's
 plan change answers must be a `type: "user"` entry there without `isMeta` or a scheduled marker), `stop_hook_active` (a stop
 that follows a hook's own send-back). The environment variable `CLAUDE_PROJECT_DIR`, and `CLAUDE_CODE_SESSION_ID` (the session
 named in an issue's "Claimed by" line, `flow-issue.js`; without it each call names a different process and a claim looks foreign).
+At the questions stop `prompt` is the answers unless it is a plain question: it ends in `?` and names no question or option of
+`.flow/questions.json` (`flow-turn.js` plainQuestion); a hand-typed reply in any language still counts.
 
 ## Hook settings keys
 

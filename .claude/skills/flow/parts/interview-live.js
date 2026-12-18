@@ -1,8 +1,11 @@
 'use strict';
-// The interview page's opt-in "live" look: questions.json with `"look": "live"` (and, optionally, `he`, the Hebrew text of the fields
+// The "live" look of every page (owner, 18 Dec: the default; `"look": "live"` in an older file changes nothing). Optional `he`, the Hebrew
+// text of the fields
 // it overrides, same shape). parts/interview.js builds the plain page, and livePage() dresses it:
 //   - Understand is its own first screen (the task in short), a Next button in the footer goes to the questions
-//   - one footer on every screen; Back, Use recommended, Next, Plan, Auto and the page marks live in it
+//   - one footer on every screen, one row of the page's own buttons: Back, Use recommended, Next, Plan, Auto (no page marks, owner 18 Dec)
+//   - on a phone (layout B, owner 18 Dec): the top bar is one line, the stage and its step, and one ⋯ menu that holds the theme and the
+//     language; the questions page shows no list of questions above the question
 //   - a Hebrew/English switch in the top corner that changes everything (UI text, data, rtl, the Heebo font)
 //   - a task-details popup, colour themes (kept in localStorage), one floating chat that can point at a question or an option
 // stagePage() gives the plan, build and result pages the same top bar, footer, themes, language switch and chat (UI text only).
@@ -23,9 +26,7 @@ const FONT_LINK = '<link rel="preconnect" href="https://fonts.googleapis.com"><l
 // the look's own strings, English (the Hebrew ones are HE.ui; same keys)
 const UI_EN = {
   about: 'About the task', details: 'Task details', close: 'Close', behaviours: 'The behaviours', decided: 'Already decided', notDoing: 'Not doing',
-  understand: 'Understand', next: 'Next: questions →', back: '← Back', useRecommended: 'Use recommended', howWas: 'How was this page?',
-  markClear: 'Clear', markLong: 'Too long', markUnclear: 'Unclear', markMissing: 'Missing something', markPlaceholder: 'What exactly? (optional)',
-  markSend: 'Send', markSent: 'Sent to Claude', markCopied: 'Copied: paste it in the chat', markHint: 'A mark approves nothing.', markFirst: 'Mark before your ok: it closes the flow', theme: 'Color theme',
+  understand: 'Understand', next: 'Next: questions →', back: '← Back', useRecommended: 'Use recommended', theme: 'Color theme', menu: 'Menu',
   openOne: '1 open question', openMany: '{n} open questions', decidedOne: '1 decision already made', decidedMany: '{n} decisions already made',
 };
 
@@ -98,14 +99,17 @@ function detailsHtml(d, ui) {
   return { card: cardHtml(d, ui), hd, bd };
 }
 
-// ---- the top bar: task details, theme menu, language switch; and the popup they open
+// ---- the top bar: task details, theme menu, language switch; and the popup they open. The theme menu and the switch sit in the ⋯
+// menu's box (#ivmorep): on a wide screen the box is no box (display: contents) and the ⋯ button is hidden, so the bar is as before;
+// on a phone the box is the menu the ⋯ button opens.
 function topHtml(withDetails) {
   const themes = THEMES.map(([id, bg, pane, ac, en, he]) => '<button type="button" role="menuitemradio" data-th="' + id + '" data-en="' + esc(en) + '" data-he="' + esc(he) + '" aria-checked="false">'
     + '<span class="pv" style="background:' + bg + '"><i style="background:' + pane + '"></i><b style="background:' + ac + '"></b></span><span class="tx"></span></button>').join('');
   return '<div class="ivtop">' + (withDetails ? '<button type="button" class="ivsb ivdet" id="ivdet"></button>' : '')
+    + '<button type="button" class="ivmore" id="ivmore" aria-haspopup="true" aria-expanded="false" aria-controls="ivmorep">⋯</button><div class="ivmorep" id="ivmorep">'
     + '<div class="ivth" id="ivth"><button type="button" class="ivthb" id="ivthb" aria-haspopup="true" aria-expanded="false"><span class="sw"></span><span class="nm"></span></button>'
     + '<div class="ivthp" id="ivthp" role="menu" hidden>' + themes + '</div></div>'
-    + '<button type="button" class="ivsw" id="ivsw" role="switch" aria-label="עברית / English"><span class="l-en">EN</span><span class="tr"><span class="kn"></span></span><span class="l-he">עב</span></button></div>'
+    + '<button type="button" class="ivsw" id="ivsw" role="switch" aria-label="עברית / English"><span class="l-en">EN</span><span class="tr"><span class="kn"></span></span><span class="l-he">עב</span></button></div></div>'
     + (withDetails ? '<dialog class="ivdlg" id="ivdlg" aria-labelledby="ivdlgh"><div id="ivdlgb"></div></dialog>' : '');
 }
 
@@ -115,8 +119,10 @@ const understandCss = () => (CSS.match(/\.ivdlg [^{]*\{[^}]*\}/g) || []).map((r)
 // the early script: the saved language and theme are on the page before it paints
 const EARLY = '<script>(function(){try{var t=localStorage.getItem("iv-theme");if(t)document.documentElement.setAttribute("data-iv-theme",t);'
   + 'if(localStorage.getItem("iv-lang")==="he"){document.documentElement.lang="he";document.documentElement.dir="rtl";}}catch(e){}})();</script>';
-// the page's own script holds D; in Hebrew it holds the Hebrew data (D_HE) instead
-const HE_DATA_PRELUDE = (dHe) => 'const D_HE = ' + json(dHe) + ';\nconst D = document.documentElement.lang === "he" ? D_HE : ';
+// the page's own script holds D; in Hebrew the Hebrew data (D_HE) replaces its fields before anything reads it. The "const D = {...};"
+// line stays as the plain page has it: flow-mode.js and rebuild-interviews.js read the questions from that one line.
+const HE_DATA_PRELUDE = (dHe) => 'const D_HE = document.documentElement.lang === "he" ? ' + json(dHe) + ' : null;\nconst D = ';
+const HE_DATA_APPLY = 'if (D_HE) Object.assign(D, D_HE);\n';
 
 const call = (fn, args) => '<script>(' + fn.toString() + ')(' + args.map(json).join(',') + ');</script>';
 const replaceOnce = (page, find, put, what) => {
@@ -145,6 +151,8 @@ function livePage(data, ctx, plainPage, pageData) {
 
   let page = plainPage(enData, ctx);
   page = replaceOnce(page, 'const D = ', HE_DATA_PRELUDE(pageData(heData)), 'const D');
+  if (!/\nconst CERT_GOAL = [^\n]*\n/.test(page)) throw new Error('interview look: the plain page has no CERT_GOAL line');
+  page = page.replace(/\nconst CERT_GOAL = [^\n]*\n/, (m) => m + HE_DATA_APPLY);
   return dress(page, {
     css: '<style>' + understandCss() + '</style>', top: topHtml(true),
     tail: call(translateRuntime, [exact, HE.patterns]) + call(liveRuntime, [Object.assign({}, ui, { html })]) + call(chat, []),
@@ -154,12 +162,10 @@ function livePage(data, ctx, plainPage, pageData) {
 // ---- the plan, build and result pages: the same dress around a stage page (shell() output) ----
 // Their text is the page's own English; the Hebrew switch changes the UI strings (HE.stage: labels, table heads, buttons), not the data
 // of the page (its titles, rules and tickets stay as written). The page has the same fixed footer as the interview: its own buttons
-// (ids and listeners untouched) and the page marks; a page with no footer (build) gets an empty one.
+// (ids and listeners untouched); a page with no footer (build) gets an empty one, the same box.
 const NO_FOOT = '<div class="foot"><div class="actions"></div></div>';
-const NO_MARKS = '<div class="ivinfoot ivnomk" aria-hidden="true"></div>'; // keeps the room the marks take, so the footer is the same box
 function stagePage(plain, stage) {
   let page = plain.includes('<div class="foot">') ? plain : replaceOnce(plain, '</main>', NO_FOOT + '</main>', 'main');
-  if (!page.includes('id="marks"')) page = replaceOnce(page, '<div class="foot">', '<div class="foot">' + NO_MARKS, 'footer');
   page = replaceOnce(page, '<body>', '<body class="ivs">', '<body>');
   const exact = Object.assign({}, HE.exact, HE.stage.exact);
   const patterns = HE.stage.patterns.concat(HE.patterns);

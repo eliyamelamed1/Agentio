@@ -36,7 +36,11 @@ test('Any Agentio file that matches a private-fact pattern outside the config an
   put(d, 'a.js', '// by ' + FIRST + '\nconst p = "' + PATH_ + '";\n');
   put(d, 'b.md', 'see https://x.' + HOST + '/db\nsay ' + HEB + '\n');
   put(d, 'c.md', 'C:/Us' + 'ers/someone/Desktop/x\n');
+  // A chance run of letters inside an embedded image's base64 names nothing; the same letters in the line's own text still fail.
+  put(d, 'e.html', '<img src="data:image/png;base64,AAAA' + APP + 'BBBB==">\n<img src="data:image/png;base64,AAAA"> ' + APP + '\n');
   const r = S.scanRepo(d);
+  assert.equal(r.findings.some((f) => f.file === 'e.html' && f.line === 1), false, 'base64 of an image is not text');
+  assert.ok(r.findings.some((f) => f.file === 'e.html' && f.line === 2 && f.pattern === 'private-app-name'), 'text beside an image still counts');
   const hit = (file, line, pattern) => assert.ok(r.findings.some((f) => f.file === file && f.line === line && f.pattern === pattern), file + ':' + line + ' ' + pattern + '\n' + JSON.stringify(r.findings));
   hit('src/guides/x/SKILL.md', 2, 'private-app-name'); hit('src/guides/x/SKILL.md', 3, 'ticket-key');
   hit('a.js', 1, 'owner-name'); hit('a.js', 2, 'private-app-path');

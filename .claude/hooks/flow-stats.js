@@ -116,7 +116,7 @@ function write(dir, root, state, now) {
   const file = state.statsFile || name + '.json';
   if (state.statsCost === undefined) state.statsCost = cost(root); // measured once (it runs the hooks), at the first write
   fs.mkdirSync(path.dirname(path.join(dir, file)), { recursive: true });
-  const text = JSON.stringify(build(dir, root, state, now), null, 1) + '\n';
+  const text = JSON.stringify(privateRecord(build(dir, root, state, now)), null, 1) + '\n'; // the owner's typed words as sha256 (committed; the local log keeps them)
   fs.writeFileSync(path.join(dir, file), text);
   state.statsFile = file; state.statsHash = hashOf(text); // the hash lives in the out-of-repo state: checked at close
   try { const lg = ledger(dir); lg[path.posix.basename(file)] = state.statsHash; fs.mkdirSync(L.stateHome(), { recursive: true }); fs.writeFileSync(ledgerPath(dir), JSON.stringify(lg)); } catch (e) { /* the record is still checked at close */ }
@@ -167,7 +167,8 @@ function privatePage(html, dir) {
   return out;
 }
 const SAID = ['words', 'unclear'];
-const hashed = (v) => (typeof v === 'string' && v ? sha256(v) : Array.isArray(v) ? v.map(hashed) : v);
+const HASHED = /^sha256:[0-9a-f]{64}$/; // already kept as its hash: never hashed twice
+const hashed = (v) => (typeof v === 'string' && v ? (HASHED.test(v) ? v : sha256(v)) : Array.isArray(v) ? v.map(hashed) : v);
 const privateEvent = (e) => { const o = Object.assign({}, e); for (const k of SAID) o[k] = hashed(o[k]); for (const k of SAID) if (o[k] === undefined) delete o[k]; return o; };
 const privateRecord = (r) => (r && r.texts ? Object.assign({}, r, { texts: Object.assign({}, r.texts, { marks: hashed(r.texts.marks), unclear: hashed(r.texts.unclear) }) }) : r);
 /** Writes the run's folder; returns it, project-relative. Throws when it cannot be written, or when the page or the log holds a secret

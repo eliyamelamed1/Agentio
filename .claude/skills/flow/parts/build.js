@@ -45,7 +45,7 @@ function buildPage(data) {
   const right = '<div class="b"><div class="fbg">' + sectionHeader(2, 'Tickets') + '</div><ul class="qrows">'
     + T.map((t, i) => row(t, i, t.id === curId)).join('') + '</ul></div>';
   const html = shell({ title: 'Build: ' + title, task: title, stage: 'build', done: ['interview', 'plan'], body: '<div class="cols2">' + left + right + '</div>' });
-  return data.look === 'live' ? require('./interview-live.js').stagePage(html, 'build') : html; // opt-in look: the same dress as the interview's
+  return require('./interview-live.js').stagePage(html, 'build'); // the interview's look, on every page (owner, 18 Dec)
 }
 
 module.exports = { buildPage, FLOW };

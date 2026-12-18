@@ -75,7 +75,9 @@ function scanText(file, text, allow, used, noPath) {
     out.push({ file, line, pattern: p.name, text: t.trim().slice(0, 120) });
   };
   if (!noPath) for (const p of PATTERNS) if (inScope(p, file) && p.re.test(file)) hit(p, 0, file);
-  text.split(/\r?\n/).forEach((line, i) => { for (const p of PATTERNS) if (inScope(p, file) && p.re.test(line)) hit(p, i + 1, line); });
+  // The base64 of an embedded image (a result page's screenshots) is no text: a chance run of letters there names nothing.
+  const DATA_URI = /data:image\/(?:png|jpeg|gif|webp);base64,[A-Za-z0-9+/=]+/g;
+  text.split(/\r?\n/).forEach((line, i) => { const read = line.replace(DATA_URI, 'data:image'); for (const p of PATTERNS) if (inScope(p, file) && p.re.test(read)) hit(p, i + 1, line); });
   return out;
 }
 

@@ -249,7 +249,13 @@ if (verb === 'status') { let got = []; try { const R = L.guard('receipts'); got 
 if (verb === 'asked') {
   if (state.phase !== 'questions') fail('asked is for the questions phase only.');
   if (!exists('questions.html')) fail('.flow/questions.html is missing. Build it first.');
-  state.asked = true; state.answered = false; done('The questions page is shown. Stop and wait for the answers.');
+  // The page's stamp and the time it was shown: a press read from the comments tool counts only for this page (flow-press.js).
+  const stamp = /<meta name="flow-page" content="([0-9a-f]{8,64})">/.exec(fs.readFileSync(L.flowDir(dir) + '/questions.html', 'utf8'));
+  state.asked = true;
+  state.answered = false;
+  state.pageStamp = stamp ? stamp[1] : null;
+  state.askedAt = new Date().toISOString();
+  done('The questions page is shown. Stop and wait for the answers.');
 }
 // A file the approved plan missed: recorded with its reason, opened for the current task, shown first at the end (flow-extra.js).
 if (verb === 'extra') { const r = require('./flow-extra').record(dir, state, rest); if (r.error) fail(r.error); if (r.changed) done(r.text); io.out(where + r.text + '\n'); exit(0); }
@@ -324,8 +330,11 @@ if (verb === 'decision') {
     state.decision = { file: w.file }; said = 'Decision kept: ' + w.file + ' (index: ' + w.index + ').';
   }
   // The retro, kept in the project beside the decisions (flow-retro-log.js, docs/decisions/0033): .flow/ is never committed.
-  const rl = require('./flow-retro-log').write(dir, { task: state.task, type: state.type, date: new Date().toISOString().slice(0, 10), retro: (() => { try { return fs.readFileSync(F + '/RETRO.md', 'utf8'); } catch (e) { return ''; } })(), decision: state.decision });
-  S.accept(dir, [rl.file, rl.index]); state.retroFile = rl.file; said += '\nRetro kept: ' + rl.file + '.';
+  const RL = require('./flow-retro-log');
+  const rl = RL.write(dir, { open: RL.ghOpener(dir), task: state.task, type: state.type, date: new Date().toISOString().slice(0, 10), retro: (() => { try { return fs.readFileSync(F + '/RETRO.md', 'utf8'); } catch (e) { return ''; } })(), decision: state.decision });
+  S.accept(dir, [rl.file, rl.index]);
+  state.retroFile = rl.file;
+  said += '\nRetro kept: ' + rl.file + '.' + (RL.issuesLine(rl) ? ' ' + RL.issuesLine(rl) : '');
   // Every record the flow lands in the repo is written now, in retro, so the green full run that leaving retro needs comes after them.
   const sf = ST.writeKept(dir, root, state, S.accept, io.err); const g = DEC.rebuildGuide(dir); if (g && g.file) S.accept(dir, [g.file].concat(g.also));
   done(said + (sf ? '\nStats: ' + sf + '.' : '') + (g ? (g.file ? ' Guide page rebuilt: ' + g.file + '.' : ' ' + g.error) : '') + (isCode() && !ran() ? '\nNow run: ' + STATE_CMD + ' verify (a full run after the flow\'s last record), then next.' : ''));
