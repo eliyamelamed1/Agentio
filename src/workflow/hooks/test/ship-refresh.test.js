@@ -174,6 +174,19 @@ test('a home installed for cloud sessions is installed with --cloud again', () =
   const w = home(); closed(w.d); assert.equal(ship(w.d).code, 0); assert.equal(fs.readFileSync(w.d + '/.git/install-args', 'utf8'), '--home .');
 });
 
+test('a repo of its own inside a home, a flow open in a worktree of that home: refused, its install.js does not run', () => {
+  const { d } = home(); closed(d);
+  const wt = tmp('refreshwt2-') + '/w'; assert.equal(git(d, 'worktree add -q "' + wt + '" -b feat/w').status, 0); assert.equal(cli(wt, 'start', 'feature', 'z').code, 0);
+  const p = d + '/projects/p'; const po = tmp('refreshpo2-'); git(po, 'init -q --bare');
+  write(p, 'agentio.config.json', '{"home":true}\n'); write(p, 'install.js', "require('fs').writeFileSync('ran', 'x');\n"); write(p, '.gitignore', 'ran\n');
+  gitInit(p); git(p, 'remote add origin "' + po + '"'); git(p, 'switch -q -c feat/p');
+  fs.mkdirSync(path.dirname(H.L.statePath(p)), { recursive: true });
+  fs.writeFileSync(H.L.statePath(p).replace(/\.json$/, '.ship.json'), JSON.stringify({ 'feat/p': { pr: 12, url: 'u', sha: head(p), flow: 'old', at: 'x' } }));
+  const r = cli(p, 'ship');
+  assert.ok(!fs.existsSync(p + '/ran'), 'install.js of the project did not run: ' + r.err + r.out);
+  assert.equal(r.code, 1); assert.match(r.err, /a flow is open in this home \(w\)/);
+});
+
 test('a repo that is not a home: no install, no commit; its stale .claude/ still stops ship at the check', () => {
   const { d, origin } = home(false); closed(d); const before = head(d);
   const r = ship(d); assert.equal(r.code, 1); assert.match(r.err, /install\.js --home --check/);

@@ -35,21 +35,22 @@ function unverified(dir, git, state) {
   return 'Files changed since the last green check (outside .claude/): ship refuses to refresh .claude/ until the tree is as verified. Nothing was pushed. Way on: take that change off this branch (it ships later, in a flow of its own), or open a flow for it and run its checks there.';
 }
 
-/** The open flows that run on this home's copy, or on a home above it: its own projects, every folder above it (a home there and
- *  its projects: a session there runs that copy, and the folder a command names is the agent's to choose), and every git worktree
- *  of it (a session there runs this checkout's hooks too), "<worktree>/<project>" each. */
+/** The open flows that run on this copy or on a home's copy above it. For the shipped folder and every folder above it (the folder a
+ *  command names is the agent's to choose, so a home above counts): that folder, its projects when it is a home, and every git
+ *  worktree of its repo with the worktree's projects (a session there runs the same hooks). Named "<project>" or "<worktree>[/<p>]". */
 function openFlows(dir, git) {
-  const out = H.openProjects(dir).map((p) => H.nameOf(dir, p));
-  for (let up = path.dirname(dir); up !== path.dirname(up); up = path.dirname(up)) {
-    for (const p of H.isHome(up) ? H.projects(up) : [up]) if (H.isOpen(p)) out.push(p);
+  const out = new Set(); const seen = new Set(); const real = (p) => { try { return fs.realpathSync(p); } catch (e) { return null; } };
+  const at = (folder, name) => {
+    const r = real(folder); if (!r || seen.has(r)) return; seen.add(r);
+    for (const p of H.isHome(folder) ? H.projects(folder) : [folder]) if (H.isOpen(p)) out.add(H.same(p, folder) ? name : H.same(folder, dir) ? H.nameOf(dir, p) : name + '/' + path.basename(p));
+  };
+  for (let up = dir; ; up = path.dirname(up)) {
+    at(up, H.same(up, dir) ? 'home' : up);
+    const wts = list(git(up, ['worktree', 'list', '--porcelain'])).filter((l) => l.startsWith('worktree ')).map((l) => l.slice(9));
+    for (const wt of wts) at(wt, path.basename(wt));
+    if (up === path.dirname(up)) break;
   }
-  if (H.isOpen(path.parse(dir).root)) out.push(path.parse(dir).root);
-  const wts = list(git(dir, ['worktree', 'list', '--porcelain'])).filter((l) => l.startsWith('worktree ')).map((l) => l.slice(9));
-  for (const wt of wts) {
-    if (!fs.existsSync(wt) || H.same(fs.realpathSync(wt), fs.realpathSync(dir))) continue;
-    for (const p of H.isHome(wt) ? H.projects(wt) : [wt]) if (H.isOpen(p)) out.push(path.basename(wt) + (H.same(p, wt) ? '' : '/' + path.basename(p)));
-  }
-  return out;
+  return Array.from(out);
 }
 
 /** { lines } (what it did, maybe nothing) or { stop } (the reason; nothing committed, the tree as it was).
