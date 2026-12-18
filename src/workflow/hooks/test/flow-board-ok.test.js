@@ -48,6 +48,7 @@ test('the answers and the plan must both be there, and both older than the appro
   no(good({ comments: [answers, ok] }), /no "Enriched plan" comment/);
   no(good({ comments: [answers, plan, ok, comment('## Enriched plan\n\nanother plan', 40)] }), /"Enriched plan" comment changed after the approval/);
   no(good({ comments: [Object.assign({}, answers, { updated_at: T(35) }), plan, ok] }), /"Interview answers" comment changed after the approval/);
+  no(good({ comments: [answers, plan, ok, comment('Enriched plan (full, for any agent)\n\nno heading marks', 40)] }), /"Enriched plan" comment changed after the approval/);
   // A newer approval covers what was written before it.
   assert.equal(B.decide(good({ comments: [answers, plan, ok, comment('## Enriched plan\n\nanother plan', 40), comment('approved', 50)] })).ok, true);
 });

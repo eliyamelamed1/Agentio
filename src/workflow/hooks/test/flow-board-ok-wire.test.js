@@ -38,10 +38,17 @@ function github(comments, labels) {
 }
 const calls = () => { try { return fs.readFileSync(GH + '/log.jsonl', 'utf8'); } catch (e) { return ''; } };
 const repo = () => { const d = gitInit(H.project()); git(d, 'remote add origin https://github.com/o/r.git'); return d; };
+/** STATE start as the agent runs it: the Bash tool's hook sees the command first (it reads GitHub and keeps the answer), then the
+ *  command runs. A start the hook did not see has only its own PATH, which could name any "gh": it is granted nothing. */
+function start(d, ...args) {
+  const pre = H.bash(d, 'node "' + H.HOOKS.replace(/\\/g, '/') + '/flow-state.js" start ' + args.map((a) => (/\s/.test(a) ? '"' + a + '"' : a)).join(' '));
+  assert.equal(pre.code, 0, pre.err);
+  return cli(d, 'start', ...args);
+}
 
 test('the owner\'s own "approved": the flow opens in Auto with the interview done, a receipt naming the comment, the issue\'s title and the owner\'s answers', () => {
   github([ANSWERS, PLAN, comment('approved', 30)]); const d = repo();
-  const r = cli(d, 'start', 'feature', 'whatever the agent typed', '--issue', '5'); assert.equal(r.code, 0, r.err);
+  const r = start(d, 'feature', 'whatever the agent typed', '--issue', '5'); assert.equal(r.code, 0, r.err);
   const s = state(d);
   assert.equal(s.mode, 'auto'); assert.equal(s.asked, true); assert.equal(s.answered, true); assert.equal(s.task, 'Lock an account after failed tries');
   for (const k of ['mode', 'answers']) { assert.equal(typeof s.receipts[k].at, 'string'); assert.match(s.receipts[k].prompt, /issuecomment-30/); }
@@ -55,7 +62,7 @@ test('the owner\'s own "approved": the flow opens in Auto with the interview don
 test('no approval of the owner\'s own: the flow opens as before, with no pick and the interview still to do, and says why', () => {
   for (const [comments, why] of [[[ANSWERS, PLAN], /no comment "approved"/], [[ANSWERS, PLAN, comment('approved', 30, true)], /no comment "approved"/], [[ANSWERS, comment('approved', 15), PLAN], /changed after the approval/]]) {
     github(comments); const d = repo();
-    const r = cli(d, 'start', 'feature', 'add login', '--issue', '5'); assert.equal(r.code, 0, r.err);
+    const r = start(d, 'feature', 'add login', '--issue', '5'); assert.equal(r.code, 0, r.err);
     const s = state(d);
     assert.equal(s.mode, undefined); assert.ok(!s.asked && !s.answered); assert.equal(s.task, 'add login'); assert.ok(!(s.receipts && s.receipts.mode));
     assert.match(r.out + r.err, why); assert.match(r.out + r.err, /Board approval: none/);
@@ -65,14 +72,22 @@ test('no approval of the owner\'s own: the flow opens as before, with no pick an
 
 test('GitHub cannot be read: nothing is granted, the flow opens and asks as before', () => {
   github([ANSWERS, PLAN, comment('approved', 30)]); fs.writeFileSync(GH + '/down', ''); const d = repo();
-  const r = cli(d, 'start', 'feature', 'add login', '--issue', '5'); assert.equal(r.code, 0, r.err);
+  const r = start(d, 'feature', 'add login', '--issue', '5'); assert.equal(r.code, 0, r.err);
   assert.equal(state(d).mode, undefined); assert.match(r.out + r.err, /Board approval: none/);
 });
 
 test('On hold: the start is refused and no flow opens, approved or not', () => {
   github([ANSWERS, PLAN, comment('approved', 30)], ['Approved (task)', 'On hold']); const d = repo();
-  const r = cli(d, 'start', 'feature', 'add login', '--issue', '5');
+  const r = start(d, 'feature', 'add login', '--issue', '5');
   assert.notEqual(r.code, 0); assert.match(r.out + r.err, /On hold/); assert.ok(!fs.existsSync(d + '/.flow/state.json'), 'no flow was opened');
+});
+
+test('a start the hook did not see grants nothing, whatever its own GitHub tool answers; the hook\'s reading is used once', () => {
+  github([ANSWERS, PLAN, comment('approved', 30)]); const d = repo();
+  const r = cli(d, 'start', 'feature', 'add login', '--issue', '5'); assert.equal(r.code, 0, r.err);
+  assert.equal(state(d).mode, undefined); assert.match(r.out + r.err, /Board approval: none \(the hook that guards this command kept no reading/);
+  const d2 = repo(); assert.equal(start(d2, 'feature', 'add login', '--issue', '5').code, 0); assert.equal(state(d2).mode, 'auto');
+  const d3 = repo(); assert.equal(cli(d3, 'start', 'feature', 'add login', '--issue', '5').code, 0); assert.equal(state(d3).mode, undefined, 'the reading d2 used is gone');
 });
 
 test('a start with no issue reads no issue and says nothing about the board', () => {

@@ -31,6 +31,8 @@ function ownerAct(a) {
     const flag = eq ? eq[1] : w;
     const value = eq ? eq[2] : a[i + 1];
     if (TEXT_FLAG.test(flag) && WORD.test(value || '')) return APPROVE;
+    const short = /^-[bc]=?([\s\S]+)$/.exec(w); // -bapproved, -b=approved
+    if (short && WORD.test(short[1])) return APPROVE;
     if (/(?:^|=|^-[fF])body=\s*approved[.!]?\s*$/i.test(w)) return APPROVE; // gh api -f body=approved, --field=body=approved, -fbody=approved
     if (UNLABEL.test(flag) && String(value || '').split(',').some((l) => HOLD.test(l.trim()))) return RELEASE;
   }
@@ -58,6 +60,7 @@ function ghWhy(a) {
   // label itself.
   if (/^(DELETE|PATCH)$/.test(method || '') && HOLD.test(decodeURIComponent(String(path || '').split('/labels/')[1] || ''))) return RELEASE;
   if (/^(DELETE|PUT)$/.test(method || '') && /\/issues\/[^/]+\/labels$/.test(path || '')) return RELEASE;
+  if (writes && /\/issues\/[^/]+$/.test(path || '') && a.some((w) => /(?:^|=|^-[fF])labels(?:\[\])?=/.test(w))) return RELEASE; // an issue update that sets all its labels
   return writes && PROTECTED.test(path || '') ? 'changing the branch protection or the rulesets with gh api' : null;
 }
 function why(c) {
@@ -69,6 +72,19 @@ function why(c) {
   const i = c.words.indexOf('commit'); if (i > 0 && c.words.slice(i + 1).some((w, k, a) => /^-[a-zA-Z]*n[a-zA-Z]*$/.test(w) && !/^-[a-zA-Z]*m$/.test(a[k - 1] || ''))) return 'git commit -n';
   return null;
 }
+/** `STATE start ... --issue N` is about to run: this hook, in Claude Code's own environment, reads the owner's board approval of
+ *  that issue from GitHub and keeps it for the start (flow-board-ok.js). The start itself never reads GitHub: its PATH is the agent's.
+ *  Read for the folder the command runs in, the session's, and the project a --project names; one read per GitHub repo. */
+function witnessStart(c, input) {
+  try {
+    const w = c.words; const at = w.indexOf('--issue'); const n = at >= 0 ? Number(String(w[at + 1] || '').replace(/^#/, '')) : NaN;
+    if (!(n >= 1) || !w.includes('start') || !w.some((x) => C.base(x) === 'flow-state.js')) return;
+    const path = require('path'); const I = engine('flow-issue'); const root = engine('flow-lib').projectDir(input);
+    const named = w[w.indexOf('--project') + 1]; const dirs = [c.here, input.cwd, root].concat(w.includes('--project') && named ? [path.join(root, 'projects', named)] : []);
+    const seen = new Set();
+    for (const d of dirs) { const repo = d ? I.repoOf(d) : null; if (!repo || seen.has(repo)) continue; seen.add(repo); engine('flow-board-ok').witness(d, n); }
+  } catch (e) { /* nothing kept: the start grants nothing */ }
+}
 module.exports = {
   id: 'no-bypass', NO_VERIFY,
   covers: ['src/guides/git'],
@@ -76,7 +92,9 @@ module.exports = {
   what: '--no-verify, commit -n, HUSKY=0, core.hooksPath, a raw gh pr merge (only STATE ship merges), gh api writes to branch protection or rulesets. The owner\'s own acts: the comment "approved", On hold off',
   run(input) {
     if (input.tool_name !== 'Bash' && input.tool_name !== 'PowerShell') return null;
-    for (const c of C.commands((input.tool_input || {}).command, input.cwd)) { const w = why(c); if (w) return { block: w === MERGE || OWN.includes(w) ? w : w + ' skips the checks. Fix what the check found, or report it.' }; }
+    const cmds = C.commands((input.tool_input || {}).command, input.cwd);
+    for (const c of cmds) { const w = why(c); if (w) return { block: w === MERGE || OWN.includes(w) ? w : w + ' skips the checks. Fix what the check found, or report it.' }; }
+    for (const c of cmds) witnessStart(c, input);
     return null;
   },
 };

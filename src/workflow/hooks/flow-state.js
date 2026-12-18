@@ -199,8 +199,9 @@ if (verb === 'start') {
   if (state && state.active) fail('a flow is already open: "' + state.task + '" (phase ' + state.phase + '). Finish it, or ask the user.');
   let prev = null;
   if (issueNo) { const cl = require('./flow-issue').claimCheck(dir, issueNo); if (cl.refuse) fail(cl.refuse); if (cl.line) io.err(cl.line + '\n'); prev = cl.body; } // another agent's fresh claim: not opened; an old Flow state: kept for RESUME.md
-  // The owner's board approval, read once from the issue (flow-board-ok.js): On hold refuses the start; a grant is taken below.
-  const board = issueNo ? require('./flow-board-ok').read(dir, issueNo) : null;
+  // The owner's board approval (flow-board-ok.js): read from GitHub by the hook that guards this command, never by this command,
+  // whose PATH is the agent's. On hold refuses the start; a grant is taken below.
+  const board = issueNo ? require('./flow-board-ok').taken(dir, issueNo) : null;
   if (board && board.held) fail('Issue #' + issueNo + ' is not started: ' + board.why + '.');
   let card = null; // a factory card: checked before anything moves, so a refused card leaves no trace
   let warn = [];

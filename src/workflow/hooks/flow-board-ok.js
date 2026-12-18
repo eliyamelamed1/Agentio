@@ -10,7 +10,7 @@
 const SINCE = '2026-12-18T00:00:00Z'; // an "approved" written before this rule existed never meant "run alone"
 const HOLD = 'On hold';
 const WORD = /^approved[.!]?$/i; // the whole comment
-const KINDS = [['Interview answers', /^#+\s*Interview answers\b/i], ['Enriched plan', /^#+\s*Enriched plan\b/i]];
+const KINDS = [['Interview answers', /^\s*#*\s*Interview answers\b/i], ['Enriched plan', /^\s*#*\s*Enriched plan\b/i]]; // the heading, with or without its # marks
 const PAGE_SIZE = 100;
 const PAGES_MAX = 5;
 const LIMIT_S = 20;
@@ -64,4 +64,26 @@ function read(dir, n) {
     return decide({ repo: repo.json, issue: issue.json, comments, complete });
   } catch (e) { return { ok: false, why: 'the issue could not be read (' + String((e && e.message) || e).slice(0, 80) + ')' }; }
 }
-module.exports = { decide, read, SINCE, HOLD };
+// Who reads GitHub: never the agent's own command. `STATE start --issue` runs in the agent's shell, where the PATH (and so which
+// "gh" answers) is the agent's to set. The read is done by the PreToolUse hook that guards that command (guards/rules/no-bypass.js),
+// in Claude Code's own environment, and kept for the start in the hooks' state folder, which the agent cannot write.
+const KEPT_MS = 5 * 60000;
+const keptFile = (repo, n) => require('./flow-lib').stateHome() + '/board-ok-' + require('crypto').createHash('sha1').update(String(repo).toLowerCase() + '#' + n).digest('hex').slice(0, 16) + '.json';
+/** The hook's part: reads issue n for the project in dir and keeps the answer for the start that follows. Never throws. */
+function witness(dir, n) {
+  try {
+    const fs = require('fs'); const repo = require('./flow-issue').repoOf(dir); if (!repo || !(n >= 1)) return;
+    const f = keptFile(repo, n); fs.mkdirSync(require('path').dirname(f), { recursive: true });
+    const tmp = f + '.' + process.pid + '.tmp'; fs.writeFileSync(tmp, JSON.stringify({ repo, issue: n, at: Date.now(), result: read(dir, n) })); fs.renameSync(tmp, f);
+  } catch (e) { /* nothing kept: the start gets no grant */ }
+}
+/** The start's part: the answer the hook kept for this repo and issue, used once; none or an old one grants nothing. */
+function taken(dir, n) {
+  const none = { ok: false, why: 'the hook that guards this command kept no reading of the issue (run STATE start with the Bash tool, as one plain command)' };
+  try {
+    const fs = require('fs'); const repo = require('./flow-issue').repoOf(dir); if (!repo) return { ok: false, why: 'the project is not on GitHub' };
+    const f = keptFile(repo, n); const k = JSON.parse(fs.readFileSync(f, 'utf8')); fs.rmSync(f, { force: true });
+    return k && k.repo === repo && k.issue === n && Date.now() - k.at < KEPT_MS && k.result && typeof k.result.ok === 'boolean' ? k.result : none;
+  } catch (e) { return none; }
+}
+module.exports = { decide, read, witness, taken, SINCE, HOLD };
