@@ -6,6 +6,8 @@
 //  - The record keeps per page (questions, plan, result) the mark ("not marked" when there is none, never clear), its size, the wait at
 //    its stop and the changes asked there; the interview's rounds and its unclear notes; the setup (system, Claude Code version, checks).
 //  - The free words and the unclear notes pass the same scrub as every text; numbers mode sends the marks and no words.
+//  - The committed record keeps those typed words as "sha256:<hex>" (owner, 18 Dec; stats-private.test.js); the page shows the words.
+const SHA = (t) => 'sha256:' + require('crypto').createHash('sha256').update(String(t)).digest('hex');
 //  - No flow open: not kept, and said. In a home with several flows waiting, a mark that names no project is refused with one line.
 const test = require('node:test'); const assert = require('node:assert');
 const H = require('../../../guards/test/helper');
@@ -56,10 +58,10 @@ test('A mark is never an approval: "flow page long: too many tasks" at the plan 
   assert.equal(rec.comfort.pages.plan.mark, 'long');
   assert.equal(rec.comfort.pages.questions.mark, 'not marked', 'a page with no mark is "not marked", never clear'); assert.equal(rec.comfort.pages.result.mark, 'not marked');
   assert.ok(rec.comfort.pages.plan.waitMs > 0, 'the wait at the plan stop is kept beside its mark');
-  assert.deepEqual(rec.texts.marks, ['plan page, long: too many tasks']);
-  assert.deepEqual(ST.texts(d, state(d)).marks, rec.texts.marks, 'one function for the page and the copy');
+  assert.deepEqual(rec.texts.marks, [SHA('plan page, long: too many tasks')], 'the record keeps the words as sha256');
+  assert.deepEqual(ST.texts(d, state(d)).marks, ['plan page, long: too many tasks'], 'the page shows the words');
   const t = RPT.copy(rec, { mode: 'texts', names: [] });
-  assert.deepEqual(t.copy.texts.marks, ['plan page, long: too many tasks'], 'the words pass the scrub'); assert.equal(t.copy.comfort.pages.plan.mark, 'long');
+  assert.deepEqual(t.copy.texts.marks, [], 'the copy sends neither the words nor their sha256 (the scrub drops a hash)'); assert.equal(t.copy.comfort.pages.plan.mark, 'long');
   const n = RPT.copy(rec, { mode: 'numbers', names: [] });
   assert.equal(n.copy.comfort.pages.plan.mark, 'long', 'numbers mode sends the mark'); assert.ok(!RPT.body(n.copy).includes('too many tasks'), 'and no words');
 });
@@ -89,9 +91,9 @@ test('A mark at each stop is kept for its own page; the record keeps per page th
   assert.deepEqual(['questions', 'plan', 'result'].map((p) => c.pages[p].size.items), [3, 3, 3], 'questions, tasks, changes');
   for (const p of ['questions', 'plan', 'result']) { assert.ok(c.pages[p].size.words > 20, p + ': its size in words'); assert.equal(typeof c.pages[p].waitMs, 'number'); }
   assert.equal(c.rounds, 2, 'two replies to the questions page'); assert.equal(c.unclear, 1);
-  assert.deepEqual(rec.texts.unclear, ['what a lock means']);
-  assert.deepEqual(rec.texts.marks, ['questions page, unclear: the third question', 'result page, missing: the login page picture'], 'the words of each mark, by page');
-  assert.deepEqual(RPT.copy(rec, { mode: 'texts', names: [] }).copy.texts.unclear, ['what a lock means']);
+  assert.deepEqual(rec.texts.unclear, [SHA('what a lock means')]);
+  assert.deepEqual(rec.texts.marks, ['questions page, unclear: the third question', 'result page, missing: the login page picture'].map(SHA), 'each mark, by page, as sha256');
+  assert.deepEqual(RPT.copy(rec, { mode: 'texts', names: [] }).copy.texts.unclear, [], 'never sent');
   assert.equal(RPT.copy(rec, { mode: 'numbers', names: [] }).copy.comfort.unclear, 1, 'numbers mode: how many notes, never their words');
 });
 

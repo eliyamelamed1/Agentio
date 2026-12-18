@@ -13,6 +13,8 @@
 //   (fixtures/pages/questions-groups.json). To change them ON PURPOSE (a look or markup change approved in the same PR):
 //   UPDATE_GOLDEN=1 node run-tests.js --only src/workflow/skills/flow/test/parts-interview.test.js   then read the git diff.
 const test = require('node:test'); const assert = require('node:assert');
+const { offline } = require('./offline.js');
+const { pageScript, englishData } = require('./live-page.js');
 const fs = require('fs'); const path = require('path'); const vm = require('vm');
 const FX = path.join(__dirname, 'fixtures');
 const I = require('../parts/interview.js');
@@ -150,7 +152,9 @@ test('the chat dock is the approved one: thread, #wtext, #wsend, #wwait, placeho
   assert.match(h, /<textarea id="wtext" rows="1" placeholder="Write to Claude — ask or add anything" aria-label="Write to Claude"><\/textarea>/);
   assert.match(h, /<button class="sendbtn" type="button" id="wsend" aria-label="Send" title="Send">/);
   assert.match(h, /<p class="wait" id="wwait" hidden>Claude is answering…<\/p>/);
-  assert.doesNotMatch(h, /Ask anything|Chat with Claude/);
+  // the dock has no heading; the one "Chat with Claude" is the live look's floating chat (every page, 18 Dec), its own panel built by its script
+  assert.doesNotMatch(h.replace(/<script>[\s\S]*?<\/script>/g, ''), /Ask anything|Chat with Claude/);
+  assert.equal(h.split('Chat with Claude').length - 1, 1);
   assert.ok(h.indexOf('id="opts"') < h.indexOf('id="thread"') && h.indexOf('id="thread"') < h.indexOf('id="wtext"'));
 });
 test('the foot: Back · Use recommended · Plan · Auto mode (T9 replaced Start), bottom right, hidden until the check', () => {
@@ -176,17 +180,19 @@ test('the page script: parses, saves answers and threads in the page database, a
   const scripts = [...h.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => m[1]);
   assert.ok(scripts.length >= 2);
   for (const s of scripts) assert.doesNotThrow(() => new vm.Script(s));
-  const run = scripts[scripts.length - 1];
+  const run = pageScript(h); // the page's own script; the live look's scripts follow it
   for (const needle of ['window.claude', 'use("db")', 'use("sample")', 'answers/main', 'submitted', 'threads/q', 'collection("extra")', 'followUpState', 'followUpPrompt'])
     assert.ok(run.includes(needle), needle);
   assert.ok(run.includes(I.followUpState.toString()) && run.includes(I.followUpPrompt.toString()), 'the page runs the same functions the test pins');
 });
 test('the page script has the right data: groups in order, the pick marked, the cap and the goal', () => {
   const h = I.interviewPage(newData());
-  const run = [...h.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => m[1]).pop();
+  const run = pageScript(h); // the page's own script; the live look's scripts follow it
   assert.match(run, /const CERT_GOAL = 90, MAX_EXTRA = 12;/);
-  const m = run.match(/^const D = (\{[\s\S]*?\});\n/m);
-  assert.ok(m, 'const D = {...} line'); const D = JSON.parse(m[1]);
+  assert.match(run, /^const D = \{/m, 'const D = {...} line (as the plain page has it: flow-mode.js reads it)');
+  assert.match(run, /^const D_HE = document\.documentElement\.lang === "he" \? \{/m, 'the Hebrew data, used only in Hebrew');
+  assert.match(run, /^if \(D_HE\) Object\.assign\(D, D_HE\);$/m);
+  const D = englishData(run);
   assert.equal(D.sure, 72); assert.equal(D.title, 'Redesign the settings page');
   assert.deepEqual(D.q.map((q) => q.short), ['Pages', 'Layout', 'Check', 'Dark mode', 'Time', 'Old address']); // base questions, then follow-ups
   assert.equal(D.q.filter((q) => q.extra).length, 1);
@@ -194,8 +200,8 @@ test('the page script has the right data: groups in order, the pick marked, the 
 });
 
 test('no network: no http(s):// anywhere in the output, with or without pictures', () => {
-  assert.doesNotMatch(I.interviewPage(oldData()), /https?:\/\//);
-  assert.doesNotMatch(I.interviewPage(newData()), /https?:\/\//);
+  assert.doesNotMatch(offline(I.interviewPage(oldData())), /https?:\/\//); // only the Heebo font's two hosts (the live look, 18 Dec)
+  assert.doesNotMatch(offline(I.interviewPage(newData())), /https?:\/\//);
 });
 test('Geist is embedded as a data: URI (no web font link) and its licence travels with it', () => {
   const h = I.interviewPage(newData());

@@ -35,6 +35,7 @@ function card(i, comments) {
   const column = names.find((n) => BOARD.includes(n)) || ENRICH;
   const type = ((names.find((n) => /^type: /.test(n)) || '').slice('type: '.length)) || null;
   const feature = ((names.find((n) => /^feature: /.test(n)) || '').slice('feature: '.length)) || null; // feature: one stack of parts
+  const mode = ((names.find((n) => /^mode: (?:auto|implement|plan)$/.test(n)) || '').slice('mode: '.length)) || null; // the flow keeps it (flow-issue modeLabel)
   const l = trusted(i) ? links(i.body) : {}; // a stranger's issue gets no page link and asks nothing of the owner
   const flow = flowOf(comments);
   const working = !!flow && !!flow.claimedBy; // claimed = an agent is building it
@@ -42,7 +43,7 @@ function card(i, comments) {
   if (column === ENRICH && l.interview && !l.answered) action = { label: 'Questions for you', href: l.interview };
   else if (column === RESULT) action = { label: 'Check the result', href: l.result || i.html_url };
   const { answered, ...pages } = l;
-  return { number: i.number, title: i.title, url: i.html_url, column, type, feature, links: pages, answered: !!answered, flow, working, waiting: !!action, action };
+  return { number: i.number, title: i.title, url: i.html_url, column, type, feature, mode, links: pages, answered: !!answered, flow, working, waiting: !!action, action };
 }
 /** issues: GitHub's open issues; comments: { [number]: [comment] }; → board.json. */
 function build(issues, comments, now) {

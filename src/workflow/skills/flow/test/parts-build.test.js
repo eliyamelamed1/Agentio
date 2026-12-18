@@ -10,6 +10,7 @@
 // Golden: fixtures/pages/build.html from fixtures/pages/build-real.json; refresh ON PURPOSE with
 //   UPDATE_GOLDEN=1 node run-tests.js --only src/workflow/skills/flow/test/parts-build.test.js   then read the git diff.
 const test = require('node:test'); const assert = require('node:assert');
+const { offline } = require('./offline.js');
 const fs = require('fs'); const path = require('path');
 const FX = path.join(__dirname, 'fixtures', 'pages');
 const { buildPage } = require('../parts/build.js');
@@ -32,13 +33,15 @@ test('the fixture is valid build data; validate("build") knows exactly the T5 fi
 });
 test('same data in any key order gives the same bytes; no http(s):// in the output', () => {
   assert.equal(buildPage(data()), buildPage(reorder(data())));
-  assert.doesNotMatch(buildPage(data()), /https?:\/\//);
+  assert.doesNotMatch(offline(buildPage(data())), /https?:\/\//); // only the Heebo font's two hosts (the live look, 18 Dec)
 });
 test('Step N of 9 names the flow step, and the page has no foot', () => {
   const h = buildPage(data());
   assert.match(h, /Step 4 of 9: Build/);
   assert.match(buildPage(Object.assign(data(), { step: 7 })), /Step 7 of 9: Review/);
-  assert.doesNotMatch(h, /class="foot"/);
+  // the live look (every page, 18 Dec) gives every page the same footer box; on the build page it stays empty: no button (and no page marks on any page)
+  assert.match(h, /<div class="foot"><div class="actions"><\/div><\/div>/);
+  assert.equal((h.match(/class="foot"/g) || []).length, 1);
 });
 test('nav: stage Build is current, Interview and Plan are done', () => {
   const h = buildPage(data());

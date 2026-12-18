@@ -5,7 +5,9 @@
 // before the plan is first approved.
 // Only flow-turn.js sets it, from the person's own typed words (flow-said.js), with a receipt; it is kept in the flow state (state.mode).
 // A flow with no mode (an old one, or one not picked yet) is Plan mode: never auto.
-const MODES = ['plan', 'auto'];
+// "implement" (the plan page's Implement button, #125): the owner's press approved the plan; it then runs as Plan mode, so the result
+// stop waits for the owner before the merge into develop.
+const MODES = ['plan', 'auto', 'implement'];
 const PART = /^mode:\s*(auto|plan)$/i; // the whole last segment of the answer, any case
 const NOTES = /<(system-reminder|system-note)\b[^>]*>[\s\S]*?<\/\1>/gi; // an app's notes are never the user's answer
 const AGENT_MODE = /mode:\s*(auto|plan)/i; // that text in a file the agent wrote (questions.json) can reach the copied answer
@@ -46,7 +48,7 @@ function agentWrote(dir) {
 /** Sets the mode (the caller has checked the words are the user's and leaves the receipt). Returns the line for this turn. */
 function set(state, to) {
   state.mode = to;
-  return '[flow] The user chose ' + (to === 'auto' ? 'Auto mode: after a fresh critic signs the plan you approve it yourself, every step still runs, and green reviewed work goes to develop.' : 'Plan mode: the user approves the plan and the result, as before.') + ' Say so in one line.';
+  return '[flow] The user chose ' + (to === 'implement' ? 'Implement: the plan is approved; build it to the end alone, and the result waits for the user before the merge into develop.' : to === 'auto' ? 'Auto mode: after a fresh critic signs the plan you approve it yourself, every step still runs, and green reviewed work goes to develop.' : 'Plan mode: the user approves the plan and the result, as before.') + ' Say so in one line.';
 }
 /** The answer to a typed switch after the plan ok: refused, the mode stays. */
 const late = (state) => '[flow] The mode was not changed: the plan is already approved, so this flow stays in ' + mode(state) + ' mode. Say so in one line.';
