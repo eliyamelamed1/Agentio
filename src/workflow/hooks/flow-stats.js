@@ -138,20 +138,30 @@ function syncPace(dir, root, state, accept, say) {
 // explain page as built) and log.jsonl (the timeline's events, then the stats record). <id>: the stats record's name, else date-slug.
 const RUNS = 'docs/flow-runs';
 const runRel = (state) => RUNS + '/' + (state.statsFile ? path.posix.basename(state.statsFile, '.json') : (state.started || new Date().toISOString()).slice(0, 10) + '-' + DEC.slug(state.task || 'flow', 50, 'flow'));
+// The owner's typed words never reach the committed run folder (the repo is public; issue 128): each becomes "sha256:<hex>" of the
+// words, which still matches the receipt kept out of the repo. The result page's receipt quotes (<q>, escaped by the page builder),
+// the log's page-mark words and unclear notes, and the same texts in the stats record; the local log keeps the words.
+const ENT = { '&amp;': '&', '&lt;': '<', '&gt;': '>', '&quot;': '"', '&#39;': "'", '&#x27;': "'" };
+const sha256 = (t) => 'sha256:' + crypto.createHash('sha256').update(String(t)).digest('hex');
+const privatePage = (html) => html.replace(/<q>([\s\S]*?)<\/q>/g, (m, q) => '<q>' + sha256(q.replace(/&(?:amp|lt|gt|quot|#39|#x27);/g, (e) => ENT[e])) + '</q>');
+const SAID = ['words', 'unclear'];
+const hashed = (v) => (typeof v === 'string' && v ? sha256(v) : Array.isArray(v) ? v.map(hashed) : v);
+const privateEvent = (e) => { const o = Object.assign({}, e); for (const k of SAID) o[k] = hashed(o[k]); for (const k of SAID) if (o[k] === undefined) delete o[k]; return o; };
+const privateRecord = (r) => (r && r.texts ? Object.assign({}, r, { texts: Object.assign({}, r.texts, { marks: hashed(r.texts.marks), unclear: hashed(r.texts.unclear) }) }) : r);
 /** Writes the run's folder; returns it, project-relative. Throws when it cannot be written, or when the page or the log holds a secret
  *  (the folder is committed and pushed: the engine writes it with fs, so the Write-tool secrets rule never sees it). Nothing is kept then. */
 function writeRun(dir, state) {
   const rel = runRel(state);
   const d = path.join(dir, rel);
-  const page = fs.readFileSync(path.join(L.flowDir(dir), 'explain.html'), 'utf8');
-  const lines = T.read(dir).map((e) => JSON.stringify(e));
-  const rec = state.statsFile ? L.readJson(path.join(dir, state.statsFile), null) : null;
+  const page = privatePage(fs.readFileSync(path.join(L.flowDir(dir), 'explain.html'), 'utf8'));
+  const lines = T.read(dir).map((e) => JSON.stringify(privateEvent(e)));
+  const rec = privateRecord(state.statsFile ? L.readJson(path.join(dir, state.statsFile), null) : null);
   if (rec) lines.push(JSON.stringify({ k: 'stats', file: state.statsFile, record: rec }));
   const log = lines.join('\n') + '\n';
   const secret = [['result.html', page], ['log.jsonl', log]].map(([f, t]) => [f, L.guard('secrets').kindOf(t)]).find((x) => x[1]);
   if (secret) { fs.rmSync(d, { recursive: true, force: true }); throw new Error('the result of this run holds ' + secret[1] + ' (' + secret[0] + '): it is not written into docs/flow-runs. Take it out of the explain page or the log (rebuild the page), then ship again'); }
   fs.mkdirSync(d, { recursive: true });
-  fs.copyFileSync(path.join(L.flowDir(dir), 'explain.html'), path.join(d, 'result.html'));
+  fs.writeFileSync(path.join(d, 'result.html'), page);
   fs.writeFileSync(path.join(d, 'log.jsonl'), log);
   return rel;
 }
