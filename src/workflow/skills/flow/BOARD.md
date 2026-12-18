@@ -10,7 +10,7 @@ Todo → Task enrichment → Approved (task) → In progress → Approved (Resul
 |---|---|---|---|
 | **Todo** | agent | Takes the issue, sets the label `Task enrichment`. | at once |
 | **Task enrichment** | agent + owner | Interview, then the enriched plan (below). | the plan comment is written: label `Approved (task)` |
-| **Approved (task)** | agent | Waits in board order. A free agent takes the next one from the top. | taken: label `In progress` |
+| **Approved (task)** | agent | Waits in board order. A free agent takes the next one from the top (`start --issue N`): no interview stop; the agent decides from `docs/README.md` and the issue, writes each choice and its why under `## Choices` in `.flow/DECISIONS.md`, and the pull request lists them. | taken: label `In progress` |
 | **In progress** | agent alone | Builds it to the end as stacked pull requests (below). | every pull request is green and merged into `develop`: label `Staging`; the issue closes. A Plan card whose result is built but not merged yet: label `Approved (Result)` |
 | **Approved (Result)** | owner | Only what is not merged yet: the result is checked before the merge. | merged into `develop`: `Staging` |
 | **Staging**, **Production** | release | Staging: everything merged into `develop`. Production: released to `main`. | released |

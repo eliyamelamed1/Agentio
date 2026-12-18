@@ -202,9 +202,11 @@ function ship(dir, root, state, args) {
     if (!closed || (!fresh && rec.flow !== state.started)) return done('not merged: pull request #' + rec.pr + ' of this branch is no longer open, and no approved flow stands behind a new one.');
     // The flow's task as the title, when this ship is the flow's own; characters a Windows shell would read are left out (gh.cmd runs through it).
     const title = fresh && typeof state.task === 'string' ? state.task.replace(/["%!^&|<>`$\\\r\n]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 120) + (part ? ' · part ' + part + ' of ' + parts.length : '') : '';
-    // Auto mode's body (on stdin, never through a shell): where it goes, its result folder and the parked points it decided itself.
+    // Auto mode's body (on stdin, never through a shell): where it goes, its result folder and the parked points it decided itself;
+    // a card taken from Approved (task) had no interview, so the choices the agent made in its place follow (flow-state approvedChoices).
+    const choices = Array.isArray(state.choices) && state.choices.length ? ['', 'Choices made with no interview (the card was approved on the board):'].concat(state.choices) : [];
     const told = own ? ['Auto mode (the user\'s pick): merges into ' + trunk + ' (Staging) when green; the owner releases it to ' + main + '.', '',
-      'Result page: ' + state.runDir + '/result.html · log: ' + state.runDir + '/log.jsonl', '', 'Parked points auto mode decided:'].concat(require('./flow-approve').decided(state).length ? require('./flow-approve').decided(state) : ['- none']).join('\n') + '\n' : null;
+      'Result page: ' + state.runDir + '/result.html · log: ' + state.runDir + '/log.jsonl', '', 'Parked points auto mode decided:'].concat(require('./flow-approve').decided(state).length ? require('./flow-approve').decided(state) : ['- none'], choices).join('\n') + '\n' : null;
     if (rest) { // REST needs a title: the flow's task, else the last commit's subject (what --fill would take)
       const t = title || git(dir, ['log', '-1', '--format=%s']).out || branch;
       r = G(['api', '-X', 'POST', 'repos/{owner}/{repo}/pulls', '--input', '-'], JSON.stringify({ title: t, head: branch, base, body: told || '' }));
