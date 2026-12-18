@@ -14,7 +14,7 @@ const sha = (t) => crypto.createHash('sha256').update(t).digest('hex');
 
 test('Private words: when the owner\'s message holds a private fact, should leave a committed page that passes the facts scan', () => {
   const d = H.project(); H.at(d, 'explain');
-  fs.writeFileSync(d + '/.flow/explain.html', '<html><body><h3>Approvals</h3><table><tr><td>10:00</td><td>the plan <q>' + said + ' &amp; go</q></td></tr></table></body></html>');
+  fs.writeFileSync(d + '/.flow/explain.html', '<html><body><h3>Approvals</h3><table><tr><td>10:00</td><td>the plan <q>' + said + ' &amp; go</q></td></tr></table><script>const X = ' + JSON.stringify({ rc: [['10:00', 'the plan', said + ' & go']] }) + ';</script></body></html>');
   T.add(d, { k: 'mark', page: 'plan', mark: 'unclear', words: said });
   T.add(d, { k: 'interview', fix: false, unclear: said });
   const rel = S.writeRun(d, H.state(d));
@@ -32,14 +32,17 @@ test('Private words: when the owner\'s message holds a private fact, should leav
 
 test('Private words: a plan change the supervisor took from the owner\'s message: its words leave the committed page as their sha256 (review of #125)', () => {
   const d = H.project(); H.at(d, 'explain');
-  const words = said + ' <now> & "then"';
+  const words = said + ' <now> & "then"\nsecond line';
   const esc = (s) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  fs.writeFileSync(d + '/.flow/explain.html', '<html><body><ul><li>Plan change, your words: ' + esc(words) + ' — approved: it fits</li></ul></body></html>');
+  // The real page carries the items as JSON in a script (parts/result-items.js safeJson); an older page as escaped HTML.
+  const json = JSON.stringify({ files: [['Plan change, your words: ' + words, 'approved: it fits']] }).replace(/</g, '\\u003c').replace(/[\u2028\u2029]/g, ' ');
+  fs.writeFileSync(d + '/.flow/explain.html', '<html><body><ul><li>Plan change, your words: ' + esc(words) + '</li></ul><script>const X = ' + json + ';</script></body></html>');
   const SV = require('../flow-supervisor'); const was = SV.list;
   SV.list = () => [{ kind: 'replan', what: words, verdict: 'approved', why: 'it fits' }, { kind: 'unlock', what: 'src/a.test.js', verdict: 'approved' }];
   try {
     const rel = S.writeRun(d, H.state(d));
     const page = fs.readFileSync(d + '/' + rel + '/result.html', 'utf8');
-    assert.doesNotMatch(page, /[\u0590-\u05FF]/); assert.ok(page.includes('Plan change, your words: sha256:' + sha(words)), page);
+    assert.doesNotMatch(page, /[\u0590-\u05FF]|second line|\\u003cnow/); assert.ok(page.includes('Plan change, your words: sha256:' + sha(words)), page);
+    assert.equal(page.split('sha256:' + sha(words)).length - 1, 2, 'both forms');
   } finally { SV.list = was; }
 });

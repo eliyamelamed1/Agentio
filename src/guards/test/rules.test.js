@@ -60,7 +60,8 @@ test('no-bypass: putting the auto-merge label on (the auto-merge Action then mer
     'gh pr create --fill --label auto-merge', 'gh pr create --fill -l auto-merge', 'gh pr create --fill --label=bug,auto-merge', 'gh pr edit 12 --add-label Auto-Merge',
     'gh api -X PATCH repos/o/r/issues/12 -f labels[]=auto-merge', 'gh api --method POST repos/o/r/issues/12/labels -F labels[]=@names.txt', 'gh api repos/o/r/issues/12/labels --raw-field labels[]=auto-merge',
     'gh api graphql -f query=mutation{addLabelsToLabelable(input:{labelableId:"x",labelIds:["y"]}){clientMutationId}}', 'gh api graphql -f query=mutation{enablePullRequestAutoMerge(input:{pullRequestId:"x"}){clientMutationId}}', 'gh api graphql -F query=@q.graphql',
-    'gh api -X POST "repos/o/r/issues/12/labels?x=1" -f labels[]=auto-merge', 'gh api /graphql -f query=mutation{addLabelsToLabelable(input:{}){clientMutationId}}', 'gh api -X PUT "repos/o/r/pulls/12/merge?x=1"', 'gh api -X PUT /repos/o/r/pulls/12/ccr/auto_merge#x'])
+    'gh api -X POST "repos/o/r/issues/12/labels?x=1" -f labels[]=auto-merge', 'gh api /graphql -f query=mutation{addLabelsToLabelable(input:{}){clientMutationId}}', 'gh api -X PUT "repos/o/r/pulls/12/merge?x=1"', 'gh api -X PUT /repos/o/r/pulls/12/ccr/auto_merge#x',
+    'gh api https://api.github.com/graphql -f query=mutation{addLabelsToLabelable(input:{}){clientMutationId}}', 'gh pr create --fill -lauto-merge', 'gh api -X POST https://api.github.com/repos/o/r/issues/12/labels -f labels[]=auto-merge'])
     blocked(bash(d, c), 'no-bypass', /only through STATE ship/);
   for (const c of ['gh pr edit 12 --remove-label auto-merge', 'gh api -X DELETE repos/o/r/issues/12/labels/auto-merge', 'gh api repos/o/r/issues/12/labels', 'gh pr edit 12 --add-label bug', 'gh api -X POST repos/o/r/issues/12/labels -f labels[]=bug', 'gh pr create --fill --label bug', 'gh api -X PATCH repos/o/r/issues/12 -f title=x', 'gh api graphql -f query={viewer{login}}'])
     allowed(bash(d, c));

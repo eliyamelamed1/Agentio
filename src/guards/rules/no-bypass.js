@@ -23,7 +23,7 @@ function ghWhy(a) {
   // The auto-merge label is auto-merge (the auto-merge Action merges a labeled pull request): only STATE ship puts it on, from node.
   const ed = a.findIndex((w, k) => (w === 'pr' || w === 'issue') && (a[k + 1] === 'edit' || a[k + 1] === 'create'));
   const LABEL_OPT = /^(--add-label|--label|-l)$/;
-  const LABEL_EQ = /^(--add-label|--label|-l)=(.*)$/;
+  const LABEL_EQ = /^(--add-label=|--label=|-l=?)(.+)$/; // also -lauto-merge: a short option takes its value attached
   if (ed >= 0 && a.some((w, k) => (LABEL_OPT.test(w) && AUTO_LABEL.test(a[k + 1] || '')) || (LABEL_EQ.test(w) && AUTO_LABEL.test(LABEL_EQ.exec(w)[2])))) return MERGE;
   const at = a.findIndex((w) => !/^-/.test(w)); if (a[at] !== 'api') return null;
   let path = null;
@@ -37,7 +37,7 @@ function ghWhy(a) {
     if (GH_FIELD.test(w)) { fields = true; if (/^--input(=|$)/.test(w)) input = true; values.push(/^-[fF]./.test(w) ? w.slice(2) : /=/.test(w) && /^--/.test(w) ? w.slice(w.indexOf('=') + 1) : a[i + 1] || ''); }
     if (GH_VALUE.test(w)) i++; else if (path === null && !/^-/.test(w)) path = w;
   }
-  if (path !== null) path = path.replace(/[?#].*$/, '').replace(/^\/+/, ''); // GitHub ignores a query or fragment, and a leading slash: so do the checks
+  if (path !== null) path = path.replace(/^https?:\/\/[^/]+(\/api\/v3)?/i, '').replace(/[?#].*$/, '').replace(/^\/+/, ''); // a full URL (github.com or a GitHub server) names the same path // GitHub ignores a query or fragment, and a leading slash: so do the checks
   const writes = method ? /^(PUT|PATCH|POST|DELETE)$/.test(method) : fields; // gh sends POST once a field is given
   if (writes && /\/pulls\/[^/]+\/merge$/.test(path || '')) return MERGE; // the same merge, through the API
   if (writes && method !== 'DELETE' && /\/pulls\/[^/]+\/ccr\/auto_merge\/?$/.test(path || '')) return MERGE; // GitHub's own auto-merge
