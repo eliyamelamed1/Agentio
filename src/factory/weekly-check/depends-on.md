@@ -29,6 +29,8 @@ What the kit's code reads from Claude Code. A change to any line is the first th
 plan change answers must be a `type: "user"` entry there without `isMeta` or a scheduled marker), `stop_hook_active` (a stop
 that follows a hook's own send-back). The environment variable `CLAUDE_PROJECT_DIR`, and `CLAUDE_CODE_SESSION_ID` (the session
 named in an issue's "Claimed by" line, `flow-issue.js`; without it each call names a different process and a claim looks foreign).
+At the questions stop `prompt` is the answers unless it is a plain question: it ends in `?` and names no question or option of
+`.flow/questions.json` (`flow-turn.js` plainQuestion); a hand-typed reply in any language still counts.
 
 ## Hook settings keys
 

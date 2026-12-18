@@ -29,6 +29,18 @@ function parts(input) {
 }
 /** The same as one text; run alone, the file prints it. */
 const run = (input) => parts(input).map((p) => p.text).join('\n') + '\n';
+
+/** A plain question typed at the questions stop: it ends in "?" and names no question or option of the page (.flow/questions.json),
+ *  so it is a message to answer, not the answers. A hand-typed reply in any language, or the page's copied text, still counts. */
+function plainQuestion(dir, text) {
+  if (!/[?\u061f]\s*$/.test(text)) return false;
+  const low = text.toLowerCase(); const names = [];
+  try {
+    const q = JSON.parse(fs.readFileSync(L.flowDir(dir) + '/questions.json', 'utf8'));
+    for (const x of q.questions || []) { names.push(x.label, x.key); for (const o of x.options || []) names.push(o.title, o.id && String(o.id).length > 1 ? o.id : null); }
+  } catch { /* no page file: nothing it can name */ }
+  return /^Read-back:/im.test(text) ? false : !names.some((n) => typeof n === 'string' && n.trim().length > 1 && low.includes(n.trim().toLowerCase()));
+}
 module.exports = { run, parts, ANSWER, ALARM, PHASE };
 if (require.main === module) process.stdout.write(run(L.readStdin()));
 
@@ -279,7 +291,10 @@ function turn(input) {
     for (const m of page.matchAll(/(?:^|\s+·\s+)Unclear:\s*/g)) if (/\S/.test(page.slice(m.index + m[0].length))) cut = m;
     const unclear = cut ? [cut[0], page.slice(cut.index + cut[0].length)] : null;
     const said = cut ? page.slice(0, cut.index).trim() : page;
-    const answers = asText && !approveNamed && !kitOk && !sealOk && !scopeOk && !depthOk && !report && !compact && said && !state.paused && state.phase === 'questions' && state.asked && !state.answered;
+    const stopAnswers = asText && !approveNamed && !kitOk && !sealOk && !scopeOk && !depthOk && !report && !compact && said && !state.paused && state.phase === 'questions' && state.asked && !state.answered;
+    const justAsking = stopAnswers && !asAnswers && plainQuestion(dir, said);
+    if (justAsking) out.push('[flow] The user\'s message is a question, not the answers: answer it in words; the questions page still waits.');
+    const answers = stopAnswers && !justAsking;
     // One reply to the questions page is one round of the interview: a fix to the read-back is a change asked; its unclear note is kept.
     if (answers) T.add(dir, { k: 'interview', fix: /Read-back:\s*fix\b/i.test(said), unclear: unclear ? unclear[1].replace(/\s+/g, ' ').trim().slice(0, T.WORDS_MAX) : null });
     if (unclear && asText && !report && !state.paused && state.phase === 'questions' && state.asked) out.push('[flow] The user said what was unclear on the interview page: ' + unclear[1].replace(/\s+/g, ' ').trim().slice(0, 400).replace(/[\s.]+$/, '') + '. Write it to .flow/DECISIONS.md under "Interview feedback", and fix the page before asking again.');
