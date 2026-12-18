@@ -18,11 +18,14 @@ const MAX_BODY = 256 * 1024;
 const POLL_MS = 3000;
 const HELP = `usage:
   node serve.js [--dir <project>] [--port <first port>]   serve the interview page; prints its URL (with the token) on one line
+                [--record]                                also keep { pid, url, started } in .flow/serve.json; it runs while that names it
   node serve.js reply <q> "<text>" [--dir <project>]      add Claude's answer to the chat of question <q>
   node serve.js answers [--dir <project>]                 print the saved answers
+  node serve.js wait [--dir <project>]                    wait for a chat message of the owner that has no answer yet; print it
 <q> is the question number shown on the page ("Question 2 of 5" is 2), or c for the check screen.
-The server stops by itself when .flow is removed, or after 2 hours with nothing saved.
+The server stops by itself when .flow or .flow/serve.json is removed, or after 2 hours with nothing saved.
 `;
+const WAIT_MS = 500;
 
 const flowFile = (dir, f) => path.join(dir, '.flow', f);
 function readJson(file, fallback) { try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch (e) { return fallback; } }
@@ -137,20 +140,33 @@ const listenOn = (server) => (port) => new Promise((resolve) => {
   server.once('error', fail);
   server.listen(port, '127.0.0.1', () => { server.removeListener('error', fail); resolve(true); });
 });
+// .flow/serve.json names the server started for the flow (--record writes it before the URL is printed): its removal (the flow
+// stopped or left the questions) or another pid in it ends this server. A server started by hand, with no record, runs on.
+function released(ctx) {
+  const s = readJson(flowFile(ctx.dir, 'serve.json'), null);
+  return ctx.recorded && !(s && s.pid === process.pid);
+}
+function record(ctx, url) {
+  writeJson(flowFile(ctx.dir, 'serve.json'), { pid: process.pid, url, started: new Date().toISOString() });
+  ctx.recorded = true;
+}
 function watch(ctx, server, idleMs) {
   const stop = (why) => { process.stderr.write('serve.js: stopped: ' + why + '\n'); server.close(); process.exit(0); };
   setInterval(() => {
     if (!fs.existsSync(path.join(ctx.dir, '.flow'))) stop('.flow is gone');
+    else if (released(ctx)) stop('.flow/serve.json no longer names this server');
     else if (Date.now() - ctx.lastSave > idleMs) stop('nothing saved for ' + idleMs + ' ms');
   }, Math.min(1000, idleMs));
   process.on('SIGTERM', () => { server.close(); process.exit(0); });
 }
-async function serve(dir, startPort) {
+async function serve(dir, startPort, recorded) {
   const ctx = { dir, token: crypto.randomBytes(24).toString('hex'), port: 0, lastSave: Date.now() };
   const server = http.createServer((req, res) => { handle(ctx, req, res); });
   try { ctx.port = await S.pickPort(startPort, listenOn(server)); } catch (e) { process.stderr.write('serve.js: ' + e.message + '\n'); process.exit(1); }
+  const url = 'http://127.0.0.1:' + ctx.port + '/?t=' + ctx.token;
+  if (recorded) record(ctx, url);
   watch(ctx, server, Number(process.env.FLOW_SERVE_IDLE_MS) || IDLE_MS);
-  process.stdout.write('http://127.0.0.1:' + ctx.port + '/?t=' + ctx.token + '\n');
+  process.stdout.write(url + '\n');
 }
 
 function reply(dir, q, text) {
@@ -179,12 +195,46 @@ function answersText(dir) {
   lines.push(a.exists && a.data.submitted ? 'Submitted: ' + a.data.submitted : 'Not submitted yet.');
   return lines.join('\n') + '\n';
 }
+/** The answers once the owner pressed Start: { at, open } (open: how many questions have no answer), else null. */
+function submitted(dir) {
+  const list = questionList(questionsData(dir)); const a = readAnswers(dir, list);
+  if (!a.exists || !a.data.submitted) return null;
+  const open = list.filter((q, k) => answerText(q, a.data.ans[k] === undefined ? null : a.data.ans[k]) === 'NOT ANSWERED').length;
+  return { at: a.data.submitted, open };
+}
+
+// The owner's chat messages that no Claude message answers yet (the last message of a thread is the owner's), one line each
+function unanswered(dir) {
+  const list = questionList(questionsData(dir)); const order = pageOrder(list); const f = readJson(flowFile(dir, 'threads.json'), {});
+  const owner = (t) => { const m = (t && t.msgs) || []; return m.length && m[m.length - 1].who === 'You' ? m[m.length - 1].text : null; };
+  const lines = [];
+  if (owner(f.c)) lines.push('The owner wrote in the chat of the check screen (c): ' + owner(f.c));
+  order.forEach((k, p) => {
+    const text = list[k].key != null && owner(threadOf(f, String(list[k].key)));
+    if (text) lines.push('The owner wrote in the chat of question ' + (p + 1) + ': ' + text);
+  });
+  return lines;
+}
+// Ends (exit 0, one line why) on an unanswered owner message, already there or new, or when the server stopped
+function wait(dir) {
+  const reply = 'node "' + __filename.replace(/\\/g, '/') + '" reply <q> "<text>" --dir "' + dir.replace(/\\/g, '/') + '"';
+  const end = (text) => { process.stdout.write(text + '\n'); process.exit(0); };
+  const tick = () => {
+    let got = []; try { got = unanswered(dir); } catch (e) { /* no questions.json now: nothing to answer */ }
+    if (got.length) return end(got.join('\n') + '\nAnswer each with: ' + reply + ', then run wait again.');
+    if (!fs.existsSync(path.join(dir, '.flow'))) return end('.flow is gone: the flow is closed, nothing to wait for.');
+    if (!fs.existsSync(flowFile(dir, 'serve.json'))) return end('The server stopped (.flow/serve.json is gone): nothing to wait for.');
+    setTimeout(tick, WAIT_MS);
+  };
+  tick();
+}
 
 function parseArgs(argv) {
   const o = { rest: [] };
   for (let i = 0; i < argv.length; i++) {
     if (argv[i] === '--dir') o.dir = argv[++i];
     else if (argv[i] === '--port') o.port = Number(argv[++i]);
+    else if (argv[i] === '--record') o.record = true;
     else o.rest.push(argv[i]);
   }
   o.dir = path.resolve(o.dir || process.env.CLAUDE_PROJECT_DIR || process.cwd());
@@ -197,11 +247,12 @@ function main() {
   try {
     if (cmd === 'reply') return process.stdout.write(reply(o.dir, q, text) + '\n');
     if (cmd === 'answers') return process.stdout.write(answersText(o.dir));
+    if (cmd === 'wait') return wait(o.dir);
     if (cmd !== undefined) throw new Error('unknown command "' + cmd + '"\n' + HELP);
     questionsData(o.dir); // refuse to start without a readable questions.json
   } catch (e) { process.stderr.write('serve.js: ' + e.message + '\n'); process.exit(1); }
-  serve(o.dir, Number.isInteger(o.port) && o.port > 0 ? o.port : START_PORT);
+  serve(o.dir, Number.isInteger(o.port) && o.port > 0 ? o.port : START_PORT, !!o.record);
 }
 
 if (require.main === module) main();
-module.exports = { questionList, pageOrder, answersText, reply };
+module.exports = { questionList, pageOrder, answersText, submitted, reply };
