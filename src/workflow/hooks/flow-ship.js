@@ -161,7 +161,7 @@ function ship(dir, root, state, args) {
     if (w) return stop(w);
   }
   // a0. a home's installed copy (.claude/): refreshed from the sources and committed before the checks and the push (flow-refresh.js)
-  const copy = require('./flow-refresh').refresh(dir, { git, state, part, recs, again, flowId: again ? again.flow : state.started });
+  const copy = require('./flow-refresh').refresh(dir, { git, state, part, recs, again, flowId: again ? again.flow : state.started, root });
   if (copy.stop) return stop('not shipped: ' + copy.stop);
   // a. the cheap checks
   for (const c of CHEAP.filter((x) => x.files.every((f) => fs.existsSync(dir + '/' + f)))) {

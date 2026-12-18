@@ -42,9 +42,12 @@ function openFlows(dir, git) {
 }
 
 /** { lines } (what it did, maybe nothing) or { stop } (the reason; nothing committed, the tree as it was).
- *  o: { git, state, part, recs, again, flowId } as flow-ship.js has them. */
+ *  o: { git, state, part, recs, again, flowId, root } as flow-ship.js has them (root: the folder this session opened). */
 function refresh(dir, o) {
-  const { git, state, part, recs, again, flowId } = o;
+  const { git, state, part, recs, again, flowId, root } = o;
+  // Only the home whose hooks run this session: a project that calls itself a home (its own config and install.js) gets no install.
+  const real = (p) => { try { return fs.realpathSync(p); } catch (e) { return null; } };
+  if (!root || !real(root) || !H.same(real(dir), real(root))) return { lines: [] };
   if (!H.isHome(dir) || !fs.existsSync(dir + '/install.js')) return { lines: [] };
   const open = openFlows(dir, git);
   if (open.length) return { stop: 'a flow is open in this home (' + open.join(', ') + '): install.js rewrites the copy every flow here runs on, so ship refreshes .claude/ only when none is open. Nothing was pushed.' };

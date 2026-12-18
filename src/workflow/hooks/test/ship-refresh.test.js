@@ -130,6 +130,17 @@ test('a .claude/ file ignored before the install and not after (its ignore rule 
   }
 });
 
+test('a project inside a home that calls itself a home (its own config and install.js): ship there runs no install', () => {
+  const { d } = home(); closed(d);
+  const p = d + '/projects/p'; fs.mkdirSync(p, { recursive: true });
+  write(p, 'agentio.config.json', '{"home":true}\n'); write(p, 'install.js', "require('fs').writeFileSync('ran', 'x');\n");
+  // A ship record for the branch, so ship takes it as a re-ship and reaches the refresh (no green check is asked then).
+  fs.mkdirSync(path.dirname(H.L.statePath(p)), { recursive: true });
+  fs.writeFileSync(H.L.statePath(p).replace(/\.json$/, '.ship.json'), JSON.stringify({ 'feat/x': { pr: 12, url: 'u', sha: head(d), flow: 'old', at: 'x' } }));
+  const r = H.run(path.join(H.HOOKS, 'flow-state.js'), ['--project', 'p', 'ship'], { cwd: d }, { cwdProc: d });
+  assert.ok(!fs.existsSync(p + '/ran'), 'install.js of the project did not run: ' + r.err + r.out);
+});
+
 test('a repo that is not a home: no install, no commit; its stale .claude/ still stops ship at the check', () => {
   const { d, origin } = home(false); closed(d); const before = head(d);
   const r = ship(d); assert.equal(r.code, 1); assert.match(r.err, /install\.js --home --check/);
