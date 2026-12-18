@@ -34,8 +34,14 @@ const SPEC = Object.assign({}, ITEM, {
   }),
 });
 
+// the opt-in look (parts/interview-live.js): `look` is "live" or absent
+const LOOKS = ['live'];
+const LOOK = (v, p, errs) => {
+  if (LOOKS.indexOf(v) < 0) errs.push(p + ': unknown look ' + JSON.stringify(v) + ' (known: ' + LOOKS.join(', ') + ')');
+};
+
 const PLAN = O({
-  title: S, type: S, estimate: N, lines: N, spec: O(SPEC), tasks: A(O(ITEM)),
+  look: LOOK, title: S, type: S, estimate: N, lines: N, spec: O(SPEC), tasks: A(O(ITEM)),
   lenses: A(S), // read by factory/lib.js lensesFor
   parts: A(O({ title: S, tasks: A(S), estimate: N, lines: N })),
 });
@@ -45,7 +51,7 @@ const VIEWS = { desktop: S, phone: S };
 const SCREENS = O(Object.assign({ before: O(VIEWS) }, VIEWS));
 const IMPROVE = (v, p, errs) => (Array.isArray(v) ? check(A(S), v, p, errs) : check(O({ none: S }), v, p, errs));
 const EXPLAIN = O({
-  title: S,
+  look: LOOK, title: S,
   summary: O(Object.assign({}, ITEM, { meta: S })),
   changes: A(O(ITEM)),
   review: O({ fixed: A(O({ finding: S, fix: S })), left: A(O({ finding: S, why: S })) }),
@@ -76,7 +82,7 @@ const QUESTION = O({
   key: S, label: S, group: GROUP, question: S, example: S, pick: S, pickWhy: S,
   options: A(O({ id: S, title: S, pros: A(S), cons: A(S), gives: S, costs: S, why: S, bars: A(S), img: IMG })),
 });
-const QUESTIONS = O({
+const QUESTIONS_FIELDS = {
   title: S,
   readBack: O({ who: S, examples: A(S), notDoing: A(S) }),
   questions: A(QUESTION),
@@ -84,7 +90,28 @@ const QUESTIONS = O({
   followUps: A(QUESTION), // questions Claude added after answers; each joins the end of its group
   understanding: O({ score: N, bar: N, unknown: A(S) }), // bar is a number like score (pages.md; build-page.js checks 0-100)
   decided: A(S),
-});
+};
+// `he` holds the Hebrew text of the fields the interview's look overrides, same shape
+const QUESTIONS = O(Object.assign({}, QUESTIONS_FIELDS, { look: LOOK, he: O(QUESTIONS_FIELDS) }));
+
+// `he` overrides by position, so it may not list more questions or options than the page has: [error, ...]
+function heOverflow(data) {
+  const errs = [];
+  const he = data && data.he;
+  if (!he || typeof he !== 'object') return errs;
+  ['questions', 'followUps'].forEach((list) => {
+    if (!Array.isArray(he[list])) return;
+    const base = Array.isArray(data[list]) ? data[list] : [];
+    if (he[list].length > base.length) errs.push('he.' + list + ': more than the ' + base.length + ' in ' + list);
+    he[list].forEach((q, i) => {
+      const en = base[i];
+      if (en && q && Array.isArray(q.options) && Array.isArray(en.options) && q.options.length > en.options.length) {
+        errs.push('he.' + list + '[' + i + '].options: more than the ' + en.options.length + ' in ' + list + '[' + i + '].options');
+      }
+    });
+  });
+  return errs;
+}
 
 // the build page (build.json): "Step N of 9" (step 1..9 of the flow's nine), the tickets with their state, the current ticket's id
 const FLOW_STEPS = 9;
@@ -98,7 +125,7 @@ const STATE = (v, p, errs) => {
   else if (TICKET_STATES.indexOf(v) < 0) errs.push(p + ': unknown state "' + v + '" (known: ' + TICKET_STATES.join(', ') + ')');
 };
 const BUILD = O({
-  title: S, step: STEP, current: S,
+  look: LOOK, title: S, step: STEP, current: S,
   tickets: A(O({ id: S, title: S, state: STATE, role: S, skills: A(S), rule: S, model: S, estimate: N })),
 });
 
@@ -132,6 +159,7 @@ function validate(kind, data) {
   if (!Object.prototype.hasOwnProperty.call(KINDS, kind)) return ['unknown kind "' + kind + '" (known: ' + KIND_NAMES.join(', ') + ')'];
   const errs = [];
   check(KINDS[kind], data, '', errs);
+  if (kind === 'questions' && !errs.length) return heOverflow(data);
   return errs;
 }
 

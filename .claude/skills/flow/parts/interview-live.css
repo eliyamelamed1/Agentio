@@ -1,0 +1,136 @@
+/* The interview page's live look (parts/interview-live.js), added after look.css. Colours come from look.css's tokens; the themes
+   below only set those tokens. The popup's rules (the ones that start with the class ivdlg and a space) are copied by the builder
+   for the Understand screen's right pane. */
+
+/* top bar: language switch, theme menu, task details */
+.ivtop{display:flex;align-items:center;gap:10px;margin-inline-start:auto}
+.ivsw{display:inline-flex;align-items:center;gap:6px;font:inherit;font-size:.8rem;background:transparent;border:0;color:inherit;cursor:pointer;padding:4px}
+.ivsw .tr{position:relative;width:34px;height:20px;border-radius:999px;background:rgba(127,127,127,.35);transition:background .15s}
+.ivsw .kn{position:absolute;top:2px;inset-inline-start:2px;width:16px;height:16px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.3);transition:inset-inline-start .15s}
+.ivsw[aria-checked=true] .tr{background:var(--accent)}.ivsw[aria-checked=true] .kn{inset-inline-start:16px}
+.ivsw .on{font-weight:600}.ivsw .off{opacity:.55}
+.ivsb{display:inline-flex;align-items:center;gap:5px;white-space:nowrap;font:inherit;font-size:.8rem;padding:4px 6px;border:0;border-radius:6px;background:transparent;color:var(--ink-3,#6b6f7b);cursor:pointer}
+.ivsb:hover{color:var(--ink,#1c1d22);background:rgba(127,127,127,.12)}
+body.iv-u-on .ivdet{display:none}
+.ivth{position:relative}
+.ivthb{display:inline-flex;align-items:center;gap:7px;font:inherit;font-size:12.5px;color:var(--ink-2);background:transparent;border:1px solid var(--line);border-radius:7px;padding:4px 10px;cursor:pointer}
+.ivthb:hover{border-color:var(--ink-3)}.ivthb .sw{width:12px;height:12px;border-radius:50%}
+.ivthp{position:absolute;top:calc(100% + 6px);inset-inline-start:0;z-index:80;min-width:190px;padding:6px;background:var(--surface);border:1px solid var(--line);border-radius:10px;box-shadow:0 12px 30px rgba(20,22,40,.16);display:grid;gap:2px}.ivthp[hidden]{display:none}
+.ivthp button{display:flex;align-items:center;gap:10px;width:100%;font:inherit;font-size:13px;color:var(--ink);background:transparent;border:0;border-radius:7px;padding:6px 8px;cursor:pointer;text-align:start}
+.ivthp button:hover{background:var(--line-2)}.ivthp button[aria-checked=true]{background:var(--accent-soft);font-weight:600}
+.ivthp .pv{position:relative;flex:none;width:44px;height:28px;border-radius:5px;border:1px solid rgba(0,0,0,.08);overflow:hidden}
+.ivthp .pv i{position:absolute;inset-block:0;inset-inline-start:0;width:40%}.ivthp .pv b{position:absolute;inset-inline-end:5px;bottom:5px;width:16px;height:6px;border-radius:2px}
+
+/* Hebrew: the page mirrors, the font changes */
+[dir=rtl] .dots li{padding:3px 18px 3px 0!important}[dir=rtl] .fb.price{border-radius:6px 0 0 6px}
+html[lang=he] body,html[lang=he] button,html[lang=he] input,html[lang=he] textarea,html[lang=he] h1,html[lang=he] h2{font-family:"Heebo",system-ui,sans-serif!important}
+
+/* Understand: the task card (left) */
+.ivcard{background:var(--accent-soft);border:1px solid color-mix(in srgb,var(--accent) 20%,transparent);border-radius:12px;padding:16px 18px 14px;margin:8px 0 12px}
+body:not(.ivs) .topnav h1{display:none!important}
+.ivcard .nm{margin:6px 0 10px;padding:0 0 10px;border-bottom:1px solid color-mix(in srgb,var(--accent) 20%,transparent);font-size:13px;font-weight:600;color:var(--ink-2)}
+.ivcard .k{margin:0;font-size:11px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:var(--accent)}
+.ivcard h3{margin:4px 0 6px;font-size:16.5px;font-weight:650;line-height:1.35;color:var(--ink)}
+.ivcard .pts{display:grid;gap:6px;margin:0 0 12px;padding:0;list-style:none}
+.ivcard .pt{display:flex;gap:10px;align-items:flex-start;background:var(--surface);border-radius:9px;padding:9px 11px;box-shadow:0 1px 0 rgba(20,22,40,.04)}
+.ivcard .pt .ic{flex:none;width:26px;height:26px;border-radius:7px;background:var(--accent);color:#fff;display:grid;place-items:center}.ivcard .pt .ic svg{width:15px;height:15px}
+.ivcard .pt b{display:block;font-size:13.5px;font-weight:600;color:var(--ink);line-height:1.35}.ivcard .pt span{display:block;font-size:12.5px;line-height:1.5;color:var(--ink-2)}
+.ivcard .ft{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;font-size:12px;color:var(--ink-3)}
+
+/* the task details (popup, and the Understand screen's right pane) */
+.ivdlg{width:min(520px,calc(100vw - 32px));max-height:calc(100vh - 48px);overflow:auto;border:0;border-radius:14px;padding:0;color:var(--ink);background:var(--surface);box-shadow:0 20px 50px rgba(20,22,40,.22)}
+.ivdlg::backdrop{background:rgba(20,22,40,.38)}
+.ivdlg .hd{display:flex;align-items:flex-start;gap:12px;padding:20px 22px 14px;border-bottom:1px solid var(--line)}
+.ivdlg h2{flex:1;margin:0;font-size:17px;font-weight:650;line-height:1.3}.ivdlg .who{margin:6px 0 0;font-size:13.5px;color:var(--ink-2);line-height:1.5;font-weight:400}
+.ivdlg .x{flex:none;width:30px;height:30px;display:grid;place-items:center;border:0;border-radius:8px;background:transparent;color:var(--ink-3);cursor:pointer;font-size:20px;line-height:1}.ivdlg .x:hover{background:var(--line-2);color:var(--ink)}
+.ivdlg .bd{padding:14px 22px 20px}.ivdlg .lab{margin:0 0 8px;font-size:11.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--ink-3)}
+.ivdlg .lab.sec{margin-top:18px}.ivdlg ul.pl{margin:0;padding:0;list-style:none}.ivdlg ul.pl li{position:relative;padding:5px 0;padding-inline-start:16px;font-size:13.5px;line-height:1.5;color:var(--ink-2)}
+.ivdlg ul.pl li::before{content:"";position:absolute;inset-inline-start:2px;top:13px;width:5px;height:5px;border-radius:50%;background:var(--ink-3)}
+.ivdlg .not{margin:14px 0 0;padding:10px 12px;border-radius:8px;background:var(--line-2);font-size:13px;color:var(--ink-2);line-height:1.5}
+
+/* page marks, as small buttons in the footer */
+.ivmk{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 0}.ivmkb{font:inherit;font-size:13px;padding:6px 12px;border-radius:999px;border:1px solid var(--line);background:var(--surface);color:var(--ink-2);cursor:pointer}
+.ivmkb:hover{border-color:var(--accent);color:var(--accent)}.ivmkb[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:#fff}
+.ivmkbox{display:flex;gap:6px;margin:8px 0 0}.ivmkbox[hidden]{display:none}.ivmkbox input{flex:1;min-width:0;font:inherit;font-size:13px;padding:7px 10px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink)}
+.ivmkgo{font:inherit;font-size:13px;font-weight:600;padding:7px 14px;border:0;border-radius:8px;background:var(--accent);color:#fff;cursor:pointer}.ivmkst{margin:8px 0 0;font-size:12px;color:var(--ink-3)}
+
+/* one footer for every screen: marks on one side, Back / Use recommended / Next / Plan / Auto on the other, the same box each time */
+.foot{justify-content:space-between!important;align-items:center;gap:16px;flex-wrap:wrap}.foot .actions{width:auto!important;margin-inline-start:auto!important}
+.ivinfoot{border:0!important;padding:0!important;margin:0!important;display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:12.5px}.ivinfoot>b{font-weight:500;color:var(--ink-3)}.ivinfoot .ivmk{margin:0}.ivinfoot .ivmkb{font-size:12px;padding:4px 10px}.ivinfoot .ivmkbox{margin:0}.ivinfoot .ivmkbox input{width:220px;flex:none}.ivinfoot .ivmkst{margin:0;font-size:11.5px}
+.actions #back,.actions #unsure{display:none!important}
+.foot .ivq{display:flex;justify-content:space-between;gap:10px;margin:0}.foot .ivq[hidden]{display:none}
+.foot .ivq .ivsb{font-size:14px;padding:8px 16px;border:1px solid var(--line);border-radius:7px;background:var(--surface);color:var(--ink-2)}
+.foot .ivq .ivsb:hover{border-color:var(--accent);color:var(--accent);background:var(--surface)}.foot .ivq .ivsb:disabled{opacity:.4;cursor:default}.foot .ivq .ivsb[hidden]{display:none}
+.ivnext{font:inherit;font-size:14px;font-weight:500;padding:9px 18px;border:1px solid transparent;border-radius:7px;background:var(--accent);color:#fff;cursor:pointer}.ivnext:hover{filter:brightness(1.08)}
+.foot .ivq .ivsb,.foot .ivnext{font-size:14px!important;font-weight:500!important;padding:9px 16px!important;line-height:1.2!important;min-height:38px}
+body.iv-u-on .foot .actions > :not(.ivnext){display:none!important}body:not(.iv-u-on) .foot .ivnext{display:none!important}
+@media(max-width:860px){
+  .ivinfoot>b,.ivinfoot .ivmkst{display:none!important}.foot{gap:8px}
+  .foot .actions{width:100%!important;flex-wrap:nowrap!important;gap:8px!important}
+  .foot .ivq{flex:2;display:flex;gap:8px;min-width:0}
+  .foot .ivq .ivsb,.foot .actions .btn{flex:1 1 0;min-width:0;padding-inline:8px!important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .ivinfoot .ivmkbox input{width:auto;flex:1}
+}
+
+/* the plan, build and result pages (body.ivs): the same footer box as the interview's (buttons the same size, an empty row kept for a page
+   with none), the task name kept in the top bar, a page's status line as a note above the footer instead of a line inside it */
+.foot .actions{min-height:38px}.ivinfoot{min-height:28px;flex-wrap:nowrap}.ivnomk{flex:1}
+.foot .actions .btn{font-size:14px!important;font-weight:500!important;padding:9px 16px!important;line-height:1.2!important;min-height:38px}
+.foot{position:relative}.foot > .status-line{position:absolute;inset-inline-start:20px;bottom:calc(100% + 8px);margin:0!important;padding:6px 12px;border:1px solid var(--line);border-radius:8px;background:var(--surface);box-shadow:0 6px 18px color-mix(in srgb,var(--ink) 12%,transparent);font-size:13px;z-index:44}.foot > .status-line:empty{display:none}
+:root[data-iv-theme=dark] .fb.problems .stat.lead .fig{color:var(--ink)}
+body.ivs .topnav h1{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@media(min-width:861px){body.ivs .topnav h1{max-width:34vw}}
+@media(max-width:860px){body.ivs .topnav h1{white-space:normal}}
+
+/* colour themes: each sets the page's own tokens; the menu in the top bar keeps the choice */
+:root{--pane:#EEEFF6}
+:root[data-iv-theme=dark]{color-scheme:dark;--bg:#1E2026;--surface:#25272E;--pane:#2A2D35;--ink:#E7E8EC;--ink-2:#B3B6BF;--ink-3:#8B8E98;--line:#363944;--line-2:#2C2F37;--accent:#7D87F2;--accent-soft:#30344F;--warn:#E3A867;--warn-soft:#3A3024;--warn-line:#5A4630}
+:root[data-iv-theme=slate]{--bg:#F7F8FA;--surface:#FFFFFF;--pane:#E9ECF1;--ink:#0F172A;--ink-2:#475569;--ink-3:#7A8699;--line:#E2E6EC;--line-2:#F0F2F5;--accent:#334155;--accent-soft:#E5E9EF}
+:root[data-iv-theme=paper]{--bg:#FBF8F1;--surface:#FFFDF8;--pane:#F1EBDD;--ink:#1F1B16;--ink-2:#544B40;--ink-3:#8A7F71;--line:#E8E0CF;--line-2:#F3EEE3;--accent:#1F4E79;--accent-soft:#E3ECF4}
+:root[data-iv-theme=mint]{--bg:#F5FAF8;--surface:#FFFFFF;--pane:#E2F0EB;--ink:#0F1F1B;--ink-2:#3E5650;--ink-3:#748A84;--line:#D9E8E3;--line-2:#ECF4F1;--accent:#0F766E;--accent-soft:#DDF0EC}
+:root[data-iv-theme=plum]{--bg:#FAF8FC;--surface:#FFFFFF;--pane:#EEE8F5;--ink:#1D1626;--ink-2:#51465E;--ink-3:#857A92;--line:#E6DFEE;--line-2:#F3EFF7;--accent:#6B4C9A;--accent-soft:#EDE6F6}
+:root[data-iv-theme] body{background:var(--bg)!important;color:var(--ink)}
+:root[data-iv-theme=dark] .fsec{border-top-color:var(--line)!important}:root[data-iv-theme=dark] .fb.price{background:var(--line-2)!important}
+:root[data-iv-theme=dark] [style*="background:#fff"],:root[data-iv-theme=dark] .topnav,:root[data-iv-theme=dark] .foot{background:var(--surface)!important;color:var(--ink)}
+:root[data-iv-theme=dark] .btn-primary:hover{background:var(--accent);filter:brightness(1.1)}:root[data-iv-theme=dark] .ivcard .nm{border-bottom-color:var(--line)!important}
+/* the page's own hard-coded light colours, turned into the theme's tokens (every theme, so tinted themes match too) */
+:root[data-iv-theme] .cols2 > .b{background:var(--surface)!important}:root[data-iv-theme] .wbox{background:var(--surface)!important;box-shadow:0 -10px 12px var(--surface),0 10px 0 var(--surface)!important}
+:root[data-iv-theme] .thread,:root[data-iv-theme] .thread:not(:empty),:root[data-iv-theme] .thread:empty{background:var(--line-2)!important}:root[data-iv-theme] .thread .msg.you p,:root[data-iv-theme] .opt.sel .rec,:root[data-iv-theme] .opt .im{background:var(--surface)!important}
+:root[data-iv-theme] .opt:hover{background:var(--line-2)!important;border-color:var(--line)!important}:root[data-iv-theme] .btn-primary:hover,:root[data-iv-theme] .sendbtn:hover{background:var(--accent)!important;filter:brightness(1.08)}
+:root[data-iv-theme=dark] .qcard,:root[data-iv-theme=dark] textarea,:root[data-iv-theme=dark] input{background:transparent!important}:root[data-iv-theme=dark] .wbox textarea,:root[data-iv-theme=dark] .wbox input{background:var(--surface)!important}
+:root[data-iv-theme=dark] *::-webkit-scrollbar-thumb{background:#3A3C45!important;background-clip:content-box!important}
+:root[data-iv-theme=dark] ::placeholder{color:var(--ink-3)!important;opacity:1}
+
+/* the floating chat replaces the page's per-question chat */
+.dockline,#thread,.wbox,#wwait{display:none!important}
+.ivchatbtn{position:fixed;inset-inline-end:20px;z-index:45;display:inline-flex;align-items:center;gap:7px;font:inherit;font-size:14px;font-weight:500;padding:9px 16px;border:1px solid transparent;border-radius:var(--radius,8px);background:var(--accent);color:#fff;cursor:pointer;box-shadow:0 6px 18px color-mix(in srgb,var(--ink) 18%,transparent)}
+.ivchatbtn:hover{filter:brightness(1.08)}.ivchatbtn svg{width:16px;height:16px}.ivchatbtn[hidden]{display:none}
+.ivc{position:fixed;inset-inline-end:20px;z-index:46;width:min(480px,calc(100vw - 32px));height:min(620px,calc(100vh - 150px));display:flex;flex-direction:column;background:var(--surface);border:1px solid var(--line);border-radius:12px;box-shadow:0 18px 50px color-mix(in srgb,var(--ink) 16%,transparent);overflow:hidden}.ivc[hidden]{display:none}
+.ivc-hd{display:flex;align-items:center;justify-content:space-between;padding:12px 12px 8px 18px;font-size:13px;font-weight:600;color:var(--ink-2)}
+.ivc-x{width:28px;height:28px;display:grid;place-items:center;border:0;border-radius:6px;background:transparent;color:var(--ink-3);font-size:18px;cursor:pointer}.ivc-x:hover{background:var(--line-2);color:var(--ink)}
+.ivc-log{flex:1;min-height:0;overflow:auto;padding:4px 18px 10px;display:flex;flex-direction:column;gap:10px}.ivc-empty{margin:auto 0;color:var(--ink-3);font-size:13.5px;line-height:1.6;text-align:center}
+.ivc-m{max-width:88%;display:flex;flex-direction:column;gap:4px}.ivc-m p{margin:0;font-size:14px;line-height:1.55;white-space:pre-wrap;color:var(--ink)}
+.ivc-m.you{align-self:flex-end}.ivc-m.you p{background:var(--accent-soft);padding:8px 12px;border-radius:12px}.ivc-m.cl{align-self:flex-start}
+.ivc-mref{font-size:11.5px;color:var(--ink-3)}.ivc-ref{display:flex;align-items:center;gap:6px;margin:0 18px 6px;padding:5px 6px 5px 10px;border-radius:7px;background:var(--line-2);font-size:12.5px;color:var(--ink-2)}.ivc-ref[hidden]{display:none}
+.ivc-reftx{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ivc-refx{border:0;background:transparent;color:var(--ink-3);cursor:pointer;font-size:15px;width:22px;height:22px;border-radius:5px}.ivc-refx:hover{background:var(--line);color:var(--ink)}
+.ivc-in{display:flex;align-items:flex-end;gap:8px;margin:0 18px;padding:8px 8px 8px 12px;border:1px solid var(--line);border-radius:10px}.ivc-in:focus-within{border-color:var(--accent)}
+.ivc-in textarea{flex:1;min-width:0;border:0!important;outline:0;resize:none;background:transparent!important;color:var(--ink);font:inherit;font-size:14px;line-height:1.5;height:24px;min-height:24px!important;max-height:120px;padding:4px 0!important;margin:0!important;box-shadow:none!important}
+.ivc-send{flex:none;width:32px;height:32px;display:grid;place-items:center;border:0;border-radius:8px;background:var(--accent);color:#fff;cursor:pointer}.ivc-send svg{width:15px;height:15px}
+.ivc-ft{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:8px 18px 12px}.ivc-sess{font:inherit;font-size:12.5px;border:0;background:transparent;color:var(--accent);cursor:pointer;padding:2px 0}.ivc-sess:hover{text-decoration:underline}.ivc-st{font-size:12px;color:var(--ink-3)}
+.ivc-ask{display:inline-flex;align-items:center;gap:4px;margin-inline-start:8px;padding:1px 7px;border-radius:6px;font-size:11.5px;font-weight:500;color:var(--ink-3);vertical-align:middle;cursor:pointer;opacity:0;transition:opacity .12s}
+.ivc-ask svg{width:12px;height:12px}.ivc-ask:hover,.ivc-ask:focus-visible{color:var(--accent);background:var(--accent-soft)}#qtitle:hover .ivc-ask,.opt:hover .ivc-ask,.ivc-ask:focus-visible{opacity:1}@media(hover:none){.ivc-ask{opacity:1}}
+.ivu:not([hidden]) ~ .ivc,.ivu:not([hidden]) ~ .ivchatbtn{display:none}
+
+/* Understand: its own screen between the top bar and the footer; two full-height panes split by one thin line, no boxes */
+.ivu{position:fixed;left:0;right:0;bottom:0;z-index:50;background:var(--bg);display:flex;flex-direction:column;overflow:hidden}.ivu[hidden]{display:none}
+.ivu-in{flex:1;min-height:0;width:100%;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);grid-template-rows:minmax(0,1fr)}
+.ivu .ivcard{margin:0;padding:20px 28px;background:var(--pane);border:0;border-radius:0;height:100%;max-height:none;overflow:auto}
+.ivu .ivcard h3{font-size:19px;margin:6px 0 12px}.ivu .ivcard .nm{border-bottom:0;padding:0;margin:2px 0 0;color:var(--ink-3);font-weight:500;font-size:12.5px}
+.ivu .ivcard .pts{gap:0;margin:0}.ivu .ivcard .pt{background:transparent;box-shadow:none;border-radius:0;padding:10px 0;border-top:1px solid color-mix(in srgb,var(--ink) 9%,transparent)}
+.ivu .ivcard .pt .ic{background:var(--surface);color:var(--accent)}.ivu .ivcard .ft{margin-top:10px}
+.ivu-more{margin:0;min-height:0;overflow:auto;overscroll-behavior:contain;background:var(--surface);border:0;border-inline-start:1px solid var(--line);border-radius:0}
+.ivu-more .bd{max-width:760px;padding:20px 28px}
+.ivu-more .lab,.ivu .ivcard .k{font-size:11.5px!important;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--ink-2)!important;border-top:0;padding-top:0!important;margin:0 0 6px!important}
+.ivu-more .lab.sec{margin-top:18px!important;padding-top:12px!important;border-top:1px solid var(--line)}.ivu .ivcard .k{color:var(--accent)!important}
+.ivu-more ul.pl li,.ivu .ivcard .pt span{font-size:14px}.ivu-more ul.pl li{color:var(--ink);padding-block:6px}.ivu .ivcard .pt b{font-size:14px}
+@media(max-width:860px){.ivu-in{display:block;overflow:auto}.ivu .ivcard{height:auto;overflow:visible;padding:20px 16px}.ivu-more{overflow:visible;border-inline-start:0;border-top:1px solid var(--line)}.ivu-more .bd{padding:20px 16px}.ivnext{flex:1}}

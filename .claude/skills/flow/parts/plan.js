@@ -83,6 +83,7 @@ function understand(d) {
   const parts = list(d.parts);
   const how = parts.length ? '<ol class="how">' + parts.map((p) => '<li>' + esc(p.title) + '</li>').join('') + '</ol>' : text(s.how) ? ln(s.how) : '';
   return '<div class="fbg">' + sectionHeader(1, 'Understand')
+    + whatYouGet(s)
     + fb(true, 'task', 'Task', ln(task))
     + (today ? fb(false, 'today', 'Today', esc(today)) : '')
     + (after ? fb(false, 'after', 'After', esc(after)) : '')
@@ -92,6 +93,17 @@ function understand(d) {
     + checkRow(d)
     + sectionHeader(3, 'Cost & limits')
     + priceRow(d) + wavesRow(d) + notDoingRow(d) + riskRow(d) + '</div>' + proofPop(d) + riskPop(d);
+}
+
+/** Behaviour first (issue 125): the agreed "When X → Y" lines, what the owner gets, open the plan; files and mechanisms come after. */
+function whatYouGet(s) {
+  const agreed = list(s.agreed);
+  if (!agreed.length) return '';
+  const lines = agreed.map((line) => {
+    const m = String(line).replace(/^When /, '').split(ARROW);
+    return '<li>' + esc(cap(m[0])) + (m.length > 1 ? ' <span class="to">&rarr;</span> ' + esc(m.slice(1).join(ARROW)) : '') + '</li>';
+  });
+  return fb(true, 'after', 'What you get', '<ul class="get">' + lines.join('') + '</ul>');
 }
 
 function checkRow(d) {
@@ -240,10 +252,11 @@ function planPage(data, ctx) {
   const left = '<div class="a">' + against + missedCount(c.missed) + understand(data) + '</div>';
   const right = '<div class="b"><p class="colhead2">Work breakdown</p>' + specSection(data) + ticketsSection(data, ms)
     + changePicture('plan', data, c) + marksHtml('plan', c.markName) + '</div>';
-  return shell({
+  const html = shell({
     title: 'Plan: ' + title, task: title, stage: 'plan', done: ['interview'], body: (ms.length || against ? MISS_CSS : '') + '<div class="cols2">' + left + right + '</div>',
     buttons: [{ label: 'Change plan', id: 'chg', kind: 'secondary' }, { label: 'Approve', id: 'ok', kind: 'primary' }], script: scriptOf(text(c.reply) || REPLY),
   });
+  return data.look === 'live' ? require('./interview-live.js').stagePage(html, 'plan') : html; // opt-in look: the same dress as the interview's
 }
 
 module.exports = { planPage, notDoing, mins };
