@@ -15,14 +15,16 @@ const NO_VERIFY = '--no-veri(?:fy?)?';
 const GH_VALUE = /^(-[XfFHqtp]|--(method|raw-field|field|header|input|jq|template|hostname|cache|preview))$/;
 const GH_FIELD = /^(-[fF]|--(raw-field|field|input))(=|$)|^-[fF]./;
 const PROTECTED = /\/branches\/[^/]+\/protection|\/rulesets/;
-const AUTO_LABEL = /(^|[,=\]\s"'])auto-merge($|[,\s"'])/; // the label name in a value: "auto-merge", "bug,auto-merge", labels[]=auto-merge
+const AUTO_LABEL = /(^|[,=\]\s"'])auto-merge($|[,\s"'\]])/i; // the label name in a value, any case (GitHub matches labels so): "auto-merge", "bug,auto-merge", labels[]=auto-merge
 /** a: the words after `gh`. */
 function ghWhy(a) {
   const pr = a.indexOf('pr'); if (pr >= 0 && a[pr + 1] === 'merge' && a.some((w) => /^--admin(=|$)/.test(w))) return 'gh pr merge --admin';
   if (pr >= 0 && a[pr + 1] === 'merge' && !a.includes('--disable-auto')) return MERGE;
   // The auto-merge label is auto-merge (the auto-merge Action merges a labeled pull request): only STATE ship puts it on, from node.
-  const ed = a.findIndex((w, k) => (w === 'pr' || w === 'issue') && a[k + 1] === 'edit');
-  if (ed >= 0 && a.some((w, k) => (w === '--add-label' && AUTO_LABEL.test(a[k + 1] || '')) || (/^--add-label=/.test(w) && AUTO_LABEL.test(w.slice(12))))) return MERGE;
+  const ed = a.findIndex((w, k) => (w === 'pr' || w === 'issue') && (a[k + 1] === 'edit' || a[k + 1] === 'create'));
+  const LABEL_OPT = /^(--add-label|--label|-l)$/;
+  const LABEL_EQ = /^(--add-label|--label|-l)=(.*)$/;
+  if (ed >= 0 && a.some((w, k) => (LABEL_OPT.test(w) && AUTO_LABEL.test(a[k + 1] || '')) || (LABEL_EQ.test(w) && AUTO_LABEL.test(LABEL_EQ.exec(w)[2])))) return MERGE;
   const at = a.findIndex((w) => !/^-/.test(w)); if (a[at] !== 'api') return null;
   let path = null;
   let method = null;
@@ -38,7 +40,11 @@ function ghWhy(a) {
   const writes = method ? /^(PUT|PATCH|POST|DELETE)$/.test(method) : fields; // gh sends POST once a field is given
   if (writes && /\/pulls\/[^/]+\/merge$/.test(path || '')) return MERGE; // the same merge, through the API
   if (writes && method !== 'DELETE' && /\/pulls\/[^/]+\/ccr\/auto_merge\/?$/.test(path || '')) return MERGE; // GitHub's own auto-merge
-  if (writes && method !== 'DELETE' && /\/issues\/[^/]+\/labels\/?$/.test(path || '') && (input || values.some((v) => AUTO_LABEL.test(v)))) return MERGE; // the label, through the API (a file's labels cannot be read: refused)
+  // The label through the API: an issue's labels, or the issue itself (PATCH labels). A value read from a file (@file, --input) cannot be
+  // checked: refused there. GraphQL: a mutation that adds labels or turns on GitHub's auto-merge, or a query read from a file.
+  const unread = input || values.some((v) => /^[^=]*=@/.test(v) || /^@/.test(v));
+  if (writes && method !== 'DELETE' && /\/issues\/[^/]+(\/labels)?\/?$/.test(path || '') && (unread || values.some((v) => AUTO_LABEL.test(v)))) return MERGE;
+  if (path === 'graphql' && (unread || values.some((v) => /addLabelsToLabelable|enablePullRequestAutoMerge|updatePullRequest|updateIssue/i.test(v)))) return MERGE;
   return writes && PROTECTED.test(path || '') ? 'changing the branch protection or the rulesets with gh api' : null;
 }
 function why(c) {

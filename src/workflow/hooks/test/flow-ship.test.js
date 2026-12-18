@@ -17,6 +17,8 @@ const has = (f) => fs.existsSync(D + '/' + f); const read = (f, d) => (has(f) ? 
 const PR = '{"number":12,"url":"https://github.com/o/r/pull/12"}';
 const NOGQL = 'HTTP 403: GitHub GraphQL is not available from Claude Code sessions; use the REST API';
 if (/^pr (list|create|view|merge) /.test(a) && has('nographql')) { process.stderr.write(NOGQL + '\\n'); process.exit(1); }
+if (a === 'pr merge 12 --auto --merge') { fs.writeFileSync(D + '/auto', ''); process.exit(0); }
+if (a === 'pr merge 12 --disable-auto') { fs.rmSync(D + '/auto', { force: true }); process.exit(0); }
 if (/^pr list --head /.test(a)) { process.stdout.write(has('pr') ? '[' + PR + ']' : '[]'); process.exit(0); }
 if (/^pr create /.test(a)) { fs.writeFileSync(D + '/pr', ''); process.stdout.write('https://github.com/o/r/pull/12\\n'); process.exit(0); }
 // REST: the open pull requests into a base, and a new one from the JSON on stdin.
@@ -54,8 +56,8 @@ const ctl = (f, v) => (v === null ? fs.rmSync(GH + '/' + f, { force: true }) : f
 const calls = () => { try { return fs.readFileSync(GH + '/log.jsonl', 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l).args.join(' ')); } catch (e) { return []; } };
 /** A clean stand-in: no pull request yet, main protected, nothing logged. */
 const reset = () => { for (const f of fs.readdirSync(GH)) if (!/^gh(\.cmd|-fake\.js)?$/.test(f)) fs.rmSync(GH + '/' + f); };
-// Auto-merge is the auto-merge label (the auto-merge Action merges a labeled green pull request, issue 125), set and removed through REST.
-const AUTO = 'api -X POST repos/{owner}/{repo}/issues/12/labels -f labels[]=auto-merge'; const OFF = 'api -X DELETE repos/{owner}/{repo}/issues/12/labels/auto-merge';
+// Into main no auto-merge Action merges (it merges only into develop, issue 125): GitHub's own auto-merge, as before.
+const AUTO = 'pr merge 12 --auto --merge'; const OFF = 'pr merge 12 --disable-auto';
 /** The log emptied; the pull request and its auto-merge stay as they are. */
 const relog = () => fs.rmSync(GH + '/log.jsonl', { force: true });
 
@@ -124,7 +126,7 @@ const CHECK_RULE = '[{"type":"deletion"},{"type":"required_status_checks","param
 const merges = () => calls().filter((c) => c === AUTO || /^pr merge/.test(c));
 
 // ---- a cloud session (issue 125): GraphQL is refused, so ship opens the pull request through REST and labels it there ----
-test('GraphQL refused: ship opens the pull request through REST and turns auto-merge on with the label', () => {
+test('GraphQL refused: ship opens the pull request through REST; into main (no auto-merge Action) GitHub\'s own auto-merge cannot be turned on, and the line says so', () => {
   const { d, origin } = repo(); closed(d); ctl('nographql', '');
   const r = ship(d); assert.equal(r.code, 0, r.err);
   assert.ok(remoteHas(origin, 'feat/x'));
@@ -133,7 +135,8 @@ test('GraphQL refused: ship opens the pull request through REST and turns auto-m
     'api repos/{owner}/{repo}/branches/main/protection', AUTO]);
   const sent = JSON.parse(fs.readFileSync(GH + '/restbody', 'utf8'));
   assert.deepEqual([sent.head, sent.base, sent.title], ['feat/x', 'main', 'add login']);
-  assert.match(r.out, /https:\/\/github\.com\/o\/r\/pull\/12/); assert.match(r.out, /Merges when green/);
+  assert.match(r.out, /https:\/\/github\.com\/o\/r\/pull\/12/); assert.match(r.out, /needs GraphQL.*no auto-merge Action\. The owner merges it/); assert.doesNotMatch(r.out, /Merges when green/);
+  assert.ok(!calls().some((c) => /labels/.test(c)), 'no label: nothing would merge it into main');
   // Again: the open pull request is found through REST (by its branch), not opened twice.
   relog(); const again = ship(d); assert.equal(again.code, 0, again.err);
   assert.ok(!calls().includes('api -X POST repos/{owner}/{repo}/pulls --input -'), 'no second pull request'); assert.match(again.out, /#12 \(open already\)/);

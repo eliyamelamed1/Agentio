@@ -20,6 +20,7 @@ if (/^pr list --head /.test(a)) { process.stdout.write('[]'); process.exit(0); }
 if (/^pr create /.test(a)) { process.stdout.write('https://github.com/o/r/pull/' + next() + '\\n'); process.exit(0); }
 if (/^api repos\\/\\{owner\\}\\/\\{repo\\}\\/branches\\/main\\/protection$/.test(a)) { process.stdout.write('{"required_status_checks":{"contexts":["test"]}}'); process.exit(0); }
 if (/^api -X POST repos\\/\\{owner\\}\\/\\{repo\\}\\/issues\\/\\d+\\/labels -f labels\\[\\]=auto-merge$/.test(a)) process.exit(0);
+if (/^pr merge \\d+ --auto --merge$/.test(a)) process.exit(0); // into main: GitHub's own auto-merge (no auto-merge Action there)
 process.stderr.write('unknown gh call: ' + a + '\\n'); process.exit(2);
 `);
 if (process.platform === 'win32') fs.writeFileSync(GH + '/gh.cmd', '@"' + process.execPath + '" "%~dp0gh-fake.js" %*\r\n');
@@ -96,7 +97,7 @@ test('STATE ship --part 2 opens its pull request on part 1\'s branch, with no au
   const two = cli(d, 'ship', '--part', '2'); assert.equal(two.code, 0, two.err);
   assert.deepEqual(creates(), ['pr create --base part-1 --head part-2 --fill --title add login lock · part 2 of 2']);
   assert.match(two.out, /opened on part-1/); assert.match(two.out, /Auto-merge not turned on: part 2 stacks on part-1/);
-  assert.ok(!log().some((c) => /labels\[\]=auto-merge/.test(c.args.join(' '))), 'no auto-merge into another part');
+  assert.ok(!log().some((c) => /labels\[\]=auto-merge|^pr merge/.test(c.args.join(' '))), 'no auto-merge into another part');
 });
 
 test('Part 2 waits for part 1; part 1 gone from origin (merged), part 2 goes to main; a split plan needs --part', () => {

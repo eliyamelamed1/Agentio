@@ -28,6 +28,9 @@ if (/^pr list --head /.test(a)) { process.stdout.write(has('pr') ? '[' + PR + ']
 if (/^pr create /.test(a)) { if (args.includes('--body-file')) fs.writeFileSync(D + '/body', fs.readFileSync(0, 'utf8')); fs.writeFileSync(D + '/pr', ''); process.stdout.write('https://github.com/o/r/pull/12\\n'); process.exit(0); }
 if (/^api repos\\/\\{owner\\}\\/\\{repo\\}\\/branches\\/[^/]+\\/protection$/.test(a)) { process.stdout.write('{"required_status_checks":{"strict":true,"contexts":["test"]}}'); process.exit(0); }
 if (a === 'api -X POST repos/{owner}/{repo}/issues/12/labels -f labels[]=auto-merge') { process.stdout.write('[]'); process.exit(0); }
+// The auto-merge Action is on the develop branches here (a file 'noaction' takes it away); main never has one asked.
+if (/^api repos\\/\\{owner\\}\\/\\{repo\\}\\/contents\\/\\.github\\/workflows\\/auto-merge\\.yml\\?ref=/.test(a)) { if (has('noaction')) { process.stderr.write('gh: Not Found (HTTP 404)\\n'); process.exit(1); } process.stdout.write('{}'); process.exit(0); }
+if (a === 'pr merge 12 --auto --merge') { process.exit(0); }
 process.stderr.write('unknown gh call: ' + a + '\\n'); process.exit(2);
 `);
 if (process.platform === 'win32') fs.writeFileSync(GH + '/gh.cmd', '@"' + process.execPath + '" "%~dp0gh-fake.js" %*\r\n');
@@ -37,6 +40,8 @@ const reset = () => { for (const f of fs.readdirSync(GH)) if (!/^gh(\.cmd|-fake\
 const calls = () => { try { return fs.readFileSync(GH + '/log.jsonl', 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l).args.join(' ')); } catch (e) { return []; } };
 const body = () => (fs.existsSync(GH + '/body') ? fs.readFileSync(GH + '/body', 'utf8') : null);
 const AUTO = 'api -X POST repos/{owner}/{repo}/issues/12/labels -f labels[]=auto-merge'; // the auto-merge label (issue 125)
+const NATIVE = 'pr merge 12 --auto --merge'; // GitHub's own auto-merge: where no auto-merge Action merges (main, a project without it)
+const ACTION = (b) => 'api repos/{owner}/{repo}/contents/.github/workflows/auto-merge.yml?ref=' + b; // is the Action on that branch?
 
 const ok = (r) => assert.equal(r.status, 0, r.stderr);
 const remoteHas = (origin, branch) => git(origin, 'rev-parse -q --verify refs/heads/' + branch).status === 0;
@@ -88,10 +93,26 @@ test('auto-ship: an auto flow ships to develop: diff, required checks, base and 
   autoClosed(d, 'src/login.js', { parked: [{ what: 'which colour the new button label should use', why: 'a product taste call', task: 'T1', at }] });
   const r = HH.cli(d, 'ship'); assert.equal(r.code, 0, r.err); assert.ok(remoteHas(origin, 'feat/x'));
   assert.deepEqual(calls(), ['pr list --head feat/x --base develop --state open --json number,url --limit 1', 'pr create --base develop --head feat/x --fill --title add login --body-file -',
-    'api repos/{owner}/{repo}/branches/develop/protection', AUTO]);
+    'api repos/{owner}/{repo}/branches/develop/protection', ACTION('develop'), AUTO]);
   assert.match(r.out, /Merges when green/); assert.match(r.out, /develop/); assert.match(r.out, /docs\/flow-runs\/.*result\.html/);
   assert.match(body(), /which colour the new button label should use/); assert.match(body(), /a product taste call/);
   assert.match(body(), /docs\/flow-runs\/.*result\.html/);
+});
+
+test('auto-ship: develop without the auto-merge Action (another project): GitHub\'s own auto-merge, never a label nothing would act on (review of #125)', () => {
+  const { d } = repo(); autoClosed(d, 'src/login.js'); fs.writeFileSync(GH + '/noaction', '');
+  const r = HH.cli(d, 'ship'); assert.equal(r.code, 0, r.err);
+  assert.deepEqual(calls().slice(-2), [ACTION('develop'), NATIVE]); assert.ok(!calls().includes(AUTO));
+  assert.match(r.out, /Merges when green/);
+});
+
+test('auto-ship: Implement (the plan page press) ships like Auto, to develop, after the owner\'s ok of the result (review of #125)', () => {
+  const { d } = repo(); atResult(d, 'plan'); HH.setState(d, { mode: 'implement' });
+  assert.match(HH.say(d, '/flow ok').out, /The user approved the result/); ok(git(d, 'add -A')); ok(git(d, 'commit -qm records')); reset();
+  assert.equal(HH.state(d).trunk, 'develop');
+  const r = HH.cli(d, 'ship'); assert.equal(r.code, 0, r.err);
+  assert.match(calls()[1], /^pr create --base develop /); assert.equal(calls()[calls().length - 1], AUTO);
+  assert.match(body(), /Implement \(the user's press; the user approved the result\)/);
 });
 
 test('auto-ship: the develop branch comes from agentio.config.json branches.develop', () => {
@@ -126,7 +147,7 @@ test('auto-ship: Plan mode ships to main as before (base, checks and auto-merge 
   assert.equal(HH.state(d).runDir, undefined, 'Plan mode keeps no run folder');
   const r = HH.cli(d, 'ship'); assert.equal(r.code, 0, r.err);
   assert.deepEqual(calls(), ['pr list --head feat/x --base main --state open --json number,url --limit 1', 'pr create --base main --head feat/x --fill --title add login',
-    'api repos/{owner}/{repo}/branches/main/protection', AUTO]);
+    'api repos/{owner}/{repo}/branches/main/protection', NATIVE]); // into main no Action merges: GitHub's own auto-merge
   assert.equal(body(), null);
 });
 
