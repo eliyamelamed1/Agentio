@@ -190,7 +190,8 @@ function ship(dir, root, state, args) {
   }
   // b. the push
   const p = git(dir, ['push', '-u', 'origin', branch], PUSH_SEC); if (!p.ok) return stop('not shipped: the push of ' + branch + ' failed: ' + p.why.slice(0, 300));
-  const out = copy.lines.concat('Pushed ' + branch + ' to origin.'); const done = (line) => ({ code: 0, out: out.concat(line), err: '' });
+  const out = copy.lines.concat('Pushed ' + branch + ' to origin.');
+  const done = (line) => ({ code: 0, out: out.concat(line), err: '' });
   // c. the pull request
   // gh pr (GraphQL) first; where GraphQL is refused (a cloud session) the same through REST.
   let r = G(['pr', 'list', '--head', branch, '--base', base, '--state', 'open', '--json', 'number,url', '--limit', '1']);

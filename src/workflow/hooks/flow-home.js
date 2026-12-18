@@ -151,7 +151,8 @@ function outsideHash(dir, ref) {
   if (ids.status !== 0) return ref ? null : L.treeHash(dir, skip);
   const blob = new Map(files.map((f, i) => [f, ids.stdout.split('\n')[i]]));
   if (ref) { // "<mode> blob <id>\t<path>" for each file committed at ref
-    const t = git(['ls-tree', '-r', '-z', '--full-tree', ref]); if (t.status !== 0) return null;
+    const t = git(['ls-tree', '-r', '-z', '--full-tree', ref]);
+    if (t.status !== 0) return null;
     for (const e of t.stdout.split('\0')) { const m = /^\d+ blob ([0-9a-f]+)\t(.+)$/.exec(e); if (m && !skip.some((s) => m[2] === s || m[2].startsWith(s + '/'))) blob.set(m[2], m[1]); }
   }
   const all = Array.from(blob.keys()).sort();

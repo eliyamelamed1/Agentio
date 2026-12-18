@@ -9,7 +9,8 @@
 //  - Part N first takes part N-1's branch (its own refresh commit with it), so the stacked pull requests do not clash in .claude/.
 //    Anything else that merge would bring (a fix only part N-1 has) refuses the ship and the merge is undone.
 //  - A failed install puts .claude/ back as committed and undoes the merge.
-const fs = require('fs'); const cp = require('child_process');
+const fs = require('fs');
+const cp = require('child_process');
 const H = require('./flow-home');
 const INSTALL_SEC = 180;
 const SUBJECT = 'Installed copy (.claude/) refreshed';
@@ -35,10 +36,12 @@ function refresh(dir, o) {
   const open = H.openProjects(dir);
   if (open.length) return { stop: 'a flow is open in this home (' + open.map((p) => H.nameOf(dir, p)).join(', ') + '): install.js rewrites the copy every flow here runs on, so ship refreshes .claude/ only when none is open. Nothing was pushed.' };
   if (!again) { const why = unverified(dir, git, state); if (why) return { stop: why }; }
-  let merging = false; let below = null;
+  let merging = false;
+  let below = null;
   const undo = () => {
     if (merging) git(dir, ['merge', '--abort']);
-    git(dir, ['restore', '--source=HEAD', '--staged', '--worktree', '--', '.claude']); git(dir, ['clean', '-fdq', '--', '.claude']);
+    git(dir, ['restore', '--source=HEAD', '--staged', '--worktree', '--', '.claude']);
+    git(dir, ['clean', '-fdq', '--', '.claude']);
   };
   if (part > 1) {
     below = Object.keys(recs).find((k) => recs[k] && recs[k].flow === flowId && recs[k].part === part - 1) || null;
