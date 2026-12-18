@@ -107,6 +107,8 @@ async function openHebrew(browser, file, viewport) {
   });
   await page.goto('file://' + file);
   await Promise.all([page.waitForNavigation(), page.click('#ivsw')]);
+  await page.waitForSelector('html[lang="he"]', { state: 'attached' }); // the reload can still be loading under load (a flaky run, 18 Dec)
+  await page.waitForLoadState('load');
   return page;
 }
 async function chooseRecommendedUntilCheck(page) {

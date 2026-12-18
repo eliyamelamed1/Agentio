@@ -58,11 +58,17 @@ const footBox = (page) => page.evaluate(() => { const r = document.querySelector
 // the visible texts of the page that are still English words: the nav's stage names and the page's own labels
 const texts = (page, sel) => page.evaluate((s) => Array.from(document.querySelectorAll(s)).map((e) => e.textContent.trim()), sel);
 
+/** The language switch reloads the page: wait for the Hebrew page itself, not only the navigation (a flaky run under load, 18 Dec). */
+async function toHebrew(page) {
+  await Promise.all([page.waitForNavigation(), page.click('#ivsw')]);
+  await page.waitForSelector('html[lang="he"]', { state: 'attached' });
+  await page.waitForLoadState('load');
+}
 async function open(browser, file, viewport, hebrew) {
   const page = await (await browser.newContext({ viewport })).newPage();
   await page.route(/fonts\.(googleapis|gstatic)\.com/, (r) => r.abort());
   await page.goto('file://' + file);
-  if (hebrew) await Promise.all([page.waitForNavigation(), page.click('#ivsw')]);
+  if (hebrew) await toHebrew(page);
   return page;
 }
 
@@ -93,7 +99,7 @@ test('Pages look — when the plan, build and result pages are built — should 
         await page.reload();
         assert.equal(await page.getAttribute('html', 'data-iv-theme'), 'dark', who + ': kept across a reload');
         // Hebrew: rtl, the UI strings change, the footer does not move
-        await Promise.all([page.waitForNavigation(), page.click('#ivsw')]);
+        await toHebrew(page);
         assert.equal(await page.getAttribute('html', 'dir'), 'rtl', who);
         assert.equal(await page.getAttribute('html', 'lang'), 'he', who);
         assert.deepEqual(await texts(page, '.steps-nav a'), ['ראיון', 'תוכנית', 'בנייה', 'תוצאה'], who + ': the stage marks in Hebrew');
