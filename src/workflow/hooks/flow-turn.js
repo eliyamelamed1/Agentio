@@ -212,12 +212,13 @@ function turn(input) {
     const mark = () => JSON.stringify([state.answered, state.approvals, state.active, state.mode]);
     const before = mark(); // the issue's Flow state comment follows these (flow-issue.js)
     let okUsed = false; // a bare ok already spent on a stop: it is not also the answer to a question
-    // At the questions stop the answers the owner submitted on the served page (flow-serve.js) count when they type flow auto, flow plan
-    // or ok; the mode only ever comes from those typed words, never from the saved file.
+    // At the questions stop the answers saved on the served page (flow-serve.js) count when the owner types flow auto, flow plan or ok
+    // and every question has one, whether or not a page button was pressed; the mode only ever comes from those typed words, never from the
+    // file.
     const atQuestions = state.phase === 'questions' && state.asked && !state.answered && !state.paused && !state.needYou;
-    const fromPage = atQuestions && (verb === 'auto' || verb === 'plan' || verb === 'ok' || plainOk) ? FS.submitted(dir) : null;
+    const fromPage = atQuestions && (verb === 'auto' || verb === 'plan' || verb === 'ok' || plainOk) ? FS.saved(dir) : null;
     const pageAnswers = () => {
-      if (fromPage.open) return 'Some questions are NOT ANSWERED on the served page. Nothing is picked for the user: ask them to answer those there and type flow auto or flow plan again.';
+      if (fromPage.open) return fromPage.open + ' of the ' + fromPage.total + ' questions are NOT ANSWERED on the served page. Nothing is picked for the user: ask them to finish those there and type the same line again.';
       state.answered = true;
       receipt(dir, 'the answers to the questions page');
       kept(state, 'answers');

@@ -73,15 +73,15 @@ function offer(dir) {
   if (s.error) return { started: false, lines: [s.error, FALLBACK] };
   return { started: true, lines: [
     'The questions page is served on this machine: ' + s.url,
-    'Give the owner this link. Answers and chat are saved as they happen; the owner types flow auto or flow plan when done.',
+    'Give the owner this link. Answers and chat are saved as they happen; once every question is answered there, the owner types flow auto or flow plan here.',
     'Run this in the background now (it ends when the owner writes in the chat):',
     waitCmd(dir),
     'Answer each chat message with: node ' + quote(SERVE) + ' reply <q> "<text>" --dir ' + quote(dir) + ', then start wait again.',
   ] };
 }
-/** The answers the owner submitted on the served page (Start pressed): { open } (questions left without an answer), else null. */
-function submitted(dir) {
-  try { return require(SERVE).submitted(dir); } catch (e) { return null; }
+/** The answers saved on the served page for the current questions: { open, total } (open: without an answer), or null when none is saved. */
+function saved(dir) {
+  try { return require(SERVE).saved(dir); } catch (e) { return null; }
 }
 
-module.exports = { SERVE, cloud, alive, start, stop, offer, submitted, answersCmd };
+module.exports = { SERVE, cloud, alive, start, stop, offer, saved, answersCmd };

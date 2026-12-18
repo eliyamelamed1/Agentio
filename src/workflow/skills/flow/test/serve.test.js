@@ -22,8 +22,8 @@ async function freeBase(n) {
   for (;;) { const base = 20000 + Math.floor(Math.random() * 30000); const h = await hold(base, n); if (h) { await close(h); return base; } }
 }
 // the server's first stdout line (the URL), or its exit code when it ends first
-function start(dir, port, extraEnv) {
-  const child = cp.spawn(process.execPath, [SERVE, '--dir', dir, '--port', String(port)], { env: env(extraEnv) });
+function start(dir, port, extraEnv, extraArgs) {
+  const child = cp.spawn(process.execPath, [SERVE, '--dir', dir, '--port', String(port)].concat(extraArgs || []), { env: env(extraEnv) });
   kids.push(child);
   let out = '', err = '';
   child.stderr.on('data', (b) => { err += b; });
@@ -161,4 +161,38 @@ test('the server exits when .flow is removed, and after the idle limit', async (
   await exited(s.child, 5000);
   const idle = await start(project(), await freeBase(1), { FLOW_SERVE_IDLE_MS: '300' });
   await exited(idle.child, 5000);
+});
+
+test('a recorded server that stops on idle removes its serve.json, and a running wait ends', async () => {
+  const dir = project(); const s = await start(dir, await freeBase(1), { FLOW_SERVE_IDLE_MS: '1500' }, ['--record']);
+  assert.ok(s.line, s.err); assert.equal(JSON.parse(fs.readFileSync(dir + '/.flow/serve.json', 'utf8')).pid, s.child.pid);
+  const w = cp.spawn(process.execPath, [SERVE, 'wait', '--dir', dir], { env: env() }); kids.push(w);
+  let out = ''; w.stdout.on('data', (b) => { out += b; });
+  await exited(s.child, 5000);
+  assert.equal(fs.existsSync(dir + '/.flow/serve.json'), false, 'the record is gone with the server');
+  assert.equal(await exited(w, 3000), 0); assert.match(out, /server stopped/i);
+});
+
+test('a recorded server stopped by SIGTERM removes its serve.json; one that no longer names it is left alone', async () => {
+  const dir = project(); const s = await start(dir, await freeBase(1), {}, ['--record']);
+  await stop(s); assert.equal(fs.existsSync(dir + '/.flow/serve.json'), false);
+  const other = project(); const t = await start(other, await freeBase(1), {}, ['--record']);
+  fs.writeFileSync(other + '/.flow/serve.json', JSON.stringify({ pid: 1, url: 'x' })); // another server's record: this one stops, the file stays
+  await exited(t.child, 5000); assert.equal(JSON.parse(fs.readFileSync(other + '/.flow/serve.json', 'utf8')).pid, 1);
+});
+
+test('wait ends when serve.json names a pid that is no longer alive', async () => {
+  const dir = project(); const dead = cp.spawnSync(process.execPath, ['-e', '0']).pid;
+  fs.writeFileSync(dir + '/.flow/serve.json', JSON.stringify({ pid: dead, url: 'x' }));
+  const w = cp.spawn(process.execPath, [SERVE, 'wait', '--dir', dir], { env: env() }); kids.push(w);
+  let out = ''; w.stdout.on('data', (b) => { out += b; });
+  assert.equal(await exited(w, 3000), 0); assert.match(out, /server stopped/i);
+});
+
+test('a malformed request path answers 400 and the server runs on', async () => {
+  const s = await start(project(), await freeBase(1));
+  try {
+    assert.equal((await req(s.port, 'GET', '//[?t=' + s.token)).status, 400);
+    assert.equal((await req(s.port, 'GET', '/?t=' + s.token)).status, 200);
+  } finally { await stop(s); }
 });

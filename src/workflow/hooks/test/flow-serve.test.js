@@ -161,9 +161,33 @@ test('saved answers: typed flow auto sets the mode and takes them; ok takes them
   const e = asking();
   const t = say(e, 'flow auto');
   assert.equal(state(e).mode, 'auto'); assert.equal(state(e).answered, false, 'no answers.json: only the mode'); assert.doesNotMatch(t.out, /answers --dir/);
-  const f = asking(); saved(f, [0, 1, 0]); // saved but Start not pressed: not submitted
-  say(f, 'flow auto'); assert.equal(state(f).answered, false);
+  const f = asking(); saved(f, [0, 1, 0]); // every question answered, no page button pressed (no submitted): the typed line takes them
+  const fo = say(f, 'flow auto'); assert.equal(state(f).mode, 'auto'); assert.equal(state(f).answered, true, fo.out); assert.match(fo.out, /answers --dir/);
   for (const d of [a, b, c, e, f]) assert.equal(serveJson(d), null, 'no server was started');
+});
+
+test('saved answers without submitted: partly answered sets the mode, names the count, takes nothing; none saved is the plain line', () => {
+  const g = asking(); saved(g, [0, null, null]);
+  const r = say(g, 'flow auto');
+  assert.equal(state(g).mode, 'auto'); assert.equal(state(g).answered, false); assert.match(r.out, /2 of the 3 questions/); assert.match(r.out, /type .*again/);
+  assert.doesNotMatch(r.out, /Plan or Auto|Check/, 'no page button named');
+  const k = asking(); saved(k, [0, null, 0]); const o = say(k, 'ok');
+  assert.equal(state(k).answered, false); assert.match(o.out, /1 of the 3 questions/);
+  const p = asking(); const q = JSON.parse(fs.readFileSync(FIX, 'utf8')); q.questions.forEach((x) => { x.question += ' (reworded)'; });
+  saved(p, [0, 1, 0]); fs.writeFileSync(p + '/.flow/questions.json', JSON.stringify(q)); // stale answers: none counts
+  const n = say(p, 'flow auto'); assert.equal(state(p).mode, 'auto'); assert.equal(state(p).answered, false, 'only the mode, as with no file');
+  assert.doesNotMatch(n.out, /questions are NOT ANSWERED|answers --dir/);
+});
+
+test('start: a new flow archives the last flow\'s answers, chat, follow-ups, log and record, and stops its server', async () => {
+  const d = asking(); await serve(d); const s = serveJson(d); assert.ok(s && !gone(s.pid));
+  saved(d, [0, 1, 0]); fs.writeFileSync(d + '/.flow/threads.json', '{}'); fs.writeFileSync(d + '/.flow/extra.json', '[]');
+  require('./helper').setState(d, { active: false });
+  assert.equal(cli(d, 'start', 'bug', 'next one').code, 0);
+  assert.ok(await goneSoon(s.pid), 'the old server is stopped');
+  for (const f of ['answers.json', 'threads.json', 'extra.json', 'serve.log', 'serve.json']) assert.equal(fs.existsSync(d + '/.flow/' + f), false, f + ' moved');
+  const h = fs.readdirSync(d + '/.flow/history'); assert.ok(fs.existsSync(d + '/.flow/history/' + h[0] + '/threads.json'));
+  assert.ok(fs.existsSync(d + '/.flow/history/' + h[0] + '/answers.json'));
 });
 
 test('guard: the three serve.js commands of the installed copy run while a flow is open; a tampered copy is blocked', () => {

@@ -127,9 +127,10 @@ async function handlePost(ctx, req, res, route) {
   send(res, 200, out);
 }
 async function handle(ctx, req, res) {
-  const url = new URL(req.url, 'http://127.0.0.1');
-  if (!allowed(ctx, req, url)) return send(res, 403, { error: 'forbidden' });
   try {
+    let url;
+    try { url = new URL(req.url, 'http://127.0.0.1'); } catch (e) { return send(res, 400, { error: 'bad path' }); }
+    if (!allowed(ctx, req, url)) return send(res, 403, { error: 'forbidden' });
     if (req.method === 'GET' && url.pathname === '/') return send(res, 200, pageHtml(ctx), 'text/html; charset=utf-8');
     if (req.method === 'GET' && url.pathname === '/api/state') return send(res, 200, stateOf(ctx.dir));
     if (req.method === 'POST' && ['/api/doc', '/api/add'].includes(url.pathname)) return await handlePost(ctx, req, res, url.pathname);
@@ -153,14 +154,27 @@ function record(ctx, url) {
   writeJson(flowFile(ctx.dir, 'serve.json'), { pid: process.pid, url, started: new Date().toISOString() });
   ctx.recorded = true;
 }
+// a recorded server removes its own serve.json when it stops, so nothing names a dead (or reused) pid
+function forget(ctx) {
+  if (!ctx.recorded) return;
+  const s = readJson(flowFile(ctx.dir, 'serve.json'), null);
+  if (s && s.pid === process.pid) fs.rmSync(flowFile(ctx.dir, 'serve.json'), { force: true });
+}
 function watch(ctx, server, idleMs) {
-  const stop = (why) => { process.stderr.write('serve.js: stopped: ' + why + '\n'); server.close(); process.exit(0); };
+  const stop = (why, code) => {
+    process.stderr.write('serve.js: stopped: ' + why + '\n');
+    try { forget(ctx); } catch (e) { /* the exit goes on */ }
+    server.close();
+    process.exit(code || 0);
+  };
   setInterval(() => {
     if (!fs.existsSync(path.join(ctx.dir, '.flow'))) stop('.flow is gone');
     else if (released(ctx)) stop('.flow/serve.json no longer names this server');
     else if (Date.now() - ctx.lastSave > idleMs) stop('nothing saved for ' + idleMs + ' ms');
   }, Math.min(1000, idleMs));
-  process.on('SIGTERM', () => { server.close(); process.exit(0); });
+  for (const sig of ['SIGTERM', 'SIGINT']) process.on(sig, () => stop(sig));
+  process.on('uncaughtException', (e) => stop('error: ' + e.message, 1));
+  process.on('unhandledRejection', (e) => stop('error: ' + (e && e.message), 1));
 }
 async function serve(dir, startPort, recorded) {
   const ctx = { dir, token: crypto.randomBytes(24).toString('hex'), port: 0, lastSave: Date.now() };
@@ -198,13 +212,14 @@ function answersText(dir) {
   lines.push(a.exists && a.data.submitted ? 'Submitted: ' + a.data.submitted : 'Not submitted yet.');
   return lines.join('\n') + '\n';
 }
-/** The answers once the owner pressed Start: { at, open } (open: how many questions have no answer), else null. */
-function submitted(dir) {
+/** The saved answers of the current questions (stale ones do not count): { open, total } (open: questions with no answer), or null
+ *  when there is no answers.json or it holds no answer at all. Submitted or not: the owner's typed line is the choice. */
+function saved(dir) {
   const list = questionList(questionsData(dir));
   const a = readAnswers(dir, list);
-  if (!a.exists || !a.data.submitted) return null;
+  if (!a.exists) return null;
   const open = list.filter((q, k) => answerText(q, a.data.ans[k] === undefined ? null : a.data.ans[k]) === 'NOT ANSWERED').length;
-  return { at: a.data.submitted, open };
+  return open === list.length ? null : { open, total: list.length };
 }
 
 // The owner's chat messages that no Claude message answers yet (the last message of a thread is the owner's), one line each
@@ -221,6 +236,11 @@ function unanswered(dir) {
   });
   return lines;
 }
+// false when pid names no running process (EPERM: it runs, under another user)
+function running(pid) {
+  if (!Number.isInteger(pid) || pid <= 0) return false;
+  try { process.kill(pid, 0); return true; } catch (e) { return e.code === 'EPERM'; }
+}
 // Ends (exit 0, one line why) on an unanswered owner message, already there or new, or when the server stopped
 function wait(dir) {
   const reply = 'node "' + __filename.replace(/\\/g, '/') + '" reply <q> "<text>" --dir "' + dir.replace(/\\/g, '/') + '"';
@@ -230,7 +250,9 @@ function wait(dir) {
     try { got = unanswered(dir); } catch (e) { /* no questions.json now: nothing to answer */ }
     if (got.length) return end(got.join('\n') + '\nAnswer each with: ' + reply + ', then run wait again.');
     if (!fs.existsSync(path.join(dir, '.flow'))) return end('.flow is gone: the flow is closed, nothing to wait for.');
-    if (!fs.existsSync(flowFile(dir, 'serve.json'))) return end('The server stopped (.flow/serve.json is gone): nothing to wait for.');
+    const s = readJson(flowFile(dir, 'serve.json'), null);
+    if (!s) return end('The server stopped (.flow/serve.json is gone): nothing to wait for.');
+    if (!running(s.pid)) return end('The server stopped (the process .flow/serve.json names is gone): nothing to wait for.');
     setTimeout(tick, WAIT_MS);
   };
   tick();
@@ -263,4 +285,4 @@ function main() {
 }
 
 if (require.main === module) main();
-module.exports = { questionList, pageOrder, answersText, submitted, reply };
+module.exports = { questionList, pageOrder, answersText, saved, reply };

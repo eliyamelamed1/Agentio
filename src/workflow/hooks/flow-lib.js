@@ -283,7 +283,7 @@ function waiting(state, any) {
   if (stop) return stop;
   if (state.needYou) return state.needYou;
   // state.serve: STATE serve started the page's local server (flow-serve.js); the engine clears it when it stops the server
-  if (state.phase === 'questions' && state.asked && !state.answered) return state.serve ? 'answer the questions page at the link it is served on (.flow/serve.json): answers are saved by themselves. Type flow auto or flow plan when done.' : 'answer the questions page (.flow/questions.html). Paste the copied line here.';
+  if (state.phase === 'questions' && state.asked && !state.answered) return state.serve ? 'answer the questions page at the link it is served on (.flow/serve.json): answers are saved by themselves. Once every question is answered there, type flow auto or flow plan here.' : 'answer the questions page (.flow/questions.html). Paste the copied line here.';
   return null;
 }
 /** Fingerprint of the plan the user sees and the task list the guard enforces. */
