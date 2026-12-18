@@ -23,6 +23,7 @@ const AREAS = [
   [/^src\/vendor\//, [/^(test|src\/scripts\/test)\/vendor[\w-]*\.test\.js$/], true],
   [/^src\/team\/(roles\/|roles\.json|models\.json|MODELS\.md|INDEPENDENCE\.md|README\.md)/, [/^src\/team\/test\//, /^src\/workflow\/hooks\/test\/independence[\w-]*\.test\.js$/], true],
   [/^docs\/decisions\//, [/^src\/scripts\/test\/decisions\.test\.js$/], true],
+  [/^docs\/research\//, [/^src\/scripts\/test\/research\.test\.js$/, /^src\/scripts\/test\/facts\.test\.js$/], true],
   [/^docs\/[^/]+\.md$/, [/^src\/scripts\/test\/facts\.test\.js$/, 'mention'], true],
   [/^src\/evals\/(cases\/|CASES\.md|UNCOVERED\.md|baseline\.json|SKILL\.md|README\.md)/, [/^src\/evals\/test\/level1\.test\.js$/], true],
   [/^src\/factory\/(templates\/|trackers\/|weekly-check\/|[^/]+\.md$)/, [/^src\/factory\/test\//], true],
