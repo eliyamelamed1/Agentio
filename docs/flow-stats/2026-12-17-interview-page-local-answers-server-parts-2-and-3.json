@@ -1,0 +1,1057 @@
+{
+ "v": 2,
+ "date": "2026-12-17",
+ "type": "feature",
+ "card": null,
+ "mode": "auto",
+ "closed": "done",
+ "way": "loose",
+ "project": {
+  "kind": "other",
+  "kindFrom": "files",
+  "languages": [
+   "JavaScript",
+   "HTML",
+   "Shell"
+  ],
+  "files": 803
+ },
+ "workMs": 3445977,
+ "waitMs": 1751539,
+ "totalMs": 5197516,
+ "stops": 2,
+ "unplanned": [
+  {
+   "step": "build",
+   "cause": "turn ended",
+   "ms": 154209
+  },
+  {
+   "step": "build",
+   "cause": "turn ended",
+   "ms": 32371
+  },
+  {
+   "step": "build",
+   "cause": "turn ended",
+   "ms": 71
+  },
+  {
+   "step": "build",
+   "cause": "turn ended",
+   "ms": 34249
+  },
+  {
+   "step": "build",
+   "cause": "turn ended",
+   "ms": 58
+  },
+  {
+   "step": "build",
+   "cause": "turn ended",
+   "ms": 65
+  },
+  {
+   "step": "build",
+   "cause": "turn ended",
+   "ms": 2318
+  },
+  {
+   "step": "build",
+   "cause": "turn ended",
+   "ms": 349542
+  },
+  {
+   "step": "review",
+   "cause": "turn ended",
+   "ms": 280945
+  },
+  {
+   "step": "review",
+   "cause": "turn ended",
+   "ms": 33646
+  },
+  {
+   "step": "review",
+   "cause": "turn ended",
+   "ms": 25006
+  },
+  {
+   "step": "review",
+   "cause": "turn ended",
+   "ms": 37608
+  },
+  {
+   "step": "review",
+   "cause": "turn ended",
+   "ms": 72533
+  },
+  {
+   "step": "review",
+   "cause": "turn ended",
+   "ms": 43303
+  },
+  {
+   "step": "review",
+   "cause": "turn ended",
+   "ms": 15600
+  },
+  {
+   "step": "review",
+   "cause": "turn ended",
+   "ms": 18431
+  }
+ ],
+ "phases": {
+  "questions": {
+   "workMs": 298950,
+   "waitMs": 603893,
+   "visits": 1,
+   "agents": 1
+  },
+  "plan": {
+   "workMs": 558447,
+   "waitMs": 47691,
+   "visits": 1,
+   "agents": 3
+  },
+  "tests": {
+   "workMs": 45777,
+   "waitMs": 0,
+   "visits": 1,
+   "agents": 1
+  },
+  "build": {
+   "workMs": 932424,
+   "waitMs": 572883,
+   "visits": 1,
+   "agents": 2
+  },
+  "simplify": {
+   "workMs": 80228,
+   "waitMs": 0,
+   "visits": 1,
+   "agents": 0
+  },
+  "verify": {
+   "workMs": 28506,
+   "waitMs": 0,
+   "visits": 1,
+   "agents": 0
+  },
+  "review": {
+   "workMs": 1208034,
+   "waitMs": 527072,
+   "visits": 1,
+   "agents": 7
+  },
+  "retro": {
+   "workMs": 155695,
+   "waitMs": 0,
+   "visits": 1,
+   "agents": 2
+  },
+  "explain": {
+   "workMs": 137916,
+   "waitMs": 0,
+   "visits": 1,
+   "agents": 1
+  }
+ },
+ "reviews": {
+  "rounds": 2,
+  "failRounds": 1,
+  "byLens": {
+   "code": {
+    "rounds": 2,
+    "fail": 1,
+    "findings": 24,
+    "sev": {
+     "medium": 4,
+     "low": 20
+    },
+    "real": 3,
+    "judged": 3,
+    "reviewMs": 1208034,
+    "round1": 13,
+    "later": 11,
+    "afterPass": 0,
+    "critAfterPass": 0
+   }
+  }
+ },
+ "findingCategories": {
+  "code-edge": 10,
+  "code-errors": 3,
+  "code-plan-match": 1,
+  "code-dup": 2,
+  "code-stale-docs": 1,
+  "code-test-removed": 1,
+  "code-extra-files": 1,
+  "sec-secrets": 1,
+  "code-test-missing": 1,
+  "code-test-weakened": 1,
+  "sec-input": 2,
+  "sec-injection": 2,
+  "sec-authz": 1,
+  "sec-exposure": 1,
+  "sec-deps": 1,
+  "code-test-fails": 1
+ },
+ "findings": {
+  "total": 24,
+  "real": 3,
+  "judged": 3,
+  "severity": {
+   "medium": 4,
+   "low": 20
+  },
+  "perReviewHour": 71.5
+ },
+ "escapes": {
+  "lensFailAfterPass": 0,
+  "reopened": 1,
+  "total": 1
+ },
+ "files": [
+  "src/workflow/skills/flow/local-store.js",
+  "src/workflow/skills/flow/test/local-store.test.js",
+  "src/workflow/skills/flow/serve.js",
+  "src/workflow/skills/flow/local-db.js",
+  "src/workflow/skills/flow/test/serve.test.js",
+  "src/workflow/skills/flow/test/local-db.test.js",
+  "src/workflow/skills/flow/pages.md",
+  "modules.json",
+  "src/workflow/hooks/flow-lib.js",
+  "src/workflow/skills/flow/test/build-page.test.js",
+  "src/workflow/hooks/flow-serve.js",
+  "src/workflow/hooks/flow-state.js",
+  "src/workflow/hooks/flow-turn.js",
+  "src/workflow/hooks/flow-script.js",
+  "src/workflow/hooks/flow-guard.js",
+  "src/workflow/skills/flow/SKILL.md",
+  "src/factory/weekly-check/depends-on.md",
+  "docs/guide.html",
+  "src/workflow/hooks/test/flow-serve.test.js",
+  "src/workflow/hooks/test/flow-said-comment.test.js",
+  "src/workflow/hooks/test/state.test.js"
+ ],
+ "estimate": {
+  "totalMin": 120,
+  "actualMin": 57,
+  "tasks": [
+   {
+    "id": "T2",
+    "estimateMin": 20,
+    "actualMin": 1,
+    "redFirst": true
+   },
+   {
+    "id": "T3",
+    "estimateMin": 40,
+    "actualMin": 4,
+    "redFirst": true
+   },
+   {
+    "id": "T4",
+    "estimateMin": 60,
+    "actualMin": 13,
+    "redFirst": false
+   }
+  ],
+  "missing": 0
+ },
+ "runs": [
+  {
+   "what": "red",
+   "ms": 111,
+   "ok": false
+  },
+  {
+   "what": "red",
+   "ms": 830,
+   "ok": false
+  },
+  {
+   "what": "red",
+   "ms": 1134,
+   "ok": false
+  },
+  {
+   "what": "red",
+   "ms": 1118,
+   "ok": false
+  },
+  {
+   "what": "verify test",
+   "ms": 7698,
+   "ok": true
+  },
+  {
+   "what": "verify test",
+   "ms": 7653,
+   "ok": true
+  },
+  {
+   "what": "verify test",
+   "ms": 7650,
+   "ok": true
+  },
+  {
+   "what": "verify test",
+   "ms": 7682,
+   "ok": true
+  },
+  {
+   "what": "verify test",
+   "ms": 7753,
+   "ok": true
+  },
+  {
+   "what": "verify test",
+   "ms": 7709,
+   "ok": true
+  },
+  {
+   "what": "verify test",
+   "ms": 7731,
+   "ok": true
+  },
+  {
+   "what": "verify test",
+   "ms": 7742,
+   "ok": true
+  }
+ ],
+ "testMs": 64811,
+ "agents": {
+  "count": 17,
+  "models": {
+   "general-purpose · unknown": 4,
+   "definition-checker · opus": 3,
+   "builder · passed at spawn": 5,
+   "codebase-owner · opus": 5
+  }
+ },
+ "pace": {
+  "none": false,
+  "by": "sub-agent"
+ },
+ "retro": {
+  "kept": 1,
+  "rolledBack": 0
+ },
+ "sealBreaks": 0,
+ "blocks": {
+  "flow-guard": 5,
+  "no-bypass": 1
+ },
+ "hooks": {
+  "flow-guard": {
+   "helped": 0,
+   "friction": 5,
+   "deadEnd": 0
+  },
+  "no-bypass": {
+   "helped": 0,
+   "friction": 0,
+   "deadEnd": 1
+  }
+ },
+ "cost": {
+  "alwaysLoaded": 6580,
+  "perTurn": 954
+ },
+ "kit": {
+  "sha": "8d9064365643",
+  "files": "84d1e89489cc"
+ },
+ "texts": {
+  "task": "Interview page: local answers server, parts 2 and 3 (issue 102)",
+  "plan": [
+   "A local server saves interview answers and chat, and Claude reads them itself",
+   "A local interview page keeps answers only in the browser: a refresh loses them, the chat cannot reach Claude, and the owner must paste the answers back into the session.",
+   "A small server on 127.0.0.1 serves the page and stores answers, chat and follow-ups in .flow/. The engine starts and stops it; a background wait wakes Claude on a chat message."
+  ],
+  "agreed": [
+   "When the flow shows a local interview page → a small local server opens it and saves each answer to .flow/answers.json",
+   "When the owner writes in the chat of a local page → the session wakes by itself and its reply shows on the page",
+   "When the questions change after some answers → answers with the same key and same text are kept, the rest are cleared",
+   "When the port is taken → the server picks another free port and retries",
+   "When no free port is found → the page shows an error and stops",
+   "When the flow ends → the local server stops"
+  ],
+  "decision": [
+   "A local server saves the interview page's answers and chat; the typed line stays the only pick",
+   "On the owner's machine STATE serve runs a server on 127.0.0.1 that saves the page's answers and chat into .flow/; next, a stop or a new flow ends it, as does 2 idle hours.",
+   "At the questions stop the typed flow auto, flow plan or ok takes the saved answers when every question has one; Plan or Auto is never read from the saved file.",
+   "In a cloud session, or with no free port of 20, the engine prints why and starts nothing; the offline page and the pasted line stay.",
+   "Why: Owner, 17 Dec: answers were lost on refresh, the page's chat never reached Claude, and the answers had to be pasted. An answer is kept only while its question's key, text and option titles are unchanged, so a wrong ",
+   "Rejected: Saving only on published pages: local pages would keep the paste",
+   "Rejected: Reading Plan or Auto from the saved file: an agent can write it (0041)",
+   "Rejected: Taking saved answers only after a page button was pressed: nothing told the owner"
+  ],
+  "advice": [
+   "Before review, check for each file the change writes: who clears it on exit, who moves it at STATE start, what a page left open sends (review.md self-check)",
+   "Split a part estimated above 400 lines before the build: part 2 came to 627",
+   "A merge of a green pull request has no allowed way while a flow is open: let STATE ship merge an earlier part's pull request, or let the no-bypass rule say what to do",
+   "A message at the questions stop that is a question should be asked back, not taken as the answers",
+   "The 5 guard blocks were judged friction by a fresh agent, but only from my own account of them: give that agent the firings themselves"
+  ],
+  "lessons": [
+   "A save from a page carries the identity of what the page was built from, and the server refuses a save that does not match. What happened: the page saved answers by position, so a page left open while the questions were ",
+   "A process that records itself in a file removes that record on every exit it controls, and whoever reads the record checks the pid is alive. What happened: the server left serve.json behind when it stopped by itself, so ",
+   "When a text tells the owner what to type, a test types exactly that after doing only what the text says. What happened: the page and the engine said \"type flow auto when done\", but the answers were taken only if a page b",
+   "The engine took the owner's question at the questions stop (\"can't you read the answers yourself?\") as the answers to the page.",
+   "An orchestrator opened sub-sessions with the repository URL in lower case; they started outside the repo and the hooks did not load. The exact URL case fixed it.",
+   "Part 2 came to 627 changed lines against the 400-line cap of a part (about half of it tests).",
+   "A pull request could not be merged by the agent while a flow was open (raw merge is blocked; ship refuses with a flow open).",
+   "Issue: A message at the questions stop that is a question (ends with \"?\" and holds no label of the page) is asked back, not taken as the answers",
+   "Issue: Orchestrator notes: create_session needs the repository URL in its exact case or the kit's hooks do not load",
+   "serve.js must name no hook file: the guard blocks scripts whose text mentions hooks, so it keeps its own small readJson/writeJson.",
+   "Tests that start the local server remove CLAUDE_CODE_REMOTE from the child environment; cloud sessions set it to true.",
+   "Measured: in a Claude Code cloud session the owner's browser cannot reach a server on the container's 127.0.0.1 (source: plan critic, this flow; STATE serve prints it and starts nothing). The local answers server helps o",
+   "Open question: does a background command's exit start Claude's turn in every client (desktop, CLI, cloud)? To be answered by the first real interview served on the owner's machine; recorded in src/factory/weekly-check/de",
+   "Open question answered: where answers of a local page live: in .flow/answers.json, written by the local server (owner, 17 Dec).",
+   "See .flow/PACE.md (a fresh agent judges the blocks; not judged here)."
+  ],
+  "pace": [
+   "Change: add one line to the `## Self-check before review` section of the flow skill's review file: for each file the change writes, name who clears it on every exit it controls, who moves it at STATE start, and what a pa",
+   "Change: one rule line in the build and review step files: a turn that waits for a builder or reviewer agent keeps waiting inside the same turn and ends only with the agent's result · Saves: up to 18m20s on the clock (16 ",
+   "Change: one rule line in the plan step file: a part estimated above 400 changed lines is split into two parts before build · Saves: part of T4's 13m25s and a smaller diff per review round (round 1 carried 13 findings on "
+  ],
+  "marks": [],
+  "unclear": []
+ },
+ "usage": {
+  "files": {
+   "sessions": 1,
+   "helpers": 36,
+   "missing": 18
+  },
+  "total": {
+   "input": 902,
+   "output": 373675,
+   "cacheRead": 58758855,
+   "cacheWrite": 1483888
+  },
+  "byStep": {
+   "questions": {
+    "input": 50,
+    "output": 15683,
+    "cacheRead": 3214162,
+    "cacheWrite": 122568
+   },
+   "plan": {
+    "input": 196,
+    "output": 69244,
+    "cacheRead": 11488630,
+    "cacheWrite": 284052
+   },
+   "tests": {
+    "input": 14,
+    "output": 5284,
+    "cacheRead": 803251,
+    "cacheWrite": 22650
+   },
+   "build": {
+    "input": 230,
+    "output": 109238,
+    "cacheRead": 17744862,
+    "cacheWrite": 304418
+   },
+   "simplify": {
+    "input": 13,
+    "output": 3692,
+    "cacheRead": 1940894,
+    "cacheWrite": 20323
+   },
+   "verify": {
+    "input": 4,
+    "output": 408,
+    "cacheRead": 675138,
+    "cacheWrite": 1223
+   },
+   "review": {
+    "input": 346,
+    "output": 142278,
+    "cacheRead": 17375686,
+    "cacheWrite": 529232
+   },
+   "retro": {
+    "input": 30,
+    "output": 12909,
+    "cacheRead": 3352316,
+    "cacheWrite": 125438
+   },
+   "explain": {
+    "input": 19,
+    "output": 14939,
+    "cacheRead": 2163916,
+    "cacheWrite": 73984
+   }
+  },
+  "byTask": {
+   "T2": {
+    "input": 14,
+    "output": 5284,
+    "cacheRead": 803251,
+    "cacheWrite": 22650
+   },
+   "T3": {
+    "input": 70,
+    "output": 40384,
+    "cacheRead": 3322376,
+    "cacheWrite": 101419
+   },
+   "T4": {
+    "input": 177,
+    "output": 72954,
+    "cacheRead": 17038518,
+    "cacheWrite": 224545
+   }
+  },
+  "byModel": {
+   "claude-fable-5-2": {
+    "input": 306,
+    "output": 131536,
+    "cacheRead": 38558406,
+    "cacheWrite": 536573
+   },
+   "claude-opus-5-5": {
+    "input": 588,
+    "output": 239099,
+    "cacheRead": 20162104,
+    "cacheWrite": 931312
+   },
+   "claude-sonnet-5-5": {
+    "input": 8,
+    "output": 3040,
+    "cacheRead": 38345,
+    "cacheWrite": 16003
+   }
+  },
+  "byAgent": {
+   "main": {
+    "input": 272,
+    "output": 115955,
+    "cacheRead": 37238825,
+    "cacheWrite": 280626
+   },
+   "definition-checker": {
+    "input": 126,
+    "output": 36876,
+    "cacheRead": 3370884,
+    "cacheWrite": 193214
+   },
+   "general-purpose": {
+    "input": 34,
+    "output": 15581,
+    "cacheRead": 1319581,
+    "cacheWrite": 255947
+   },
+   "builder": {
+    "input": 256,
+    "output": 110384,
+    "cacheRead": 10668111,
+    "cacheWrite": 391023
+   },
+   "codebase-owner": {
+    "input": 214,
+    "output": 94879,
+    "cacheRead": 6161454,
+    "cacheWrite": 363078
+   }
+  },
+  "rows": [
+   {
+    "step": "questions",
+    "task": null,
+    "agent": "main",
+    "model": "claude-fable-5-2",
+    "input": 42,
+    "output": 12794,
+    "cacheRead": 3070825,
+    "cacheWrite": 35350
+   },
+   {
+    "step": "plan",
+    "task": null,
+    "agent": "main",
+    "model": "claude-fable-5-2",
+    "input": 72,
+    "output": 33274,
+    "cacheRead": 8117746,
+    "cacheWrite": 97774
+   },
+   {
+    "step": "tests",
+    "task": "T2",
+    "agent": "main",
+    "model": "claude-fable-5-2",
+    "input": 6,
+    "output": 2244,
+    "cacheRead": 764906,
+    "cacheWrite": 6647
+   },
+   {
+    "step": "build",
+    "task": "T3",
+    "agent": "main",
+    "model": "claude-fable-5-2",
+    "input": 12,
+    "output": 5603,
+    "cacheRead": 1588563,
+    "cacheWrite": 11587
+   },
+   {
+    "step": "build",
+    "task": "T4",
+    "agent": "main",
+    "model": "claude-fable-5-2",
+    "input": 48,
+    "output": 23923,
+    "cacheRead": 7384307,
+    "cacheWrite": 41398
+   },
+   {
+    "step": "simplify",
+    "task": "T4",
+    "agent": "main",
+    "model": "claude-fable-5-2",
+    "input": 13,
+    "output": 3692,
+    "cacheRead": 1940894,
+    "cacheWrite": 20323
+   },
+   {
+    "step": "verify",
+    "task": "T4",
+    "agent": "main",
+    "model": "claude-fable-5-2",
+    "input": 4,
+    "output": 408,
+    "cacheRead": 675138,
+    "cacheWrite": 1223
+   },
+   {
+    "step": "review",
+    "task": null,
+    "agent": "main",
+    "model": "claude-fable-5-2",
+    "input": 54,
+    "output": 19767,
+    "cacheRead": 9356458,
+    "cacheWrite": 42567
+   },
+   {
+    "step": "retro",
+    "task": null,
+    "agent": "main",
+    "model": "claude-fable-5-2",
+    "input": 13,
+    "output": 5798,
+    "cacheRead": 2733039,
+    "cacheWrite": 13587
+   },
+   {
+    "step": "explain",
+    "task": null,
+    "agent": "main",
+    "model": "claude-fable-5-2",
+    "input": 8,
+    "output": 8452,
+    "cacheRead": 1606949,
+    "cacheWrite": 10170
+   },
+   {
+    "step": "questions",
+    "task": null,
+    "agent": "definition-checker",
+    "model": "claude-opus-5-5",
+    "input": 2,
+    "output": 906,
+    "cacheRead": 0,
+    "cacheWrite": 6936
+   },
+   {
+    "step": "questions",
+    "task": null,
+    "agent": "general-purpose",
+    "model": "claude-fable-5-2",
+    "input": 6,
+    "output": 1983,
+    "cacheRead": 143337,
+    "cacheWrite": 80282
+   },
+   {
+    "step": "plan",
+    "task": null,
+    "agent": "definition-checker",
+    "model": "claude-opus-5-5",
+    "input": 124,
+    "output": 35970,
+    "cacheRead": 3370884,
+    "cacheWrite": 186278
+   },
+   {
+    "step": "tests",
+    "task": "T2",
+    "agent": "builder",
+    "model": "claude-sonnet-5-5",
+    "input": 8,
+    "output": 3040,
+    "cacheRead": 38345,
+    "cacheWrite": 16003
+   },
+   {
+    "step": "build",
+    "task": "T3",
+    "agent": "builder",
+    "model": "claude-opus-5-5",
+    "input": 58,
+    "output": 34781,
+    "cacheRead": 1733813,
+    "cacheWrite": 89832
+   },
+   {
+    "step": "build",
+    "task": "T4",
+    "agent": "builder",
+    "model": "claude-opus-5-5",
+    "input": 112,
+    "output": 44931,
+    "cacheRead": 7038179,
+    "cacheWrite": 161601
+   },
+   {
+    "step": "review",
+    "task": null,
+    "agent": "codebase-owner",
+    "model": "claude-opus-5-5",
+    "input": 214,
+    "output": 94879,
+    "cacheRead": 6161454,
+    "cacheWrite": 363078
+   },
+   {
+    "step": "review",
+    "task": null,
+    "agent": "builder",
+    "model": "claude-opus-5-5",
+    "input": 78,
+    "output": 27632,
+    "cacheRead": 1857774,
+    "cacheWrite": 123587
+   },
+   {
+    "step": "retro",
+    "task": null,
+    "agent": "general-purpose",
+    "model": "claude-fable-5-2",
+    "input": 17,
+    "output": 7111,
+    "cacheRead": 619277,
+    "cacheWrite": 111851
+   },
+   {
+    "step": "explain",
+    "task": null,
+    "agent": "general-purpose",
+    "model": "claude-fable-5-2",
+    "input": 11,
+    "output": 6487,
+    "cacheRead": 556967,
+    "cacheWrite": 63814
+   }
+  ],
+  "tasks": [
+   {
+    "id": "T2",
+    "planned": {
+     "model": "unknown",
+     "effort": "unknown"
+    },
+    "real": {
+     "model": "claude-sonnet-5-5",
+     "effort": "unknown"
+    },
+    "tokens": {
+     "input": 14,
+     "output": 5284,
+     "cacheRead": 803251,
+     "cacheWrite": 22650
+    }
+   },
+   {
+    "id": "T3",
+    "planned": {
+     "model": "unknown",
+     "effort": "unknown"
+    },
+    "real": {
+     "model": "claude-opus-5-5",
+     "effort": "unknown"
+    },
+    "tokens": {
+     "input": 70,
+     "output": 40384,
+     "cacheRead": 3322376,
+     "cacheWrite": 101419
+    }
+   },
+   {
+    "id": "T4",
+    "planned": {
+     "model": "unknown",
+     "effort": "unknown"
+    },
+    "real": {
+     "model": "claude-opus-5-5",
+     "effort": "unknown"
+    },
+    "tokens": {
+     "input": 177,
+     "output": 72954,
+     "cacheRead": 17038518,
+     "cacheWrite": 224545
+    }
+   }
+  ],
+  "compactions": []
+ },
+ "loosened": [
+  {
+   "kind": "cut"
+  },
+  {
+   "kind": "tests-first"
+  },
+  {
+   "kind": "test-changed"
+  },
+  {
+   "kind": "test-changed"
+  },
+  {
+   "kind": "test-changed"
+  },
+  {
+   "kind": "test-changed"
+  },
+  {
+   "kind": "test-changed"
+  },
+  {
+   "kind": "test-changed"
+  },
+  {
+   "kind": "test-changed"
+  },
+  {
+   "kind": "test-changed"
+  },
+  {
+   "kind": "test-changed"
+  },
+  {
+   "kind": "test-changed"
+  },
+  {
+   "kind": "test-changed"
+  },
+  {
+   "kind": "test-changed"
+  },
+  {
+   "kind": "cut"
+  }
+ ],
+ "notes": {
+  "of": 3,
+  "written": 3,
+  "missing": []
+ },
+ "comfort": {
+  "pages": {
+   "questions": {
+    "mark": "not marked",
+    "size": {
+     "items": 1,
+     "words": 436
+    },
+    "waitMs": 603893,
+    "changes": 0
+   },
+   "plan": {
+    "mark": "not marked",
+    "size": {
+     "items": 3,
+     "words": 1282
+    },
+    "waitMs": 47691,
+    "changes": 7
+   },
+   "result": {
+    "mark": "not marked",
+    "size": {
+     "items": 5,
+     "words": 1965
+    },
+    "waitMs": 0,
+    "changes": 1
+   }
+  },
+  "rounds": 1,
+  "unclear": 0
+ },
+ "setup": {
+  "system": "linux",
+  "claude": "2.1.352",
+  "checks": [
+   "test"
+  ]
+ },
+ "value": {
+  "caught": {
+   "before": {
+    "critical": 0,
+    "medium": 0,
+    "minor": 0,
+    "unknown": 0,
+    "missing": [
+     "questions"
+    ]
+   },
+   "after": {
+    "critical": 0,
+    "medium": 4,
+    "minor": 20,
+    "unknown": 1,
+    "missing": []
+   }
+  },
+  "agreed": {
+   "proven": 5,
+   "of": 6
+  },
+  "change": {
+   "files": 22,
+   "added": 1223,
+   "removed": 19,
+   "newTests": 4
+  },
+  "cost": {
+   "tokens": {
+    "input": 902,
+    "output": 373675,
+    "cacheRead": 58758855,
+    "cacheWrite": 1483888
+   },
+   "workMs": 3445977,
+   "waitMs": 1751539
+  },
+  "steps": {
+   "questions": {
+    "caught": "unknown",
+    "tokens": {
+     "input": 50,
+     "output": 15683,
+     "cacheRead": 3214162,
+     "cacheWrite": 122568
+    },
+    "workMs": 298950
+   },
+   "plan": {
+    "rounds": 3,
+    "caught": {
+     "critical": 0,
+     "medium": 0,
+     "minor": 0,
+     "unknown": 0
+    },
+    "tokens": {
+     "input": 196,
+     "output": 69244,
+     "cacheRead": 11488630,
+     "cacheWrite": 284052
+    },
+    "workMs": 558447
+   },
+   "tests": {
+    "redFirst": 2,
+    "of": 3,
+    "tokens": {
+     "input": 14,
+     "output": 5284,
+     "cacheRead": 803251,
+     "cacheWrite": 22650
+    },
+    "workMs": 45777
+   },
+   "build": {
+    "tokens": {
+     "input": 230,
+     "output": 109238,
+     "cacheRead": 17744862,
+     "cacheWrite": 304418
+    },
+    "workMs": 932424
+   },
+   "verify": {
+    "caught": {
+     "critical": 0,
+     "medium": 0,
+     "minor": 0,
+     "unknown": 0
+    },
+    "tokens": {
+     "input": 4,
+     "output": 408,
+     "cacheRead": 675138,
+     "cacheWrite": 1223
+    },
+    "workMs": 28506
+   },
+   "mutate": {
+    "runs": 1,
+    "killed": 0,
+    "survived": 1,
+    "caught": {
+     "critical": 0,
+     "medium": 0,
+     "minor": 0,
+     "unknown": 1
+    },
+    "ms": 15328
+   },
+   "review": {
+    "rounds": 2,
+    "caught": {
+     "critical": 0,
+     "medium": 4,
+     "minor": 20,
+     "unknown": 0
+    },
+    "tokens": {
+     "input": 346,
+     "output": 142278,
+     "cacheRead": 17375686,
+     "cacheWrite": 529232
+    },
+    "workMs": 1208034
+   }
+  },
+  "rework": {
+   "ms": 1056272,
+   "share": 0.31,
+   "tokens": {
+    "input": 262,
+    "output": 106727,
+    "cacheRead": 12981089,
+    "cacheWrite": 403151
+   },
+   "tokenShare": 0.22
+  }
+ }
+}
