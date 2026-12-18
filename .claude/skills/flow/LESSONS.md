@@ -12,3 +12,6 @@ One line per lesson: date · repo · the rule. Read at the start of every flow. 
 - 2026-12-18 · Agentio · A plan never lists an installed hook copy (.claude/hooks/**) as a task file: it cannot change while a flow is open; STATE ship refreshes it from src/ in its own commit after the flow closes (issue 107), never by hand.
 - 2026-12-18 · Agentio · While a flow is open, write and edit files with the Write and Edit tools only; an inline script inside a shell command is read as an unknown file write and blocked.
 - 2026-12-18 · Agentio · A critic or reviewer with no shell (definition-checker) gets the plan hash in its brief; it cannot run STATE hash.
+- 2026-12-18 · Agentio · No option, pro or con on a questions page holds the word "mode": the engine then ignores the mode in the owner's answer.
+- 2026-12-18 · Agentio · In review, spawn code, security and the try-to-break-it reviewer before the first STATE next: the rounds move on without the third.
+- 2026-12-18 · Agentio · Engine code that runs a script found in the repo (install.js) runs it only in the folder the session opened, never in one that only claims to be a home.
