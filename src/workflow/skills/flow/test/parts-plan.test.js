@@ -71,6 +71,17 @@ test('sections: Understand, Check, Cost & limits on the left in this order; Spec
     for (const label of ['Task', 'Today', 'After', 'How it works', 'Verify', 'Price', 'Not doing', 'Risk']) assert.match(h, new RegExp('<div class="fbl">(?:<svg[\\s\\S]*?</svg>)?' + label + '</div>'), n + ' ' + label);
   }
 });
+test('behaviour first (issue 125): "What you get" with the agreed When → Then lines opens Understand, before Task and How it works', () => {
+  const d = realData(); d.spec.agreed = ['When a task is green → it merges by itself.', 'When the owner reads a plan → it leads with behaviour.'];
+  const h = planPage(d);
+  const get = h.indexOf('>What you get</div>'); const task = h.indexOf('>Task</div>'); const how = h.indexOf('>How it works</div>');
+  const und = h.indexOf('>Understand</div>');
+  assert.ok(und > 0 && und < get && get < task && task < how, 'Understand, then What you get, then Task, then How it works: ' + [und, get, task, how].join(','));
+  const row = h.slice(get, task);
+  assert.match(row, /A task is green <span class="to">&rarr;<\/span> it merges by itself/); assert.match(row, /The owner reads a plan/);
+  // A plan with no agreed lines has no such row.
+  const o = oldData(); delete o.spec.agreed; assert.doesNotMatch(planPage(o), />What you get<\/div>/);
+});
 test('Understand: the task, today, after, how it works (the parts) and the example, from the real plan', () => {
   const d = realData(); const h = planPage(d);
   assert.ok(h.includes(esc(d.spec.page.fix)));
