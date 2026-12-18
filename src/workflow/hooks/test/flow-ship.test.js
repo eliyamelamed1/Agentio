@@ -204,6 +204,15 @@ test('A plain git push to a shipped branch turns auto-merge off first and says s
   const r = ship(d); assert.equal(r.code, 0, r.err); assert.ok(calls().includes(AUTO), 'the fix touched no test: on again');
 });
 
+test('A ship record from before the auto-merge Action (no "via"): a push turns GitHub\'s own auto-merge off, never only a label (review of #125)', () => {
+  const { d } = repo(); closed(d); assert.equal(ship(d).code, 0);
+  const f = L.statePath(d).replace(/\.json$/, '.ship.json'); const recs = JSON.parse(fs.readFileSync(f, 'utf8'));
+  delete recs['feat/x'].via; fs.writeFileSync(f, JSON.stringify(recs)); // as the older kit wrote it
+  commit(d, 'src/login.js', 'module.exports = 4;\n'); relog();
+  const p = bash(d, 'git push origin feat/x'); assert.equal(p.code, 0, p.err);
+  assert.deepEqual(calls(), [OFF]);
+});
+
 test('A re-ship whose fix changes a test file does not turn auto-merge on (it needs a reviewer\'s PASS); a fix that changes none does', () => {
   const { d } = repo(); closed(d); assert.equal(ship(d).code, 0);
   commit(d, 'src/login.js', 'module.exports = 3;\n'); relog();

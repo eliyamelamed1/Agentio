@@ -175,7 +175,7 @@ function ship(dir, root, state, args) {
     if (hit) {
       let r;
       let v = [];
-      if (again.via === 'native') r = autoOff(G, again.pr, 'native');
+      if (again.via !== 'label') r = autoOff(G, again.pr, again.via); // a record with no way (an older kit's) is GitHub's own auto-merge
       else { r = G(['api', LABELS(again.pr)]); v = r.ok ? json(r.out, null) : null; if (Array.isArray(v) && v.some((l) => l && l.name === AUTO_LABEL)) r = labelOff(G, again.pr); }
       if (!r.ok || !Array.isArray(v)) return { code: 0, out: ['not merged: the fix changes ' + hit + ' and auto-merge of pull request #' + again.pr + ' could not be turned off first (' + (r.why || 'no answer') + '), so nothing was pushed.'], err: '' };
     }
@@ -256,9 +256,9 @@ function ship(dir, root, state, args) {
 }
 /** Auto-merge off the way it was turned on: the label, or GitHub's own (via 'native'). */
 function autoOff(G, n, via) {
-  if (via !== 'native') return labelOff(G, n);
+  if (via === 'label') return labelOff(G, n); // anything else, a record with no way included (an older kit's), is GitHub's own
   const r = G(['pr', 'merge', String(n), '--disable-auto']);
-  return r.ok || /not enabled|auto-merge is not|GraphQL/i.test(r.why || '') ? { ok: true } : r;
+  return r.ok || /not enabled|auto-merge is not/i.test(r.why || '') ? { ok: true } : r; // GraphQL refused: not known to be off, so it is no ok
 }
 /** The auto-merge label off a pull request; a label already gone is off. */
 function labelOff(G, n) {
