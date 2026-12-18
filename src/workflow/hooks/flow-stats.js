@@ -150,10 +150,12 @@ function privatePage(html, dir) {
   let out = html.replace(/<q>([\s\S]*?)<\/q>/g, (m, q) => { const t = q.replace(/&(?:amp|lt|gt|quot|#39|#x27);/g, (e) => ENT[e]); quotes.push(t); return '<q>' + sha256(t) + '</q>'; });
   let said = [];
   try { said = require('./flow-supervisor').list(dir).filter((x) => x.kind === 'replan' && typeof x.what === 'string' && x.what.trim()).map((x) => x.what); } catch (e) { /* no supervisor log */ }
-  said = said.concat(quotes.filter((t) => t.trim())); // a receipt's quote can be in the page's JSON too
-  // Every form the page can carry them in: JSON in its script (parts/result-items.js safeJson), escaped HTML, and as typed.
+  // Only in place, never a bare match elsewhere (a quote "1" or "ok" is also in dates, styles and ids): a receipt's quote as a whole
+  // string of the page's JSON (parts/result-items.js safeJson), a plan change right after its label, in JSON, escaped HTML or as typed.
   const asJson = (w) => JSON.stringify(w).slice(1, -1).replace(/</g, '\\u003c').replace(/[\u2028\u2029]/g, ' ');
-  for (const w of said) for (const form of [asJson(w), w.replace(/[&<>"']/g, (c) => ESC[c]), w]) out = out.split(form).join(sha256(w));
+  for (const t of quotes.filter((x) => x.trim())) out = out.split('"' + asJson(t) + '"').join('"' + sha256(t) + '"');
+  const LABEL = 'Plan change, your words: '; // parts/result-items.js SVK.replan
+  for (const w of said) for (const form of [asJson(w), w.replace(/[&<>"']/g, (c) => ESC[c]), w]) out = out.split(LABEL + form).join(LABEL + sha256(w));
   return out;
 }
 const SAID = ['words', 'unclear'];

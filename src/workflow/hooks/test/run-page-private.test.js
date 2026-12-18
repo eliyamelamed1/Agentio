@@ -30,6 +30,16 @@ test('Private words: when the owner\'s message holds a private fact, should leav
   assert.ok(T.read(d).some((e) => e.words === said), 'the local log (out of the repo) keeps the words');
 });
 
+test('Private words: a short quote ("1", "ok") is hashed only where it is a quote, never elsewhere on the page (review of #125)', () => {
+  const d = H.project(); H.at(d, 'explain');
+  const rest = '<style>.a{width:1px}</style><a href="#ok">ok 2026-12-18 10:01</a>';
+  fs.writeFileSync(d + '/.flow/explain.html', '<html><body>' + rest + '<table><tr><td>10:00</td><td>the result <q>ok</q> <q>1</q></td></tr></table><script>const X = ' + JSON.stringify({ rc: [['10:00', 'the result', 'ok'], ['10:01', 'x', '1']], n: 1 }) + ';</script></body></html>');
+  const page = fs.readFileSync(d + '/' + S.writeRun(d, H.state(d)) + '/result.html', 'utf8');
+  assert.ok(page.includes(rest), 'the rest of the page is untouched');
+  assert.ok(page.includes('<q>sha256:' + sha('ok') + '</q>') && page.includes('"sha256:' + sha('1') + '"'), page);
+  assert.ok(page.includes('"n":1'), 'a number in the data stays');
+});
+
 test('Private words: a plan change the supervisor took from the owner\'s message: its words leave the committed page as their sha256 (review of #125)', () => {
   const d = H.project(); H.at(d, 'explain');
   const words = said + ' <now> & "then"\nsecond line';
