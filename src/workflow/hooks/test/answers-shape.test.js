@@ -20,6 +20,19 @@ test('Answers shape: when a plain question arrives at the questions stop, should
   }
 });
 
+test('Answers shape: when a typed question names an option the page shows in Hebrew or in a follow-up, should record the answers (review round 2)', () => {
+  const shown = (d) => fs.writeFileSync(d + '/.flow/questions.json', JSON.stringify({
+    title: 't', readBack: { who: 'x', examples: ['a'] },
+    questions: [{ key: 'scope', label: 'Scope', question: 'How wide?', options: [{ id: 'n', title: 'Narrow' }, { id: 'w', title: 'Wide' }] }],
+    followUps: [{ key: 'speed', label: 'Speed', question: 'How fast?', options: [{ id: 'f', title: 'Fast' }, { id: 's', title: 'Slow' }] }],
+    he: { questions: [{ label: '\u05d4\u05d9\u05e7\u05e3', options: [{ title: '\u05e6\u05e8' }, { title: '\u05e8\u05d7\u05d1' }] }] },
+  }));
+  for (const a of ['\u05e6\u05e8 \u05d1\u05d1\u05e7\u05e9\u05d4?', 'Fast, is that ok?']) {
+    const d = H.project(); H.at(d, 'questions', { asked: true, answered: false }); shown(d);
+    const r = H.say(d, a); assert.equal(H.state(d).answered, true, a + '\n' + r.out);
+  }
+});
+
 test('Answers shape: when a hand-typed reply or the page\'s copied text arrives, should record the answers', () => {
   for (const a of ['Read-back: right · Scope: Narrow', 'narrow one please', '\u05e8\u05d7\u05d1', 'Narrow?', 'is Wide better? take it']) {
     const d = at(); const r = H.say(d, a);

@@ -14,7 +14,10 @@ const SH = require('../flow-ship');
 const AUTO = ['.claude/skills/flow/BOARD.md', '.claude/hooks/flow-turn.js', 'src/workflow/hooks/flow-lib.js', 'src/workflow/hooks/flow-turn.js',
   'run-tests.js', 'src/scripts/test-map.js', 'src/guards/rules/no-bypass.js', 'src/workflow/skills/flow/SKILL.md', 'docs/guide.html'];
 const OWNER = ['.github/workflows/auto-merge.yml', 'install.js', 'src/scripts/board/auto-merge.js', 'src/scripts/board/data.js',
-  'src/workflow/hooks/flow-owner.js', 'src/guards/rules/secrets.js', 'src/guards/rules/force-push.js', 'src/guards/rules/push-main.js', '.env', 'agentio.config.json'];
+  'src/workflow/hooks/flow-owner.js', 'src/guards/rules/secrets.js', 'src/guards/rules/force-push.js', 'src/guards/rules/push-main.js', '.env', 'agentio.config.json',
+  // the installed copies the hooks run (review round 2): a copy merged by itself could switch a rule off
+  '.claude/guards/rules/secrets.js', '.claude/guards/rules/force-push.js', '.claude/guards/rules/push-main.js', '.claude/guards/launch.js', '.claude/guards/secrets.js',
+  '.claude/guards/cmd.js', '.claude/hooks/flow-owner.js', '.claude/hooks/flow-shell.js'];
 
 test('Kit merges: when a pull request changes kit files, should merge by itself; a guard of the guards waits for the owner', () => {
   for (const f of AUTO) assert.equal(O.ownerMerges(f), false, f);

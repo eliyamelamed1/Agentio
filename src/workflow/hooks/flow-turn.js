@@ -38,7 +38,8 @@ function plainQuestion(dir, text) {
   const names = [];
   try {
     const q = JSON.parse(fs.readFileSync(L.flowDir(dir) + '/questions.json', 'utf8'));
-    for (const x of q.questions || []) { names.push(x.label); for (const o of x.options || []) names.push(o.title); }
+    // Every set the page can show: the questions and follow-ups, in English and in its Hebrew text (`he`).
+    for (const set of [q, q.he || {}]) for (const x of [].concat(set.questions || [], set.followUps || [])) { if (!x) continue; names.push(x.label); for (const o of x.options || []) names.push(o && o.title); }
   } catch { /* no page file: nothing it can name */ }
   const word = (n) => new RegExp('(?<![\\p{L}\\p{N}])' + n.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?![\\p{L}\\p{N}])', 'iu');
   return !names.some((n) => typeof n === 'string' && n.trim().length > 1 && word(n).test(text));
