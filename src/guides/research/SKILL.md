@@ -16,8 +16,9 @@ applies: any task
 
 ## Look first
 
-- The project's research index, findings record and decision records first. If the answer exists, return it with its path
-  and confidence, and say if its review date has passed. Much reading goes to the `researcher` agent.
+- The project's research index (`docs/research/INDEX.md` where it exists) first, then the findings record and decision
+  records. If the answer exists, reuse the topic's main document: return it with its path and confidence. Past its review date
+  it is overdue: re-check its key claims and update it before you use it. Much reading goes to the `researcher` agent.
 
 ## Where to look
 
@@ -50,7 +51,9 @@ Check facts and numbers with `checking-claims` before you send. Do not pad.
 
 ## File the result
 
-- Same task: the report with its header in the research folder, its index row, its findings with permanent ids.
+- Same task: the report in the research folder, in the format its README gives (header, Summary first, findings with permanent
+  ids, Not verified), and its index row (`node src/scripts/research.js --write` where it exists).
+- A topic that has a main document: update that main document, or add a sub-document that names it; never a copy.
 - Nothing is deleted: an outdated report is marked replaced. A fact with no source is judgement, not knowledge.
 - Reviewed by the `research-auditor` agent, never by its writer. Before a release, one line: reports past their review
   date, duplicates, broken links, research no task used for 60 days.

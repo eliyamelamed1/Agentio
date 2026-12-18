@@ -19,6 +19,9 @@ number, list what no source supports, and check it is filed the way the `researc
 says (its folder and header, its row in the index, its findings with ids) [res-filed]. Write your part of the review record
 with the Write tool, under your signed header.
 
+Run `node src/scripts/research.js --check` where it exists: it names a missing header field, Summary or Not verified part,
+a second main document of a topic, and a stale index.
+
 ## The record
 
 Every research finding has a permanent id and exactly one status:
