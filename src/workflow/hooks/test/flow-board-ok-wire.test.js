@@ -93,5 +93,5 @@ test('a start the hook did not see grants nothing, whatever its own GitHub tool 
 test('a start with no issue reads no issue and says nothing about the board', () => {
   github([ANSWERS, PLAN, comment('approved', 30)]); const d = repo();
   process.env.AGENTIO_ISSUE_OPEN = '0';
-  try { const r = cli(d, 'start', 'feature', 'add login'); assert.equal(r.code, 0, r.err); assert.doesNotMatch(r.out + r.err, /Board approval/); assert.doesNotMatch(calls(), /issues\/5/); assert.equal(state(d).mode, undefined); } finally { delete process.env.AGENTIO_ISSUE_OPEN; }
+  try { const r = cli(d, 'start', 'feature', 'add login'); assert.equal(r.code, 0, r.err); assert.doesNotMatch(r.out + r.err, /Board approval/); assert.doesNotMatch(calls(), /"api repos\/o\/r\/issues\/5"/, 'the issue itself is read only for the approval (an earlier test\'s writer may still write its comment)'); assert.equal(state(d).mode, undefined); } finally { delete process.env.AGENTIO_ISSUE_OPEN; }
 });

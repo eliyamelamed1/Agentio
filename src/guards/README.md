@@ -80,9 +80,11 @@ spellings it does not read, left to the seals and the result checks:
 - `CDPATH` set in an earlier call: the hook sees only its own environment and the line itself.
 - The owner's own acts on a task's issue (the comment `approved`, taking `On hold` off; `no-bypass`): only `gh` forms that spell
   the word or the label on the command line are read. A body read from a file (`--input`, `--body-file`), `gh api graphql`, `curl`
-  with a token, another program, a comment tool that is not the shell (an MCP tool), a stand-in `gh` on the PATH or a repointed
-  `origin` are not. In a cloud session GitHub itself marks an agent's comment as made through an app, so it never counts; on the
-  owner's own computer the receipt names the comment (`STATE status`).
+  with a token, another program, a comment tool that is not the shell (an MCP tool) or a repointed `origin` are not. The approval
+  itself is read from GitHub by this hook, in Claude Code's own environment, never by the agent's `STATE start` command (whose PATH
+  is the agent's); a stand-in `gh` put in a folder that is already on Claude Code's own PATH is still not seen. In a cloud session
+  GitHub itself marks an agent's comment as made through an app, so it never counts; on the owner's own computer the receipt
+  names the comment (`STATE status`).
 
 ## The rules
 

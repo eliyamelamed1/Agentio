@@ -7,6 +7,7 @@
 // (the owner approved what was written then). Anything else, GitHub unreadable included, grants nothing and says why.
 // Not a sandbox (docs/decisions/0018): on the owner's own computer an agent holding the owner's login can still forge the comment
 // by a way the shell rule (guards/rules/no-bypass.js) does not see; the receipt names the comment so a forged one shows.
+// decide() is the rule; read() asks GitHub; witness() and taken() pass the reading from the hook to the start (below).
 const SINCE = '2026-12-18T00:00:00Z'; // an "approved" written before this rule existed never meant "run alone"
 const HOLD = 'On hold';
 const WORD = /^approved[.!]?$/i; // the whole comment
