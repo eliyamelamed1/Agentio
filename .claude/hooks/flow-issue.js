@@ -178,6 +178,7 @@ function unlock(dir) { fs.rmSync(lockFile(dir), { force: true }); }
 function columnFor(state) {
   const p = state && state.phase;
   if (!p || !state.active) return null;
+  if (state.approvedCard) return 'In progress'; // taken from Approved (task): no interview, it is being built
   if (p === 'questions') return 'Task enrichment (interview + plan)';
   if (p === 'plan') return state.approvals && state.approvals.plan ? 'Approved (task)' : 'Task enrichment (interview + plan)';
   return 'In progress';
@@ -226,7 +227,8 @@ const CLAIM_FREE_MS = 3 * 3600e3;
 const CHECK_S = 10;
 const BEFORE_BUILD = ['questions', 'plan', 'reproduce'];
 const me = () => process.env.CLAUDE_CODE_SESSION_ID || process.env.AGENTIO_SESSION_ID || 'pid-' + process.ppid;
-/** Another session's claim on issue n, changed under 3 hours ago: { refuse }. GitHub unreachable: { line } (the flow goes on). Else {}. */
+/** Another session's claim on issue n, changed under 3 hours ago: { refuse }. GitHub unreachable: { line } (the flow goes on). Else {}.
+ *  approved: the issue sits in the column Approved (task), so the flow skips the interview stop (BOARD.md). */
 function claimCheck(dir, n) {
   if (!(n >= 1)) return {};
   const until = Date.now() + CHECK_S * 1000;
@@ -235,11 +237,13 @@ function claimCheck(dir, n) {
   const found = t.ok ? findComment(t.repo, n, until, t.login) : t;
   if (!found.ok) return { line: '[flow-issue] Could not read the claim on issue #' + n + ' (' + found.why + '). Going on.' };
   const body = found.comment ? String(found.comment.body || '') : undefined;
+  const lab = api([`repos/${t.repo}/issues/${n}/labels`], null, until); // unreadable: not approved, the interview stays
+  const approved = lab.ok && Array.isArray(lab.json) && lab.json.some((l) => l && l.name === COLUMNS[2]);
   const m = /\*\*Claimed by:\*\* (\S+)/.exec(body || '');
-  if (!m || m[1] === me()) return { body };
+  if (!m || m[1] === me()) return { body, approved };
   const age = Date.now() - Date.parse(found.comment.updated_at || 0);
-  if (!(age < CLAIM_FREE_MS)) return { body };
-  return { body, refuse: 'Issue #' + n + ' is claimed by session ' + m[1] + ' (its Flow state changed ' + Math.round(age / 60000) + ' min ago): another agent is building it. Pick another task, or wait until its Flow state has had no change for 3 hours.' };
+  if (!(age < CLAIM_FREE_MS)) return { body, approved };
+  return { body, approved, refuse: 'Issue #' + n + ' is claimed by session ' + m[1] + ' (its Flow state changed ' + Math.round(age / 60000) + ' min ago): another agent is building it. Pick another task, or wait until its Flow state has had no change for 3 hours.' };
 }
 /** At the start of building (any step after the plan): checks, then claims the issue for this session. Changes state.claim only. */
 function claim(dir, state) {

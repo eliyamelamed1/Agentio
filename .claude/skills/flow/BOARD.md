@@ -10,7 +10,7 @@ Todo → Task enrichment → Approved (task) → In progress → Approved (Resul
 |---|---|---|---|
 | **Todo** | agent | Takes the issue, sets the label `Task enrichment`. | at once |
 | **Task enrichment** | agent + owner | Interview, then the enriched plan (below). | the plan comment is written: label `Approved (task)` |
-| **Approved (task)** | agent | Waits in board order. A free agent takes the next one from the top. | taken: label `In progress` |
+| **Approved (task)** | agent | Waits in board order. A free agent takes the next one from the top (`start --issue N`): no interview stop; the agent decides from `docs/README.md` and the issue, writes each choice and its why under `## Choices` in `.flow/DECISIONS.md`, and the pull request lists them. | taken: label `In progress` |
 | **In progress** | agent alone | Builds it to the end as stacked pull requests (below). | every pull request is green and merged into `develop`: label `Staging`; the issue closes. A Plan card whose result is built but not merged yet: label `Approved (Result)` |
 | **Approved (Result)** | owner | Only what is not merged yet: the result is checked before the merge. | merged into `develop`: `Staging` |
 | **Staging**, **Production** | release | Staging: everything merged into `develop`. Production: released to `main`. | released |
@@ -22,7 +22,7 @@ Todo → Task enrichment → Approved (task) → In progress → Approved (Resul
 1. **Read first:** the issue body and every comment (they bind), `docs/README.md`, the decisions index, the code the task touches. Never ask what is decided there.
 2. **Interview the owner** until nothing is left open: each question has 2 to 4 options, each option its pros and cons, and the agent's pick with one line of why. A fact the agent can look up is never a question.
 3. **Visual change:** before the plan, show the owner a before/after page (below) and wait for the pick.
-4. **Enriched plan**, one issue comment headed `Enriched plan`: why, what, the files, acceptance, an estimate in minutes and changed lines. Over 60 minutes or 400 lines: split it into stacked pull requests and say where each one ends.
+4. **Enriched plan**, one issue comment headed `Enriched plan`, behaviour first (issue 125): what the owner gets ("When X → Y", what they see, what they no longer do), then why, then short: the files, acceptance, an estimate in minutes and changed lines. Over 60 minutes or 400 lines: split it into stacked pull requests and say where each one ends.
 5. Set the label `Approved (task)`.
 
 ## Flow state and the claim
@@ -45,4 +45,4 @@ Every visual change is shown to the owner **before** it is built: one page, publ
 - **Stacked pull requests**, each small: the first into `develop`, each next one on the one before. The body says what changed, the choices made, and `Closes #<issue>` on the last one.
 - **Release:** `develop` is where work lands, `main` is what is released. One pull request from `develop` to `main` stays open (`.github/workflows/release.yml`), listing the pull requests since the last release; the owner merges it.
 - **Never** push to `main` or `develop`, force-push or skip a check; GitHub's required checks are the gate (0027).
-- **Green:** a green pull request merges by GitHub's own auto-merge, which `STATE ship` turns on when the base branch has required checks (branch protection or a ruleset); there is no merge Action. Bottom of the stack first: a stacked part gets auto-merge only after the part below merged (`STATE ship --part N` again); the release pull request is the owner's merge. A red one is fixed, never merged. The last merge closes the issue.
+- **Green:** a green pull request merges by the auto-merge Action (`.github/workflows/auto-merge.yml`, decision 0027 as amended): `STATE ship` adds the `auto-merge` label when the base branch has required checks (branch protection or a ruleset), and the Action merges a labeled pull request once GitHub reports it clean, from any session and also when it was already green; after the merge it starts board, board-pages, release and ci. Bottom of the stack first: a stacked part gets auto-merge only after the part below merged (`STATE ship --part N` again); the release pull request is the owner's merge. A red one is fixed, never merged. The last merge closes the issue.
