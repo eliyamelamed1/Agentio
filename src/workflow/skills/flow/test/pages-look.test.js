@@ -6,7 +6,9 @@
 // The Hebrew switch changes the UI strings (rtl, Heebo); the data of a page (its titles, rules, tickets) stays in the language it was written in.
 const test = require('node:test'); const assert = require('node:assert');
 const fs = require('fs'); const path = require('path');
-const { chromium } = require('playwright');
+// The browser test needs Playwright; where it is not installed (GitHub CI installs no packages) it is skipped, saying why.
+const chromium = (() => { try { return require('playwright').chromium; } catch (e) { return null; } })();
+const NO_BROWSER = chromium ? false : 'Playwright is not installed here: the real-browser check runs where it is';
 const { planPage } = require('../parts/plan.js');
 const { buildPage } = require('../parts/build.js');
 const { resultPage } = require('../parts/result.js');
@@ -81,7 +83,7 @@ async function open(browser, file, viewport, hebrew) {
   return page;
 }
 
-test('Pages look — when the plan, build and result pages are built — should carry the theme, language switch and the shared footer', async () => {
+test('Pages look — when the plan, build and result pages are built — should carry the theme, language switch and the shared footer', { skip: NO_BROWSER }, async () => {
   const dir = require('../../../../../test/tmp.js').make('pages-look-'); // the one way a test makes a temp folder
   const files = {};
   Object.entries(Object.assign({ interview: interviewHtml }, PAGES)).forEach(([name, make]) => { files[name] = path.join(dir, name + '.html'); fs.writeFileSync(files[name], make()); });

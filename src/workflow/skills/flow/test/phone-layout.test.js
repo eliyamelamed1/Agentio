@@ -5,7 +5,9 @@
 // buttons. On every page and at every width: no page marks (the typed `flow page ...` verbs still work; only the page UI went).
 const test = require('node:test'); const assert = require('node:assert');
 const fs = require('fs'); const path = require('path');
-const { chromium } = require('playwright');
+// The browser test needs Playwright; where it is not installed (GitHub CI installs no packages) it is skipped, saying why.
+const chromium = (() => { try { return require('playwright').chromium; } catch (e) { return null; } })();
+const NO_BROWSER = chromium ? false : 'Playwright is not installed here: the real-browser check runs where it is';
 const { planPage } = require('../parts/plan.js');
 const { buildPage } = require('../parts/build.js');
 const { resultPage } = require('../parts/result.js');
@@ -88,7 +90,7 @@ async function desktopChecks(page, name, who) {
   assert.deepEqual(f.others, [], who + ': the footer holds only the page\'s buttons');
 }
 
-test('Phone layout — when a page is opened at phone width — should keep the top bar to one line and the footer to one row, with no marks', async () => {
+test('Phone layout — when a page is opened at phone width — should keep the top bar to one line and the footer to one row, with no marks', { skip: NO_BROWSER }, async () => {
   const dir = require('../../../../../test/tmp.js').make('phone-layout-'); // the one way a test makes a temp folder
   const files = {};
   for (const [name, make] of Object.entries(PAGES)) { files[name] = path.join(dir, name + '.html'); fs.writeFileSync(files[name], make()); }

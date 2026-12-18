@@ -5,7 +5,9 @@
 // the footer is one box on every screen, and no English shows except the command words.
 const test = require('node:test'); const assert = require('node:assert');
 const fs = require('fs'); const path = require('path');
-const { chromium } = require('playwright');
+// The browser tests need Playwright; where it is not installed (GitHub CI installs no packages) they are skipped, saying why.
+const chromium = (() => { try { return require('playwright').chromium; } catch (e) { return null; } })();
+const NO_BROWSER = chromium ? false : 'Playwright is not installed here: the real-browser check runs where it is';
 const I = require('../parts/interview.js');
 const V = require('../parts/validate.js');
 
@@ -126,7 +128,7 @@ async function chooseRecommendedUntilCheck(page) {
 }
 
 const TMP = require('../../../../../test/tmp.js'); // the one way a test makes a temp folder (test/tmp-leak.test.js)
-test('Interview look — when built and opened in Hebrew — should start on Understand, keep one footer, show no English but commands', async () => {
+test('Interview look — when built and opened in Hebrew — should start on Understand, keep one footer, show no English but commands', { skip: NO_BROWSER }, async () => {
   const dir = TMP.make('iv-look-');
   const file = path.join(dir, 'interview.html');
   fs.writeFileSync(file, I.interviewPage(liveData()));
@@ -176,7 +178,7 @@ test('Interview look — when built and opened in Hebrew — should start on Und
   } finally { await browser.close(); fs.rmSync(dir, { recursive: true, force: true }); }
 });
 
-test('Interview look — in English with no `he` object — opens on Understand and Next reaches the questions', async () => {
+test('Interview look — in English with no `he` object — opens on Understand and Next reaches the questions', { skip: NO_BROWSER }, async () => {
   const dir = TMP.make('iv-look-');
   const file = path.join(dir, 'interview.html');
   const d = liveData(); delete d.he; fs.writeFileSync(file, I.interviewPage(d));
