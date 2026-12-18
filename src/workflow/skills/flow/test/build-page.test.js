@@ -36,12 +36,12 @@ test('explain needs proof that ran, a review and a lesson with a quiz', () => {
   d = fx('explain'); d.lesson.quiz[0].answer = 7; assert.match(B.validate('explain', d).join('|'), /answer/);
   d = fx('explain'); d.changes = []; assert.match(B.validate('explain', d).join('|'), /change/);
 });
-test('questions: 2 to 4 options, no default, 1 to 5 questions', () => {
+test('questions: 2 to 4 options, no default, 1 to 12 questions', () => {
   let d = fx('questions'); d.questions[0].options.pop(); assert.match(B.validate('questions', d).join('|'), /options/);
   assert.deepEqual(B.validate('questions', fx('questions')), []);
   d = fx('questions'); d.questions[1].options[0].default = true; assert.match(B.validate('questions', d).join('|'), /no option is a default/);
   d = fx('questions'); d.questions = []; assert.match(B.validate('questions', d).join('|'), /at least one question/);
-  d = fx('questions'); d.questions = Array(6).fill(d.questions[0]).map((q, i) => Object.assign(clone(q), { key: 'k' + i })); assert.match(B.validate('questions', d).join('|'), /5/);
+  d = fx('questions'); d.questions = Array(13).fill(d.questions[0]).map((q, i) => Object.assign(clone(q), { key: 'k' + i })); assert.match(B.validate('questions', d).join('|'), /limit 12/);
 });
 test('text cannot break out of the page', () => {
   const d = fx('plan'); d.spec.why = 'a </script><script>alert(1)</script> <b>b</b>'; d.spec.afterPic = [{ t: '<img src=x onerror=alert(1)>' }];
