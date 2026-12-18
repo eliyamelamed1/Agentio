@@ -99,12 +99,12 @@ test('the close message does not say "files changed" when only the records and t
     const w = homeRepo(); fs.writeFileSync(w.home + '/install.js', '// the kit installer\n'); fs.mkdirSync(w.home + '/docs', { recursive: true }); fs.writeFileSync(w.home + '/docs/guide.html', 'old\n');
     if (git) { cp.spawnSync('git', ['init', '-q'], { cwd: w.home }); cp.spawnSync('git', ['-c', 'user.email=t@t', '-c', 'user.name=t', 'add', '-A'], { cwd: w.home }); cp.spawnSync('git', ['-c', 'user.email=t@t', '-c', 'user.name=t', 'commit', '-qm', 'first'], { cwd: w.home }); }
     at(w.home, 'explain'); setState(w.home, { verified: true, verifiedOutside: HM.outsideHash(w.home) });
-    for (const [rel, text] of [['docs/decisions/0001-x.md', rec('# 0001 X', today())], ['docs/decisions/INDEX.md', 'index\n'], ['docs/flow-stats/' + today() + '-x.json', '{}\n'], ['docs/guide.html', 'rebuilt\n']]) {
+    for (const [rel, text] of [['docs/decisions/0001-x.md', rec('# 0001 X', today())], ['docs/decisions/INDEX.md', 'index\n'], ['docs/flow-stats/' + today() + '-x.json', '{}\n'], ['docs/guide.html', 'rebuilt\n'], ['docs/flow-runs/' + today() + '-x/result.html', '<html>\n']]) {
       fs.mkdirSync(path.dirname(w.home + '/' + rel), { recursive: true }); fs.writeFileSync(w.home + '/' + rel, text);
     }
     const out = hsay(w.home, w.home, 'ok').out;
     assert.equal(state(w.home).active, false, out); assert.doesNotMatch(out, /Files changed since the last green check/, (git ? 'git: ' : 'no git: ') + out);
-    assert.match(out, /Now run `node install\.js --home`: /);
+    assert.match(out, /\[flow\] Ship refreshes \.claude\/ itself/);
     fs.writeFileSync(w.home + '/src.js', 'a real change\n'); assert.notEqual(HM.outsideHash(w.home), state(w.home).verifiedOutside, 'any other file still counts');
   }
 });

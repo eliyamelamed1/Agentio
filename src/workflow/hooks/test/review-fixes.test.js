@@ -84,8 +84,8 @@ test('the "update the plan in place" line: shown in a flow with an approved plan
 });
 
 // ---- 6. the install line at close: the content outside .claude/, not the diff against HEAD ----
-const LINE = /Now run `node install\.js --home`/;
-const CHANGED = /\[flow\] Files changed since the last green check: run the checks, then node install\.js --home/;
+const LINE = /\[flow\] Ship refreshes \.claude\/ itself/;
+const CHANGED = /\[flow\] Files changed since the last green check: ship refuses to refresh \.claude\//;
 function gitHome() {
   const w = homeRepo(); fs.writeFileSync(w.home + '/install.js', '// the kit installer\n'); fs.writeFileSync(w.home + '/src.js', 'one\n');
   git(w.home, 'init', '-q'); commitAll(w.home, 'first'); return w;

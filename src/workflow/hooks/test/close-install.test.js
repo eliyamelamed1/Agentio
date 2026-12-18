@@ -1,10 +1,10 @@
 'use strict';
-// T3: the home's own flow closes with the user's approval of the result: the closing message says to run `node install.js --home` now
+// T3: the home's own flow closes with the user's approval of the result: the closing message says ship refreshes .claude/ itself
 // (its plan's files waited in .claude/, scripts/install/waiting.js), only when nothing outside .claude/ changed since the last green verify.
 const test = require('node:test'); const assert = require('node:assert');
 const { fs, at, state, setState, homeRepo, hsay, project, cli } = require('./helper');
 const H = require('../flow-home');
-const LINE = /Now run `node install\.js --home`/;
+const LINE = /\[flow\] Ship refreshes \.claude\/ itself/;
 
 /** A home with install.js whose own flow waits at the explain stop, its last green verify recorded as `outside` (a tree hash or none). */
 function closing(outside) {
@@ -13,15 +13,21 @@ function closing(outside) {
   return w;
 }
 
-test('the home\'s own flow closes with an unchanged tree: the message says to run install.js --home now', () => {
+test('the home\'s own flow closes with an unchanged tree: the message says ship refreshes .claude/, no install by hand', () => {
   const w = closing(); const r = hsay(w.home, w.home, 'ok');
   assert.equal(state(w.home).active, false, r.out); assert.match(r.out, /The user approved the result/);
-  assert.match(r.out, LINE); assert.doesNotMatch(r.out, /if the tree is as verified/);
+  assert.match(r.out, LINE); assert.doesNotMatch(r.out, /Now run `node install\.js --home`/);
 });
 
-test('a change outside .claude/ since the last green verify: no install line', () => {
+test('a change outside .claude/ since the last green verify: ship will refuse, said in one line', () => {
   const w = closing('0000000000000000000000000000000000000000'); const r = hsay(w.home, w.home, 'ok');
   assert.equal(state(w.home).active, false, r.out); assert.doesNotMatch(r.out, LINE);
+  assert.match(r.out, /Files changed since the last green check: ship refuses to refresh \.claude\//);
+});
+
+test('an auto run\'s result folder written after the green verify does not count as a change', () => {
+  const w = closing(); fs.mkdirSync(w.home + '/docs/flow-runs/2026-12-18-x', { recursive: true }); fs.writeFileSync(w.home + '/docs/flow-runs/2026-12-18-x/result.html', '<html>\n');
+  const r = hsay(w.home, w.home, 'ok'); assert.equal(state(w.home).active, false, r.out); assert.match(r.out, LINE);
 });
 
 test('a change inside .claude/ only does not count: the line stays', () => {
@@ -29,9 +35,9 @@ test('a change inside .claude/ only does not count: the line stays', () => {
   const r = hsay(w.home, w.home, 'ok'); assert.equal(state(w.home).active, false, r.out); assert.match(r.out, LINE);
 });
 
-test('no green verify recorded: the line says "if the tree is as verified"', () => {
+test('no green verify recorded: the line says ship will refuse to refresh .claude/', () => {
   const w = closing(null); const r = hsay(w.home, w.home, 'ok');
-  assert.equal(state(w.home).active, false, r.out); assert.match(r.out, /Now run `node install\.js --home`, if the tree is as verified/);
+  assert.equal(state(w.home).active, false, r.out); assert.match(r.out, /No green check is recorded: ship refuses to refresh \.claude\//);
 });
 
 test('a project\'s flow closing, or a home without install.js: no install line', () => {
