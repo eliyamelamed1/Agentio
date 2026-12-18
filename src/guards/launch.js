@@ -20,7 +20,8 @@ const L = engine('flow-lib'); const H = engine('flow-home'); const T = engine('f
 const F = require('./firings'); const RO = require('./rules-off');
 // SubagentStart/SubagentStop: the helper ledger only (flow-proof's rule, flow-helpers.js); never blocked, nothing printed.
 // PreCompact/SessionStart (ADD_ONLY): text only (flow-compact's rule): never blocked, the text capped at COMPACT_MAX and logged.
-const EVENTS = ['UserPromptSubmit', 'PreToolUse', 'Stop', 'SubagentStart', 'SubagentStop', 'PreCompact', 'SessionStart'];
+// PostToolUse (the comments and notifications tools only): a page press read from the tool's output (flow-press.js); never blocked.
+const EVENTS = ['UserPromptSubmit', 'PreToolUse', 'Stop', 'SubagentStart', 'SubagentStop', 'PreCompact', 'SessionStart', 'PostToolUse'];
 const ADD_ONLY = ['PreCompact', 'SessionStart'];
 const COMPACT_MAX = 10000; // Claude Code's cap on the text of either event (documented)
 const ENGINE = ['flow-turn', 'flow-guard', 'flow-proof', 'independence']; // the engine's safety: never switched off, always first
@@ -64,6 +65,9 @@ const textOf = (x) => String(x || '').replace(/\n+$/, '');
 /** Runs one event. Returns { code, stdout, stderr }; never throws. */
 function launch(event, input) {
   input = input && typeof input === 'object' ? input : {};
+  if (event === 'PostToolUse') { // fail open: a press it cannot read stays unread, the tool's result is never held back
+    try { F.seen(L.projectDir(input), event, input); return { code: 0, stdout: engine('flow-press').run(Object.assign({}, input, { hook_event_name: event })), stderr: '' }; } catch (e) { return { code: 0, stdout: '', stderr: '[guards] flow-press: ' + String(e.message || e).split('\n')[0] + '\n' }; }
+  }
   // Only the person's own words are a prompt (flow-said): a wake envelope, a system notice or a relay never answers or approves.
   if (event === 'UserPromptSubmit' && 'prompt' in input) input = Object.assign({}, input, { prompt: engine('flow-said').said(input.prompt) });
   const root = L.projectDir(input); const home = H.isHome(root) ? root : null;

@@ -6,7 +6,7 @@ const fs = require('fs'); const os = require('os'); const path = require('path')
 const { ROOT, U, fwd, REPO_CLAUDE } = require('./util');
 const MIN_NODE = 18;
 const OK = '✓'; const BAD = '✗'; const UNK = '?';
-const EV_SHORT = { UserPromptSubmit: 'prompt', PreToolUse: 'tool', Stop: 'stop', SubagentStart: 'helper start', SubagentStop: 'helper stop', PreCompact: 'compact', SessionStart: 'after compact' };
+const EV_SHORT = { UserPromptSubmit: 'prompt', PreToolUse: 'tool', Stop: 'stop', SubagentStart: 'helper start', SubagentStop: 'helper stop', PreCompact: 'compact', PostToolUse: 'page press', SessionStart: 'after compact' };
 // "hooks seen" asks for these three: the helper events fire only when a sub-agent runs ("sub-agent ids" says whether one was seen), the
 // compaction ones only when the session is shortened.
 const SEEN = ['UserPromptSubmit', 'PreToolUse', 'Stop'];

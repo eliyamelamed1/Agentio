@@ -16,7 +16,7 @@ const read = (f) => fs.readFileSync(f, 'utf8');
 const json = (f) => JSON.parse(read(f));
 const OURS = /[\\/]hooks[\\/]flow-(turn|guard|proof)\.js|[\\/]guards[\\/]launch\.js/;
 const handlers = (s, ev) => ((s.hooks || {})[ev] || []).flatMap((g) => g.hooks || []);
-const EVENTS = ['UserPromptSubmit', 'PreToolUse', 'Stop', 'SubagentStart', 'SubagentStop', 'PreCompact', 'SessionStart']; // one launcher each
+const EVENTS = ['UserPromptSubmit', 'PreToolUse', 'Stop', 'SubagentStart', 'SubagentStop', 'PreCompact', 'SessionStart', 'PostToolUse']; // one launcher each
 const ourCount = (s) => EVENTS.reduce((n, ev) => n + handlers(s, ev).filter((h) => OURS.test(h.command)).length, 0);
 const MINE = { hooks: { Stop: [{ hooks: [{ type: 'command', command: 'echo mine' }] }], PreToolUse: [{ matcher: 'Bash', hooks: [{ type: 'command', command: 'node workflow-guard.js' }, { type: 'command', command: 'node mine.js' }] }] }, model: 'x' };
 
@@ -26,7 +26,7 @@ test('Install twice: the repo keeps its own hooks, ours are added once, a second
   const s = json(w.repo + '/.claude/settings.json');
   assert.equal(s.model, 'x'); assert.equal(ourCount(s), EVENTS.length);
   for (const ev of EVENTS) assert.equal(handlers(s, ev).find((h) => OURS.test(h.command)).command, 'node "${CLAUDE_PROJECT_DIR}/.claude/guards/launch.js" ' + ev, ev);
-  for (const ev of ['SubagentStart', 'SubagentStop', 'PreCompact', 'SessionStart']) assert.equal(handlers(s, ev).find((h) => OURS.test(h.command)).timeout, 15, ev);
+  for (const ev of ['SubagentStart', 'SubagentStop', 'PreCompact', 'SessionStart', 'PostToolUse']) assert.equal(handlers(s, ev).find((h) => OURS.test(h.command)).timeout, 15, ev);
   // The two compaction moments only add text: the summary's instructions, and the state given back after a compaction (matcher compact).
   assert.equal(s.hooks.SessionStart[0].matcher, 'compact'); assert.equal(s.hooks.PreCompact[0].matcher, undefined, 'a typed and an automatic compaction');
   assert.equal(handlers(s, 'Stop').length, 2); assert.equal(handlers(s, 'Stop')[0].command, 'echo mine');
