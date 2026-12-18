@@ -97,17 +97,28 @@ function decidedHtml(decided) {
     + ' — not asked again</summary><ul class="dots">' + lines.map((x) => '<li>' + esc(x) + '</li>').join('') + '</ul></details>';
 }
 
+// the data the page's script holds (the const D), from data that already passed validate()
+function pageData(data) {
+  const follow = (data.followUps || []).slice(0, MAX_EXTRA);
+  const Q = (data.questions || []).map((q) => toQ(q, false)).concat(follow.map((q) => toQ(q, true)));
+  const rb = data.readBack || {};
+  return { title: data.title || 'Interview', sure: typeof data.sure === 'number' ? data.sure : null, who: rb.who || '', examples: rb.examples || [], notDoing: rb.notDoing || [], q: Q };
+}
+
 // ctx (optional) = { markName }: the project in a home, named in the marks' lines
+// `look: "live"` (opt-in) builds the page below, then dresses it (parts/interview-live.js); no `look` gives the page exactly as before
 function interviewPage(data, ctx) {
   const errs = validate('questions', data);
   if (errs.length) throw new Error('interview data refused: ' + errs.join('; '));
   if (!(data.questions || []).length) throw new Error('interview data refused: questions: at least one question is needed');
-  const follow = (data.followUps || []).slice(0, MAX_EXTRA);
-  const Q = (data.questions || []).map((q) => toQ(q, false)).concat(follow.map((q) => toQ(q, true)));
-  const rb = data.readBack || {};
-  const title = data.title || 'Interview';
-  const D = { title, sure: typeof data.sure === 'number' ? data.sure : null, who: rb.who || '', examples: rb.examples || [], notDoing: rb.notDoing || [], q: Q };
+  return data.look === 'live' ? require('./interview-live.js').livePage(data, ctx, plainPage, pageData) : plainPage(data, ctx);
+}
 
+function plainPage(data, ctx) {
+  const D = pageData(data);
+  const Q = D.q;
+  const follow = Q.filter((q) => q.extra);
+  const title = D.title;
   const order = view.showOrder(Q);
   const cur = order[0];
   const q = Q[cur];
