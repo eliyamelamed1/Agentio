@@ -211,10 +211,16 @@ if (verb === 'start') {
   state = { active: true, paused: false, type, task: words.join(' ').trim() || (card && card.title) || '', phases: L.TYPES[type], phase: L.TYPES[type][0], approvals: { plan: false, explain: false }, tasks: [], current: null, proofRounds: 0, reviewRounds: 0, verified: false, started: new Date().toISOString() };
   if (issueNo) state.issue = issueNo;
   if (board && board.ok) { // Auto mode and the interview, by the owner's own comment on the issue: the same receipts a typed pick leaves
-    const said = 'board approval: ' + board.url; const kept = { at: new Date().toISOString(), prompt: said, by: 'board' };
-    state.mode = 'auto'; state.asked = true; state.answered = true; state.receipts = { mode: kept, answers: kept }; if (board.title) state.task = board.title;
+    const said = 'board approval: ' + board.url;
+    const kept = { at: new Date().toISOString(), prompt: said, by: 'board' };
+    state.mode = 'auto';
+    state.asked = true;
+    state.answered = true;
+    state.receipts = { mode: kept, answers: kept };
+    if (board.title) state.task = board.title;
     try { L.guard('receipts').record(dir, { session_id: process.env.CLAUDE_CODE_SESSION_ID || null, prompt: said }, 'auto mode and the interview answers, by the owner\'s board approval of issue #' + issueNo); } catch (e) { /* no guards installed */ }
-    fs.mkdirSync(F, { recursive: true }); fs.writeFileSync(F + '/DECISIONS.md', '# Decisions\n\n## Owner answers\n\nFrom the issue\'s Interview answers comment; the owner approved it and the plan below on ' + board.at + ' (' + board.url + ').\n\n' + board.answers.replace(/^#+\s.*$/gm, '').trim() + '\n\n## Enriched plan (from the issue)\n\n' + board.plan.replace(/^(#+)\s/gm, '##$1 ').trim() + '\n');
+    fs.mkdirSync(F, { recursive: true });
+    fs.writeFileSync(F + '/DECISIONS.md', '# Decisions\n\n## Owner answers\n\nFrom the issue\'s Interview answers comment; the owner approved it and the plan below on ' + board.at + ' (' + board.url + ').\n\n' + board.answers.replace(/^#+\s.*$/gm, '').trim() + '\n\n## Enriched plan (from the issue)\n\n' + board.plan.replace(/^(#+)\s/gm, '##$1 ').trim() + '\n');
   }
   else state.issueWanted = true; // the GitHub issue the Flow state comment mirrors into; none given: the flow opens one (flow-issue.js)
   state.kitBase = K.snapshot(root); state.switches = L.switchesAt(dir); // the tamper check compares against the kit as it is when the flow opens; an owner's switch false now stays false (flow-lib switchFloor)

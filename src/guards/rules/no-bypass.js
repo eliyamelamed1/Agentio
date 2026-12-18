@@ -19,22 +19,29 @@ const PROTECTED = /\/branches\/[^/]+\/protection|\/rulesets/;
 const APPROVE = 'the comment "approved" on an issue is the owner\'s own act: it lets the task run alone, so only the owner writes it. Tell the owner the task is ready.';
 const RELEASE = 'taking the On hold label off a task is the owner\'s own act: only the owner releases a held task. Leave the task and take another.';
 const OWN = [APPROVE, RELEASE];
-const WORD = /^\s*approved[.!]?\s*$/i; const HOLD = /^on(?:%20|\+|\s)hold$/i;
-const TEXT_FLAG = /^(?:--body|-b|--comment|-c)$/; const UNLABEL = /^--remove-label$/;
+const WORD = /^\s*approved[.!]?\s*$/i;
+const HOLD = /^on(?:%20|\+|\s)hold$/i;
+const TEXT_FLAG = /^(?:--body|-b|--comment|-c)$/;
+const UNLABEL = /^--remove-label$/;
 /** a: the words after `gh`. The owner's own act it would do, or null. */
 function ownerAct(a) {
   for (let i = 0; i < a.length; i++) {
-    const w = a[i]; const eq = /^(--[a-z-]+)=([\s\S]*)$/.exec(w); const flag = eq ? eq[1] : w; const value = eq ? eq[2] : a[i + 1];
+    const w = a[i];
+    const eq = /^(--[a-z-]+)=([\s\S]*)$/.exec(w);
+    const flag = eq ? eq[1] : w;
+    const value = eq ? eq[2] : a[i + 1];
     if (TEXT_FLAG.test(flag) && WORD.test(value || '')) return APPROVE;
     if (/(?:^|=|^-[fF])body=\s*approved[.!]?\s*$/i.test(w)) return APPROVE; // gh api -f body=approved, --field=body=approved, -fbody=approved
     if (UNLABEL.test(flag) && String(value || '').split(',').some((l) => HOLD.test(l.trim()))) return RELEASE;
   }
-  const label = a.indexOf('label'); if (label >= 0 && /^(delete|edit)$/.test(a[label + 1] || '') && a.slice(label + 2).some((w) => HOLD.test(w))) return RELEASE;
+  const label = a.indexOf('label');
+  if (label >= 0 && /^(delete|edit)$/.test(a[label + 1] || '') && a.slice(label + 2).some((w) => HOLD.test(w))) return RELEASE;
   return null;
 }
 /** a: the words after `gh`. */
 function ghWhy(a) {
-  const own = ownerAct(a); if (own) return own;
+  const own = ownerAct(a);
+  if (own) return own;
   const pr = a.indexOf('pr'); if (pr >= 0 && a[pr + 1] === 'merge' && a.some((w) => /^--admin(=|$)/.test(w))) return 'gh pr merge --admin';
   if (pr >= 0 && a[pr + 1] === 'merge' && !a.includes('--disable-auto')) return MERGE;
   const at = a.findIndex((w) => !/^-/.test(w)); if (a[at] !== 'api') return null;
@@ -47,7 +54,8 @@ function ghWhy(a) {
   }
   const writes = method ? /^(PUT|PATCH|POST|DELETE)$/.test(method) : fields; // gh sends POST once a field is given
   if (writes && /\/pulls\/[^/]+\/merge$/.test(path || '')) return MERGE; // the same merge, through the API
-  // The On hold label taken off through the API: that one label, every label of the issue (DELETE or a PUT that replaces them), or the label itself.
+  // The On hold label taken off through the API: that one label, every label of the issue (DELETE or a PUT that replaces them), or the
+  // label itself.
   if (/^(DELETE|PATCH)$/.test(method || '') && HOLD.test(decodeURIComponent(String(path || '').split('/labels/')[1] || ''))) return RELEASE;
   if (/^(DELETE|PUT)$/.test(method || '') && /\/issues\/[^/]+\/labels$/.test(path || '')) return RELEASE;
   return writes && PROTECTED.test(path || '') ? 'changing the branch protection or the rulesets with gh api' : null;

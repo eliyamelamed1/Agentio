@@ -11,7 +11,9 @@ const SINCE = '2026-12-18T00:00:00Z'; // an "approved" written before this rule 
 const HOLD = 'On hold';
 const WORD = /^approved[.!]?$/i; // the whole comment
 const KINDS = [['Interview answers', /^#+\s*Interview answers\b/i], ['Enriched plan', /^#+\s*Enriched plan\b/i]];
-const PAGE_SIZE = 100; const PAGES_MAX = 5; const LIMIT_S = 20;
+const PAGE_SIZE = 100;
+const PAGES_MAX = 5;
+const LIMIT_S = 20;
 const time = (iso) => Date.parse(String(iso || ''));
 /** The owner's own act: their login, a person, through no app (the field must be there and empty), never edited, after SINCE. */
 const byHand = (c, owner) => !!c && !!c.user && c.user.login === owner && c.user.type === 'User' && 'performed_via_github_app' in c && c.performed_via_github_app === null
@@ -46,12 +48,18 @@ function read(dir, n) {
     if (!name) return { ok: false, why: 'the project is not on GitHub' };
     const until = Date.now() + LIMIT_S * 1000;
     const api = (p) => { const r = require('./flow-report-send').gh(['api', p], '', until, { limit: LIMIT_S }); if (!r.ok) return r; try { return { ok: true, json: JSON.parse(r.out || 'null') }; } catch (e) { return { ok: false, why: 'the GitHub tool gave no JSON' }; } };
-    const repo = api(`repos/${name}`); if (!repo.ok) return { ok: false, why: repo.why };
-    const issue = api(`repos/${name}/issues/${n}`); if (!issue.ok) return { ok: false, why: issue.why };
-    const comments = []; let complete = false;
+    const repo = api(`repos/${name}`);
+    if (!repo.ok) return { ok: false, why: repo.why };
+    const issue = api(`repos/${name}/issues/${n}`);
+    if (!issue.ok) return { ok: false, why: issue.why };
+    const comments = [];
+    let complete = false;
     for (let page = 1; page <= PAGES_MAX && !complete; page++) {
-      const r = api(`repos/${name}/issues/${n}/comments?per_page=${PAGE_SIZE}&page=${page}`); if (!r.ok) return { ok: false, why: r.why };
-      const list = Array.isArray(r.json) ? r.json : []; comments.push(...list); complete = list.length < PAGE_SIZE;
+      const r = api(`repos/${name}/issues/${n}/comments?per_page=${PAGE_SIZE}&page=${page}`);
+      if (!r.ok) return { ok: false, why: r.why };
+      const list = Array.isArray(r.json) ? r.json : [];
+      comments.push(...list);
+      complete = list.length < PAGE_SIZE;
     }
     return decide({ repo: repo.json, issue: issue.json, comments, complete });
   } catch (e) { return { ok: false, why: 'the issue could not be read (' + String((e && e.message) || e).slice(0, 80) + ')' }; }
