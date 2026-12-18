@@ -27,7 +27,25 @@ test('doc.set posts the path and data as JSON with the token', async () => {
   const c = win.calls.find((x) => x.opts.method === 'POST');
   assert.match(c.url, /^\/api\/doc\?t=tok$/);
   assert.match(JSON.stringify(c.opts.headers), /application\/json/);
-  assert.deepEqual(JSON.parse(c.opts.body), { path: 'answers/main', data: { ans: [1] } });
+  assert.deepEqual(JSON.parse(c.opts.body), { path: 'answers/main', data: { ans: [1] }, print: 'p1' });
+});
+
+test('local-db: when the server refuses a save with 409, should show a "questions changed" banner and send no more saves', async () => {
+  const win = fakeWin(() => st([0])); const d = await db(win);
+  win.fetch = async (url, opts) => {
+    win.calls.push({ url, opts: opts || {} });
+    return (opts || {}).method === 'POST' ? { ok: false, status: 409, json: async () => ({}) } : { ok: true, status: 200, json: async () => st([0]) };
+  };
+  d.doc('answers/main').onSnapshot(() => {}, () => {});
+  await assert.rejects(d.doc('answers/main').set({ ans: [1] }));
+  await win.tick();
+  const shown = win.children.filter((n) => !n.hidden);
+  assert.ok(shown.some((n) => /questions changed/i.test(n.textContent) && /reload/i.test(n.textContent)), 'a visible banner');
+  const posts = () => win.calls.filter((x) => x.opts.method === 'POST').length;
+  const before = posts();
+  await assert.rejects(d.doc('threads/q0').set({ msgs: [] }));
+  await assert.rejects(d.collection('extra').add({ title: 'x' }));
+  assert.equal(posts(), before, 'no save sent after the 409');
 });
 
 test('doc.onSnapshot fires once at start and again only when the data changed', async () => {
@@ -46,7 +64,7 @@ test('collection snapshots deliver docs with ids; extra get and add work', async
   assert.equal(snaps[0].docs[0].id, 'q0'); assert.equal(snaps[0].docs[0].data().msgs[0].text, 'hi');
   const got = await d.collection('extra').get(); assert.equal(got.docs[0].id, 'x1'); assert.equal(got.docs[0].data().title, 'More?');
   const ref = await d.collection('extra').add({ title: 'New?' }); assert.equal(ref.id, 'x9');
-  assert.deepEqual(JSON.parse(win.calls.find((x) => /\/api\/add/.test(x.url)).opts.body), { collection: 'extra', data: { title: 'New?' } });
+  assert.deepEqual(JSON.parse(win.calls.find((x) => /\/api\/add/.test(x.url)).opts.body), { collection: 'extra', data: { title: 'New?' }, print: 'p1' });
 });
 
 test('sample and comments are not offered locally', async () => {

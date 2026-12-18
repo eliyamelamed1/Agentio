@@ -58,7 +58,8 @@ function req(port, method, pathq, body) {
   });
 }
 const urlOf = (out) => { const m = /http:\/\/127\.0\.0\.1:(\d+)\/\?t=([0-9a-f]+)/.exec(out); return m && { port: +m[1], token: m[2] }; };
-const chat = (u, msgs) => req(u.port, 'POST', '/api/doc?t=' + u.token, { path: 'threads/q1', data: { msgs } });
+const PRINT = LS.questionsPrint(require(path.join(SKILL, 'serve.js')).questionList(JSON.parse(fs.readFileSync(FIX, 'utf8'))));
+const chat = (u, msgs) => req(u.port, 'POST', '/api/doc?t=' + u.token, { path: 'threads/q1', data: { msgs }, print: PRINT });
 /** serve.js wait, as Claude runs it in the background: { child, out, done } where done resolves with the exit code. */
 function waitRun(file, d) {
   const child = cp.spawn(process.execPath, [file, 'wait', '--dir', d], { env: Object.assign({}, process.env) }); kids.push(child);
@@ -74,6 +75,9 @@ test('serve: asked names it; serve starts the server, a chat message ends wait, 
   assert.match(cli(d, 'asked').out, /serve/, 'asked names STATE serve'); assert.equal(serveJson(d), null, 'asked starts nothing');
   const r = await serve(d); assert.equal(r.code, 0, r.err);
   const s = serveJson(d); assert.ok(s && s.pid && s.url && s.started, 'serve.json { pid, url, started }'); assert.ok(!gone(s.pid));
+  if (process.platform !== 'win32') {
+    for (const f of ['serve.log', 'serve.json']) assert.equal(fs.statSync(d + '/.flow/' + f).mode & 0o777, 0o600, f + ' holds the token: the owner only');
+  }
   const u = urlOf(r.out); assert.ok(u, r.out); assert.equal(s.url, 'http://127.0.0.1:' + u.port + '/?t=' + u.token);
   assert.equal((await req(u.port, 'GET', '/?t=' + u.token)).status, 200);
   assert.equal(state(d).serve, true);

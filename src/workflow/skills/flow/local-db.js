@@ -7,7 +7,10 @@ function install(win, cfg) {
   const FAILS = 3; // polls failed in a row before the page says the server stopped
   const api = (route) => '/api/' + route + '?t=' + encodeURIComponent(cfg.token);
   const listeners = [];
-  let pending = null, fails = 0, banner = null, polling = false;
+  const STOPPED = 'The local server stopped: answers are no longer saved. Start it again and reload the page.';
+  const CHANGED = 'The questions changed: answers are no longer saved. Reload the page.';
+  const banners = {};
+  let pending = null, fails = 0, polling = false, changed = false;
 
   function forgetStaleAnswers() { // the questions changed since the page last ran: its saved state (remember()) is stale
     try {
@@ -16,21 +19,30 @@ function install(win, cfg) {
       win.localStorage.setItem(key, cfg.print);
     } catch (e) { /* no storage in this window */ }
   }
-  function showStopped(on) {
-    if (!banner && on) {
-      banner = win.document.createElement('div');
-      banner.textContent = 'The local server stopped: answers are no longer saved. Start it again and reload the page.';
-      banner.setAttribute('role', 'alert');
-      banner.style.cssText = 'position:fixed;top:0;left:0;right:0;padding:8px;text-align:center;background:#b42318;color:#fff;z-index:9';
-      win.document.body.appendChild(banner);
+  function showBanner(text, on) {
+    if (!banners[text] && on) {
+      const b = banners[text] = win.document.createElement('div');
+      b.textContent = text;
+      b.setAttribute('role', 'alert');
+      b.style.cssText = 'position:fixed;top:0;left:0;right:0;padding:8px;text-align:center;background:#b42318;color:#fff;z-index:9';
+      win.document.body.appendChild(b);
     }
-    if (banner) banner.hidden = !on;
+    if (banners[text]) banners[text].hidden = !on;
   }
+  const showStopped = (on) => showBanner(STOPPED, on);
   async function call(route, body) {
     const opts = body === undefined ? {} : { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) };
     const r = await win.fetch(api(route), opts);
     if (!r.ok) throw new Error('local server: ' + r.status);
     return r.json();
+  }
+  // a save carries the questions fingerprint the page was built with; once the server refuses it (409), the page saves no more
+  async function save(route, body) {
+    if (changed) throw new Error('local server: the questions changed, reload the page');
+    try { return await call(route, Object.assign({}, body, { print: cfg.print })); } catch (e) {
+      if (/: 409$/.test(e.message)) { changed = true; showBanner(CHANGED, true); }
+      throw e;
+    }
   }
   function docSnap(state, path) {
     const [col, id] = path.split('/');
@@ -62,13 +74,13 @@ function install(win, cfg) {
   }
   const db = {
     doc: (path) => ({
-      set: (data) => call('doc', { path, data }),
+      set: (data) => save('doc', { path, data }),
       onSnapshot: (cb) => listen((s) => docSnap(s, path), (s) => docSnap(s, path).data(), cb),
     }),
     collection: (name) => ({
       onSnapshot: (cb) => listen((s) => colSnap(s, name), (s) => s[name], cb),
       get: () => refresh().then((state) => colSnap(state, name)),
-      add: (data) => call('add', { collection: name, data }),
+      add: (data) => save('add', { collection: name, data }),
     }),
   };
   forgetStaleAnswers();

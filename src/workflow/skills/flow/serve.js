@@ -87,7 +87,27 @@ function stateOf(dir) {
   const list = questionList(questionsData(dir));
   return { answers: readAnswers(dir, list), threads: readThreads(dir, list), extra: readJson(flowFile(dir, 'extra.json'), []) };
 }
-// a POST body: { path: "answers/main" | "threads/q<k>" | "threads/qc", data } or { collection: "extra", data }; false when refused
+// true when the page that posts body was built from the current questions (it sends their fingerprint; positions mean nothing else)
+const samePrint = (dir, body) => !!body && typeof body.print === 'string' && body.print === S.questionsPrint(questionList(questionsData(dir)));
+
+// a page post that lacks messages stored since its last poll (Claude's reply) keeps them where they were, the new posted ones after
+const sameMsg = (a, b) => !!a && !!b && a.who === b.who && a.text === b.text && a.t === b.t;
+function mergeMsgs(stored, posted) {
+  const out = [];
+  let next = 0; // the first posted message not yet in out
+  for (const m of stored) {
+    const at = posted.findIndex((p, j) => j >= next && sameMsg(p, m));
+    if (at >= 0) { out.push(...posted.slice(next, at + 1)); next = at + 1; } else if (!posted.some((p) => sameMsg(p, m))) out.push(m);
+  }
+  return out.concat(posted.slice(next));
+}
+function postThread(dir, key, msgs) {
+  const stored = (threadOf(readJson(flowFile(dir, 'threads.json'), {}), key) || {}).msgs;
+  saveThread(dir, key, mergeMsgs(Array.isArray(stored) ? stored : [], msgs));
+}
+
+// a POST body: { path: "answers/main" | "threads/q<k>" | "threads/qc", data, print } or { collection: "extra", data, print }; false when
+// refused
 function applyWrite(ctx, route, body) {
   const data = body && body.data;
   if (!data || typeof data !== 'object' || Array.isArray(data)) return false;
@@ -97,7 +117,7 @@ function applyWrite(ctx, route, body) {
   const m = /^threads\/q(\d+|c)$/.exec(body.path || '');
   const key = m && threadKey(list, m[1]);
   if (!key) return false;
-  saveThread(ctx.dir, key, Array.isArray(data.msgs) ? data.msgs : []);
+  postThread(ctx.dir, key, Array.isArray(data.msgs) ? data.msgs : []);
   return { ok: true };
 }
 
@@ -122,6 +142,7 @@ async function handlePost(ctx, req, res, route) {
   if (text === null) return send(res, 413, { error: 'too large' });
   let body;
   try { body = JSON.parse(text); } catch (e) { return send(res, 400, { error: 'not JSON' }); }
+  if (!samePrint(ctx.dir, body)) return send(res, 409, { error: 'the questions changed: reload the page' });
   const out = applyWrite(ctx, route, body);
   if (!out) return send(res, 400, { error: 'unknown document' });
   ctx.lastSave = Date.now();
