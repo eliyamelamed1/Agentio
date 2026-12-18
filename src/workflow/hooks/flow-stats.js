@@ -7,7 +7,10 @@
 // size) and the texts to learn from (texts(): the task line, the plan's title/why/how, the agreed lines, the decision draft, the
 // result page's advice, the retro's lessons, the pace changes, each line capped at LINE_MAX). No prompt text, no file contents;
 // reasons and commands are left out. usage: tokens and compactions read from the flow's session files (flow-usage.js), numbers
-// and model names only. notes: whether each task left its notes line (flow-compact.js written), task ids only. loosened: the kinds of the things let through past a rule (flow-loose.js), never their files. value: what the
+// and model names only. phases: per step its minutes, waits, visits, helper count, and (#86, stepsOf) its tokens (null: unknown), the
+// model that wrote most of it, and its helpers as "type · model · effort" (a builder: its task's plan line). notes: whether each task left
+// its notes line (flow-compact.js written), task ids only. loosened: the kinds of the things let through past a rule (flow-loose.js), never
+// their files. value: what the
 // flow gave against what it cost, per step (valueOf). comfort: per page the user read (questions, plan, result) its mark, size, wait and
 // changes asked, the interview's rounds and unclear notes (the words of the marks and notes are in texts). setup: system, Claude Code
 // version, checks. A record without a v2 field (or without usage, value, comfort or setup) reads as unknown, never as 0.
@@ -16,7 +19,7 @@ const fs = require('fs'); const path = require('path'); const crypto = require('
 const L = require('./flow-lib'); const T = require('./flow-timeline'); const DEC = require('./flow-decisions');
 const VERSION = 2; const TREND = 10; const TOP = 5;
 // The record's parts (its folder, models, kit version, estimate, project, texts, comfort, setup, value): flow-stats-parts.js.
-const { relDir, modelOf, kitVersion, estimateOf, projectOf, texts, comfortOf, setupOf, valueOf, value, agreedOf, changeOf } = require('./flow-stats-parts');
+const { relDir, modelOf, stepsOf, kitVersion, estimateOf, projectOf, texts, comfortOf, setupOf, valueOf, value, agreedOf, changeOf } = require('./flow-stats-parts');
 /** The blocks of this flow by rule id, from the guards' firings log (guards/firings.js), since the flow started. */
 function blocks(dir, since) {
   const out = {}; let F; try { F = L.guard('firings'); } catch (e) { return out; }
@@ -85,6 +88,7 @@ function build(dir, root, state, now) {
   const cats = {}; for (const r of s.reviews) for (const id of r.ids) cats[id] = (cats[id] || 0) + 1;
   const models = {}; for (const a of s.agents) { const k = (a.type || 'unknown') + ' · ' + modelOf(root, a.type); models[k] = (models[k] || 0) + 1; }
   const FU = require('./flow-usage'); const sessions = FU.read(dir, now); const usage = sessions && FU.usage(sessions, dir, state); // the session files, read once
+  const step = stepsOf(dir, root, usage, T.read(dir)); // per step: tokens, model, helpers (#86)
   const inRework = (m) => { const at = Date.parse(m.at); return s.rework.spans.some(([a, b]) => at >= a && at < b); };
   const rework = s.started ? { ms: s.rework.ms, tokens: sessions ? FU.sum(sessions.msgs.filter(inRework)) : null } : null;
   const LO = require('./flow-loose'); const LET = LO.KINDS.map((k) => k[0]);
@@ -92,7 +96,7 @@ function build(dir, root, state, now) {
     v: VERSION, date: (state.started || new Date().toISOString()).slice(0, 10), type: state.type, card: state.card ? { id: state.card.id, tier: state.card.tier } : null,
     mode: require('./flow-mode').mode(state), closed: state.done ? 'done' : state.stopped ? 'stopped' : 'open', way: LO.way(), project: projectOf(dir),
     workMs: s.workMs, waitMs: s.waitMs, totalMs: s.totalMs, stops: s.stops, unplanned: s.unplanned, // [{ step, cause, ms }]; null: a wait with no cause (unknown)
-    phases: Object.fromEntries(Object.entries(s.phases).map(([p, v]) => [p, { workMs: v.workMs, waitMs: v.waitMs, visits: v.visits, agents: v.agents }])),
+    phases: Object.fromEntries(Object.entries(s.phases).map(([p, v]) => [p, Object.assign({ workMs: v.workMs, waitMs: v.waitMs, visits: v.visits, agents: v.agents }, step(p))])),
     reviews: { rounds: s.rounds, failRounds: s.failRounds, byLens: lens }, findingCategories: cats,
     findings: { total: s.findings, real: s.realFindings, judged: s.judgedFindings, severity: s.severity, perReviewHour: s.findingsPerReviewHour }, escapes: s.escapes,
     files: Array.from(new Set((state.tasks || []).flatMap((t) => (t.files || []).concat(t.tests || [])))).slice(0, 40), // paths only: a later bug flow on them is an escape
@@ -245,10 +249,24 @@ function aggregate(all) {
     failRoundShare: recs.length ? recs.filter((r) => r.reviews && r.reviews.failRounds > 0).length / recs.length : 0,
     topCategories: Object.entries(cats).sort((a, b) => b[1] - a[1]).slice(0, TOP),
     slowestPhase: Object.entries(phase).sort((a, b) => b[1] - a[1])[0] || null,
-    testShare: work ? test / work : 0, trend, last: last.map((r) => ({ file: r.file, type: r.type, workMs: r.workMs })),
+    perStep: perStep(recs), testShare: work ? test / work : 0, trend, last: last.map((r) => ({ file: r.file, type: r.type, workMs: r.workMs })),
     ...sums(recs),
   };
 }
+/** Per step over the flows (#86): work minutes, and tokens only from the flows that have them (the step's own, else an older record's
+ *  usage.byStep); a flow with no token data adds nothing, never 0. */
+function perStep(recs) {
+  const o = {};
+  for (const r of recs) for (const [p, v] of Object.entries(r.phases || {})) {
+    const x = o[p] = o[p] || { workMs: 0, flows: 0, tokens: { flows: 0, io: 0, cache: 0 } };
+    x.workMs += (v && v.workMs) || 0;
+    x.flows++;
+    const t = v && v.tokens && typeof v.tokens === 'object' ? v.tokens : r.usage && r.usage.byStep && r.usage.byStep[p];
+    if (t && typeof t === 'object') { x.tokens.flows++; x.tokens.io += (Number(t.input) || 0) + (Number(t.output) || 0); x.tokens.cache += (Number(t.cacheRead) || 0) + (Number(t.cacheWrite) || 0); }
+  }
+  return o;
+}
+const stepLine = (o) => 'Per step (all flows): ' + (Object.entries(o).map(([p, x]) => (L.LABEL[p] || p) + ' ' + T.dur(x.workMs) + ', ' + (x.tokens.flows ? x.tokens.io + ' input+output tokens in ' + x.tokens.flows + ' of ' + x.flows + ' flow' + (x.flows === 1 ? '' : 's') : 'tokens unknown')).join(' · ') || 'none');
 /** Four sums over the flows (issue 29): tokens (records with usage), why failed runs failed, the kinds of things let through past a
  *  rule, and the user's marks per page. Each counts only records that carry the field; an older record adds nothing. */
 function sums(recs) {
@@ -330,6 +348,7 @@ function text(a) {
     ...hookText(a.hookTable),
     'Top finding categories: ' + (a.topCategories.map(([k, n]) => k + ' ' + n).join(' · ') || 'none'),
     'Slowest phase (all flows): ' + (a.slowestPhase ? (L.LABEL[a.slowestPhase[0]] || a.slowestPhase[0]) + ' ' + T.dur(a.slowestPhase[1]) : 'none'),
+    stepLine(a.perStep || {}),
     'Test time share of work time: ' + pct(a.testShare),
     'Failed runs by cause: timeout ' + a.causes.timeout + ' · test ' + a.causes.test + ' · setup ' + a.causes.setup + ' · not known ' + a.causes.none,
     'Tokens: ' + (a.tokens.flows ? (a.tokens.input + a.tokens.output) + ' input+output, ' + (a.tokens.cacheRead + a.tokens.cacheWrite) + ' cache, in ' + a.tokens.flows + ' flow' + (a.tokens.flows === 1 ? '' : 's') : 'no flow has usage yet'),

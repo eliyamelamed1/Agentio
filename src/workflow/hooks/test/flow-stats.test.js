@@ -218,6 +218,17 @@ test('Hook value: the retro verdicts (.flow/HOOKS.json) are kept per flow, summe
 });
 
 // ---- Flow logs T1: old records read unknown, never 0; stats count finished flows only ----
+test('STATE stats per step (#86): minutes and tokens per step; tokens only from flows that have them (an older record falls back to usage.byStep)', () => {
+  const tk = (i, o, r, w) => ({ input: i, output: o, cacheRead: r, cacheWrite: w });
+  const a = ST.aggregate([
+    rec('feature', null, 30 * M, false, {}, { build: { workMs: 20 * M, tokens: tk(100, 50, 1000, 0), model: 'claude-sonnet-4-5' }, review: { workMs: 10 * M, tokens: null, model: 'unknown' } }, 0),
+    Object.assign(rec('feature', null, 10 * M, false, {}, { build: { workMs: 10 * M } }, 0), { usage: { byStep: { build: tk(10, 5, 100, 0) } } }),
+    rec('bug', null, 5 * M, false, {}, { build: { workMs: 5 * M } }, 0)]);
+  assert.deepEqual(a.perStep.build, { workMs: 35 * M, flows: 3, tokens: { flows: 2, io: 165, cache: 1100 } });
+  assert.deepEqual(a.perStep.review, { workMs: 10 * M, flows: 1, tokens: { flows: 0, io: 0, cache: 0 } });
+  assert.match(ST.text(a), /^Per step \(all flows\): Build 35m, 165 input\+output tokens in 2 of 3 flows · Review 10m, tokens unknown$/m);
+});
+
 test('Flow logs T1: the 3 real records (no unplanned stops, way or kind) still load, and read as unknown, never as 0', () => {
   const recs = ST.list(ROOT); const old = ['2026-12-08-improve-the-kit-the-flow-calls-the-user-3-times-on.json', '2026-12-09-zero-calls-to-the-user-between-the-plan-approval-a.json', '2026-12-12-trust-mode-after-the-plan-approval-the-guard-logs.json'];
   for (const f of old) assert.ok(recs.some((r) => r.file === f && r.unplanned === undefined), f);
