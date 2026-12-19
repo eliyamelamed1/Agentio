@@ -32,7 +32,7 @@ Why the kit is built the way it is: the decision records in [docs/decisions/](do
 
 ## guards in short
 
-- `settings.json` runs one command per event, `.claude/guards/launch.js`: the flow's rules first, then generic ones (secrets, force-push, `rm -r` on a root, a push to main the user did not ask for, a push while checks are red). One answer per event.
+- `settings.json` runs one command per event, `.claude/guards/launch.js`: the flow's rules first, then generic ones (secrets, force-push, `rm -r` on a root, a push to main or develop the user did not ask for, a push while checks are red). One answer per event.
 - Musts are hooks, not advice ([0019](docs/decisions/0019-musts-are-enforced.md)): a spawn runs on the model `src/team/models.json` gives its role or task (`model ok` allows one other); with no flow open in a code repo a second or a new file is blocked (`flow off` allows the session; the loose way records it instead, and frees the files of the flow that just closed); UI work leaves verify only with a fresh desktop and phone screenshot.
 - Switch a generic rule off per project: `"rules": { "<id>": false }` in `agentio.config.json`. The list: [src/guards/README.md](src/guards/README.md).
 - `node src/guards/context.js` counts the text that loads on every turn against `contextBudget`; the hooks' own text per turn is capped.
@@ -64,7 +64,7 @@ You pick the way by typing the whole message `flow trust` (the loose way, the no
   - What only you can give (a password, an access, a push, spending, deleting data) waits for the end.
   - Between flows: the files of the flow that just closed are free for follow-up fixes. Any other change across files with no flow open is recorded and named to you in the same reply, and the next flow's result page lists it.
 - **The strict way**: every rule blocks as the rest of this README says: 4 rounds of review, 6 fix rounds, the supervisor or you for a locked test or a plan change, `flow off` for a change across files with no flow open.
-- **The safety list** blocks in both ways: secrets and env files; pushing to main, a force push, deleting the root; a skip added with the file tools to a committed or locked test file (`.skip`, `{ skip: ... }`, `t.skip()`, `pytest.skip`, `xfail` and the like), or a bypassed git hook; the system's live copy and its records; the approval records and receipts; a hook run by hand, a nested or scheduled Claude; a reviewer reviewing its own work; any project change before you approve the plan. Your plan approval and your final approval stay yours in both ways.
+- **The safety list** blocks in both ways: secrets and env files; pushing to main or develop, a force push, deleting the root; a skip added with the file tools to a committed or locked test file (`.skip`, `{ skip: ... }`, `t.skip()`, `pytest.skip`, `xfail` and the like), or a bypassed git hook; the system's live copy and its records; the approval records and receipts; a hook run by hand, a nested or scheduled Claude; a reviewer reviewing its own work; any project change before you approve the plan. Your plan approval and your final approval stay yours in both ways.
 - **Honest limits**: in the loose way the agent may weaken a test, widen a task or edit test settings, and you see it only on the result page; the records and the reviewers are what remains. The shell is not a sandbox (see Honest limits below).
 
 ## /flow in one minute

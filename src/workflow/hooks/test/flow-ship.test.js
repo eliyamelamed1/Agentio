@@ -37,7 +37,7 @@ if (a === 'api -X DELETE repos/{owner}/{repo}/issues/12/labels/auto-merge') {
   fs.rmSync(D + '/auto', { force: true }); process.stdout.write('[]'); process.exit(0);
 }
 if (a === 'api repos/{owner}/{repo}/issues/12/labels') { process.stdout.write(has('auto') ? '[{"name":"auto-merge"}]' : '[]'); process.exit(0); }
-if (/^api repos\\/\\{owner\\}\\/\\{repo\\}\\/branches\\/main\\/protection$/.test(a)) {
+if (/^api repos\\/\\{owner\\}\\/\\{repo\\}\\/branches\\/(main|develop)\\/protection$/.test(a)) {
   if (has('protectfail')) { process.stderr.write('gh: Resource not accessible by integration (HTTP 403)\\n'); process.exit(1); }
   if (has('noprotect')) { process.stderr.write('gh: Branch not protected (HTTP 404)\\n'); process.exit(1); }
   process.stdout.write('{"required_status_checks":{"strict":true,"contexts":["test"]}}'); process.exit(0);
@@ -64,9 +64,9 @@ const READ = 'api repos/{owner}/{repo}/pulls/12'; // is GitHub's own auto-merge 
 const relog = () => fs.rmSync(GH + '/log.jsonl', { force: true });
 
 /** A project on the work branch feat/x, its origin a bare repo that has main. */
-function repo() {
+function repo(cfg) {
   const origin = tmp('shiporigin-'); git(origin, 'init -q --bare');
-  const d = project(); fs.writeFileSync(d + '/.gitignore', '.flow/\n'); fs.writeFileSync(d + '/green', ''); gitInit(d);
+  const d = project(cfg); fs.writeFileSync(d + '/.gitignore', '.flow/\n'); fs.writeFileSync(d + '/green', ''); gitInit(d);
   git(d, 'remote add origin "' + origin + '"'); assert.equal(git(d, 'push -q origin main').status, 0); git(d, 'switch -q -c feat/x');
   return { d, origin };
 }
@@ -186,7 +186,7 @@ test('Without the GitHub tool ship pushes, says one "not merged" line and ends w
   const { d, origin } = repo(); closed(d);
   process.env.PATH = PATH0; let r; try { r = ship(d); } finally { process.env.PATH = GH + path.delimiter + PATH0; }
   assert.equal(r.code, 0, r.err); assert.ok(remoteHas(origin, 'feat/x'));
-  assert.equal(lines(r).filter((l) => /^not merged: /.test(l)).length, 1, r.out); assert.equal(lines(r).length, 2, r.out); assert.deepEqual(calls(), []);
+  assert.equal(lines(r).filter((l) => /^not merged: /.test(l)).length, 1, r.out); assert.equal(lines(r).length, 3, r.out); assert.deepEqual(calls(), []);
 });
 
 test('A cheap check that fails stops ship with its failing line, before the push', () => {
@@ -247,4 +247,60 @@ test('STATE start names a red pull request and a red main; with all green it add
   const green = cli(b.d, 'start', 'feature', 'add login'); assert.equal(green.code, 0); assert.doesNotMatch(green.out, /GitHub|pull request/i);
   const c = repo(); process.env.PATH = PATH0; let gone; try { gone = cli(c.d, 'start', 'feature', 'add login'); } finally { process.env.PATH = GH + path.delimiter + PATH0; }
   assert.equal(gone.code, 0, gone.err); assert.equal(state(c.d).active, true); assert.equal(gone.out.split('\n').filter((l) => /GitHub/.test(l)).length, 1, gone.out);
+});
+
+// ---- the branch work lands on (issue 94): branches.develop when the config names it, else main with a line saying so ----
+const DEV = { branches: { main: 'main', develop: 'develop' } };
+const NOTICE = 'No branches.develop in agentio.config.json: shipping to main.';
+/** A project whose config names develop, with develop on origin. */
+function devRepo() { const r = repo(DEV); assert.equal(git(r.d, 'push -q origin main:develop').status, 0); return r; }
+
+test('A config that names develop: ship opens the pull request against develop and reads develop\'s protection; no fallback line', () => {
+  const { d, origin } = devRepo(); closed(d);
+  const r = ship(d); assert.equal(r.code, 0, r.err); assert.ok(remoteHas(origin, 'feat/x'));
+  assert.deepEqual(calls(), ['pr list --head feat/x --base develop --state open --json number,url --limit 1', 'pr create --base develop --head feat/x --fill --title add login',
+    'api repos/{owner}/{repo}/branches/develop/protection', 'api repos/{owner}/{repo}/contents/.github/workflows/auto-merge.yml?ref=develop', AUTO]);
+  assert.match(r.out, /Pull request #12 opened on develop/); assert.match(r.out, /Merges when green/); assert.doesNotMatch(r.out, /No branches\.develop/);
+});
+
+test('A config that names no develop: ship goes to main and says so in its first line, on every ship', () => {
+  const { d } = repo(); closed(d);
+  const first = ship(d); assert.equal(first.code, 0, first.err); assert.equal(lines(first)[0], NOTICE);
+  assert.ok(calls().includes('pr create --base main --head feat/x --fill --title add login'));
+  relog(); const again = ship(d); assert.equal(again.code, 0, again.err); assert.equal(lines(again)[0], NOTICE);
+});
+
+test('Ship from the develop branch is refused when develop is where work lands; nothing is pushed', () => {
+  const { d, origin } = devRepo(); closed(d); git(d, 'switch -q -c develop');
+  const r = ship(d); assert.equal(r.code, 1); assert.match(r.err, /this is develop, the branch work lands on: ship works from a work branch only/);
+  assert.ok(!remoteHas(origin, 'feat/x')); assert.deepEqual(calls(), []);
+});
+
+test('A pull request shipped to main before the config named develop is re-shipped to main, not moved', () => {
+  const { d } = repo(); closed(d); assert.equal(ship(d).code, 0);
+  H.config(d, DEV); git(d, 'add -A'); assert.equal(git(d, 'commit -qm "name develop"').status, 0); relog();
+  const r = ship(d); assert.equal(r.code, 0, r.err);
+  assert.ok(calls().includes('pr list --head feat/x --base main --state open --json number,url --limit 1'), calls().join('\n')); assert.ok(!calls().some((c) => /develop/.test(c)));
+});
+
+test('STATE start names a red last run on develop when develop is where work lands', () => {
+  const { d } = devRepo(); reset();
+  ctl('runs', JSON.stringify([{ conclusion: 'failure', workflowName: 'tests', url: 'https://github.com/o/r/actions/runs/1' }]));
+  const red = cli(d, 'start', 'feature', 'add login'); assert.equal(red.code, 0, red.err);
+  assert.match(red.out, /The last run on develop is red \(tests\)/);
+  assert.ok(calls().some((c) => /^run list --branch develop /.test(c)), calls().join('\n'));
+});
+
+test('A config that names develop while origin has no such branch (a fresh install): ship goes to main and says so', () => {
+  const { d } = repo(DEV); closed(d);
+  const r = ship(d); assert.equal(r.code, 0, r.err);
+  assert.equal(lines(r)[0], 'origin has no develop branch (branches.develop in agentio.config.json): shipping to main.');
+  assert.deepEqual(calls(), ['pr list --head feat/x --base main --state open --json number,url --limit 1', 'pr create --base main --head feat/x --fill --title add login',
+    'api repos/{owner}/{repo}/branches/main/protection', AUTO]);
+  // Shipped again: the pull request stays where it was opened.
+  relog(); const again = ship(d); assert.equal(again.code, 0, again.err); assert.ok(!calls().some((c) => /develop/.test(c)), calls().join('\n'));
+  // STATE start names a red main there: that is where this project's work lands.
+  const s = repo(DEV); reset(); ctl('runs', JSON.stringify([{ conclusion: 'failure', workflowName: 'tests', url: 'https://github.com/o/r/actions/runs/1' }]));
+  const red = cli(s.d, 'start', 'feature', 'add login'); assert.equal(red.code, 0, red.err); assert.match(red.out, /The last run on main is red \(tests\)/);
+  assert.ok(calls().some((c) => /^run list --branch main /.test(c)), calls().join('\n'));
 });

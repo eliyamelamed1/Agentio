@@ -236,3 +236,25 @@ test('rm -rf . with a flow open is refused in a clear sentence (it was garbled)'
   const d = project(); H.atPlan(d); const r = bash(d, 'rm -rf .'); assert.equal(r.code, 2);
   assert.match(r.err, /^\[flow-guard\] Blocked: this command changes the whole project folder, which holds \.flow\/state\.json\. \.flow\/state\.json is written by the hooks only\. Change or delete files by name instead\.$/m);
 });
+
+// ---- issue 94: the branch work lands on (branches.develop) is covered like branches.main ----
+test('push-main: a push to branches.develop is refused like a push to main; one "push ok" allows exactly one push', () => {
+  const d = project({ branches: { main: 'trunk', develop: 'dev' } }); fs.writeFileSync(d + '/green', ''); H.gitInit(d);
+  for (const c of ['git push origin dev', 'git push origin HEAD:dev', 'git push origin feat:refs/heads/dev'])
+    blocked(bash(d, c), 'push-main', /pushes to dev \(branches\.develop in agentio\.config\.json\), and the user did not ask for it/);
+  blocked(bash(d, 'git push origin trunk'), 'push-main', /pushes to trunk \(branches\.main in agentio\.config\.json\)/);
+  allowed(bash(d, 'git push -u origin feat/x'), 'a work branch passes');
+  assert.match(say(d, 'push ok').out, /The user allowed one push to trunk or dev of /);
+  allowed(bash(d, 'git push origin dev'));
+  blocked(bash(d, 'git push origin dev'), 'push-main', /exactly "push ok" allows one push of this project within 10 minutes/); // one push only
+});
+test('push-main: a config that names no develop branch leaves a push to "develop" alone, as before', () => {
+  const d = project({ branches: { main: 'trunk' } }); fs.writeFileSync(d + '/green', ''); H.gitInit(d);
+  allowed(bash(d, 'git push origin develop')); allowed(bash(d, 'git push origin dev'));
+});
+test('push-main in a home: a project with no develop of its own is covered by the home\'s branches.develop', () => {
+  const home = H.tmp('guardshome-'); config(home, { home: true, branches: { main: 'main', develop: 'develop' } });
+  const a = home + '/projects/a'; fs.mkdirSync(a, { recursive: true }); fs.writeFileSync(a + '/x', 'a'); H.gitInit(a);
+  blocked(bash(a, 'git push origin develop', { root: home }), 'push-main', /pushes to develop \(branches\.develop/);
+  blocked(bash(home, 'git push origin develop', { root: home }), 'push-main', /pushes to develop \(branches\.develop/);
+});

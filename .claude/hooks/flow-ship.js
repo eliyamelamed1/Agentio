@@ -1,5 +1,5 @@
 'use strict';
-// STATE ship: the one way a flow's work reaches the main branch (docs/decisions/0027). After the final approval it pushes the work
+// STATE ship: the one way a flow's work reaches the branch work lands on (targetOf: branches.develop, else main). After the final approval it pushes the work
 // branch, opens the pull request and turns auto-merge on: into a develop branch that has the auto-merge Action, the `auto-merge` label,
 // which the Action (src/scripts/board/auto-merge.js) merges once GitHub reports the pull request clean, from any session; elsewhere
 // (main, a project without the Action) GitHub's own auto-merge. GitHub's required checks are the gate. Where GraphQL is refused (a cloud
@@ -13,8 +13,8 @@
 // The GitHub tool is called from here, never through the agent's shell: a raw `gh pr merge` is blocked (guards/rules/no-bypass.js),
 // and a plain `git push` to a shipped branch turns auto-merge off first (guards/rules/prepush.js, off()).
 //  - A split plan (docs/decisions/0037, flow-parts.js): each part ships from its own branch with --part N, in order. Part 1's pull
-//    request goes to the main branch; part N's to part N-1's branch while that branch is on origin, else to the main branch. A part
-//    based on another part's branch gets no auto-merge: it merges after the part below it (then GitHub retargets it to main).
+// request goes to the branch work lands on; part N's to part N-1's branch while that branch is on origin, else to that same branch. A part
+//    based on another part's branch gets no auto-merge: it merges after the part below it (then GitHub retargets it).
 // STATE start also asks here for what is red on GitHub (startLines).
 const fs = require('fs'); const path = require('path'); const cp = require('child_process');
 const L = require('./flow-lib');
@@ -53,6 +53,13 @@ function branchOf(dir, root, key, dflt) {
 }
 /** The main branch, else "main". */
 const mainOf = (dir, root) => branchOf(dir, root, 'main', 'main');
+/** The branch work lands on: branches.develop when a config names it, else the main branch (fallback: the ship says so). The one
+ *  place that decides where a pull request goes and which branch's last run counts. */
+function targetOf(dir, root) {
+  const named = branchOf(dir, root, 'develop', null);
+  return { branch: named || mainOf(dir, root), fallback: !named };
+}
+const NO_DEVELOP = 'No branches.develop in agentio.config.json: shipping to main.';
 /** The develop branch (Staging), auto mode's trunk, else "develop". */
 const developOf = (dir, root) => branchOf(dir, root, 'develop', 'develop');
 // A branch name that may be auto mode's trunk: plain characters (no leading "-": it would reach `git fetch origin <name>` as an option).
@@ -113,6 +120,7 @@ function ship(dir, root, state, args) {
   const branch = b.out;
   const main = mainOf(dir, root);
   const develop = developOf(dir, root);
+  const target = targetOf(dir, root);
   // Auto mode (flow-mode.js, the user's pick) ships to develop; a stopped auto flow (STATE auto-stop) pushes its own branch only.
   // Implement (the plan page's press) ships like Auto: to develop, after the owner's own ok at the result stop.
   const auto = require('./flow-mode').mode(state) === 'auto' || !!(state && state.mode === 'implement');
@@ -127,6 +135,7 @@ function ship(dir, root, state, args) {
   if (branch === 'HEAD') return stop('no branch is checked out. Ship works from a work branch.');
   if (branch === main) return stop('this is ' + main + ', the main branch: ship works from a work branch only. Move the work to a branch (git switch -c <type>/<name>), then ship.');
   if (auto && branch === develop) return stop('this is ' + develop + ', the develop branch: auto mode ships from a work branch only. Move the work to a branch (git switch -c <type>/<name>), then ship.');
+  if (branch === target.branch) return stop('this is ' + branch + ', the branch work lands on: ship works from a work branch only. Move the work to a branch (git switch -c <type>/<name>), then ship.');
   const recs = records(dir); const rec = recs[branch] || null;
   const ready = () => { // the push would reach origin and take every change with it
     if (!git(dir, ['remote', 'get-url', 'origin']).ok) return 'this repository has no remote named origin: nothing to push to.';
@@ -157,8 +166,13 @@ function ship(dir, root, state, args) {
   if (!rec && elsewhere) return stop('the approved flow' + (part ? '\'s part ' + part : '') + ' was shipped from branch ' + elsewhere + '. Branch ' + branch + ' has no approved flow of its own.');
   const not = ready();
   if (not) return stop(not);
-  // The trunk: develop for an auto flow's own ship, the record's for a re-ship, else main. An auto flow's run folder must be committed.
-  const trunk = again ? again.trunk || main : auto ? develop : main;
+  // The trunk: the record's for a re-ship (none kept: main, where it went), develop for an auto flow's own ship, else the branch work
+  // lands on. An auto flow's run folder must be committed.
+  // A config names develop (the installer's example does) but origin has no such branch: the pull request could not open there, so
+  // this ship goes to main and says so. An origin that cannot be asked keeps the named branch.
+  const absent = !again && !auto && !target.fallback && (() => { const on = git(dir, ['ls-remote', '--heads', 'origin', 'refs/heads/' + target.branch], GH_SEC); return on.ok && !on.out; })();
+  const trunk = again ? again.trunk || main : auto ? develop : absent ? main : target.branch;
+  const notice = trunk !== main ? [] : target.fallback ? [NO_DEVELOP] : absent ? ['origin has no ' + target.branch + ' branch (branches.develop in agentio.config.json): shipping to ' + main + '.'] : [];
   const own = closed && auto && (!again || again.flow === state.started);
   if (own) {
     // The folder is written at the close (flow-approve.js); a failed write, or a close by the user's own ok before this fix, leaves none:
@@ -187,8 +201,7 @@ function ship(dir, root, state, args) {
       if (!r.ok || !Array.isArray(v)) return { code: 0, out: ['not merged: the fix changes ' + hit + ' and auto-merge of pull request #' + again.pr + ' could not be turned off first (' + (r.why || 'no answer') + '), so nothing was pushed.'], err: '' };
     }
   }
-  // The base: part N stacks on part N-1's branch while it is on origin; when it is gone (merged and deleted) the trunk (main; develop in
-  // auto mode).
+  // The base: part N stacks on part N-1's branch while it is on origin; when it is gone (merged and deleted) the trunk.
   const flowId = again ? again.flow : state.started;
   let base = trunk;
   if (part > 1) {
@@ -198,7 +211,8 @@ function ship(dir, root, state, args) {
   }
   // b. the push
   const p = git(dir, ['push', '-u', 'origin', branch], PUSH_SEC); if (!p.ok) return stop('not shipped: the push of ' + branch + ' failed: ' + p.why.slice(0, 300));
-  const out = ['Pushed ' + branch + ' to origin.']; const done = (line) => ({ code: 0, out: out.concat(line), err: '' });
+  const out = notice.concat('Pushed ' + branch + ' to origin.');
+  const done = (line) => ({ code: 0, out: out.concat(line), err: '' });
   // c. the pull request
   // gh pr (GraphQL) first; where GraphQL is refused (a cloud session) the same through REST.
   let r = G(['pr', 'list', '--head', branch, '--base', base, '--state', 'open', '--json', 'number,url', '--limit', '1']);
@@ -292,20 +306,26 @@ function off(dir, branches) {
   return out;
 }
 
-/** STATE start: what is red on GitHub, in at most 5 lines (open pull requests with a red check, a red last run on the main branch).
+/** STATE start: what is red on GitHub, in at most 5 lines (open pull requests with a red check, a red last run on the branch work lands on).
  *  Nothing red, or no origin: nothing. The GitHub tool missing or slow: one line. Never a failure. */
 function startLines(dir, root) {
   try {
     if (!git(dir, ['config', '--get', 'remote.origin.url'], 5).ok) return [];
-    const G = ghIn(dir, START_SEC); const main = mainOf(dir, root); const out = [];
+    const G = ghIn(dir, START_SEC);
+    const target = targetOf(dir, root);
+    const main = mainOf(dir, root);
+    // A config names develop but this clone knows origin's main and no such branch on origin (a fresh install): work lands on main.
+    const known = (b) => git(dir, ['rev-parse', '-q', '--verify', 'refs/remotes/origin/' + b], 5).ok;
+    const landing = !target.fallback && !known(target.branch) && known(main) ? main : target.branch;
+    const out = [];
     const p = G(['pr', 'list', '--state', 'open', '--json', 'number,title,url,statusCheckRollup', '--limit', '30']); if (!p.ok) return ['Could not read GitHub: ' + p.why + '.'];
     for (const x of [].concat(json(p.out, []))) {
       const bad = x && [].concat(x.statusCheckRollup || []).find((c) => c && (RED.test(c.conclusion || '') || RED.test(c.state || '')));
       if (bad) out.push('Red pull request #' + x.number + ' "' + String(x.title || '').slice(0, 60) + '" (' + (bad.name || bad.context || 'a check') + '): ' + x.url);
     }
-    const m = G(['run', 'list', '--branch', main, '--status', 'completed', '--limit', '1', '--json', 'conclusion,workflowName,url']);
+    const m = G(['run', 'list', '--branch', landing, '--status', 'completed', '--limit', '1', '--json', 'conclusion,workflowName,url']);
     const last = m.ok ? [].concat(json(m.out, []))[0] : null;
-    if (last && RED.test(last.conclusion || '')) out.unshift('The last run on ' + main + ' is red (' + (last.workflowName || 'a workflow') + '): ' + last.url);
+    if (last && RED.test(last.conclusion || '')) out.unshift('The last run on ' + landing + ' is red (' + (last.workflowName || 'a workflow') + '): ' + last.url);
     return out.slice(0, 5);
   } catch (e) { return []; }
 }

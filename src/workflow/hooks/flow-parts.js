@@ -3,7 +3,8 @@
 // issue per part goes on the board: title "<task> · part N of M", body the part's spec and tasks, labels "Approved (task)" and
 // "feature: <slug>", the one feature tag every part shares (the board's Action places them). The GitHub tool runs with its own
 // sign-in. When it is missing or fails: one line "parts not filed: <why>", never a stop. STATE ship --part N reads the kept parts
-// (flow-ship.js): part 1 opens its pull request on the main branch, part N on part N-1's branch.
+// (flow-ship.js): part 1 opens its pull request on the branch work lands on (flow-ship.js targetOf: develop, else main), part N on part
+// N-1's branch.
 const L = require('./flow-lib');
 const GH_SEC = 30; const APPROVED = 'Approved (task)';
 // Characters a Windows shell would read are left out of anything passed as an argument (gh.cmd runs through it); the body goes on stdin.
@@ -21,7 +22,7 @@ function keep(dir) {
 function body(plan, part, m) {
   const byId = new Map([].concat(plan.tasks || []).filter((t) => t && t.id).map((t) => [t.id, t]));
   const spec = (plan.spec && plan.spec.title) || plan.title || '';
-  return ['Part ' + part.n + ' of ' + m + (spec ? ' of: ' + spec : '') + '. ' + (part.n === 1 ? 'Base: the main branch.' : 'Stacks on part ' + (part.n - 1) + '.'), '',
+  return ['Part ' + part.n + ' of ' + m + (spec ? ' of: ' + spec : '') + '. ' + (part.n === 1 ? 'Base: the branch work lands on (develop, else main).' : 'Stacks on part ' + (part.n - 1) + '.'), '',
     '**' + part.title + '** (~' + part.estimate + ' min, ~' + part.lines + ' changed lines)', '',
     ...part.tasks.map((id) => { const t = byId.get(id) || {}; return '- ' + id + (t.title ? ': ' + t.title : '') + (t.does ? ' (' + t.does + ')' : ''); })].join('\n') + '\n';
 }
@@ -41,6 +42,6 @@ function file(dir, state) {
     if (!r.ok) return 'parts not filed: ' + r.why + (made.length ? ' (filed before it: ' + made.join(', ') + ')' : '') + '. File them by hand, or go on without them.';
     const n = (/\/issues\/(\d+)/.exec(r.out) || [])[1]; p.issue = n ? Number(n) : null; made.push(n ? '#' + n : 'part ' + p.n);
   }
-  return 'Parts filed on the board: ' + made.join(', ') + ' (label "' + feature + '"). Build part 1 on a branch from the main branch, each next part on a branch from the one before; after the final approval ship them in order: STATE ship --part N on each branch.';
+  return 'Parts filed on the board: ' + made.join(', ') + ' (label "' + feature + '"). Build part 1 on a branch from the branch work lands on (develop, else main), each next part on a branch from the one before; after the final approval ship them in order: STATE ship --part N on each branch.';
 }
 module.exports = { keep, file, slug };
