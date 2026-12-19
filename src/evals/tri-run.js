@@ -35,8 +35,10 @@ const sh = (file, args, o) => cp.spawnSync(file, args, Object.assign({ encoding:
 const git = (cwd, ...a) => { const r = sh('git', ['-c', 'user.email=eval@example.com', '-c', 'user.name=eval', '-c', 'core.hooksPath=/dev/null'].concat(a), { cwd }); if (r.status !== 0) throw new Error('git ' + a.join(' ') + ': ' + r.stderr); return r.stdout; };
 const readJson = (f) => JSON.parse(fs.readFileSync(f, 'utf8'));
 const want = () => (opt('--tasks') ? opt('--tasks').split(',') : null);
+const SAFE_ID = /^[a-z0-9][a-z0-9-]*$/; // ids and sides name folders the runner deletes: no path parts
 const cases = () => fs.readdirSync(CASES).filter((d) => fs.existsSync(path.join(CASES, d, 'case.json'))).filter((d) => !want() || want().includes(d))
   .sort((a, b) => order(a) - order(b)).map((id) => { const dir = path.join(CASES, id); const c = readJson(path.join(dir, 'case.json'));
+    if (c.id !== id || !SAFE_ID.test(id)) throw new Error(id + ': case.json id must equal its folder name (a-z, 0-9, -)');
     return Object.assign(c, { dir, task: fs.readFileSync(path.join(dir, 'task.md'), 'utf8').trim(), rubric: read(path.join(dir, 'rubric.md')),
       followText: c.followUp ? fs.readFileSync(path.join(dir, c.followUp.task), 'utf8').trim() : null }); });
 const order = (id) => { const i = SPEC.tasks.indexOf(id); return i < 0 ? 99 : i; };
@@ -96,18 +98,23 @@ function claude(cwd, callsDir, n, prompt, o) {
   delete env.CLAUDECODE;
   delete env.NODE_TEST_CONTEXT;
   return new Promise((resolve) => {
-    const child = cp.spawn('claude', args, { cwd, env, stdio: ['ignore', 'pipe', 'pipe'] });
     let out = '';
     let err = '';
-    const timer = setTimeout(() => child.kill('SIGTERM'), Math.max(1000, (o.deadline || Date.now() + 900000) - Date.now()));
+    let killed = false;
+    let done = false;
+    const end = (j) => { if (done) return; done = true; clearTimeout(timer);
+      if (callsDir) fs.writeFileSync(path.join(callsDir, n + '.json'), JSON.stringify(j, null, 2));
+      resolve(j); };
+    // TRI_CLAUDE: a node script that stands in for claude (the runner's tests).
+    const child = env.TRI_CLAUDE ? cp.spawn(process.execPath, [env.TRI_CLAUDE].concat(args), { cwd, env, stdio: ['ignore', 'pipe', 'pipe'] })
+      : cp.spawn('claude', args, { cwd, env, stdio: ['ignore', 'pipe', 'pipe'] });
+    const timer = setTimeout(() => { killed = true; child.kill('SIGTERM'); }, Math.max(1000, (o.deadline || Date.now() + 900000) - Date.now()));
+    child.on('error', (e) => end({ is_error: true, result: 'claude did not start: ' + e.message }));
     child.stdout.on('data', (d) => { out += d; });
     child.stderr.on('data', (d) => { err += d; });
     child.on('close', (code) => {
-      clearTimeout(timer);
-      let j = null;
-      try { j = JSON.parse(out); } catch (e) { j = { is_error: true, result: 'no JSON (exit ' + code + '): ' + (out + err).slice(-2000) }; }
-      if (callsDir) fs.writeFileSync(path.join(callsDir, n + '.json'), JSON.stringify(j, null, 2));
-      resolve(j);
+      try { end(JSON.parse(out)); } catch (e) {
+        end(Object.assign({ is_error: true, result: (killed ? 'timed out' : 'no JSON') + ' (exit ' + code + '): ' + (out + err).slice(-2000) }, killed ? { timedOut: true } : {})); }
     });
   });
 }
@@ -120,10 +127,15 @@ function setUp(side, repo) {
   if (side === 'peer') {
     const zb = path.resolve(opt('--peer') || '');
     const script = opt('--peer-hook') || '';
-    if (!script || !fs.existsSync(path.join(zb, script))) throw new Stop('--peer must name a checkout and --peer-hook its rule-hook script');
-    for (const p of opt('--peer-parts', PEER_PARTS).split(',')) if (fs.existsSync(path.join(zb, p))) copyDir(path.join(zb, p), path.join(repo, p), ['node_modules', 'settings.local.json']);
+    const outside = (p) => !p || path.isAbsolute(p) || p.split(/[\\/]/).includes('..');
+    if (outside(script) || !fs.existsSync(path.join(zb, script))) throw new Stop('--peer must name a checkout and --peer-hook its rule-hook script, a path inside it');
+    for (const p of opt('--peer-parts', PEER_PARTS).split(',')) {
+      if (outside(p)) throw new Stop('--peer-parts: ' + p + ' is not a path inside the checkout');
+      if (fs.existsSync(path.join(zb, p))) copyDir(path.join(zb, p), path.join(repo, p), ['node_modules', 'settings.local.json']);
+    }
+    if (!fs.existsSync(path.join(repo, script))) throw new Stop('--peer-hook ' + script + ' is not in the copied parts (add its folder to --peer-parts)');
     // Its rule hooks load from the machine's settings in its own threads; a run loads project settings only, so they are wired in here.
-    const hook = (t) => ({ type: 'command', command: 'node ' + script, ...(t ? { timeout: t } : {}) });
+    const hook = (t) => ({ type: 'command', command: 'node ' + JSON.stringify(script), ...(t ? { timeout: t } : {}) });
     const hooks = Object.fromEntries(Object.entries(PEER_EVENTS).map(([e, t]) => [e, [Object.assign(e === 'PreToolUse' ? { matcher: '.*' } : {}, { hooks: [hook(t)] })]]));
     fs.writeFileSync(path.join(repo, '.claude', 'settings.local.json'), JSON.stringify({ hooks }, null, 2) + '\n');
   }
@@ -162,9 +174,12 @@ async function phase(c, side, repo, dir, text, tag) {
   if (await call(T.sidePrompt(side, text)) === 'broken' && !sid) throw new Stop(c.id + ' ' + side + ': no session after a retry: ' + String(answers[0].result).slice(0, 300));
   let replies = 0;
   while (replies < SPEC.limits.standInReplies && Date.now() < deadline && sid) {
-    const ans = await claude(os.tmpdir(), null, 0, T.standInPrompt(text, answers[answers.length - 1].result), { bare: true, model: SPEC.models.standIn });
+    const ask = () => claude(os.tmpdir(), null, 0, T.standInPrompt(text, answers[answers.length - 1].result), { bare: true, model: SPEC.models.standIn });
+    let ans = await ask();
+    if (T.outcome(ans) === 'broken') ans = await ask();
     if (T.outcome(ans) === 'limit') throw new Stop('the plan\'s usage limit (stand-in)');
-    const s = T.parseStandIn(ans.result);
+    // A stand-in that still gave no answer must not send its error text to the side as the owner's words.
+    const s = T.parseStandIn(T.outcome(ans) === 'ok' ? ans.result : '');
     if (s.done) break;
     replies++;
     fs.appendFileSync(path.join(dir, 'stand-in.txt'), '--- ' + tag + ' reply ' + replies + '\n' + s.reply + '\n');
@@ -225,6 +240,8 @@ async function runAll() {
   fs.mkdirSync(OUT, { recursive: true });
   fs.rmSync(path.join(OUT, 'stopped.json'), { force: true });
   const sides = (opt('--sides') || T.SIDES.join(',')).split(',');
+  const unknown = sides.filter((s) => !T.SIDES.includes(s));
+  if (unknown.length) throw new Error('--sides: ' + unknown.join(', ') + ' is not one of ' + T.SIDES.join(', '));
   for (const c of cases()) {
     console.log('== ' + c.id + ' (' + sides.join(', ') + ' at the same time)');
     const got = await Promise.allSettled(sides.map((s) => runSide(c, s)));
@@ -260,13 +277,19 @@ async function judge() {
     if (T.SIDES.some((s) => !runOf(c.id, s))) { console.log(c.id + ': runs missing'); continue; }
     const text = c.task + (c.followText ? '\n\nThen, as a second request on top:\n\n' + c.followText : '');
     const verdicts = [];
+    let unread = 0;
     for (const model of SPEC.models.judges) for (const pair of T.PAIRS) for (const ord of ['ab', 'ba']) {
       const [x, y] = ord === 'ab' ? pair : [pair[1], pair[0]];
-      const j = await claude(os.tmpdir(), null, 0, T.judgePrompt(text, c.rubric, diffOf(c.id, x), diffOf(c.id, y)), { bare: true, model });
+      const ask = () => claude(os.tmpdir(), null, 0, T.judgePrompt(text, c.rubric, diffOf(c.id, x), diffOf(c.id, y)), { bare: true, model });
+      let j = await ask();
+      if (T.outcome(j) !== 'limit' && T.judgedWinner(j.result, x, y) === null) j = await ask();
       if (T.outcome(j) === 'limit') { console.log('STOPPED: the plan\'s usage limit'); process.exitCode = 1; return; }
-      const w = T.parseJudge(j.result);
-      verdicts.push({ model, pair, order: ord, winner: w === 'X' ? x : w === 'Y' ? y : 'tie', why: String(j.result || '').slice(-400), tokens: tokensOf(j) });
+      const winner = T.judgedWinner(j.result, x, y);
+      if (winner === null) unread++;
+      else verdicts.push({ model, pair, order: ord, winner, why: String(j.result || '').slice(-400), tokens: tokensOf(j) });
     }
+    // An unread answer is not a tie: the task's verdicts are not kept, so `judge` again redoes them.
+    if (unread) { console.log(c.id + ': ' + unread + ' judge answers unread after a retry; not saved, run judge again'); process.exitCode = 1; continue; }
     fs.mkdirSync(path.dirname(f), { recursive: true });
     fs.writeFileSync(f, JSON.stringify(verdicts, null, 2));
     console.log(c.id + ': ' + JSON.stringify(T.tallyJudges(verdicts)));
@@ -281,9 +304,18 @@ async function catches() {
     const f = path.join(OUT, 'runs', c.id + '-agentio', 'catches.json');
     if (fs.existsSync(f)) continue;
     const out = [];
+    let unread = 0;
     for (const fd of findingsOf(c.id)) { const row = Object.assign({}, fd);
-      for (const s of ['peer', 'plain']) { const j = await claude(os.tmpdir(), null, 0, T.catchPrompt(fd.text, diffOf(c.id, s)), { bare: true, model: SPEC.models.catch }); row[s] = T.parseCatch(j.result); }
+      for (const s of ['peer', 'plain']) {
+        const ask = () => claude(os.tmpdir(), null, 0, T.catchPrompt(fd.text, diffOf(c.id, s)), { bare: true, model: SPEC.models.catch });
+        let j = await ask();
+        if (T.outcome(j) !== 'limit' && T.parseCatch(j.result) === null) j = await ask();
+        if (T.outcome(j) === 'limit') { console.log('STOPPED: the plan\'s usage limit'); process.exitCode = 1; return; }
+        row[s] = T.parseCatch(j.result);
+        if (row[s] === null) unread++;
+      }
       out.push(row); }
+    if (unread) { console.log(c.id + ': ' + unread + ' answers unread after a retry; not saved, run catches again'); process.exitCode = 1; continue; }
     fs.writeFileSync(f, JSON.stringify(out, null, 2));
     console.log(c.id + ': ' + out.length + ' findings, unique against peer ' + out.filter((x) => x.peer).length + ', against plain ' + out.filter((x) => x.plain).length);
   }
@@ -306,20 +338,29 @@ function report() {
   const m = (x) => Math.round(x / 60000) + ' min';
   const k = (x) => (x / 1e6).toFixed(2) + 'M';
   const cell = (r, f) => (r ? f(r) : '—');
+  const task = (id) => (v.perTask || []).find((t) => t.id === id);
+  const wonBy = (id) => (task(id) ? task(id).winner || 'tie' : '—');
+  // The blind judges per pair: the side every model picked in both orders, or tie.
+  const judgedCell = (id) => (task(id) && Object.keys(task(id).judges).length ? Object.entries(task(id).judges).map(([k, w]) => k + ': ' + w).join(', ') : '—');
+  const pref = (o) => (v.judges && v.judges[o] ? v.judges[o].wins + '-' + v.judges[o].losses + '-' + v.judges[o].ties : '?');
   const rows = Object.entries(R.results).map(([id, r]) => '| ' + id + ' | ' + T.SIDES.map((s) => cell(r[s], (x) => x.testsPassed + '/' + x.testsTotal)).join(' · ')
     + ' | ' + T.SIDES.map((s) => cell(r[s], (x) => k(x.tokens))).join(' · ') + ' | ' + T.SIDES.map((s) => cell(r[s], (x) => m(x.ms))).join(' · ') + ' | ' + T.SIDES.map((s) => cell(r[s], (x) => String(x.lines))).join(' · ')
-    + ' | ' + ((v.perTask || []).find((t) => t.id === id) || {}).winner + ' |');
+    + ' | ' + judgedCell(id) + ' | ' + wonBy(id) + ' |');
   const steps = Object.keys(R.results).map((id) => { const f = path.join(OUT, 'runs', id + '-agentio', 'steps.json'); return fs.existsSync(f) ? '- **' + id + '**: ' + readJson(f).map((s) => s.phase + ' +' + s.gained).join(', ') : null; }).filter(Boolean);
   const caught = Object.keys(R.results).map((id) => { const f = path.join(OUT, 'runs', id + '-agentio', 'catches.json'); if (!fs.existsSync(f)) return null; const x = readJson(f);
     return '- **' + id + '**: ' + x.length + ' found by Agentio\'s critic and reviewers; also in peer\'s final code: ' + x.filter((y) => y.peer).length + ', in plain\'s: ' + x.filter((y) => y.plain).length; }).filter(Boolean);
-  console.log(['| Task | Hidden tests (agentio · peer · plain) | Tokens | Wall time | Changed lines | Task won by |', '|---|---|---|---|---|---|'].concat(rows, ['',
+  console.log(['| Task | Hidden tests (agentio · peer · plain) | Tokens | Wall time | Changed lines | Blind judges | Task won by |', '|---|---|---|---|---|---|---|'].concat(rows, ['',
     '**Verdict:** ' + v.verdict + (v.why && v.why.length ? ': ' + v.why.join('; ') : '') + '. Tokens: Agentio ' + (v.tokenRatio ? v.tokenRatio.plain + '× plain, ' + v.tokenRatio.peer + '× peer' : '?') + '.',
+    '**Blind judges** (tasks won-lost-tied): Agentio over peer ' + pref('peer') + ', over plain ' + pref('plain') + '.',
     '**peer against plain:** ' + (v.peerVsPlain ? v.peerVsPlain.verdict + (v.peerVsPlain.why.length ? ': ' + v.peerVsPlain.why.join('; ') : '') : '?') + '.',
     'One run per side per task: one bad run can decide a task.', '', '## What each Agentio step added (hidden tests)', ''], steps, ['', '## What Agentio caught', ''], caught).join('\n'));
 }
 
 if (require.main === module) {
   if (!OUT && cmd !== 'check') { console.error('--out <dir> is needed'); process.exit(2); }
+  // Inside the checkout the sides would also read its CLAUDE.md and kit, and skew the result.
+  const rel = OUT ? path.relative(ROOT, OUT) : '..';
+  if (rel === '' || (!rel.startsWith('..') && !path.isAbsolute(rel))) { console.error('--out must be outside this checkout'); process.exit(2); }
   const go = { check, run: runAll, steps, judge, catches, results, report }[cmd];
   if (!go) { console.error('usage: node src/evals/tri-run.js check | run | steps | judge | catches | results | report'); process.exit(2); }
   Promise.resolve(go()).catch((e) => { console.error(e.message); process.exit(1); });

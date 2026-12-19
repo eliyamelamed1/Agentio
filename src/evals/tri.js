@@ -107,6 +107,8 @@ function judgePrompt(task, rubric, X, Y) {
     + 'Answer with ONE JSON object and nothing else: {"winner": "X" | "Y" | "tie", "why": "<two sentences>"}';
 }
 function parseJudge(text) { const j = lastJson(text); return j && ['X', 'Y', 'tie'].includes(j.winner) ? j.winner : null; }
+/** The side a judge answer names, 'tie', or null when it named none: an unread answer is redone, never counted as a tie. */
+function judgedWinner(text, x, y) { const w = parseJudge(text); return w === 'X' ? x : w === 'Y' ? y : w; }
 
 /** Is a defect Agentio's own steps caught (and fixed) also in another side's final code? */
 function catchPrompt(finding, diff) {
@@ -115,10 +117,12 @@ function catchPrompt(finding, diff) {
 }
 function parseCatch(text) { const j = lastJson(text); return j && typeof j.present === 'boolean' ? j.present : null; }
 
-/** A claude -p answer: 'limit' (the plan's usage limit: stop the runner), 'broken' (no usable answer: retry once), or 'ok'. */
+/** A claude -p answer: 'limit' (the plan's usage limit: stop the runner), 'timeout' (killed at the run's minutes: score what is
+ * there), 'broken' (no usable answer: retry once), or 'ok'. */
 function outcome(j) {
   const r = String((j && j.result) || '');
   if (j && j.is_error && /usage limit|limit reached|rate.?limit|out of (extra )?usage/i.test(r)) return 'limit';
+  if (j && j.timedOut) return 'timeout';
   if (!j || (j.is_error && !j.session_id)) return 'broken';
   return 'ok';
 }
@@ -128,4 +132,4 @@ function stepValues(snaps) {
   return snaps.map((s, i) => ({ phase: s.phase, passed: s.passed, gained: i ? s.passed - snaps[i - 1].passed : 0 }));
 }
 
-module.exports = { SIDES, PAIRS, PLAIN_TEXT, taskWinner, tallyJudges, preference, decide, sidePrompt, standInPrompt, parseStandIn, judgePrompt, parseJudge, catchPrompt, parseCatch, outcome, stepValues, lastJson };
+module.exports = { SIDES, PAIRS, PLAIN_TEXT, taskWinner, tallyJudges, preference, decide, sidePrompt, standInPrompt, parseStandIn, judgePrompt, parseJudge, judgedWinner, catchPrompt, parseCatch, outcome, stepValues, lastJson };

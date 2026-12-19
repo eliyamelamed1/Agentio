@@ -39,10 +39,12 @@ tests go), `rubric.md` (for the judges), `project/` (the start), `reference/` (a
 2. `node src/evals/tri-run.js run --out <dir> --peer <checkout> --peer-hook <its rule-hook script>`
    (`--peer-parts` adds folders to copy; default `.claude,CLAUDE.md,AGENTS.md,scripts`): one task at a time, its 3 sides at the same time. A run
    that gives no answer is tried once more; still none, or the plan's usage limit, and the runner stops before the next task
-   (`<dir>/stopped.json`). Finished runs are kept: `run` again goes on with the rest.
+   (`<dir>/stopped.json`). A run killed at its minutes is scored on what it left. Finished runs are kept: `run` again goes on with
+   the rest. `<dir>` must be outside this checkout (the sides would read its kit).
 3. `steps`: the hidden tests on each snapshot of Agentio's work, taken as its flow left each phase: what each step added.
 4. `judge`: every pair of sides, both orders, judged by Sonnet and by Opus, reading only the diffs of `src/` and `test/` (no side's own
-   files). A pair counts for a side only when every model picks it in both orders.
+   files). A pair counts for a side only when every model picks it in both orders. An answer that names no winner is asked again;
+   still none, and the task's verdicts are not kept, so `judge` again redoes them (never counted as a tie). `catches` works the same.
 5. `catches`: each defect Agentio's critic and reviewers wrote down (`[high]` or `[medium]`) is checked against the other sides' final
    code. Present there: a unique catch. Absent: the step only paid for Agentio's own mistake.
 6. `results`, then `report`: `<dir>/results.json` and the owner's page.

@@ -60,10 +60,14 @@ test('judge and catch answers are read from the last JSON object; a run is stopp
   assert.equal(T.parseJudge('thinking... {"winner":"Y","why":"cleaner"}'), 'Y');
   assert.equal(T.parseJudge('{"winner":"tie","why":"same"}'), 'tie');
   assert.equal(T.parseJudge('no json'), null);
+  assert.equal(T.judgedWinner('{"winner":"X"}', 'plain', 'agentio'), 'plain'); assert.equal(T.judgedWinner('{"winner":"Y"}', 'plain', 'agentio'), 'agentio');
+  assert.equal(T.judgedWinner('{"winner":"tie"}', 'plain', 'agentio'), 'tie');
+  assert.equal(T.judgedWinner('crashed', 'plain', 'agentio'), null, 'an unread answer is redone, never counted as a tie');
   assert.match(T.catchPrompt('Total ignores coupons', 'diff'), /Total ignores coupons/);
   assert.equal(T.parseCatch('{"present": true, "why": "x"}'), true); assert.equal(T.parseCatch('{"present": false}'), false); assert.equal(T.parseCatch('?'), null);
   assert.equal(T.outcome({ is_error: true, result: 'Claude AI usage limit reached|1766130000' }), 'limit');
   assert.equal(T.outcome({ is_error: true, result: 'no JSON (exit 1): boom' }), 'broken');
+  assert.equal(T.outcome({ is_error: true, timedOut: true, result: 'timed out (exit null): ' }), 'timeout', 'a run killed at its minutes is scored, not stopped');
   assert.equal(T.outcome({ is_error: false, result: 'done', session_id: 's' }), 'ok');
 });
 
