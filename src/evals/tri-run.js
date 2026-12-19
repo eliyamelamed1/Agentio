@@ -62,11 +62,11 @@ function materialize(c, to, which) {
   return git(to, 'rev-parse', 'HEAD').trim();
 }
 /** The hidden tests of one phase, copied into a copy of the work (never into the run's repo, which a later call could read). */
-function hiddenTests(c, hidden, repo) {
+function hiddenTests(c, hidden, repo, modulesFrom = repo) {
   const cut = fs.mkdtempSync(path.join(os.tmpdir(), 'trihidden-'));
   copyDir(repo, cut, ['.git', 'node_modules']);
   // The packages the side installed are linked, not copied: a side that added a package must not score 0 for it.
-  if (fs.existsSync(path.join(repo, 'node_modules'))) fs.symlinkSync(path.join(repo, 'node_modules'), path.join(cut, 'node_modules'), 'junction');
+  if (fs.existsSync(path.join(modulesFrom, 'node_modules'))) fs.symlinkSync(path.join(modulesFrom, 'node_modules'), path.join(cut, 'node_modules'), 'junction');
   const files = Object.entries(hidden).map(([from, to]) => { fs.mkdirSync(path.dirname(path.join(cut, to)), { recursive: true }); fs.copyFileSync(path.join(c.dir, from), path.join(cut, to)); return to; });
   const env = Object.assign({}, process.env);
   delete env.NODE_TEST_CONTEXT;
@@ -278,7 +278,10 @@ function steps() {
   for (const c of cases()) {
     const dir = path.join(OUT, 'runs', c.id + '-agentio', 'snaps');
     if (!fs.existsSync(dir)) continue;
-    const snaps = fs.readdirSync(dir).sort().map((d) => { const t = hiddenTests(c, Object.assign({}, c.hidden, c.followUp ? c.followUp.hidden : {}), path.join(dir, d)); return { phase: d.replace(/^\d+-/, ''), passed: t.passed }; });
+    // Snapshots skip node_modules: the run's own repo lends its installed packages (as the final score had them).
+    const run = runOf(c.id, 'agentio');
+    const repo = run ? path.join(OUT, 'runs', c.id + '-agentio', run.repo) : dir;
+    const snaps = fs.readdirSync(dir).sort().map((d) => { const t = hiddenTests(c, Object.assign({}, c.hidden, c.followUp ? c.followUp.hidden : {}), path.join(dir, d), repo); return { phase: d.replace(/^\d+-/, ''), passed: t.passed }; });
     fs.writeFileSync(path.join(OUT, 'runs', c.id + '-agentio', 'steps.json'), JSON.stringify(T.stepValues(snaps), null, 2));
     console.log(c.id + ': ' + snaps.map((s) => s.phase + ' ' + s.passed).join(' → '));
   }

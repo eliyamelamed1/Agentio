@@ -69,6 +69,18 @@ test('the hidden tests see the packages a side installed', () => {
   assert.match(r.stdout, /✓ fx-dep {2}start 0\/2 · reference 2\/2/, r.stdout + r.stderr);
 });
 
+test('step scores: each Agentio snapshot is tested with the packages its run installed', () => {
+  const t = twoTasks(); const run = path.join(t.out, 'runs', 'fx-a-agentio');
+  fs.mkdirSync(path.join(run, 'repo-x', 'node_modules', 'sum-dep'), { recursive: true });
+  fs.writeFileSync(path.join(run, 'repo-x', 'node_modules', 'sum-dep', 'index.js'), 'module.exports = (a, b) => a + b;\n');
+  fs.writeFileSync(path.join(run, 'run.json'), JSON.stringify({ repo: 'repo-x' }));
+  fs.mkdirSync(path.join(run, 'snaps', '01-build', 'src'), { recursive: true });
+  fs.writeFileSync(path.join(run, 'snaps', '01-build', 'src', 'math.js'), "'use strict';\nexports.add = require('sum-dep');\n");
+  const r = runner(['steps', '--out', t.out, '--cases', t.cases, '--tasks', 'fx-a']);
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(run, 'steps.json'), 'utf8')), [{ phase: 'build', passed: 2, gained: 0 }]);
+});
+
 test('the report shows each task\'s hidden tests, the blind judges per pair, the winner and the judges\' totals', () => {
   const T = require(path.join(EVALS, 'tri.js')); const t = twoTasks(); fs.mkdirSync(t.out, { recursive: true });
   const run = (p) => ({ testsPassed: p, testsTotal: 3, tokens: 1000, ms: 60000, lines: 5 });
