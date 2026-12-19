@@ -1,6 +1,6 @@
 'use strict';
 // The runs of the three-way eval (evals/tri.md): Agentio, a peer kit and plain Claude on the same tasks. It calls a signed-in
-// `claude -p`; no test runs that part (the tests run `check` on a fixture).
+// `claude -p` (the tests set TRI_CLAUDE to a stand-in script and run `check`, `run`, `results` and `report` on a fixture).
 // node src/evals/tri-run.js check [--cases <dir>] [--tasks a,b] hidden tests fail on each start and pass on its reference (and follow-up)
 //   node src/evals/tri-run.js run     --out <dir> --peer <checkout> --peer-hook <script> [--peer-parts a,b]
 //                                     [--tasks a,b] [--sides agentio,peer,plain]
@@ -36,7 +36,11 @@ const git = (cwd, ...a) => { const r = sh('git', ['-c', 'user.email=eval@example
 const readJson = (f) => JSON.parse(fs.readFileSync(f, 'utf8'));
 const want = () => (opt('--tasks') ? opt('--tasks').split(',') : null);
 const SAFE_ID = /^[a-z0-9][a-z0-9-]*$/; // ids and sides name folders the runner deletes: no path parts
-const cases = () => fs.readdirSync(CASES).filter((d) => fs.existsSync(path.join(CASES, d, 'case.json'))).filter((d) => !want() || want().includes(d))
+const caseIds = () => { const all = fs.readdirSync(CASES).filter((d) => fs.existsSync(path.join(CASES, d, 'case.json')));
+  const unknown = (want() || []).filter((id) => !all.includes(id));
+  if (unknown.length) throw new Error('--tasks: no task ' + unknown.join(', ') + ' (there are ' + all.join(', ') + ')');
+  return all.filter((d) => !want() || want().includes(d)); };
+const cases = () => caseIds()
   .sort((a, b) => order(a) - order(b)).map((id) => { const dir = path.join(CASES, id); const c = readJson(path.join(dir, 'case.json'));
     if (c.id !== id || !SAFE_ID.test(id)) throw new Error(id + ': case.json id must equal its folder name (a-z, 0-9, -)');
     return Object.assign(c, { dir, task: fs.readFileSync(path.join(dir, 'task.md'), 'utf8').trim(), rubric: read(path.join(dir, 'rubric.md')),

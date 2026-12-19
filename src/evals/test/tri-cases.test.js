@@ -47,8 +47,23 @@ test('the runner stops before the next task at the usage limit and says why; run
   assert.doesNotMatch(rep.stdout, /undefined|null/);
 });
 
-test('the runner refuses a side that is not one of the three, and a scratch folder inside this checkout', () => {
+test('the report shows each task\'s hidden tests, the blind judges per pair, the winner and the judges\' totals', () => {
+  const T = require(path.join(EVALS, 'tri.js')); const t = twoTasks(); fs.mkdirSync(t.out, { recursive: true });
+  const run = (p) => ({ testsPassed: p, testsTotal: 3, tokens: 1000, ms: 60000, lines: 5 });
+  const results = { fx: { agentio: run(3), peer: run(1), plain: run(2) } };
+  const judges = { fx: ['sonnet', 'opus'].flatMap((model) => T.PAIRS.flatMap((pair) => ['ab', 'ba'].map((order) => ({ model, pair, order, winner: pair[0] })))) };
+  fs.writeFileSync(path.join(t.out, 'results.json'), JSON.stringify({ results, judges, verdict: T.decide(results, judges, ['fx']) }));
+  const rep = runner(['report', '--out', t.out]);
+  assert.equal(rep.status, 0, rep.stderr);
+  assert.match(rep.stdout, /\| fx \| 3\/3 · 1\/3 · 2\/3 \|/);
+  assert.match(rep.stdout, /\| agentio-peer: agentio, agentio-plain: agentio, peer-plain: peer \| agentio \|/);
+  assert.match(rep.stdout, /Agentio over peer 1-0-0, over plain 1-0-0/);
+});
+
+test('the runner refuses a side that is not one of the three, an unknown task, and a scratch folder inside this checkout', () => {
   const t = twoTasks();
+  const task = runner(['run', '--out', t.out, '--cases', t.cases, '--sides', 'plain', '--tasks', 'fx-c']);
+  assert.equal(task.status, 1); assert.match(task.stderr, /--tasks: no task fx-c \(there are fx-a, fx-b\)/);
   const side = runner(['run', '--out', t.out, '--cases', t.cases, '--sides', '../x']);
   assert.equal(side.status, 1); assert.match(side.stderr, /--sides: \.\.\/x is not one of agentio, peer, plain/);
   const inside = runner(['run', '--out', path.join(EVALS, 'scratch'), '--cases', t.cases, '--sides', 'plain']);
