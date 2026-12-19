@@ -82,7 +82,9 @@ function protectedWhy(dir, branch, main, develop) {
 /** Why an auto run's result folder (flow-stats.js writeRun) is not committed as it is, or null. */
 function runWhy(dir, state) {
   if (!state.runDir) return 'auto mode keeps its result in the repo (docs/flow-runs/<id>/), but this flow has none.';
-  const t = git(dir, ['ls-files', '--error-unmatch', '--', state.runDir + '/result.html', state.runDir + '/log.jsonl']);
+  const files = require('./flow-stats').runFiles(state); // a file the facts scan dropped is not asked for (#150)
+  if (!files.length) return null;
+  const t = git(dir, ['ls-files', '--error-unmatch', '--'].concat(files.map((f) => state.runDir + '/' + f)));
   const s = git(dir, ['status', '--porcelain', '--', state.runDir]);
   return t.ok && s.ok && !s.out ? null : state.runDir + '/ (the result page and log of this auto run) is not committed: commit it with the work, then ship again.';
 }
@@ -175,7 +177,7 @@ function ship(dir, root, state, args) {
   if (own) {
     // The folder is written at the close (flow-approve.js); a failed write, or a close by the user's own ok before this fix, leaves none:
     // write it here.
-    if (!state.runDir || !fs.existsSync(path.join(dir, state.runDir, 'result.html'))) {
+    if (require('./flow-stats').runStale(dir, state)) {
       try { state.runDir = require('./flow-stats').writeRun(dir, state); L.writeState(dir, state); } catch (e) { return stop('the result folder of this auto run could not be written: ' + String(e.message || e).split('\n')[0] + '. Nothing was shipped.'); }
     }
     const w = runWhy(dir, state);
@@ -231,7 +233,7 @@ function ship(dir, root, state, args) {
     const dropped = Array.isArray(state.autoDropped) && state.autoDropped.length ? ['', 'Files the work was blocked on, dropped by Auto (the final work never needed them):'].concat(state.autoDropped.map((f) => '- ' + f)) : [];
     const kit = own ? kitLines(names(git(dir, ['diff', '--name-only', 'origin/' + trunk + '...HEAD']))) : []; // a kit change merges by itself: named here
     const told = own ? [(state.mode === 'implement' ? 'Implement (the user\'s press; the user approved the result)' : 'Auto mode (the user\'s pick)') + ': merges into ' + trunk + ' (Staging) when green; the owner releases it to ' + main + '.', '',
-      'Result page: ' + state.runDir + '/result.html · log: ' + state.runDir + '/log.jsonl', '', 'Parked points auto mode decided:'].concat(require('./flow-approve').decided(state).length ? require('./flow-approve').decided(state) : ['- none'], choices, dropped, kit).join('\n') + '\n'
+      require('./flow-stats').runLine(state), '', 'Parked points auto mode decided:'].concat(require('./flow-approve').decided(state).length ? require('./flow-approve').decided(state) : ['- none'], choices, dropped, kit).join('\n') + '\n'
       : fresh && choices.length ? choices.slice(1).join('\n') + '\n' : null; // Plan mode: the approved card's choices still go in the body
     if (rest) { // REST needs a title: the flow's task, else the last commit's subject (what --fill would take)
       const t = title || git(dir, ['log', '-1', '--format=%s']).out || branch;
@@ -243,7 +245,7 @@ function ship(dir, root, state, args) {
     pr = { number: Number(/(\d+)$/.exec(url)[1]), url };
   }
   out.push('Pull request #' + pr.number + (reused ? ' (open already)' : ' opened') + (base !== main ? ' on ' + base : '') + ': ' + pr.url);
-  if (own) out.push('Result page: ' + state.runDir + '/result.html (in this pull request).');
+  if (own) out.push((state.runDropped && state.runDropped.length ? require('./flow-stats').runLine(state) : 'Result page: ' + state.runDir + '/result.html') + ' (in this pull request).');
   // d. auto-merge. The shipped commit moves on only when the re-ship rule passed: a test change that waits for its reviewer still waits at the next ship.
   let via = again && again.via ? again.via : null; // how auto-merge was turned on for this pull request: 'label' (the Action) or 'native'
   const save = (sha) => { recs[branch] = Object.assign({ pr: pr.number, url: pr.url, sha, flow: flowId, at: new Date().toISOString() }, part ? { part } : {}, trunk !== main ? { trunk } : {}, via ? { via } : {}); keep(dir, recs); };

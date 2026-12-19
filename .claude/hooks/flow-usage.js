@@ -93,4 +93,4 @@ function usage(r, dir, state) {
   });
   return { files: r.files, total: sum(r.msgs), byStep: by((m) => m.step), byTask: by((m) => m.task), byModel: by((m) => m.model), byAgent: by((m) => m.agent), rows, tasks, compactions: r.compactions };
 }
-module.exports = { read, usage, sum };
+module.exports = { read, usage, sum, planned };

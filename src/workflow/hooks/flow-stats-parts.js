@@ -10,11 +10,40 @@ function relDir(dir) {
   const v = L.setting(dir, 'paths.flowStats'); const p = v ? v.trim().replace(/\\/g, '/').replace(/\/+$/, '') : 'docs/flow-stats';
   return /^\/|^[A-Za-z]:|(^|\/)\.\.(\/|$)/.test(p) ? 'docs/flow-stats' : p;
 }
+/** An agent type's role file (.claude/agents/<type>.md): its model: and effort: lines, each 'unknown' when it has none; found: the file exists. */
+function roleOf(root, type) {
+  let t = null;
+  if (type) try { t = fs.readFileSync(path.join(root, '.claude', 'agents', String(type).replace(/[^\w-]/g, '') + '.md'), 'utf8'); } catch (e) { /* no role file */ }
+  const line = (k) => ((new RegExp('^' + k + ':\\s*(\\S+)', 'm').exec(t || '') || [])[1] || 'unknown');
+  return { model: line('model'), effort: line('effort'), found: t !== null };
+}
+/** Each step's numbers beside its minutes (#86): tokens (null: no session file noted, unknown), the model that wrote most of the step
+ *  ('unknown' when none did), and its helpers counted by "type · model · effort": a builder by the plan line of the task running when it
+ *  started (the planned pair, what it was passed), any other by its role file. Returns step => { tokens, model, helpers }. */
+function stepsOf(dir, root, usage, events) {
+  const plan = L.readJson(L.flowDir(dir) + '/plan.json', null);
+  const planned = require('./flow-usage').planned;
+  const ev = (events || []).filter((e) => Number.isFinite(Date.parse(e.t)));
+  const taskAt = (t) => { let id = null; for (const e of ev) if (e.k === 'task' && Date.parse(e.t) <= t) id = e.id; return id; };
+  const helpers = {};
+  for (const e of ev) {
+    if (e.k !== 'agent' || !e.phase) continue;
+    const m = e.type === 'builder' ? planned(plan, taskAt(Date.parse(e.t))) : roleOf(root, e.type);
+    const key = (e.type || 'unknown') + ' · ' + m.model + ' · ' + m.effort;
+    const h = helpers[e.phase] = helpers[e.phase] || {};
+    h[key] = (h[key] || 0) + 1;
+  }
+  return (p) => {
+    const out = {};
+    if (usage) for (const r of usage.rows) if (r.step === p) out[r.model] = (out[r.model] || 0) + r.output;
+    const top = Object.entries(out).sort((a, b) => b[1] - a[1])[0];
+    return { tokens: usage ? usage.byStep[p] || { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 } : null, model: top && top[1] > 0 ? top[0] : 'unknown', helpers: helpers[p] || {} };
+  };
+}
 /** The model an agent type runs on: the model: line of its .claude/agents/<type>.md, else "passed at spawn" (the builder). */
 function modelOf(root, type) {
-  if (!type) return 'unknown';
-  const t = (() => { try { return fs.readFileSync(path.join(root, '.claude', 'agents', String(type).replace(/[^\w-]/g, '') + '.md'), 'utf8'); } catch (e) { return ''; } })();
-  const m = /^model:\s*(\S+)/m.exec(t); return m ? m[1] : t ? 'passed at spawn' : 'unknown';
+  const r = roleOf(root, type);
+  return r.model !== 'unknown' ? r.model : r.found ? 'passed at spawn' : 'unknown';
 }
 /** The kit's version: its git sha when the kit is a git checkout here, and a short hash of the installed kit files (state.kitBase). */
 function kitVersion(root, state) {
@@ -183,4 +212,4 @@ function changeOf(dir, state) {
   const na = g(['diff', '--name-only', '--diff-filter=A', state.openedAt]);
   return { files, added, removed, newTests: (na.status === 0 ? String(na.stdout).split('\n') : []).concat(fresh).filter((p) => p && !own(p) && L.isTestFile(p)).length };
 }
-module.exports = { relDir, modelOf, kitVersion, redFirst, estimateOf, KINDS, projectOf, scanFiles, texts, comfortOf, setupOf, valueOf, value, agreedOf, changeOf };
+module.exports = { relDir, roleOf, stepsOf, modelOf,kitVersion, redFirst, estimateOf, KINDS, projectOf, scanFiles, texts, comfortOf, setupOf, valueOf, value, agreedOf, changeOf };
