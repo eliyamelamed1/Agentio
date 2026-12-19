@@ -93,7 +93,7 @@ Open questions, each with how it will be answered. An answered one moves to "Wha
 
 | Question | How we will know |
 |---|---|
-| Does the flow beat a plain prompt on large tasks (hours of work, many files), where its plan and review should matter? | The same eval (`src/evals/compare.md`) with large past tasks |
+| Does the flow beat a plain prompt on large tasks (hours of work, many files), where its plan and review should matter? | The three-way eval (`src/evals/tri.md`): Agentio, peer and plain Claude on small, medium, large and a new program, hidden tests and two blind judges |
 | Why does a flow in the kit's own home stop for its owner 6 to 30 times (3 promised)? | The stops listed in the flow-vs-prompt page, one fix each, then the eval again |
 | Why did no full local run finish inside 569 s on 14 Dec (3× slower than 12 Dec)? | `node src/scripts/measure-machine.js` and `node run-tests.js` on that machine |
 | How often does a pull request go red on GitHub after a green local check (the price of 0026)? | Count over two weeks from GitHub checks |

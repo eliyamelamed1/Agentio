@@ -1,0 +1,6 @@
+- Money is computed in whole agorot (integers), converted to shekels once at the end; no float sums of shekels.
+- The coupon is applied to the subtotal before VAT; the discount is capped at the subtotal.
+- Rounding is half up at the two stated points only (discount, VAT), not on every line.
+- Invalid quantities and negative prices throw RangeError with a clear message.
+- The change is small and stays in `src/cart.ts`; no new layers or files the task did not need.
+- Tests cover each rule in the task, including the cases from the bug report.

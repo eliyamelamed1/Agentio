@@ -68,6 +68,13 @@ agents with a small team plus skills: each packet's instructions come from that 
 [compare.md](compare.md): five tasks run with the flow and with one plain prompt, judged by a fresh blind agent plus hidden
 tests; `node src/evals/compare.js <results.json>` gives the verdict by a fixed rule. The tasks are in `cases/compare/`.
 
+## Three-way: Agentio, peer, plain Claude
+
+[tri.md](tri.md): four TypeScript tasks (small, medium, large, a new program with exact answers) run once by Agentio, a peer
+kit and plain Claude, scored on hidden tests, pairwise blind judges (two models, both orders), what each Agentio step added and
+what its reviewers caught that the others missed. `node src/evals/tri-run.js check | run | steps | judge | catches | results |
+report`. The tasks are in `cases/tri/`.
+
 ## The retro gate
 
 `node src/evals/gate.js --since <ref>` runs Level 1 before (the skill text at the ref, or as it was when retro began; cached under

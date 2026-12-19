@@ -288,6 +288,9 @@ function evalsTab(cx) {
   const cmp = path.join(R, 'src', 'evals', 'cases', 'compare'); // the compare eval (evals/compare.md): one item for its task set, run by agents
   const cmpN = exists(cmp) ? fs.readdirSync(cmp).filter((d) => exists(path.join(cmp, d, 'case.json'))).length : 0;
   if (cmpN) items.push(makeItem(cx, 'evals', { kind: 'case', name: 'compare-plain', desc: describe(cmpN + ' tasks run with the flow and without it, judged blind.', true, 'evals/compare-plain', cx.problems), tag: 'code only', facet: 'compare', install: 'kit only', impl: false, agents: true, path: 'src/evals/cases/compare', group: 'Level 2: blind full runs (before a release)' }));
+  const tri = path.join(R, 'src', 'evals', 'cases', 'tri'); // the three-way eval (evals/tri.md): one item for its task set
+  const triN = exists(tri) ? fs.readdirSync(tri).filter((d) => exists(path.join(tri, d, 'case.json'))).length : 0;
+  if (triN) items.push(makeItem(cx, 'evals', { kind: 'case', name: 'three-way', desc: describe(triN + ' tasks run by Agentio, peer and plain Claude, scored on hidden tests and blind judges.', true, 'evals/three-way', cx.problems), tag: 'code only', facet: 'three-way', install: 'kit only', impl: false, agents: true, path: 'src/evals/cases/tri', group: 'Level 2: blind full runs (before a release)' }));
   const un = nl(rd(path.join(R, 'src', 'evals', 'UNCOVERED.md')) || ''); const worth = (un.split(/^## /m).find((s) => /^No case yet/.test(s)) || '');
   const unc = Array.from(worth.matchAll(/^- `([a-z0-9-]+)` — (.+)$/gm), (m) => [m[1], m[2]]);
   const by = base && base.coverage ? Object.entries(base.coverage.byClass).map(([k, v]) => [k, v.covered + ' / ' + v.total]) : [];

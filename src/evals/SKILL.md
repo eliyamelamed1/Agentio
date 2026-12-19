@@ -16,6 +16,7 @@ a model; you run the model steps with fresh agents. Details and limits: `evals/R
 | Every change to the kit | `node src/evals/check.js --compare` (also run by `node run-tests.js`) | seconds, no model |
 | A retro edits skill text | nothing: the engine runs `node src/evals/gate.js` before the flow leaves retro | seconds, no model |
 | Before a release, or to choose between two designs | Level 2 below | many tokens: 3 runs per side per case |
+| Is Agentio worth its cost against peer and plain Claude? | `node src/evals/tri-run.js` (`evals/tri.md`), with no flow open | 12 headless Sonnet runs, up to an hour each |
 
 `--compare` says better, same or worse per case against `evals/baseline.json`; a worse case fails. After a change is merged,
 outside any flow: `node src/evals/check.js --update-baseline`, and the diff goes in the pull request.
