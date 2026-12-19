@@ -84,6 +84,34 @@ test('Counted: a saved session with a helper agent on another model and two comp
   assert.ok(!JSON.stringify(rec).includes('private sentence'), 'the files are read for numbers only, never their text');
 });
 
+test('Per step record (#86): each step holds its minutes, tokens, the model that wrote most of it, and its helpers by type · model · effort', () => {
+  const d = tmp('stepproj-'); const root = tmp('steproot-'); const s = tmp('stepsessions-');
+  fs.mkdirSync(root + '/.claude/agents', { recursive: true });
+  fs.writeFileSync(root + '/.claude/agents/codebase-owner.md', '---\nname: codebase-owner\nmodel: opus\neffort: high\n---\nreviews\n');
+  fs.writeFileSync(root + '/.claude/agents/builder.md', '---\nname: builder\n---\nbuilds on the model its task row passes\n');
+  const main = write(s + '/u1.jsonl', [asst(100, 'm1', OPUS, usage(100, 20, 1000, 50)), asst(2600, 'm3', OPUS, usage(300, 60, 3000, 100))]);
+  const helper = write(s + '/u1/subagents/agent-h1.jsonl', [asst(1200, 'h1', SONNET, usage(50, 500, 400, 30))]);
+  for (const e of [{ t: at(0), k: 'start', type: 'feature', phase: 'build' }, { t: at(0), k: 'task', id: 'T1' }, { t: at(1), k: 'file', who: 'main', id: 'a', path: main },
+    { t: at(50), k: 'agent', phase: 'build', id: 'x1', type: 'builder' }, // during T1: Opus · high
+    { t: at(1000), k: 'task', id: 'T2' }, { t: at(1100), k: 'file', who: 'helper', id: 'b', type: 'builder', path: helper },
+    { t: at(1100), k: 'agent', phase: 'build', id: 'x2', type: 'builder' }, // during T2: Sonnet · medium
+    { t: at(2000), k: 'phase', from: 'build', to: 'review' }, { t: at(2100), k: 'agent', phase: 'review', id: 'x3', type: 'codebase-owner' },
+    { t: at(2200), k: 'agent', phase: 'review', id: 'x4', type: 'my-own-agent' }, { t: at(3000), k: 'end', how: 'done' }]) T.add(d, e);
+  fs.mkdirSync(d + '/.flow', { recursive: true });
+  fs.writeFileSync(d + '/.flow/plan.json', JSON.stringify({ title: 'x', tasks: [{ id: 'T1', model: 'Opus · high' }, { id: 'T2', model: 'Sonnet · medium' }] }));
+  const state = { type: 'feature', task: 'x', started: at(0), done: true, tasks: [{ id: 'T1' }, { id: 'T2' }] };
+  const p = ST.build(d, root, state, Date.parse(at(4000))).phases;
+  assert.ok(p.build.workMs > 0 && p.review.workMs > 0, 'minutes per step, as before');
+  assert.deepEqual(p.build.tokens, kinds(150, 520, 1400, 80)); assert.deepEqual(p.review.tokens, kinds(300, 60, 3000, 100));
+  assert.equal(p.build.model, SONNET, 'the model that wrote most of the step (by output)'); assert.equal(p.review.model, OPUS);
+  assert.deepEqual(p.build.helpers, { 'builder · Opus · high': 1, 'builder · Sonnet · medium': 1 }, 'a builder: the plan line of the task running when it started');
+  assert.deepEqual(p.review.helpers, { 'codebase-owner · opus · high': 1, 'my-own-agent · unknown · unknown': 1 }, 'others: their role file; none: unknown');
+  const old = ST.build(tmp('stepold-'), root, { type: 'feature', task: 'x', started: at(0), done: true, tasks: [] }, Date.parse(at(200)));
+  for (const v of Object.values(old.phases)) { assert.strictEqual(v.tokens, null, 'no session file noted: unknown, never 0'); assert.equal(v.model, 'unknown'); }
+  const c = R.copy(ST.build(d, root, state, Date.parse(at(4000))), { mode: 'numbers' }).copy.phases;
+  assert.deepEqual(Object.keys(c.build).sort(), ['agents', 'visits', 'waitMs', 'workMs'], 'the report copy keeps its four step numbers');
+});
+
 test('A flow whose session files were never noted has no usage numbers: unknown (null), never 0', () => {
   const d = tmp('usageold-'); const root = tmp('usageroot-');
   for (const e of [{ t: at(0), k: 'start', type: 'feature', phase: 'build' }, { t: at(0), k: 'task', id: 'T1' }, { t: at(100), k: 'end', how: 'done' }]) T.add(d, e);

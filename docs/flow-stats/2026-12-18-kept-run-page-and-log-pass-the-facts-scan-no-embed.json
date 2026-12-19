@@ -1,0 +1,525 @@
+{
+ "v": 2,
+ "date": "2026-12-18",
+ "type": "feature",
+ "card": null,
+ "mode": "auto",
+ "closed": "done",
+ "way": "loose",
+ "project": {
+  "kind": "other",
+  "kindFrom": "files",
+  "languages": [
+   "JavaScript",
+   "HTML",
+   "Shell"
+  ],
+  "files": 852
+ },
+ "workMs": 4104605,
+ "waitMs": 720960,
+ "totalMs": 4825565,
+ "stops": 3,
+ "unplanned": [
+  {
+   "step": "tests",
+   "cause": "turn ended",
+   "ms": 16889
+  }
+ ],
+ "phases": {
+  "questions": {
+   "workMs": 1466717,
+   "waitMs": 704071,
+   "visits": 1,
+   "agents": 0,
+   "tokens": null,
+   "model": "unknown",
+   "helpers": {}
+  },
+  "reproduce": {
+   "workMs": 64964,
+   "waitMs": 0,
+   "visits": 1,
+   "agents": 0,
+   "tokens": null,
+   "model": "unknown",
+   "helpers": {}
+  },
+  "tests": {
+   "workMs": 176637,
+   "waitMs": 16889,
+   "visits": 2,
+   "agents": 0,
+   "tokens": null,
+   "model": "unknown",
+   "helpers": {}
+  },
+  "plan": {
+   "workMs": 478811,
+   "waitMs": 0,
+   "visits": 1,
+   "agents": 1,
+   "tokens": null,
+   "model": "unknown",
+   "helpers": {
+    "general-purpose · unknown · unknown": 1
+   }
+  },
+  "build": {
+   "workMs": 518940,
+   "waitMs": 0,
+   "visits": 1,
+   "agents": 0,
+   "tokens": null,
+   "model": "unknown",
+   "helpers": {}
+  },
+  "simplify": {
+   "workMs": 4738,
+   "waitMs": 0,
+   "visits": 1,
+   "agents": 0,
+   "tokens": null,
+   "model": "unknown",
+   "helpers": {}
+  },
+  "verify": {
+   "workMs": 270149,
+   "waitMs": 0,
+   "visits": 1,
+   "agents": 0,
+   "tokens": null,
+   "model": "unknown",
+   "helpers": {}
+  },
+  "review": {
+   "workMs": 766131,
+   "waitMs": 0,
+   "visits": 1,
+   "agents": 7,
+   "tokens": null,
+   "model": "unknown",
+   "helpers": {
+    "general-purpose · unknown · unknown": 2,
+    "codebase-owner · opus · high": 5
+   }
+  },
+  "retro": {
+   "workMs": 177706,
+   "waitMs": 0,
+   "visits": 1,
+   "agents": 1,
+   "tokens": null,
+   "model": "unknown",
+   "helpers": {
+    "general-purpose · unknown · unknown": 1
+   }
+  },
+  "explain": {
+   "workMs": 179812,
+   "waitMs": 0,
+   "visits": 1,
+   "agents": 1,
+   "tokens": null,
+   "model": "unknown",
+   "helpers": {
+    "general-purpose · unknown · unknown": 1
+   }
+  }
+ },
+ "reviews": {
+  "rounds": 1,
+  "failRounds": 0,
+  "byLens": {
+   "code": {
+    "rounds": 1,
+    "fail": 0,
+    "findings": 10,
+    "sev": {
+     "low": 8,
+     "medium": 1
+    },
+    "real": 0,
+    "judged": 0,
+    "reviewMs": 255377,
+    "round1": 10,
+    "later": 0,
+    "afterPass": 0,
+    "critAfterPass": 0
+   },
+   "security": {
+    "rounds": 1,
+    "fail": 0,
+    "findings": 10,
+    "sev": {},
+    "real": 0,
+    "judged": 0,
+    "reviewMs": 255377,
+    "round1": 10,
+    "later": 0,
+    "afterPass": 0,
+    "critAfterPass": 0
+   },
+   "page": {
+    "rounds": 1,
+    "fail": 0,
+    "findings": 9,
+    "sev": {},
+    "real": 0,
+    "judged": 0,
+    "reviewMs": 255377,
+    "round1": 9,
+    "later": 0,
+    "afterPass": 0,
+    "critAfterPass": 0
+   }
+  }
+ },
+ "findingCategories": {
+  "code-plan-match": 1,
+  "code-edge": 2,
+  "code-weak-test": 1,
+  "code-test-removed": 1,
+  "code-test-fails": 1,
+  "code-conventions": 1,
+  "code-dup": 1,
+  "code-stale-docs": 1,
+  "sec-exposure": 5,
+  "sec-file-shell": 2,
+  "sec-injection": 1,
+  "sec-authz": 1,
+  "sec-input": 1,
+  "sec-deps": 1,
+  "sec-secrets": 1
+ },
+ "findings": {
+  "total": 29,
+  "real": 0,
+  "judged": 0,
+  "severity": {
+   "low": 8,
+   "medium": 1
+  },
+  "perReviewHour": 136.3
+ },
+ "escapes": {
+  "lensFailAfterPass": 0,
+  "reopened": 1,
+  "total": 1
+ },
+ "files": [
+  "src/workflow/skills/flow/parts/interview-live.js",
+  "src/workflow/skills/flow/parts/interview-live-script.js",
+  "src/workflow/skills/flow/parts/result.js",
+  "src/workflow/skills/flow/build-page.js",
+  "src/workflow/skills/flow/test/fixtures/pages/**",
+  "src/workflow/skills/flow/test/kept-page-english.test.js",
+  "src/workflow/hooks/flow-stats.js",
+  "src/workflow/hooks/flow-ship.js",
+  "src/workflow/hooks/flow-approve.js",
+  "src/workflow/hooks/flow-state.js",
+  "src/workflow/hooks/test/run-kept-scan.test.js"
+ ],
+ "estimate": {
+  "totalMin": 60,
+  "actualMin": 68,
+  "tasks": [
+   {
+    "id": "T1",
+    "estimateMin": 30,
+    "actualMin": 15,
+    "redFirst": true
+   },
+   {
+    "id": "T2",
+    "estimateMin": 30,
+    "actualMin": 8,
+    "redFirst": true
+   }
+  ],
+  "missing": 0
+ },
+ "runs": [
+  {
+   "what": "red",
+   "ms": 215,
+   "ok": false
+  },
+  {
+   "what": "red",
+   "ms": 2682,
+   "ok": false
+  },
+  {
+   "what": "verify test",
+   "ms": 3034,
+   "ok": true
+  },
+  {
+   "what": "verify test",
+   "ms": 3149,
+   "ok": true
+  },
+  {
+   "what": "verify test",
+   "ms": 3510,
+   "ok": true
+  },
+  {
+   "what": "verify test",
+   "ms": 3310,
+   "ok": true
+  }
+ ],
+ "testMs": 15900,
+ "agents": {
+  "count": 10,
+  "models": {
+   "general-purpose · unknown": 5,
+   "codebase-owner · opus": 5
+  }
+ },
+ "pace": {
+  "none": false,
+  "by": "sub-agent"
+ },
+ "retro": {
+  "kept": 1,
+  "rolledBack": 0
+ },
+ "sealBreaks": 0,
+ "blocks": {
+  "flow-guard": 17
+ },
+ "hooks": {
+  "flow-guard": {
+   "helped": 4,
+   "friction": 13,
+   "deadEnd": 0
+  }
+ },
+ "cost": {
+  "alwaysLoaded": 6302,
+  "perTurn": 950
+ },
+ "kit": {
+  "sha": "dc285b2275a0",
+  "files": "99c83b356e72"
+ },
+ "texts": {
+  "task": "Kept run page and log pass the facts scan: no embedded Hebrew UI strings (#149), private facts scrubbed from log (#150)",
+  "plan": [
+   "An auto run's kept page is English only and its page and log carry no private fact",
+   "Auto mode keeps each run's result page and log in the public repo, and ship needs them committed. Today the page always has Hebrew switch strings and the log can copy a private name, so the facts scan fails and ship is s",
+   "Build an English-only copy of the result page for keeping. When keeping, write each private fact as [private] in page and log, re-scan, and drop a file that still fails, flagged in the run result."
+  ],
+  "agreed": [
+   "When an auto run is kept → its result page has no Hebrew letters, so the scan passes",
+   "When a kept log or page names a private fact → it is written as [private], so the scan passes",
+   "When the live page opens → it keeps its Hebrew switch"
+  ],
+  "decision": [
+   "Kept run folders pass the repo's facts scan",
+   "The kept result page is an English-only build of the explain page (.flow/explain-kept.html), kept only while its stamp matches the live page.",
+   "With the facts scan, each hit the allowlist leaves becomes [private] (only the word; a Hebrew run is one hit); a file still failing is not kept and is flagged.",
+   "Projects without the scan keep the live explain page as before.",
+   "Why: The run folder is committed to a public repo by the engine itself; the owner picked redact-and-keep over dropping whole files, and an English kept copy over moving Hebrew strings out of the page.",
+   "Rejected: Allow-listing docs/flow-runs/*/result.html for Hebrew (owner rule: Hebrew only in UI string files)",
+   "Rejected: Dropping the whole log on any hit",
+   "Rejected: Scanning only at ship time"
+  ],
+  "advice": [
+   "Reviewer briefs: run tests only as node run-tests.js --only <file>; plain runs were blocked 5 times",
+   "Bug flows that touch kit sources start with the plan, not reproduce",
+   "Run the plan critic once when nothing changed"
+  ],
+  "lessons": [
+   "A page kept in a public repo is built in its own mode (one language, no live-only scripts); never commit a copy of the live page.",
+   "What the engine commits by itself is scanned with the repo's own scan at write time, on its final path, and a file that still fails is dropped and flagged, never pushed.",
+   "When a test picks a page's scripts by position, pass new data through an existing script's config instead of adding a script.",
+   "flow-guard: helped 4 / friction 13 / dead end 0. Helped: install.js mid-flow (would rewrite the live hooks) blocked. Friction: plain `node run-tests.js` blocked 5 times in 15 s (retry with `--only` passed); a new test fi",
+   "A flow's review fix that needs a new test puts it in the task's existing test file: a new file outside the plan is blocked until the owner adds it."
+  ],
+  "pace": [
+   "Change: one line in the reviewer brief of `.claude/skills/flow/review.md`: \"Run tests only as `node run-tests.js --only <file>`; put a repro inside the task's own test file, never a loose script that requires a kit hook\"",
+   "Change: one line in `.claude/skills/flow/SKILL.md` (bug path): when the fix touches kit sources, go to plan before tests, so the tasks name the kit files first · Saves: the reproduce → tests → questions bounce (~3m) and ",
+   "Change: one line in `.claude/skills/flow/plan.md`: run the critic once on the final plan, then ask the plan page once · Saves: ~3m of the 8m plan phase (5 asks, 2 critic runs with 0 findings) · Risk: none; the critic sti"
+  ],
+  "marks": [],
+  "unclear": []
+ },
+ "usage": null,
+ "loosened": [
+  {
+   "kind": "cut"
+  },
+  {
+   "kind": "cut"
+  },
+  {
+   "kind": "cut"
+  },
+  {
+   "kind": "unreadable"
+  },
+  {
+   "kind": "test-changed"
+  },
+  {
+   "kind": "test-changed"
+  },
+  {
+   "kind": "cut"
+  }
+ ],
+ "notes": {
+  "of": 2,
+  "written": 1,
+  "missing": [
+   "T2"
+  ]
+ },
+ "comfort": {
+  "pages": {
+   "questions": {
+    "mark": "not marked",
+    "size": {
+     "items": 3,
+     "words": 440
+    },
+    "waitMs": 704071,
+    "changes": 0
+   },
+   "plan": {
+    "mark": "not marked",
+    "size": {
+     "items": 2,
+     "words": 892
+    },
+    "waitMs": 0,
+    "changes": 4
+   },
+   "result": {
+    "mark": "not marked",
+    "size": {
+     "items": 2,
+     "words": 1058
+    },
+    "waitMs": 0,
+    "changes": 1
+   }
+  },
+  "rounds": 2,
+  "unclear": 0
+ },
+ "setup": {
+  "system": "linux",
+  "claude": "unknown",
+  "checks": [
+   "test"
+  ]
+ },
+ "value": {
+  "caught": {
+   "before": {
+    "critical": 0,
+    "medium": 0,
+    "minor": 0,
+    "unknown": 0,
+    "missing": [
+     "questions"
+    ]
+   },
+   "after": {
+    "critical": 0,
+    "medium": 1,
+    "minor": 8,
+    "unknown": 22,
+    "missing": []
+   }
+  },
+  "agreed": {
+   "proven": 3,
+   "of": 3
+  },
+  "change": {
+   "files": 27,
+   "added": 1610,
+   "removed": 53,
+   "newTests": 2
+  },
+  "cost": {
+   "tokens": "unknown",
+   "workMs": 4104605,
+   "waitMs": 720960
+  },
+  "steps": {
+   "questions": {
+    "caught": "unknown",
+    "tokens": "unknown",
+    "workMs": 1466717
+   },
+   "plan": {
+    "rounds": 1,
+    "caught": {
+     "critical": 0,
+     "medium": 0,
+     "minor": 0,
+     "unknown": 0
+    },
+    "tokens": "unknown",
+    "workMs": 478811
+   },
+   "tests": {
+    "redFirst": 2,
+    "of": 2,
+    "tokens": "unknown",
+    "workMs": 176637
+   },
+   "build": {
+    "tokens": "unknown",
+    "workMs": 518940
+   },
+   "verify": {
+    "caught": {
+     "critical": 0,
+     "medium": 0,
+     "minor": 0,
+     "unknown": 0
+    },
+    "tokens": "unknown",
+    "workMs": 270149
+   },
+   "mutate": {
+    "runs": 2,
+    "killed": 0,
+    "survived": 2,
+    "caught": {
+     "critical": 0,
+     "medium": 0,
+     "minor": 0,
+     "unknown": 2
+    },
+    "ms": 12310
+   },
+   "review": {
+    "rounds": 1,
+    "caught": {
+     "critical": 0,
+     "medium": 1,
+     "minor": 8,
+     "unknown": 20
+    },
+    "tokens": "unknown",
+    "workMs": 766131
+   }
+  },
+  "rework": {
+   "ms": 0,
+   "share": 0,
+   "tokens": "unknown",
+   "tokenShare": "unknown"
+  }
+ }
+}
