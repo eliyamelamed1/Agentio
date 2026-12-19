@@ -139,13 +139,13 @@ class Stop extends Error {}
 function setUp(side, repo) {
   if (side === 'agentio') { const r = sh(process.execPath, [path.join(ROOT, 'install.js'), repo], { cwd: repo }); if (r.status !== 0) throw new Error('install: ' + r.stderr); }
   if (side === 'peer') {
-    const zb = path.resolve(opt('--peer') || '');
+    const peerDir = path.resolve(opt('--peer') || '');
     const script = opt('--peer-hook') || '';
     const outside = (p) => !p || path.isAbsolute(p) || p.split(/[\\/]/).includes('..');
-    if (outside(script) || !fs.existsSync(path.join(zb, script))) throw new Stop('--peer must name a checkout and --peer-hook its rule-hook script, a path inside it');
+    if (outside(script) || !fs.existsSync(path.join(peerDir, script))) throw new Stop('--peer must name a checkout and --peer-hook its rule-hook script, a path inside it');
     for (const p of opt('--peer-parts', PEER_PARTS).split(',')) {
       if (outside(p)) throw new Stop('--peer-parts: ' + p + ' is not a path inside the checkout');
-      if (fs.existsSync(path.join(zb, p))) copyDir(path.join(zb, p), path.join(repo, p), ['node_modules', 'settings.local.json']);
+      if (fs.existsSync(path.join(peerDir, p))) copyDir(path.join(peerDir, p), path.join(repo, p), ['node_modules', 'settings.local.json']);
     }
     if (!fs.existsSync(path.join(repo, script))) throw new Stop('--peer-hook ' + script + ' is not in the copied parts (add its folder to --peer-parts)');
     // Its rule hooks load from the machine's settings in its own threads; a run loads project settings only, so they are wired in here.
