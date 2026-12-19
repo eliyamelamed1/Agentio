@@ -22,8 +22,8 @@ async function freeBase(n) {
   for (;;) { const base = 20000 + Math.floor(Math.random() * 30000); const h = await hold(base, n); if (h) { await close(h); return base; } }
 }
 // the server's first stdout line (the URL), or its exit code when it ends first
-function start(dir, port, extraEnv) {
-  const child = cp.spawn(process.execPath, [SERVE, '--dir', dir, '--port', String(port)], { env: env(extraEnv) });
+function start(dir, port, extraEnv, extraArgs) {
+  const child = cp.spawn(process.execPath, [SERVE, '--dir', dir, '--port', String(port)].concat(extraArgs || []), { env: env(extraEnv) });
   kids.push(child);
   let out = '', err = '';
   child.stderr.on('data', (b) => { err += b; });
@@ -54,7 +54,10 @@ function req(port, method, pathq, o = {}) {
   });
 }
 const state = async (s) => JSON.parse((await req(s.port, 'GET', '/api/state?t=' + s.token)).text);
-const saveAns = (s, data) => req(s.port, 'POST', '/api/doc?t=' + s.token, { body: { path: 'answers/main', data } });
+// the questions fingerprint the page was built with (local-db.js sends it with every save)
+const printOf = (file) => require('../local-store.js').questionsPrint(require('../serve.js').questionList(JSON.parse(fs.readFileSync(file, 'utf8'))));
+const PRINT = printOf(FIX);
+const saveAns = (s, data) => req(s.port, 'POST', '/api/doc?t=' + s.token, { body: { path: 'answers/main', data, print: PRINT } });
 const run = (dir, ...args) => cp.spawnSync(process.execPath, [SERVE, ...args, '--dir', dir], { env: env(), encoding: 'utf8' });
 
 test('the page is served with the token, holds the adapter before its own script and the question text', async () => {
@@ -106,9 +109,9 @@ test('threads and follow-ups are stored and read back with their ids', async () 
   const dir = project(); const s = await start(dir, await freeBase(1));
   try {
     const msgs = [{ who: 'You', text: 'why 5?', t: '10:00' }];
-    assert.equal((await req(s.port, 'POST', '/api/doc?t=' + s.token, { body: { path: 'threads/q1', data: { msgs } } })).status, 200);
-    assert.equal((await req(s.port, 'POST', '/api/doc?t=' + s.token, { body: { path: 'threads/qc', data: { msgs } } })).status, 200);
-    const add = await req(s.port, 'POST', '/api/add?t=' + s.token, { body: { collection: 'extra', data: { title: 'More?', opts: [] } } });
+    assert.equal((await req(s.port, 'POST', '/api/doc?t=' + s.token, { body: { path: 'threads/q1', data: { msgs }, print: PRINT } })).status, 200);
+    assert.equal((await req(s.port, 'POST', '/api/doc?t=' + s.token, { body: { path: 'threads/qc', data: { msgs }, print: PRINT } })).status, 200);
+    const add = await req(s.port, 'POST', '/api/add?t=' + s.token, { body: { collection: 'extra', data: { title: 'More?', opts: [] }, print: PRINT } });
     const id = JSON.parse(add.text).id; assert.ok(id);
     const st = await state(s);
     assert.deepEqual(st.threads.map((d) => d.id).sort(), ['q1', 'qc']);
@@ -161,4 +164,74 @@ test('the server exits when .flow is removed, and after the idle limit', async (
   await exited(s.child, 5000);
   const idle = await start(project(), await freeBase(1), { FLOW_SERVE_IDLE_MS: '300' });
   await exited(idle.child, 5000);
+});
+
+test('a recorded server that stops on idle removes its serve.json, and a running wait ends', async () => {
+  const dir = project(); const s = await start(dir, await freeBase(1), { FLOW_SERVE_IDLE_MS: '1500' }, ['--record']);
+  assert.ok(s.line, s.err); assert.equal(JSON.parse(fs.readFileSync(dir + '/.flow/serve.json', 'utf8')).pid, s.child.pid);
+  if (process.platform !== 'win32') assert.equal(fs.statSync(dir + '/.flow/serve.json').mode & 0o777, 0o600, 'the record holds the token: the owner only');
+  const w = cp.spawn(process.execPath, [SERVE, 'wait', '--dir', dir], { env: env() }); kids.push(w);
+  let out = ''; w.stdout.on('data', (b) => { out += b; });
+  await exited(s.child, 5000);
+  assert.equal(fs.existsSync(dir + '/.flow/serve.json'), false, 'the record is gone with the server');
+  assert.equal(await exited(w, 3000), 0); assert.match(out, /server stopped/i);
+});
+
+test('a recorded server stopped by SIGTERM removes its serve.json; one that no longer names it is left alone', async () => {
+  const dir = project(); const s = await start(dir, await freeBase(1), {}, ['--record']);
+  await stop(s);
+  // Windows ends a killed process at once, with no handler run: there the engine's stop removes the record, and wait checks the pid.
+  if (process.platform !== 'win32') assert.equal(fs.existsSync(dir + '/.flow/serve.json'), false);
+  const other = project(); const t = await start(other, await freeBase(1), {}, ['--record']);
+  fs.writeFileSync(other + '/.flow/serve.json', JSON.stringify({ pid: 1, url: 'x' })); // another server's record: this one stops, the file stays
+  await exited(t.child, 5000); assert.equal(JSON.parse(fs.readFileSync(other + '/.flow/serve.json', 'utf8')).pid, 1);
+});
+
+test('wait ends when serve.json names a pid that is no longer alive', async () => {
+  const dir = project(); const dead = cp.spawnSync(process.execPath, ['-e', '0']).pid;
+  fs.writeFileSync(dir + '/.flow/serve.json', JSON.stringify({ pid: dead, url: 'x' }));
+  const w = cp.spawn(process.execPath, [SERVE, 'wait', '--dir', dir], { env: env() }); kids.push(w);
+  let out = ''; w.stdout.on('data', (b) => { out += b; });
+  assert.equal(await exited(w, 3000), 0); assert.match(out, /server stopped/i);
+});
+
+test('serve: when questions.json was rebuilt under an open page, a save with the old or no fingerprint is refused with 409 and nothing is written', async () => {
+  const dir = project(); const s = await start(dir, await freeBase(1));
+  try {
+    assert.equal((await saveAns(s, { ans: [1, 0, 1] })).status, 200);
+    const before = fs.readFileSync(dir + '/.flow/answers.json', 'utf8');
+    const q = JSON.parse(fs.readFileSync(FIX, 'utf8'));
+    q.questions.unshift(Object.assign({}, q.questions[0], { key: 'new', label: 'New', question: 'A new first question?' }));
+    fs.writeFileSync(dir + '/.flow/questions.json', JSON.stringify(q));
+    const post = (route, body) => req(s.port, 'POST', '/api/' + route + '?t=' + s.token, { body });
+    assert.equal((await saveAns(s, { ans: [1, 0, 1] })).status, 409, 'the old fingerprint');
+    assert.equal((await post('doc', { path: 'answers/main', data: { ans: [1, 0, 1] } })).status, 409, 'no fingerprint');
+    assert.equal((await post('doc', { path: 'threads/q1', data: { msgs: [{ who: 'You', text: 'x', t: '10:00' }] }, print: PRINT })).status, 409);
+    assert.equal((await post('add', { collection: 'extra', data: { title: 'More?' }, print: PRINT })).status, 409);
+    assert.equal(fs.readFileSync(dir + '/.flow/answers.json', 'utf8'), before, 'answers.json unchanged');
+    assert.equal(fs.existsSync(dir + '/.flow/threads.json') || fs.existsSync(dir + '/.flow/extra.json'), false, 'nothing else written');
+    const now = printOf(dir + '/.flow/questions.json');
+    assert.equal((await post('doc', { path: 'answers/main', data: { ans: [0, 1, 0, 1] }, print: now })).status, 200, 'a reloaded page saves');
+  } finally { await stop(s); }
+});
+
+test('serve: when Claude replied after the page\'s last poll, a chat post that lacks the reply keeps it before the new message', async () => {
+  const dir = project(); const s = await start(dir, await freeBase(1));
+  const chat = (msgs) => req(s.port, 'POST', '/api/doc?t=' + s.token, { body: { path: 'threads/q1', data: { msgs }, print: PRINT } });
+  try {
+    const why = { who: 'You', text: 'why?', t: '10:00' }; const and = { who: 'You', text: 'and?', t: '10:01' };
+    assert.equal((await chat([why])).status, 200);
+    assert.equal(run(dir, 'reply', '2', 'Because.').status, 0);
+    assert.equal((await chat([why, and])).status, 200);
+    const msgs = JSON.parse(fs.readFileSync(dir + '/.flow/threads.json', 'utf8')).q.message.msgs;
+    assert.deepEqual(msgs.map((m) => m.who + ': ' + m.text), ['You: why?', 'Claude: Because.', 'You: and?']);
+  } finally { await stop(s); }
+});
+
+test('a malformed request path answers 400 and the server runs on', async () => {
+  const s = await start(project(), await freeBase(1));
+  try {
+    assert.equal((await req(s.port, 'GET', '//[?t=' + s.token)).status, 400);
+    assert.equal((await req(s.port, 'GET', '/?t=' + s.token)).status, 200);
+  } finally { await stop(s); }
 });

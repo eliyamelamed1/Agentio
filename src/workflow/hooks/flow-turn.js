@@ -16,6 +16,7 @@ const T = require('./flow-timeline'); const ST = require('./flow-stats'); const 
 const M = require('./flow-mode'); // Plan or Auto mode, the user's pick per task
 const AP = require('./flow-approve'); // the plan approval, shared with auto mode's STATE auto-ok
 const U = require('./flow-turn-user'); // the user's typed "flow report ...", "flow page ..." and "/compact"
+const FS = require('./flow-serve'); // the questions page's local server: stopped with the flow; the answers it saved
 // The priority of each text (guards/launch.js caps a turn's text by it): 1 the answer to the user's own approval-type action (and
 // any refusal of it), 2 alarms (SEAL BROKEN, KIT CHANGED, a damaged state), 3 the flow's phase text. 1 and 2 are never dropped.
 const ANSWER = 1; const ALARM = 2; const PHASE = 3;
@@ -125,6 +126,7 @@ function turn(input) {
     const target = reset[1] ? (homeRepo ? pick(reset[1]) : reset[1].toLowerCase() === nameOf(root).toLowerCase() ? root : null) : homeRepo ? H.activeProject(homeRepo, input.cwd) : root;
     if (!target) say('[flow] Nothing was reset: no project "' + (reset[1] || '') + '"' + (homeRepo ? '. Projects: ' + ['home'].concat(H.names(homeRepo)).join(', ') : '') + '.');
     const gone = L.readState(target); const back = gone && !gone.corrupt && gone.card && L.factory() ? L.factory().onStopped(target, gone) : null; // before the state goes
+    FS.stop(target);
     for (const f of [L.statePath(target), L.mirrorPath(target)]) fs.rmSync(f, { force: true });
     S.drop(target); IND.drop(target); receipt(target, 'a reset of the flow state');
     say('[flow] The user cleared the flow state of ' + nameOf(target) + ' (' + L.statePath(target) + '). No flow is open there now. Say so in one line.' + (back ? '\n' + back : ''));
@@ -225,6 +227,19 @@ function turn(input) {
     const mark = () => JSON.stringify([state.answered, state.approvals, state.active, state.mode]);
     const before = mark(); // the issue's Flow state comment follows these (flow-issue.js)
     let okUsed = false; // a bare ok already spent on a stop: it is not also the answer to a question
+    // At the questions stop the answers saved on the served page (flow-serve.js) count when the owner types flow auto, flow plan or ok
+    // and every question has one, whether or not a page button was pressed; the mode only ever comes from those typed words, never from the
+    // file.
+    const atQuestions = state.phase === 'questions' && state.asked && !state.answered && !state.paused && !state.needYou;
+    const served = atQuestions && (verb === 'auto' || verb === 'plan' || verb === 'ok' || plainOk) ? FS.saved(dir) : null;
+    const pageAnswers = () => {
+      if (served.open) return served.open + ' of the ' + served.total + ' questions are NOT ANSWERED on the served page. Nothing is picked for the user: ask them to finish those there and type the same line again.';
+      state.answered = true;
+      receipt(dir, 'the answers to the questions page');
+      kept(state, 'answers');
+      T.add(dir, { k: 'interview', fix: false, unclear: null });
+      return 'The user answered the questions on the served page. Read them with: ' + FS.answersCmd(dir) + ' and write each answer, and the confirmed read-back lines word for word, to .flow/DECISIONS.md, then run: ' + STATE_CLI + ' next';
+    };
     // The interview page's Plan / Auto buttons and the plan page's Auto / Implement buttons send their text as an artifact comment from
     // the page (#111, #125): read here; a typed comment is never a press, and everything else below reads `prompt`, the typed words.
     const heard = prompt ? null : require('./flow-said').saidFrom(input.prompt);
@@ -237,7 +252,7 @@ function turn(input) {
     const planPress = planMode && heard.anchor === (planMode === 'auto' ? '#ok' : '#impl') ? planMode : null;
     if (verb === 'off') { state.paused = true; receipt(dir, 'pausing the flow'); out.push('Flow paused by the user. Hooks are quiet until /flow on. Answer normally.'); }
     else if (verb === 'on') { state.paused = false; receipt(dir, 'resuming the flow'); out.push('Flow resumed.'); }
-    else if (verb === 'stop') { state.active = false; state.stopped = new Date().toISOString(); T.add(dir, { k: 'end', how: 'stopped' }); try { L.writeState(dir, state); } catch (e) { /* the stop is written again below */ } try { ST.write(dir, root, state); } catch (e) { /* a stopped flow has its record too (closed: stopped); a failed write must not keep it open */ } receipt(dir, 'stopping the flow'); const back = state.card && L.factory() ? L.factory().onStopped(dir, state) : null; out.push('The user stopped the flow. It is closed; hooks are quiet. Say so in one line.' + (back ? '\n' + back : '')); }
+    else if (verb === 'stop') { FS.stop(dir, state); state.active = false; state.stopped = new Date().toISOString(); T.add(dir, { k: 'end', how: 'stopped' }); try { L.writeState(dir, state); } catch (e) { /* the stop is written again below */ } try { ST.write(dir, root, state); } catch (e) { /* a stopped flow has its record too (closed: stopped); a failed write must not keep it open */ } receipt(dir, 'stopping the flow'); const back = state.card && L.factory() ? L.factory().onStopped(dir, state) : null; out.push('The user stopped the flow. It is closed; hooks are quiet. Say so in one line.' + (back ? '\n' + back : '')); }
     else if (verb === 'strict' || verb === 'trust') { /* the way, taken above for every flow (flow-loose.js): never an answer */ }
     else if (state.paused) { /* paused: no other command applies */ }
     else if (planPress && AP.waits(state) && !state.approvedPlan) { // the plan page's Auto / Implement button (flow-said page): the owner's own press is the plan ok and the mode
@@ -249,7 +264,9 @@ function turn(input) {
     else if (verb === 'auto' || verb === 'plan') { // the mode, only before the plan ok (flow-mode.js)
       if (state.approvals.plan || state.approvedPlan) out.push(M.late(state)); // a plan was approved once: a replan (approvals.plan false again) is no new start
       else { out.push(M.set(state, verb)); receipt(dir, verb + ' mode'); kept(state, 'mode'); }
+      if (served) out.push(pageAnswers());
     }
+    else if (served) out.push(pageAnswers()); // a typed ok: the saved answers, no mode
     else if (verb === 'ok') approve();
     else if (verb === 'type') {
       if (!L.isType(cmd[2])) out.push('Unknown type "' + cmd[2] + '". Types: ' + Object.keys(L.TYPES).join(', ') + '.');
@@ -294,7 +311,7 @@ function turn(input) {
     for (const m of page.matchAll(/(?:^|\s+·\s+)Unclear:\s*/g)) if (/\S/.test(page.slice(m.index + m[0].length))) cut = m;
     const unclear = cut ? [cut[0], page.slice(cut.index + cut[0].length)] : null;
     const said = cut ? page.slice(0, cut.index).trim() : page;
-    const stopAnswers = asText && !approveNamed && !kitOk && !sealOk && !scopeOk && !depthOk && !report && !compact && said && !state.paused && state.phase === 'questions' && state.asked && !state.answered;
+    const stopAnswers = asText && !served && !approveNamed && !kitOk && !sealOk && !scopeOk && !depthOk && !report && !compact && said && !state.paused && state.phase === 'questions' && state.asked && !state.answered;
     const justAsking = stopAnswers && !asAnswers && plainQuestion(dir, said);
     if (justAsking) out.push('[flow] The user\'s message is a question, not the answers: answer it in words; the questions page still waits.');
     const answers = stopAnswers && !justAsking;
