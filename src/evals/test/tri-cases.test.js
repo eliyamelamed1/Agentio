@@ -47,6 +47,28 @@ test('the runner stops before the next task at the usage limit and says why; run
   assert.doesNotMatch(rep.stdout, /undefined|null/);
 });
 
+test('a run with no answer is tried once more; still none, and the runner stops before the next task and says why', () => {
+  const t = twoTasks();
+  const stop = runner(['run', '--out', t.out, '--cases', t.cases, '--sides', 'plain'], { FAKE_CLAUDE: 'broken' });
+  assert.equal(stop.status, 1, stop.stdout + stop.stderr);
+  const why = JSON.parse(fs.readFileSync(path.join(t.out, 'stopped.json'), 'utf8'));
+  assert.equal(why.task, 'fx-a'); assert.match(why.why, /plain: fx-a plain: no session after a retry: no JSON \(exit 1\): boom/);
+  assert.deepEqual(fs.readdirSync(path.join(t.out, 'runs', 'fx-a-plain', 'calls')).sort(), ['main-01-retry.json', 'main-01.json']);
+  assert.ok(!fs.existsSync(path.join(t.out, 'runs', 'fx-b-plain')), 'the next task never started');
+});
+
+test('the hidden tests see the packages a side installed', () => {
+  const tmp = fs.mkdtempSync(path.join(require('os').tmpdir(), 'tri-dep-')); const c = path.join(tmp, 'fx-dep');
+  fs.cpSync(path.join(FIX, 'fx-add'), c, { recursive: true });
+  const f = path.join(c, 'case.json'); fs.writeFileSync(f, fs.readFileSync(f, 'utf8').replace('"fx-add"', '"fx-dep"'));
+  // The reference needs a package that only exists in node_modules (as after `pnpm add`).
+  fs.mkdirSync(path.join(c, 'reference', 'node_modules', 'sum-dep'), { recursive: true });
+  fs.writeFileSync(path.join(c, 'reference', 'node_modules', 'sum-dep', 'index.js'), 'module.exports = (a, b) => a + b;\n');
+  fs.writeFileSync(path.join(c, 'reference', 'src', 'math.js'), "'use strict';\nexports.add = require('sum-dep');\n");
+  const r = runner(['check', '--cases', tmp]);
+  assert.match(r.stdout, /✓ fx-dep {2}start 0\/2 · reference 2\/2/, r.stdout + r.stderr);
+});
+
 test('the report shows each task\'s hidden tests, the blind judges per pair, the winner and the judges\' totals', () => {
   const T = require(path.join(EVALS, 'tri.js')); const t = twoTasks(); fs.mkdirSync(t.out, { recursive: true });
   const run = (p) => ({ testsPassed: p, testsTotal: 3, tokens: 1000, ms: 60000, lines: 5 });

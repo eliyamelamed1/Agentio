@@ -65,6 +65,8 @@ function materialize(c, to, which) {
 function hiddenTests(c, hidden, repo) {
   const cut = fs.mkdtempSync(path.join(os.tmpdir(), 'trihidden-'));
   copyDir(repo, cut, ['.git', 'node_modules']);
+  // The packages the side installed are linked, not copied: a side that added a package must not score 0 for it.
+  if (fs.existsSync(path.join(repo, 'node_modules'))) fs.symlinkSync(path.join(repo, 'node_modules'), path.join(cut, 'node_modules'), 'junction');
   const files = Object.entries(hidden).map(([from, to]) => { fs.mkdirSync(path.dirname(path.join(cut, to)), { recursive: true }); fs.copyFileSync(path.join(c.dir, from), path.join(cut, to)); return to; });
   const env = Object.assign({}, process.env);
   delete env.NODE_TEST_CONTEXT;
@@ -92,9 +94,10 @@ function check() {
   process.exit(bad ? 1 : 0);
 }
 
-/** One claude -p call; its JSON answer kept as calls/<n>.json. Killed at `deadline` (a run's minutes). */
+/** One claude -p call; its JSON answer kept as calls/<n>.json. Killed at `deadline` (a run's minutes). The prompt goes on stdin:
+ * a judge prompt holds two diffs, and one argument over 128 KiB is refused by the system. */
 function claude(cwd, callsDir, n, prompt, o) {
-  const args = ['-p', prompt, '--model', o.model || SPEC.models.run, '--output-format', 'json', '--strict-mcp-config'].concat(o.bare
+  const args = ['-p', '--model', o.model || SPEC.models.run, '--output-format', 'json', '--strict-mcp-config'].concat(o.bare
     ? ['--tools', '', '--setting-sources', '']
     : ['--allowedTools', TOOLS, '--setting-sources', 'project,local', '--max-turns', '400'], o.resume ? ['--resume', o.resume] : []);
   const env = Object.assign({}, process.env);
@@ -106,14 +109,20 @@ function claude(cwd, callsDir, n, prompt, o) {
     let err = '';
     let killed = false;
     let done = false;
+    let timer = null;
     const end = (j) => { if (done) return; done = true; clearTimeout(timer);
       if (callsDir) fs.writeFileSync(path.join(callsDir, n + '.json'), JSON.stringify(j, null, 2));
       resolve(j); };
-    // TRI_CLAUDE: a node script that stands in for claude (the runner's tests).
-    const child = env.TRI_CLAUDE ? cp.spawn(process.execPath, [env.TRI_CLAUDE].concat(args), { cwd, env, stdio: ['ignore', 'pipe', 'pipe'] })
-      : cp.spawn('claude', args, { cwd, env, stdio: ['ignore', 'pipe', 'pipe'] });
-    const timer = setTimeout(() => { killed = true; child.kill('SIGTERM'); }, Math.max(1000, (o.deadline || Date.now() + 900000) - Date.now()));
-    child.on('error', (e) => end({ is_error: true, result: 'claude did not start: ' + e.message }));
+    const failed = (e) => end({ is_error: true, result: 'claude did not start: ' + e.message });
+    let child;
+    try { // TRI_CLAUDE: a node script that stands in for claude (the runner's tests).
+      child = env.TRI_CLAUDE ? cp.spawn(process.execPath, [env.TRI_CLAUDE].concat(args), { cwd, env, stdio: ['pipe', 'pipe', 'pipe'] })
+        : cp.spawn('claude', args, { cwd, env, stdio: ['pipe', 'pipe', 'pipe'] });
+    } catch (e) { failed(e); return; }
+    timer = setTimeout(() => { killed = true; child.kill('SIGTERM'); }, Math.max(1000, (o.deadline || Date.now() + 900000) - Date.now()));
+    child.on('error', failed);
+    child.stdin.on('error', () => {}); // a child that exits before reading its prompt: its answer (or none) still ends the call
+    child.stdin.end(prompt);
     child.stdout.on('data', (d) => { out += d; });
     child.stderr.on('data', (d) => { err += d; });
     child.on('close', (code) => {
