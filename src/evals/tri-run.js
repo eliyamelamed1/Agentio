@@ -118,7 +118,8 @@ function claude(cwd, callsDir, n, prompt, o) {
     try { // TRI_CLAUDE: a node script that stands in for claude (the runner's tests).
       child = env.TRI_CLAUDE ? cp.spawn(process.execPath, [env.TRI_CLAUDE].concat(args), { cwd, env, stdio: ['pipe', 'pipe', 'pipe'] })
         : cp.spawn('claude', args, { cwd, env, stdio: ['pipe', 'pipe', 'pipe'] });
-    } catch (e) { failed(e); return; }
+    } catch (e) { failed(e);
+    return; }
     timer = setTimeout(() => { killed = true; child.kill('SIGTERM'); }, Math.max(1000, (o.deadline || Date.now() + 900000) - Date.now()));
     child.on('error', failed);
     child.stdin.on('error', () => {}); // a child that exits before reading its prompt: its answer (or none) still ends the call
