@@ -168,12 +168,14 @@ function liveRuntime(C) {
     if (first) { first.style.borderTop = '0'; first.style.marginTop = '0'; }
   }
 
+  // The language switch keeps the choice under C.langKey; the kept copy (#149) has neither the switch nor the key, so it stays English
   function languageSwitch() {
     var sw = byId('ivsw');
+    if (!sw || !C.langKey) return;
     sw.setAttribute('aria-checked', String(he));
     sw.querySelector(he ? '.l-he' : '.l-en').className += ' on';
     sw.querySelector(he ? '.l-en' : '.l-he').className += ' off';
-    sw.addEventListener('click', function () { try { localStorage.setItem('iv-lang', he ? 'en' : 'he'); } catch (e) { /* not kept */ } location.reload(); });
+    sw.addEventListener('click', function () { try { localStorage.setItem(C.langKey, he ? 'en' : 'he'); } catch (e) { /* not kept */ } location.reload(); });
   }
 
   // Back and Use recommended sit in the footer on every question: they press the page's own (hidden) buttons and follow their state

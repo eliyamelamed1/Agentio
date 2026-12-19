@@ -7,7 +7,10 @@
 // size) and the texts to learn from (texts(): the task line, the plan's title/why/how, the agreed lines, the decision draft, the
 // result page's advice, the retro's lessons, the pace changes, each line capped at LINE_MAX). No prompt text, no file contents;
 // reasons and commands are left out. usage: tokens and compactions read from the flow's session files (flow-usage.js), numbers
-// and model names only. notes: whether each task left its notes line (flow-compact.js written), task ids only. loosened: the kinds of the things let through past a rule (flow-loose.js), never their files. value: what the
+// and model names only. phases: per step its minutes, waits, visits, helper count, and (#86, stepsOf) its tokens (null: unknown), the
+// model that wrote most of it, and its helpers as "type · model · effort" (a builder: its task's plan line). notes: whether each task left
+// its notes line (flow-compact.js written), task ids only. loosened: the kinds of the things let through past a rule (flow-loose.js), never
+// their files. value: what the
 // flow gave against what it cost, per step (valueOf). comfort: per page the user read (questions, plan, result) its mark, size, wait and
 // changes asked, the interview's rounds and unclear notes (the words of the marks and notes are in texts). setup: system, Claude Code
 // version, checks. A record without a v2 field (or without usage, value, comfort or setup) reads as unknown, never as 0.
@@ -16,7 +19,7 @@ const fs = require('fs'); const path = require('path'); const crypto = require('
 const L = require('./flow-lib'); const T = require('./flow-timeline'); const DEC = require('./flow-decisions');
 const VERSION = 2; const TREND = 10; const TOP = 5;
 // The record's parts (its folder, models, kit version, estimate, project, texts, comfort, setup, value): flow-stats-parts.js.
-const { relDir, modelOf, kitVersion, estimateOf, projectOf, texts, comfortOf, setupOf, valueOf, value, agreedOf, changeOf } = require('./flow-stats-parts');
+const { relDir, modelOf, stepsOf, kitVersion, estimateOf, projectOf, texts, comfortOf, setupOf, valueOf, value, agreedOf, changeOf } = require('./flow-stats-parts');
 /** The blocks of this flow by rule id, from the guards' firings log (guards/firings.js), since the flow started. */
 function blocks(dir, since) {
   const out = {}; let F; try { F = L.guard('firings'); } catch (e) { return out; }
@@ -85,6 +88,7 @@ function build(dir, root, state, now) {
   const cats = {}; for (const r of s.reviews) for (const id of r.ids) cats[id] = (cats[id] || 0) + 1;
   const models = {}; for (const a of s.agents) { const k = (a.type || 'unknown') + ' · ' + modelOf(root, a.type); models[k] = (models[k] || 0) + 1; }
   const FU = require('./flow-usage'); const sessions = FU.read(dir, now); const usage = sessions && FU.usage(sessions, dir, state); // the session files, read once
+  const step = stepsOf(dir, root, usage, T.read(dir)); // per step: tokens, model, helpers (#86)
   const inRework = (m) => { const at = Date.parse(m.at); return s.rework.spans.some(([a, b]) => at >= a && at < b); };
   const rework = s.started ? { ms: s.rework.ms, tokens: sessions ? FU.sum(sessions.msgs.filter(inRework)) : null } : null;
   const LO = require('./flow-loose'); const LET = LO.KINDS.map((k) => k[0]);
@@ -92,7 +96,7 @@ function build(dir, root, state, now) {
     v: VERSION, date: (state.started || new Date().toISOString()).slice(0, 10), type: state.type, card: state.card ? { id: state.card.id, tier: state.card.tier } : null,
     mode: require('./flow-mode').mode(state), closed: state.done ? 'done' : state.stopped ? 'stopped' : 'open', way: LO.way(), project: projectOf(dir),
     workMs: s.workMs, waitMs: s.waitMs, totalMs: s.totalMs, stops: s.stops, unplanned: s.unplanned, // [{ step, cause, ms }]; null: a wait with no cause (unknown)
-    phases: Object.fromEntries(Object.entries(s.phases).map(([p, v]) => [p, { workMs: v.workMs, waitMs: v.waitMs, visits: v.visits, agents: v.agents }])),
+    phases: Object.fromEntries(Object.entries(s.phases).map(([p, v]) => [p, Object.assign({ workMs: v.workMs, waitMs: v.waitMs, visits: v.visits, agents: v.agents }, step(p))])),
     reviews: { rounds: s.rounds, failRounds: s.failRounds, byLens: lens }, findingCategories: cats,
     findings: { total: s.findings, real: s.realFindings, judged: s.judgedFindings, severity: s.severity, perReviewHour: s.findingsPerReviewHour }, escapes: s.escapes,
     files: Array.from(new Set((state.tasks || []).flatMap((t) => (t.files || []).concat(t.tests || [])))).slice(0, 40), // paths only: a later bug flow on them is an escape
@@ -171,21 +175,71 @@ const HASHED = /^sha256:[0-9a-f]{64}$/; // already kept as its hash: never hashe
 const hashed = (v) => (typeof v === 'string' && v ? (HASHED.test(v) ? v : sha256(v)) : Array.isArray(v) ? v.map(hashed) : v);
 const privateEvent = (e) => { const o = Object.assign({}, e); for (const k of SAID) o[k] = hashed(o[k]); for (const k of SAID) if (o[k] === undefined) delete o[k]; return o; };
 const privateRecord = (r) => (r && r.texts ? Object.assign({}, r, { texts: Object.assign({}, r.texts, { marks: hashed(r.texts.marks), unclear: hashed(r.texts.unclear) }) }) : r);
-/** Writes the run's folder; returns it, project-relative. Throws when it cannot be written, or when the page or the log holds a secret
- *  (the folder is committed and pushed: the engine writes it with fs, so the Write-tool secrets rule never sees it). Nothing is kept then. */
+// A repo with the facts scan (src/scripts/facts-scan.js, #150) keeps no private fact in the run folder: what the scan finds (minus its
+// allowlist, at the file's final path) becomes [private], only the matched word (a Hebrew run is one hit; an embedded image is no text);
+// a file that still fails is not kept, and is named in state.runDropped. The kept page is build-page's English copy of the live
+// explain.html (.flow/explain-kept.html, #149), only while its stamp is that page's sha1.
+function factsOf(dir) {
+  const file = path.join(dir, 'src', 'scripts', 'facts-scan.js');
+  if (!fs.existsSync(file)) return null;
+  const a = L.readJson(path.join(dir, 'src', 'scripts', 'facts-allow.json'), {});
+  return { F: require(file), allow: Array.isArray(a) ? a : (a && a.allow) || [] };
+}
+const IMAGE = /(data:image\/(?:png|jpeg|gif|webp);base64,[A-Za-z0-9+/=]+)/; // split() keeps each image as an odd piece
+const HEBREW_RUN = /[\u0590-\u05FF]+(?:\s+[\u0590-\u05FF]+)*/g;
+function redact(S, file, text, put) {
+  const lines = text.split('\n');
+  for (const h of S.F.scanText(file, text, S.allow, null, true)) {
+    const re = h.pattern === 'hebrew' ? HEBREW_RUN : new RegExp(S.F.PATTERNS.find((p) => p.name === h.pattern).re.source, 'gi');
+    lines[h.line - 1] = lines[h.line - 1].split(IMAGE).map((s, i) => (i % 2 ? s : s.replace(re, put))).join('');
+  }
+  return lines.join('\n');
+}
+const deep = (v, f) => (typeof v === 'string' ? f(v) : Array.isArray(v) ? v.map((x) => deep(x, f))
+  : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, deep(x, f)])) : v);
+const KEPT_STAMP = /^<!-- kept copy of explain\.html sha1:([0-9a-f]{40}) -->\n/;
+function keptPage(fd, live) {
+  let t;
+  try { t = fs.readFileSync(path.join(fd, 'explain-kept.html'), 'utf8'); } catch (e) { return null; }
+  const m = KEPT_STAMP.exec(t);
+  return m && m[1] === crypto.createHash('sha1').update(live).digest('hex') ? t.slice(m[0].length) : null;
+}
+/** The files of a run folder that were written: result.html and log.jsonl, minus what the scan dropped (state.runDropped). */
+const runFiles = (state) => ['result.html', 'log.jsonl'].filter((f) => !(state.runDropped || []).some((x) => x.file === f));
+/** Whether ship writes the run folder again: none yet, a kept file missing, or a file was dropped (a rebuilt explain page may keep it now). */
+const runStale = (dir, state) => !state.runDir || (state.runDropped || []).length > 0 || runFiles(state).some((f) => !fs.existsSync(path.join(dir, state.runDir, f)));
+/** "Result page: <dir>/result.html · log: <dir>/log.jsonl", a dropped file named as not kept, with why (ship, auto-ok). */
+const runLine = (state) => runFiles(state).map((f) => (f === 'log.jsonl' ? 'log: ' : 'Result page: ') + state.runDir + '/' + f)
+  .concat((state.runDropped || []).map((x) => x.file + ' not kept: ' + x.why)).join(' · ');
+/** Writes the run's folder; returns it, project-relative (state.runDropped: the files not kept, with why). Throws when it cannot be
+ *  written, or when the page or the log holds a secret (the folder is committed and pushed: the engine writes it with fs, so the
+ *  Write-tool secrets rule never sees it). Nothing is kept then. */
 function writeRun(dir, state) {
-  const rel = runRel(state);
+  const S = factsOf(dir);
+  let rel = runRel(state);
+  if (S) rel = path.posix.dirname(rel) + '/' + redact(S, rel, path.posix.basename(rel), 'private');
   const d = path.join(dir, rel);
-  const page = privatePage(fs.readFileSync(path.join(L.flowDir(dir), 'explain.html'), 'utf8'), dir);
-  const lines = T.read(dir).map((e) => JSON.stringify(privateEvent(e)));
+  const live = fs.readFileSync(path.join(L.flowDir(dir), 'explain.html'), 'utf8');
+  const dropped = [];
+  let page = S ? keptPage(L.flowDir(dir), live) : live;
+  if (page === null) dropped.push({ file: 'result.html', why: 'no English kept copy of this explain page (.flow/explain-kept.html missing or stale): rebuild the explain page' });
+  else page = privatePage(page, dir);
+  const clean = (f) => (S ? (t) => redact(S, rel + '/' + f, t, '[private]') : (t) => t);
+  const lines = T.read(dir).map((e) => JSON.stringify(deep(privateEvent(e), clean('log.jsonl'))));
   const rec = privateRecord(state.statsFile ? L.readJson(path.join(dir, state.statsFile), null) : null);
-  if (rec) lines.push(JSON.stringify({ k: 'stats', file: state.statsFile, record: rec }));
-  const log = lines.join('\n') + '\n';
-  const secret = [['result.html', page], ['log.jsonl', log]].map(([f, t]) => [f, L.guard('secrets').kindOf(t)]).find((x) => x[1]);
+  if (rec) lines.push(JSON.stringify(deep({ k: 'stats', file: state.statsFile, record: rec }, clean('log.jsonl'))));
+  const files = [['result.html', page === null ? null : clean('result.html')(page)], ['log.jsonl', lines.join('\n') + '\n']].filter((x) => x[1] !== null);
+  const kept = files.filter(([f, t]) => {
+    const left = S ? S.F.scanText(rel + '/' + f, t, S.allow, null, false) : [];
+    if (left.length) dropped.push({ file: f, why: 'still fails the facts scan after redaction (' + left[0].pattern + (left[0].line ? ', line ' + left[0].line : ', file name') + ')' });
+    return !left.length;
+  });
+  const secret = kept.map(([f, t]) => [f, L.guard('secrets').kindOf(t)]).find((x) => x[1]);
   if (secret) { fs.rmSync(d, { recursive: true, force: true }); throw new Error('the result of this run holds ' + secret[1] + ' (' + secret[0] + '): it is not written into docs/flow-runs. Take it out of the explain page or the log (rebuild the page), then ship again'); }
+  state.runDropped = dropped;
+  if (!kept.length) { fs.rmSync(d, { recursive: true, force: true }); return rel; }
   fs.mkdirSync(d, { recursive: true });
-  fs.writeFileSync(path.join(d, 'result.html'), page);
-  fs.writeFileSync(path.join(d, 'log.jsonl'), log);
+  for (const f of ['result.html', 'log.jsonl']) { const k = kept.find((x) => x[0] === f); if (k) fs.writeFileSync(path.join(d, f), k[1]); else fs.rmSync(path.join(d, f), { force: true }); }
   return rel;
 }
 const hashOf = (text) => crypto.createHash('sha1').update(String(text).replace(/\r\n/g, '\n')).digest('hex');
@@ -245,10 +299,24 @@ function aggregate(all) {
     failRoundShare: recs.length ? recs.filter((r) => r.reviews && r.reviews.failRounds > 0).length / recs.length : 0,
     topCategories: Object.entries(cats).sort((a, b) => b[1] - a[1]).slice(0, TOP),
     slowestPhase: Object.entries(phase).sort((a, b) => b[1] - a[1])[0] || null,
-    testShare: work ? test / work : 0, trend, last: last.map((r) => ({ file: r.file, type: r.type, workMs: r.workMs })),
+    perStep: perStep(recs), testShare: work ? test / work : 0, trend, last: last.map((r) => ({ file: r.file, type: r.type, workMs: r.workMs })),
     ...sums(recs),
   };
 }
+/** Per step over the flows (#86): work minutes, and tokens only from the flows that have them (the step's own, else an older record's
+ *  usage.byStep); a flow with no token data adds nothing, never 0. */
+function perStep(recs) {
+  const o = {};
+  for (const r of recs) for (const [p, v] of Object.entries(r.phases || {})) {
+    const x = o[p] = o[p] || { workMs: 0, flows: 0, tokens: { flows: 0, io: 0, cache: 0 } };
+    x.workMs += (v && v.workMs) || 0;
+    x.flows++;
+    const t = v && v.tokens && typeof v.tokens === 'object' ? v.tokens : r.usage && r.usage.byStep && r.usage.byStep[p];
+    if (t && typeof t === 'object') { x.tokens.flows++; x.tokens.io += (Number(t.input) || 0) + (Number(t.output) || 0); x.tokens.cache += (Number(t.cacheRead) || 0) + (Number(t.cacheWrite) || 0); }
+  }
+  return o;
+}
+const stepLine = (o) => 'Per step (all flows): ' + (Object.entries(o).map(([p, x]) => (L.LABEL[p] || p) + ' ' + T.dur(x.workMs) + ', ' + (x.tokens.flows ? x.tokens.io + ' input+output tokens in ' + x.tokens.flows + ' of ' + x.flows + ' flow' + (x.flows === 1 ? '' : 's') : 'tokens unknown')).join(' · ') || 'none');
 /** Four sums over the flows (issue 29): tokens (records with usage), why failed runs failed, the kinds of things let through past a
  *  rule, and the user's marks per page. Each counts only records that carry the field; an older record adds nothing. */
 function sums(recs) {
@@ -330,6 +398,7 @@ function text(a) {
     ...hookText(a.hookTable),
     'Top finding categories: ' + (a.topCategories.map(([k, n]) => k + ' ' + n).join(' · ') || 'none'),
     'Slowest phase (all flows): ' + (a.slowestPhase ? (L.LABEL[a.slowestPhase[0]] || a.slowestPhase[0]) + ' ' + T.dur(a.slowestPhase[1]) : 'none'),
+    stepLine(a.perStep || {}),
     'Test time share of work time: ' + pct(a.testShare),
     'Failed runs by cause: timeout ' + a.causes.timeout + ' · test ' + a.causes.test + ' · setup ' + a.causes.setup + ' · not known ' + a.causes.none,
     'Tokens: ' + (a.tokens.flows ? (a.tokens.input + a.tokens.output) + ' input+output, ' + (a.tokens.cacheRead + a.tokens.cacheWrite) + ' cache, in ' + a.tokens.flows + ' flow' + (a.tokens.flows === 1 ? '' : 's') : 'no flow has usage yet'),
@@ -337,4 +406,4 @@ function text(a) {
     'Page marks: ' + (Object.entries(a.pages).map(([p, m]) => p + ' (' + Object.entries(m).map(([k, n]) => k + ' ' + n).join(', ') + ')').join(' · ') || 'none'),
     'Trend (last ' + Math.min(TREND, a.flows) + '): ' + (a.trend ? 'median work ' + T.dur(a.trend.earlierMedianWorkMs) + ' → ' + T.dur(a.trend.laterMedianWorkMs) : 'needs 4 flows')].join('\n');
 }
-module.exports = { writeRun, runRel, value, texts, projectOf, valueReport, valueText, MIN_FLOWS, lensRows, lensTable, estimates, verified, ledgerPath, hashOf, tampered, relDir, build, write, writeKept, syncPace, list, aggregate, text, blocks, hookVerdicts, hookTable, median, VERSION };
+module.exports = { writeRun, runRel, runFiles, runLine, runStale, value, texts, projectOf, valueReport, valueText, MIN_FLOWS, lensRows, lensTable, estimates, verified, ledgerPath, hashOf, tampered, relDir, build, write, writeKept, syncPace, list, aggregate, text, blocks, hookVerdicts, hookTable, median, VERSION };

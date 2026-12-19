@@ -1054,12 +1054,14 @@ var X=[{"id":"past","map":"Past a rule","tag":"PAST A RULE","special":"past","ti
     if (first) { first.style.borderTop = '0'; first.style.marginTop = '0'; }
   }
 
+  // The language switch keeps the choice under C.langKey; the kept copy (#149) has neither the switch nor the key, so it stays English
   function languageSwitch() {
     var sw = byId('ivsw');
+    if (!sw || !C.langKey) return;
     sw.setAttribute('aria-checked', String(he));
     sw.querySelector(he ? '.l-he' : '.l-en').className += ' on';
     sw.querySelector(he ? '.l-en' : '.l-he').className += ' off';
-    sw.addEventListener('click', function () { try { localStorage.setItem('iv-lang', he ? 'en' : 'he'); } catch (e) { /* not kept */ } location.reload(); });
+    sw.addEventListener('click', function () { try { localStorage.setItem(C.langKey, he ? 'en' : 'he'); } catch (e) { /* not kept */ } location.reload(); });
   }
 
   // Back and Use recommended sit in the footer on every question: they press the page's own (hidden) buttons and follow their state
@@ -1094,7 +1096,7 @@ var X=[{"id":"past","map":"Past a rule","tag":"PAST A RULE","special":"past","ti
   var showUnderstand = understandScreen();
   dropSectionOne();
   footerPair(showUnderstand);
-})({"en":{"about":"About the task","details":"Task details","close":"Close","behaviours":"The behaviours","decided":"Already decided","notDoing":"Not doing","understand":"Understand","next":"Next: questions →","back":"← Back","useRecommended":"Use recommended","theme":"Color theme","menu":"Menu","openOne":"1 open question","openMany":"{n} open questions","decidedOne":"1 decision already made","decidedMany":"{n} decisions already made"},"he":{"about":"על המשימה","details":"פרטי המשימה","close":"סגור","behaviours":"ההתנהגויות","decided":"כבר הוחלט","notDoing":"לא עושים","understand":"הבנה","next":"הבא: לשאלות ←","back":"→ חזרה","useRecommended":"השתמש בהמלצה","menu":"תפריט","theme":"ערכת צבעים","openOne":"שאלה פתוחה אחת","openMany":"{n} שאלות פתוחות","decidedOne":"החלטה אחת כבר סגורה","decidedMany":"{n} החלטות כבר סגורות"},"html":{"en":{},"he":{}},"stage":"result"});</script><script>(function chat(stage) {
+})({"en":{"about":"About the task","details":"Task details","close":"Close","behaviours":"The behaviours","decided":"Already decided","notDoing":"Not doing","understand":"Understand","next":"Next: questions →","back":"← Back","useRecommended":"Use recommended","theme":"Color theme","menu":"Menu","openOne":"1 open question","openMany":"{n} open questions","decidedOne":"1 decision already made","decidedMany":"{n} decisions already made"},"he":{"about":"על המשימה","details":"פרטי המשימה","close":"סגור","behaviours":"ההתנהגויות","decided":"כבר הוחלט","notDoing":"לא עושים","understand":"הבנה","next":"הבא: לשאלות ←","back":"→ חזרה","useRecommended":"השתמש בהמלצה","menu":"תפריט","theme":"ערכת צבעים","openOne":"שאלה פתוחה אחת","openMany":"{n} שאלות פתוחות","decidedOne":"החלטה אחת כבר סגורה","decidedMany":"{n} החלטות כבר סגורות"},"html":{"en":{},"he":{}},"stage":"result","langKey":"iv-lang"});</script><script>(function chat(stage) {
   var he = document.documentElement.lang === 'he';
   var T = he ? {
     title: 'צ\'אט עם Claude', open: 'צ\'אט', ask: 'שאל', about: 'על', q: 'שאלה', opt: 'אפשרות',
