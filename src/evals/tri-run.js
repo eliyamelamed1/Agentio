@@ -2,7 +2,8 @@
 // The runs of the three-way eval (evals/tri.md): Agentio, a peer kit and plain Claude on the same tasks. It calls a signed-in
 // `claude -p`; no test runs that part (the tests run `check` on a fixture).
 // node src/evals/tri-run.js check [--cases <dir>] [--tasks a,b] hidden tests fail on each start and pass on its reference (and follow-up)
-//   node src/evals/tri-run.js run     --out <dir> --peer <checkout> --peer-hook <script> [--peer-parts a,b] [--tasks a,b] [--sides agentio,peer,plain]
+//   node src/evals/tri-run.js run     --out <dir> --peer <checkout> --peer-hook <script> [--peer-parts a,b]
+//                                     [--tasks a,b] [--sides agentio,peer,plain]
 //                                     one task at a time, its sides at the same time; stops on a broken run or the plan's usage limit
 //   node src/evals/tri-run.js steps   --out <dir>    the hidden tests on each Agentio step snapshot (how much each step added)
 //   node src/evals/tri-run.js judge   --out <dir>    blind pairwise judges: every pair, both orders, every judge model
