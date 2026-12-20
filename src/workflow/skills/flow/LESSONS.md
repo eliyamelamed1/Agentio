@@ -28,3 +28,6 @@ One line per lesson: date · repo · the rule. Read at the start of every flow. 
 - 2026-12-18 · Agentio · A page kept in a public repo is built in its own mode (one language, no live-only scripts); never commit a copy of the live page.
 - 2026-12-18 · Agentio · What the engine commits by itself is scanned with the repo's own scan at write time, on its final path; a file that still fails is dropped and flagged, never pushed.
 - 2026-12-18 · Agentio · When a test picks a page's scripts by position, pass new data through an existing script's config instead of adding a script.
+- 2026-12-20 · Agentio · A plan that adds text to the always-loaded no-flow line checks the two size tests first (independence.test.js 520 characters, project-packs 6520); the caps live in those tests and the line has no slack.
+- 2026-12-20 · Agentio · A plan never lists a file that checks the work (build-page.js, agentio.config*.json); a task that needs one parks that point at the plan stage.
+- 2026-12-20 · Agentio · A file written for the owner in a public repo goes through `node src/scripts/facts-scan.js` before it is committed (English only).

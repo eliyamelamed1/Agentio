@@ -32,7 +32,7 @@ Every task needs a mode pick, no default: Plan or Auto. Only the user's own act 
 
 ## Start
 
-First read `LESSONS.md` in this skill's folder (`.claude/skills/flow/LESSONS.md`; `STATE start` names it) and apply every line. A task taken from the board (a GitHub issue): also read `BOARD.md` here and follow its columns and steps. Then pick the type, say it in your first line, and run `STATE start <type> "<task in one line>"`.
+First read `LESSONS.md` in this skill's folder (`.claude/skills/flow/LESSONS.md`; `STATE start` names it) and apply every line. A task taken from the board (a GitHub issue): also read `BOARD.md` here and follow its columns and steps. Then pick the type, say it in your first line. For a task that needs planning, run `STATE tier <files> <risk yes|no> <clear yes|no> [steps]` (risk: a high or medium card, or security, migration, permissions, a public API), say its task tier and reason in one line, and run `STATE start <type> "<task in one line>" --tier <N> --why "<reason>"`. The task tier is saved and shown on the result page (the plan page once its builder passes it on); for now it changes no phase. A one-file tweak needs none.
 
 | Type | Use for | Phases |
 |---|---|---|

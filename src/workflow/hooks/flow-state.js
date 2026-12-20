@@ -202,7 +202,25 @@ const GATES = {
   },
 };
 
+// The task tier from fixed rules (flow-tier.js): prints it and the reason for the agent to quote; needs no flow.
+const yesNo = (v) => (/^(yes|true|high|medium|clear)$/i.test(v || '') ? true : /^(no|false|low|none|unclear)$/i.test(v || '') ? false : null); // risk: yes|high|medium or no|low; clear: yes|clear or no|unclear
+if (verb === 'tier') {
+  const files = /^\d+$/.test(rest[0] || '') ? Number(rest[0]) : null;
+  const risk = yesNo(rest[1]);
+  const clear = yesNo(rest[2]);
+  const steps = rest[3] === undefined ? 1 : /^[1-9]\d*$/.test(rest[3]) ? Number(rest[3]) : null;
+  if (files === null || risk === null || clear === null || steps === null) fail('usage: tier <files> <risk yes|no> <clear yes|no> [steps]  (risk: a high or medium card, or security, migration, permissions, a public API)');
+  const t = require('./flow-tier').tierFor({ files, risk, clear, steps });
+  io.out('Task tier ' + t.tier + ': ' + t.why + '\n');
+  exit(0);
+}
 if (verb === 'start') {
+  // --tier N --why "<text>": read only here, so park's own --why is left alone. Both leave the task words.
+  const takeFlag = (name) => { const i = rest.indexOf(name); if (i < 0) return null; const v = rest[i + 1]; rest.splice(i, 2); return v === undefined ? '' : String(v); };
+  const tierArg = takeFlag('--tier');
+  const whyArg = takeFlag('--why');
+  if (tierArg !== null && !/^[012]$/.test(tierArg)) fail('--tier takes 0, 1 or 2 (got "' + tierArg.slice(0, 20) + '"); run: tier <files> <risk> <clear> [steps]');
+  if (whyArg !== null && tierArg === null) fail('--why goes with --tier: start <type> "<task>" --tier <N> --why "<reason>"');
   const [type, ...words] = rest;
   if (!L.isType(type)) fail('unknown type "' + type + '". Use: ' + Object.keys(L.TYPES).join(', '));
   if (!words.join(' ').trim() && cardId === null) fail('give the task in one line: start ' + type + ' "<task>"');
@@ -221,6 +239,7 @@ if (verb === 'start') {
   state = { active: true, paused: false, type, task: words.join(' ').trim() || (card && card.title) || '', phases: L.TYPES[type], phase: L.TYPES[type][0], approvals: { plan: false, explain: false }, tasks: [], current: null, proofRounds: 0, reviewRounds: 0, verified: false, started: new Date().toISOString() };
   if (issueNo) state.issue = issueNo;
   else state.issueWanted = true;
+  if (tierArg !== null) { state.taskTier = Number(tierArg); if (whyArg) state.taskTierWhy = whyArg.slice(0, 200); } // the task tier (flow-tier.js); not the factory card's tier
   if (approvedCard) state.approvedCard = true; // taken from Approved (task): no interview stop, the agent writes its choices (questions gate) // the GitHub issue the Flow state comment mirrors into; none given: the flow opens one (flow-issue.js)
   state.kitBase = K.snapshot(root); state.switches = L.switchesAt(dir); // the tamper check compares against the kit as it is when the flow opens; an owner's switch false now stays false (flow-lib switchFloor)
   { const g = require('child_process').spawnSync('git', ['rev-parse', '--verify', '-q', 'HEAD'], { cwd: dir, encoding: 'utf8' }); if (g.status === 0 && /^[0-9a-f]{40,64}$/.test(g.stdout.trim())) state.openedAt = g.stdout.trim(); } // install.js --check compares the live copy with it (scripts/install/waiting.js)
@@ -408,5 +427,5 @@ if (verb === 'next') {
   S.sync(dir, state, true);
   done(fixed.concat(modeSaid ? [modeSaid] : []).join('\n') + (fixed.length || modeSaid ? '\n' : '') + 'Now in: ' + L.LABEL[state.phase]);
 }
-fail('usage: start <type> "<task>" [--card <id>] | asked | serve | next | task <id> | red | verify | decision [--none "<reason>"] | pace --none "<reason>" | timeline [--json|--history] | stats | status | hash | plan-diff | test-changes | waves | park "<what>" --why "<why>" [--task <id>] | need "<text>" (park first; need only when no task can move) | settle | extra <file> "<why>" | unlock <test file> | replan [--start|--cancel|--supervisor] | mutate <file> | report [send] | ship');
+fail('usage: start <type> "<task>" [--card <id>] [--tier N --why "<text>"] | tier <files> <risk> <clear> [steps] | asked | serve | next | task <id> | red | verify | decision [--none "<reason>"] | pace --none "<reason>" | timeline [--json|--history] | stats | status | hash | plan-diff | test-changes | waves | park "<what>" --why "<why>" [--task <id>] | need "<text>" (park first; need only when no task can move) | settle | extra <file> "<why>" | unlock <test file> | replan [--start|--cancel|--supervisor] | mutate <file> | report [send] | ship');
 }

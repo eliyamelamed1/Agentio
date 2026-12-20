@@ -16,6 +16,14 @@ _Avoid_: run, session, pipeline
 One step of a **flow** (questions, plan, tests, build, simplify, verify, review, retro, explain). The engine moves to the next one only when the phase left what it must.
 _Avoid_: stage, step
 
+**Task tier**:
+How deep one task goes: 0 small (1-2 files, no risk, clear), 1 a few steps, 2 large, risky or unclear. Fixed rules give it with a reason (`STATE tier`); a **flow** saves it at its start. Not the **risk tier** of a card.
+_Avoid_: depth, size, level
+
+**Risk tier**:
+The factory card's own tier (`card.tier`: what the change can damage, and so which review lenses it needs). Separate from the **task tier**; a high or medium risk tier gives task tier 2.
+_Avoid_: tier alone, when the **task tier** is meant
+
 **Stage page**:
 Any page a **flow** builds for the owner: the **questions page**, the **plan page** or the **result page**. All are built by code from one set of parts (0042).
 _Avoid_: flow page, artifact

@@ -17,6 +17,8 @@ In between, the agent does not call you. A file the plan missed: it adds it with
 | `refactor` | questions → plan → tests → build → verify → review → retro → explain |
 | `research` | questions → plan → work → review → retro → explain (no red test, no build) |
 
+**Task tier.** `STATE tier <files> <risk> <clear> [steps]` gives a task tier 0, 1 or 2 and its reason from fixed rules (`hooks/flow-tier.js`): risk, an unclear task or 3 or more files is tier 2; a few steps is tier 1; the rest is tier 0. `STATE start ... --tier N --why "<reason>"` saves it, and the result page shows it (the plan page when its builder passes it on). It is not the factory card's risk tier. For now it changes no phase.
+
 Every type starts by interviewing the user (questions, shown as `1 Interview`): at least one question, in plain words; each option lists its advantages and disadvantages, the agent marks its pick, nothing is pre-selected.
 
 **Reply style.** Every prompt carries one line that points to the ADHD rules; no hook checks the reply's format (decision 0028).
