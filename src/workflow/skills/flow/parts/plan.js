@@ -248,7 +248,11 @@ const scriptOf = (reply) => '(function(){'
 // .flow/plan-missed.json (the files the plan missed, under their tickets); type the flow's type (a research plan has no picture line).
 /** The task tier line of a page (0, 1 or 2 and its reason, as text); nothing for a flow with none. Not the factory card's risk tier. */
 function tierLine(c) {
-  const s = c && c.flow && c.flow.state; // the result page's context carries the flow state; the plan page's gets the tier as an option
+  let s = c && c.flow && c.flow.state; // the result page's context carries the flow state
+  const dir = c && (c.dir || (c.modules && c.modules.dir)); // the plan page's does not: read the state copy in .flow/
+  if (!s && c.taskTier === undefined && dir) {
+    try { s = JSON.parse(require('fs').readFileSync(path.join(dir, '.flow', 'state.json'), 'utf8')); } catch (e) { s = null; }
+  }
   const n = c && c.taskTier !== undefined ? c.taskTier : s && s.taskTier;
   if (n !== 0 && n !== 1 && n !== 2) return '';
   const w = c.taskTier !== undefined ? c.taskTierWhy : s && s.taskTierWhy;

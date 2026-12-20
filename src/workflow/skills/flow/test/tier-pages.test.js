@@ -30,3 +30,9 @@ test('result page: the tier comes from the open flow state when the page context
   const html = B.render('explain', fx('explain'), { flow: { state: { taskTier: 2, taskTierWhy: 'risk: a risky area' } } });
   assert.match(html, /Task tier 2/); assert.match(html, /risk: a risky area/);
 });
+test('plan page: the tier is read from the .flow/state.json copy of the project dir', () => {
+  const d = fs.mkdtempSync(path.join(require('os').tmpdir(), 'tp-')); fs.mkdirSync(path.join(d, '.flow'));
+  fs.writeFileSync(path.join(d, '.flow', 'state.json'), JSON.stringify({ taskTier: 1, taskTierWhy: 'two files' }));
+  const h = planHtml({ modules: { none: true }, dir: d });
+  assert.ok(h.includes('Task tier 1') && h.includes('two files'));
+});
