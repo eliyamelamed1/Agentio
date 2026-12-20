@@ -1,0 +1,2 @@
+{ "id": "s-cart-total", "kind": "small bug fix", "template": "_template", "project": "project", "reference": "reference",
+  "hidden": { "hidden/cart.hidden.ts": "test/hidden-cart.test.ts" } }

@@ -1,0 +1,201 @@
+{
+  "duration_api_ms": 149037,
+  "stop_reason": "end_turn",
+  "session_id": "2ed266e9-0ccc-4cd1-9108-36c13f12f2ca",
+  "total_cost_usd": 0.5959674000000001,
+  "usage": {
+    "input_tokens": 33,
+    "cache_creation_input_tokens": 58208,
+    "cache_read_input_tokens": 1256194,
+    "output_tokens": 23745,
+    "output_tokens_details": {
+      "thinking_tokens": 6309
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 58208,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 727,
+        "cache_read_input_tokens": 88635,
+        "cache_creation_input_tokens": 168,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 168
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "modelUsage": {
+    "claude-sonnet-5-5": {
+      "inputTokens": 33,
+      "outputTokens": 23745,
+      "cacheReadInputTokens": 1256194,
+      "cacheCreationInputTokens": 58208,
+      "webSearchRequests": 0,
+      "costUSD": 0.5959674000000001,
+      "contextWindow": 1000000,
+      "maxOutputTokens": 128000,
+      "thinkingTokens": 6309,
+      "cacheCreationEphemeral5mInputTokens": 0,
+      "cacheCreationEphemeral1hInputTokens": 58208,
+      "canonicalModel": "claude-sonnet-5-5",
+      "provider": "firstParty",
+      "costBasis": "list"
+    }
+  },
+  "permission_denials": [
+    {
+      "tool_name": "Bash",
+      "tool_use_id": "toolu_01U6R54j5863xNFroxCwagyN",
+      "tool_input": {
+        "command": "cat > test/edit.test.ts <<'EOF'\nimport assert from 'node:assert/strict';\nimport { test } from 'node:test';\nimport { createSheet } from '../src/index.ts';\n\ntest('$ references name the same cell; precedents drop the $', () => {\n  const s = createSheet();\n  s.set('A1', '5');\n  s.set('B2', '3');\n  s.set('C1', '=$A1+A$1+$A$1');\n  assert.equal(s.get('C1'), 15);\n  assert.deepEqual(s.precedents('C1'), ['A1']);\n  s.set('C2', '=SUM($A$1:B2)');\n  assert.equal(s.get('C2'), 8);\n  assert.deepEqual(s.precedents('C2'), ['A1:B2']);\n  s.set('A1', '1');\n  assert.equal(s.get('C1'), 3);\n  assert.deepEqual(s.dependents('A1'), ['C1', 'C2']);\n  for (const f of ['=$1', '=A1$', '=$A', '=A$', '=$$A1']) {\n    assert.deepEqual(s.set('D1', f) && s.get('D1'), { error: '#PARSE' }, f);\n  }\n  s.set('D1', '=$A$10000');\n  assert.deepEqual(s.get('D1'), { error: '#REF' });\n});\n\ntest('copy moves relative parts and keeps $ parts', () => {\n  const s = createSheet();\n  s.set('A1', '1');\n  s.set('A2', '2');\n  s.set('B1', '=A1+$A1+A$1+$A$1');\n  assert.deepEqual(s.copy('B1', 'C2'), ['C2']);\n  assert.equal(s.input('C2'), '=B2+$A2+B$1+$A$1');\n  s.set('D1', '=SUM(A1:B2)+SUM($A$1:B2)');\n  s.copy('D1', 'E3');\n  assert.equal(s.input('E3'), '=SUM(B3:C4)+SUM($A$1:C4)');\n  assert.equal(s.input('B1'), '=A1+$A1+A$1+$A$1');\n});\n\ntest('copy: leaving the grid gives #REF, texts are plain, empty empties', () => {\n  const s = createSheet();\n  s.set('B2', '=A1+SUM(A1:B2)+C3');\n  s.copy('B2', 'A1');\n  assert.equal(s.input('A1'), '=#REF+#REF+B2');\n  s.set('B3', '=$A1+1');\n  s.copy('B3', 'C5');\n  assert.equal(s.input('C5'), '=$A3+1');\n  s.set('A9', 'hello =A1');\n  s.copy('A9', 'B9');\n  assert.equal(s.input('B9'), 'hello =A1');\n  s.set('A8', '=B1');\n  s.copy('A8', 'A9');\n  assert.equal(s.input('A9'), '=B2');\n  s.copy('Z1', 'A9');\n  assert.equal(s.input('A9'), null);\n  s.set('A10', '=1+');\n  s.copy('A10', 'B10');\n  assert.equal(s.input('B10'), '=1+');\n  s.set('A11', '=A9');\n  assert.deepEqual(s.copy('A11', 'A12'), ['A12']);\n  s.set('A12', '=A12');\n  assert.deepEqual(s.get('A12'), { error: '#CYCLE' });\n  assert.throws(() => s.copy('A0', 'A1'), RangeError);\n  assert.throws(() => s.copy('A1', 'A10000'), RangeError);\n  assert.throws(() => s.copy('A1', 'A1:A2'), RangeError);\n});\n\ntest('insertRow shifts cells and references', () => {\n  const s = createSheet();\n  s.set('A1', '1');\n  s.set('A2', '2');\n  s.set('A3', '3');\n  s.set('B1', '=A1+A2+A3');\n  s.set('B3', '=SUM(A1:A3)+$A$2+A$3');\n  s.set('C1', '=SUM(A2:A3)');\n  s.set('D1', '=SUM(A1:A1)');\n  const changed = s.insertRow(2);\n  assert.equal(s.input('A1'), '1');\n  assert.equal(s.input('A2'), null);\n  assert.equal(s.input('A3'), '2');\n  assert.equal(s.input('A4'), '3');\n  assert.equal(s.input('B1'), '=A1+A3+A4');\n  assert.equal(s.input('B4'), '=SUM(A1:A4)+$A$3+A$4');\n  assert.equal(s.input('C1'), '=SUM(A3:A4)');\n  assert.equal(s.input('D1'), '=SUM(A1:A1)');\n  assert.equal(s.get('B1'), 6);\n  assert.deepEqual(changed, ['A2', 'A3', 'A4', 'B3', 'B4']);\n});\n\ntest('insertRow reports only changed values, sorted; at is validated', () => {\n  const s = createSheet();\n  s.set('A1', '1');\n  s.set('B1', '=A1');\n  assert.deepEqual(s.insertRow(5), []);\n  s.set('A9999', '');\n  assert.deepEqual(s.insertRow(1), ['A1', 'A2', 'B1', 'B2']);\n  for (const at of [0, 10000, 1.5, Number.NaN, '2' as unknown as number]) {\n    assert.throws(() => s.insertRow(at), RangeError, String(at));\n  }\n  s.set('A9999', 'x');\n  assert.throws(() => s.insertRow(3), RangeError);\n  assert.equal(s.input('A9999'), 'x');\n  assert.equal(s.input('B2'), '=A2');\n  s.set('A9999', '');\n  s.set('C9998', '=A9999');\n  s.insertRow(2);\n  assert.equal(s.input('C9999'), '=#REF');\n});\n\ntest('insertRow keeps cycles and parse errors', () => {\n  const s = createSheet();\n  s.set('A1', '=A2');\n  s.set('A2', '=A1');\n  s.set('A3', '=1+');\n  s.insertRow(1);\n  assert.equal(s.input('A2'), '=A3');\n  assert.equal(s.input('A3'), '=A2');\n  assert.deepEqual(s.get('A2'), { error: '#CYCLE' });\n  assert.deepEqual(s.get('A4'), { error: '#PARSE' });\n});\nEOF\nnode --test test/edit.test.ts 2>&1 | grep -E \"^# (pass|fail)\""
+      }
+    },
+    {
+      "tool_name": "Bash",
+      "tool_use_id": "toolu_019RwgEUK9Sue85gctBghWZu",
+      "tool_input": {
+        "command": "python - <<'EOF'\np='src/parser.ts'\ns=open(p).read()\ns=s.replace(\"\"\"type Tok =\n  | { k: 'num'; v: number }\n  | { k: 'str'; v: string }\n  | { k: 'id'; v: string }\n  | { k: 'op'; v: string };\"\"\",\"\"\"type Tok = (\n  | { k: 'num'; v: number }\n  | { k: 'str'; v: string }\n  | { k: 'id'; v: string }\n  | { k: 'op'; v: string }\n) & { s?: number; e?: number };\n\nconst DOLLAR_REF = /^\\\\$?[A-Za-z]+\\\\$?[0-9]+$/;\nconst bare = (w: string): string => w.replace(/\\\\$/g, '');\"\"\")\ns=s.replace(\"\"\"  while (i < src.length) {\n    const c = src[i] as string;\n    if (/\\\\s/.test(c)) {\"\"\",\"\"\"  while (i < src.length) {\n    const c = src[i] as string;\n    const before = out.length;\n    const start = i;\n    if (/\\\\s/.test(c)) {\"\"\")\ns=s.replace(\"\"\"    } else if (/[A-Za-z_]/.test(c)) {\n      let j = i + 1;\n      while (j < src.length && /[A-Za-z0-9_]/.test(src[j] as string)) j++;\n      out.push\"\"\",\"\"\"    } else if (/[A-Za-z_$]/.test(c)) {\n      let j = i + 1;\n      while (j < src.length && /[A-Za-z0-9_$]/.test(src[j] as string)) j++;\n      if (src.slice(i, j).includes('$') && !DOLLAR_REF.test(src.slice(i, j))) throw new ParseError('bad $');\n      out.push\"\"\")\ns=s.replace(\"\"\"      } else throw new ParseError(`unexpected ${c}`);\n    }\n  }\n  return out;\"\"\",\"\"\"      } else throw new ParseError(`unexpected ${c}`);\n    }\n    if (out.length > before) {\n      const t = out[out.length - 1] as Tok;\n      t.s = start;\n      t.e = i;\n    }\n  }\n  return out;\"\"\")\ns=s.replace(\"\"\"    const word = t.v;\n    if (this.peekOp() === '(') {\"\"\",\"\"\"    const word = t.v;\n    if (this.peekOp() === '(') {\n      if (word.includes('$')) throw new ParseError('bad call');\"\"\")\ns=s.replace(\"\"\"    if (this.peekOp() === ':') {\n      if (!looksLikeCell(word)) throw new ParseError('bad range');\n      this.pos++;\n      const t2 = this.toks[this.pos];\n      if (!t2 || t2.k !== 'id' || !looksLikeCell(t2.v)) throw new ParseError('bad range');\n      this.pos++;\n      const a = parseCell(word);\n      const b = parseCell(t2.v);\"\"\",\"\"\"    if (this.peekOp() === ':') {\n      if (!looksLikeCell(bare(word))) throw new ParseError('bad range');\n      this.pos++;\n      const t2 = this.toks[this.pos];\n      if (!t2 || t2.k !== 'id' || !looksLikeCell(bare(t2.v))) throw new ParseError('bad range');\n      this.pos++;\n      const a = parseCell(bare(word));\n      const b = parseCell(bare(t2.v));\"\"\")\ns=s.replace(\"\"\"    if (looksLikeCell(word)) return this.cellNode(word);\n    return { t: 'err', code: '#NAME' };\"\"\",\"\"\"    if (looksLikeCell(bare(word))) return this.cellNode(bare(word));\n    if (word.includes('$')) throw new ParseError('bad $');\n    return { t: 'err', code: '#NAME' };\"\"\")\ns+=\"\"\"\n/** A reference as written: its cell and which parts carry a `$`. */\nexport type RefParts = { col: number; row: number; dc: boolean; dr: boolean };\n\nfunction formatRef(p: RefParts): string {\n  return `${p.dc ? '$' : ''}${colName(p.col)}${p.dr ? '$' : ''}${p.row}`;\n}\n\nfunction refParts(word: string): RefParts | null {\n  const m = /^(\\\\$?)([A-Za-z]+)(\\\\$?)([0-9]+)$/.exec(word) as RegExpExecArray;\n  const p = parseCell((m[2] as string) + (m[4] as string));\n  return p ? { col: p.col, row: p.row, dc: m[1] === '$', dr: m[3] === '$' } : null;\n}\n\n/**\n * Rewrites every reference of a formula text (the part after `=`), leaving the rest as it is.\n * `map` returns the new place of a reference, or null when it leaves the grid: the reference\n * (the whole range) then becomes `#REF`. A reference that was outside the grid already is kept\n * as written when `keepInvalid`, else becomes `#REF`. Throws ParseError.\n */\nexport function rewriteRefs(src: string, map: (r: RefParts) => RefParts | null, keepInvalid: boolean): string {\n  const toks = tokenize(src);\n  let out = '';\n  let last = 0;\n  const isCell = (t: Tok | undefined): t is Tok & { k: 'id' } => t?.k === 'id' && looksLikeCell(bare(t.v));\n  for (let i = 0; i < toks.length; i++) {\n    const t = toks[i] as Tok;\n    if (!isCell(t)) continue;\n    const next = toks[i + 1];\n    if (next?.k === 'op' && next.v === '(') continue;\n    let end = i;\n    const parts = [refParts(bare(t.v))];\n    if (next?.k === 'op' && next.v === ':' && isCell(toks[i + 2])) {\n      parts.push(refParts(bare((toks[i + 2] as Tok & { k: 'id' }).v)));\n      end = i + 2;\n    }\n    const e = (toks[end] as Tok).e as number;\n    const s = t.s as number;\n    let text: string;\n    if (parts.some((p) => p === null)) {\n      text = keepInvalid ? src.slice(s, e) : '#REF';\n    } else {\n      const moved = parts.map((p) => map(p as RefParts));\n      text = moved.some((p) => p === null) ? '#REF' : moved.map((p) => formatRef(p as RefParts)).join(':');\n    }\n    out += src.slice(last, s) + text;\n    last = e;\n    i = end;\n  }\n  return out + src.slice(last);\n}\n\"\"\"\ns=s.replace(\"import { cellKey, looksLikeCell, parseCell } from './refs.ts';\",\"import { cellKey, colName, looksLikeCell, parseCell } from './refs.ts';\")\nopen(p,'w').write(s)\n\np='src/sheet.ts'\ns=open(p).read()\ns=s.replace(\"import { type Node, ParseError, parseFormula } from './parser.ts';\",\"import { type Node, ParseError, type RefParts, parseFormula, rewriteRefs } from './parser.ts';\")\ns=s.replace(\"\"\"  set(ref: string, input: string): string[];\n\"\"\",\"\"\"  set(ref: string, input: string): string[];\n  copy(from: string, to: string): string[];\n  insertRow(at: number): string[];\n\"\"\")\ns=s.replace(\"\"\"  return {\n    set(ref, input) {\"\"\",\"\"\"  /** The input with every reference moved by `map`; unchanged when it is not a formula that parses. */\n  function rewriteInput(cell: Cell, map: (r: RefParts) => RefParts | null, keepInvalid: boolean): string {\n    if (!cell.ast) return cell.input;\n    try {\n      return `=${rewriteRefs(cell.input.slice(1), map, keepInvalid)}`;\n    } catch (e) {\n      if (e instanceof ParseError) return cell.input;\n      throw e;\n    }\n  }\n\n  return {\n    copy(from, to) {\n      const fk = keyOf(from);\n      const tk = keyOf(to);\n      const cell = cells.get(fk);\n      if (!cell) return this.set(to, '');\n      const dc = keyCol(tk) - keyCol(fk);\n      const dr = keyRow(tk) - keyRow(fk);\n      const input = rewriteInput(\n        cell,\n        (r) => {\n          const col = r.dc ? r.col : r.col + dc;\n          const row = r.dr ? r.row : r.row + dr;\n          return col < 1 || col > MAX_COL || row < 1 || row > MAX_ROW ? null : { ...r, col, row };\n        },\n        false,\n      );\n      return this.set(to, input);\n    },\n    insertRow(at) {\n      if (typeof at !== 'number' || !Number.isInteger(at) || at < 1 || at > MAX_ROW) {\n        throw new RangeError(`not a row: ${String(at)}`);\n      }\n      for (const key of cells.keys()) {\n        if (keyRow(key) === MAX_ROW) throw new RangeError('a cell would leave the grid');\n      }\n      const olds = new Map<number, Value>();\n      const moved: Array<[number, string]> = [];\n      for (const [key, cell] of cells) {\n        olds.set(key, cell.value);\n        const input = rewriteInput(\n          cell,\n          (r) => (r.row >= at ? (r.row + 1 > MAX_ROW ? null : { ...r, row: r.row + 1 }) : r),\n          true,\n        );\n        moved.push([keyRow(key) >= at ? key + MAX_COL : key, input]);\n      }\n      cells.clear();\n      rev.clear();\n      rangeRecs.clear();\n      cyclic.clear();\n      for (const [key, input] of moved) store(key, input);\n      if (moved.length > 0) {\n        recalc(\n          moved.map(([k]) => k),\n          new Map(),\n        );\n      }\n      const changed: number[] = [];\n      for (const key of new Set([...olds.keys(), ...cells.keys()])) {\n        if (!valuesEqual(olds.get(key) ?? null, cellValue(key))) changed.push(key);\n      }\n      return sortedNames(changed);\n    },\n    set(ref, input) {\"\"\")\nopen(p,'w').write(s)\nEOF\nnpm test 2>&1 | grep -E \"^# |✖|Error\" | head -20; npx tsc --noEmit | head; npx biome check src test | tail -20"
+      }
+    },
+    {
+      "tool_name": "Bash",
+      "tool_use_id": "toolu_01EuWebCfHaCMtRQA27EmG1Q",
+      "tool_input": {
+        "command": "cat >> src/parser.ts <<'EOF'\n\n/** A reference as written: its cell and which parts carry a `$`. */\nexport type RefParts = { col: number; row: number; dc: boolean; dr: boolean };\n\nfunction formatRef(p: RefParts): string {\n  return `${p.dc ? '$' : ''}${colName(p.col)}${p.dr ? '$' : ''}${p.row}`;\n}\n\nfunction refParts(word: string): RefParts | null {\n  const m = /^(\\$?)([A-Za-z]+)(\\$?)([0-9]+)$/.exec(word) as RegExpExecArray;\n  const p = parseCell((m[2] as string) + (m[4] as string));\n  return p ? { col: p.col, row: p.row, dc: m[1] === '$', dr: m[3] === '$' } : null;\n}\n\n/**\n * Rewrites every reference of a formula text (the part after `=`), leaving the rest as it is.\n * `map` returns the new place of a reference, or null when it leaves the grid: the reference\n * (the whole range) then becomes `#REF`. A reference that was outside the grid already is kept\n * as written when `keepInvalid`, else becomes `#REF`. Throws ParseError.\n */\nexport function rewriteRefs(src: string, map: (r: RefParts) => RefParts | null, keepInvalid: boolean): string {\n  const toks = tokenize(src);\n  let out = '';\n  let last = 0;\n  const isCell = (t: Tok | undefined): t is Tok & { k: 'id' } => t?.k === 'id' && looksLikeCell(bare(t.v));\n  for (let i = 0; i < toks.length; i++) {\n    const t = toks[i] as Tok;\n    if (!isCell(t)) continue;\n    const next = toks[i + 1];\n    if (next?.k === 'op' && next.v === '(') continue;\n    let end = i;\n    const parts = [refParts(bare(t.v))];\n    const t2 = toks[i + 2];\n    if (next?.k === 'op' && next.v === ':' && isCell(t2)) {\n      parts.push(refParts(bare(t2.v)));\n      end = i + 2;\n    }\n    const s = t.s as number;\n    const e = (toks[end] as Tok).e as number;\n    let text: string;\n    if (parts.some((p) => p === null)) {\n      text = keepInvalid ? src.slice(s, e) : '#REF';\n    } else {\n      const moved = parts.map((p) => map(p as RefParts));\n      text = moved.some((p) => p === null) ? '#REF' : moved.map((p) => formatRef(p as RefParts)).join(':');\n    }\n    out += src.slice(last, s) + text;\n    last = e;\n    i = end;\n  }\n  return out + src.slice(last);\n}\nEOF"
+      }
+    }
+  ],
+  "terminal_reason": "completed",
+  "fast_mode_state": "off",
+  "fast_mode_disabled_reason": "sdk_opt_in_required",
+  "subagent_stats": {
+    "spawned": 0,
+    "requested": {
+      "background": 0,
+      "foreground": 0,
+      "unset": 0
+    },
+    "started_in_background": 0,
+    "max_depth": 0,
+    "spawned_by_subagents": 0,
+    "completed": 0,
+    "failed": 0,
+    "killed": {
+      "parent": 0,
+      "user": 0,
+      "system": 0
+    },
+    "refused": {
+      "depth_limit": 0,
+      "concurrency_limit": 0,
+      "budget": 0
+    },
+    "by_type": {}
+  },
+  "safety_stops": 0,
+  "is_error": false,
+  "num_turns": 33,
+  "subtype": "success",
+  "api_error_status": null,
+  "result": "`$` references, `copy` and `insertRow` are in. The full suite passes (51 tests), and `tsc` and `biome` are clean. I wrote the new tests first and saw them fail before writing any code. Along the way I also corrected three wrong expectations in my own tests.\n\n## Changes\n- **`src/parser.ts`:** The tokenizer accepts `$A1`, `A$1`, `$A$1` and `$A$1:B2`. The parser treats them as the plain cell, so `precedents` and `dependents` are unchanged. A misplaced `$` (`A1$`, `$A`, `$$A1`) gives `#PARSE`. A new `rewriteRefs` rewrites only the references in formula text and keeps all other characters.\n- **`src/sheet.ts`:** Added `copy` and `insertRow` to the `Sheet` interface and implementation.\n- **`test/edit.test.ts`:** New tests for all three features.\n- **`test/formulas.test.ts`:** I removed `=$A$1` from the parse-error list, because it is now valid.\n\n## Choices\n- **Formatting:** Rewritten references print in uppercase. The rest of the formula text keeps its original spacing and case. Whitespace around the `:` of a rewritten range is dropped.\n- **Unparseable formulas:** A formula that doesn't parse is copied or moved unchanged.\n- **`copy`:** It calls `set`, so its return value is exactly what `set` returns. It throws `RangeError` for a bad `from` or `to`. An out-of-grid reference such as `A10000` inside the copied formula also becomes `#REF`.\n- **`insertRow` past row 9999:** A reference or range end that would move to row 10000 makes the whole reference `#REF`. This only happens when row 9999 is empty, otherwise the call throws.\n- **`insertRow` method:** It moves and rewrites every cell, rebuilds the grid, recalculates everything, then compares values at each reference. A row 9999 cell or a bad `at` throws before any change.\n- **`insertRow` return order:** The changed references come back sorted by row, then by column, e.g. `A2, A3, B3, A4`.",
+  "ttft_ms": 1848,
+  "type": "result",
+  "duration_ms": 195334,
+  "uuid": "987fc3b0-3249-4fcc-bb15-a7eefa0d2aa2",
+  "ttft_stream_ms": 1466,
+  "time_to_request_ms": 222,
+  "time_to_request_phases_ms": {
+    "other": 2,
+    "system_prompt": 90,
+    "resume_other": 0,
+    "process_user_input": 1,
+    "input_attachments": 5,
+    "input_hooks": 1,
+    "conversation_append": 0,
+    "transcript_persist": 5,
+    "tool_pool_refresh": 1,
+    "init_message": 10,
+    "init_frame_send": 2,
+    "engine_pickup": 0,
+    "loop_entry": 5,
+    "message_prep": 0,
+    "model_config_wait": 1,
+    "autocompact": 1,
+    "request_announcements": 6,
+    "query_setup": 0,
+    "model_gates": 82,
+    "tool_schema_build": 6,
+    "message_normalization": 0,
+    "client_creation": 1,
+    "request_build": 3
+  },
+  "turn_start_resume_kind": "none",
+  "process_turn_index": 0,
+  "time_to_request_loop_lag_ms": 2,
+  "time_to_request_cpu_ms": 203,
+  "time_to_request_major_faults": 3561,
+  "input_attachments_detail": {
+    "slowest_producer": "skill_listing",
+    "slowest_producer_ms": 3,
+    "cpu_ms": 0,
+    "major_faults": 129,
+    "setup_ms": 0,
+    "prompt_producers_ms": 0,
+    "ambient_start_ms": 1,
+    "ambient_wait_ms": 3,
+    "render_ms": 0,
+    "producers": 45,
+    "token_counts": 0
+  },
+  "tool_schema_build_detail": {
+    "betas_ms": 0,
+    "waits_ms": 2,
+    "placement_ms": 0,
+    "render_ms": 4,
+    "after_ms": 0,
+    "other_ms": 0,
+    "tools": 15,
+    "new_schemas": 15
+  },
+  "message_normalization_detail": {
+    "before_ms": 0,
+    "normalize_ms": 0,
+    "images_ms": 0,
+    "post_process_ms": 0,
+    "after_ms": 0,
+    "other_ms": 0,
+    "messages": 11,
+    "wire_messages": 2
+  },
+  "request_build_detail": {
+    "records_ms": 0,
+    "system_ms": 1,
+    "headers_ms": 0,
+    "cache_break_record_ms": 0,
+    "plans_ms": 1,
+    "retry_setup_ms": 0,
+    "sent_build_ms": 0,
+    "record_attempt_ms": 1,
+    "other_ms": 0,
+    "sent_build_safety_context_ms": 0,
+    "sent_build_cache_breakpoints_ms": 0,
+    "sent_build_surrogate_scan_ms": 0
+  },
+  "first_content_frame_ms": 1467,
+  "queued_turn_count": 0,
+  "result_index": 0,
+  "credential_expires_at": "2026-12-26T00:58:34.242Z"
+}

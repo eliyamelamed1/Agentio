@@ -1,0 +1,201 @@
+{
+  "duration_api_ms": 921384,
+  "stop_reason": "end_turn",
+  "session_id": "68fbd4a7-5e89-4844-aee3-ecdab0622fc5",
+  "total_cost_usd": 4.711583900000002,
+  "usage": {
+    "input_tokens": 11,
+    "cache_creation_input_tokens": 4648,
+    "cache_read_input_tokens": 1117305,
+    "output_tokens": 2797,
+    "output_tokens_details": {
+      "thinking_tokens": 453
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 4648,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 488,
+        "cache_read_input_tokens": 188402,
+        "cache_creation_input_tokens": 375,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 375
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "modelUsage": {
+    "claude-sonnet-5-5": {
+      "inputTokens": 178,
+      "outputTokens": 54125,
+      "thinkingTokens": 9517,
+      "cacheReadInputTokens": 11761380,
+      "cacheCreationInputTokens": 224164,
+      "cacheCreationEphemeral5mInputTokens": 61903,
+      "cacheCreationEphemeral1hInputTokens": 162261,
+      "webSearchRequests": 0,
+      "costUSD": 2.5215454999999998,
+      "contextWindow": 1000000,
+      "maxOutputTokens": 128000,
+      "canonicalModel": "claude-sonnet-5-5",
+      "provider": "firstParty",
+      "costBasis": "list"
+    },
+    "claude-opus-5-5": {
+      "inputTokens": 100,
+      "outputTokens": 58613,
+      "thinkingTokens": 16686,
+      "cacheReadInputTokens": 926317,
+      "cacheCreationInputTokens": 166423,
+      "cacheCreationEphemeral5mInputTokens": 166423,
+      "cacheCreationEphemeral1hInputTokens": 0,
+      "webSearchRequests": 0,
+      "costUSD": 2.1900384,
+      "contextWindow": 1000000,
+      "maxOutputTokens": 128000
+    }
+  },
+  "permission_denials": [
+    {
+      "tool_name": "Bash",
+      "tool_use_id": "toolu_01PEZskiuSp1jfrB8BNkAPTF",
+      "tool_input": {
+        "command": "cat >> test/interval-set.test.ts <<'EOF'\n\ntest(\"wide values near 1e15 stay exact\", () => {\n  const s = createIntervalSet();\n  assert.equal(s.add(-LIMIT, -LIMIT + 3), 3);\n  assert.equal(s.add(LIMIT - 3, LIMIT), 3);\n  assert.equal(s.add(-LIMIT + 3, LIMIT - 3), 2 * LIMIT - 6);\n  assert.deepEqual(s.ranges(), [[-LIMIT, LIMIT]]);\n  assert.equal(s.size(), 2 * LIMIT);\n  assert.equal(s.at(2 * LIMIT - 1), LIMIT - 1);\n  assert.equal(s.rank(LIMIT), 2 * LIMIT);\n  assert.equal(s.remove(-LIMIT + 1, LIMIT - 1), 2 * LIMIT - 2);\n  assert.equal(s.toString(), \"[-1000000000000000,-999999999999999) [999999999999999,1000000000000000)\");\n});\nEOF\nnpm test 2>&1 | grep -E \"^ℹ (pass|fail)|wide\"; npx tsc --noEmit; npx biome check src test 2>&1 | tail -3"
+      }
+    }
+  ],
+  "terminal_reason": "completed",
+  "fast_mode_state": "off",
+  "fast_mode_disabled_reason": "sdk_opt_in_required",
+  "subagent_stats": {
+    "spawned": 0,
+    "requested": {
+      "background": 0,
+      "foreground": 0,
+      "unset": 0
+    },
+    "started_in_background": 0,
+    "max_depth": 0,
+    "spawned_by_subagents": 0,
+    "completed": 0,
+    "failed": 0,
+    "killed": {
+      "parent": 0,
+      "user": 0,
+      "system": 0
+    },
+    "refused": {
+      "depth_limit": 0,
+      "concurrency_limit": 0,
+      "budget": 0
+    },
+    "by_type": {}
+  },
+  "safety_stops": 0,
+  "is_error": false,
+  "num_turns": 7,
+  "subtype": "success",
+  "api_error_status": null,
+  "result": "The interval set is committed locally on `main` as `61e9608`. Auto mode never approved the result, so the flow stayed in the stopped state. The tree is clean and nothing was pushed, because there's no remote.\n\n- **New review snapshot and `STATE auto-ok`:** I did not do these. The flow closed when auto mode stopped, so no flow is open to snapshot or approve, and the system won't let me reopen the review gate from here. A fresh reviewer had already passed the final tree, `modules.json` and `docs/` included. I also can't type `/flow ok`, because only you can.\n- **Wide-value test:** added `wide values near 1e15 stay exact` to `test/interval-set.test.ts`. It adds near ±1e15, merges, and checks `size`, `at`, `rank` and `remove`. All 15 tests pass, and typecheck and lint are clean. This test came after the review snapshot, so no reviewer has seen it.\n- **`git init`:** skipped, since the directory was already a git repo.\n- **Commit identity:** git had no user set, so I committed with a generic one-off identity, \"Claude\" with `noreply@anthropic.com`, and left your git config alone. To change the author, run `git commit --amend --reset-author` after setting your own name and email.\n- **Line endings:** git warned that LF will become CRLF on these files.\n- **`LESSONS.md`:** untouched, as you said. The two lessons are in `.flow/RETRO.md`.",
+  "ttft_ms": 3809,
+  "type": "result",
+  "duration_ms": 28667,
+  "uuid": "3e3ff593-4ba2-4a80-8726-3529afd0484a",
+  "ttft_stream_ms": 1524,
+  "time_to_request_ms": 327,
+  "time_to_request_phases_ms": {
+    "other": 2,
+    "system_prompt": 84,
+    "resume_other": 0,
+    "process_user_input": 1,
+    "input_attachments": 5,
+    "input_hooks": 187,
+    "conversation_append": 0,
+    "transcript_persist": 15,
+    "tool_pool_refresh": 0,
+    "init_message": 8,
+    "init_frame_send": 1,
+    "engine_pickup": 1,
+    "loop_entry": 2,
+    "message_prep": 2,
+    "model_config_wait": 0,
+    "autocompact": 0,
+    "request_announcements": 1,
+    "query_setup": 0,
+    "model_gates": 0,
+    "tool_schema_build": 8,
+    "message_normalization": 2,
+    "client_creation": 2,
+    "request_build": 6
+  },
+  "turn_start_resume_kind": "none",
+  "process_turn_index": 0,
+  "time_to_request_loop_lag_ms": 7,
+  "time_to_request_cpu_ms": 234,
+  "time_to_request_major_faults": 3695,
+  "input_attachments_detail": {
+    "slowest_producer": "changed_files",
+    "slowest_producer_ms": 2,
+    "cpu_ms": 0,
+    "major_faults": 24,
+    "changed_files_reread": 0,
+    "setup_ms": 0,
+    "prompt_producers_ms": 0,
+    "ambient_start_ms": 1,
+    "ambient_wait_ms": 2,
+    "render_ms": 0,
+    "producers": 45,
+    "token_counts": 0
+  },
+  "tool_schema_build_detail": {
+    "betas_ms": 0,
+    "waits_ms": 3,
+    "placement_ms": 1,
+    "render_ms": 3,
+    "after_ms": 0,
+    "other_ms": 1,
+    "tools": 15,
+    "new_schemas": 15
+  },
+  "message_normalization_detail": {
+    "before_ms": 0,
+    "normalize_ms": 2,
+    "images_ms": 0,
+    "post_process_ms": 0,
+    "after_ms": 0,
+    "other_ms": 0,
+    "messages": 353,
+    "wire_messages": 178
+  },
+  "request_build_detail": {
+    "records_ms": 0,
+    "system_ms": 1,
+    "headers_ms": 0,
+    "cache_break_record_ms": 1,
+    "plans_ms": 1,
+    "retry_setup_ms": 0,
+    "sent_build_ms": 2,
+    "record_attempt_ms": 1,
+    "other_ms": 0,
+    "sent_build_safety_context_ms": 0,
+    "sent_build_cache_breakpoints_ms": 0,
+    "sent_build_surrogate_scan_ms": 1
+  },
+  "first_content_frame_ms": 1524,
+  "queued_turn_count": 0,
+  "result_index": 0,
+  "credential_expires_at": "2026-12-26T00:58:34.242Z"
+}

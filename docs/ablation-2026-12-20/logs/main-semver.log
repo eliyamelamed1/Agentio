@@ -1,0 +1,8 @@
+2026-12-20T08:16:22.106Z round 1
+== h-semver (agentio, plain, lean, leanr at the same time)
+h-semver lean: 7/7 hidden, 627 lines, 2 min, 648749 tokens, $0.41
+h-semver plain: 7/7 hidden, 661 lines, 3 min, 333910 tokens, $0.41
+h-semver leanr: 7/7 hidden, 780 lines, 4 min, 848753 tokens, $0.74
+h-semver agentio: 7/7 hidden, 686 lines, 29 min, 13036704 tokens, $4.57
+all runs done
+finished

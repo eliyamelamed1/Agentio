@@ -1,0 +1,217 @@
+{
+  "duration_api_ms": 118550,
+  "stop_reason": "end_turn",
+  "session_id": "c16eab5f-87ff-4544-ac4d-a12d88a7342b",
+  "total_cost_usd": 0.4570425,
+  "usage": {
+    "input_tokens": 15,
+    "cache_creation_input_tokens": 3690,
+    "cache_read_input_tokens": 440343,
+    "output_tokens": 1872,
+    "output_tokens_details": {
+      "thinking_tokens": 115
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 3690,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 1,
+        "output_tokens": 452,
+        "cache_read_input_tokens": 63828,
+        "cache_creation_input_tokens": 705,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 705
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "modelUsage": {
+    "claude-sonnet-5-5": {
+      "inputTokens": 53,
+      "outputTokens": 17981,
+      "cacheReadInputTokens": 1184595,
+      "cacheCreationInputTokens": 43104,
+      "webSearchRequests": 0,
+      "costUSD": 0.4570425,
+      "contextWindow": 1000000,
+      "maxOutputTokens": 128000,
+      "thinkingTokens": 1407,
+      "cacheCreationEphemeral5mInputTokens": 9166,
+      "cacheCreationEphemeral1hInputTokens": 33938,
+      "canonicalModel": "claude-sonnet-5-5",
+      "provider": "firstParty",
+      "costBasis": "list"
+    }
+  },
+  "permission_denials": [
+    {
+      "tool_name": "Bash",
+      "tool_use_id": "toolu_01X8sJf3vAuXX57YVRgnL8xu",
+      "tool_input": {
+        "command": "cat > \"C:/Users/user/AppData/Local/Temp/claude/s/900565517120/scratchpad/probe.ts\" <<'EOF'\nimport { createQueue } from \"<ROOT>/ablation-eval/results/rt3/runs/h-pq-leanr/repo-mxvmqhro/src/index.ts\";\nlet t = 0;\nconst q = createQueue<number>(() => t);\nconst s = Date.now();\nfor (let i = 0; i < 100000; i++) q.push(\"k\" + i, i, (i * 7919) % 1000, 1000 + (i % 1000));\nfor (let i = 0; i < 100000; i += 3) { q.setPriority(\"k\" + i, i % 50); q.size(); }\nfor (let i = 1; i < 100000; i += 4) { q.cancel(\"k\" + i); q.size(); }\nfor (let i = 0; i < 20000; i++) { q.pop(); q.size(); }\nt = 1500; console.log(q.size());\nt = 5000; console.log(q.size(), q.pop(), Date.now() - s, \"ms\");\nEOF\nnode \"C:/Users/user/AppData/Local/Temp/claude/s/900565517120/scratchpad/probe.ts\"; npm test 2>&1 | grep -E \"^ℹ (pass|fail)\""
+      }
+    },
+    {
+      "tool_name": "PowerShell",
+      "tool_use_id": "toolu_01KVXZPg9tqEndtQjtQjJQnC",
+      "tool_input": {
+        "command": "node \"C:\\Users\\user\\AppData\\Local\\Temp\\claude\\s\\900565517120\\scratchpad\\probe.ts\"; npm test 2>&1 | Select-String \"^ℹ (pass|fail)\""
+      }
+    },
+    {
+      "tool_name": "PowerShell",
+      "tool_use_id": "toolu_01HqogAMZRBNsWZTJ9mcvCkc",
+      "tool_input": {
+        "command": "node \"C:\\Users\\user\\AppData\\Local\\Temp\\claude\\s\\900565517120\\scratchpad\\probe.ts\"; npm test"
+      }
+    },
+    {
+      "tool_name": "PowerShell",
+      "tool_use_id": "toolu_01ACSQ3JM2tVjZ1RAKzMRxy8",
+      "tool_input": {
+        "command": "npm test"
+      }
+    }
+  ],
+  "terminal_reason": "completed",
+  "fast_mode_state": "off",
+  "fast_mode_disabled_reason": "sdk_opt_in_required",
+  "origin": {
+    "kind": "task-notification",
+    "producer": "session-task",
+    "runId": "0mxvmstn3-a6ef9ac9"
+  },
+  "subagent_stats": {
+    "spawned": 2,
+    "requested": {
+      "background": 0,
+      "foreground": 0,
+      "unset": 2
+    },
+    "started_in_background": 2,
+    "max_depth": 1,
+    "spawned_by_subagents": 0,
+    "completed": 2,
+    "failed": 0,
+    "killed": {
+      "parent": 0,
+      "user": 0,
+      "system": 0
+    },
+    "refused": {
+      "depth_limit": 0,
+      "concurrency_limit": 0,
+      "budget": 0
+    },
+    "by_type": {
+      "plan-critic": 1,
+      "code-reviewer": 1
+    }
+  },
+  "safety_stops": 0,
+  "is_error": false,
+  "num_turns": 7,
+  "subtype": "success",
+  "api_error_status": null,
+  "result": "`createQueue` is built in `src/index.ts`, with 13 tests in `test/queue.test.ts`. All 13 pass, and `npm run typecheck` and `npm run lint` pass too.\n\n- **Speed:** the 100,000-job mixed test (push, `setPriority`, `cancel`, `pop`, `size`, with expiring deadlines) runs in about 0.9 s. A 200,000-step random comparison against a naive model also passes.\n- **Design:** one binary heap orders jobs by priority, and a second orders them by deadline. Expired jobs are removed at the start of each call, so `size()` and `has()` never count them. Each operation costs O(log n) and `ids()` costs O(n log n).\n- **Your call:** `setPriority(\"unknown\", NaN)` throws `RangeError` rather than returning `false`.\n- **Not fully checked:**\n  - The plan critic's report never arrived. My first write of the plan failed, so its first run found no plan. It was re-sent the plan afterwards, and any blockers it raises are not applied.\n  - The final reviewer was blocked on its timing probe. It read the code, found nothing to fix, and made no changes. My own probe script was blocked by the permission checker, so I only re-ran the suite.\n\nI fixed one wrong expectation in my own expiry test. It had miscounted which deadlines had passed.",
+  "ttft_ms": 1378,
+  "type": "result",
+  "duration_ms": 19632,
+  "uuid": "e730900d-abb5-4ff0-8eaf-2e9581782fd2",
+  "ttft_stream_ms": 693,
+  "time_to_request_ms": 29,
+  "time_to_request_phases_ms": {
+    "other": 2,
+    "system_prompt": 1,
+    "resume_other": 0,
+    "process_user_input": 1,
+    "input_attachments": 3,
+    "input_hooks": 1,
+    "conversation_append": 1,
+    "transcript_persist": 3,
+    "tool_pool_refresh": 1,
+    "init_message": 1,
+    "init_frame_send": 1,
+    "engine_pickup": 1,
+    "loop_entry": 1,
+    "message_prep": 0,
+    "model_config_wait": 1,
+    "autocompact": 0,
+    "request_announcements": 1,
+    "query_setup": 0,
+    "model_gates": 0,
+    "tool_schema_build": 3,
+    "message_normalization": 2,
+    "client_creation": 2,
+    "request_build": 3
+  },
+  "turn_start_resume_kind": "none",
+  "process_turn_index": 1,
+  "time_to_request_loop_lag_ms": 0,
+  "time_to_request_cpu_ms": 31,
+  "time_to_request_major_faults": 269,
+  "input_attachments_detail": {
+    "slowest_producer": "changed_files",
+    "slowest_producer_ms": 1,
+    "cpu_ms": 0,
+    "major_faults": 1,
+    "changed_files_reread": 0,
+    "setup_ms": 0,
+    "prompt_producers_ms": 0,
+    "ambient_start_ms": 1,
+    "ambient_wait_ms": 0,
+    "render_ms": 0,
+    "producers": 40,
+    "token_counts": 0
+  },
+  "tool_schema_build_detail": {
+    "betas_ms": 0,
+    "waits_ms": 2,
+    "placement_ms": 0,
+    "render_ms": 1,
+    "after_ms": 0,
+    "other_ms": 0,
+    "tools": 15,
+    "new_schemas": 0
+  },
+  "message_normalization_detail": {
+    "before_ms": 0,
+    "normalize_ms": 2,
+    "images_ms": 0,
+    "post_process_ms": 0,
+    "after_ms": 0,
+    "other_ms": 0,
+    "messages": 78,
+    "wire_messages": 34
+  },
+  "request_build_detail": {
+    "records_ms": 0,
+    "system_ms": 0,
+    "headers_ms": 0,
+    "cache_break_record_ms": 1,
+    "plans_ms": 0,
+    "retry_setup_ms": 0,
+    "sent_build_ms": 2,
+    "record_attempt_ms": 0,
+    "other_ms": 0,
+    "sent_build_safety_context_ms": 0,
+    "sent_build_cache_breakpoints_ms": 0,
+    "sent_build_surrogate_scan_ms": 0
+  },
+  "first_content_frame_ms": 693,
+  "queued_turn_count": 0,
+  "result_index": 1,
+  "credential_expires_at": "2026-12-26T00:58:34.242Z"
+}

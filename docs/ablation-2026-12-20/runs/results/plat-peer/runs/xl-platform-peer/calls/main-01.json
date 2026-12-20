@@ -1,0 +1,187 @@
+{
+  "duration_api_ms": 294247,
+  "stop_reason": "end_turn",
+  "session_id": "42fed3b5-9fb3-49bf-beab-f6229bed97c0",
+  "total_cost_usd": 0.844888,
+  "usage": {
+    "input_tokens": 19,
+    "cache_creation_input_tokens": 73053,
+    "cache_read_input_tokens": 662680,
+    "output_tokens": 48637,
+    "output_tokens_details": {
+      "thinking_tokens": 20745
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 73053,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 1,
+        "output_tokens": 819,
+        "cache_read_input_tokens": 89368,
+        "cache_creation_input_tokens": 10426,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 10426
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "modelUsage": {
+    "claude-sonnet-5-5": {
+      "inputTokens": 19,
+      "outputTokens": 48637,
+      "cacheReadInputTokens": 662680,
+      "cacheCreationInputTokens": 73053,
+      "webSearchRequests": 0,
+      "costUSD": 0.844888,
+      "contextWindow": 1000000,
+      "maxOutputTokens": 128000,
+      "thinkingTokens": 20745,
+      "cacheCreationEphemeral5mInputTokens": 0,
+      "cacheCreationEphemeral1hInputTokens": 73053,
+      "canonicalModel": "claude-sonnet-5-5",
+      "provider": "firstParty",
+      "costBasis": "list"
+    }
+  },
+  "permission_denials": [
+    {
+      "tool_name": "Bash",
+      "tool_use_id": "toolu_01BbX5By8fcWv3bfnbSbQFcP",
+      "tool_input": {
+        "command": "mkdir -p src test && cd src && cat > errors.ts <<'EOF'\nexport class ConflictError extends Error {\n  override name = 'ConflictError';\n}\nexport class NotFoundError extends Error {\n  override name = 'NotFoundError';\n}\nexport class QueryError extends Error {\n  override name = 'QueryError';\n}\nEOF\ncat > query.ts <<'EOF'\nimport { QueryError } from './errors.ts';\n\nexport type Primitive = string | number | boolean | null;\nexport type Doc = { id: string; _v: number; [field: string]: unknown };\nexport type Filter = { [key: string]: unknown };\nexport interface SortSpec {\n  field: string;\n  dir?: 'asc' | 'desc';\n}\nexport interface Query {\n  filter?: Filter;\n  sort?: SortSpec[];\n  limit?: number;\n  offset?: number;\n}\n\n/** An index lookup that every matching document must satisfy: its field value has one of `keys`. */\nexport interface Lookup {\n  field: string;\n  keys: string[];\n}\nexport interface CompiledFilter {\n  test(doc: Doc): boolean;\n  lookups: Lookup[];\n}\nexport interface CompiledQuery {\n  filter: CompiledFilter;\n  compare: ((a: Doc, b: Doc) => number) | undefined;\n  limit: number | undefined;\n  offset: number;\n}\n\nexport function isPlainObject(v: unknown): v is Record<string, unknown> {\n  if (typeof v !== 'object' || v === null || Array.isArray(v)) return false;\n  const proto = Object.getPrototypeOf(v);\n  return proto === Object.prototype || proto === null;\n}\n\nfunction isPrimitive(v: unknown): v is Primitive {\n  return v === null || ['string', 'number', 'boolean'].includes(typeof v);\n}\n\nexport function getPath(doc: unknown, path: string): unknown {\n  let cur = doc;\n  for (const part of path.split('.')) {\n    if (!isPlainObject(cur) || !Object.hasOwn(cur, part)) return undefined;\n    cur = cur[part];\n  }\n  return cur;\n}\n\n/** Index bucket for a value; missing and null share one. Undefined for values equality can never match. */\nexport function indexKey(v: unknown): string | undefined {\n  if (v === null || v === undefined) return 'z';\n  if (typeof v === 'string') return `s:${v}`;\n  if (typeof v === 'number') return `n:${v}`;\n  if (typeof v === 'boolean') return `b:${v}`;\n  return undefined;\n}\n\nconst eq = (fieldValue: unknown, operand: Primitive) => (fieldValue === undefined ? null : fieldValue) === operand;\n\nfunction order(a: unknown, b: unknown): number | undefined {\n  const sameKind = (typeof a === 'number' && typeof b === 'number') || (typeof a === 'string' && typeof b === 'string');\n  if (!sameKind) return undefined;\n  return (a as number) < (b as number) ? -1 : (a as number) > (b as number) ? 1 : 0;\n}\n\nconst ORDER_OPS: Record<string, (c: number) => boolean> = {\n  $gt: (c) => c > 0,\n  $gte: (c) => c >= 0,\n  $lt: (c) => c < 0,\n  $lte: (c) => c <= 0,\n};\n\ntype Test = (doc: Doc) => boolean;\n\nfunction primitiveOperand(op: string, arg: unknown): Primitive {\n  if (!isPrimitive(arg)) throw new QueryError(`${op} needs a primitive operand`);\n  return arg;\n}\n\nfunction fieldCondition(field: string, val: unknown, tests: Test[], lookups: Lookup[]): void {\n  if (isPrimitive(val)) {\n    tests.push((d) => eq(getPath(d, field), val));\n    lookups.push({ field, keys: [indexKey(val) as string] });\n    return;\n  }\n  if (!isPlainObject(val)) throw new QueryError(`bad condition for \"${field}\"`);\n  const ops = Object.entries(val);\n  if (ops.length === 0 || ops.some(([k]) => !k.startsWith('$'))) {\n    throw new QueryError(`\"${field}\": object equality or operators mixed with other keys`);\n  }\n  for (const [op, arg] of ops) {\n    if (op === '$eq') {\n      const operand = primitiveOperand(op, arg);\n      tests.push((d) => eq(getPath(d, field), operand));\n      lookups.push({ field, keys: [indexKey(operand) as string] });\n    } else if (op === '$ne') {\n      const operand = primitiveOperand(op, arg);\n      tests.push((d) => !eq(getPath(d, field), operand));\n    } else if (op === '$in') {\n      if (!Array.isArray(arg)) throw new QueryError('$in needs an array');\n      const operands = arg.map((a) => primitiveOperand(op, a));\n      tests.push((d) => operands.some((o) => eq(getPath(d, field), o)));\n      lookups.push({ field, keys: operands.map((o) => indexKey(o) as string) });\n    } else if (Object.hasOwn(ORDER_OPS, op)) {\n      const operand = primitiveOperand(op, arg);\n      const holds = ORDER_OPS[op] as (c: number) => boolean;\n      tests.push((d) => {\n        const c = order(getPath(d, field), operand);\n        return c !== undefined && holds(c);\n      });\n    } else {\n      throw new QueryError(`unknown operator ${op}`);\n    }\n  }\n}\n\nexport function compileFilter(filter: unknown): CompiledFilter {\n  if (!isPlainObject(filter)) throw new QueryError('filter must be an object');\n  const tests: Test[] = [];\n  const lookups: Lookup[] = [];\n  for (const [key, val] of Object.entries(filter)) {\n    if (key === '$and' || key === '$or') {\n      if (!Array.isArray(val)) throw new QueryError(`${key} needs an array`);\n      const subs = val.map(compileFilter);\n      if (key === '$and') {\n        tests.push((d) => subs.every((s) => s.test(d)));\n        for (const s of subs) lookups.push(...s.lookups);\n      } else {\n        tests.push((d) => subs.some((s) => s.test(d)));\n      }\n    } else if (key === '$not') {\n      const sub = compileFilter(val);\n      tests.push((d) => !sub.test(d));\n    } else if (key.startsWith('$')) {\n      throw new QueryError(`unknown operator ${key}`);\n    } else {\n      fieldCondition(key, val, tests, lookups);\n    }\n  }\n  return { test: (d) => tests.every((t) => t(d)), lookups };\n}\n\nconst rank = (v: unknown) => (typeof v === 'boolean' ? 0 : typeof v === 'number' ? 1 : typeof v === 'string' ? 2 : 3);\n\nfunction compareValues(a: unknown, b: unknown): number {\n  const ra = rank(a);\n  const rb = rank(b);\n  if (ra !== rb) return ra - rb;\n  if (ra === 3) return 0;\n  return (a as number) < (b as number) ? -1 : (a as number) > (b as number) ? 1 : 0;\n}\n\nfunction compileSort(sort: unknown): CompiledQuery['compare'] {\n  if (sort === undefined) return undefined;\n  if (!Array.isArray(sort)) throw new QueryError('sort must be an array');\n  const keys = sort.map((s) => {\n    if (!isPlainObject(s) || typeof s.field !== 'string' || s.field === '') throw new QueryError('bad sort entry');\n    if (s.dir !== undefined && s.dir !== 'asc' && s.dir !== 'desc') throw new QueryError('bad sort direction');\n    return { field: s.field, sign: s.dir === 'desc' ? -1 : 1 };\n  });\n  if (keys.length === 0) return undefined;\n  return (a, b) => {\n    for (const { field, sign } of keys) {\n      const va = getPath(a, field);\n      const vb = getPath(b, field);\n      const na = va === undefined || va === null;\n      const nb = vb === undefined || vb === null;\n      if (na || nb) {\n        if (na && nb) continue;\n        return na ? 1 : -1; // missing/null last in both directions\n      }\n      const c = compareValues(va, vb);\n      if (c !== 0) return c * sign;\n    }\n    return 0;\n  };\n}\n\nfunction count(name: string, v: unknown): number | undefined {\n  if (v === undefined) return undefined;\n  if (typeof v !== 'number' || !Number.isInteger(v) || v < 0) throw new QueryError(`${name} must be a non-negative integer`);\n  return v;\n}\n\nexport function compileQuery(query: unknown): CompiledQuery {\n  const q = query ?? {};\n  if (!isPlainObject(q)) throw new QueryError('query must be an object');\n  return {\n    filter: compileFilter(q.filter ?? {}),\n    compare: compileSort(q.sort),\n    limit: count('limit', q.limit),\n    offset: count('offset', q.offset) ?? 0,\n  };\n}\nEOF"
+      }
+    }
+  ],
+  "terminal_reason": "completed",
+  "fast_mode_state": "off",
+  "fast_mode_disabled_reason": "sdk_opt_in_required",
+  "subagent_stats": {
+    "spawned": 0,
+    "requested": {
+      "background": 0,
+      "foreground": 0,
+      "unset": 0
+    },
+    "started_in_background": 0,
+    "max_depth": 0,
+    "spawned_by_subagents": 0,
+    "completed": 0,
+    "failed": 0,
+    "killed": {
+      "parent": 0,
+      "user": 0,
+      "system": 0
+    },
+    "refused": {
+      "depth_limit": 0,
+      "concurrency_limit": 0,
+      "budget": 0
+    },
+    "by_type": {}
+  },
+  "safety_stops": 0,
+  "is_error": false,
+  "num_turns": 20,
+  "subtype": "success",
+  "api_error_status": null,
+  "result": "The platform is built and its 19 tests pass. `pnpm run typecheck` and `pnpm run lint` are clean. I didn't commit anything, and I skipped the factory card, grill-me and mission doc. This was a fully specified standalone task.\n\n**Layout (`src/`)**\n- `errors.ts`: `ConflictError`, `NotFoundError`, `QueryError`.\n- `query.ts`: compiles and validates filters, sort, `limit` and `offset`. It also produces the index lookups.\n- `store.ts`: collections, indexes, transactions and `onChange`. Inside a transaction, the first change to a collection takes a snapshot, and a rollback restores it and rebuilds the indexes. Events are queued and delivered in order after commit.\n- `jobs.ts`: the job scheduler.\n- `audit.ts`: the audit log.\n- `api.ts`: routes and roles. It imports only the public `Store` and `Jobs` interfaces, never store internals.\n- `platform.ts`: wiring and the `ttl-sweep` job.\n- `index.ts`: exports.\n\n**Tests (`test/`):** `store.test.ts`, `jobs.test.ts` and `platform.test.ts`.\n\n**Calls I made where the spec was silent**\n- `enable()` clears `disabled` and `consecutiveFailures`. `failures` stays as a lifetime total.\n- `$in` treats `null` like `$eq: null`, so it also matches a missing field.\n- Operator operands (`$eq`, `$gt` and the rest) must be primitives, or the query throws `QueryError`. An empty `{}` field value also throws.\n- `POST /c/:coll/query` with no body is treated as an empty query.\n- A `/tx` remove of a missing document fails with 404 and its index, like `DELETE`.\n- Sort ranks mixed types as boolean, then number, then string. Missing and `null` always sort last.\n- `handle` matches the method case-sensitively.\n- Extras beyond the spec: `Jobs.names()` (needed for `GET /jobs`) and `onChange` returns an unsubscribe function.\n\n**Known limits**\n- No test proves an indexed lookup skips the full scan. I only test that indexed and unindexed results are identical, including after updates, removes and rolled-back transactions.\n- Audit attribution can be wrong in one rare case. If a change listener calls `platform.handle` itself, the actor on those events may be wrong.",
+  "ttft_ms": 2458,
+  "type": "result",
+  "duration_ms": 310828,
+  "uuid": "507bfd23-9936-48fe-9208-901c07a1371e",
+  "ttft_stream_ms": 1624,
+  "time_to_request_ms": 712,
+  "time_to_request_phases_ms": {
+    "other": 12,
+    "system_prompt": 23,
+    "resume_other": 0,
+    "process_user_input": 2,
+    "input_attachments": 17,
+    "input_hooks": 487,
+    "conversation_append": 1,
+    "transcript_persist": 21,
+    "tool_pool_refresh": 6,
+    "init_message": 42,
+    "init_frame_send": 20,
+    "engine_pickup": 1,
+    "loop_entry": 11,
+    "message_prep": 4,
+    "model_config_wait": 1,
+    "autocompact": 2,
+    "request_announcements": 13,
+    "query_setup": 1,
+    "model_gates": 1,
+    "tool_schema_build": 27,
+    "message_normalization": 2,
+    "client_creation": 4,
+    "request_build": 14
+  },
+  "turn_start_resume_kind": "none",
+  "process_turn_index": 0,
+  "time_to_request_loop_lag_ms": 31,
+  "time_to_request_cpu_ms": 516,
+  "time_to_request_major_faults": 3917,
+  "input_attachments_detail": {
+    "slowest_producer": "skill_listing",
+    "slowest_producer_ms": 12,
+    "cpu_ms": 16,
+    "major_faults": 244,
+    "setup_ms": 0,
+    "prompt_producers_ms": 0,
+    "ambient_start_ms": 2,
+    "ambient_wait_ms": 11,
+    "render_ms": 1,
+    "producers": 47,
+    "token_counts": 0
+  },
+  "tool_schema_build_detail": {
+    "betas_ms": 0,
+    "waits_ms": 10,
+    "placement_ms": 1,
+    "render_ms": 15,
+    "after_ms": 1,
+    "other_ms": 0,
+    "tools": 15,
+    "new_schemas": 15
+  },
+  "message_normalization_detail": {
+    "before_ms": 0,
+    "normalize_ms": 2,
+    "images_ms": 0,
+    "post_process_ms": 0,
+    "after_ms": 0,
+    "other_ms": 0,
+    "messages": 16,
+    "wire_messages": 2
+  },
+  "request_build_detail": {
+    "records_ms": 0,
+    "system_ms": 2,
+    "headers_ms": 1,
+    "cache_break_record_ms": 4,
+    "plans_ms": 1,
+    "retry_setup_ms": 0,
+    "sent_build_ms": 5,
+    "record_attempt_ms": 1,
+    "other_ms": 0,
+    "sent_build_safety_context_ms": 0,
+    "sent_build_cache_breakpoints_ms": 0,
+    "sent_build_surrogate_scan_ms": 1
+  },
+  "first_content_frame_ms": 1624,
+  "queued_turn_count": 0,
+  "result_index": 0,
+  "credential_expires_at": "2026-12-26T00:58:34.242Z"
+}

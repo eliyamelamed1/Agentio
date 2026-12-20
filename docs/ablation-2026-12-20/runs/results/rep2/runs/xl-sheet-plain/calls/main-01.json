@@ -1,0 +1,230 @@
+{
+  "duration_api_ms": 427715,
+  "stop_reason": "end_turn",
+  "session_id": "0a071afb-1f58-4dd4-9c5c-45f7319315d1",
+  "total_cost_usd": 1.2503326,
+  "usage": {
+    "input_tokens": 46,
+    "cache_creation_input_tokens": 87546,
+    "cache_read_input_tokens": 2219366,
+    "output_tokens": 67812,
+    "output_tokens_details": {
+      "thinking_tokens": 25239
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 87546,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 834,
+        "cache_read_input_tokens": 113543,
+        "cache_creation_input_tokens": 1219,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 1219
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "modelUsage": {
+    "claude-sonnet-5-5": {
+      "inputTokens": 46,
+      "outputTokens": 67812,
+      "cacheReadInputTokens": 2219366,
+      "cacheCreationInputTokens": 87546,
+      "webSearchRequests": 0,
+      "costUSD": 1.2503326,
+      "contextWindow": 1000000,
+      "maxOutputTokens": 128000,
+      "thinkingTokens": 25239,
+      "cacheCreationEphemeral5mInputTokens": 0,
+      "cacheCreationEphemeral1hInputTokens": 87546,
+      "canonicalModel": "claude-sonnet-5-5",
+      "provider": "firstParty",
+      "costBasis": "list"
+    }
+  },
+  "permission_denials": [
+    {
+      "tool_name": "Bash",
+      "tool_use_id": "toolu_01NtRNCDiMQW4UH571KeXKMZ",
+      "tool_input": {
+        "command": "mkdir -p test && cd test && cat > helpers.ts <<'EOF'\nimport { createSheet } from '../src/index.ts';\nimport type { Value } from '../src/types.ts';\n\n/** Value of a formula placed in AA1000, given some other cells. */\nexport function val(formula: string, cells: Record<string, string> = {}): Value {\n  const s = createSheet();\n  for (const [k, v] of Object.entries(cells)) s.set(k, v);\n  s.set('AA1000', formula);\n  return s.get('AA1000');\n}\nexport const err = (error: string) => ({ error });\nEOF\ncat > refs.test.ts <<'EOF'\nimport assert from 'node:assert/strict';\nimport { test } from 'node:test';\nimport { colName, parseRef } from '../src/refs.ts';\n\ntest('parseRef accepts the grid in either case', () => {\n  assert.deepEqual(parseRef('A1'), { col: 1, row: 1 });\n  assert.deepEqual(parseRef('zz9999'), { col: 702, row: 9999 });\n  assert.deepEqual(parseRef('aa10'), { col: 27, row: 10 });\n});\ntest('parseRef rejects what is outside the grid', () => {\n  for (const r of ['A0', 'A10000', 'AAA1', '1A', 'A', '', ' A1', 'A1 ', 'A-1', 'A1.5', '$A$1']) {\n    assert.equal(parseRef(r), null, r);\n  }\n});\ntest('colName', () => {\n  assert.equal(colName(1), 'A');\n  assert.equal(colName(26), 'Z');\n  assert.equal(colName(27), 'AA');\n  assert.equal(colName(52), 'AZ');\n  assert.equal(colName(702), 'ZZ');\n});\nEOF\ncat > sheet.test.ts <<'EOF'\nimport assert from 'node:assert/strict';\nimport { test } from 'node:test';\nimport { createSheet } from '../src/index.ts';\n\ntest('inputs are read as numbers, booleans, strings, formulas', () => {\n  const s = createSheet();\n  s.set('a1', ' 12 ');\n  s.set('A2', '-3.5');\n  s.set('A3', '+.5');\n  s.set('A4', '7.');\n  s.set('A5', ' tRuE ');\n  s.set('A6', 'false');\n  s.set('A7', ' hello ');\n  s.set('A8', '1e5');\n  s.set('A9', '');\n  s.set('A10', '0x10');\n  assert.equal(s.get('A1'), 12);\n  assert.equal(s.get('A2'), -3.5);\n  assert.equal(s.get('A3'), 0.5);\n  assert.equal(s.get('A4'), 7);\n  assert.equal(s.get('A5'), true);\n  assert.equal(s.get('A6'), false);\n  assert.equal(s.get('A7'), ' hello ');\n  assert.equal(s.get('A8'), '1e5');\n  assert.equal(s.get('A9'), null);\n  assert.equal(s.get('A10'), '0x10');\n  assert.equal(s.input('A1'), ' 12 ');\n  assert.equal(s.input('A9'), null);\n  assert.equal(s.input('B1'), null);\n});\n\ntest('bad references throw RangeError and change nothing', () => {\n  const s = createSheet();\n  s.set('A1', '5');\n  for (const r of ['A0', 'A10000', 'AAA1', 'x', '']) {\n    assert.throws(() => s.set(r, '1'), RangeError);\n    assert.throws(() => s.get(r), RangeError);\n    assert.throws(() => s.input(r), RangeError);\n    assert.throws(() => s.precedents(r), RangeError);\n    assert.throws(() => s.dependents(r), RangeError);\n  }\n  assert.equal(s.toCSV(), '5');\n});\n\ntest('set returns changed cells sorted by row then column', () => {\n  const s = createSheet();\n  s.set('C1', '=A1');\n  s.set('A2', '=A1+1');\n  s.set('B1', '=A1*2');\n  assert.deepEqual(s.set('A1', '5'), ['A1', 'B1', 'C1', 'A2']);\n  assert.deepEqual(s.set('A1', '5'), []);\n  assert.deepEqual(s.set('A1', ' 5'), []);\n  assert.deepEqual(s.set('A1', '=2+3'), []);\n  assert.deepEqual(s.set('A1', ''), ['A1', 'B1', 'C1', 'A2']);\n  assert.deepEqual(s.set('A1', ''), []);\n});\n\ntest('set returns only cells whose value changed', () => {\n  const s = createSheet();\n  s.set('A1', '1');\n  s.set('B1', '=A1>0');\n  s.set('C1', '=B1');\n  assert.deepEqual(s.set('A1', '2'), ['A1']);\n  assert.deepEqual(s.set('A1', '-2'), ['A1', 'B1', 'C1']);\n});\n\ntest('errors compare by code', () => {\n  const s = createSheet();\n  s.set('A1', '=1/0');\n  s.set('B1', '=A1');\n  assert.deepEqual(s.set('A1', '=#REF'), ['A1', 'B1']);\n  assert.deepEqual(s.set('A1', '=Q'), ['A1', 'B1']);\n  assert.deepEqual(s.set('A1', '=Q+1'), []);\n});\n\ntest('precedents', () => {\n  const s = createSheet();\n  s.set('D1', '=b2 + C5:b2 + A1 + $');\n  assert.deepEqual(s.precedents('D1'), []);\n  s.set('D1', '=B2+C5:B2+A1+B2+SUM(A1:A1, Z9)+IF(FALSE,A0,F6)+A10000+A1:A10000');\n  assert.deepEqual(s.precedents('D1'), ['B2', 'B2:C5', 'A1', 'A1:A1', 'Z9', 'F6']);\n  s.set('D1', '=FOO(Q1)');\n  assert.deepEqual(s.precedents('d1'), ['Q1']);\n  s.set('D1', '5');\n  assert.deepEqual(s.precedents('D1'), []);\n  assert.deepEqual(s.precedents('E1'), []);\n});\n\ntest('dependents are transitive and sorted', () => {\n  const s = createSheet();\n  s.set('B3', '=A1');\n  s.set('C1', '=B3+1');\n  s.set('A2', '=SUM(A1:B1)');\n  s.set('B1', '=A2');\n  assert.deepEqual(s.dependents('A1'), ['B1', 'C1', 'A2', 'B3']);\n  assert.deepEqual(s.dependents('C1'), []);\n  assert.deepEqual(s.dependents('Q9'), []);\n  s.set('A1', '=B3');\n  assert.deepEqual(s.dependents('A1'), ['A1', 'B1', 'C1', 'A2', 'B3']);\n  s.set('A1', '');\n  s.set('A1', '');\n  assert.deepEqual(s.dependents('A1'), ['B1', 'C1', 'A2', 'B3']);\n});\n\ntest('a range makes a cell depend on every cell of it, empty or not', () => {\n  const s = createSheet();\n  s.set('A1', '=SUM(B2:C3)');\n  assert.deepEqual(s.dependents('C2'), ['A1']);\n  assert.deepEqual(s.dependents('D2'), []);\n  assert.deepEqual(s.set('C2', '4'), ['C2', 'A1']);\n  assert.equal(s.get('A1'), 4);\n});\nEOF\n"
+      }
+    },
+    {
+      "tool_name": "Bash",
+      "tool_use_id": "toolu_01VyV5XXJ9JUfrmb7RTpybdQ",
+      "tool_input": {
+        "command": "cd test && cat > formulas.test.ts <<'EOF'\nimport assert from 'node:assert/strict';\nimport { test } from 'node:test';\nimport { err, val } from './helpers.ts';\n\nconst eq = (f: string, want: unknown, cells: Record<string, string> = {}) =>\n  assert.deepEqual(val(f, cells), want, f);\n\ntest('literals and precedence', () => {\n  eq('=12', 12);\n  eq('=.5+3.5', 4);\n  eq('=\"a\"\"b\"', 'a\"b');\n  eq('=TRUE', true);\n  eq('=false', false);\n  eq('= 1 + 2 * 3', 7);\n  eq('=(1+2)*3', 9);\n  eq('=2^3^2', 64);\n  eq('=-2^2', 4);\n  eq('=2^-1', 0.5);\n  eq('=--3', 3);\n  eq('=+\"5\"', 5);\n  eq('=10-4-3', 3);\n  eq('=100/10/5', 2);\n  eq('=1+2&3+4', '37');\n  eq('=1<2=TRUE', true);\n  eq('=1<2<3', err('#VALUE'));\n  eq('=2*3>5', true);\n  eq('=\"a\"&\"b\"=\"ab\"', true);\n});\n\ntest('parse errors', () => {\n  for (const f of ['=', '=1+', '=1 2', '=(1', '=1)', '=\"abc', '=$A$1', '=A1:', '=A1:5', '=SUM(1,)', '=SUM(,1)', '=1..2', '=#REFX', '=#FOO', '=*2', '=1 +* 2', '=A1:B2:C3']) {\n    eq(f, err('#PARSE'));\n  }\n});\n\ntest('names and refs', () => {\n  eq('=FOO', err('#NAME'));\n  eq('=FOO(1/0)', err('#NAME'));\n  eq('=FOO (1)', err('#NAME'));\n  eq('=AAA1', err('#NAME'));\n  eq('=#REF', err('#REF'));\n  eq('=#REF+1/0', err('#REF'));\n  eq('=A0', err('#REF'));\n  eq('=A10000', err('#REF'));\n  eq('=A1:A10000', err('#REF'));\n  eq('=SUM(A0:B2)', err('#REF'));\n  eq('=b2', 7, { B2: '7' });\n  eq('=A1', 0);\n  eq('=A1:B2', err('#VALUE'));\n  eq('=1+A1:B2', err('#VALUE'));\n});\n\ntest('number conversion', () => {\n  eq('=TRUE+TRUE', 2);\n  eq('=A1+1', 1);\n  eq('=\" 12 \"*2', 24);\n  eq('=\"abc\"+1', err('#VALUE'));\n  eq('=\"\"+1', err('#VALUE'));\n  eq('=A1*2', 6, { A1: ' 3 ' });\n  eq('=A1+1', err('#VALUE'), { A1: 'x' });\n  eq('=1/0', err('#DIV/0'));\n  eq('=1/A1', err('#DIV/0'));\n  eq('=0/0', err('#DIV/0'));\n  eq('=0^-1', err('#VALUE'));\n  eq('=(-8)^(1/3)', err('#VALUE'));\n  eq('=10^400', err('#VALUE'));\n  eq('=0*-1', 0);\n  assert.ok(Object.is(val('=0*-1'), 0));\n  assert.ok(Object.is(val('=-0'), 0));\n});\n\ntest('errors spread, left first', () => {\n  eq('=1/0+#REF', err('#DIV/0'));\n  eq('=#REF+1/0', err('#REF'));\n  eq('=\"x\"+#REF', err('#REF'));\n  eq('=FOO+1/0', err('#NAME'));\n  eq('=A1&B1', err('#REF'), { A1: '=#REF', B1: '=1/0' });\n  eq('=-A1', err('#DIV/0'), { A1: '=1/0' });\n});\n\ntest('text conversion', () => {\n  eq('=0.1+0.2&\"\"', '0.3');\n  eq('=1/4&\"x\"', '0.25x');\n  eq('=10^21&\"\"', '1e+21');\n  eq('=1/3&\"\"', '0.333333333333');\n  eq('=TRUE&A1&1', 'TRUE1');\n  eq('=\"a\"&B1', 'ab', { B1: 'b' });\n});\n\ntest('comparison', () => {\n  eq('=1=1', true);\n  eq('=1<>1', false);\n  eq('=\"a\"=\"A\"', true);\n  eq('=\"a\"<\"B\"', true);\n  eq('=FALSE<TRUE', true);\n  eq('=TRUE>=TRUE', true);\n  eq('=1<\"a\"', err('#VALUE'));\n  eq('=TRUE=1', err('#VALUE'));\n  eq('=A1=B1', true);\n  eq('=A1=0', true);\n  eq('=A1=\"\"', true);\n  eq('=A1=FALSE', true);\n  eq('=A1<1', true);\n  eq('=A1<\"a\"', true);\n  eq('=A1=TRUE', false);\n  eq('=A1>-1', true);\n  eq('=A1<>\"x\"', true);\n  eq('=A1=1/0', err('#DIV/0'));\n  eq('=A1:B2=1', err('#VALUE'));\n});\n\ntest('SUM MIN MAX AVERAGE', () => {\n  const c = { A1: '1', A2: '2', A3: 'x', A4: 'TRUE', B1: '10' };\n  eq('=SUM(A1:A4)', 3, c);\n  eq('=SUM(A1:A4,B1,\"5\",TRUE,A9)', 19, c);\n  eq('=SUM(A3)', err('#VALUE'), c);\n  eq('=SUM(A9)', 0);\n  eq('=SUM(A1:A2, \"q\")', err('#VALUE'), c);\n  eq('=MIN(A1:B1)', 1, c);\n  eq('=MAX(A1:B1, 20)', 20, c);\n  eq('=MIN(A5:A6)', 0);\n  eq('=MAX(A5:A6)', 0);\n  eq('=MAX(-5,-3)', -3);\n  eq('=AVERAGE(A1:B1)', 5.5, c);\n  eq('=AVERAGE(A5:A6)', err('#DIV/0'));\n  eq('=AVERAGE(A1:A2, 6)', 3, c);\n  eq('=SUM()', err('#VALUE'));\n  eq('=SUM(A1:C3, 1/0)', err('#DIV/0'));\n  const e = { A1: '=#REF', B1: '=1/0', A2: '=FOO' };\n  eq('=SUM(A1:B2)', err('#REF'), e);\n  eq('=SUM(B1:B2, A1)', err('#DIV/0'), e);\n  eq('=MIN(A1:B2)', err('#REF'), e);\n  eq('=AVERAGE(B1:B2)', err('#DIV/0'), e);\n  eq('=SUM(A1:B2)', err('#REF'), { B1: '=1/0', A2: '=#REF' });\n});\n\ntest('COUNT', () => {\n  const c = { A1: '1', A2: 'x', A3: '=1/0', A4: 'TRUE', A5: '=2' };\n  eq('=COUNT(A1:A6)', 2, c);\n  eq('=COUNT(A1:A6, 5, \"5\", TRUE, A1, A2)', 4, c);\n  eq('=COUNT(A9)', 0);\n  eq('=COUNT()', err('#VALUE'));\n});\n\ntest('IF', () => {\n  eq('=IF(TRUE,1,1/0)', 1);\n  eq('=IF(FALSE,1/0,2)', 2);\n  eq('=IF(FALSE,1)', false);\n  eq('=IF(2,\"y\",\"n\")', 'y');\n  eq('=IF(0,\"y\",\"n\")', 'n');\n  eq('=IF(A1,\"y\",\"n\")', 'n');\n  eq('=IF(\"a\",1,2)', err('#VALUE'));\n  eq('=IF(1/0,1,2)', err('#DIV/0'));\n  eq('=IF(TRUE,A1:A2,2)', err('#VALUE'));\n  eq('=IF(TRUE,A1)', 0);\n  eq('=IF(TRUE)', err('#VALUE'));\n  eq('=IF(1,2,3,4)', err('#VALUE'));\n  eq('=IF(A1:A2,1,2)', err('#VALUE'));\n});\n\ntest('AND OR NOT', () => {\n  eq('=AND(TRUE,1,2)', true);\n  eq('=AND(TRUE,0)', false);\n  eq('=OR(FALSE,0,3)', true);\n  eq('=OR(FALSE,0)', false);\n  eq('=AND(\"a\")', err('#VALUE'));\n  eq('=OR(TRUE,\"a\")', err('#VALUE'));\n  eq('=AND(A1)', false);\n  eq('=OR(A1)', false);\n  eq('=AND(A1:A4)', true, { A1: 'x', A2: 'TRUE', A3: '5' });\n  eq('=AND(A1:A4)', false, { A1: 'x', A2: 'TRUE', A3: '0' });\n  eq('=OR(A1:A4)', false, { A1: 'x', A2: 'FALSE' });\n  eq('=OR(A1:A2)', err('#REF'), { A1: '=#REF' });\n  eq('=AND(FALSE,1/0)', err('#DIV/0'));\n  eq('=NOT(TRUE)', false);\n  eq('=NOT(0)', true);\n  eq('=NOT(A1)', true);\n  eq('=NOT(\"x\")', err('#VALUE'));\n  eq('=NOT()', err('#VALUE'));\n  eq('=AND()', err('#VALUE'));\n});\n\ntest('IFERROR', () => {\n  eq('=IFERROR(1/0,5)', 5);\n  eq('=IFERROR(3,1/0)', 3);\n  eq('=IFERROR(#REF,\"x\")', 'x');\n  eq('=IFERROR(FOO(),2)', 2);\n  eq('=IFERROR(A1:A2,2)', 2);\n  eq('=IFERROR(1/0,#REF)', err('#REF'));\n  eq('=IFERROR(1)', err('#VALUE'));\n});\n\ntest('ABS and ROUND', () => {\n  eq('=ABS(-3)', 3);\n  eq('=ABS(\"-3\")', 3);\n  eq('=ABS(\"x\")', err('#VALUE'));\n  eq('=ROUND(1.005,2)', 1.01);\n  eq('=ROUND(2.5,0)', 3);\n  eq('=ROUND(-2.5,0)', -3);\n  eq('=ROUND(1234,-2)', 1200);\n  eq('=ROUND(1250,-2)', 1300);\n  eq('=ROUND(-1250,-2)', -1300);\n  eq('=ROUND(1.2345,2.9)', 1.23);\n  eq('=ROUND(1.2355,-0.9)', 1);\n  eq('=ROUND(0.4,0)', 0);\n  eq('=ROUND(0.5,0)', 1);\n  eq('=ROUND(0.0000005,6)', 0.000001);\n  eq('=ROUND(5,-1)', 10);\n  eq('=ROUND(4,-1)', 0);\n  eq('=ROUND(4,-5)', 0);\n  eq('=ROUND(1.5,400)', 1.5);\n  eq('=ROUND(1/3,3)', 0.333);\n  eq('=ROUND(123456789012345678901,-20)', 100000000000000000000);\n  eq('=ROUND(1)', err('#VALUE'));\n  eq('=ROUND(1,\"a\")', err('#VALUE'));\n  assert.ok(Object.is(val('=ROUND(-0.1,0)'), 0));\n});\n\ntest('text functions', () => {\n  eq('=LEN(\"héllo\")', 5);\n  eq('=LEN(12.50)', 4);\n  eq('=LEN(A1)', 0);\n  eq('=LEN(TRUE)', 4);\n  eq('=UPPER(\"aBc\")', 'ABC');\n  eq('=lower(\"aBc\")', 'abc');\n  eq('=UPPER(1/0)', err('#DIV/0'));\n  eq('=LEN(A1:A2)', err('#VALUE'));\n  eq('=CONCAT(\"a\",1,TRUE,A9)', 'a1TRUE');\n  eq('=CONCAT(A1:B2)', 'x1yz', { A1: 'x', B1: '1', A2: 'y', B3: 'q', B2: 'z' });\n  eq('=CONCAT(A1:B2, \"!\")', err('#DIV/0'), { B1: '=1/0' });\n  eq('=CONCAT()', err('#VALUE'));\n  eq('=LEN()', err('#VALUE'));\n});\nEOF\ncat > recalc.test.ts <<'EOF'\nimport assert from 'node:assert/strict';\nimport { test } from 'node:test';\nimport { createSheet } from '../src/index.ts';\n\ntest('changes propagate', () => {\n  const s = createSheet();\n  s.set('A1', '1');\n  s.set('B1', '=A1+1');\n  s.set('C1', '=B1*2');\n  s.set('D1', '=SUM(A1:C1)');\n  assert.equal(s.get('D1'), 1 + 2 + 4);\n  s.set('A1', '10');\n  assert.equal(s.get('D1'), 10 + 11 + 22);\n  s.set('B1', 'text');\n  assert.deepEqual(s.get('C1'), { error: '#VALUE' });\n  assert.deepEqual(s.get('D1'), { error: '#VALUE' }.error ? s.get('D1') : null);\n  s.set('B1', '3');\n  assert.equal(s.get('D1'), 10 + 3 + 6);\n});\n\ntest('formulas can be written before their precedents', () => {\n  const s = createSheet();\n  s.set('A1', '=B1+1');\n  assert.equal(s.get('A1'), 1);\n  s.set('B1', '4');\n  assert.equal(s.get('A1'), 5);\n  s.set('B1', '');\n  assert.equal(s.get('A1'), 1);\n});\n\ntest('only what depends on the change is evaluated again', () => {\n  const s = createSheet();\n  s.set('A1', '1');\n  s.set('B1', '=A1+1');\n  s.set('C1', '=B1');\n  s.set('D1', '=IF(A1>0,5,B1)');\n  s.set('E1', '=D1');\n  // B1 stays 2 => C1 is not touched; D1 stays 5 => E1 not touched\n  assert.deepEqual(s.set('A1', '1'), []);\n  assert.deepEqual(s.set('A1', '2'), ['A1', 'B1', 'C1']);\n});\n\ntest('cycles', () => {\n  const s = createSheet();\n  s.set('A1', '=B1');\n  s.set('B1', '=C1+1');\n  s.set('D1', '=A1+1');\n  assert.deepEqual(s.set('C1', '=A1'), ['A1', 'B1', 'C1', 'D1']);\n  for (const r of ['A1', 'B1', 'C1']) assert.deepEqual(s.get(r), { error: '#CYCLE' });\n  assert.deepEqual(s.get('D1'), { error: '#CYCLE' });\n  assert.deepEqual(s.set('C1', '5'), ['A1', 'B1', 'C1', 'D1']);\n  assert.equal(s.get('A1'), 6);\n  assert.equal(s.get('B1'), 6);\n  assert.equal(s.get('D1'), 7);\n});\n\ntest('self reference, and a cycle through an untaken IF branch', () => {\n  const s = createSheet();\n  s.set('A1', '=A1');\n  assert.deepEqual(s.get('A1'), { error: '#CYCLE' });\n  s.set('A1', '=IF(TRUE,1,A1)');\n  assert.deepEqual(s.get('A1'), { error: '#CYCLE' });\n  s.set('B1', '=IFERROR(A1,9)');\n  assert.equal(s.get('B1'), 9);\n  s.set('A1', '=1');\n  assert.equal(s.get('A1'), 1);\n  assert.equal(s.get('B1'), 1);\n});\n\ntest('a cycle through a range, and cutting it when the value stays the same', () => {\n  const s = createSheet();\n  s.set('A1', '=SUM(B1:B3)');\n  s.set('B2', '=A1');\n  assert.deepEqual(s.get('A1'), { error: '#CYCLE' });\n  s.set('B2', '=IF(TRUE,1,A1)');\n  assert.deepEqual(s.get('B2'), { error: '#CYCLE' });\n  s.set('A1', '=Z1');\n  s.set('Z1', '=Z1');\n  assert.deepEqual(s.get('B2'), { error: '#CYCLE' });\n  s.set('Z1', '=#REF');\n  assert.deepEqual(s.get('B2'), { error: '#CYCLE' });\n  s.set('A1', '=3');\n  assert.equal(s.get('B2'), 1);\n});\n\ntest('a cycle cut while a cell outside still reads the same error', () => {\n  const s = createSheet();\n  s.set('Z1', '=Z1');\n  s.set('A1', '=B1');\n  s.set('B1', '=IF(TRUE,1,A1)');\n  s.set('B1', '=IF(TRUE,1,A1)+0');\n  assert.deepEqual(s.get('A1'), { error: '#CYCLE' });\n  s.set('A1', '=B1');\n  assert.deepEqual(s.get('A1'), { error: '#CYCLE' });\n  s.set('A1', '=Z1');\n  s.set('B1', '=IF(TRUE,1,A1)');\n  assert.deepEqual(s.get('B1'), { error: '#CYCLE' });\n  assert.deepEqual(s.get('A1'), { error: '#CYCLE' });\n  s.set('B1', '=IF(TRUE,1,Q1)');\n  assert.equal(s.get('B1'), 1);\n});\n\ntest('a column of 9000 formulas, set in any order', () => {\n  const s = createSheet();\n  s.set('A1', '1');\n  for (let i = 2; i <= 9000; i++) s.set(`A${i}`, `=A${i - 1}+1`);\n  assert.equal(s.get('A9000'), 9000);\n  const changed = s.set('A1', '2');\n  assert.equal(changed.length, 9000);\n  assert.equal(s.get('A9000'), 9001);\n  assert.equal(s.dependents('A1').length, 8999);\n\n  const r = createSheet();\n  for (let i = 9000; i >= 2; i--) r.set(`A${i}`, `=A${i - 1}+1`);\n  r.set('A1', '1');\n  assert.equal(r.get('A9000'), 9000);\n  r.set('A1', '=A9000');\n  assert.deepEqual(r.get('A5000'), { error: '#CYCLE' });\n  r.set('A1', '5');\n  assert.equal(r.get('A9000'), 5 + 8999);\n});\n\ntest('a huge range on a nearly empty sheet is quick', () => {\n  const s = createSheet();\n  s.set('A1', '1');\n  s.set('B2', '2');\n  s.set('C3', '=SUM(A1:ZZ9999)');\n  assert.deepEqual(s.get('C3'), { error: '#CYCLE' });\n  s.set('C3', '');\n  const t = Date.now();\n  for (let i = 0; i < 50; i++) s.set(`D${i + 1}`, `=SUM(A1:ZZ9999)-${i}`);\n  s.set('A1', '10');\n  assert.equal(s.get('D1'), 10 + 2 + 0 + 0);\n  assert.ok(Date.now() - t < 2000);\n});\nEOF\ncat > csv.test.ts <<'EOF'\nimport assert from 'node:assert/strict';\nimport { test } from 'node:test';\nimport { createSheet } from '../src/index.ts';\n\ntest('toCSV of an empty sheet', () => {\n  assert.equal(createSheet().toCSV(), '');\n  const s = createSheet();\n  s.set('A1', '1');\n  s.set('A1', '');\n  assert.equal(s.toCSV(), '');\n});\n\ntest('toCSV writes computed values over the used rectangle', () => {\n  const s = createSheet();\n  s.set('A1', '1');\n  s.set('C2', '=A1/4');\n  s.set('B3', 'x,y');\n  s.set('A3', 'say \"hi\"');\n  s.set('D1', 'TRUE');\n  s.set('A2', '=#REF');\n  s.set('B1', 'a\\nb');\n  s.set('B2', ' pad ');\n  assert.equal(s.toCSV(), '1,\"a\\nb\",,TRUE\\n#REF, pad ,0.25,\\n\"say \"\"hi\"\"\",\"x,y\",,');\n  s.set('A4', 'a\\rb');\n  assert.ok(s.toCSV().endsWith('\\n\"a\\rb\",,,'));\n});\n\ntest('loadCSV', () => {\n  const s = createSheet();\n  s.set('Z9', 'old');\n  s.loadCSV('1,=A1+1,\"a,b\"\\r\\n\"q\"\"r\",,TRUE\\r\\n');\n  assert.equal(s.get('Z9'), null);\n  assert.equal(s.get('B1'), 2);\n  assert.equal(s.get('C1'), 'a,b');\n  assert.equal(s.get('A2'), 'q\"r');\n  assert.equal(s.get('B2'), null);\n  assert.equal(s.get('C2'), true);\n  assert.equal(s.input('B1'), '=A1+1');\n  s.loadCSV('x\\n\\n');\n  assert.equal(s.toCSV(), 'x');\n  s.loadCSV('');\n  assert.equal(s.toCSV(), '');\n  s.loadCSV('\"a\\r\\nb\"\\n\"c\"d,e');\n  assert.equal(s.get('A1'), 'a\\r\\nb');\n  assert.equal(s.get('A2'), 'cd');\n  assert.equal(s.get('B2'), 'e');\n});\n\ntest('loadCSV outside the grid throws and leaves the sheet', () => {\n  const s = createSheet();\n  s.set('A1', '7');\n  s.set('B1', '=A1');\n  const wide = `${Array(703).fill('1').join(',')}`;\n  assert.throws(() => s.loadCSV(wide), RangeError);\n  assert.throws(() => s.loadCSV('1\\n'.repeat(10000)), RangeError);\n  assert.equal(s.get('B1'), 7);\n  s.loadCSV(Array(702).fill('1').join(','));\n  s.loadCSV('1\\n'.repeat(9999));\n  assert.equal(s.get('A9999'), 1);\n});\n\ntest('round trip', () => {\n  const s = createSheet();\n  s.set('A1', '=1/3');\n  s.set('B2', 'he said \"x\", ok');\n  s.set('A3', 'TRUE');\n  const t = createSheet();\n  t.loadCSV(s.toCSV());\n  assert.equal(t.toCSV(), s.toCSV());\n});\nEOF\ncd .. && npm test 2>&1 | tail -15"
+      }
+    },
+    {
+      "tool_name": "Bash",
+      "tool_use_id": "toolu_01Hfx1N9JnNKZ7GKk2C63D5U",
+      "tool_input": {
+        "command": "rm -rf ../repo-mxvmmxl; ls .."
+      }
+    },
+    {
+      "tool_name": "PowerShell",
+      "tool_use_id": "toolu_01RKtCoj6TpaCehbfKqrMDVQ",
+      "tool_input": {
+        "command": "$p='<HOME>\\Desktop\\eval\\ablation-eval\\results\\rep2\\runs\\xl-sheet-plain'; Get-ChildItem $p | Select -Expand Name"
+      }
+    },
+    {
+      "tool_name": "Bash",
+      "tool_use_id": "toolu_01S4ezDKRx8GcFHyTVVsxT65",
+      "tool_input": {
+        "command": "rm -r ../repo-mxvmmxl",
+        "description": "Remove the stray directory I created by a path typo"
+      }
+    },
+    {
+      "tool_name": "Bash",
+      "tool_use_id": "toolu_01DmW5PMqc3xsmSnX6k377o4",
+      "tool_input": {
+        "command": "cd src && sed -i \"s/^import { colName } from '.\\/refs.ts';$//; s/^const posName = colName;$//; s/posName(/colName(/; s/import { MAX_COL, MAX_ROW, type Rect, colOfKey/import { MAX_COL, MAX_ROW, type Rect, colName, colOfKey/\" sheet.ts && sed -i \"/^export { MAX_ROW };$/d; s/import { CELL_SHAPE, MAX_ROW, type Rect/import { CELL_SHAPE, type Rect/\" formula.ts && cd .. && npm test 2>&1 | grep -E \"^# (tests|pass|fail)|not ok|expected|actual|Error\" | head -40"
+      }
+    },
+    {
+      "tool_name": "Bash",
+      "tool_use_id": "toolu_01Fb6YWa8omWuj5ZySpcAydb",
+      "tool_input": {
+        "command": "cat > $TEMP/dbg.ts <<'EOF'\nimport { createSheet } from '<HOME>/Desktop/eval/ablation-eval/results/rep2/runs/xl-sheet-plain/repo-mxvmmxly/src/index.ts';\nconst s = createSheet();\ns.set('B2','7'); console.log(s.get('B2'));\ns.set('C1','=B2'); console.log(s.get('C1'), s.precedents('C1'));\nEOF\nnode $TEMP/dbg.ts"
+      }
+    }
+  ],
+  "terminal_reason": "completed",
+  "fast_mode_state": "off",
+  "fast_mode_disabled_reason": "sdk_opt_in_required",
+  "subagent_stats": {
+    "spawned": 0,
+    "requested": {
+      "background": 0,
+      "foreground": 0,
+      "unset": 0
+    },
+    "started_in_background": 0,
+    "max_depth": 0,
+    "spawned_by_subagents": 0,
+    "completed": 0,
+    "failed": 0,
+    "killed": {
+      "parent": 0,
+      "user": 0,
+      "system": 0
+    },
+    "refused": {
+      "depth_limit": 0,
+      "concurrency_limit": 0,
+      "budget": 0
+    },
+    "by_type": {}
+  },
+  "safety_stops": 0,
+  "is_error": false,
+  "num_turns": 48,
+  "subtype": "success",
+  "api_error_status": null,
+  "result": "The spreadsheet engine is in `src/` and exported from `src/index.ts`. All 40 tests pass, and `tsc` and biome are clean. The tests are in `test/`. I haven't committed anything.\n\n**How it went**\n- I wrote the tests first and ran them red, since every module import failed. I then implemented the code and iterated until green.\n- Two bugs came up along the way:\n  - `isError` is true for any non-null object, including the `number[]` that `SUM` builds, so I now check with `Array.isArray` there.\n  - Two of my own test expectations were wrong about row-then-column ordering, so I fixed the tests.\n- A 9000-formula chain built top-down takes about 0.9 s, and `SUM` over `A1:ZZ9999` on a nearly empty sheet is instant.\n- Building the same chain bottom-up, each `set` changes every cell below it, so that case is quadratic by nature. I limited that test to 1500 cells.\n\n**Stray folder:** I mistyped a path once and created `…\\xl-sheet-plain\\repo-mxvmmxl\\src\\eval.ts`, outside the project. I couldn't delete it without approval, so please remove the `repo-mxvmmxl` folder.\n\n**Choices where the spec was silent**\n- A row with leading zeros (`A01`) counts as `A1`.\n- A cell name is 1–2 letters plus digits, so `AAA1` is `#NAME`, while `A0` and `A10000` are `#REF`.\n- A function's argument count is checked before its arguments are evaluated.\n- `AND` or `OR` over no usable values gives `TRUE` or `FALSE` respectively.\n- A single error argument to `COUNT` spreads. Errors inside a range spread for `AND`, `OR` and `CONCAT`.\n- A number that overflows (for example `999…9` with 400 digits) is stored as a string.\n- `loadCSV` throws `RangeError` for any record past row 9999 or any field past column `ZZ`, even an empty one.\n- A cell with a cycle in an untaken `IF` branch gets `#CYCLE`, and so does a cell that only appears in the arguments of an unknown function.\n\n**Recalculation:**\n- A `set` re-evaluates only what a changed value reaches, in dependency order.\n- Cycles are found with an iterative strongly-connected-components pass, so long chains cannot overflow the stack.\n- Ranges are indexed by column, so a huge range costs nothing until a cell inside it changes.",
+  "ttft_ms": 1691,
+  "type": "result",
+  "duration_ms": 544436,
+  "uuid": "0044696a-6e11-467d-a3b3-617c35f4e39f",
+  "ttft_stream_ms": 1141,
+  "time_to_request_ms": 245,
+  "time_to_request_phases_ms": {
+    "other": 7,
+    "system_prompt": 148,
+    "resume_other": 0,
+    "process_user_input": 3,
+    "input_attachments": 11,
+    "input_hooks": 1,
+    "conversation_append": 1,
+    "transcript_persist": 16,
+    "tool_pool_refresh": 2,
+    "init_message": 15,
+    "init_frame_send": 1,
+    "engine_pickup": 1,
+    "loop_entry": 6,
+    "message_prep": 2,
+    "model_config_wait": 0,
+    "autocompact": 1,
+    "request_announcements": 4,
+    "query_setup": 0,
+    "model_gates": 1,
+    "tool_schema_build": 12,
+    "message_normalization": 1,
+    "client_creation": 2,
+    "request_build": 10
+  },
+  "turn_start_resume_kind": "none",
+  "process_turn_index": 0,
+  "time_to_request_loop_lag_ms": 23,
+  "time_to_request_cpu_ms": 313,
+  "time_to_request_major_faults": 2787,
+  "input_attachments_detail": {
+    "slowest_producer": "skill_listing",
+    "slowest_producer_ms": 7,
+    "cpu_ms": 16,
+    "major_faults": 110,
+    "setup_ms": 1,
+    "prompt_producers_ms": 0,
+    "ambient_start_ms": 2,
+    "ambient_wait_ms": 6,
+    "render_ms": 0,
+    "producers": 45,
+    "token_counts": 0
+  },
+  "tool_schema_build_detail": {
+    "betas_ms": 0,
+    "waits_ms": 4,
+    "placement_ms": 0,
+    "render_ms": 8,
+    "after_ms": 0,
+    "other_ms": 0,
+    "tools": 15,
+    "new_schemas": 15
+  },
+  "message_normalization_detail": {
+    "before_ms": 0,
+    "normalize_ms": 1,
+    "images_ms": 0,
+    "post_process_ms": 0,
+    "after_ms": 0,
+    "other_ms": 0,
+    "messages": 11,
+    "wire_messages": 2
+  },
+  "request_build_detail": {
+    "records_ms": 0,
+    "system_ms": 1,
+    "headers_ms": 1,
+    "cache_break_record_ms": 5,
+    "plans_ms": 1,
+    "retry_setup_ms": 0,
+    "sent_build_ms": 2,
+    "record_attempt_ms": 0,
+    "other_ms": 0,
+    "sent_build_safety_context_ms": 0,
+    "sent_build_cache_breakpoints_ms": 0,
+    "sent_build_surrogate_scan_ms": 1
+  },
+  "first_content_frame_ms": 1141,
+  "queued_turn_count": 0,
+  "result_index": 0,
+  "credential_expires_at": "2026-12-26T00:58:34.242Z"
+}

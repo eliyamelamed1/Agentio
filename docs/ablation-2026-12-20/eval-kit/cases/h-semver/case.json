@@ -1,0 +1,3 @@
+{ "id": "h-semver", "kind": "hard feature", "template": "_template", "project": "project", "reference": "reference",
+  "hidden": { "hidden/semver.hidden.ts": "test/hidden-semver.test.ts" },
+  "stress": { "stress/semver.stress.ts": "test/stress-semver.test.ts" } }

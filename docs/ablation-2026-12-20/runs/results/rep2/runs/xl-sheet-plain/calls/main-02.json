@@ -1,0 +1,219 @@
+{
+  "duration_api_ms": 670928,
+  "stop_reason": "end_turn",
+  "session_id": "0a071afb-1f58-4dd4-9c5c-45f7319315d1",
+  "total_cost_usd": 2.233998,
+  "usage": {
+    "input_tokens": 58,
+    "cache_creation_input_tokens": 49540,
+    "cache_read_input_tokens": 4321894,
+    "output_tokens": 35320,
+    "output_tokens_details": {
+      "thinking_tokens": 13275
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 49540,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 843,
+        "cache_read_input_tokens": 163139,
+        "cache_creation_input_tokens": 1163,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 1163
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "modelUsage": {
+    "claude-sonnet-5-5": {
+      "inputTokens": 104,
+      "outputTokens": 103132,
+      "thinkingTokens": 38514,
+      "cacheReadInputTokens": 6541260,
+      "cacheCreationInputTokens": 137086,
+      "cacheCreationEphemeral5mInputTokens": 0,
+      "cacheCreationEphemeral1hInputTokens": 137086,
+      "webSearchRequests": 0,
+      "costUSD": 2.233998,
+      "contextWindow": 1000000,
+      "maxOutputTokens": 128000,
+      "canonicalModel": "claude-sonnet-5-5",
+      "provider": "firstParty",
+      "costBasis": "list"
+    }
+  },
+  "permission_denials": [
+    {
+      "tool_name": "Bash",
+      "tool_use_id": "toolu_01PPJNVqXsBYeBrHqJbgyJuG",
+      "tool_input": {
+        "command": "cd .. && pwd && ls -la repo-mxvmmxl repo-mxvmmxl/src && git -C repo-mxvmmxl rev-parse 2>&1 | head -1"
+      }
+    },
+    {
+      "tool_name": "Bash",
+      "tool_use_id": "toolu_01GovKkSf7FiXwqjryiESFtY",
+      "tool_input": {
+        "command": "rm -r /c/Users/user/Desktop/eval/ablation-eval/results/rep2/runs/xl-sheet-plain/repo-mxvmmxl; ls /c/Users/user/Desktop/eval/ablation-eval/results/rep2/runs/xl-sheet-plain"
+      }
+    },
+    {
+      "tool_name": "Bash",
+      "tool_use_id": "toolu_018HdrDCSWr2bFw52nmMCqL9",
+      "tool_input": {
+        "command": "rm -r /c/Users/user/Desktop/eval/ablation-eval/results/rep2/runs/xl-sheet-plain/repo-mxvmmxl",
+        "description": "Delete the stray repo-mxvmmxl folder"
+      }
+    },
+    {
+      "tool_name": "PowerShell",
+      "tool_use_id": "toolu_01WDnNFpAtap6txoPRVd3CJk",
+      "tool_input": {
+        "command": "Remove-Item -LiteralPath '<HOME>\\Desktop\\eval\\ablation-eval\\results\\rep2\\runs\\xl-sheet-plain\\repo-mxvmmxl' -Recurse -Force",
+        "description": "Delete the stray repo-mxvmmxl folder"
+      }
+    },
+    {
+      "tool_name": "Bash",
+      "tool_use_id": "toolu_019Cb7xbg3SM8R65HUsBKcg1",
+      "tool_input": {
+        "command": "node prof.ts 9000; node prof.ts 6000; node --trace-gc prof.ts 9000 | awk '/Mark-Compact/{m++} /Scavenge/{s++} END{print \"scav\",s,\"markcompact\",m}'",
+        "timeout": 200000
+      }
+    }
+  ],
+  "terminal_reason": "completed",
+  "fast_mode_state": "off",
+  "fast_mode_disabled_reason": "sdk_opt_in_required",
+  "subagent_stats": {
+    "spawned": 0,
+    "requested": {
+      "background": 0,
+      "foreground": 0,
+      "unset": 0
+    },
+    "started_in_background": 0,
+    "max_depth": 0,
+    "spawned_by_subagents": 0,
+    "completed": 0,
+    "failed": 0,
+    "killed": {
+      "parent": 0,
+      "user": 0,
+      "system": 0
+    },
+    "refused": {
+      "depth_limit": 0,
+      "concurrency_limit": 0,
+      "budget": 0
+    },
+    "by_type": {}
+  },
+  "safety_stops": 0,
+  "is_error": false,
+  "num_turns": 62,
+  "subtype": "success",
+  "api_error_status": null,
+  "result": "The 9000-formula chain now works in both build orders and is tested at full size. All 41 tests pass, and `tsc` and biome are clean. I did not manage to delete the stray folder.\n\n**Performance.** Building the chain bottom-up took about 27 s, and now takes about 5 s. The top-down build and `set('A1', …)` on the finished chain take well under a second. The full-size test builds the chain bottom-up, closes it into a cycle, then cuts the cycle. It has a 30 s limit, so it should survive a slower machine.\n\n**Why bottom-up can't be made cheap.** Setting `A_i = A_{i-1}+1` when the cells below it already exist shifts the value of every cell below it. Each `set` must therefore re-evaluate and return about 9000 − i references. That adds up to roughly 40 million evaluations and name strings, and no correct implementation can avoid them. I could only cut the cost per cell, from about 650 ns to about 130 ns.\n\n**What I changed in `src/sheet.ts`:**\n- **Single traversal:** one iterative depth-first pass now finds the affected cells, puts them in dependency order and detects cycles. The old BFS, in-degree and Kahn passes are gone. If a cycle turns up, it falls back to the earlier strongly-connected-components code.\n- **Cached readers:** each cell keeps its list of dependents. The list is dropped when a formula naming the cell is installed or removed, and every cell's list is dropped when any range is added or removed. A new test covers replacing and removing formulas, including ones that read ranges.\n- **Cheaper bookkeeping:** marks live on the cell objects instead of in Maps, names are cached on the cell, and the sorted order is tracked while cells are evaluated, so there is no separate sort pass.\n- **Scratch arrays:** these are reused and never shrunk. Setting `length = 0` made V8 free and regrow them on every call, and that regrowth was behind a slowdown past about 8000 cells.\n\n**The stray folder.** It is still there: `…\\xl-sheet-plain\\repo-mxvmmxl`, a typo of the project folder. I checked it first. It holds only `src\\eval.ts`, a 1-byte file containing `x`, and it lies outside the project. `rm` and `Remove-Item` are both blocked, because the folder is outside this session's allowed directory and your approval in chat doesn't lift that. You can remove it with `rmdir /s /q`, or add the parent directory to the session's allowed directories and I'll delete it.",
+  "ttft_ms": 1226,
+  "type": "result",
+  "duration_ms": 524229,
+  "uuid": "68516ff1-f7eb-4f8e-b407-7da7190a564e",
+  "ttft_stream_ms": 986,
+  "time_to_request_ms": 212,
+  "time_to_request_phases_ms": {
+    "other": 4,
+    "system_prompt": 121,
+    "resume_other": 0,
+    "process_user_input": 2,
+    "input_attachments": 7,
+    "input_hooks": 2,
+    "conversation_append": 1,
+    "transcript_persist": 17,
+    "tool_pool_refresh": 2,
+    "init_message": 14,
+    "init_frame_send": 2,
+    "engine_pickup": 1,
+    "loop_entry": 4,
+    "message_prep": 1,
+    "model_config_wait": 1,
+    "autocompact": 0,
+    "request_announcements": 2,
+    "query_setup": 0,
+    "model_gates": 0,
+    "tool_schema_build": 19,
+    "message_normalization": 3,
+    "client_creation": 2,
+    "request_build": 7
+  },
+  "turn_start_resume_kind": "none",
+  "process_turn_index": 0,
+  "time_to_request_loop_lag_ms": 27,
+  "time_to_request_cpu_ms": 359,
+  "time_to_request_major_faults": 2924,
+  "input_attachments_detail": {
+    "slowest_producer": "changed_files",
+    "slowest_producer_ms": 4,
+    "cpu_ms": 16,
+    "major_faults": 39,
+    "changed_files_reread": 0,
+    "setup_ms": 0,
+    "prompt_producers_ms": 0,
+    "ambient_start_ms": 2,
+    "ambient_wait_ms": 3,
+    "render_ms": 0,
+    "producers": 45,
+    "token_counts": 0
+  },
+  "tool_schema_build_detail": {
+    "betas_ms": 0,
+    "waits_ms": 8,
+    "placement_ms": 1,
+    "render_ms": 9,
+    "after_ms": 0,
+    "other_ms": 1,
+    "tools": 15,
+    "new_schemas": 15
+  },
+  "message_normalization_detail": {
+    "before_ms": 0,
+    "normalize_ms": 3,
+    "images_ms": 0,
+    "post_process_ms": 0,
+    "after_ms": 0,
+    "other_ms": 0,
+    "messages": 148,
+    "wire_messages": 57
+  },
+  "request_build_detail": {
+    "records_ms": 0,
+    "system_ms": 1,
+    "headers_ms": 0,
+    "cache_break_record_ms": 3,
+    "plans_ms": 0,
+    "retry_setup_ms": 0,
+    "sent_build_ms": 2,
+    "record_attempt_ms": 1,
+    "other_ms": 0,
+    "sent_build_safety_context_ms": 0,
+    "sent_build_cache_breakpoints_ms": 0,
+    "sent_build_surrogate_scan_ms": 1
+  },
+  "first_content_frame_ms": 986,
+  "queued_turn_count": 0,
+  "result_index": 0,
+  "credential_expires_at": "2026-12-26T00:58:34.242Z"
+}

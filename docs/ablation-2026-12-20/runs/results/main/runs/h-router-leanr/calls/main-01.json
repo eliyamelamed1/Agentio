@@ -1,0 +1,203 @@
+{
+  "duration_api_ms": 154475,
+  "stop_reason": "end_turn",
+  "session_id": "c46aa0bb-f85e-4e8d-a070-d74befbb0ca1",
+  "total_cost_usd": 0.4955293999999999,
+  "usage": {
+    "input_tokens": 9,
+    "cache_creation_input_tokens": 2593,
+    "cache_read_input_tokens": 254964,
+    "output_tokens": 1549,
+    "output_tokens_details": {
+      "thinking_tokens": 79
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 2593,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 595,
+        "cache_read_input_tokens": 64794,
+        "cache_creation_input_tokens": 171,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 171
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "modelUsage": {
+    "claude-sonnet-5-5": {
+      "inputTokens": 52,
+      "outputTokens": 21792,
+      "cacheReadInputTokens": 974054,
+      "cacheCreationInputTokens": 51418,
+      "webSearchRequests": 0,
+      "costUSD": 0.4955293999999999,
+      "contextWindow": 1000000,
+      "maxOutputTokens": 128000,
+      "thinkingTokens": 4389,
+      "cacheCreationEphemeral5mInputTokens": 17048,
+      "cacheCreationEphemeral1hInputTokens": 34370,
+      "canonicalModel": "claude-sonnet-5-5",
+      "provider": "firstParty",
+      "costBasis": "list"
+    }
+  },
+  "permission_denials": [
+    {
+      "tool_name": "Bash",
+      "tool_use_id": "toolu_01XbA8SjCjgpTLJzE5AteoU3",
+      "tool_input": {
+        "command": "cat > test/adv.probe.mts <<'EOF'\nimport { createRouter } from \"../src/index.ts\";\nconst r = createRouter<number>();\nconst L = 14;\nfor (let m = 0; m < 1 << L; m++) {\n  const segs = [];\n  for (let i = 0; i < L; i++) segs.push(m & (1 << i) ? \"a\" : `:p${i}`);\n  r.add(\"/\" + segs.join(\"/\"), m);\n}\nconst url = \"/\" + Array(L - 1).fill(\"a\").join(\"/\") + \"/a/x\";\nlet t = Date.now();\nfor (let k = 0; k < 1000; k++) r.match(\"/\" + Array(L).fill(\"a\").join(\"/\") + \"/z\");\nconsole.log(\"1000 failing matches ms\", Date.now() - t);\nEOF\nnode test/adv.probe.mts; rm test/adv.probe.mts"
+      }
+    },
+    {
+      "tool_name": "PowerShell",
+      "tool_use_id": "toolu_016ttzTHXD9x9QC3VC9UTpe6",
+      "tool_input": {
+        "command": "node \"<HOME>\\AppData\\Local\\Temp\\claude\\s\\584774729723\\scratchpad\\adv.mts\""
+      }
+    }
+  ],
+  "terminal_reason": "completed",
+  "fast_mode_state": "off",
+  "fast_mode_disabled_reason": "sdk_opt_in_required",
+  "origin": {
+    "kind": "task-notification",
+    "producer": "session-task",
+    "runId": "0mxvk7ids-5430ddb4"
+  },
+  "subagent_stats": {
+    "spawned": 2,
+    "requested": {
+      "background": 0,
+      "foreground": 0,
+      "unset": 2
+    },
+    "started_in_background": 2,
+    "max_depth": 1,
+    "spawned_by_subagents": 0,
+    "completed": 2,
+    "failed": 0,
+    "killed": {
+      "parent": 0,
+      "user": 0,
+      "system": 0
+    },
+    "refused": {
+      "depth_limit": 0,
+      "concurrency_limit": 0,
+      "budget": 0
+    },
+    "by_type": {
+      "plan-critic": 1,
+      "code-reviewer": 1
+    }
+  },
+  "safety_stops": 0,
+  "is_error": false,
+  "num_turns": 4,
+  "subtype": "success",
+  "api_error_status": null,
+  "result": "I built the router in `src/index.ts`, with tests in `test/router.test.ts`. All 24 tests pass, and `npm run typecheck` and `npm run lint` are clean. The 20,000-pattern, 100,000-match test runs in about 0.25 s.\n\nThe final review is incomplete. The `code-reviewer` agent read the code and found no wrong results. Its permission to run scripts was denied, so it never ran the timing and adversarial probes. I wrote my own probe, but I couldn't run it either, because script runs need your approval.\n\nOne speed risk is unmeasured. Backtracking has no memoization, so a match is bounded by the size of the trie, not by 20,000 patterns. If every level has both a static and a parameter branch, and the url only fails at the last segment, a single match can visit most of the trie. Ordinary tries are fast. Only contrived pattern sets like that could be slow.\n\nThe probe is at `<HOME>\\AppData\\Local\\Temp\\claude\\s\\584774729723\\scratchpad\\adv.mts`. Run it with `node` to check.\n\nChoices you may want to check:\n- **Wildcard value:** it is the raw segments joined with `/`, not decoded. The spec only mentions decoding for parameters.\n- **Double slash:** `//` counts as an empty segment. `add(\"//\")` throws and `match(\"//\")` returns `null`. The spec's trailing-slash rule could also be read as turning `//` into the root.\n- **Plan critic:** it ran twice, because the first run started before the plan file existed. I fixed the blockers from the second run: the `//` case, deep urls and the wildcard fallback. I did not add a prune for the backtracking cost, which is the unmeasured risk above.",
+  "ttft_ms": 1097,
+  "type": "result",
+  "duration_ms": 12308,
+  "uuid": "2bcead8d-a6e8-49a0-8036-309e63f217ef",
+  "ttft_stream_ms": 814,
+  "time_to_request_ms": 13,
+  "time_to_request_phases_ms": {
+    "other": 1,
+    "system_prompt": 0,
+    "resume_other": 0,
+    "process_user_input": 1,
+    "input_attachments": 1,
+    "input_hooks": 0,
+    "conversation_append": 1,
+    "transcript_persist": 1,
+    "tool_pool_refresh": 1,
+    "init_message": 1,
+    "init_frame_send": 0,
+    "engine_pickup": 0,
+    "loop_entry": 0,
+    "message_prep": 0,
+    "model_config_wait": 1,
+    "autocompact": 0,
+    "request_announcements": 0,
+    "query_setup": 0,
+    "model_gates": 0,
+    "tool_schema_build": 1,
+    "message_normalization": 1,
+    "client_creation": 0,
+    "request_build": 3
+  },
+  "turn_start_resume_kind": "none",
+  "process_turn_index": 1,
+  "time_to_request_loop_lag_ms": 0,
+  "time_to_request_cpu_ms": 16,
+  "time_to_request_major_faults": 199,
+  "input_attachments_detail": {
+    "slowest_producer": "changed_files",
+    "slowest_producer_ms": 0,
+    "cpu_ms": 0,
+    "major_faults": 25,
+    "changed_files_reread": 0,
+    "setup_ms": 0,
+    "prompt_producers_ms": 0,
+    "ambient_start_ms": 0,
+    "ambient_wait_ms": 0,
+    "render_ms": 0,
+    "producers": 40,
+    "token_counts": 0
+  },
+  "tool_schema_build_detail": {
+    "betas_ms": 0,
+    "waits_ms": 1,
+    "placement_ms": 0,
+    "render_ms": 0,
+    "after_ms": 0,
+    "other_ms": 0,
+    "tools": 15,
+    "new_schemas": 0
+  },
+  "message_normalization_detail": {
+    "before_ms": 0,
+    "normalize_ms": 1,
+    "images_ms": 0,
+    "post_process_ms": 0,
+    "after_ms": 0,
+    "other_ms": 0,
+    "messages": 78,
+    "wire_messages": 33
+  },
+  "request_build_detail": {
+    "records_ms": 0,
+    "system_ms": 0,
+    "headers_ms": 0,
+    "cache_break_record_ms": 2,
+    "plans_ms": 0,
+    "retry_setup_ms": 0,
+    "sent_build_ms": 1,
+    "record_attempt_ms": 0,
+    "other_ms": 0,
+    "sent_build_safety_context_ms": 0,
+    "sent_build_cache_breakpoints_ms": 0,
+    "sent_build_surrogate_scan_ms": 0
+  },
+  "first_content_frame_ms": 814,
+  "queued_turn_count": 0,
+  "result_index": 1,
+  "credential_expires_at": "2026-12-26T00:58:34.242Z"
+}

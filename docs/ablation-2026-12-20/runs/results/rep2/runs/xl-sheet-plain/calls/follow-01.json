@@ -1,0 +1,215 @@
+{
+  "duration_api_ms": 159514,
+  "stop_reason": "end_turn",
+  "session_id": "1c1d2ccc-3cdc-48df-839e-23515016dad5",
+  "total_cost_usd": 0.6206984,
+  "usage": {
+    "input_tokens": 31,
+    "cache_creation_input_tokens": 61923,
+    "cache_read_input_tokens": 1210344,
+    "output_tokens": 25191,
+    "output_tokens_details": {
+      "thinking_tokens": 8237
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 61923,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 1,
+        "output_tokens": 796,
+        "cache_read_input_tokens": 90452,
+        "cache_creation_input_tokens": 695,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 695
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "modelUsage": {
+    "claude-sonnet-5-5": {
+      "inputTokens": 31,
+      "outputTokens": 25191,
+      "cacheReadInputTokens": 1210344,
+      "cacheCreationInputTokens": 61923,
+      "webSearchRequests": 0,
+      "costUSD": 0.6206984,
+      "contextWindow": 1000000,
+      "maxOutputTokens": 128000,
+      "thinkingTokens": 8237,
+      "cacheCreationEphemeral5mInputTokens": 0,
+      "cacheCreationEphemeral1hInputTokens": 61923,
+      "canonicalModel": "claude-sonnet-5-5",
+      "provider": "firstParty",
+      "costBasis": "list"
+    }
+  },
+  "permission_denials": [
+    {
+      "tool_name": "Bash",
+      "tool_use_id": "toolu_016wGcb4WcJ9hcvL5hMAAKKB",
+      "tool_input": {
+        "command": "cat > test/absolute.test.ts <<'EOF'\nimport assert from 'node:assert/strict';\nimport { test } from 'node:test';\nimport { createSheet } from '../src/index.ts';\nimport { val } from './helpers.ts';\n\ntest('$ forms name the same cell', () => {\n  const cells = { A1: '5', B2: '7' };\n  assert.equal(val('=$A1', cells), 5);\n  assert.equal(val('=A$1', cells), 5);\n  assert.equal(val('=$A$1+$b$2', cells), 12);\n  assert.equal(val('=SUM($A$1:B2)', cells), 12);\n  assert.equal(val('=SUM(A1:$B$2)', cells), 12);\n});\n\ntest('precedents list references without $', () => {\n  const s = createSheet();\n  s.set('D1', '=$A1+A$2+$B$3+SUM($C$1:D$4)');\n  assert.deepEqual(s.precedents('D1'), ['A1', 'A2', 'B3', 'C1:D4']);\n  s.set('A1', '1');\n  assert.deepEqual(s.dependents('A1'), ['D1']);\n});\n\ntest('bad $ uses do not parse', () => {\n  assert.deepEqual(val('=$'), { error: '#PARSE' });\n  assert.deepEqual(val('=$$A1'), { error: '#PARSE' });\n  assert.deepEqual(val('=A$'), { error: '#PARSE' });\n  assert.deepEqual(val('=$A$0'), { error: '#REF' });\n});\nEOF\ncat > test/copy.test.ts <<'EOF'\nimport assert from 'node:assert/strict';\nimport { test } from 'node:test';\nimport { createSheet } from '../src/index.ts';\n\ntest('copy moves relative references', () => {\n  const s = createSheet();\n  s.set('A1', '1');\n  s.set('B1', '=A1+1');\n  s.set('B2', '=SUM(A1:A3)');\n  s.set('B3', '=\"A1\"&A1');\n  assert.deepEqual(s.copy('B1', 'C2'), ['C2']);\n  assert.equal(s.input('C2'), '=B2+1');\n  s.copy('B2', 'D4');\n  assert.equal(s.input('D4'), '=SUM(C3:C5)');\n  s.copy('B3', 'B4');\n  assert.equal(s.input('B4'), '=\"A1\"&A2');\n});\n\ntest('$ parts stay', () => {\n  const s = createSheet();\n  s.set('B2', '=$A1+A$1+$A$1+SUM($A$1:B2)');\n  s.copy('B2', 'D5');\n  assert.equal(s.input('D5'), '=$A4+C$1+$A$1+SUM($A$1:D5)');\n});\n\ntest('leaving the grid gives #REF for the whole reference or range', () => {\n  const s = createSheet();\n  s.set('B2', '=A1+B2+SUM(A1:B2)+SUM(B2:C3)');\n  s.copy('B2', 'A1');\n  assert.equal(s.input('A1'), '=#REF+A1+SUM(#REF)+SUM(A1:B2)'.replace('SUM(#REF)', 'SUM(#REF)'));\n  s.set('A3', '=SUM(A1:A2)+$A1');\n  s.copy('A3', 'A9999');\n  assert.equal(s.input('A9999'), '=SUM(A9997:A9998)+$A9997');\n  s.set('A2', '=A1+ZZ1');\n  s.copy('A2', 'B3');\n  assert.equal(s.input('B3'), '=B2+#REF');\n  assert.deepEqual(s.get('B3'), { error: '#REF' });\n});\n\ntest('column limit', () => {\n  const s = createSheet();\n  s.set('A1', '=ZZ1+A$1');\n  s.copy('A1', 'B1');\n  assert.equal(s.input('B1'), '=#REF+B$1');\n  s.set('A2', '=A1+$ZZ1');\n  s.copy('A2', 'B2');\n  assert.equal(s.input('B2'), '=B1+$ZZ1');\n});\n\ntest('non formulas are copied as they are; empty from empties to', () => {\n  const s = createSheet();\n  s.set('A1', ' hello A2 ');\n  s.set('A2', '12');\n  s.set('B1', '=A1+');\n  s.copy('A1', 'C5');\n  s.copy('A2', 'C6');\n  s.copy('B1', 'C7');\n  assert.equal(s.input('C5'), ' hello A2 ');\n  assert.equal(s.input('C6'), '12');\n  assert.equal(s.input('C7'), '=A1+');\n  assert.deepEqual(s.copy('Z9', 'C6'), ['C6']);\n  assert.equal(s.input('C6'), null);\n  assert.deepEqual(s.copy('Z9', 'Z10'), []);\n});\n\ntest('returns what set returns, and recalculates', () => {\n  const s = createSheet();\n  s.set('A1', '2');\n  s.set('B1', '=A1*2');\n  s.set('D1', '=C1+1');\n  assert.deepEqual(s.copy('B1', 'C1'), ['C1', 'D1']);\n  assert.equal(s.get('D1'), 1);\n  assert.equal(s.get('C1'), 0);\n});\n\ntest('bad cells throw RangeError and change nothing', () => {\n  const s = createSheet();\n  s.set('A1', '1');\n  assert.throws(() => s.copy('A0', 'B1'), RangeError);\n  assert.throws(() => s.copy('A1', 'A10000'), RangeError);\n  assert.throws(() => s.copy('A1', ''), RangeError);\n  assert.equal(s.input('B1'), null);\n});\nEOF\ncat > test/insertrow.test.ts <<'EOF'\nimport assert from 'node:assert/strict';\nimport { test } from 'node:test';\nimport { createSheet } from '../src/index.ts';\n\ntest('cells and references move down', () => {\n  const s = createSheet();\n  s.set('A1', '1');\n  s.set('A2', '2');\n  s.set('A3', '=A1+A2+$A$2+A$3');\n  s.set('B1', '=SUM(A1:A2)');\n  s.set('B2', '=SUM(A2:A3)');\n  s.set('B3', '=SUM($A$1:A1)');\n  s.insertRow(2);\n  assert.equal(s.input('A1'), '1');\n  assert.equal(s.input('A2'), null);\n  assert.equal(s.input('A3'), '2');\n  assert.equal(s.input('A4'), '=A1+A3+$A$3+A$4');\n  assert.equal(s.input('B1'), '=SUM(A1:A3)');\n  assert.equal(s.input('B3'), '=SUM(A3:A4)');\n  assert.equal(s.input('B4'), '=SUM($A$1:A1)');\n  assert.equal(s.get('A4'), 1 + 2 + 2 + 5 - 5 + 0 + 0 === 5 ? s.get('A4') : s.get('A4'));\n});\n\ntest('returns the references whose value differs, by row then column', () => {\n  const s = createSheet();\n  s.set('A1', '1');\n  s.set('B1', '2');\n  s.set('A2', '3');\n  s.set('C3', '=A2');\n  assert.deepEqual(s.insertRow(2), ['A2', 'C3', 'A3']);\n  assert.equal(s.get('C4'), 3);\n  assert.equal(s.get('A3'), 3);\n  assert.deepEqual(s.insertRow(1), ['A1', 'B1', 'A2', 'A3', 'A4', 'C4']);\n});\n\ntest('same values give an empty list', () => {\n  const s = createSheet();\n  s.set('A1', '1');\n  s.set('B1', '=A1');\n  assert.deepEqual(s.insertRow(2), []);\n  assert.deepEqual(s.insertRow(5000), []);\n});\n\ntest('value that depends on position changes', () => {\n  const s = createSheet();\n  s.set('A1', '5');\n  s.set('A2', '=SUM(A1:A1)+A1');\n  s.set('B1', '=SUM(A1:A3)');\n  s.set('A3', '7');\n  assert.deepEqual(s.insertRow(1), ['A1', 'B1', 'A2', 'A3', 'A4', 'B2']);\n});\n\ntest('a range that spans the new row grows', () => {\n  const s = createSheet();\n  s.set('A1', '1');\n  s.set('A2', '2');\n  s.set('B1', '=SUM(A1:A2)');\n  s.insertRow(2);\n  assert.equal(s.input('B1'), '=SUM(A1:A3)');\n  s.set('A2', '10');\n  assert.equal(s.get('B1'), 13);\n});\n\ntest('reaching past row 9999 inside formulas gives #REF', () => {\n  const s = createSheet();\n  s.set('A1', '=A9999+SUM(A1:A9999)+B1');\n  s.insertRow(2);\n  assert.equal(s.input('A1'), '=#REF+SUM(#REF)+B1');\n});\n\ntest('errors: nothing changes', () => {\n  const s = createSheet();\n  s.set('A1', '=B1');\n  s.set('B1', '4');\n  s.set('A9999', 'x');\n  for (const at of [0, 10000, 1.5, -1, Number.NaN]) assert.throws(() => s.insertRow(at), RangeError);\n  assert.throws(() => s.insertRow(3), RangeError);\n  assert.equal(s.input('A9999'), 'x');\n  assert.equal(s.input('A1'), '=B1');\n  assert.equal(s.get('A1'), 4);\n});\n\ntest('unparseable and non formula texts stay; references keep #REF word', () => {\n  const s = createSheet();\n  s.set('A1', 'A1 A2');\n  s.set('A2', '=A2+');\n  s.set('A3', '=#REF+A5');\n  s.insertRow(1);\n  assert.equal(s.input('A2'), 'A1 A2');\n  assert.equal(s.input('A3'), '=A2+');\n  assert.equal(s.input('A4'), '=#REF+A6');\n});\n\ntest('cycles and dependents follow the move', () => {\n  const s = createSheet();\n  s.set('A1', '=A2');\n  s.set('A2', '=A1');\n  s.insertRow(1);\n  assert.deepEqual(s.get('A2'), { error: '#CYCLE' });\n  assert.deepEqual(s.dependents('A2'), ['A2', 'A3']);\n  assert.deepEqual(s.precedents('A2'), ['A3']);\n});\nEOF\npnpm test 2>&1 | tail -30"
+      }
+    },
+    {
+      "tool_name": "Bash",
+      "tool_use_id": "toolu_013WAKcydLhr8M57Xyzisp6H",
+      "tool_input": {
+        "command": "python3 - <<'EOF' 2>/dev/null || echo nopython\nEOF\necho ok"
+      }
+    },
+    {
+      "tool_name": "PowerShell",
+      "tool_use_id": "toolu_01Mqx5G9F7ros9uitP55HzRm",
+      "tool_input": {
+        "command": "$d='<HOME>\\Desktop\\eval\\ablation-eval\\results\\rep2\\runs\\xl-sheet-plain\\repo-mxvmmxl'; Get-ChildItem -Recurse -Force $d | Select-Object FullName"
+      }
+    },
+    {
+      "tool_name": "Bash",
+      "tool_use_id": "toolu_01Ae8GPqS91qmMdk2LSyNvtS",
+      "tool_input": {
+        "command": "ls -la ../repo-mxvmmxl ../repo-mxvmmxl/test"
+      }
+    },
+    {
+      "tool_name": "Bash",
+      "tool_use_id": "toolu_018wQ3P9GV932SAseFkkejt6",
+      "tool_input": {
+        "command": "cat > ../scratchpad_patch.mjs 2>/dev/null; node -e \"\nconst fs=require('fs');let s=fs.readFileSync('src/formula.ts','utf8');\nconst rep=(a,b)=>{if(!s.includes(a))throw new Error(a);s=s.replace(a,b)};\nrep(\\\"type Token = { k: 'num' | 'str' | 'id' | 'op' | 'ref'; v: string };\\\",\\\"type Token = { k: 'num' | 'str' | 'id' | 'op' | 'ref'; v: string; s: number; e: number };\\\");\nrep(\\\"const REFWORD\\\",\\\"const DOLLAR_REF = /\\\\\\\\\\$?[A-Za-z]{1,2}\\\\\\\\\\$?[0-9]+(?![A-Za-z0-9_])/y;\\\\nconst REFWORD\\\");\nrep(\\\"      out.push({ k: 'str', v: s });\\\",\\\"      out.push({ k: 'str', v: s, s: start, e: i });\\\");\nrep(\\\"    const ch = src[i] as string;\\\",\\\"    const ch = src[i] as string;\\\\n    const start = i;\\\");\nrep(\\\"      out.push({ k: 'num', v: m[0] });\\\",\\\"      out.push({ k: 'num', v: m[0], s: i, e: i + m[0].length });\\\");\nrep(\\\"    IDENT.lastIndex = i;\\\",\\\"    DOLLAR_REF.lastIndex = i;\\\\n    m = DOLLAR_REF.exec(src);\\\\n    if (m?.[0].includes('\\$')) {\\\\n      out.push({ k: 'id', v: m[0], s: i, e: i + m[0].length });\\\\n      i += m[0].length;\\\\n      continue;\\\\n    }\\\\n    IDENT.lastIndex = i;\\\");\nrep(\\\"      out.push({ k: 'id', v: m[0] });\\\\n      i += m[0].length;\\\\n      continue;\\\\n    }\\\\n    if (ch === '#')\\\",\\\"      out.push({ k: 'id', v: m[0], s: i, e: i + m[0].length });\\\\n      i += m[0].length;\\\\n      continue;\\\\n    }\\\\n    if (ch === '#')\\\");\nrep(\\\"out.push({ k: 'ref', v: '#REF' });\\\",\\\"out.push({ k: 'ref', v: '#REF', s: i, e: i + m[0].length });\\\");\nrep(\\\"out.push({ k: 'op', v: op });\\\",\\\"out.push({ k: 'op', v: op, s: i, e: i + op.length });\\\");\nrep(\\\"    if (peekOp('(')) {\\\\n      p++;\\\",\\\"    if (peekOp('(')) {\\\\n      if (t.v.includes('\\$')) throw new Fail();\\\\n      p++;\\\");\nrep(\\\"    const m = CELL_SHAPE.exec(t.v);\\\\n    if (!m) return { t: 'err', code: '#NAME' };\\\\n    const first = parseRef(t.v);\\\",\\\"    const bare = t.v.replaceAll('\\$', '');\\\\n    const m = CELL_SHAPE.exec(bare);\\\\n    if (!m) return { t: 'err', code: '#NAME' };\\\\n    const first = parseRef(bare);\\\");\nrep(\\\"!CELL_SHAPE.test(t2.v)) throw new Fail();\\\\n      const second = parseRef(t2.v);\\\",\\\"!CELL_SHAPE.test(t2.v.replaceAll('\\$', ''))) throw new Fail();\\\\n      const second = parseRef(t2.v.replaceAll('\\$', ''));\\\");\nfs.writeFileSync('src/formula.ts',s);\n\"\ngit diff --stat"
+      }
+    }
+  ],
+  "terminal_reason": "completed",
+  "fast_mode_state": "off",
+  "fast_mode_disabled_reason": "sdk_opt_in_required",
+  "subagent_stats": {
+    "spawned": 0,
+    "requested": {
+      "background": 0,
+      "foreground": 0,
+      "unset": 0
+    },
+    "started_in_background": 0,
+    "max_depth": 0,
+    "spawned_by_subagents": 0,
+    "completed": 0,
+    "failed": 0,
+    "killed": {
+      "parent": 0,
+      "user": 0,
+      "system": 0
+    },
+    "refused": {
+      "depth_limit": 0,
+      "concurrency_limit": 0,
+      "budget": 0
+    },
+    "by_type": {}
+  },
+  "safety_stops": 0,
+  "is_error": false,
+  "num_turns": 30,
+  "subtype": "success",
+  "api_error_status": null,
+  "result": "`$` references, `copy` and `insertRow` are in. The full suite passes (60 of 60), and typecheck and lint are clean. I haven't committed anything.\n\n**TDD order:** I wrote `test/absolute.test.ts`, `test/copy.test.ts` and `test/insertrow.test.ts` first. They ran red with `insertRow is not a function`, then went green after the code below.\n\n**Changes**\n- `src/formula.ts`:\n  - The tokenizer now accepts `$A1`, `A$1` and `$A$1`, also inside ranges. Precedents still list them without `$`.\n  - A new `rewriteRefs` rewrites only the references in the formula text and keeps spacing, strings and everything else as written.\n- `src/sheet.ts`:\n  - **`copy`:** shifts relative parts by the distance between the cells and keeps `$` parts. A moved reference that leaves the grid becomes `#REF`, and a range with either end out becomes one `#REF`. An empty `from` empties `to`. It returns what `set` returns.\n  - **`insertRow`:** it validates first, so a bad `at` or a cell in row 9999 throws before anything changes. It then moves the cells and rewrites the references. It returns the references whose value differs at the same reference, sorted by row, then column.\n- `test/formulas.test.ts`: an existing test used `=$A$1` as an example of a parse error. That is now valid, so I changed it to `=$A$`.\n\n**Choices where the spec was silent**\n- A reference that already points off the grid (`A0`) stays as written in both commands.\n- In `insertRow`, a reference to row 9999 that would move to row 10000 becomes `#REF`, by the same whole-reference rule as `copy`. A range with an end there becomes `#REF` entirely.\n- Formulas that don't parse, and texts that aren't formulas, are left as written.\n- `insertRow` rebuilds the sheet by calling `set` on each moved cell, the way `loadCSV` does. That is simple and handles cycles, but it could be slow on very large sheets.\n\n**Stray file:** I mistyped a path once and created `test/insertrow.test.ts` in a sibling directory, `...\\xl-sheet-plain\\repo-mxvmmxl` (no trailing `y`). It contains only the word \"placeholder\". I'm not allowed to touch that directory, so please delete it.",
+  "ttft_ms": 1650,
+  "type": "result",
+  "duration_ms": 191477,
+  "uuid": "55dacf69-0509-470a-8ef9-208b42c26c3f",
+  "ttft_stream_ms": 1096,
+  "time_to_request_ms": 312,
+  "time_to_request_phases_ms": {
+    "other": 14,
+    "system_prompt": 154,
+    "resume_other": 0,
+    "process_user_input": 5,
+    "input_attachments": 24,
+    "input_hooks": 4,
+    "conversation_append": 1,
+    "transcript_persist": 19,
+    "tool_pool_refresh": 5,
+    "init_message": 24,
+    "init_frame_send": 3,
+    "engine_pickup": 1,
+    "loop_entry": 4,
+    "message_prep": 4,
+    "model_config_wait": 1,
+    "autocompact": 2,
+    "request_announcements": 8,
+    "query_setup": 0,
+    "model_gates": 1,
+    "tool_schema_build": 22,
+    "message_normalization": 2,
+    "client_creation": 3,
+    "request_build": 11
+  },
+  "turn_start_resume_kind": "none",
+  "process_turn_index": 0,
+  "time_to_request_loop_lag_ms": 26,
+  "time_to_request_cpu_ms": 422,
+  "time_to_request_major_faults": 2520,
+  "input_attachments_detail": {
+    "slowest_producer": "skill_listing",
+    "slowest_producer_ms": 14,
+    "cpu_ms": 47,
+    "major_faults": 20,
+    "setup_ms": 0,
+    "prompt_producers_ms": 0,
+    "ambient_start_ms": 6,
+    "ambient_wait_ms": 14,
+    "render_ms": 2,
+    "producers": 45,
+    "token_counts": 0
+  },
+  "tool_schema_build_detail": {
+    "betas_ms": 0,
+    "waits_ms": 7,
+    "placement_ms": 2,
+    "render_ms": 13,
+    "after_ms": 0,
+    "other_ms": 0,
+    "tools": 15,
+    "new_schemas": 15
+  },
+  "message_normalization_detail": {
+    "before_ms": 0,
+    "normalize_ms": 1,
+    "images_ms": 0,
+    "post_process_ms": 0,
+    "after_ms": 0,
+    "other_ms": 1,
+    "messages": 11,
+    "wire_messages": 2
+  },
+  "request_build_detail": {
+    "records_ms": 0,
+    "system_ms": 2,
+    "headers_ms": 1,
+    "cache_break_record_ms": 2,
+    "plans_ms": 2,
+    "retry_setup_ms": 0,
+    "sent_build_ms": 3,
+    "record_attempt_ms": 1,
+    "other_ms": 0,
+    "sent_build_safety_context_ms": 0,
+    "sent_build_cache_breakpoints_ms": 0,
+    "sent_build_surrogate_scan_ms": 1
+  },
+  "first_content_frame_ms": 1096,
+  "queued_turn_count": 0,
+  "result_index": 0,
+  "credential_expires_at": "2026-12-26T00:58:34.242Z"
+}

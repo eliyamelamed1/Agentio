@@ -1,0 +1,8 @@
+2026-12-20T09:11:23.927Z round 1
+== xl-sql (agentio, plain, lean, leanr at the same time)
+xl-sql plain: 18/18 hidden, 1408 lines, 5 min, 741855 tokens, $0.69
+xl-sql lean: 17/18 hidden, 1551 lines, 6 min, 1460224 tokens, $1.01
+xl-sql leanr: 17/18 hidden, 1464 lines, 8 min, 2266515 tokens, $1.3
+xl-sql agentio: 18/18 hidden, 2022 lines, 75 min, 24597813 tokens, $13.73
+all runs done
+finished

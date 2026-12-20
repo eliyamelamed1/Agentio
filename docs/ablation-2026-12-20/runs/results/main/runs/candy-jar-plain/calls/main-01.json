@@ -1,0 +1,187 @@
+{
+  "duration_api_ms": 52381,
+  "stop_reason": "end_turn",
+  "session_id": "402be284-d76a-42f1-bfc8-abe8c0071924",
+  "total_cost_usd": 0.18141910000000003,
+  "usage": {
+    "input_tokens": 11,
+    "cache_creation_input_tokens": 18795,
+    "cache_read_input_tokens": 230671,
+    "output_tokens": 8315,
+    "output_tokens_details": {
+      "thinking_tokens": 465
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 18795,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 1,
+        "output_tokens": 494,
+        "cache_read_input_tokens": 45641,
+        "cache_creation_input_tokens": 370,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 370
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "modelUsage": {
+    "claude-sonnet-5-5": {
+      "inputTokens": 11,
+      "outputTokens": 8315,
+      "cacheReadInputTokens": 230671,
+      "cacheCreationInputTokens": 18795,
+      "webSearchRequests": 0,
+      "costUSD": 0.18141910000000003,
+      "contextWindow": 1000000,
+      "maxOutputTokens": 128000,
+      "thinkingTokens": 465,
+      "cacheCreationEphemeral5mInputTokens": 0,
+      "cacheCreationEphemeral1hInputTokens": 18795,
+      "canonicalModel": "claude-sonnet-5-5",
+      "provider": "firstParty",
+      "costBasis": "list"
+    }
+  },
+  "permission_denials": [
+    {
+      "tool_name": "Bash",
+      "tool_use_id": "toolu_0194iE6fD9g93jxdZvhjJMz9",
+      "tool_input": {
+        "command": "ls src test; mkdir -p test; cat > test/pack.test.ts <<'EOF'\nimport assert from \"node:assert/strict\";\nimport { test } from \"node:test\";\nimport { packJar } from \"../src/index.ts\";\n\nconst sphere = (diameter: number, density = 1) => ({ shape: \"sphere\" as const, diameter, density });\nconst cube = (side: number, density = 1) => ({ shape: \"cube\" as const, side, density });\n\ntest(\"sphere: one candy exactly filling the jar width, 1 layer\", () => {\n  const r = packJar({ radius: 5, height: 10 }, sphere(10), 100);\n  assert.equal(r.count, 1);\n  assert.equal(r.layers, 1);\n});\n\ntest(\"sphere: grid of step d inside radius 10, d=10 -> centre + 4 neighbours (distance 10, +5 > 10? no)\", () => {\n  // radius 15: centre(0)+5 ok; (10,0): 10+5=15 ok; (10,10): 14.14+5 no -> 5 per layer\n  const r = packJar({ radius: 15, height: 20 }, sphere(10), 1000);\n  assert.equal(r.count, 10);\n  assert.equal(r.layers, 2);\n});\n\ntest(\"cube: corners must be inside\", () => {\n  // side 10, radius 15: centre corner dist 7.07 ok; (10,0): corner (15,5) dist 15.81 no -> 1\n  assert.equal(packJar({ radius: 15, height: 10 }, cube(10), 100).count, 1);\n  // radius 16: (10,0) corner 15.81 ok -> 5 ; (10,10) corner (15,15) no\n  assert.equal(packJar({ radius: 16, height: 10 }, cube(10), 100).count, 5);\n});\n\ntest(\"layer only used if it fits fully; tolerance 1e-9\", () => {\n  assert.equal(packJar({ radius: 5, height: 19.9 }, cube(5), 1000).layers, 3);\n  assert.equal(packJar({ radius: 5, height: 20 - 1e-10 }, cube(5), 1000).layers, 4);\n  assert.equal(packJar({ radius: 5, height: 4.9 }, cube(5), 1000).count, 0);\n});\n\ntest(\"tolerance on radius\", () => {\n  assert.equal(packJar({ radius: 5 - 1e-10, height: 10 }, sphere(10), 5).count, 1);\n  assert.equal(packJar({ radius: 4.99, height: 10 }, sphere(10), 5).count, 0);\n});\n\ntest(\"available limits count; layers counts non-empty layers\", () => {\n  const jar = { radius: 15, height: 30 };\n  const r = packJar(jar, sphere(10), 7); // 5 per layer\n  assert.equal(r.count, 7);\n  assert.equal(r.layers, 2);\n  assert.equal(packJar(jar, sphere(10), 5).layers, 1);\n  const z = packJar(jar, sphere(10), 0);\n  assert.deepEqual([z.count, z.layers, z.weightGrams, z.fillRatio], [0, 0, 0, 0]);\n});\n\ntest(\"weight, empty volume, fill ratio\", () => {\n  const jar = { radius: 10, height: 20 };\n  const r = packJar(jar, cube(10, 2), 1);\n  const jv = Math.PI * 100 * 20;\n  assert.ok(Math.abs(r.weightGrams - 2) < 1e-9);\n  assert.ok(Math.abs(r.emptyVolume - (jv - 1000)) < 1e-6);\n  assert.ok(Math.abs(r.fillRatio - 1000 / jv) < 1e-12);\n  const s = packJar({ radius: 5, height: 10 }, sphere(10, 1.5), 1);\n  assert.ok(Math.abs(s.weightGrams - ((Math.PI * 1000) / 6 / 1000) * 1.5) < 1e-9);\n});\n\ntest(\"invalid input throws RangeError\", () => {\n  const jar = { radius: 5, height: 10 };\n  const bad = [0, -1, Number.NaN, Number.POSITIVE_INFINITY, \"3\" as unknown as number];\n  for (const b of bad) {\n    assert.throws(() => packJar({ radius: b, height: 10 }, cube(1), 1), RangeError);\n    assert.throws(() => packJar({ radius: 5, height: b }, cube(1), 1), RangeError);\n    assert.throws(() => packJar(jar, cube(b), 1), RangeError);\n    assert.throws(() => packJar(jar, sphere(b), 1), RangeError);\n    assert.throws(() => packJar(jar, cube(1, b), 1), RangeError);\n  }\n  for (const a of [-1, 1.5, Number.NaN, Number.POSITIVE_INFINITY]) {\n    assert.throws(() => packJar(jar, cube(1), a), RangeError);\n  }\n  assert.throws(() => packJar(jar, { shape: \"pyramid\" } as never, 1), RangeError);\n  assert.throws(() => packJar(null as never, cube(1), 1), RangeError);\n});\nEOF\ncat > test/cli.test.ts <<'EOF'\nimport assert from \"node:assert/strict\";\nimport { spawnSync } from \"node:child_process\";\nimport { mkdtempSync, writeFileSync } from \"node:fs\";\nimport { tmpdir } from \"node:os\";\nimport { join } from \"node:path\";\nimport { test } from \"node:test\";\n\nconst run = (content: string | null) => {\n  const dir = mkdtempSync(join(tmpdir(), \"jar-\"));\n  const f = join(dir, \"in.json\");\n  if (content !== null) writeFileSync(f, content);\n  return spawnSync(process.execPath, [\"src/cli.ts\", f], { encoding: \"utf8\" });\n};\n\ntest(\"prints one line of JSON\", () => {\n  const r = run(\n    JSON.stringify({\n      jar: { radius: 15, height: 20 },\n      candy: { shape: \"sphere\", diameter: 10, density: 1 },\n      available: 7,\n    }),\n  );\n  assert.equal(r.status, 0);\n  const lines = r.stdout.trimEnd().split(\"\\n\");\n  assert.equal(lines.length, 1);\n  const out = JSON.parse(lines[0]);\n  assert.equal(out.count, 7);\n  assert.equal(out.layers, 2);\n});\n\ntest(\"bad input: one-line stderr, exit 1\", () => {\n  for (const c of [\n    \"not json\",\n    null,\n    \"{}\",\n    JSON.stringify({ jar: { radius: 0, height: 1 }, candy: { shape: \"cube\", side: 1, density: 1 }, available: 1 }),\n  ]) {\n    const r = run(c);\n    assert.equal(r.status, 1);\n    assert.equal(r.stdout, \"\");\n    assert.equal(r.stderr.trimEnd().split(\"\\n\").length, 1);\n    assert.ok(r.stderr.length > 1);\n  }\n  const noArg = spawnSync(process.execPath, [\"src/cli.ts\"], { encoding: \"utf8\" });\n  assert.equal(noArg.status, 1);\n});\nEOF\npnpm test 2>&1 | tail -15"
+      }
+    }
+  ],
+  "terminal_reason": "completed",
+  "fast_mode_state": "off",
+  "fast_mode_disabled_reason": "sdk_opt_in_required",
+  "subagent_stats": {
+    "spawned": 0,
+    "requested": {
+      "background": 0,
+      "foreground": 0,
+      "unset": 0
+    },
+    "started_in_background": 0,
+    "max_depth": 0,
+    "spawned_by_subagents": 0,
+    "completed": 0,
+    "failed": 0,
+    "killed": {
+      "parent": 0,
+      "user": 0,
+      "system": 0
+    },
+    "refused": {
+      "depth_limit": 0,
+      "concurrency_limit": 0,
+      "budget": 0
+    },
+    "by_type": {}
+  },
+  "safety_stops": 0,
+  "is_error": false,
+  "num_turns": 10,
+  "subtype": "success",
+  "api_error_status": null,
+  "result": "`packJar` and the CLI are written. All 10 tests pass, and typecheck and lint are clean. The tests failed first, before any code existed, because `src/` was empty.\n\n**Files**\n- `src/index.ts` holds `packJar`.\n- `src/cli.ts` is the `node src/cli.ts <file.json>` command.\n- `test/pack.test.ts` and `test/cli.test.ts` hold the tests.\n\n**Choices I made**\n- A size, density or radius that is `NaN` or infinite throws a `RangeError`, as does a non-number such as a string. I treated these as \"not a number above 0\".\n- An unknown candy shape, or a jar or candy that isn't an object, also throws a `RangeError`.\n- The number of layers is `floor((height + 1e-9) / size)`.\n- `layers` counts only layers that hold at least one candy. Zero candies gives `layers: 0`, `weightGrams: 0` and `fillRatio: 0`.\n- Every layer holds the same number of candies, so `count` is the smaller of `available` and layers × per-layer capacity.\n- The CLI prints errors as `error: <message>` on one line and exits 1. That covers a missing argument, an unreadable file, invalid JSON and invalid values.\n\nThe tests also cover the 1e-9 rounding allowance and that a cube must have all four corners inside the jar. The CLI tests check the one-line JSON output and the one-line stderr with exit code 1.\n\nI haven't committed anything.",
+  "ttft_ms": 3507,
+  "type": "result",
+  "duration_ms": 94850,
+  "uuid": "03566968-8ed5-4f1a-898b-4e5bef4bb176",
+  "ttft_stream_ms": 3247,
+  "time_to_request_ms": 1586,
+  "time_to_request_phases_ms": {
+    "other": 17,
+    "system_prompt": 905,
+    "resume_other": 0,
+    "process_user_input": 25,
+    "input_attachments": 124,
+    "input_hooks": 57,
+    "conversation_append": 6,
+    "transcript_persist": 61,
+    "tool_pool_refresh": 34,
+    "init_message": 115,
+    "init_frame_send": 19,
+    "engine_pickup": 10,
+    "loop_entry": 43,
+    "message_prep": 31,
+    "model_config_wait": 1,
+    "autocompact": 6,
+    "request_announcements": 17,
+    "query_setup": 1,
+    "model_gates": 0,
+    "tool_schema_build": 51,
+    "message_normalization": 2,
+    "client_creation": 11,
+    "request_build": 50
+  },
+  "turn_start_resume_kind": "none",
+  "process_turn_index": 0,
+  "time_to_request_loop_lag_ms": 194,
+  "time_to_request_cpu_ms": 938,
+  "time_to_request_major_faults": 6258,
+  "input_attachments_detail": {
+    "slowest_producer": "skill_listing",
+    "slowest_producer_ms": 39,
+    "cpu_ms": 31,
+    "major_faults": 330,
+    "setup_ms": 1,
+    "prompt_producers_ms": 0,
+    "ambient_start_ms": 61,
+    "ambient_wait_ms": 39,
+    "render_ms": 20,
+    "producers": 45,
+    "token_counts": 0
+  },
+  "tool_schema_build_detail": {
+    "betas_ms": 0,
+    "waits_ms": 23,
+    "placement_ms": 2,
+    "render_ms": 24,
+    "after_ms": 1,
+    "other_ms": 1,
+    "tools": 15,
+    "new_schemas": 15
+  },
+  "message_normalization_detail": {
+    "before_ms": 0,
+    "normalize_ms": 2,
+    "images_ms": 0,
+    "post_process_ms": 0,
+    "after_ms": 0,
+    "other_ms": 0,
+    "messages": 11,
+    "wire_messages": 2
+  },
+  "request_build_detail": {
+    "records_ms": 0,
+    "system_ms": 5,
+    "headers_ms": 1,
+    "cache_break_record_ms": 12,
+    "plans_ms": 4,
+    "retry_setup_ms": 0,
+    "sent_build_ms": 24,
+    "record_attempt_ms": 4,
+    "other_ms": 0,
+    "sent_build_safety_context_ms": 11,
+    "sent_build_cache_breakpoints_ms": 0,
+    "sent_build_surrogate_scan_ms": 1
+  },
+  "first_content_frame_ms": 3255,
+  "queued_turn_count": 0,
+  "result_index": 0,
+  "credential_expires_at": "2026-12-26T00:58:34.242Z"
+}

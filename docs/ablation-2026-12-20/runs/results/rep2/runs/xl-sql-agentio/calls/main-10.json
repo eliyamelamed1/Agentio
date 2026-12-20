@@ -1,0 +1,193 @@
+{
+  "duration_api_ms": 2695773,
+  "stop_reason": "end_turn",
+  "session_id": "499b00f1-5b89-45ca-b067-baf9276c9f2c",
+  "total_cost_usd": 13.65593529999998,
+  "usage": {
+    "input_tokens": 10,
+    "cache_creation_input_tokens": 4350,
+    "cache_read_input_tokens": 1601989,
+    "output_tokens": 1680,
+    "output_tokens_details": {
+      "thinking_tokens": 499
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 4350,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 561,
+        "cache_read_input_tokens": 322003,
+        "cache_creation_input_tokens": 410,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 410
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "modelUsage": {
+    "claude-sonnet-5-5": {
+      "inputTokens": 355,
+      "outputTokens": 155860,
+      "thinkingTokens": 36469,
+      "cacheReadInputTokens": 36383425,
+      "cacheCreationInputTokens": 344693,
+      "cacheCreationEphemeral5mInputTokens": 48796,
+      "cacheCreationEphemeral1hInputTokens": 295897,
+      "webSearchRequests": 0,
+      "costUSD": 6.503230499999998,
+      "contextWindow": 1000000,
+      "maxOutputTokens": 128000,
+      "canonicalModel": "claude-sonnet-5-5",
+      "provider": "firstParty",
+      "costBasis": "list"
+    },
+    "claude-opus-5-5": {
+      "inputTokens": 338,
+      "outputTokens": 180772,
+      "thinkingTokens": 51751,
+      "cacheReadInputTokens": 4181214,
+      "cacheCreationInputTokens": 539934,
+      "cacheCreationEphemeral5mInputTokens": 539934,
+      "cacheCreationEphemeral1hInputTokens": 0,
+      "webSearchRequests": 0,
+      "costUSD": 7.152704799999996,
+      "contextWindow": 1000000,
+      "maxOutputTokens": 128000
+    }
+  },
+  "permission_denials": [],
+  "terminal_reason": "completed",
+  "fast_mode_state": "off",
+  "fast_mode_disabled_reason": "sdk_opt_in_required",
+  "subagent_stats": {
+    "spawned": 0,
+    "requested": {
+      "background": 0,
+      "foreground": 0,
+      "unset": 0
+    },
+    "started_in_background": 0,
+    "max_depth": 0,
+    "spawned_by_subagents": 0,
+    "completed": 0,
+    "failed": 0,
+    "killed": {
+      "parent": 0,
+      "user": 0,
+      "system": 0
+    },
+    "refused": {
+      "depth_limit": 0,
+      "concurrency_limit": 0,
+      "budget": 0
+    },
+    "by_type": {}
+  },
+  "safety_stops": 0,
+  "is_error": false,
+  "num_turns": 5,
+  "subtype": "success",
+  "api_error_status": null,
+  "result": "The work is committed on a local branch, but `STATE ship` could not run. It stops at \"no remote named origin: nothing to push to\", which is what you expected.\n\n**Final state:**\n- **Branch and commit:** `refactor/sql-engine-docs-box`, one commit `ee96cef`. It holds `src/`, `test/` (77 tests), `modules.json` with the docs box, and `docs/`. The `docs/` folder has the decision record, the retro, the flow stats and the kept result of the last flow (`docs/flow-runs/…-pag-2/`). The working tree is clean.\n- **Flow:** the engine approved the result in auto mode and closed the flow. The last full run was green: 77 of 77 tests, typecheck and lint, and the three reviews passed. I made no code change after those checks.\n- **Push, pull request, merge:** none, since there is no remote. `ship` is not done and cannot be done here.\n- **Author identity:** git had no user identity set. I committed as the repo's existing author, `eval <eval@example.com>`, passed for that one command. Nothing was written to git config. If you want your own name on the commit, run `git commit --amend --reset-author` after setting your identity.\n- **Open items:**\n  - The retro lessons for the engine flow are only in `.flow/RETRO.md`, because I wasn't allowed to write to `LESSONS.md`.\n  - The end-to-end check was not run, because the config has no command for it.",
+  "ttft_ms": 2501,
+  "type": "result",
+  "duration_ms": 19792,
+  "uuid": "762167da-1a17-4009-ab98-53eb239df43c",
+  "ttft_stream_ms": 1397,
+  "time_to_request_ms": 401,
+  "time_to_request_phases_ms": {
+    "other": 5,
+    "system_prompt": 90,
+    "resume_other": 0,
+    "process_user_input": 2,
+    "input_attachments": 7,
+    "input_hooks": 200,
+    "conversation_append": 2,
+    "transcript_persist": 26,
+    "tool_pool_refresh": 1,
+    "init_message": 12,
+    "init_frame_send": 3,
+    "engine_pickup": 1,
+    "loop_entry": 4,
+    "message_prep": 2,
+    "model_config_wait": 1,
+    "autocompact": 0,
+    "request_announcements": 2,
+    "query_setup": 0,
+    "model_gates": 0,
+    "tool_schema_build": 20,
+    "message_normalization": 5,
+    "client_creation": 2,
+    "request_build": 16
+  },
+  "turn_start_resume_kind": "none",
+  "process_turn_index": 0,
+  "time_to_request_loop_lag_ms": 8,
+  "time_to_request_cpu_ms": 266,
+  "time_to_request_major_faults": 4926,
+  "input_attachments_detail": {
+    "slowest_producer": "changed_files",
+    "slowest_producer_ms": 3,
+    "cpu_ms": 0,
+    "major_faults": 11,
+    "changed_files_reread": 0,
+    "setup_ms": 1,
+    "prompt_producers_ms": 0,
+    "ambient_start_ms": 2,
+    "ambient_wait_ms": 2,
+    "render_ms": 0,
+    "producers": 45,
+    "token_counts": 0
+  },
+  "tool_schema_build_detail": {
+    "betas_ms": 0,
+    "waits_ms": 12,
+    "placement_ms": 2,
+    "render_ms": 5,
+    "after_ms": 0,
+    "other_ms": 1,
+    "tools": 16,
+    "new_schemas": 16
+  },
+  "message_normalization_detail": {
+    "before_ms": 0,
+    "normalize_ms": 5,
+    "images_ms": 0,
+    "post_process_ms": 0,
+    "after_ms": 0,
+    "other_ms": 0,
+    "messages": 818,
+    "wire_messages": 410
+  },
+  "request_build_detail": {
+    "records_ms": 0,
+    "system_ms": 2,
+    "headers_ms": 0,
+    "cache_break_record_ms": 3,
+    "plans_ms": 1,
+    "retry_setup_ms": 0,
+    "sent_build_ms": 8,
+    "record_attempt_ms": 1,
+    "other_ms": 1,
+    "sent_build_safety_context_ms": 0,
+    "sent_build_cache_breakpoints_ms": 0,
+    "sent_build_surrogate_scan_ms": 2
+  },
+  "first_content_frame_ms": 1397,
+  "queued_turn_count": 0,
+  "result_index": 0,
+  "credential_expires_at": "2026-12-26T00:58:34.242Z"
+}

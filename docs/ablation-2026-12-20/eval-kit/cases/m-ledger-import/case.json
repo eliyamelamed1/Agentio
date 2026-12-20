@@ -1,0 +1,13 @@
+{
+ "id": "m-ledger-import",
+ "kind": "medium feature",
+ "template": "_template",
+ "project": "project",
+ "reference": "reference",
+ "hidden": {
+  "hidden/import.hidden.ts": "test/hidden-import.test.ts"
+ },
+ "stress": {
+  "stress/import.stress.ts": "test/stress-import.test.ts"
+ }
+}

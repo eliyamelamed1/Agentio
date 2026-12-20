@@ -1,0 +1,31 @@
+2026-12-20T12:26:52.476Z round 1
+== xl-sheet (leanro, leand, tier0 at the same time)
+xl-sheet leanro: 30/30 hidden, 1694 lines, 15 min, 3856279 tokens, $2.16
+xl-sheet tier0: 30/30 hidden, 1512 lines, 25 min, 9475414 tokens, $2.91
+xl-sheet leand: 30/30 hidden, 2147 lines, 30 min, 13270636 tokens, $3.7
+== h-regex (leanro, leand, tier0 at the same time)
+h-regex tier0: 12/12 hidden, 472 lines, 1 min, 223675 tokens, $0.23
+h-regex leand: 12/12 hidden, 1054 lines, 17 min, 3408011 tokens, $1.18
+h-regex leanro: 12/12 hidden, 723 lines, 23 min, 819313 tokens, $0.59
+== xl-sql (leanro, leand, tier0 at the same time)
+xl-sql tier0: 18/18 hidden, 1027 lines, 3 min, 505947 tokens, $0.54
+xl-sql leand: 18/18 hidden, 1586 lines, 7 min, 1767231 tokens, $1.15
+xl-sql leanro: 18/18 hidden, 1475 lines, 8 min, 1980418 tokens, $1.25
+== xl-platform (leanro, leand, tier0 at the same time)
+xl-platform tier0: 16/17 hidden, 1294 lines, 6 min, 2212005 tokens, $1.17
+xl-platform leanro: 17/17 hidden, 1921 lines, 10 min, 3842761 tokens, $2.07
+xl-platform leand: 16/17 hidden, 2040 lines, 14 min, 5844158 tokens, $2.04
+all runs done
+finished
+h-regex-leand {"skills":[],"tools":108,"bash":46,"failedTestRuns":1,"edits":51,"agents":2,"reads":1}
+h-regex-leanro {"skills":[],"tools":34,"bash":8,"failedTestRuns":0,"edits":20,"agents":3,"reads":0}
+h-regex-tier0 {"skills":[],"tools":10,"bash":6,"failedTestRuns":2,"edits":4,"agents":0,"reads":0}
+xl-platform-leand {"skills":[],"tools":183,"bash":53,"failedTestRuns":12,"edits":126,"agents":3,"reads":1}
+xl-platform-leanro {"skills":[],"tools":154,"bash":29,"failedTestRuns":6,"edits":109,"agents":6,"reads":2}
+xl-platform-tier0 {"skills":[],"tools":156,"bash":38,"failedTestRuns":18,"edits":114,"agents":0,"reads":2}
+xl-sheet-leand {"skills":[],"tools":246,"bash":110,"failedTestRuns":14,"edits":122,"agents":2,"reads":8}
+xl-sheet-leanro {"skills":[],"tools":182,"bash":39,"failedTestRuns":14,"edits":135,"agents":4,"reads":0}
+xl-sheet-tier0 {"skills":[],"tools":227,"bash":78,"failedTestRuns":10,"edits":131,"agents":0,"reads":14}
+xl-sql-leand {"skills":[],"tools":54,"bash":20,"failedTestRuns":4,"edits":30,"agents":2,"reads":0}
+xl-sql-leanro {"skills":[],"tools":57,"bash":18,"failedTestRuns":4,"edits":32,"agents":4,"reads":0}
+xl-sql-tier0 {"skills":[],"tools":30,"bash":9,"failedTestRuns":4,"edits":21,"agents":0,"reads":0}

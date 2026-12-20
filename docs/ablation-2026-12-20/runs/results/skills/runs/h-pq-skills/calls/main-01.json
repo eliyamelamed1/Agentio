@@ -1,0 +1,194 @@
+{
+  "duration_api_ms": 64963,
+  "stop_reason": "end_turn",
+  "session_id": "6dda495f-dd44-4d46-b5d2-23a473f0bea8",
+  "total_cost_usd": 0.26365170000000004,
+  "usage": {
+    "input_tokens": 17,
+    "cache_creation_input_tokens": 27007,
+    "cache_read_input_tokens": 349297,
+    "output_tokens": 12066,
+    "output_tokens_details": {
+      "thinking_tokens": 662
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 27007,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 715,
+        "cache_read_input_tokens": 53476,
+        "cache_creation_input_tokens": 747,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 747
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "modelUsage": {
+    "claude-sonnet-5-5": {
+      "inputTokens": 17,
+      "outputTokens": 12066,
+      "cacheReadInputTokens": 349297,
+      "cacheCreationInputTokens": 27007,
+      "webSearchRequests": 0,
+      "costUSD": 0.26365170000000004,
+      "contextWindow": 1000000,
+      "maxOutputTokens": 128000,
+      "thinkingTokens": 662,
+      "cacheCreationEphemeral5mInputTokens": 0,
+      "cacheCreationEphemeral1hInputTokens": 27007,
+      "canonicalModel": "claude-sonnet-5-5",
+      "provider": "firstParty",
+      "costBasis": "list"
+    }
+  },
+  "permission_denials": [
+    {
+      "tool_name": "Bash",
+      "tool_use_id": "toolu_018BRSSeuH6ruHRfWCPEStJQ",
+      "tool_input": {
+        "command": "ls -a; cat package.json tsconfig.json 2>/dev/null; ls src test 2>/dev/null; node -v; ls ~/.claude/skills .claude/skills 2>/dev/null"
+      }
+    },
+    {
+      "tool_name": "Bash",
+      "tool_use_id": "toolu_01QBuRmbDyChc1G665U13Foe",
+      "tool_input": {
+        "command": "mkdir -p test && cat > test/queue.test.ts <<'EOF'\nimport assert from \"node:assert/strict\";\nimport { describe, it } from \"node:test\";\nimport { createQueue } from \"../src/index.ts\";\n\nfunction make() {\n  const clock = { t: 0 };\n  const q = createQueue<string>(() => clock.t);\n  return { q, clock };\n}\n\nfunction drain(q: ReturnType<typeof make>[\"q\"]): string[] {\n  const out: string[] = [];\n  for (let j = q.pop(); j; j = q.pop()) out.push(j.id);\n  return out;\n}\n\ndescribe(\"order\", () => {\n  it(\"bigger priority first, FIFO among equal\", () => {\n    const { q } = make();\n    q.push(\"a\", \"A\", 1);\n    q.push(\"b\", \"B\", 5);\n    q.push(\"c\", \"C\", 1);\n    q.push(\"d\", \"D\", 5);\n    assert.deepEqual(q.ids(), [\"b\", \"d\", \"a\", \"c\"]);\n    assert.deepEqual(q.pop(), { id: \"b\", item: \"B\", priority: 5 });\n    assert.deepEqual(drain(q), [\"d\", \"a\", \"c\"]);\n    assert.equal(q.pop(), undefined);\n  });\n  it(\"handles infinities and negative numbers\", () => {\n    const { q } = make();\n    q.push(\"lo\", \"\", -Infinity);\n    q.push(\"neg\", \"\", -3);\n    q.push(\"hi\", \"\", Infinity);\n    q.push(\"hi2\", \"\", Infinity);\n    assert.deepEqual(drain(q), [\"hi\", \"hi2\", \"neg\", \"lo\"]);\n  });\n  it(\"peek does not remove\", () => {\n    const { q } = make();\n    assert.equal(q.peek(), undefined);\n    q.push(\"a\", \"A\", 1);\n    assert.deepEqual(q.peek(), { id: \"a\", item: \"A\", priority: 1 });\n    assert.equal(q.size(), 1);\n  });\n});\n\ndescribe(\"push validation\", () => {\n  it(\"duplicate waiting id throws and changes nothing\", () => {\n    const { q } = make();\n    q.push(\"a\", \"A\", 1);\n    assert.throws(() => q.push(\"a\", \"X\", 9), Error);\n    assert.equal(q.size(), 1);\n    assert.deepEqual(q.pop(), { id: \"a\", item: \"A\", priority: 1 });\n  });\n  it(\"NaN throws RangeError and adds nothing\", () => {\n    const { q } = make();\n    assert.throws(() => q.push(\"a\", \"A\", Number.NaN), RangeError);\n    assert.throws(() => q.push(\"a\", \"A\", 1, Number.NaN), RangeError);\n    assert.equal(q.size(), 0);\n    assert.equal(q.has(\"a\"), false);\n  });\n  it(\"id can be reused after pop, cancel, expiry\", () => {\n    const { q, clock } = make();\n    q.push(\"a\", \"1\", 1);\n    q.pop();\n    q.push(\"a\", \"2\", 1);\n    assert.equal(q.cancel(\"a\"), true);\n    q.push(\"a\", \"3\", 1, 10);\n    clock.t = 10;\n    q.push(\"a\", \"4\", 1);\n    assert.deepEqual(q.pop(), { id: \"a\", item: \"4\", priority: 1 });\n  });\n});\n\ndescribe(\"deadlines\", () => {\n  it(\"expired at push is not added; at the deadline is expired\", () => {\n    const { q, clock } = make();\n    clock.t = 5;\n    q.push(\"a\", \"A\", 1, 5);\n    q.push(\"b\", \"B\", 1, 4);\n    q.push(\"c\", \"C\", 1, -Infinity);\n    assert.equal(q.size(), 0);\n    assert.equal(q.has(\"a\"), false);\n  });\n  it(\"duplicate check ignores an expired id, push of expired dup is no throw\", () => {\n    const { q, clock } = make();\n    q.push(\"a\", \"A\", 1);\n    assert.throws(() => q.push(\"a\", \"A\", 1, 0));\n    clock.t = 1;\n    assert.doesNotThrow(() => q.push(\"a\", \"A\", 1, 1));\n  });\n  it(\"expired jobs are not counted, returned, listed or settable\", () => {\n    const { q, clock } = make();\n    q.push(\"a\", \"A\", 9, 10);\n    q.push(\"b\", \"B\", 1, 20);\n    q.push(\"c\", \"C\", 0);\n    q.push(\"d\", \"D\", 0, Infinity);\n    assert.equal(q.size(), 4);\n    clock.t = 9;\n    assert.equal(q.size(), 4);\n    clock.t = 10;\n    assert.equal(q.size(), 3);\n    assert.equal(q.has(\"a\"), false);\n    assert.deepEqual(q.ids(), [\"b\", \"c\", \"d\"]);\n    assert.equal(q.setPriority(\"a\", 5), false);\n    assert.equal(q.cancel(\"a\"), false);\n    assert.equal(q.peek()?.id, \"b\");\n    clock.t = 1000;\n    assert.deepEqual(drain(q), [\"c\", \"d\"]);\n  });\n});\n\ndescribe(\"setPriority\", () => {\n  it(\"re-enters the queue, even with unchanged priority\", () => {\n    const { q } = make();\n    q.push(\"a\", \"A\", 1);\n    q.push(\"b\", \"B\", 1);\n    q.push(\"c\", \"C\", 1);\n    assert.equal(q.setPriority(\"a\", 1), true);\n    assert.deepEqual(q.ids(), [\"b\", \"c\", \"a\"]);\n    q.setPriority(\"c\", 2);\n    q.setPriority(\"b\", 2);\n    assert.deepEqual(q.ids(), [\"c\", \"b\", \"a\"]);\n  });\n  it(\"false for unknown id; NaN throws and changes nothing\", () => {\n    const { q } = make();\n    assert.equal(q.setPriority(\"x\", 1), false);\n    q.push(\"a\", \"A\", 1);\n    q.push(\"b\", \"B\", 1);\n    assert.throws(() => q.setPriority(\"a\", Number.NaN), RangeError);\n    assert.deepEqual(q.ids(), [\"a\", \"b\"]);\n    assert.throws(() => q.setPriority(\"x\", Number.NaN), RangeError);\n  });\n  it(\"lowering priority works and pop reports new priority\", () => {\n    const { q } = make();\n    q.push(\"a\", \"A\", 5);\n    q.push(\"b\", \"B\", 3);\n    q.setPriority(\"a\", 1);\n    assert.deepEqual(q.pop(), { id: \"b\", item: \"B\", priority: 3 });\n    assert.deepEqual(q.pop(), { id: \"a\", item: \"A\", priority: 1 });\n  });\n});\n\ndescribe(\"cancel / has\", () => {\n  it(\"cancel removes from the middle\", () => {\n    const { q } = make();\n    for (const [i, id] of [\"a\", \"b\", \"c\", \"d\", \"e\"].entries()) q.push(id, id, i % 2);\n    assert.equal(q.cancel(\"c\"), true);\n    assert.equal(q.cancel(\"c\"), false);\n    assert.equal(q.has(\"c\"), false);\n    assert.equal(q.has(\"a\"), true);\n    assert.deepEqual(q.ids(), [\"b\", \"d\", \"a\", \"e\"]);\n  });\n  it(\"ids() does not consume\", () => {\n    const { q } = make();\n    q.push(\"a\", \"A\", 1);\n    q.ids();\n    assert.equal(q.size(), 1);\n  });\n});\n\ndescribe(\"model check and scale\", () => {\n  it(\"random ops agree with a naive model\", () => {\n    let seed = 12345;\n    const rnd = (n: number) => {\n      seed = (seed * 1103515245 + 12345) & 0x7fffffff;\n      return seed % n;\n    };\n    const clock = { t: 0 };\n    const q = createQueue<number>(() => clock.t);\n    type M = { id: string; p: number; seq: number; d?: number };\n    let model: M[] = [];\n    let seq = 0;\n    const live = () => {\n      model = model.filter((m) => m.d === undefined || m.d > clock.t);\n      return model.sort((a, b) => b.p - a.p || a.seq - b.seq);\n    };\n    for (let i = 0; i < 20000; i++) {\n      const id = `j${rnd(40)}`;\n      const op = rnd(8);\n      if (op === 0) clock.t += rnd(3);\n      else if (op <= 2) {\n        const d = rnd(2) ? clock.t + rnd(30) - 3 : undefined;\n        const p = rnd(5);\n        const exists = live().some((m) => m.id === id);\n        if (exists) assert.throws(() => q.push(id, 0, p, d));\n        else {\n          q.push(id, 0, p, d);\n          if (d === undefined || d > clock.t) model.push({ id, p, seq: seq++, d });\n        }\n      } else if (op === 3) {\n        const m = live().find((x) => x.id === id);\n        assert.equal(q.setPriority(id, 2), !!m);\n        if (m) {\n          m.p = 2;\n          m.seq = seq++;\n        }\n      } else if (op === 4) {\n        const m = live().find((x) => x.id === id);\n        assert.equal(q.cancel(id), !!m);\n        model = model.filter((x) => x !== m);\n      } else if (op === 5) {\n        const top = live()[0];\n        assert.equal(q.pop()?.id, top?.id);\n        if (top) model = model.filter((x) => x !== top);\n      } else {\n        assert.equal(q.size(), live().length);\n        assert.deepEqual(\n          q.ids(),\n          live().map((m) => m.id),\n        );\n      }\n    }\n  });\n  it(\"100k jobs with mixed ops is fast\", () => {\n    const clock = { t: 0 };\n    const q = createQueue<number>(() => clock.t);\n    const N = 100_000;\n    const start = Date.now();\n    for (let i = 0; i < N; i++) {\n      q.push(`j${i}`, i, i % 100, i % 3 === 0 ? 1_000_000 + i : undefined);\n      q.size();\n    }\n    for (let i = 0; i < N; i += 2) {\n      q.setPriority(`j${i}`, (i * 7) % 100);\n      q.size();\n    }\n    for (let i = 1; i < N; i += 4) {\n      q.cancel(`j${i}`);\n      q.size();\n    }\n    clock.t = 1_050_000;\n    q.size();\n    let n = 0;\n    while (q.pop()) n++;\n    assert.ok(n > 0 && n < N);\n    assert.ok(Date.now() - start < 3000, \"too slow\");\n  });\n});\nEOF\nnpm test 2>&1 | tail -15"
+      }
+    }
+  ],
+  "terminal_reason": "completed",
+  "fast_mode_state": "off",
+  "fast_mode_disabled_reason": "sdk_opt_in_required",
+  "subagent_stats": {
+    "spawned": 0,
+    "requested": {
+      "background": 0,
+      "foreground": 0,
+      "unset": 0
+    },
+    "started_in_background": 0,
+    "max_depth": 0,
+    "spawned_by_subagents": 0,
+    "completed": 0,
+    "failed": 0,
+    "killed": {
+      "parent": 0,
+      "user": 0,
+      "system": 0
+    },
+    "refused": {
+      "depth_limit": 0,
+      "concurrency_limit": 0,
+      "budget": 0
+    },
+    "by_type": {}
+  },
+  "safety_stops": 0,
+  "is_error": false,
+  "num_turns": 13,
+  "subtype": "success",
+  "api_error_status": null,
+  "result": "`createQueue` is in `src/index.ts` with its tests in `test/queue.test.ts`. All 16 tests pass, and typecheck and lint are clean.\n\n**Plan**\n- `src/index.ts` holds the queue and `test/queue.test.ts` holds the tests. The suite was empty beforehand, so there was nothing to check first.\n- The tests cover:\n  - ordering, FIFO among equal priorities, and ±Infinity;\n  - duplicate ids, `NaN` errors, and id reuse;\n  - expiry at exactly `now() >= deadline`;\n  - `setPriority` re-entering the queue even when the number is unchanged;\n  - `cancel` and `has`;\n  - a randomized comparison against a naive model, and a 100k-job timing test (3-second budget).\n- I ran the tests red first: the suite failed because `src/index.ts` didn't exist. After the first implementation, `erasableSyntaxOnly` rejected the class parameter properties. I replaced them with plain fields.\n\n**Design choices**\n- **Two heaps:** one orders jobs by priority, highest first, then by entry sequence. The other orders jobs that have a deadline by earliest deadline.\n- **Removal:** each job stores its position in both heaps, so `cancel`, `setPriority` and expiry are O(log n).\n- **Expiry:** every public call first removes jobs whose deadline has been reached. So `size()`, `has()` and the rest never see expired jobs, even if nobody called `pop`, and an expired id can be pushed again.\n- **Entry order:** one counter is used for both `push` and `setPriority`, so a `setPriority` call always moves the job behind everything already waiting.\n- **`push`:** it checks for `NaN` first, then expires old jobs, then checks for a duplicate id, and only then drops a job that is already expired. Because the duplicate check comes first, pushing an id that is still waiting throws even when the new job's deadline has already passed.\n- **`ids()`:** this sorts a copy of the waiting jobs, so it costs O(n log n) per call. Every other operation is O(log n).\n\nI didn't commit anything.",
+  "ttft_ms": 1518,
+  "type": "result",
+  "duration_ms": 77579,
+  "uuid": "4f547211-5503-4afb-8b47-4e57d6cdfa6b",
+  "ttft_stream_ms": 1174,
+  "time_to_request_ms": 218,
+  "time_to_request_phases_ms": {
+    "other": 7,
+    "system_prompt": 133,
+    "resume_other": 0,
+    "process_user_input": 2,
+    "input_attachments": 8,
+    "input_hooks": 1,
+    "conversation_append": 1,
+    "transcript_persist": 7,
+    "tool_pool_refresh": 2,
+    "init_message": 12,
+    "init_frame_send": 3,
+    "engine_pickup": 0,
+    "loop_entry": 4,
+    "message_prep": 2,
+    "model_config_wait": 1,
+    "autocompact": 1,
+    "request_announcements": 9,
+    "query_setup": 0,
+    "model_gates": 1,
+    "tool_schema_build": 15,
+    "message_normalization": 1,
+    "client_creation": 1,
+    "request_build": 7
+  },
+  "turn_start_resume_kind": "none",
+  "process_turn_index": 0,
+  "time_to_request_loop_lag_ms": 38,
+  "time_to_request_cpu_ms": 313,
+  "time_to_request_major_faults": 3202,
+  "input_attachments_detail": {
+    "slowest_producer": "skill_listing",
+    "slowest_producer_ms": 5,
+    "cpu_ms": 16,
+    "major_faults": 40,
+    "setup_ms": 0,
+    "prompt_producers_ms": 0,
+    "ambient_start_ms": 1,
+    "ambient_wait_ms": 4,
+    "render_ms": 0,
+    "producers": 45,
+    "token_counts": 0
+  },
+  "tool_schema_build_detail": {
+    "betas_ms": 0,
+    "waits_ms": 3,
+    "placement_ms": 1,
+    "render_ms": 10,
+    "after_ms": 1,
+    "other_ms": 0,
+    "tools": 15,
+    "new_schemas": 15
+  },
+  "message_normalization_detail": {
+    "before_ms": 0,
+    "normalize_ms": 1,
+    "images_ms": 0,
+    "post_process_ms": 0,
+    "after_ms": 0,
+    "other_ms": 0,
+    "messages": 11,
+    "wire_messages": 2
+  },
+  "request_build_detail": {
+    "records_ms": 0,
+    "system_ms": 1,
+    "headers_ms": 1,
+    "cache_break_record_ms": 1,
+    "plans_ms": 1,
+    "retry_setup_ms": 0,
+    "sent_build_ms": 2,
+    "record_attempt_ms": 1,
+    "other_ms": 0,
+    "sent_build_safety_context_ms": 0,
+    "sent_build_cache_breakpoints_ms": 0,
+    "sent_build_surrogate_scan_ms": 1
+  },
+  "first_content_frame_ms": 1174,
+  "queued_turn_count": 0,
+  "result_index": 0,
+  "credential_expires_at": "2026-12-26T00:58:34.242Z"
+}

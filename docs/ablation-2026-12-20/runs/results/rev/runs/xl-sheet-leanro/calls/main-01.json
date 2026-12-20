@@ -1,0 +1,188 @@
+{
+  "duration_api_ms": 490446,
+  "stop_reason": "end_turn",
+  "session_id": "e47ac92a-ff7e-4af2-8ec1-a1c2d874aec6",
+  "total_cost_usd": 1.3673003,
+  "usage": {
+    "input_tokens": 3,
+    "cache_creation_input_tokens": 3440,
+    "cache_read_input_tokens": 228642,
+    "output_tokens": 1692,
+    "output_tokens_details": {
+      "thinking_tokens": 326
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 3440,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 648,
+        "cache_read_input_tokens": 115357,
+        "cache_creation_input_tokens": 1368,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 1368
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "modelUsage": {
+    "claude-sonnet-5-5": {
+      "inputTokens": 63,
+      "outputTokens": 71576,
+      "cacheReadInputTokens": 2006558,
+      "cacheCreationInputTokens": 126598,
+      "webSearchRequests": 0,
+      "costUSD": 1.3673003,
+      "contextWindow": 1000000,
+      "maxOutputTokens": 128000,
+      "thinkingTokens": 29805,
+      "cacheCreationEphemeral5mInputTokens": 37089,
+      "cacheCreationEphemeral1hInputTokens": 89509,
+      "canonicalModel": "claude-sonnet-5-5",
+      "provider": "firstParty",
+      "costBasis": "list"
+    }
+  },
+  "permission_denials": [],
+  "terminal_reason": "completed",
+  "fast_mode_state": "off",
+  "fast_mode_disabled_reason": "sdk_opt_in_required",
+  "origin": {
+    "kind": "task-notification",
+    "producer": "session-task",
+    "runId": "0mxvtwow4-87949dd0"
+  },
+  "subagent_stats": {
+    "spawned": 2,
+    "requested": {
+      "background": 0,
+      "foreground": 0,
+      "unset": 2
+    },
+    "started_in_background": 2,
+    "max_depth": 1,
+    "spawned_by_subagents": 0,
+    "completed": 2,
+    "failed": 0,
+    "killed": {
+      "parent": 0,
+      "user": 0,
+      "system": 0
+    },
+    "refused": {
+      "depth_limit": 0,
+      "concurrency_limit": 0,
+      "budget": 0
+    },
+    "by_type": {
+      "plan-critic": 1,
+      "code-reviewer": 1
+    }
+  },
+  "safety_stops": 0,
+  "is_error": false,
+  "num_turns": 4,
+  "subtype": "success",
+  "api_error_status": null,
+  "result": "I built the spreadsheet engine in `src/` and exported it from `src/index.ts`. The full suite (16 tests), `npm run typecheck` and `npm run lint` all pass.\n\nThe tests are in `test/sheet.test.ts`. They cover every rule in the spec. They also include a scale test: a 9,000-formula chain, `SUM(A1:ZZ9999)` on a sparse sheet, and a 9,000-line CSV load.\n\nI wrote the code before the tests, not after. I did not see the tests fail first. I didn't use the plan critic's feedback to the full extent: the plan file was missing on its first run, and I only fixed the parser and evaluator stack-depth blocker.\n\nChoices you may want to know about:\n- **Nesting cap:** formulas nested deeper than 500 levels of parentheses, prefix signs or call arguments give `#PARSE`. Long flat chains like `1+1+…` have no limit.\n- **`AND`/`OR`:** over a range they use only the booleans and numbers. Errors in the range are skipped, and a range with none of either gives TRUE for `AND` and FALSE for `OR`.\n- **Names:** letters followed by digits that fall outside the grid, such as `AAA1`, give `#REF`. Any other bare name gives `#NAME`. A formula number such as `7.` is accepted.\n- **Errors as single arguments:** `COUNT` passes on an error that is a direct argument.\n- **Speed:**\n  - Building a long chain bottom-up, one `set` at a time, is O(n²). Each `set` really does change every cell below it, and the changed cells are returned. Building top-down, or with `loadCSV`, is fast.\n  - Each change to a cell scans every range formula, so a sheet with thousands of range formulas would slow down.\n\nThe reviewer also flagged `toCSV` writing computed values and `input()` returning `null` for an empty cell. I kept both, because the spec says so.",
+  "ttft_ms": 3282,
+  "type": "result",
+  "duration_ms": 20584,
+  "uuid": "f1474f9f-b2fa-448d-9fb3-67e44adc86bf",
+  "ttft_stream_ms": 759,
+  "time_to_request_ms": 39,
+  "time_to_request_phases_ms": {
+    "other": 3,
+    "system_prompt": 1,
+    "resume_other": 0,
+    "process_user_input": 3,
+    "input_attachments": 4,
+    "input_hooks": 1,
+    "conversation_append": 1,
+    "transcript_persist": 3,
+    "tool_pool_refresh": 2,
+    "init_message": 2,
+    "init_frame_send": 0,
+    "engine_pickup": 1,
+    "loop_entry": 2,
+    "message_prep": 1,
+    "model_config_wait": 0,
+    "autocompact": 1,
+    "request_announcements": 0,
+    "query_setup": 1,
+    "model_gates": 0,
+    "tool_schema_build": 2,
+    "message_normalization": 2,
+    "client_creation": 2,
+    "request_build": 7
+  },
+  "turn_start_resume_kind": "none",
+  "process_turn_index": 1,
+  "time_to_request_loop_lag_ms": 0,
+  "time_to_request_cpu_ms": 47,
+  "time_to_request_major_faults": 290,
+  "input_attachments_detail": {
+    "slowest_producer": "todo_reminders",
+    "slowest_producer_ms": 1,
+    "cpu_ms": 0,
+    "major_faults": 23,
+    "changed_files_reread": 0,
+    "setup_ms": 0,
+    "prompt_producers_ms": 0,
+    "ambient_start_ms": 2,
+    "ambient_wait_ms": 1,
+    "render_ms": 0,
+    "producers": 40,
+    "token_counts": 0
+  },
+  "tool_schema_build_detail": {
+    "betas_ms": 0,
+    "waits_ms": 1,
+    "placement_ms": 1,
+    "render_ms": 0,
+    "after_ms": 0,
+    "other_ms": 0,
+    "tools": 15,
+    "new_schemas": 0
+  },
+  "message_normalization_detail": {
+    "before_ms": 0,
+    "normalize_ms": 2,
+    "images_ms": 0,
+    "post_process_ms": 0,
+    "after_ms": 0,
+    "other_ms": 0,
+    "messages": 161,
+    "wire_messages": 54
+  },
+  "request_build_detail": {
+    "records_ms": 0,
+    "system_ms": 1,
+    "headers_ms": 0,
+    "cache_break_record_ms": 1,
+    "plans_ms": 0,
+    "retry_setup_ms": 0,
+    "sent_build_ms": 3,
+    "record_attempt_ms": 2,
+    "other_ms": 0,
+    "sent_build_safety_context_ms": 0,
+    "sent_build_cache_breakpoints_ms": 0,
+    "sent_build_surrogate_scan_ms": 1
+  },
+  "first_content_frame_ms": 760,
+  "queued_turn_count": 0,
+  "result_index": 1,
+  "credential_expires_at": "2026-12-26T00:58:34.242Z"
+}

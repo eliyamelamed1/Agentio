@@ -1,0 +1,188 @@
+{
+  "duration_api_ms": 47278,
+  "stop_reason": "end_turn",
+  "session_id": "4115d6df-2305-4398-b577-a6074bda4ee7",
+  "total_cost_usd": 0.3285401,
+  "usage": {
+    "input_tokens": 5,
+    "cache_creation_input_tokens": 2881,
+    "cache_read_input_tokens": 203497,
+    "output_tokens": 1453,
+    "output_tokens_details": {
+      "thinking_tokens": 70
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 2881,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 1,
+        "output_tokens": 232,
+        "cache_read_input_tokens": 68637,
+        "cache_creation_input_tokens": 1218,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 1218
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "modelUsage": {
+    "claude-sonnet-5-5": {
+      "inputTokens": 30,
+      "outputTokens": 5760,
+      "thinkingTokens": 666,
+      "cacheReadInputTokens": 975241,
+      "cacheCreationInputTokens": 43339,
+      "cacheCreationEphemeral5mInputTokens": 0,
+      "cacheCreationEphemeral1hInputTokens": 43339,
+      "webSearchRequests": 0,
+      "costUSD": 0.3285401,
+      "contextWindow": 1000000,
+      "maxOutputTokens": 128000,
+      "canonicalModel": "claude-sonnet-5-5",
+      "provider": "firstParty",
+      "costBasis": "list"
+    }
+  },
+  "permission_denials": [
+    {
+      "tool_name": "Bash",
+      "tool_use_id": "toolu_01JcxMmQUp2RqiJxj1B6MpG6",
+      "tool_input": {
+        "command": "cd \"<HOME>/Desktop/eval/ablation-eval/results/plat/runs/xl-platform-agentio/repo-mxvtkuxt\" && cat > .flow/DECISIONS.md <<'EOF'\n# Decisions\n## Terms / answers (user took recommended picks; Mode: auto)\n- mixedsort: typed order: numbers, then strings, then booleans; missing/null last.\n- arrays: dotted path walks only plain objects; else missing.\n- badbody: /tx op error -> that error's status, {error,index}, nothing applied.\n- layout: errors, query, store, jobs, platform, index.\n## Confirmed read-back\n- When an editor inserts a document with no id → it gets d1, then d2, skipping ids already used.\n- When a transaction throws → every change, version and id counter is undone and no event or audit entry appears.\n- When a viewer sends POST /c/x → 403, but an unknown user gets 401 and an unknown route gets 404 first.\n- When a job fails 3 runs in a row → it is disabled until enable(name) is called.\n- When a TTL document's time passes and ttl-sweep runs → it is removed and the audit shows actor 'system'.\n- When a query filter has an unknown $ key → QueryError, even on an empty collection.\nEOF\nnode .claude/hooks/flow-state.js next 2>&1 | head -5; cat .claude/skills/flow/review.md | grep -n -i \"plan critic\" | head -3; sed -n 1,60p .claude/skills/flow/pages.md | cut -c1-600"
+      }
+    }
+  ],
+  "terminal_reason": "completed",
+  "fast_mode_state": "off",
+  "fast_mode_disabled_reason": "sdk_opt_in_required",
+  "subagent_stats": {
+    "spawned": 0,
+    "requested": {
+      "background": 0,
+      "foreground": 0,
+      "unset": 0
+    },
+    "started_in_background": 0,
+    "max_depth": 0,
+    "spawned_by_subagents": 0,
+    "completed": 0,
+    "failed": 0,
+    "killed": {
+      "parent": 0,
+      "user": 0,
+      "system": 0
+    },
+    "refused": {
+      "depth_limit": 0,
+      "concurrency_limit": 0,
+      "budget": 0
+    },
+    "by_type": {}
+  },
+  "safety_stops": 0,
+  "is_error": false,
+  "num_turns": 4,
+  "subtype": "success",
+  "api_error_status": null,
+  "result": "1 Interview (current) · 2 Plan · 3 Tests first · 4 Build · 5 Simplify · 6 Verify · 7 Review · 8 Retro · 9 Explain\n\nI wrote your answers to `.flow/DECISIONS.md`. I can't leave the interview yet, because no mode is recorded. The flow only counts `flow auto` when it is the whole message, and yours had other words with it.\n\n🔴 Need you: type just `flow auto` as the whole message.",
+  "ttft_ms": 4637,
+  "type": "result",
+  "duration_ms": 13703,
+  "uuid": "14c6b646-11fa-406c-9e82-e327b53b1e09",
+  "ttft_stream_ms": 1566,
+  "time_to_request_ms": 896,
+  "time_to_request_phases_ms": {
+    "other": 6,
+    "system_prompt": 220,
+    "resume_other": 0,
+    "process_user_input": 3,
+    "input_attachments": 11,
+    "input_hooks": 596,
+    "conversation_append": 1,
+    "transcript_persist": 9,
+    "tool_pool_refresh": 1,
+    "init_message": 12,
+    "init_frame_send": 3,
+    "engine_pickup": 0,
+    "loop_entry": 6,
+    "message_prep": 2,
+    "model_config_wait": 1,
+    "autocompact": 0,
+    "request_announcements": 2,
+    "query_setup": 0,
+    "model_gates": 0,
+    "tool_schema_build": 11,
+    "message_normalization": 2,
+    "client_creation": 2,
+    "request_build": 8
+  },
+  "turn_start_resume_kind": "none",
+  "process_turn_index": 0,
+  "time_to_request_loop_lag_ms": 28,
+  "time_to_request_cpu_ms": 563,
+  "time_to_request_major_faults": 4201,
+  "input_attachments_detail": {
+    "slowest_producer": "changed_files",
+    "slowest_producer_ms": 5,
+    "cpu_ms": 16,
+    "major_faults": 8,
+    "changed_files_reread": 0,
+    "setup_ms": 0,
+    "prompt_producers_ms": 0,
+    "ambient_start_ms": 4,
+    "ambient_wait_ms": 5,
+    "render_ms": 0,
+    "producers": 45,
+    "token_counts": 0
+  },
+  "tool_schema_build_detail": {
+    "betas_ms": 0,
+    "waits_ms": 4,
+    "placement_ms": 1,
+    "render_ms": 6,
+    "after_ms": 0,
+    "other_ms": 0,
+    "tools": 15,
+    "new_schemas": 15
+  },
+  "message_normalization_detail": {
+    "before_ms": 0,
+    "normalize_ms": 1,
+    "images_ms": 0,
+    "post_process_ms": 0,
+    "after_ms": 0,
+    "other_ms": 1,
+    "messages": 57,
+    "wire_messages": 32
+  },
+  "request_build_detail": {
+    "records_ms": 0,
+    "system_ms": 1,
+    "headers_ms": 1,
+    "cache_break_record_ms": 3,
+    "plans_ms": 1,
+    "retry_setup_ms": 0,
+    "sent_build_ms": 2,
+    "record_attempt_ms": 0,
+    "other_ms": 0,
+    "sent_build_safety_context_ms": 0,
+    "sent_build_cache_breakpoints_ms": 0,
+    "sent_build_surrogate_scan_ms": 1
+  },
+  "first_content_frame_ms": 1567,
+  "queued_turn_count": 0,
+  "result_index": 0,
+  "credential_expires_at": "2026-12-26T00:58:34.242Z"
+}

@@ -1,0 +1,187 @@
+{
+  "duration_api_ms": 111869,
+  "stop_reason": "end_turn",
+  "session_id": "ad6607a3-d328-4cb0-a027-c9c33921fb57",
+  "total_cost_usd": 0.38013250000000004,
+  "usage": {
+    "input_tokens": 17,
+    "cache_creation_input_tokens": 39883,
+    "cache_read_input_tokens": 491365,
+    "output_tokens": 17143,
+    "output_tokens_details": {
+      "thinking_tokens": 6232
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 39883,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 616,
+        "cache_read_input_tokens": 65794,
+        "cache_creation_input_tokens": 830,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 830
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "modelUsage": {
+    "claude-sonnet-5-5": {
+      "inputTokens": 17,
+      "outputTokens": 17143,
+      "cacheReadInputTokens": 491365,
+      "cacheCreationInputTokens": 39883,
+      "webSearchRequests": 0,
+      "costUSD": 0.38013250000000004,
+      "contextWindow": 1000000,
+      "maxOutputTokens": 128000,
+      "thinkingTokens": 6232,
+      "cacheCreationEphemeral5mInputTokens": 0,
+      "cacheCreationEphemeral1hInputTokens": 39883,
+      "canonicalModel": "claude-sonnet-5-5",
+      "provider": "firstParty",
+      "costBasis": "list"
+    }
+  },
+  "permission_denials": [
+    {
+      "tool_name": "Bash",
+      "tool_use_id": "toolu_01FtdPsXAfGHDXs3YwEXL1NP",
+      "tool_input": {
+        "command": "cd . && python3 --version >/dev/null 2>&1; node -e '\nconst fs=require(\"fs\");let s=fs.readFileSync(\"src/index.ts\",\"utf8\");\ns=s.replace(/      return anyV \\? \\[\\] : \\[ge\\(lower\\(x\\)\\), l\\(nextAbove\\(\\{ \\.\\.\\.x[^\\n]*\\n/,\"      return anyV ? [] : [ge(lower(x)), l(nextAbove(x))];\\n\");\ns=s.replace(/function tildeUpper[\\s\\S]*?\\n}\\n\\n/,\"\");\ns=s.replace(/\\bPartial\\b/g,\"Pv\");\nfs.writeFileSync(\"src/index.ts\",s)'; grep -n \"tildeUpper\\|Pv\" src/index.ts | head"
+      }
+    }
+  ],
+  "terminal_reason": "completed",
+  "fast_mode_state": "off",
+  "fast_mode_disabled_reason": "sdk_opt_in_required",
+  "subagent_stats": {
+    "spawned": 0,
+    "requested": {
+      "background": 0,
+      "foreground": 0,
+      "unset": 0
+    },
+    "started_in_background": 0,
+    "max_depth": 0,
+    "spawned_by_subagents": 0,
+    "completed": 0,
+    "failed": 0,
+    "killed": {
+      "parent": 0,
+      "user": 0,
+      "system": 0
+    },
+    "refused": {
+      "depth_limit": 0,
+      "concurrency_limit": 0,
+      "budget": 0
+    },
+    "by_type": {}
+  },
+  "safety_stops": 0,
+  "is_error": false,
+  "num_turns": 12,
+  "subtype": "success",
+  "api_error_status": null,
+  "result": "`src/index.ts` exports `parse`, `compare`, `satisfies`, `maxSatisfying` and `sort`, with tests in `test/index.test.ts`. The 12 tests pass, and typecheck and lint are clean.\n\nOn timing with 200,000 versions:\n- **`sort`:** about 0.4 s.\n- **`maxSatisfying`:** 40 ranges of three sets each took about 2 s in total. To get there I added a cache of parsed versions keyed by string, capped at 500,000 entries. Before the cache it took about 6.6 s.\n\nWhere the spec was silent, I chose the following:\n- **Spaces after an operator:** only allowed after `>`, `>=`, `<` and `<=`. `~ 1`, `^ 1` and `= 1` throw a `TypeError`.\n- **Whitespace:** only the space character counts. A tab is not whitespace and makes the range invalid.\n- **`>*` and `<*`:** both are valid ranges that nothing satisfies. `>=*` and `<=*` match anything.\n- **Prerelease on `~`:** a prerelease on a `~` version stays in the lower bound, as with `^`.\n- **Numeric prerelease identifiers above 9007199254740991:** they compare exactly (as big integers) inside `compare`. `parse` returns them as imprecise numbers.\n\nI didn't commit anything.",
+  "ttft_ms": 2477,
+  "type": "result",
+  "duration_ms": 141888,
+  "uuid": "b11611f4-f2ff-4743-9bd5-2515fa66aae1",
+  "ttft_stream_ms": 1922,
+  "time_to_request_ms": 548,
+  "time_to_request_phases_ms": {
+    "other": 10,
+    "system_prompt": 19,
+    "resume_other": 0,
+    "process_user_input": 2,
+    "input_attachments": 10,
+    "input_hooks": 389,
+    "conversation_append": 1,
+    "transcript_persist": 10,
+    "tool_pool_refresh": 3,
+    "init_message": 18,
+    "init_frame_send": 5,
+    "engine_pickup": 1,
+    "loop_entry": 5,
+    "message_prep": 3,
+    "model_config_wait": 0,
+    "autocompact": 7,
+    "request_announcements": 11,
+    "query_setup": 1,
+    "model_gates": 0,
+    "tool_schema_build": 37,
+    "message_normalization": 2,
+    "client_creation": 3,
+    "request_build": 11
+  },
+  "turn_start_resume_kind": "none",
+  "process_turn_index": 0,
+  "time_to_request_loop_lag_ms": 26,
+  "time_to_request_cpu_ms": 266,
+  "time_to_request_major_faults": 3632,
+  "input_attachments_detail": {
+    "slowest_producer": "skill_listing",
+    "slowest_producer_ms": 6,
+    "cpu_ms": 16,
+    "major_faults": 252,
+    "setup_ms": 0,
+    "prompt_producers_ms": 0,
+    "ambient_start_ms": 1,
+    "ambient_wait_ms": 6,
+    "render_ms": 1,
+    "producers": 47,
+    "token_counts": 0
+  },
+  "tool_schema_build_detail": {
+    "betas_ms": 0,
+    "waits_ms": 20,
+    "placement_ms": 2,
+    "render_ms": 14,
+    "after_ms": 1,
+    "other_ms": 0,
+    "tools": 15,
+    "new_schemas": 15
+  },
+  "message_normalization_detail": {
+    "before_ms": 0,
+    "normalize_ms": 2,
+    "images_ms": 0,
+    "post_process_ms": 0,
+    "after_ms": 0,
+    "other_ms": 0,
+    "messages": 16,
+    "wire_messages": 2
+  },
+  "request_build_detail": {
+    "records_ms": 0,
+    "system_ms": 2,
+    "headers_ms": 1,
+    "cache_break_record_ms": 3,
+    "plans_ms": 1,
+    "retry_setup_ms": 0,
+    "sent_build_ms": 3,
+    "record_attempt_ms": 1,
+    "other_ms": 0,
+    "sent_build_safety_context_ms": 0,
+    "sent_build_cache_breakpoints_ms": 0,
+    "sent_build_surrogate_scan_ms": 1
+  },
+  "first_content_frame_ms": 1922,
+  "queued_turn_count": 0,
+  "result_index": 0,
+  "credential_expires_at": "2026-12-26T00:58:34.242Z"
+}

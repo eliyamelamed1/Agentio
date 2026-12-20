@@ -1,0 +1,187 @@
+{
+  "duration_api_ms": 290535,
+  "stop_reason": "end_turn",
+  "session_id": "02543ca6-5782-4074-93eb-d957ad410e7e",
+  "total_cost_usd": 0.8253659000000001,
+  "usage": {
+    "input_tokens": 22,
+    "cache_creation_input_tokens": 64504,
+    "cache_read_input_tokens": 790859,
+    "output_tokens": 48822,
+    "output_tokens_details": {
+      "thinking_tokens": 16936
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 64504,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 784,
+        "cache_read_input_tokens": 91318,
+        "cache_creation_input_tokens": 402,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 402
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "modelUsage": {
+    "claude-sonnet-5-5": {
+      "inputTokens": 22,
+      "outputTokens": 48822,
+      "cacheReadInputTokens": 790859,
+      "cacheCreationInputTokens": 64504,
+      "webSearchRequests": 0,
+      "costUSD": 0.8253659000000001,
+      "contextWindow": 1000000,
+      "maxOutputTokens": 128000,
+      "thinkingTokens": 16936,
+      "cacheCreationEphemeral5mInputTokens": 0,
+      "cacheCreationEphemeral1hInputTokens": 64504,
+      "canonicalModel": "claude-sonnet-5-5",
+      "provider": "firstParty",
+      "costBasis": "list"
+    }
+  },
+  "permission_denials": [
+    {
+      "tool_name": "Bash",
+      "tool_use_id": "toolu_01WkoKYBwW2Rjx8Tn6vrByMp",
+      "tool_input": {
+        "command": "mkdir -p test && cat > test/query.test.ts <<'EOF'\nimport assert from \"node:assert/strict\";\nimport { describe, it } from \"node:test\";\nimport { SqlError, query } from \"../src/index.ts\";\n\nconst tables = () => ({\n  users: [\n    { id: 1, name: \"ann\", age: 30, dept: \"x\" },\n    { id: 2, name: \"bob\", age: null, dept: \"y\" },\n    { id: 3, name: \"cy\", age: 25, dept: \"x\" },\n    { id: 4, name: \"di\", age: 30, dept: null },\n  ],\n  orders: [\n    { oid: 10, uid: 1, amt: 5 },\n    { oid: 11, uid: 1, amt: 7 },\n    { oid: 12, uid: 3, amt: 1 },\n    { oid: 13, uid: 9, amt: 2 },\n  ],\n  empty: [],\n  ragged: [{ a: 1 }, { b: 2 }],\n});\nconst q = (sql: string) => query(tables(), sql);\nconst bad = (sql: string) => assert.throws(() => q(sql), SqlError);\n\ndescribe(\"basics\", () => {\n  it(\"selects columns, keywords any case, trailing ;\", () => {\n    assert.deepEqual(q(\"select id, name from users where id = 1;\"), [{ id: 1, name: \"ann\" }]);\n  });\n  it(\"SqlError shape\", () => {\n    try {\n      q(\"nonsense\");\n      assert.fail();\n    } catch (e) {\n      assert.ok(e instanceof SqlError && e instanceof Error);\n      assert.equal((e as Error).name, \"SqlError\");\n    }\n  });\n  it(\"star, t.*, alias\", () => {\n    assert.deepEqual(q(\"SELECT * FROM ragged\"), [\n      { a: 1, b: null },\n      { a: null, b: 2 },\n    ]);\n    assert.deepEqual(q(\"SELECT u.* FROM users u WHERE id = 2\"), [{ id: 2, name: \"bob\", age: null, dept: \"y\" }]);\n    assert.deepEqual(q(\"SELECT * FROM users AS u JOIN orders o ON u.id = o.uid WHERE oid = 12\"), [\n      { id: 3, name: \"cy\", age: 25, dept: \"x\", oid: 12, uid: 3, amt: 1 },\n    ]);\n  });\n  it(\"does not mutate input\", () => {\n    const t = tables();\n    const copy = structuredClone(t);\n    query(t, \"SELECT DISTINCT dept FROM users ORDER BY dept DESC LIMIT 2\");\n    assert.deepEqual(t, copy);\n  });\n  it(\"name errors\", () => {\n    bad(\"SELECT * FROM nope\");\n    bad(\"SELECT zzz FROM users\");\n    bad(\"SELECT id FROM users u WHERE users.id = 1\");\n    bad(\"SELECT a FROM empty\");\n    bad(\"SELECT id + 1 FROM users\");\n    bad(\"SELECT id, id FROM users\");\n    bad(\"SELECT * FROM users JOIN users ON 1 = 1\");\n    bad(\"SELECT * FROM users a JOIN users a ON 1 = 1\");\n    bad(\"SELECT * FROM users u JOIN orders o ON u.id = o.uid JOIN users p ON 1=1\");\n    bad(\"SELECT oid FROM users JOIN orders ON oid = id JOIN ragged ON a = 1 AND uid = x\");\n    bad(\"SELECT id FROM users JOIN orders ON uid = id JOIN ragged ON 1=1 WHERE id = 1 AND z = 1\");\n  });\n  it(\"names are case sensitive\", () => {\n    bad(\"SELECT ID FROM users\");\n    bad(\"SELECT * FROM USERS\");\n  });\n  it(\"ambiguous column\", () => {\n    const t = { a: [{ x: 1 }], b: [{ x: 2 }] };\n    assert.throws(() => query(t, \"SELECT x FROM a JOIN b ON 1 = 1\"), SqlError);\n    assert.deepEqual(query(t, \"SELECT a.x AS p, b.x AS r FROM a JOIN b ON 1 = 1\"), [{ p: 1, r: 2 }]);\n    assert.throws(() => query(t, \"SELECT * FROM a JOIN b ON 1 = 1\"), SqlError);\n  });\n  it(\"syntax errors\", () => {\n    bad(\"SELECT FROM users\");\n    bad(\"SELECT id FROM users;;\");\n    bad(\"SELECT id FROM users LIMIT 1.5\");\n    bad(\"SELECT id FROM users LIMIT -1\");\n    bad(\"SELECT 'abc FROM users\");\n    bad(\"SELECT id FROM users WHERE\");\n    bad(\"SELECT id FROM users extra junk\");\n  });\n});\n\ndescribe(\"expressions\", () => {\n  const v = (e: string) => q(`SELECT ${e} AS v FROM users WHERE id = 1`)[0].v;\n  it(\"literals and arithmetic\", () => {\n    assert.equal(v(\"1 + 2 * 3\"), 7);\n    assert.equal(v(\"(1 + 2) * 3\"), 9);\n    assert.equal(v(\"-2 * 3\"), -6);\n    assert.equal(v(\".5 + 3.5\"), 4);\n    assert.equal(v(\"7 % 4\"), 3);\n    assert.equal(v(\"7 / 2\"), 3.5);\n    assert.equal(v(\"1 / 0\"), null);\n    assert.equal(v(\"1 % 0\"), null);\n    assert.equal(v(\"10 - 3 - 2\"), 5);\n    assert.equal(v(\"NULL + 1\"), null);\n    assert.equal(v(\"'it''s'\"), \"it's\");\n    assert.equal(v(\"TRUE\"), true);\n    assert.equal(v(\"age - -1\"), 31);\n  });\n  it(\"arithmetic type errors\", () => {\n    bad(\"SELECT name + 1 AS v FROM users\");\n    bad(\"SELECT -name AS v FROM users\");\n  });\n  it(\"comparisons\", () => {\n    assert.equal(v(\"1 < 2\"), true);\n    assert.equal(v(\"'a' < 'b'\"), true);\n    assert.equal(v(\"'B' < 'a'\"), true);\n    assert.equal(v(\"FALSE < TRUE\"), true);\n    assert.equal(v(\"1 <> 2\"), true);\n    assert.equal(v(\"1 != 1\"), false);\n    assert.equal(v(\"NULL = NULL\"), null);\n    assert.equal(v(\"1 = NULL\"), null);\n    bad(\"SELECT 1 = 'a' AS v FROM users\");\n    bad(\"SELECT TRUE = 1 AS v FROM users\");\n  });\n  it(\"three valued logic\", () => {\n    assert.equal(v(\"FALSE AND NULL\"), false);\n    assert.equal(v(\"TRUE AND NULL\"), null);\n    assert.equal(v(\"TRUE OR NULL\"), true);\n    assert.equal(v(\"FALSE OR NULL\"), null);\n    assert.equal(v(\"NOT NULL\"), null);\n    assert.equal(v(\"NOT 1 = 2\"), true);\n    assert.equal(v(\"TRUE OR FALSE AND FALSE\"), true);\n    bad(\"SELECT 1 AND TRUE AS v FROM users\");\n    bad(\"SELECT NOT 1 AS v FROM users\");\n  });\n  it(\"IS NULL, IN, BETWEEN, LIKE\", () => {\n    assert.equal(v(\"NULL IS NULL\"), true);\n    assert.equal(v(\"1 IS NOT NULL\"), true);\n    assert.equal(v(\"2 IN (1, 2)\"), true);\n    assert.equal(v(\"3 IN (1, NULL)\"), null);\n    assert.equal(v(\"3 IN (1, 2)\"), false);\n    assert.equal(v(\"NULL IN (1)\"), null);\n    assert.equal(v(\"3 NOT IN (1, NULL)\"), null);\n    assert.equal(v(\"3 NOT IN (1, 2)\"), true);\n    assert.equal(v(\"2 BETWEEN 1 AND 3\"), true);\n    assert.equal(v(\"2 NOT BETWEEN 1 AND 3\"), false);\n    assert.equal(v(\"NULL BETWEEN 1 AND 3\"), null);\n    assert.equal(v(\"5 BETWEEN 1 AND 3 OR TRUE\"), true);\n    assert.equal(v(\"'abc' LIKE 'a%'\"), true);\n    assert.equal(v(\"'abc' LIKE 'a_c'\"), true);\n    assert.equal(v(\"'abc' LIKE 'A%'\"), false);\n    assert.equal(v(\"'a.c' LIKE 'a.c'\"), true);\n    assert.equal(v(\"'abc' LIKE 'a.c'\"), false);\n    assert.equal(v(\"'a\\nb' LIKE 'a_b'\"), true);\n    assert.equal(v(\"'abc' NOT LIKE 'a%'\"), false);\n    assert.equal(v(\"NULL LIKE 'a'\"), null);\n    bad(\"SELECT 1 LIKE 'a' AS v FROM users\");\n  });\n  it(\"functions\", () => {\n    assert.equal(v(\"COALESCE(NULL, NULL, 3, 4)\"), 3);\n    assert.equal(v(\"COALESCE(NULL)\"), null);\n    assert.equal(v(\"upper(name)\"), \"ANN\");\n    assert.equal(v(\"LOWER('AB')\"), \"ab\");\n    assert.equal(v(\"LENGTH(name)\"), 3);\n    assert.equal(v(\"LENGTH(NULL)\"), null);\n    assert.equal(v(\"ABS(-3)\"), 3);\n    bad(\"SELECT LENGTH(1) AS v FROM users\");\n    bad(\"SELECT ABS('a') AS v FROM users\");\n    bad(\"SELECT UPPER(1, 2) AS v FROM users\");\n    bad(\"SELECT FOO(1) AS v FROM users\");\n    bad(\"SELECT COALESCE() AS v FROM users\");\n  });\n  it(\"where keeps only true\", () => {\n    assert.deepEqual(q(\"SELECT id FROM users WHERE age > 26\"), [{ id: 1 }, { id: 4 }]);\n    assert.deepEqual(q(\"SELECT id FROM users WHERE NOT age > 26\"), [{ id: 3 }]);\n    bad(\"SELECT id FROM users WHERE id\");\n    bad(\"SELECT id FROM users WHERE COUNT(*) > 1\");\n  });\n});\n\ndescribe(\"joins\", () => {\n  it(\"inner and left\", () => {\n    assert.deepEqual(q(\"SELECT u.id, oid FROM users u JOIN orders o ON o.uid = u.id\"), [\n      { id: 1, oid: 10 },\n      { id: 1, oid: 11 },\n      { id: 3, oid: 12 },\n    ]);\n    assert.deepEqual(q(\"SELECT u.id, oid FROM users u LEFT OUTER JOIN orders o ON o.uid = u.id AND amt > 5\"), [\n      { id: 1, oid: 11 },\n      { id: 2, oid: null },\n      { id: 3, oid: null },\n      { id: 4, oid: null },\n    ]);\n    assert.deepEqual(q(\"SELECT id FROM users INNER JOIN orders ON uid = id AND oid = 12\"), [{ id: 3 }]);\n  });\n  it(\"null keys never match; non-equi works\", () => {\n    const t = { a: [{ k: null }, { k: 1 }], b: [{ j: null }, { j: 1 }] };\n    assert.deepEqual(query(t, \"SELECT k, j FROM a JOIN b ON k = j\"), [{ k: 1, j: 1 }]);\n    assert.deepEqual(query(t, \"SELECT k, j FROM a LEFT JOIN b ON k = j\"), [\n      { k: null, j: null },\n      { k: 1, j: 1 },\n    ]);\n    assert.deepEqual(query(t, \"SELECT k, j FROM a JOIN b ON k < j\"), []);\n  });\n  it(\"mixed types in the key is an error\", () => {\n    const t = { a: [{ k: 1 }], b: [{ j: \"1\" }] };\n    assert.throws(() => query(t, \"SELECT k FROM a JOIN b ON k = j\"), SqlError);\n  });\n  it(\"self join with aliases, three tables\", () => {\n    assert.deepEqual(q(\"SELECT a.id AS x, b.id AS y FROM users a JOIN users b ON a.age = b.age AND a.id < b.id\"), [\n      { x: 1, y: 4 },\n    ]);\n    assert.equal(q(\"SELECT u.id FROM users u JOIN orders o ON o.uid = u.id JOIN ragged r ON 1 = 1\").length, 6);\n  });\n  it(\"empty table join\", () => {\n    assert.deepEqual(q(\"SELECT id FROM users JOIN empty ON 1 = 1\"), []);\n    bad(\"SELECT id FROM users LEFT JOIN empty ON 1 = 1 WHERE zz = 1\");\n  });\n  it(\"ON cannot use later tables, no aggregates\", () => {\n    bad(\"SELECT id FROM users JOIN orders ON oid = 1 JOIN ragged ON a = uid AND b = 1 AND c = 1\");\n    bad(\"SELECT id FROM users JOIN orders ON COUNT(*) = 1\");\n  });\n});\n\ndescribe(\"grouping\", () => {\n  it(\"aggregates over all rows, even none\", () => {\n    assert.deepEqual(q(\"SELECT COUNT(*) AS n FROM empty\"), [{ n: 0 }]);\n    assert.deepEqual(q(\"SELECT COUNT(*) AS n, SUM(amt) AS s, MAX(amt) AS m FROM orders WHERE amt > 100\"), [\n      { n: 0, s: null, m: null },\n    ]);\n    assert.deepEqual(\n      q(\"SELECT COUNT(*) AS n, COUNT(age) AS c, COUNT(DISTINCT age) AS d, SUM(age) AS s, AVG(age) AS a, MIN(name) AS lo, MAX(age) AS hi FROM users\"),\n      [{ n: 4, c: 3, d: 2, s: 85, a: 85 / 3, lo: \"ann\", hi: 30 }],\n    );\n  });\n  it(\"group by in first-appearance order, nulls together\", () => {\n    assert.deepEqual(q(\"SELECT dept, COUNT(*) AS n FROM users GROUP BY dept\"), [\n      { dept: \"x\", n: 2 },\n      { dept: \"y\", n: 1 },\n      { dept: null, n: 1 },\n    ]);\n    assert.deepEqual(q(\"SELECT dept, SUM(age) AS s FROM users GROUP BY dept HAVING SUM(age) > 30 AND COUNT(*) >= 1\"), [\n      { dept: \"x\", s: 55 },\n    ]);\n    assert.deepEqual(q(\"SELECT dept FROM users GROUP BY dept ORDER BY COUNT(*) DESC, dept\"), [\n      { dept: \"x\" },\n      { dept: null },\n      { dept: \"y\" },\n    ]);\n    assert.deepEqual(q(\"SELECT COUNT(*) + 1 AS n FROM users GROUP BY dept\"), [{ n: 3 }, { n: 2 }, { n: 2 }]);\n    assert.deepEqual(q(\"SELECT COUNT(*) AS n FROM empty GROUP BY a2\"\n      .replace(\"a2\", \"x\") ) .length, undefined === 1 ? 0 : q(\"SELECT 1 AS n FROM empty\").length);\n  });\n  it(\"group errors\", () => {\n    bad(\"SELECT name, COUNT(*) AS n FROM users\");\n    bad(\"SELECT name, COUNT(*) AS n FROM users GROUP BY dept\");\n    bad(\"SELECT * FROM users GROUP BY dept\");\n    bad(\"SELECT SUM(COUNT(*)) AS n FROM users\");\n    bad(\"SELECT SUM(name) AS n FROM users\");\n    bad(\"SELECT MAX(id + 1) AS n, MIN(age) AS m, MAX(dept) AS d FROM users WHERE SUM(id) > 1\");\n    bad(\"SELECT id FROM users GROUP BY COUNT(*)\");\n    bad(\"SELECT id FROM users HAVING COUNT(*) > 1\");\n  });\n  it(\"group by qualified & output of agg in having\", () => {\n    assert.deepEqual(\n      q(\"SELECT u.id AS id, SUM(amt) AS s FROM users u JOIN orders o ON u.id = o.uid GROUP BY u.id HAVING s2 IS NULL\".replace(\"s2\", \"SUM(amt)\")),\n      [],\n    );\n  });\n});\n\ndescribe(\"distinct, order, limit\", () => {\n  it(\"distinct keeps first, nulls equal\", () => {\n    assert.deepEqual(q(\"SELECT DISTINCT dept FROM users\"), [{ dept: \"x\" }, { dept: \"y\" }, { dept: null }]);\n    assert.deepEqual(q(\"SELECT DISTINCT age FROM users ORDER BY age\"), [{ age: null }, { age: 25 }, { age: 30 }]);\n    assert.deepEqual(q(\"SELECT DISTINCT age FROM users LIMIT 1\"), [{ age: 30 }]);\n    bad(\"SELECT DISTINCT age FROM users ORDER BY id\");\n    bad(\"SELECT DISTINCT age FROM users ORDER BY age + 1\");\n  });\n  it(\"order by: nulls smallest, stable, expressions, aliases\", () => {\n    assert.deepEqual(q(\"SELECT id FROM users ORDER BY age\"), [{ id: 2 }, { id: 3 }, { id: 1 }, { id: 4 }]);\n    assert.deepEqual(q(\"SELECT id FROM users ORDER BY age DESC\"), [{ id: 1 }, { id: 4 }, { id: 3 }, { id: 2 }]);\n    assert.deepEqual(q(\"SELECT id FROM users ORDER BY age ASC, id DESC\"), [{ id: 2 }, { id: 3 }, { id: 4 }, { id: 1 }]);\n    assert.deepEqual(q(\"SELECT id AS k FROM users ORDER BY -k\"), [{ k: 4 }, { k: 3 }, { k: 2 }, { k: 1 }]);\n    assert.deepEqual(q(\"SELECT name AS id FROM users ORDER BY id DESC LIMIT 1\"), [{ id: \"di\" }]);\n    assert.deepEqual(q(\"SELECT id FROM users ORDER BY name DESC\"), [{ id: 4 }, { id: 3 }, { id: 2 }, { id: 1 }]);\n    bad(\"SELECT id FROM users ORDER BY id + name\");\n    bad(\"SELECT id FROM users ORDER BY CASE\");\n    bad(\"SELECT id FROM users ORDER BY COALESCE(age, name)\");\n  });\n  it(\"limit and offset\", () => {\n    assert.deepEqual(q(\"SELECT id FROM users ORDER BY id LIMIT 2 OFFSET 1\"), [{ id: 2 }, { id: 3 }]);\n    assert.deepEqual(q(\"SELECT id FROM users LIMIT 0\"), []);\n    assert.deepEqual(q(\"SELECT id FROM users LIMIT 10 OFFSET 10\"), []);\n  });\n});\nEOF\ncat > test/perf.test.ts <<'EOF'\nimport assert from \"node:assert/strict\";\nimport { it } from \"node:test\";\nimport { query } from \"../src/index.ts\";\n\nconst N = 20000;\nconst time = <T>(f: () => T): [T, number] => {\n  const t = Date.now();\n  const r = f();\n  return [r, Date.now() - t];\n};\n\nit(\"hash join of 20k x 20k\", () => {\n  const a = Array.from({ length: N }, (_, i) => ({ k: i, x: i }));\n  const b = Array.from({ length: N }, (_, i) => ({ j: N - 1 - i, y: i }));\n  const [r, ms] = time(() => query({ a, b }, \"SELECT x, y FROM a JOIN b ON a.k = b.j AND y >= 0\"));\n  assert.equal(r.length, N);\n  assert.ok(ms < 2000, `join took ${ms}ms`);\n  const [r2, ms2] = time(() => query({ a, b }, \"SELECT x, y FROM a LEFT JOIN b ON b.j = a.k\"));\n  assert.equal(r2.length, N);\n  assert.ok(ms2 < 2000, `left join took ${ms2}ms`);\n});\n\nit(\"group by and order by of 200k rows\", () => {\n  const rows = Array.from({ length: 200000 }, (_, i) => ({ g: i % 1000, v: (i * 7919) % 100003 }));\n  const [r, ms] = time(() => query({ t: rows }, \"SELECT g, COUNT(*) AS n, SUM(v) AS s FROM t GROUP BY g\"));\n  assert.equal(r.length, 1000);\n  assert.ok(ms < 2000, `group took ${ms}ms`);\n  const [o, ms2] = time(() => query({ t: rows }, \"SELECT v, g FROM t ORDER BY v DESC, g\"));\n  assert.equal(o.length, 200000);\n  assert.ok((o[0].v as number) >= (o[1].v as number));\n  assert.ok(ms2 < 3000, `order took ${ms2}ms`);\n});\nEOF\nnode --test \"test/**/*.test.ts\" 2>&1 | tail -15"
+      }
+    }
+  ],
+  "terminal_reason": "completed",
+  "fast_mode_state": "off",
+  "fast_mode_disabled_reason": "sdk_opt_in_required",
+  "subagent_stats": {
+    "spawned": 0,
+    "requested": {
+      "background": 0,
+      "foreground": 0,
+      "unset": 0
+    },
+    "started_in_background": 0,
+    "max_depth": 0,
+    "spawned_by_subagents": 0,
+    "completed": 0,
+    "failed": 0,
+    "killed": {
+      "parent": 0,
+      "user": 0,
+      "system": 0
+    },
+    "refused": {
+      "depth_limit": 0,
+      "concurrency_limit": 0,
+      "budget": 0
+    },
+    "by_type": {}
+  },
+  "safety_stops": 0,
+  "is_error": false,
+  "num_turns": 18,
+  "subtype": "success",
+  "api_error_status": null,
+  "result": "`query` and `SqlError` are exported from `src/index.ts`. All 30 tests pass, `tsc --noEmit` is clean and `biome check` is clean.\n\nI wrote the tests first and ran them red, since the import failed with module-not-found. I wrote the whole test suite before any code, not one test at a time. After the engine existed, one test failed, and the test itself was wrong. I had sorted by `-alias`, but the spec only lets an alias be the entire sort key. I fixed the test and added a case asserting that it errors.\n\n**Layout**\n- `src/errors.ts`: `SqlError`.\n- `src/lexer.ts`: tokens.\n- `src/parser.ts`: SQL text to an AST.\n- `src/engine.ts`: the executor.\n- `test/query.test.ts` (29 tests) covers semantics and errors. `test/perf.test.ts` (2 tests) covers size.\n\n**Performance**\n- A 20k × 20k join on `a = b` runs as a hash join (the `AND` conjuncts that compare a left column to a right column form the key), and `GROUP BY` and `ORDER BY` over 200k rows are fast. The perf tests assert under 2–3 seconds, and the whole suite finished in about 1.4 seconds.\n- If the key columns hold mixed types, the join falls back to the nested loop so the type error still happens.\n- `ON` is always re-evaluated in full on the hash candidates.\n\n**Decisions where the spec was ambiguous**\n- A null operand wins over a type error in arithmetic and `LIKE`, so `NULL + 'a'` is null.\n- `AND` and `OR` short-circuit, so an error on the right side isn't raised when the left side decides the result.\n- `HAVING` in a query that isn't grouped filters rows like `WHERE`.\n- `DISTINCT` is accepted only inside `COUNT`.\n- Joining a table to itself needs aliases, because duplicate table names are an error.\n- An alias can be an `ORDER BY` key only on its own. `ORDER BY -alias` is an error, because other expressions are evaluated on source rows.\n- With `DISTINCT`, `ORDER BY t.a` is allowed if `t.a` is a plain select item.\n- Quoted identifiers, comments and `1e5`-style numbers are not supported.\n\nNothing is committed.",
+  "ttft_ms": 1854,
+  "type": "result",
+  "duration_ms": 319225,
+  "uuid": "e31738d6-636d-4f0b-b25d-aea32fe7095d",
+  "ttft_stream_ms": 1610,
+  "time_to_request_ms": 721,
+  "time_to_request_phases_ms": {
+    "other": 27,
+    "system_prompt": 408,
+    "resume_other": 1,
+    "process_user_input": 5,
+    "input_attachments": 29,
+    "input_hooks": 3,
+    "conversation_append": 1,
+    "transcript_persist": 26,
+    "tool_pool_refresh": 6,
+    "init_message": 39,
+    "init_frame_send": 6,
+    "engine_pickup": 2,
+    "loop_entry": 13,
+    "message_prep": 8,
+    "model_config_wait": 0,
+    "autocompact": 4,
+    "request_announcements": 22,
+    "query_setup": 1,
+    "model_gates": 0,
+    "tool_schema_build": 94,
+    "message_normalization": 3,
+    "client_creation": 6,
+    "request_build": 17
+  },
+  "turn_start_resume_kind": "none",
+  "process_turn_index": 0,
+  "time_to_request_loop_lag_ms": 98,
+  "time_to_request_cpu_ms": 719,
+  "time_to_request_major_faults": 3804,
+  "input_attachments_detail": {
+    "slowest_producer": "skill_listing",
+    "slowest_producer_ms": 20,
+    "cpu_ms": 31,
+    "major_faults": 111,
+    "setup_ms": 1,
+    "prompt_producers_ms": 0,
+    "ambient_start_ms": 3,
+    "ambient_wait_ms": 19,
+    "render_ms": 3,
+    "producers": 45,
+    "token_counts": 0
+  },
+  "tool_schema_build_detail": {
+    "betas_ms": 0,
+    "waits_ms": 50,
+    "placement_ms": 2,
+    "render_ms": 40,
+    "after_ms": 2,
+    "other_ms": 0,
+    "tools": 15,
+    "new_schemas": 15
+  },
+  "message_normalization_detail": {
+    "before_ms": 0,
+    "normalize_ms": 2,
+    "images_ms": 0,
+    "post_process_ms": 1,
+    "after_ms": 0,
+    "other_ms": 0,
+    "messages": 11,
+    "wire_messages": 2
+  },
+  "request_build_detail": {
+    "records_ms": 0,
+    "system_ms": 3,
+    "headers_ms": 1,
+    "cache_break_record_ms": 4,
+    "plans_ms": 2,
+    "retry_setup_ms": 0,
+    "sent_build_ms": 5,
+    "record_attempt_ms": 2,
+    "other_ms": 0,
+    "sent_build_safety_context_ms": 0,
+    "sent_build_cache_breakpoints_ms": 1,
+    "sent_build_surrogate_scan_ms": 1
+  },
+  "first_content_frame_ms": 1610,
+  "queued_turn_count": 0,
+  "result_index": 0,
+  "credential_expires_at": "2026-12-26T00:58:34.242Z"
+}

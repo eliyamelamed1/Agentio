@@ -1,0 +1,12 @@
+2026-12-20T12:18:32.261Z round 1
+== h-pq (skills, agentio-nd at the same time)
+h-pq skills: 11/11 hidden, 436 lines, 1 min, 388387 tokens, $0.26
+h-pq agentio-nd: 11/11 hidden, 560 lines, 24 min, 11632229 tokens, $3.67
+== h-router (skills, agentio-nd at the same time)
+h-router skills: 11/11 hidden, 552 lines, 2 min, 804961 tokens, $0.45
+h-router agentio-nd: 11/11 hidden, 332 lines, 19 min, 6401952 tokens, $2.08
+== h-semver (skills, agentio-nd at the same time)
+h-semver skills: 7/7 hidden, 818 lines, 4 min, 684228 tokens, $0.6
+h-semver agentio-nd: 7/7 hidden, 525 lines, 27 min, 13247615 tokens, $4.45
+== xl-sql (skills, agentio-nd at the same time)
+xl-sql skills: 18/18 hidden, 2171 lines, 9 min, 3710300 tokens, $1.61

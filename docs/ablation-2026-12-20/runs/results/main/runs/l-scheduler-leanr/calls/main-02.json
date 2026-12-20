@@ -1,0 +1,180 @@
+{
+  "duration_api_ms": 145615,
+  "stop_reason": "end_turn",
+  "session_id": "525fb1d6-ea04-458e-aa4a-6bbe3671eebb",
+  "total_cost_usd": 0.47991229999999996,
+  "usage": {
+    "input_tokens": 6,
+    "cache_creation_input_tokens": 2265,
+    "cache_read_input_tokens": 132930,
+    "output_tokens": 2043,
+    "output_tokens_details": {
+      "thinking_tokens": 763
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 2265,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 836,
+        "cache_read_input_tokens": 66844,
+        "cache_creation_input_tokens": 1507,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 1507
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "modelUsage": {
+    "claude-sonnet-5-5": {
+      "inputTokens": 46,
+      "outputTokens": 22667,
+      "thinkingTokens": 3356,
+      "cacheReadInputTokens": 899163,
+      "cacheCreationInputTokens": 42640,
+      "cacheCreationEphemeral5mInputTokens": 4884,
+      "cacheCreationEphemeral1hInputTokens": 37756,
+      "webSearchRequests": 0,
+      "costUSD": 0.47991229999999996,
+      "contextWindow": 1000000,
+      "maxOutputTokens": 128000,
+      "canonicalModel": "claude-sonnet-5-5",
+      "provider": "firstParty",
+      "costBasis": "list"
+    }
+  },
+  "permission_denials": [],
+  "terminal_reason": "completed",
+  "fast_mode_state": "off",
+  "fast_mode_disabled_reason": "sdk_opt_in_required",
+  "subagent_stats": {
+    "spawned": 0,
+    "requested": {
+      "background": 0,
+      "foreground": 0,
+      "unset": 0
+    },
+    "started_in_background": 0,
+    "max_depth": 0,
+    "spawned_by_subagents": 0,
+    "completed": 0,
+    "failed": 0,
+    "killed": {
+      "parent": 0,
+      "user": 0,
+      "system": 0
+    },
+    "refused": {
+      "depth_limit": 0,
+      "concurrency_limit": 0,
+      "budget": 0
+    },
+    "by_type": {}
+  },
+  "safety_stops": 0,
+  "is_error": false,
+  "num_turns": 2,
+  "subtype": "success",
+  "api_error_status": null,
+  "result": "I reviewed the code myself against the spec and found nothing that needed fixing, so I changed no code. `npm test` passes 30 of 30, and typecheck and lint are clean. I wrote nothing outside the project.\n\n- **Earliest-line rule:** I checked these cases by hand.\n  - An unknown dependency on line 1 beats a bad id on line 3.\n  - A bad `days` value on line 4 is reported at line 4 (blank and comment lines count toward the line number).\n  - A duplicate id is reported on its second line.\n  - A line with 5 fields is reported at line 1.\n  - A dependency on a task whose own line is invalid is treated as unknown.\n- **Tie-break order:** `schedule` picks the least slack, then the longer task, then the smaller id. With `b(2)`, `a(2)` and `c(3)` on 2 workers, `c` goes to worker 1 and `a` to worker 2. `b` then takes worker 2 when `a` ends. The tests also cover simultaneous finishes, lowest free worker, and sorting by start then worker.\n- **Cycle error:**\n  - `criticalPath` and `schedule` both throw a `PlanError` with line 0 and the message \"plan has a cycle\", for a self-dependency and for a two-task cycle.\n  - `findCycle` on a→b→c→a returns `['a','b','c']`, where each task depends on the next and the last on the first.\n  - A 100k-task ring works without a stack overflow.\n\nThe plan critic and the code reviewer never reviewed this. I also didn't watch the tests fail before the code existed. The suite passing and my manual spec check stand in for those.\n\n- **Non-integer worker counts:** `schedule` throws `RangeError` for any non-integer worker count, including `Infinity`. The spec only says values below 1 throw, so say if you want fractional or infinite counts handled differently.\n\nThe plan is in `.lean/PLAN.md`, written after the first attempt to write it failed.",
+  "ttft_ms": 5844,
+  "type": "result",
+  "duration_ms": 20705,
+  "uuid": "f45015f5-1465-48d0-80ea-165423c8d416",
+  "ttft_stream_ms": 947,
+  "time_to_request_ms": 238,
+  "time_to_request_phases_ms": {
+    "other": 4,
+    "system_prompt": 137,
+    "resume_other": 0,
+    "process_user_input": 2,
+    "input_attachments": 7,
+    "input_hooks": 2,
+    "conversation_append": 1,
+    "transcript_persist": 11,
+    "tool_pool_refresh": 2,
+    "init_message": 25,
+    "init_frame_send": 2,
+    "engine_pickup": 0,
+    "loop_entry": 4,
+    "message_prep": 1,
+    "model_config_wait": 1,
+    "autocompact": 0,
+    "request_announcements": 2,
+    "query_setup": 0,
+    "model_gates": 0,
+    "tool_schema_build": 18,
+    "message_normalization": 4,
+    "client_creation": 3,
+    "request_build": 12
+  },
+  "turn_start_resume_kind": "none",
+  "process_turn_index": 0,
+  "time_to_request_loop_lag_ms": 1,
+  "time_to_request_cpu_ms": 453,
+  "time_to_request_major_faults": 2529,
+  "input_attachments_detail": {
+    "slowest_producer": "changed_files",
+    "slowest_producer_ms": 4,
+    "cpu_ms": 16,
+    "major_faults": 63,
+    "changed_files_reread": 0,
+    "setup_ms": 0,
+    "prompt_producers_ms": 0,
+    "ambient_start_ms": 2,
+    "ambient_wait_ms": 3,
+    "render_ms": 0,
+    "producers": 45,
+    "token_counts": 0
+  },
+  "tool_schema_build_detail": {
+    "betas_ms": 0,
+    "waits_ms": 5,
+    "placement_ms": 3,
+    "render_ms": 10,
+    "after_ms": 0,
+    "other_ms": 0,
+    "tools": 15,
+    "new_schemas": 15
+  },
+  "message_normalization_detail": {
+    "before_ms": 0,
+    "normalize_ms": 3,
+    "images_ms": 1,
+    "post_process_ms": 0,
+    "after_ms": 0,
+    "other_ms": 0,
+    "messages": 75,
+    "wire_messages": 33
+  },
+  "request_build_detail": {
+    "records_ms": 0,
+    "system_ms": 2,
+    "headers_ms": 0,
+    "cache_break_record_ms": 6,
+    "plans_ms": 1,
+    "retry_setup_ms": 0,
+    "sent_build_ms": 2,
+    "record_attempt_ms": 1,
+    "other_ms": 0,
+    "sent_build_safety_context_ms": 0,
+    "sent_build_cache_breakpoints_ms": 0,
+    "sent_build_surrogate_scan_ms": 1
+  },
+  "first_content_frame_ms": 947,
+  "queued_turn_count": 0,
+  "result_index": 0,
+  "credential_expires_at": "2026-12-26T00:58:34.242Z"
+}

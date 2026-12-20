@@ -1,0 +1,208 @@
+{
+  "duration_api_ms": 187804,
+  "stop_reason": "end_turn",
+  "session_id": "69bd2b59-ae0d-4e72-9341-1cb844381a11",
+  "total_cost_usd": 0.7381369,
+  "usage": {
+    "input_tokens": 38,
+    "cache_creation_input_tokens": 68142,
+    "cache_read_input_tokens": 1451429,
+    "output_tokens": 32035,
+    "output_tokens_details": {
+      "thinking_tokens": 7289
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 68142,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 930,
+        "cache_read_input_tokens": 97155,
+        "cache_creation_input_tokens": 209,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 209
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "modelUsage": {
+    "claude-sonnet-5-5": {
+      "inputTokens": 38,
+      "outputTokens": 32035,
+      "cacheReadInputTokens": 1451429,
+      "cacheCreationInputTokens": 68142,
+      "webSearchRequests": 0,
+      "costUSD": 0.7381369,
+      "contextWindow": 1000000,
+      "maxOutputTokens": 128000,
+      "thinkingTokens": 7289,
+      "cacheCreationEphemeral5mInputTokens": 0,
+      "cacheCreationEphemeral1hInputTokens": 68142,
+      "canonicalModel": "claude-sonnet-5-5",
+      "provider": "firstParty",
+      "costBasis": "list"
+    }
+  },
+  "permission_denials": [
+    {
+      "tool_name": "Bash",
+      "tool_use_id": "toolu_0178Cb2CLAtMxzcECkykX8qP",
+      "tool_input": {
+        "command": "cat >> test/store.test.ts <<'EOF'\n\ndescribe('soft delete', () => {\n  const ids = (docs: { id: string }[]) => docs.map((d) => d.id)\n  const withDocs = (now: () => number = () => 0) => {\n    const s = createStore(now)\n    s.createCollection('c', { indexes: ['tag'] })\n    for (const id of ['a', 'b', 'c', 'd']) s.insert('c', { id, tag: 't' })\n    return s\n  }\n\n  test('softRemove hides: true once, false when hidden or missing', () => {\n    const s = withDocs()\n    assert.equal(s.softRemove('c', 'b'), true)\n    assert.equal(s.softRemove('c', 'b'), false)\n    assert.equal(s.softRemove('c', 'zz'), false)\n    assert.throws(() => s.softRemove('nope', 'b'), NotFoundError)\n  })\n  test('a hidden document is missing for get, find, count and update', () => {\n    const s = withDocs()\n    s.softRemove('c', 'b')\n    assert.equal(s.get('c', 'b'), undefined)\n    assert.deepEqual(ids(s.find('c')), ['a', 'c', 'd'])\n    assert.equal(s.count('c'), 3)\n    assert.throws(() => s.update('c', 'b', { x: 1 }), NotFoundError)\n  })\n  test('indexes stay right: an indexed query neither finds nor counts hidden documents', () => {\n    const s = withDocs()\n    s.softRemove('c', 'b')\n    assert.deepEqual(ids(s.find('c', { filter: { tag: 't' } })), ['a', 'c', 'd'])\n    assert.equal(s.count('c', { tag: 't' }), 3)\n    assert.deepEqual(ids(s.find('c', { filter: { tag: 't' } }, { includeDeleted: true })), ['a', 'b', 'c', 'd'])\n    s.restore('c', 'b')\n    assert.deepEqual(ids(s.find('c', { filter: { tag: 't' } })), ['a', 'b', 'c', 'd'])\n  })\n  test('insert of a hidden id conflicts, also for generated ids', () => {\n    const s = createStore(() => 0)\n    s.createCollection('c')\n    s.insert('c', {}) // d1\n    s.softRemove('c', 'd1')\n    assert.throws(() => s.insert('c', { id: 'd1' }), ConflictError)\n    assert.equal(s.insert('c', {}).id, 'd2')\n  })\n  test('includeDeleted returns hidden documents in insertion order, with query, sort and paging', () => {\n    const s = withDocs()\n    s.softRemove('c', 'b')\n    s.softRemove('c', 'd')\n    assert.deepEqual(ids(s.find('c', {}, { includeDeleted: true })), ['a', 'b', 'c', 'd'])\n    assert.deepEqual(ids(s.find('c', {}, { includeDeleted: false })), ['a', 'c'])\n    assert.deepEqual(ids(s.find('c', { filter: { id: { $in: ['b', 'c'] } } }, { includeDeleted: true })), ['b', 'c'])\n    assert.deepEqual(ids(s.find('c', { sort: [{ field: 'id', dir: 'desc' }], offset: 1, limit: 2 }, { includeDeleted: true })), ['c', 'b'])\n    assert.equal(s.count('c'), 2)\n  })\n  test('restore shows the document again in its old place, unchanged', () => {\n    const s = withDocs()\n    const before = s.get('c', 'b')\n    s.softRemove('c', 'b')\n    s.insert('c', { id: 'e' })\n    assert.deepEqual(s.restore('c', 'b'), before)\n    assert.deepEqual(s.get('c', 'b'), before)\n    assert.deepEqual(ids(s.find('c')), ['a', 'b', 'c', 'd', 'e'])\n    assert.deepEqual(ids(s.find('c', { filter: { tag: 't' } })), ['a', 'b', 'c', 'd'])\n  })\n  test('restore throws NotFoundError unless the document is hidden', () => {\n    const s = withDocs()\n    assert.throws(() => s.restore('c', 'a'), NotFoundError)\n    assert.throws(() => s.restore('c', 'zz'), NotFoundError)\n    assert.throws(() => s.restore('nope', 'a'), NotFoundError)\n    s.softRemove('c', 'a')\n    s.restore('c', 'a')\n    assert.throws(() => s.restore('c', 'a'), NotFoundError)\n  })\n  test('remove still removes for good, hidden or live', () => {\n    const s = withDocs()\n    assert.equal(s.remove('c', 'a'), true)\n    s.softRemove('c', 'b')\n    assert.equal(s.remove('c', 'b'), true)\n    assert.equal(s.remove('c', 'b'), false)\n    assert.throws(() => s.restore('c', 'b'), NotFoundError)\n    assert.deepEqual(ids(s.find('c', {}, { includeDeleted: true })), ['c', 'd'])\n    s.insert('c', { id: 'b' }) // the id is free again\n  })\n  test('purgeDeleted removes documents hidden at least olderThanMs ago and counts them', () => {\n    const clock = { t: 100 }\n    const s = withDocs(() => clock.t)\n    s.softRemove('c', 'a') // hidden at 100\n    clock.t = 150\n    s.softRemove('c', 'b') // hidden at 150\n    clock.t = 200\n    assert.equal(s.purgeDeleted(101), 0)\n    assert.equal(s.purgeDeleted(100), 1) // a: exactly 100 ago\n    assert.throws(() => s.restore('c', 'a'), NotFoundError)\n    assert.equal(s.purgeDeleted(100), 0)\n    assert.equal(s.restore('c', 'b').id, 'b')\n    s.softRemove('c', 'c')\n    assert.equal(s.purgeDeleted(0), 1)\n    assert.deepEqual(ids(s.find('c', {}, { includeDeleted: true })), ['b', 'd'])\n  })\n  test('purgeDeleted spans collections and frees the id', () => {\n    const s = createStore(() => 0)\n    s.createCollection('x')\n    s.createCollection('y')\n    s.insert('x', { id: '1' })\n    s.insert('y', { id: '1' })\n    s.softRemove('x', '1')\n    s.softRemove('y', '1')\n    assert.equal(s.purgeDeleted(0), 2)\n    s.insert('x', { id: '1' })\n  })\n  test('soft-remove and restore are reported as events; purge as remove', () => {\n    const s = withDocs()\n    const events: ChangeEvent[] = []\n    s.onChange((e) => events.push(e))\n    s.softRemove('c', 'a')\n    s.softRemove('c', 'a') // nothing hidden: no event\n    s.restore('c', 'a')\n    s.softRemove('c', 'a')\n    s.purgeDeleted(0)\n    assert.deepEqual(\n      events.map((e) => `${e.type}:${e.id}`),\n      ['soft-remove:a', 'restore:a', 'soft-remove:a', 'remove:a'],\n    )\n  })\n  test('a failed transaction undoes softRemove, restore and purge, order and indexes included', () => {\n    const s = withDocs()\n    s.softRemove('c', 'c')\n    const events: ChangeEvent[] = []\n    s.onChange((e) => events.push(e))\n    assert.throws(() =>\n      s.transaction((tx) => {\n        tx.softRemove('c', 'a')\n        tx.restore('c', 'c')\n        tx.softRemove('c', 'd')\n        tx.purgeDeleted(0)\n        throw new Error('boom')\n      }),\n    )\n    assert.deepEqual(ids(s.find('c')), ['a', 'b', 'd'])\n    assert.deepEqual(ids(s.find('c', { filter: { tag: 't' } })), ['a', 'b', 'd'])\n    assert.deepEqual(ids(s.find('c', {}, { includeDeleted: true })), ['a', 'b', 'c', 'd'])\n    assert.equal(s.restore('c', 'c').id, 'c')\n    assert.deepEqual(ids(s.find('c')), ['a', 'b', 'c', 'd'])\n    assert.deepEqual(events.map((e) => e.type), ['restore'])\n  })\n  test('a committed transaction emits soft-remove and restore in order', () => {\n    const s = withDocs()\n    const events: string[] = []\n    s.onChange((e) => events.push(`${e.type}:${e.id}`))\n    s.transaction((tx) => {\n      tx.softRemove('c', 'a')\n      tx.restore('c', 'a')\n    })\n    assert.deepEqual(events, ['soft-remove:a', 'restore:a'])\n  })\n  test('hiding keeps the version; the hidden time is when it was hidden, not when restored', () => {\n    const clock = { t: 0 }\n    const s = withDocs(() => clock.t)\n    s.update('c', 'a', { x: 1 })\n    s.softRemove('c', 'a')\n    clock.t = 500\n    assert.equal(s.restore('c', 'a')._v, 2)\n    clock.t = 600\n    s.softRemove('c', 'a')\n    assert.equal(s.purgeDeleted(100), 0) // hidden again at 600, not 0\n  })\n})\nEOF\nnode --test test/store.test.ts 2>&1 | grep -E \"^ℹ (pass|fail)|✖\" | head"
+      }
+    },
+    {
+      "tool_name": "Bash",
+      "tool_use_id": "toolu_0153Lc17TXKKt76ahdAa8vb3",
+      "tool_input": {
+        "command": "S=\"<HOME>/AppData/Local/Temp/claude/s/865255553399/scratchpad/store-soft.txt\"; sed -i \"s/\\['b', 'd', 'a'\\].sort()/['a', 'b', 'd']/\" \"$S\"; cat \"$S\" >> test/store.test.ts; node --test test/store.test.ts 2>&1 | grep -E \"^ℹ (pass|fail)|✖\" | head -20"
+      }
+    },
+    {
+      "tool_name": "Bash",
+      "tool_use_id": "toolu_01KanRCdjKiss2DEtoQ8FNG4",
+      "tool_input": {
+        "command": "node - <<'EOF'\nconst fs = require('fs')\nconst rep = (f, pairs) => { let s = fs.readFileSync(f, 'utf8'); for (const [a, b] of pairs) { if (!s.includes(a)) throw new Error('missing: ' + a); s = s.replace(a, () => b) } fs.writeFileSync(f, s) }\nrep('src/types.ts', [\n  [\"export type ChangeEvent = { type: 'insert' | 'update' | 'remove'; coll: string; id: string }\",\n   \"export type ChangeEvent = {\\n  type: 'insert' | 'update' | 'remove' | 'soft-remove' | 'restore'\\n  coll: string\\n  id: string\\n}\\n\\nexport type FindOptions = { includeDeleted?: boolean }\"],\n  [\"  remove(coll: string, id: string): boolean\\n  find(coll: string, query?: Query): Doc[]\",\n   \"  remove(coll: string, id: string): boolean\\n  /** Hides a live document; true when one was hidden. */\\n  softRemove(coll: string, id: string): boolean\\n  /** Shows a hidden document again, in its old place. Throws NotFoundError when it is not hidden. */\\n  restore(coll: string, id: string): Doc\\n  /** Removes for good the documents hidden at least olderThanMs ago, in every collection; returns how many. */\\n  purgeDeleted(olderThanMs: number): number\\n  find(coll: string, query?: Query, opts?: FindOptions): Doc[]\"],\n])\nrep('src/index.ts', [[\"  Filter,\\n\", \"  Filter,\\n  FindOptions,\\n\"]])\nrep('src/store.ts', [\n  [\"import type { ChangeEvent, Doc, Filter, Query, Store } from './types.ts'\", \"import type { ChangeEvent, Doc, Filter, FindOptions, Query, Store } from './types.ts'\"],\n  [\"type Collection = {\", \"// A hidden document keeps its entry (and seq) and when it was hidden.\\ntype Hidden = { entry: Entry; at: number }\\n\\ntype Collection = {\"],\n  [\"  docs: Map<string, Entry>\\n  nextId\", \"  docs: Map<string, Entry>\\n  deleted: Map<string, Hidden>\\n  nextId\"],\n  [\"createStore(_now: () => number)\", \"createStore(now: () => number)\"],\n  [\"  const candidates =\", \"  const reorder = (c: Collection) => {\\n    c.docs = new Map([...c.docs].sort((a, b) => a[1].seq - b[1].seq))\\n  }\\n  const isUsed = (c: Collection, id: string) => c.docs.has(id) || c.deleted.has(id)\\n\\n  const candidates =\"],\n  [\"    for (const c of t.reordered) {\\n      c.docs = new Map([...c.docs].sort((a, b) => a[1].seq - b[1].seq))\\n    }\", \"    for (const c of t.reordered) reorder(c)\"],\n  [\"        docs: new Map(),\\n\", \"        docs: new Map(),\\n        deleted: new Map(),\\n\"],\n  [\"typeof given === 'string' && c.docs.has(given)\", \"typeof given === 'string' && isUsed(c, given)\"],\n  [\"while (c.docs.has(`d${c.nextId}`))\", \"while (isUsed(c, `d${c.nextId}`))\"],\n  [\"      const entry = c.docs.get(id)\\n      if (!entry) return false\\n      drop(c, entry)\\n      const current = tx\\n      logUndo(() => {\\n        put(c, entry)\\n        current?.reordered.add(c)\\n      })\\n      emit({ type: 'remove', coll, id })\\n      return true\\n    },\\n\\n    find(coll, query?: Query) {\\n      const c = collectionOf(coll)\\n      const q = compileQuery(query)\\n      let found = matching(c, q)\\n\",\n   `      const entry = c.docs.get(id)\n      if (entry) {\n        drop(c, entry)\n        const current = tx\n        logUndo(() => {\n          put(c, entry)\n          current?.reordered.add(c)\n        })\n      } else {\n        const hidden = c.deleted.get(id)\n        if (!hidden) return false\n        c.deleted.delete(id)\n        logUndo(() => c.deleted.set(id, hidden))\n      }\n      emit({ type: 'remove', coll, id })\n      return true\n    },\n\n    softRemove(coll, id) {\n      const c = collectionOf(coll)\n      const entry = c.docs.get(id)\n      if (!entry) return false\n      drop(c, entry)\n      c.deleted.set(id, { entry, at: now() })\n      const current = tx\n      logUndo(() => {\n        c.deleted.delete(id)\n        put(c, entry)\n        current?.reordered.add(c)\n      })\n      emit({ type: 'soft-remove', coll, id })\n      return true\n    },\n\n    restore(coll, id) {\n      const c = collectionOf(coll)\n      const hidden = c.deleted.get(id)\n      if (!hidden) throw new NotFoundError(\\`no deleted document \"\\${id}\" in \"\\${coll}\"\\`)\n      c.deleted.delete(id)\n      put(c, hidden.entry)\n      reorder(c) // back to its old place\n      logUndo(() => {\n        drop(c, hidden.entry)\n        c.deleted.set(id, hidden)\n      })\n      emit({ type: 'restore', coll, id })\n      return copy(hidden.entry.doc)\n    },\n\n    purgeDeleted(olderThanMs) {\n      const t = now()\n      let purged = 0\n      for (const [coll, c] of collections) {\n        for (const [id, hidden] of [...c.deleted]) {\n          if (t - hidden.at < olderThanMs) continue\n          c.deleted.delete(id)\n          logUndo(() => c.deleted.set(id, hidden))\n          emit({ type: 'remove', coll, id })\n          purged++\n        }\n      }\n      return purged\n    },\n\n    find(coll, query?: Query, opts: FindOptions = {}) {\n      const c = collectionOf(coll)\n      const q = compileQuery(query)\n      let found = matching(c, q)\n      if (opts.includeDeleted) {\n        for (const { entry } of c.deleted.values()) if (q.matches(entry.doc)) found.push(entry)\n        found.sort((a, b) => a.seq - b.seq)\n      }\n`],\n])\nEOF\nsed -n 1,60p src/query.ts | grep -n \"export\\|matches\\|compare\" ; grep -n \"CompiledFilter\\|CompiledQuery\" src/query.ts"
+      }
+    },
+    {
+      "tool_name": "Bash",
+      "tool_use_id": "toolu_01JoiTRxq6opbwooaZueEzrB",
+      "tool_input": {
+        "command": "cd \"<HOME>/Desktop/eval/ablation-eval/results/plat/runs/xl-platform-skills/repo-mxvtlbei\" && sed -i \"s/const USERS = { root: 'admin', ed: 'editor', vi: 'viewer' } as const/const USERS = { root: 'admin', ed: 'editor', ed2: 'editor', vi: 'viewer' } as const/\" test/platform.test.ts && node \"<HOME>/AppData/Local/Temp/claude/s/865255553399/scratchpad/patch-platform-tests.cjs\" && node --test test/platform.test.ts 2>&1 | grep -E \"^ℹ (pass|fail)|^  ✖|^    ✖\" | head -40"
+      }
+    }
+  ],
+  "terminal_reason": "completed",
+  "fast_mode_state": "off",
+  "fast_mode_disabled_reason": "sdk_opt_in_required",
+  "subagent_stats": {
+    "spawned": 0,
+    "requested": {
+      "background": 0,
+      "foreground": 0,
+      "unset": 0
+    },
+    "started_in_background": 0,
+    "max_depth": 0,
+    "spawned_by_subagents": 0,
+    "completed": 0,
+    "failed": 0,
+    "killed": {
+      "parent": 0,
+      "user": 0,
+      "system": 0
+    },
+    "refused": {
+      "depth_limit": 0,
+      "concurrency_limit": 0,
+      "budget": 0
+    },
+    "by_type": {}
+  },
+  "safety_stops": 0,
+  "is_error": false,
+  "num_turns": 23,
+  "subtype": "success",
+  "api_error_status": null,
+  "result": "Soft delete and ownership are both in. The full gate is green: 147 tests pass (115 before), typecheck is clean and lint is clean. I wrote each new test first and ran it red. I haven't committed anything.\n\n**What changed**\n- **`src/store.ts` and `src/types.ts`:**\n  - Hidden documents leave the live map and the indexes, so `get`, `find`, `count` and the indexed queries never see them.\n  - Their insertion position is kept, so `restore` puts them back in their old place.\n  - `includeDeleted` merges hidden documents back in insertion order.\n  - A failed transaction undoes `softRemove`, `restore` and `purgeDeleted`.\n- **`src/api.ts`:**\n  - `DELETE` and the `/tx` `remove` op now hide the document, and `POST /c/:coll/:id/restore` is new.\n  - `_owner` is set from the requester on insert and stripped from patches.\n  - The ownership check runs on PATCH, DELETE, restore and the `/tx` update and remove ops.\n- **`src/platform.ts`:** the `purge-deleted` job runs every 1000 ms and calls `purgeDeleted(86400000)`.\n\n**Choices where the spec was silent**\n- **Check order:** 404, then 403, then 400. A stranger editor patching someone else's document with a bad body gets 403.\n- **Restore of a live document:** it returns 404 even for a non-owner, because \"not hidden\" takes priority over ownership.\n- **Purge events:** `purgeDeleted` emits one `remove` event per document, and the audit log records them as `system` through the job.\n- **Admin patches:** an admin's `_owner` in a patch is also ignored. The spec says `PATCH` ignores it, so I applied that to everyone.\n- **Hidden documents and the ttl sweep:** hidden documents are not swept by `ttl-sweep`. The purge job handles them.\n\n**Existing tests I changed.** The spec changes these behaviours, so I updated the expectations. I didn't weaken any.\n- Inserted documents now carry `_owner`.\n- A `DELETE` is logged as `soft-remove` in the audit.\n- The job list now includes `purge-deleted`, and `runDue` runs it after `ttl-sweep`.\n- I added a second editor, `ed2`, to the test users.\n\n`restore` re-sorts the collection's map each time, so it costs O(n log n). That's fine at this scale.",
+  "ttft_ms": 1106,
+  "type": "result",
+  "duration_ms": 208102,
+  "uuid": "43d12204-72d1-4c53-8e88-b16c3fa238e5",
+  "ttft_stream_ms": 1011,
+  "time_to_request_ms": 252,
+  "time_to_request_phases_ms": {
+    "other": 9,
+    "system_prompt": 120,
+    "resume_other": 0,
+    "process_user_input": 3,
+    "input_attachments": 17,
+    "input_hooks": 2,
+    "conversation_append": 1,
+    "transcript_persist": 19,
+    "tool_pool_refresh": 2,
+    "init_message": 23,
+    "init_frame_send": 4,
+    "engine_pickup": 1,
+    "loop_entry": 5,
+    "message_prep": 3,
+    "model_config_wait": 1,
+    "autocompact": 1,
+    "request_announcements": 7,
+    "query_setup": 0,
+    "model_gates": 0,
+    "tool_schema_build": 22,
+    "message_normalization": 2,
+    "client_creation": 2,
+    "request_build": 8
+  },
+  "turn_start_resume_kind": "none",
+  "process_turn_index": 0,
+  "time_to_request_loop_lag_ms": 52,
+  "time_to_request_cpu_ms": 313,
+  "time_to_request_major_faults": 3275,
+  "input_attachments_detail": {
+    "slowest_producer": "skill_listing",
+    "slowest_producer_ms": 12,
+    "cpu_ms": 31,
+    "major_faults": 221,
+    "setup_ms": 0,
+    "prompt_producers_ms": 0,
+    "ambient_start_ms": 2,
+    "ambient_wait_ms": 12,
+    "render_ms": 1,
+    "producers": 45,
+    "token_counts": 0
+  },
+  "tool_schema_build_detail": {
+    "betas_ms": 0,
+    "waits_ms": 10,
+    "placement_ms": 0,
+    "render_ms": 11,
+    "after_ms": 1,
+    "other_ms": 0,
+    "tools": 15,
+    "new_schemas": 15
+  },
+  "message_normalization_detail": {
+    "before_ms": 0,
+    "normalize_ms": 1,
+    "images_ms": 1,
+    "post_process_ms": 0,
+    "after_ms": 0,
+    "other_ms": 0,
+    "messages": 11,
+    "wire_messages": 2
+  },
+  "request_build_detail": {
+    "records_ms": 0,
+    "system_ms": 1,
+    "headers_ms": 1,
+    "cache_break_record_ms": 2,
+    "plans_ms": 1,
+    "retry_setup_ms": 0,
+    "sent_build_ms": 2,
+    "record_attempt_ms": 1,
+    "other_ms": 0,
+    "sent_build_safety_context_ms": 0,
+    "sent_build_cache_breakpoints_ms": 0,
+    "sent_build_surrogate_scan_ms": 1
+  },
+  "first_content_frame_ms": 1011,
+  "queued_turn_count": 0,
+  "result_index": 0,
+  "credential_expires_at": "2026-12-26T00:58:34.242Z"
+}

@@ -1,0 +1,196 @@
+{
+  "duration_api_ms": 226960,
+  "stop_reason": "end_turn",
+  "session_id": "c9f6b0a4-84ee-4550-98f2-8f3d37e9cc3c",
+  "total_cost_usd": 0.8278561,
+  "usage": {
+    "input_tokens": 19,
+    "cache_creation_input_tokens": 9971,
+    "cache_read_input_tokens": 885321,
+    "output_tokens": 7792,
+    "output_tokens_details": {
+      "thinking_tokens": 2515
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 9971,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 429,
+        "cache_read_input_tokens": 92510,
+        "cache_creation_input_tokens": 1007,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 1007
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "modelUsage": {
+    "claude-sonnet-5-5": {
+      "inputTokens": 61,
+      "outputTokens": 33455,
+      "thinkingTokens": 10870,
+      "cacheReadInputTokens": 2360121,
+      "cacheCreationInputTokens": 64293,
+      "cacheCreationEphemeral5mInputTokens": 0,
+      "cacheCreationEphemeral1hInputTokens": 64293,
+      "webSearchRequests": 0,
+      "costUSD": 0.8278561,
+      "contextWindow": 1000000,
+      "maxOutputTokens": 128000,
+      "canonicalModel": "claude-sonnet-5-5",
+      "provider": "firstParty",
+      "costBasis": "list"
+    }
+  },
+  "permission_denials": [
+    {
+      "tool_name": "Bash",
+      "tool_use_id": "toolu_01ArKVDmk5sWPR8cErCwbahz",
+      "tool_input": {
+        "command": "cat > ed.js <<'EOF'\nconst fs=require('fs');let s=fs.readFileSync('src/sheet.ts','utf8').split('\\n');\nconst a=s.findIndex(l=>l.includes('const old = [...cells.values()];'));\nconst b=s.findIndex((l,i)=>i>a&&l.includes('return changed.map(refOf);'));\nconst body=`      const old = [...cells.values()];\n      for (const c of old) if (rowOf(c.key) === MAX_ROW) throw new RangeError('row 9999 is in use');\n      const moved = (e: End): End | null => {\n        if (e.row < at) return e;\n        return e.row + 1 > MAX_ROW ? null : { ...e, row: e.row + 1 };\n      };\n      // Only cells at or below \\`at\\`, and formulas whose text changes, are touched; the rest keep their edges.\n      const before = new Map<number, Value>();\n      const entries: [number, string][] = [];\n      for (const c of old) {\n        const down = rowOf(c.key) >= at;\n        const input = c.input[0] === '=' ? \\`=\\${rewriteRefs(c.input.slice(1), moved)}\\` : c.input;\n        if (!down && input === c.input) continue;\n        before.set(c.key, c.value);\n        entries.push([down ? c.key + 1024 : c.key, input]);\n        removeEdges(c);\n        cells.delete(c.key);\n        grid[rowOf(c.key)][colOf(c.key)] = undefined;\n      }\n      const roots: Cell[] = [];\n      const touched = new Set<number>(before.keys());\n      for (const [key, input] of entries) {\n        install(key, input);\n        touched.add(key);\n        const cell = cells.get(key);\n        if (cell?.ast) roots.push(cell);\n      }\n      recalc(roots);\n      const changed: number[] = [];\n      for (const k of touched) {\n        if (!same(before.get(k) ?? null, cells.get(k)?.value ?? null)) changed.push(k);\n      }\n      changed.sort((x, y) => x - y);`;\ns.splice(a,b-a,...body.split('\\n'));\nfs.writeFileSync('src/sheet.ts',s.join('\\n'));\nEOF\nnode ed.js && rm ed.js && npm test 2>&1 | grep -E \"^ℹ (pass|fail)\"; npm run typecheck 2>&1 | tail -3; npm run lint 2>&1 | tail -5; node \"C:/Users/user/AppData/Local/Temp/claude/s/662216700481/scratchpad/p.ts\""
+      }
+    },
+    {
+      "tool_name": "Bash",
+      "tool_use_id": "toolu_01Pp7qmwBWd4AWQAHGtHpc6H",
+      "tool_input": {
+        "command": "cat >> test/edit.test.ts <<'EOF'\n\ntest('insertRow in the middle equals a sheet built from the new inputs', () => {\n  const s = createSheet();\n  const cells: Record<string, string> = {\n    A1: '1',\n    A2: '=A1+1',\n    A3: '=A2+A6',\n    A6: '5',\n    B1: '=SUM(A1:A2)',\n    B2: '=SUM(A1:A6)+$A$6',\n    B7: '=A1+A7',\n    C9: '=B2*2',\n    D1: '=A1+',\n    D2: '=A6+',\n  };\n  for (const [r, v] of Object.entries(cells)) s.set(r, v);\n  s.insertRow(4);\n  const t = createSheet();\n  for (const [r, v] of Object.entries(cells)) {\n    const row = Number(r.slice(1));\n    t.set(`${r[0]}${row >= 4 ? row + 1 : row}`, v);\n  }\n  assert.equal(s.input('D2'), '=A7+');\n  assert.equal(s.input('B8'), '=A1+A8');\n  for (const col of 'ABCD') {\n    for (let r = 1; r <= 11; r++) {\n      const ref = `${col}${r}`;\n      if (s.input(ref) !== null) assert.deepEqual(s.get(ref), t.get(ref), ref);\n      assert.deepEqual(s.dependents(ref), t.dependents(ref), ref);\n    }\n  }\n});\n\ntest('scale: insertRow near the bottom of a long chain is cheap', () => {\n  const s = createSheet();\n  s.set('A1', '1');\n  for (let r = 2; r <= 9000; r++) s.set(`A${r}`, `=A${r - 1}+1`);\n  const t0 = Date.now();\n  for (let i = 0; i < 200; i++) s.insertRow(8990);\n  assert.equal(s.get('A9200'), 9000);\n  assert.ok(Date.now() - t0 < 4000);\n});\nEOF\nnpm test 2>&1 | grep -E \"^ℹ (pass|fail)|✖|insertRow near|duration\"; npm run typecheck | tail -2; npm run lint | tail -3"
+      }
+    }
+  ],
+  "terminal_reason": "completed",
+  "fast_mode_state": "off",
+  "fast_mode_disabled_reason": "sdk_opt_in_required",
+  "subagent_stats": {
+    "spawned": 0,
+    "requested": {
+      "background": 0,
+      "foreground": 0,
+      "unset": 0
+    },
+    "started_in_background": 0,
+    "max_depth": 0,
+    "spawned_by_subagents": 0,
+    "completed": 0,
+    "failed": 0,
+    "killed": {
+      "parent": 0,
+      "user": 0,
+      "system": 0
+    },
+    "refused": {
+      "depth_limit": 0,
+      "concurrency_limit": 0,
+      "budget": 0
+    },
+    "by_type": {}
+  },
+  "safety_stops": 0,
+  "is_error": false,
+  "num_turns": 10,
+  "subtype": "success",
+  "api_error_status": null,
+  "result": "`insertRow` no longer rebuilds the sheet on each call. Typecheck and lint are clean, and the full suite passes: 38 tests, up from 36.\n\n- **What changed:** it now touches only cells in row `at` or below, plus formulas in earlier rows whose text changes. Every other cell keeps its graph edges and value. Moved cells and changed formulas are re-parsed and the affected part is recalculated. The result list is still built cell by cell, sorted by row, then column.\n- **Speed:** inserting near the bottom of a 9000-cell chain is cheap. 200 inserts at row 8990 run well inside the 4 s limit in a new test. Inserting at the top still re-parses every cell. My earlier benchmark, 50 inserts spread down the chain, dropped from about 4.0 s to 2.7 s, so those are still about 55 ms each.\n- **New tests:** one checks a mid-sheet insert on a sheet that mixes plain, formula and unparsable cells. It covers rewritten text, values and the change list. The other is the near-bottom scale test.\n- **Your two choices:** both were already in the code. References pushed past row 9999 become `#REF`, with the whole range for a range. References in formulas that fail to parse are rewritten when the text can still be read as tokens.",
+  "ttft_ms": 17433,
+  "type": "result",
+  "duration_ms": 90180,
+  "uuid": "c0851c58-d698-4daf-b5ce-093652b819f6",
+  "ttft_stream_ms": 1102,
+  "time_to_request_ms": 292,
+  "time_to_request_phases_ms": {
+    "other": 4,
+    "system_prompt": 140,
+    "resume_other": 0,
+    "process_user_input": 2,
+    "input_attachments": 74,
+    "input_hooks": 2,
+    "conversation_append": 1,
+    "transcript_persist": 16,
+    "tool_pool_refresh": 2,
+    "init_message": 13,
+    "init_frame_send": 1,
+    "engine_pickup": 1,
+    "loop_entry": 3,
+    "message_prep": 1,
+    "model_config_wait": 1,
+    "autocompact": 0,
+    "request_announcements": 2,
+    "query_setup": 0,
+    "model_gates": 0,
+    "tool_schema_build": 15,
+    "message_normalization": 3,
+    "client_creation": 2,
+    "request_build": 9
+  },
+  "turn_start_resume_kind": "none",
+  "process_turn_index": 0,
+  "time_to_request_loop_lag_ms": 20,
+  "time_to_request_cpu_ms": 406,
+  "time_to_request_major_faults": 3114,
+  "input_attachments_detail": {
+    "slowest_producer": "changed_files",
+    "slowest_producer_ms": 64,
+    "cpu_ms": 63,
+    "major_faults": 441,
+    "changed_files_reread": 1,
+    "setup_ms": 3,
+    "prompt_producers_ms": 0,
+    "ambient_start_ms": 5,
+    "ambient_wait_ms": 63,
+    "render_ms": 0,
+    "producers": 45,
+    "token_counts": 0,
+    "changed_files_read_ms": 25
+  },
+  "tool_schema_build_detail": {
+    "betas_ms": 0,
+    "waits_ms": 5,
+    "placement_ms": 2,
+    "render_ms": 7,
+    "after_ms": 0,
+    "other_ms": 1,
+    "tools": 15,
+    "new_schemas": 15
+  },
+  "message_normalization_detail": {
+    "before_ms": 0,
+    "normalize_ms": 3,
+    "images_ms": 0,
+    "post_process_ms": 0,
+    "after_ms": 0,
+    "other_ms": 0,
+    "messages": 115,
+    "wire_messages": 53
+  },
+  "request_build_detail": {
+    "records_ms": 0,
+    "system_ms": 1,
+    "headers_ms": 1,
+    "cache_break_record_ms": 3,
+    "plans_ms": 1,
+    "retry_setup_ms": 0,
+    "sent_build_ms": 2,
+    "record_attempt_ms": 1,
+    "other_ms": 0,
+    "sent_build_safety_context_ms": 0,
+    "sent_build_cache_breakpoints_ms": 0,
+    "sent_build_surrogate_scan_ms": 1
+  },
+  "first_content_frame_ms": 1102,
+  "queued_turn_count": 0,
+  "result_index": 0,
+  "credential_expires_at": "2026-12-26T00:58:34.242Z"
+}

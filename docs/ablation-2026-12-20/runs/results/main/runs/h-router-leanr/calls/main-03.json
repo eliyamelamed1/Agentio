@@ -1,0 +1,188 @@
+{
+  "duration_api_ms": 265769,
+  "stop_reason": "end_turn",
+  "session_id": "c46aa0bb-f85e-4e8d-a070-d74befbb0ca1",
+  "total_cost_usd": 0.8264279,
+  "usage": {
+    "input_tokens": 13,
+    "cache_creation_input_tokens": 8933,
+    "cache_read_input_tokens": 469833,
+    "output_tokens": 7950,
+    "output_tokens_details": {
+      "thinking_tokens": 3945
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 8933,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 560,
+        "cache_read_input_tokens": 81693,
+        "cache_creation_input_tokens": 1040,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 1040
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "modelUsage": {
+    "claude-sonnet-5-5": {
+      "inputTokens": 88,
+      "outputTokens": 35538,
+      "thinkingTokens": 10188,
+      "cacheReadInputTokens": 2196999,
+      "cacheCreationInputTokens": 69186,
+      "cacheCreationEphemeral5mInputTokens": 17048,
+      "cacheCreationEphemeral1hInputTokens": 52138,
+      "webSearchRequests": 0,
+      "costUSD": 0.8264279,
+      "contextWindow": 1000000,
+      "maxOutputTokens": 128000,
+      "canonicalModel": "claude-sonnet-5-5",
+      "provider": "firstParty",
+      "costBasis": "list"
+    }
+  },
+  "permission_denials": [
+    {
+      "tool_name": "Bash",
+      "tool_use_id": "toolu_01MPeJLs66GHe5eZWHnGpUSo",
+      "tool_input": {
+        "command": "cd <HOME>/Desktop/eval/ablation-eval/results/main/runs/h-router-leanr/repo-mxvk5a9j && sed -i 's#r(\"/a/b/c\", \"/a/:x/d\", \"/q/\\*\", \"/a/b/\\*/\", );#r(\"/a/b/c\", \"/a/:x/d\", \"/q/*\", \"/a/b/*\");#' test/router.test.ts && npm test 2>&1 | grep -E \"✖|ℹ (pass|fail)|Error|expected|actual|took\" ; npm run typecheck 2>&1 | tail -3; npm run lint 2>&1 | tail -15"
+      }
+    }
+  ],
+  "terminal_reason": "completed",
+  "fast_mode_state": "off",
+  "fast_mode_disabled_reason": "sdk_opt_in_required",
+  "subagent_stats": {
+    "spawned": 0,
+    "requested": {
+      "background": 0,
+      "foreground": 0,
+      "unset": 0
+    },
+    "started_in_background": 0,
+    "max_depth": 0,
+    "spawned_by_subagents": 0,
+    "completed": 0,
+    "failed": 0,
+    "killed": {
+      "parent": 0,
+      "user": 0,
+      "system": 0
+    },
+    "refused": {
+      "depth_limit": 0,
+      "concurrency_limit": 0,
+      "budget": 0
+    },
+    "by_type": {}
+  },
+  "safety_stops": 0,
+  "is_error": false,
+  "num_turns": 8,
+  "subtype": "success",
+  "api_error_status": null,
+  "result": "The right-length url that fails on one segment is now fast. All 27 tests pass, and `npm run typecheck` and `npm run lint` are clean.\n\n**What I changed in `src/index.ts`:**\n- **Position filter:** for each exact (wildcard-free) pattern length, `add` records which static texts and whether a parameter occur at each segment position.\n- **How a match uses it:** `match` checks each url segment against that index. If some segment fits no pattern at its position, no exact pattern can match, and the walk only enters subtrees that contain a wildcard (a new `hasWild` flag on each node). Wildcard fallbacks still work.\n\n**Timing:** the probe has 16,384 patterns, every level has a static and a parameter branch, and the url has the right length but a bad last segment. It took about 1.5 ms per match before the filter and about 2 µs after. The earlier wrong-length case is still about 1 µs per match.\n\n**Tests:** I added two to `test/router.test.ts`: the lattice case with timing and wildcard fallback, and a case with a failure in the middle and a wildcard deep in a subtree. One of my own expectations was wrong, so I corrected it: `/a/b/d` matches `/a/b/*`, because the static `b` wins at segment 2 and its wildcard then matches.\n\n**Remaining limit:** the filter checks each position separately. A url could fit every position on its own but still match no single pattern. That would need a very large, specially built pattern set with many static/parameter branches at every level. The walk would still visit most of the trie in that case, and I did not build a probe for it.",
+  "ttft_ms": 30178,
+  "type": "result",
+  "duration_ms": 69852,
+  "uuid": "aa83592c-ad76-4854-8c74-c1f6a9ee4dbb",
+  "ttft_stream_ms": 806,
+  "time_to_request_ms": 136,
+  "time_to_request_phases_ms": {
+    "other": 2,
+    "system_prompt": 85,
+    "resume_other": 0,
+    "process_user_input": 0,
+    "input_attachments": 4,
+    "input_hooks": 1,
+    "conversation_append": 0,
+    "transcript_persist": 7,
+    "tool_pool_refresh": 1,
+    "init_message": 11,
+    "init_frame_send": 1,
+    "engine_pickup": 1,
+    "loop_entry": 4,
+    "message_prep": 0,
+    "model_config_wait": 1,
+    "autocompact": 0,
+    "request_announcements": 1,
+    "query_setup": 0,
+    "model_gates": 0,
+    "tool_schema_build": 9,
+    "message_normalization": 2,
+    "client_creation": 1,
+    "request_build": 5
+  },
+  "turn_start_resume_kind": "none",
+  "process_turn_index": 0,
+  "time_to_request_loop_lag_ms": 8,
+  "time_to_request_cpu_ms": 250,
+  "time_to_request_major_faults": 3052,
+  "input_attachments_detail": {
+    "slowest_producer": "changed_files",
+    "slowest_producer_ms": 2,
+    "cpu_ms": 16,
+    "major_faults": 57,
+    "changed_files_reread": 0,
+    "setup_ms": 0,
+    "prompt_producers_ms": 0,
+    "ambient_start_ms": 1,
+    "ambient_wait_ms": 1,
+    "render_ms": 0,
+    "producers": 45,
+    "token_counts": 0
+  },
+  "tool_schema_build_detail": {
+    "betas_ms": 0,
+    "waits_ms": 4,
+    "placement_ms": 1,
+    "render_ms": 4,
+    "after_ms": 0,
+    "other_ms": 0,
+    "tools": 15,
+    "new_schemas": 15
+  },
+  "message_normalization_detail": {
+    "before_ms": 0,
+    "normalize_ms": 2,
+    "images_ms": 0,
+    "post_process_ms": 0,
+    "after_ms": 0,
+    "other_ms": 0,
+    "messages": 130,
+    "wire_messages": 66
+  },
+  "request_build_detail": {
+    "records_ms": 0,
+    "system_ms": 1,
+    "headers_ms": 0,
+    "cache_break_record_ms": 1,
+    "plans_ms": 1,
+    "retry_setup_ms": 0,
+    "sent_build_ms": 1,
+    "record_attempt_ms": 1,
+    "other_ms": 0,
+    "sent_build_safety_context_ms": 0,
+    "sent_build_cache_breakpoints_ms": 0,
+    "sent_build_surrogate_scan_ms": 0
+  },
+  "first_content_frame_ms": 806,
+  "queued_turn_count": 0,
+  "result_index": 0,
+  "credential_expires_at": "2026-12-26T00:58:34.242Z"
+}

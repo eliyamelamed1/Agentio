@@ -1,0 +1,195 @@
+{
+  "duration_api_ms": 203495,
+  "stop_reason": "end_turn",
+  "session_id": "c46aa0bb-f85e-4e8d-a070-d74befbb0ca1",
+  "total_cost_usd": 0.6641866,
+  "usage": {
+    "input_tokens": 23,
+    "cache_creation_input_tokens": 8835,
+    "cache_read_input_tokens": 753112,
+    "output_tokens": 5796,
+    "output_tokens_details": {
+      "thinking_tokens": 1854
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 8835,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 445,
+        "cache_read_input_tokens": 72250,
+        "cache_creation_input_tokens": 1550,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 1550
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "modelUsage": {
+    "claude-sonnet-5-5": {
+      "inputTokens": 75,
+      "outputTokens": 27588,
+      "thinkingTokens": 6243,
+      "cacheReadInputTokens": 1727166,
+      "cacheCreationInputTokens": 60253,
+      "cacheCreationEphemeral5mInputTokens": 17048,
+      "cacheCreationEphemeral1hInputTokens": 43205,
+      "webSearchRequests": 0,
+      "costUSD": 0.6641866,
+      "contextWindow": 1000000,
+      "maxOutputTokens": 128000,
+      "canonicalModel": "claude-sonnet-5-5",
+      "provider": "firstParty",
+      "costBasis": "list"
+    }
+  },
+  "permission_denials": [
+    {
+      "tool_name": "PowerShell",
+      "tool_use_id": "toolu_016oatPBHHLAuxxuyBZcXSMa",
+      "tool_input": {
+        "command": "node \"<HOME>\\AppData\\Local\\Temp\\claude\\s\\584774729723\\scratchpad\\adv.mts\""
+      }
+    },
+    {
+      "tool_name": "Bash",
+      "tool_use_id": "toolu_01QEJFiTxS57MS5ejsz3afbM",
+      "tool_input": {
+        "command": "cd <HOME>/Desktop/eval/ablation-eval/results/main/runs/h-router-leanr/repo-mxvk5a9j && cat >> <HOME>/AppData/Local/Temp/claude/s/584774729723/scratchpad/adv.mts <<'EOF'\nconst r2 = createRouter<number>();\nfor (let m = 0; m < 1 << 14; m++) {\n  const segs = [];\n  for (let i = 0; i < 14; i++) segs.push(m & (1 << i) ? \"a\" : `:p${i}`);\n  r2.add(`/${segs.join(\"/\")}/a`, m);\n}\nconst u3 = `/${Array(14).fill(\"a\").join(\"/\")}/z`;\nconst t3 = Date.now();\nfor (let k = 0; k < 1000; k++) r2.match(u3);\nconsole.log(\"1000 fail-at-last-static ms\", Date.now() - t3);\nEOF\nnode <HOME>/AppData/Local/Temp/claude/s/584774729723/scratchpad/adv.mts; npm test 2>&1 | grep -E \"✖|ℹ (pass|fail)\"; npm run typecheck 2>&1 | tail -3; npm run lint 2>&1 | tail -8"
+      }
+    }
+  ],
+  "terminal_reason": "completed",
+  "fast_mode_state": "off",
+  "fast_mode_disabled_reason": "sdk_opt_in_required",
+  "subagent_stats": {
+    "spawned": 0,
+    "requested": {
+      "background": 0,
+      "foreground": 0,
+      "unset": 0
+    },
+    "started_in_background": 0,
+    "max_depth": 0,
+    "spawned_by_subagents": 0,
+    "completed": 0,
+    "failed": 0,
+    "killed": {
+      "parent": 0,
+      "user": 0,
+      "system": 0
+    },
+    "refused": {
+      "depth_limit": 0,
+      "concurrency_limit": 0,
+      "budget": 0
+    },
+    "by_type": {}
+  },
+  "safety_stops": 0,
+  "is_error": false,
+  "num_turns": 14,
+  "subtype": "success",
+  "api_error_status": null,
+  "result": "The router is finished and all checks pass, except one adversarial case I couldn't speed up.\n\n**Checks:** 25 of 25 tests pass, and `npm run typecheck` and `npm run lint` are clean. The 20,000-pattern, 100,000-match test runs in about 0.25 s.\n\n**Worst-case timing.** I used 16,384 patterns where every level has both a static and a parameter branch.\n- **Wrong-length urls:** these took about 1.5 ms per match, so 100,000 of them would take minutes. I added a length prune: each node records the range of remaining segments its patterns can use, and a branch is skipped when the url is outside that range. This case now takes about 1 µs per match.\n- **Right length, wrong last segment:** a url with the right number of segments that fails only on a static last segment still takes about 1.5 ms per match. A match visits at most each trie node once, and in this set that is most of the trie. A fix would need a different index, such as a suffix filter, and I judged that too complex for a contrived input. Ordinary pattern sets don't have this shape.\n\n**Changes this round:** the prune in `src/index.ts`, and one new test in `test/router.test.ts` for prune correctness on a 4,096-pattern lattice with a wildcard fallback. The two probe scripts are in the scratchpad folder and are not part of the repo.",
+  "ttft_ms": 1642,
+  "type": "result",
+  "duration_ms": 59768,
+  "uuid": "cc915bf7-5b9f-4250-a6ca-99ae6cf7c94d",
+  "ttft_stream_ms": 1256,
+  "time_to_request_ms": 113,
+  "time_to_request_phases_ms": {
+    "other": 2,
+    "system_prompt": 69,
+    "resume_other": 0,
+    "process_user_input": 0,
+    "input_attachments": 4,
+    "input_hooks": 0,
+    "conversation_append": 0,
+    "transcript_persist": 7,
+    "tool_pool_refresh": 0,
+    "init_message": 11,
+    "init_frame_send": 1,
+    "engine_pickup": 0,
+    "loop_entry": 3,
+    "message_prep": 1,
+    "model_config_wait": 0,
+    "autocompact": 0,
+    "request_announcements": 1,
+    "query_setup": 0,
+    "model_gates": 0,
+    "tool_schema_build": 8,
+    "message_normalization": 1,
+    "client_creation": 2,
+    "request_build": 3
+  },
+  "turn_start_resume_kind": "none",
+  "process_turn_index": 0,
+  "time_to_request_loop_lag_ms": 1,
+  "time_to_request_cpu_ms": 109,
+  "time_to_request_major_faults": 2717,
+  "input_attachments_detail": {
+    "slowest_producer": "changed_files",
+    "slowest_producer_ms": 2,
+    "cpu_ms": 0,
+    "major_faults": 98,
+    "changed_files_reread": 0,
+    "setup_ms": 0,
+    "prompt_producers_ms": 0,
+    "ambient_start_ms": 1,
+    "ambient_wait_ms": 1,
+    "render_ms": 0,
+    "producers": 45,
+    "token_counts": 0
+  },
+  "tool_schema_build_detail": {
+    "betas_ms": 0,
+    "waits_ms": 3,
+    "placement_ms": 1,
+    "render_ms": 4,
+    "after_ms": 0,
+    "other_ms": 0,
+    "tools": 15,
+    "new_schemas": 15
+  },
+  "message_normalization_detail": {
+    "before_ms": 0,
+    "normalize_ms": 1,
+    "images_ms": 0,
+    "post_process_ms": 0,
+    "after_ms": 0,
+    "other_ms": 0,
+    "messages": 88,
+    "wire_messages": 42
+  },
+  "request_build_detail": {
+    "records_ms": 0,
+    "system_ms": 1,
+    "headers_ms": 0,
+    "cache_break_record_ms": 1,
+    "plans_ms": 0,
+    "retry_setup_ms": 0,
+    "sent_build_ms": 1,
+    "record_attempt_ms": 0,
+    "other_ms": 0,
+    "sent_build_safety_context_ms": 0,
+    "sent_build_cache_breakpoints_ms": 0,
+    "sent_build_surrogate_scan_ms": 0
+  },
+  "first_content_frame_ms": 1279,
+  "queued_turn_count": 0,
+  "result_index": 0,
+  "credential_expires_at": "2026-12-26T00:58:34.242Z"
+}

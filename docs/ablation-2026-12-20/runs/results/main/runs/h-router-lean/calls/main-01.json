@@ -1,0 +1,183 @@
+{
+  "duration_api_ms": 96337,
+  "stop_reason": "end_turn",
+  "session_id": "b3dd9b59-06d1-40b7-b6d0-6773159e615d",
+  "total_cost_usd": 0.34268029999999994,
+  "usage": {
+    "input_tokens": 22,
+    "cache_creation_input_tokens": 29927,
+    "cache_read_input_tokens": 550096,
+    "output_tokens": 12227,
+    "output_tokens_details": {
+      "thinking_tokens": 1625
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 29927,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 391,
+        "cache_read_input_tokens": 56597,
+        "cache_creation_input_tokens": 546,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 546
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "modelUsage": {
+    "claude-sonnet-5-5": {
+      "inputTokens": 32,
+      "outputTokens": 14045,
+      "cacheReadInputTokens": 576208,
+      "cacheCreationInputTokens": 39862,
+      "webSearchRequests": 0,
+      "costUSD": 0.34268029999999994,
+      "contextWindow": 1000000,
+      "maxOutputTokens": 128000,
+      "thinkingTokens": 2377,
+      "cacheCreationEphemeral5mInputTokens": 9935,
+      "cacheCreationEphemeral1hInputTokens": 29927,
+      "canonicalModel": "claude-sonnet-5-5",
+      "provider": "firstParty",
+      "costBasis": "list"
+    }
+  },
+  "permission_denials": [
+    {
+      "tool_name": "Bash",
+      "tool_use_id": "toolu_015FX3cMXLvXqsF8qwx3cekY",
+      "tool_input": {
+        "command": "mkdir -p .lean && cat > .lean/PLAN.md <<'EOF'\n# Plan\nFiles: src/index.ts (router), test/router.test.ts.\nStructure: trie. Node = { statics: Map<string,Node>, param?: Node, wild?: Entry, entry?: Entry }.\nEntry = { value, names: string[] (param names in order) }.\nShape = path in trie (param child is one slot, names ignored) -> clash = entry/wild already set at that spot.\nadd: validate fully first (no mutation), then insert. Cost O(segments).\nmatch: strip ?/#, require leading '/', drop one trailing '/', split; any empty segment -> null.\n DFS with backtracking: static, then param, then wildcard (needs >=1 segment left). Cost O(depth * branching), not O(patterns).\nParam values: decodeURIComponent, raw on throw. Wildcard: raw segments joined by '/'.\nEdge: \"/\" root = entry on root; \"//\" pattern -> empty segment error; \"__proto__\" param name set via defineProperty.\nTests: every rule, backtracking example, clash cases, no-mutation on throw, 20k patterns x 100k matches < 5s.\nEOF"
+      }
+    },
+    {
+      "tool_name": "Bash",
+      "tool_use_id": "toolu_01AYhANnMuyKd95eBhtbgAS2",
+      "tool_input": {
+        "command": "node -e '\nconst fs=require(\"fs\");let s=fs.readFileSync(\"src/index.ts\",\"utf8\");\ns=s.replace(`    let body = pattern.slice(1);\n    if (body.endsWith(\"/\")) body = body.slice(0, -1);\n    const segs = body === \"\" ? [] : body.split(\"/\");`,`    const segs = splitPath(pattern);`);\ns=s.replace(`    u = u.slice(1);\n    if (u.endsWith(\"/\")) u = u.slice(0, -1);\n    const segs = u === \"\" ? [] : u.split(\"/\");\n`,`    const segs = splitPath(u);\n`);\ns=s.replace(\"function decode(\",`// Input starts with \"/\". \"/\" is the root (no segments); otherwise one trailing \"/\" is dropped\n// and the rest is split, so \"//\" gives one empty segment.\nfunction splitPath(p: string): string[] {\n  if (p === \"/\") return [];\n  const body = p.endsWith(\"/\") ? p.slice(1, -1) : p.slice(1);\n  return body.split(\"/\");\n}\n\nfunction decode(`);\ns=s.replace(\"function walk(node: Node<T>, segs: string[], i: number, out: string[]): Entry<T> | null {\\n    if (i === segs.length) return node.entry;\",\n\"function walk(node: Node<T>, segs: string[], i: number, out: string[], dead: Set<Node<T>>): Entry<T> | null {\\n    if (i === segs.length) return node.entry;\\n    if (dead.has(node)) return null;\");\ns=s.replace(\"walk(s, segs, i + 1, out)\",\"walk(s, segs, i + 1, out, dead)\").replace(\"walk(node.param, segs, i + 1, out)\",\"walk(node.param, segs, i + 1, out, dead)\");\ns=s.replace(\"      return node.wild;\\n    }\\n    return null;\",\"      return node.wild;\\n    }\\n    dead.add(node);\\n    return null;\");\ns=s.replace(\"walk(root, segs, 0, out)\",\"walk(root, segs, 0, out, new Set())\");\nfs.writeFileSync(\"src/index.ts\",s)'\ncat >> test/router.test.ts <<'EOF'\n\ntest(\"backtracking is not exponential\", () => {\n  const router = createRouter<number>();\n  const n = 40;\n  router.add(`/${\"a/\".repeat(n)}x`, 1);\n  router.add(`/${\":p/\".repeat(n)}y`, 2);\n  const t = Date.now();\n  assert.equal(router.match(`/${\"a/\".repeat(n)}z`), null);\n  assert.equal(router.match(`/${\"a/\".repeat(n)}y`)?.value, 2);\n  assert.ok(Date.now() - t < 500);\n});\n\ntest(\"slash edge cases\", () => {\n  assert.throws(() => createRouter<number>().add(\"/a//\", 1));\n  assert.equal(r(\"/a\").match(\"/a//\"), null);\n});\nEOF\nnpm test 2>&1 | grep -E \"^ℹ (pass|fail)|✖|Error|expected|actual\" | head -20; npm run typecheck 2>&1 | tail -3; npm run lint 2>&1 | tail -20"
+      }
+    }
+  ],
+  "terminal_reason": "completed",
+  "fast_mode_state": "off",
+  "fast_mode_disabled_reason": "sdk_opt_in_required",
+  "subagent_stats": {
+    "spawned": 2,
+    "requested": {
+      "background": 0,
+      "foreground": 0,
+      "unset": 2
+    },
+    "started_in_background": 2,
+    "max_depth": 1,
+    "spawned_by_subagents": 0,
+    "completed": 2,
+    "failed": 0,
+    "killed": {
+      "parent": 0,
+      "user": 0,
+      "system": 0
+    },
+    "refused": {
+      "depth_limit": 0,
+      "concurrency_limit": 0,
+      "budget": 0
+    },
+    "by_type": {
+      "plan-critic": 2
+    }
+  },
+  "safety_stops": 0,
+  "is_error": false,
+  "num_turns": 20,
+  "subtype": "success",
+  "api_error_status": null,
+  "result": "I built the router in `src/index.ts` and its tests in `test/router.test.ts`. All 13 tests pass, and `npm run typecheck` and `npm run lint` pass.\n\n- **Design:** It is a trie. A match costs about the length of the url, not the number of patterns. The scale test adds 20,000 patterns and runs 100,000 matches. It finishes well under the 3 s limit I set.\n- **Critic fixes:** The plan critic found two problems, and I fixed both.\n  - `//` was being read as the root. It is now an empty segment: `add` throws, and `match` gives `null`.\n  - Backtracking could take exponential time. It now remembers dead ends, and a test covers it.\n- **Process note:** The first critic run happened before the plan file existed, so I ran it a second time. The second run's two findings are what I fixed.\n- **Choice for you:** Wildcard values are the raw segments joined with `/`, not percent-decoded. The spec only says to decode parameter values. Decoding `%2F` inside a wildcard would blur where segments end. It's a one-line change in `match` if you want them decoded.\n\nI left `.lean/PLAN.md` in the repo.",
+  "ttft_ms": 1491,
+  "type": "result",
+  "duration_ms": 92087,
+  "uuid": "eb7d8965-bdf0-455c-a2bf-7cfa0446f069",
+  "ttft_stream_ms": 1100,
+  "time_to_request_ms": 202,
+  "time_to_request_phases_ms": {
+    "other": 4,
+    "system_prompt": 118,
+    "resume_other": 0,
+    "process_user_input": 1,
+    "input_command": 9,
+    "input_hooks": 0,
+    "conversation_append": 1,
+    "transcript_persist": 24,
+    "tool_pool_refresh": 1,
+    "init_message": 16,
+    "init_frame_send": 4,
+    "engine_pickup": 0,
+    "loop_entry": 2,
+    "message_prep": 2,
+    "model_config_wait": 0,
+    "autocompact": 1,
+    "request_announcements": 4,
+    "query_setup": 0,
+    "model_gates": 0,
+    "tool_schema_build": 8,
+    "message_normalization": 1,
+    "client_creation": 1,
+    "request_build": 5
+  },
+  "turn_start_resume_kind": "none",
+  "process_turn_index": 0,
+  "time_to_request_loop_lag_ms": 30,
+  "time_to_request_cpu_ms": 266,
+  "time_to_request_major_faults": 6087,
+  "tool_schema_build_detail": {
+    "betas_ms": 0,
+    "waits_ms": 3,
+    "placement_ms": 0,
+    "render_ms": 5,
+    "after_ms": 0,
+    "other_ms": 0,
+    "tools": 15,
+    "new_schemas": 15
+  },
+  "message_normalization_detail": {
+    "before_ms": 0,
+    "normalize_ms": 1,
+    "images_ms": 0,
+    "post_process_ms": 0,
+    "after_ms": 0,
+    "other_ms": 0,
+    "messages": 13,
+    "wire_messages": 2
+  },
+  "request_build_detail": {
+    "records_ms": 0,
+    "system_ms": 1,
+    "headers_ms": 0,
+    "cache_break_record_ms": 1,
+    "plans_ms": 1,
+    "retry_setup_ms": 0,
+    "sent_build_ms": 1,
+    "record_attempt_ms": 0,
+    "other_ms": 1,
+    "sent_build_safety_context_ms": 0,
+    "sent_build_cache_breakpoints_ms": 0,
+    "sent_build_surrogate_scan_ms": 0
+  },
+  "first_content_frame_ms": 1100,
+  "queued_turn_count": 0,
+  "result_index": 0,
+  "credential_expires_at": "2026-12-26T00:58:34.242Z"
+}

@@ -1,0 +1,215 @@
+{
+  "duration_api_ms": 117133,
+  "stop_reason": "end_turn",
+  "session_id": "27d3bf8f-b498-4200-b05f-77d68bd0098b",
+  "total_cost_usd": 0.4450225000000001,
+  "usage": {
+    "input_tokens": 27,
+    "cache_creation_input_tokens": 43021,
+    "cache_read_input_tokens": 742045,
+    "output_tokens": 19868,
+    "output_tokens_details": {
+      "thinking_tokens": 3264
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 43021,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 699,
+        "cache_read_input_tokens": 69992,
+        "cache_creation_input_tokens": 245,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 245
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "modelUsage": {
+    "claude-sonnet-5-5": {
+      "inputTokens": 27,
+      "outputTokens": 19868,
+      "cacheReadInputTokens": 742045,
+      "cacheCreationInputTokens": 43021,
+      "webSearchRequests": 0,
+      "costUSD": 0.4450225000000001,
+      "contextWindow": 1000000,
+      "maxOutputTokens": 128000,
+      "thinkingTokens": 3264,
+      "cacheCreationEphemeral5mInputTokens": 0,
+      "cacheCreationEphemeral1hInputTokens": 43021,
+      "canonicalModel": "claude-sonnet-5-5",
+      "provider": "firstParty",
+      "costBasis": "list"
+    }
+  },
+  "permission_denials": [
+    {
+      "tool_name": "Bash",
+      "tool_use_id": "toolu_01JXYvAUSBpVrP4mT28NtAsb",
+      "tool_input": {
+        "command": "cd .claude/skills; cat testing/SKILL.md typescript/SKILL.md code-style/SKILL.md structure/SKILL.md performance/SKILL.md error-handling/SKILL.md; cat ../../README.md ../../biome.json"
+      }
+    },
+    {
+      "tool_name": "Bash",
+      "tool_use_id": "toolu_017EXN1ieSQMquXpsfUrz5PP",
+      "tool_input": {
+        "command": "for f in testing typescript code-style structure performance error-handling; do echo \"=== $f\"; cat .claude/skills/$f/SKILL.md; done; cat README.md biome.json"
+      }
+    },
+    {
+      "tool_name": "Bash",
+      "tool_use_id": "toolu_01JuqcUoVwsxdp3MBAymWHfv",
+      "tool_input": {
+        "command": "cat > test/router.test.ts <<'EOF'\nimport assert from \"node:assert/strict\";\nimport { describe, it } from \"node:test\";\nimport { createRouter } from \"../src/index.ts\";\n\nfunction build(...patterns: string[]) {\n  const router = createRouter<string>();\n  for (const pattern of patterns) router.add(pattern, pattern);\n  return router;\n}\n\ndescribe(\"add validation\", () => {\n  const bad = [\n    \"users\",\n    \"\",\n    \"/a//b\",\n    \"//\",\n    \"/a//\",\n    \"/*/a\",\n    \"/a/*/b\",\n    \"/:\",\n    \"/:a-b\",\n    \"/:a b\",\n    \"/:a/:a\",\n    \"/x/:id/y/:id\",\n  ];\n  for (const pattern of bad) {\n    it(`rejects ${JSON.stringify(pattern)} and changes nothing`, () => {\n      const router = build(\"/ok\");\n      assert.throws(() => router.add(pattern, \"x\"), Error);\n      assert.equal(router.size(), 1);\n    });\n  }\n\n  it(\"rejects same shape with other param names\", () => {\n    const router = build(\"/u/:id\");\n    assert.throws(() => router.add(\"/u/:name\", \"x\"), Error);\n    assert.equal(router.size(), 1);\n    assert.equal(router.match(\"/u/1\")?.value, \"/u/:id\");\n  });\n\n  it(\"rejects duplicates: static, root, wildcard, trailing slash\", () => {\n    const router = build(\"/\", \"/a/b\", \"/a/*\");\n    assert.throws(() => router.add(\"/\", \"x\"));\n    assert.throws(() => router.add(\"/a/b/\", \"x\"));\n    assert.throws(() => router.add(\"/a/*\", \"x\"));\n    assert.equal(router.size(), 3);\n  });\n\n  it(\"allows different shapes: param vs wildcard vs static\", () => {\n    const router = build(\"/u/:id\", \"/u/*\", \"/u/me\", \"/u\");\n    assert.equal(router.size(), 4);\n  });\n\n  it(\"a failed add leaves no half-made pattern behind\", () => {\n    const router = build(\"/a/b\");\n    assert.throws(() => router.add(\"/a/c/:x/:x\", \"x\"));\n    assert.equal(router.match(\"/a/c/1\"), null);\n  });\n\n  it(\"accepts param names with digits and underscore\", () => {\n    const router = build(\"/:a_1/:B2\");\n    assert.deepEqual(router.match(\"/x/y\")?.params, { a_1: \"x\", B2: \"y\" });\n  });\n\n  it(\"treats a segment with ':' not first, or '*' inside text, as static\", () => {\n    const router = build(\"/a:b\", \"/*x\", \"/v1.2\");\n    assert.equal(router.match(\"/a:b\")?.value, \"/a:b\");\n    assert.equal(router.match(\"/*x\")?.value, \"/*x\");\n    assert.equal(router.match(\"/v1.2\")?.value, \"/v1.2\");\n  });\n});\n\ndescribe(\"match basics\", () => {\n  it(\"empty router matches nothing\", () => {\n    assert.equal(createRouter<number>().match(\"/\"), null);\n    assert.equal(createRouter<number>().size(), 0);\n  });\n\n  it(\"root pattern matches only the root\", () => {\n    const router = build(\"/\");\n    assert.deepEqual(router.match(\"/\"), { value: \"/\", params: {} });\n    assert.equal(router.match(\"/a\"), null);\n    assert.equal(router.match(\"//\"), null);\n  });\n\n  it(\"trailing slash in pattern and url is ignored\", () => {\n    const router = build(\"/users/\");\n    assert.equal(router.match(\"/users\")?.value, \"/users/\");\n    assert.equal(router.match(\"/users/\")?.value, \"/users/\");\n    assert.equal(router.match(\"/users//\"), null);\n  });\n\n  it(\"strips query and hash\", () => {\n    const router = build(\"/a/:x\");\n    assert.deepEqual(router.match(\"/a/1?q=/z\")?.params, { x: \"1\" });\n    assert.deepEqual(router.match(\"/a/1#h/z\")?.params, { x: \"1\" });\n    assert.deepEqual(router.match(\"/a/1#h?q\")?.params, { x: \"1\" });\n    assert.deepEqual(router.match(\"/a/1?q#h\")?.params, { x: \"1\" });\n    assert.equal(router.match(\"/a?x=/1\"), null);\n  });\n\n  it(\"returns null when url does not start with /\", () => {\n    const router = build(\"/a\");\n    assert.equal(router.match(\"a\"), null);\n    assert.equal(router.match(\"\"), null);\n    assert.equal(router.match(\"?x=/a\"), null);\n    assert.equal(router.match(\"#/a\"), null);\n    assert.equal(router.match(\"http://x/a\"), null);\n  });\n\n  it(\"static is case sensitive and not decoded\", () => {\n    const router = build(\"/Users\", \"/a b\");\n    assert.equal(router.match(\"/users\"), null);\n    assert.equal(router.match(\"/a%20b\"), null);\n    assert.equal(router.match(\"/Users\")?.value, \"/Users\");\n  });\n\n  it(\"empty segment matches nothing\", () => {\n    const router = build(\"/a/:x/c\", \"/a/*\", \"/a/b\");\n    assert.equal(router.match(\"/a//c\"), null);\n    assert.equal(router.match(\"/a//\"), null);\n    assert.equal(router.match(\"/a/b//c\"), null);\n    assert.equal(router.match(\"//a\"), null);\n  });\n\n  it(\"a shorter or longer url does not match\", () => {\n    const router = build(\"/a/b\");\n    assert.equal(router.match(\"/a\"), null);\n    assert.equal(router.match(\"/a/b/c\"), null);\n  });\n});\n\ndescribe(\"params\", () => {\n  it(\"collects several params\", () => {\n    const router = build(\"/u/:id/p/:post\");\n    assert.deepEqual(router.match(\"/u/7/p/9\")?.params, { id: \"7\", post: \"9\" });\n  });\n\n  it(\"decodes percent escapes\", () => {\n    const router = build(\"/u/:name\");\n    assert.equal(router.match(\"/u/a%20b%2Fc\")?.params.name, \"a b/c\");\n    assert.equal(router.match(\"/u/%E2%82%AC\")?.params.name, \"€\");\n  });\n\n  it(\"keeps a segment that decodeURIComponent rejects\", () => {\n    const router = build(\"/u/:name\");\n    assert.equal(router.match(\"/u/100%\")?.params.name, \"100%\");\n    assert.equal(router.match(\"/u/%E2%82\")?.params.name, \"%E2%82\");\n    assert.equal(router.match(\"/u/%zz\")?.params.name, \"%zz\");\n  });\n\n  it(\"an escape that decodes to nothing special is still one segment\", () => {\n    const router = build(\"/u/:name\");\n    assert.equal(router.match(\"/u/%2F\")?.params.name, \"/\");\n  });\n\n  it(\"param named __proto__ is an own property\", () => {\n    const router = build(\"/:__proto__\");\n    const result = router.match(\"/x\");\n    assert.ok(result);\n    assert.deepEqual(Object.keys(result.params), [\"__proto__\"]);\n    assert.equal(Object.getPrototypeOf(result.params), Object.prototype);\n  });\n\n  it(\"param names do not leak between matches\", () => {\n    const router = build(\"/a/:x/z\", \"/a/:x/:y\");\n    router.match(\"/a/1/2\");\n    assert.deepEqual(router.match(\"/a/1/z\")?.params, { x: \"1\" });\n  });\n\n  it(\"does not confuse inherited names with statics\", () => {\n    const router = build(\"/:a\");\n    assert.equal(router.match(\"/constructor\")?.params.a, \"constructor\");\n    assert.equal(router.match(\"/__proto__\")?.params.a, \"__proto__\");\n    assert.equal(build(\"/a\").match(\"/constructor\"), null);\n    assert.equal(build(\"/a\").match(\"/__proto__\"), null);\n  });\n});\n\ndescribe(\"wildcard\", () => {\n  it(\"matches one or more segments, never zero\", () => {\n    const router = build(\"/files/*\");\n    assert.equal(router.match(\"/files\"), null);\n    assert.equal(router.match(\"/files/\"), null);\n    assert.deepEqual(router.match(\"/files/a\")?.params, { \"*\": \"a\" });\n    assert.deepEqual(router.match(\"/files/a/b/c\")?.params, { \"*\": \"a/b/c\" });\n    assert.deepEqual(router.match(\"/files/a/b/\")?.params, { \"*\": \"a/b\" });\n  });\n\n  it(\"root wildcard\", () => {\n    const router = build(\"/*\");\n    assert.equal(router.match(\"/\"), null);\n    assert.deepEqual(router.match(\"/a/b\")?.params, { \"*\": \"a/b\" });\n  });\n\n  it(\"joins matched segments as written (not decoded)\", () => {\n    const router = build(\"/f/*\");\n    assert.equal(router.match(\"/f/a%20b/c\")?.params[\"*\"], \"a%20b/c\");\n  });\n\n  it(\"combines with params\", () => {\n    const router = build(\"/u/:id/*\");\n    assert.deepEqual(router.match(\"/u/3/x/y\")?.params, { id: \"3\", \"*\": \"x/y\" });\n    assert.equal(router.match(\"/u/3\"), null);\n  });\n});\n\ndescribe(\"precedence\", () => {\n  it(\"static beats param beats wildcard\", () => {\n    const router = build(\"/a/*\", \"/a/:x\", \"/a/b\");\n    assert.equal(router.match(\"/a/b\")?.value, \"/a/b\");\n    assert.equal(router.match(\"/a/c\")?.value, \"/a/:x\");\n    assert.equal(router.match(\"/a/c/d\")?.value, \"/a/*\");\n  });\n\n  it(\"insertion order does not matter\", () => {\n    const router = build(\"/a/b\", \"/a/:x\", \"/a/*\");\n    assert.equal(router.match(\"/a/b\")?.value, \"/a/b\");\n    assert.equal(router.match(\"/a/c\")?.value, \"/a/:x\");\n  });\n\n  it(\"backtracks from static to param\", () => {\n    const router = build(\"/a/b/c\", \"/a/:x/d\");\n    assert.deepEqual(router.match(\"/a/b/d\"), {\n      value: \"/a/:x/d\",\n      params: { x: \"b\" },\n    });\n  });\n\n  it(\"backtracks from param to wildcard\", () => {\n    const router = build(\"/a/:x/c\", \"/a/*\");\n    assert.equal(router.match(\"/a/b/d\")?.value, \"/a/*\");\n    assert.deepEqual(router.match(\"/a/b/d\")?.params, { \"*\": \"b/d\" });\n  });\n\n  it(\"backtracks over several levels and resets params\", () => {\n    const router = build(\"/a/b/c/d\", \"/a/:p/c/e\", \"/:q/b/:r/f\", \"/*\");\n    assert.deepEqual(router.match(\"/a/b/c/e\"), {\n      value: \"/a/:p/c/e\",\n      params: { p: \"b\" },\n    });\n    assert.deepEqual(router.match(\"/a/b/c/f\"), {\n      value: \"/:q/b/:r/f\",\n      params: { q: \"a\", r: \"c\" },\n    });\n    assert.deepEqual(router.match(\"/a/b/c/g\"), {\n      value: \"/*\",\n      params: { \"*\": \"a/b/c/g\" },\n    });\n  });\n\n  it(\"leftmost segment decides first\", () => {\n    const router = build(\"/a/:x\", \"/:y/b\");\n    assert.equal(router.match(\"/a/b\")?.value, \"/a/:x\");\n  });\n\n  it(\"a prefix pattern does not shadow a longer one\", () => {\n    const router = build(\"/a\", \"/a/b\");\n    assert.equal(router.match(\"/a\")?.value, \"/a\");\n    assert.equal(router.match(\"/a/b\")?.value, \"/a/b\");\n  });\n\n  it(\"a static branch that dead-ends does not hide a param value\", () => {\n    const router = build(\"/a\", \"/:x/y\");\n    assert.deepEqual(router.match(\"/a/y\")?.params, { x: \"a\" });\n  });\n});\nEOF\ncat > test/router.perf.test.ts <<'EOF'\nimport assert from \"node:assert/strict\";\nimport { it } from \"node:test\";\nimport { createRouter } from \"../src/index.ts\";\n\nconst PATTERN_COUNT = 20_000;\nconst MATCH_COUNT = 100_000;\nconst TIME_BUDGET_MS = 2_000;\n\nit(\"20k patterns and 100k matches stay fast\", () => {\n  const router = createRouter<number>();\n  for (let index = 0; index < PATTERN_COUNT; index++) {\n    const shape = index % 4;\n    const pattern =\n      shape === 0\n        ? `/s${index}/items`\n        : shape === 1\n          ? `/s${index}/:id/detail`\n          : shape === 2\n            ? `/shared/p${index}/:id`\n            : `/shared/w${index}/*`;\n    router.add(pattern, index);\n  }\n  assert.equal(router.size(), PATTERN_COUNT);\n\n  const started = performance.now();\n  let hits = 0;\n  for (let count = 0; count < MATCH_COUNT; count++) {\n    const index = (count * 7) % PATTERN_COUNT;\n    const shape = index % 4;\n    const url =\n      shape === 0\n        ? `/s${index}/items`\n        : shape === 1\n          ? `/s${index}/9/detail?x=1`\n          : shape === 2\n            ? `/shared/p${index}/9`\n            : `/shared/w${index}/a/b`;\n    const result = router.match(url);\n    if (result?.value === index) hits++;\n  }\n  const elapsed = performance.now() - started;\n\n  assert.equal(hits, MATCH_COUNT);\n  assert.ok(elapsed < TIME_BUDGET_MS, `took ${elapsed}ms`);\n});\n\nit(\"misses are fast too\", () => {\n  const router = createRouter<number>();\n  for (let index = 0; index < PATTERN_COUNT; index++) {\n    router.add(`/s${index}/x`, index);\n  }\n  const started = performance.now();\n  for (let count = 0; count < MATCH_COUNT; count++) {\n    assert.equal(router.match(`/s${count}/y`), null);\n  }\n  assert.ok(performance.now() - started < TIME_BUDGET_MS);\n});\nEOF\npnpm test 2>&1 | grep -E \"^(ℹ|✖)|Cannot find|ERR_\" | head"
+      }
+    },
+    {
+      "tool_name": "PowerShell",
+      "tool_use_id": "toolu_01BhW5jgNTgtQZ45WcUkWyrr",
+      "tool_input": {
+        "command": "pnpm test 2>&1 | Select-String -Pattern \"ERR_MODULE|Cannot find|^ℹ (tests|pass|fail)\" | Select-Object -First 6"
+      }
+    },
+    {
+      "tool_name": "Bash",
+      "tool_use_id": "toolu_012CXpfbC2QKujiENqPbrQL8",
+      "tool_input": {
+        "command": "python - <<'EOF'\np=\"src/router.ts\"\ns=open(p,encoding=\"utf8\").read()\ns=s.replace(\"    function search(node: Node<TValue>, depth: number): Match<TValue> | null {\",\"    const search = (node: Node<TValue>, depth: number): Match<TValue> | null => {\")\ns=s.replace(\"segments?.length\",\"segments.length\").replace(\"segments?.[depth] as string\",\"segments[depth] as string\").replace(\"(segments as string[]).slice\",\"segments.slice\")\ns=s.replace(\"      return null;\\n    }\\n\\n    return search(root, 0);\",\"      return null;\\n    };\\n\\n    return search(root, 0);\")\nopen(p,\"w\",encoding=\"utf8\").write(s)\nEOF\npnpm test 2>&1 | grep -E \"^ℹ|✖\" | head -20; pnpm run typecheck 2>&1 | tail -5; pnpm run lint 2>&1 | tail -15"
+      }
+    }
+  ],
+  "terminal_reason": "completed",
+  "fast_mode_state": "off",
+  "fast_mode_disabled_reason": "sdk_opt_in_required",
+  "subagent_stats": {
+    "spawned": 0,
+    "requested": {
+      "background": 0,
+      "foreground": 0,
+      "unset": 0
+    },
+    "started_in_background": 0,
+    "max_depth": 0,
+    "spawned_by_subagents": 0,
+    "completed": 0,
+    "failed": 0,
+    "killed": {
+      "parent": 0,
+      "user": 0,
+      "system": 0
+    },
+    "refused": {
+      "depth_limit": 0,
+      "concurrency_limit": 0,
+      "budget": 0
+    },
+    "by_type": {}
+  },
+  "safety_stops": 0,
+  "is_error": false,
+  "num_turns": 26,
+  "subtype": "success",
+  "api_error_status": null,
+  "result": "`createRouter` is in `src/index.ts`. All 47 tests pass, and typecheck and lint are clean.\n\nBefore the implementation existed, the suite failed because `src/index.ts` was missing. That failure was a missing module, not a failing assertion, so the red run shows the tests couldn't load rather than that each case fails for the right reason. I didn't re-run the individual cases against a stub.\n\n**How it works**\n- **Structure:** Patterns go into a trie keyed by segment. Each node has a `Map` of static children, at most one parameter child, and an optional wildcard slot. A match does one lookup per URL segment, so it never scans the other patterns.\n- **Precedence:** At each segment it tries static, then parameter, then wildcard, and backtracks when a branch dead-ends. `/a/b/c` plus `/a/:x/d` matches `/a/b/d` to the second pattern.\n- **`add`:** It validates the pattern and checks for a same-shape clash before changing anything, so a failed `add` leaves the router untouched.\n- **Parameter values:** They are built with `defineProperty`, so a parameter named `__proto__` stays an ordinary own property.\n- **Speed:** The perf test registers 20,000 patterns and runs 100,000 matches plus 100,000 misses. Each test has a 2-second budget, and the whole suite ran in about 0.4 seconds.\n\n**Decisions where the spec was silent**\n- **Wildcard value:** It is the raw segments joined with `/`, not decoded, since the spec only describes decoding for parameters.\n- **Doubled slash:** `//` counts as an empty segment, so it is an error as a pattern and `null` as a URL. Only a single trailing `/` is ignored.\n- **Parameter names:** They use ASCII `[A-Za-z0-9_]+`.\n\nFiles:\n- `src/`: `router.ts`, `parsePattern.util.ts`, `router.consts.ts` and the `index.ts` barrel.\n- `test/`: `router.test.ts` and `router.perf.test.ts`.\n\nI didn't commit anything.",
+  "ttft_ms": 1248,
+  "type": "result",
+  "duration_ms": 125553,
+  "uuid": "621a4dec-4568-46bf-bc01-4cb63ce9a149",
+  "ttft_stream_ms": 912,
+  "time_to_request_ms": 227,
+  "time_to_request_phases_ms": {
+    "other": 6,
+    "system_prompt": 128,
+    "resume_other": 0,
+    "process_user_input": 3,
+    "input_attachments": 11,
+    "input_hooks": 1,
+    "conversation_append": 1,
+    "transcript_persist": 14,
+    "tool_pool_refresh": 2,
+    "init_message": 16,
+    "init_frame_send": 2,
+    "engine_pickup": 0,
+    "loop_entry": 4,
+    "message_prep": 1,
+    "model_config_wait": 1,
+    "autocompact": 1,
+    "request_announcements": 7,
+    "query_setup": 1,
+    "model_gates": 0,
+    "tool_schema_build": 17,
+    "message_normalization": 1,
+    "client_creation": 4,
+    "request_build": 6
+  },
+  "turn_start_resume_kind": "none",
+  "process_turn_index": 0,
+  "time_to_request_loop_lag_ms": 28,
+  "time_to_request_cpu_ms": 313,
+  "time_to_request_major_faults": 3166,
+  "input_attachments_detail": {
+    "slowest_producer": "skill_listing",
+    "slowest_producer_ms": 8,
+    "cpu_ms": 16,
+    "major_faults": 48,
+    "setup_ms": 0,
+    "prompt_producers_ms": 0,
+    "ambient_start_ms": 1,
+    "ambient_wait_ms": 7,
+    "render_ms": 0,
+    "producers": 45,
+    "token_counts": 0
+  },
+  "tool_schema_build_detail": {
+    "betas_ms": 0,
+    "waits_ms": 4,
+    "placement_ms": 1,
+    "render_ms": 12,
+    "after_ms": 0,
+    "other_ms": 0,
+    "tools": 15,
+    "new_schemas": 15
+  },
+  "message_normalization_detail": {
+    "before_ms": 0,
+    "normalize_ms": 1,
+    "images_ms": 0,
+    "post_process_ms": 0,
+    "after_ms": 0,
+    "other_ms": 0,
+    "messages": 11,
+    "wire_messages": 2
+  },
+  "request_build_detail": {
+    "records_ms": 0,
+    "system_ms": 1,
+    "headers_ms": 0,
+    "cache_break_record_ms": 1,
+    "plans_ms": 1,
+    "retry_setup_ms": 0,
+    "sent_build_ms": 3,
+    "record_attempt_ms": 0,
+    "other_ms": 0,
+    "sent_build_safety_context_ms": 0,
+    "sent_build_cache_breakpoints_ms": 0,
+    "sent_build_surrogate_scan_ms": 1
+  },
+  "first_content_frame_ms": 912,
+  "queued_turn_count": 0,
+  "result_index": 0,
+  "credential_expires_at": "2026-12-26T00:58:34.242Z"
+}

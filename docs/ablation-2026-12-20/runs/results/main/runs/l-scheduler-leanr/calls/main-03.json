@@ -1,0 +1,188 @@
+{
+  "duration_api_ms": 200951,
+  "stop_reason": "end_turn",
+  "session_id": "525fb1d6-ea04-458e-aa4a-6bbe3671eebb",
+  "total_cost_usd": 0.6697041000000001,
+  "usage": {
+    "input_tokens": 5,
+    "cache_creation_input_tokens": 3064,
+    "cache_read_input_tokens": 221360,
+    "output_tokens": 1754,
+    "output_tokens_details": {
+      "thinking_tokens": 81
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 3064,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 394,
+        "cache_read_input_tokens": 75135,
+        "cache_creation_input_tokens": 309,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 309
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "modelUsage": {
+    "claude-sonnet-5-5": {
+      "inputTokens": 71,
+      "outputTokens": 30703,
+      "thinkingTokens": 4641,
+      "cacheReadInputTokens": 1369161,
+      "cacheCreationInputTokens": 63337,
+      "cacheCreationEphemeral5mInputTokens": 18488,
+      "cacheCreationEphemeral1hInputTokens": 44849,
+      "webSearchRequests": 0,
+      "costUSD": 0.6697041000000001,
+      "contextWindow": 1000000,
+      "maxOutputTokens": 128000,
+      "canonicalModel": "claude-sonnet-5-5",
+      "provider": "firstParty",
+      "costBasis": "list"
+    }
+  },
+  "permission_denials": [],
+  "terminal_reason": "completed",
+  "fast_mode_state": "off",
+  "fast_mode_disabled_reason": "sdk_opt_in_required",
+  "origin": {
+    "kind": "task-notification",
+    "producer": "session-task",
+    "runId": "0mxvimjk3-456f9998"
+  },
+  "subagent_stats": {
+    "spawned": 2,
+    "requested": {
+      "background": 0,
+      "foreground": 0,
+      "unset": 2
+    },
+    "started_in_background": 2,
+    "max_depth": 1,
+    "spawned_by_subagents": 0,
+    "completed": 2,
+    "failed": 0,
+    "killed": {
+      "parent": 0,
+      "user": 0,
+      "system": 0
+    },
+    "refused": {
+      "depth_limit": 0,
+      "concurrency_limit": 0,
+      "budget": 0
+    },
+    "by_type": {
+      "plan-critic": 1,
+      "code-reviewer": 1
+    }
+  },
+  "safety_stops": 0,
+  "is_error": false,
+  "num_turns": 3,
+  "subtype": "success",
+  "api_error_status": null,
+  "result": "The plan critic found no blockers, and the code reviewer changed nothing. All 30 tests pass, and typecheck and lint are clean.\n\n- **Plan critic:** its only note was that `index.ts` should re-export `PlanError` and the types from `src/plan.ts`. It already does.\n- **Code reviewer:** it read all the source files and found no defect, but its probe commands were denied, so it never ran them. I ran them myself with `node -e`, writing no files.\n- **Randomized check:** I compared `schedule` against a simple slow reference on 3000 random plans with 1 to 4 workers. There were 0 mismatches, so the tie-break order, lowest-worker rule and simultaneous finishes all agree.\n- **Larger timings:** with 300k tasks, chain and tree plans took about 1 to 1.3 seconds each, with both 1 worker and 100,000 workers. An empty plan gives makespan 0.\n- **Error rules:** my earlier check covered earliest-line errors, the tie order and the cycle error. The tests cover them too.\n\n`RangeError` for non-integer and infinite worker counts is kept, as you said. The new files are untracked and nothing is committed.",
+  "ttft_ms": 1070,
+  "type": "result",
+  "duration_ms": 21890,
+  "uuid": "2f15be65-aa36-4ef3-ae43-27d5641fd660",
+  "ttft_stream_ms": 677,
+  "time_to_request_ms": 12,
+  "time_to_request_phases_ms": {
+    "other": 1,
+    "system_prompt": 0,
+    "resume_other": 0,
+    "process_user_input": 1,
+    "input_attachments": 1,
+    "input_hooks": 1,
+    "conversation_append": 0,
+    "transcript_persist": 2,
+    "tool_pool_refresh": 0,
+    "init_message": 1,
+    "init_frame_send": 0,
+    "engine_pickup": 0,
+    "loop_entry": 0,
+    "message_prep": 1,
+    "model_config_wait": 0,
+    "autocompact": 0,
+    "request_announcements": 0,
+    "query_setup": 1,
+    "model_gates": 0,
+    "tool_schema_build": 0,
+    "message_normalization": 1,
+    "client_creation": 1,
+    "request_build": 1
+  },
+  "turn_start_resume_kind": "none",
+  "process_turn_index": 2,
+  "time_to_request_loop_lag_ms": 0,
+  "time_to_request_cpu_ms": 0,
+  "time_to_request_major_faults": 302,
+  "input_attachments_detail": {
+    "slowest_producer": "todo_reminders",
+    "slowest_producer_ms": 0,
+    "cpu_ms": 0,
+    "major_faults": 12,
+    "changed_files_reread": 0,
+    "setup_ms": 0,
+    "prompt_producers_ms": 0,
+    "ambient_start_ms": 1,
+    "ambient_wait_ms": 0,
+    "render_ms": 0,
+    "producers": 40,
+    "token_counts": 0
+  },
+  "tool_schema_build_detail": {
+    "betas_ms": 0,
+    "waits_ms": 0,
+    "placement_ms": 0,
+    "render_ms": 0,
+    "after_ms": 0,
+    "other_ms": 0,
+    "tools": 15,
+    "new_schemas": 0
+  },
+  "message_normalization_detail": {
+    "before_ms": 0,
+    "normalize_ms": 1,
+    "images_ms": 0,
+    "post_process_ms": 0,
+    "after_ms": 0,
+    "other_ms": 0,
+    "messages": 91,
+    "wire_messages": 44
+  },
+  "request_build_detail": {
+    "records_ms": 0,
+    "system_ms": 0,
+    "headers_ms": 0,
+    "cache_break_record_ms": 1,
+    "plans_ms": 0,
+    "retry_setup_ms": 0,
+    "sent_build_ms": 0,
+    "record_attempt_ms": 0,
+    "other_ms": 0,
+    "sent_build_safety_context_ms": 0,
+    "sent_build_cache_breakpoints_ms": 0,
+    "sent_build_surrogate_scan_ms": 0
+  },
+  "first_content_frame_ms": 677,
+  "queued_turn_count": 0,
+  "result_index": 2,
+  "credential_expires_at": "2026-12-26T00:58:34.242Z"
+}

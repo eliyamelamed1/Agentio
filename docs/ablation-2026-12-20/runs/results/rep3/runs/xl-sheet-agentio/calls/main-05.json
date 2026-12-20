@@ -1,0 +1,179 @@
+{
+  "duration_api_ms": 2401561,
+  "stop_reason": "end_turn",
+  "session_id": "e3447347-a42d-4a93-9e2a-b86a753a7565",
+  "total_cost_usd": 10.487555400000005,
+  "usage": {
+    "input_tokens": 5,
+    "cache_creation_input_tokens": 16642,
+    "cache_read_input_tokens": 763927,
+    "output_tokens": 3625,
+    "output_tokens_details": {
+      "thinking_tokens": 2254
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 16642,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 1,
+        "output_tokens": 272,
+        "cache_read_input_tokens": 260574,
+        "cache_creation_input_tokens": 1429,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 1429
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "modelUsage": {
+    "claude-sonnet-5-5": {
+      "inputTokens": 247,
+      "outputTokens": 124092,
+      "thinkingTokens": 40995,
+      "cacheReadInputTokens": 19163303,
+      "cacheCreationInputTokens": 316896,
+      "cacheCreationEphemeral5mInputTokens": 81409,
+      "cacheCreationEphemeral1hInputTokens": 235487,
+      "webSearchRequests": 0,
+      "costUSD": 4.303214800000001,
+      "contextWindow": 1000000,
+      "maxOutputTokens": 128000,
+      "canonicalModel": "claude-sonnet-5-5",
+      "provider": "firstParty",
+      "costBasis": "list"
+    },
+    "claude-opus-5-5": {
+      "inputTokens": 256,
+      "outputTokens": 158752,
+      "thinkingTokens": 78575,
+      "cacheReadInputTokens": 4580283,
+      "cacheCreationInputTokens": 418444,
+      "cacheCreationEphemeral5mInputTokens": 418444,
+      "cacheCreationEphemeral1hInputTokens": 0,
+      "webSearchRequests": 0,
+      "costUSD": 6.184340600000003,
+      "contextWindow": 1000000,
+      "maxOutputTokens": 128000
+    }
+  },
+  "permission_denials": [],
+  "terminal_reason": "completed",
+  "fast_mode_state": "off",
+  "fast_mode_disabled_reason": "sdk_opt_in_required",
+  "subagent_stats": {
+    "spawned": 0,
+    "requested": {
+      "background": 0,
+      "foreground": 0,
+      "unset": 0
+    },
+    "started_in_background": 0,
+    "max_depth": 0,
+    "spawned_by_subagents": 0,
+    "completed": 0,
+    "failed": 0,
+    "killed": {
+      "parent": 0,
+      "user": 0,
+      "system": 0
+    },
+    "refused": {
+      "depth_limit": 0,
+      "concurrency_limit": 0,
+      "budget": 0
+    },
+    "by_type": {}
+  },
+  "safety_stops": 0,
+  "is_error": false,
+  "num_turns": 4,
+  "subtype": "success",
+  "api_error_status": null,
+  "result": "1 Interview (current) · 2 Reproduce · 3 Tests first · 4 Build · 5 Verify · 6 Review · 7 Retro · 8 Explain\n\nI opened a new bug flow for the bottom-up chain, since your `/flow ok` closed the old one. The questions page is up: http://127.0.0.1:47101/?t=3ea807879ddb7d0c3d0398fffdf55e1d4f47d5899e6856aa\n\nIt has the read-back and one question: how fast the bottom-up build must be. My pick is as fast as reasonable, with a generous test limit.\n\nOnce you've answered it, type `flow auto` as the whole message. I'll then run to the end without stopping. The flow won't take the mode from any other wording.\n\n🔴 Need you: answer the questions page, then type `flow auto`",
+  "ttft_ms": 20453,
+  "type": "result",
+  "duration_ms": 34815,
+  "uuid": "4f527ea9-2a39-4f85-a412-df1f0386f4b4",
+  "ttft_stream_ms": 1940,
+  "time_to_request_ms": 438,
+  "time_to_request_phases_ms": {
+    "other": 4,
+    "system_prompt": 107,
+    "resume_other": 0,
+    "process_user_input": 2,
+    "input_command": 246,
+    "input_hooks": 0,
+    "conversation_append": 1,
+    "transcript_persist": 35,
+    "tool_pool_refresh": 1,
+    "init_message": 8,
+    "init_frame_send": 1,
+    "engine_pickup": 1,
+    "loop_entry": 4,
+    "message_prep": 2,
+    "model_config_wait": 1,
+    "autocompact": 1,
+    "request_announcements": 1,
+    "query_setup": 1,
+    "model_gates": 0,
+    "tool_schema_build": 10,
+    "message_normalization": 3,
+    "client_creation": 1,
+    "request_build": 8
+  },
+  "turn_start_resume_kind": "none",
+  "process_turn_index": 0,
+  "time_to_request_loop_lag_ms": 7,
+  "time_to_request_cpu_ms": 297,
+  "time_to_request_major_faults": 5005,
+  "tool_schema_build_detail": {
+    "betas_ms": 0,
+    "waits_ms": 5,
+    "placement_ms": 1,
+    "render_ms": 4,
+    "after_ms": 0,
+    "other_ms": 0,
+    "tools": 15,
+    "new_schemas": 15
+  },
+  "message_normalization_detail": {
+    "before_ms": 0,
+    "normalize_ms": 2,
+    "images_ms": 1,
+    "post_process_ms": 0,
+    "after_ms": 0,
+    "other_ms": 0,
+    "messages": 528,
+    "wire_messages": 275
+  },
+  "request_build_detail": {
+    "records_ms": 0,
+    "system_ms": 1,
+    "headers_ms": 0,
+    "cache_break_record_ms": 2,
+    "plans_ms": 1,
+    "retry_setup_ms": 0,
+    "sent_build_ms": 3,
+    "record_attempt_ms": 1,
+    "other_ms": 0,
+    "sent_build_safety_context_ms": 0,
+    "sent_build_cache_breakpoints_ms": 0,
+    "sent_build_surrogate_scan_ms": 1
+  },
+  "first_content_frame_ms": 1941,
+  "queued_turn_count": 0,
+  "result_index": 0,
+  "credential_expires_at": "2026-12-26T00:58:34.242Z"
+}

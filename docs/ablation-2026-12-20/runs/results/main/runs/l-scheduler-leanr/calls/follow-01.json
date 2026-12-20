@@ -1,0 +1,187 @@
+{
+  "duration_api_ms": 57639,
+  "stop_reason": "end_turn",
+  "session_id": "0f6d57b2-5f3c-4799-ab58-afc929bacb09",
+  "total_cost_usd": 0.24432940000000003,
+  "usage": {
+    "input_tokens": 4,
+    "cache_creation_input_tokens": 1453,
+    "cache_read_input_tokens": 48696,
+    "output_tokens": 223,
+    "output_tokens_details": {
+      "thinking_tokens": 0
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 1453,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 4,
+        "output_tokens": 223,
+        "cache_read_input_tokens": 48696,
+        "cache_creation_input_tokens": 1453,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 1453
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "modelUsage": {
+    "claude-sonnet-5-5": {
+      "inputTokens": 29,
+      "outputTokens": 8928,
+      "cacheReadInputTokens": 486069,
+      "cacheCreationInputTokens": 28794,
+      "webSearchRequests": 0,
+      "costUSD": 0.24432940000000003,
+      "contextWindow": 1000000,
+      "maxOutputTokens": 128000,
+      "thinkingTokens": 912,
+      "cacheCreationEphemeral5mInputTokens": 5861,
+      "cacheCreationEphemeral1hInputTokens": 22933,
+      "canonicalModel": "claude-sonnet-5-5",
+      "provider": "firstParty",
+      "costBasis": "list"
+    }
+  },
+  "permission_denials": [],
+  "terminal_reason": "completed",
+  "fast_mode_state": "off",
+  "fast_mode_disabled_reason": "sdk_opt_in_required",
+  "origin": {
+    "kind": "task-notification",
+    "producer": "session-task",
+    "runId": "0mxviopnq-501e8727"
+  },
+  "subagent_stats": {
+    "spawned": 1,
+    "requested": {
+      "background": 0,
+      "foreground": 0,
+      "unset": 1
+    },
+    "started_in_background": 1,
+    "max_depth": 1,
+    "spawned_by_subagents": 0,
+    "completed": 1,
+    "failed": 0,
+    "killed": {
+      "parent": 0,
+      "user": 0,
+      "system": 0
+    },
+    "refused": {
+      "depth_limit": 0,
+      "concurrency_limit": 0,
+      "budget": 0
+    },
+    "by_type": {
+      "code-reviewer": 1
+    }
+  },
+  "safety_stops": 0,
+  "is_error": false,
+  "num_turns": 1,
+  "subtype": "success",
+  "api_error_status": null,
+  "result": "The `code-reviewer` finished and made no code changes. It could only run the tests, `typecheck` and `lint`, and all three passed. Its probe script was denied by the permission system, so it didn't run the extra edge-case and timing probes.\n\nI haven't re-run the suite myself, since the code didn't change. The earlier run of my own already passed 38 of 38.\n\n- **Dates past year 9999:** these would format wrongly (`toISOString` gives `+010000-…`). Neither the reviewer nor I ran a probe on this, and I left it as is.\n- **Long schedules:** the work-day list is built up to the last day needed, so a schedule of millions of work days would be slow.",
+  "ttft_ms": 2495,
+  "type": "result",
+  "duration_ms": 2511,
+  "uuid": "1cc47058-781e-4691-8fb0-dcb41fc09ec6",
+  "ttft_stream_ms": 695,
+  "time_to_request_ms": 16,
+  "time_to_request_phases_ms": {
+    "other": 0,
+    "system_prompt": 0,
+    "resume_other": 0,
+    "process_user_input": 1,
+    "input_attachments": 1,
+    "input_hooks": 1,
+    "conversation_append": 0,
+    "transcript_persist": 3,
+    "tool_pool_refresh": 1,
+    "init_message": 0,
+    "init_frame_send": 1,
+    "engine_pickup": 0,
+    "loop_entry": 0,
+    "message_prep": 1,
+    "model_config_wait": 0,
+    "autocompact": 0,
+    "request_announcements": 2,
+    "query_setup": 0,
+    "model_gates": 1,
+    "tool_schema_build": 1,
+    "message_normalization": 0,
+    "client_creation": 1,
+    "request_build": 2
+  },
+  "turn_start_resume_kind": "none",
+  "process_turn_index": 1,
+  "time_to_request_loop_lag_ms": 0,
+  "time_to_request_cpu_ms": 16,
+  "time_to_request_major_faults": 246,
+  "input_attachments_detail": {
+    "slowest_producer": "changed_files",
+    "slowest_producer_ms": 0,
+    "cpu_ms": 0,
+    "major_faults": 1,
+    "changed_files_reread": 0,
+    "setup_ms": 0,
+    "prompt_producers_ms": 0,
+    "ambient_start_ms": 0,
+    "ambient_wait_ms": 0,
+    "render_ms": 0,
+    "producers": 40,
+    "token_counts": 0
+  },
+  "tool_schema_build_detail": {
+    "betas_ms": 0,
+    "waits_ms": 1,
+    "placement_ms": 0,
+    "render_ms": 0,
+    "after_ms": 0,
+    "other_ms": 0,
+    "tools": 15,
+    "new_schemas": 0
+  },
+  "message_normalization_detail": {
+    "before_ms": 0,
+    "normalize_ms": 0,
+    "images_ms": 0,
+    "post_process_ms": 0,
+    "after_ms": 0,
+    "other_ms": 0,
+    "messages": 49,
+    "wire_messages": 24
+  },
+  "request_build_detail": {
+    "records_ms": 0,
+    "system_ms": 0,
+    "headers_ms": 0,
+    "cache_break_record_ms": 1,
+    "plans_ms": 0,
+    "retry_setup_ms": 0,
+    "sent_build_ms": 0,
+    "record_attempt_ms": 1,
+    "other_ms": 0,
+    "sent_build_safety_context_ms": 0,
+    "sent_build_cache_breakpoints_ms": 0,
+    "sent_build_surrogate_scan_ms": 0
+  },
+  "first_content_frame_ms": 695,
+  "queued_turn_count": 0,
+  "result_index": 1,
+  "credential_expires_at": "2026-12-26T00:58:34.242Z"
+}

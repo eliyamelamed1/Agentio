@@ -1,0 +1,3 @@
+{ "id": "h-intervals", "kind": "hard feature", "template": "_template", "project": "project", "reference": "reference",
+  "hidden": { "hidden/intervals.hidden.ts": "test/hidden-intervals.test.ts" },
+  "stress": { "stress/intervals.stress.ts": "test/stress-intervals.test.ts" } }

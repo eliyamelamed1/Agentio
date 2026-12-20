@@ -1,0 +1,196 @@
+{
+  "duration_api_ms": 130419,
+  "stop_reason": "end_turn",
+  "session_id": "525fb1d6-ea04-458e-aa4a-6bbe3671eebb",
+  "total_cost_usd": 0.4371173,
+  "usage": {
+    "input_tokens": 6,
+    "cache_creation_input_tokens": 1566,
+    "cache_read_input_tokens": 129926,
+    "output_tokens": 1208,
+    "output_tokens_details": {
+      "thinking_tokens": 237
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 1566,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 642,
+        "cache_read_input_tokens": 65406,
+        "cache_creation_input_tokens": 680,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 680
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "modelUsage": {
+    "claude-sonnet-5-5": {
+      "inputTokens": 40,
+      "outputTokens": 20624,
+      "cacheReadInputTokens": 766233,
+      "cacheCreationInputTokens": 40375,
+      "webSearchRequests": 0,
+      "costUSD": 0.4371173,
+      "contextWindow": 1000000,
+      "maxOutputTokens": 128000,
+      "thinkingTokens": 2593,
+      "cacheCreationEphemeral5mInputTokens": 4884,
+      "cacheCreationEphemeral1hInputTokens": 35491,
+      "canonicalModel": "claude-sonnet-5-5",
+      "provider": "firstParty",
+      "costBasis": "list"
+    }
+  },
+  "permission_denials": [
+    {
+      "tool_name": "Bash",
+      "tool_use_id": "toolu_018ojZDtEhi5w8XL1uy6ACS2",
+      "tool_input": {
+        "command": "cat > /tmp/p.ts <<'EOF'\nimport { parsePlan, schedule, criticalPath, findCycle } from '/dev/null';\nEOF\nnode --input-type=module -e \"\nimport {parsePlan,schedule,criticalPath,findCycle} from './src/index.ts';\nconst p=parsePlan('a|A|2|\\nb|B|3|a\\nc|C|1|a,b');\nconsole.log(JSON.stringify(criticalPath(p)), JSON.stringify(schedule(p,2)), findCycle(p));\ntry{parsePlan('a|A|1|x\\nb|B|1')}catch(e){console.log(e.line,e.message)}\n\" 2>&1 | head"
+      }
+    }
+  ],
+  "terminal_reason": "completed",
+  "fast_mode_state": "off",
+  "fast_mode_disabled_reason": "sdk_opt_in_required",
+  "origin": {
+    "kind": "task-notification",
+    "producer": "session-task",
+    "runId": "0mxvilaga-8ab53833"
+  },
+  "subagent_stats": {
+    "spawned": 2,
+    "requested": {
+      "background": 0,
+      "foreground": 0,
+      "unset": 2
+    },
+    "started_in_background": 2,
+    "max_depth": 1,
+    "spawned_by_subagents": 0,
+    "completed": 2,
+    "failed": 0,
+    "killed": {
+      "parent": 0,
+      "user": 0,
+      "system": 0
+    },
+    "refused": {
+      "depth_limit": 0,
+      "concurrency_limit": 0,
+      "budget": 0
+    },
+    "by_type": {
+      "plan-critic": 1,
+      "code-reviewer": 1
+    }
+  },
+  "safety_stops": 0,
+  "is_error": false,
+  "num_turns": 2,
+  "subtype": "success",
+  "api_error_status": null,
+  "result": "That command was blocked because it wrote outside the project, and the stray write wasn't needed. I'll stop here.\n\nThe scheduler is built and its test suite passes, but the final independent review didn't happen.\n\n- **Built:** `parsePlan`, `findCycle`, `criticalPath` and `schedule`, all exported from `src/index.ts`. The code is in `src/` (`parse.ts`, `graph.ts`, `schedule.ts`, `heap.ts`). Tests are in `test/` (`parse.test.ts`, `graph.test.ts`, `schedule.test.ts`).\n- **Tests:** 30 of 30 pass, and `npm run typecheck` and `npm run lint` are clean. The suite includes 100k-task scale tests for each function, and the whole run takes about 1.4 seconds.\n- **Gaps in the process:**\n  - The plan critic never reviewed the plan. `.lean/PLAN.md` didn't exist when it first looked. I wrote it afterwards and messaged the critic, but I never got a review back.\n  - The code reviewer's Bash access was denied, so it did no review.\n  - I wrote the tests and code in one pass and never ran the suite against missing code, so I didn't see the tests fail first.\n- **Choices you should know about:**\n  - `days` accepts leading zeros, so `007` is 7. Decimals, signs and exponents are rejected.\n  - An empty dependency item, as in `a,,b`, counts as an unknown dependency and gives an error on that line.\n  - A task may depend on a task defined later in the file, and a task may depend on itself, which `findCycle` reports as a cycle.\n  - A line's problems are checked in this order: field count, id, days, duplicate id, dependencies.\n  - `schedule` throws `RangeError` for any non-integer worker count, not only for values below 1.\n\nIf you want the review, allow Bash for the reviewer agent and I'll run it again.",
+  "ttft_ms": 2485,
+  "type": "result",
+  "duration_ms": 9438,
+  "uuid": "836754f1-01ae-4319-8385-3e6b9c8c4dcf",
+  "ttft_stream_ms": 641,
+  "time_to_request_ms": 14,
+  "time_to_request_phases_ms": {
+    "other": 1,
+    "system_prompt": 0,
+    "resume_other": 0,
+    "process_user_input": 1,
+    "input_attachments": 1,
+    "input_hooks": 1,
+    "conversation_append": 0,
+    "transcript_persist": 2,
+    "tool_pool_refresh": 1,
+    "init_message": 1,
+    "init_frame_send": 0,
+    "engine_pickup": 0,
+    "loop_entry": 0,
+    "message_prep": 1,
+    "model_config_wait": 0,
+    "autocompact": 0,
+    "request_announcements": 1,
+    "query_setup": 0,
+    "model_gates": 0,
+    "tool_schema_build": 1,
+    "message_normalization": 0,
+    "client_creation": 1,
+    "request_build": 2
+  },
+  "turn_start_resume_kind": "none",
+  "process_turn_index": 1,
+  "time_to_request_loop_lag_ms": 0,
+  "time_to_request_cpu_ms": 16,
+  "time_to_request_major_faults": 326,
+  "input_attachments_detail": {
+    "slowest_producer": "changed_files",
+    "slowest_producer_ms": 0,
+    "cpu_ms": 0,
+    "major_faults": 4,
+    "changed_files_reread": 0,
+    "setup_ms": 0,
+    "prompt_producers_ms": 0,
+    "ambient_start_ms": 0,
+    "ambient_wait_ms": 0,
+    "render_ms": 0,
+    "producers": 40,
+    "token_counts": 0
+  },
+  "tool_schema_build_detail": {
+    "betas_ms": 0,
+    "waits_ms": 1,
+    "placement_ms": 0,
+    "render_ms": 0,
+    "after_ms": 0,
+    "other_ms": 0,
+    "tools": 15,
+    "new_schemas": 0
+  },
+  "message_normalization_detail": {
+    "before_ms": 0,
+    "normalize_ms": 0,
+    "images_ms": 0,
+    "post_process_ms": 0,
+    "after_ms": 0,
+    "other_ms": 0,
+    "messages": 70,
+    "wire_messages": 29
+  },
+  "request_build_detail": {
+    "records_ms": 0,
+    "system_ms": 0,
+    "headers_ms": 0,
+    "cache_break_record_ms": 1,
+    "plans_ms": 0,
+    "retry_setup_ms": 0,
+    "sent_build_ms": 1,
+    "record_attempt_ms": 0,
+    "other_ms": 0,
+    "sent_build_safety_context_ms": 0,
+    "sent_build_cache_breakpoints_ms": 0,
+    "sent_build_surrogate_scan_ms": 0
+  },
+  "first_content_frame_ms": 641,
+  "queued_turn_count": 0,
+  "result_index": 1,
+  "credential_expires_at": "2026-12-26T00:58:34.242Z"
+}

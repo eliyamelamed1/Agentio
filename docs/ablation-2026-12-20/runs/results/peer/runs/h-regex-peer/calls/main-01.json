@@ -1,0 +1,194 @@
+{
+  "duration_api_ms": 114404,
+  "stop_reason": "end_turn",
+  "session_id": "488d5bae-7ac1-4b45-9b16-85dba015e234",
+  "total_cost_usd": 0.39089589999999996,
+  "usage": {
+    "input_tokens": 13,
+    "cache_creation_input_tokens": 41045,
+    "cache_read_input_tokens": 375999,
+    "output_tokens": 18909,
+    "output_tokens_details": {
+      "thinking_tokens": 4426
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 41045,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 553,
+        "cache_read_input_tokens": 66698,
+        "cache_creation_input_tokens": 1088,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 1088
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "modelUsage": {
+    "claude-sonnet-5-5": {
+      "inputTokens": 13,
+      "outputTokens": 18909,
+      "cacheReadInputTokens": 375999,
+      "cacheCreationInputTokens": 41045,
+      "webSearchRequests": 0,
+      "costUSD": 0.39089589999999996,
+      "contextWindow": 1000000,
+      "maxOutputTokens": 128000,
+      "thinkingTokens": 4426,
+      "cacheCreationEphemeral5mInputTokens": 0,
+      "cacheCreationEphemeral1hInputTokens": 41045,
+      "canonicalModel": "claude-sonnet-5-5",
+      "provider": "firstParty",
+      "costBasis": "list"
+    }
+  },
+  "permission_denials": [
+    {
+      "tool_name": "Bash",
+      "tool_use_id": "toolu_01G81xpa5M9UN1DRNXUjkKid",
+      "tool_input": {
+        "command": "mkdir -p src test && cat > src/parser.ts <<'EOF'\nexport type Range = readonly [number, number];\nexport interface CharSet {\n  ranges: Range[];\n  negated: boolean;\n}\nexport type Node =\n  | { t: \"empty\" }\n  | { t: \"set\"; set: CharSet }\n  | { t: \"bol\" }\n  | { t: \"eol\" }\n  | { t: \"cat\"; items: Node[] }\n  | { t: \"alt\"; items: Node[] }\n  | { t: \"rep\"; node: Node; min: number; max: number }; // max = Infinity: unbounded\n\nconst MAX_UNIT = 0xffff;\nconst MAX_COUNT = 1000;\nconst DIGIT: Range[] = [[48, 57]];\nconst WORD: Range[] = [[48, 57], [65, 90], [95, 95], [97, 122]];\nconst SPACE: Range[] = [[9, 10], [13, 13], [32, 32]];\nconst SPECIAL = new Set(\"\\\\^$.|?*+()[{\");\n\nfunction complement(ranges: Range[]): Range[] {\n  const sorted = [...ranges].sort((a, b) => a[0] - b[0]);\n  const out: Range[] = [];\n  let next = 0;\n  for (const [lo, hi] of sorted) {\n    if (lo > next) out.push([next, lo - 1]);\n    next = Math.max(next, hi + 1);\n  }\n  if (next <= MAX_UNIT) out.push([next, MAX_UNIT]);\n  return out;\n}\n\nconst CLASS_ESCAPES: Record<string, Range[]> = {\n  d: DIGIT,\n  w: WORD,\n  s: SPACE,\n  D: complement(DIGIT),\n  W: complement(WORD),\n  S: complement(SPACE),\n};\nconst CHAR_ESCAPES: Record<string, number> = { n: 10, t: 9, r: 13 };\n\nconst one = (c: number): CharSet => ({ ranges: [[c, c]], negated: false });\n\nexport function parse(pattern: string): Node {\n  let i = 0;\n  const fail = (msg: string): never => {\n    throw new SyntaxError(`${msg} at ${i} in /${pattern}/`);\n  };\n\n  // Reads the escape after a backslash (i is on the backslash).\n  // Returns either a single code unit or a class (ranges).\n  const escape = (): number | Range[] => {\n    i++;\n    if (i >= pattern.length) return fail(\"Trailing backslash\");\n    const c = pattern[i++] as string;\n    const cls = CLASS_ESCAPES[c];\n    if (cls) return cls;\n    const ch = CHAR_ESCAPES[c];\n    return ch ?? c.charCodeAt(0);\n  };\n\n  const parseSet = (): Node => {\n    i++; // [\n    let negated = false;\n    if (pattern[i] === \"^\") {\n      negated = true;\n      i++;\n    }\n    const ranges: Range[] = [];\n    let first = true;\n    // Reads one member: a code unit, or ranges for a class escape.\n    const member = (): number | Range[] => {\n      if (pattern[i] === \"\\\\\") return escape();\n      return pattern.charCodeAt(i++);\n    };\n    for (;;) {\n      if (i >= pattern.length) return fail(\"Unclosed set\");\n      if (pattern[i] === \"]\" && !first) {\n        i++;\n        break;\n      }\n      first = false;\n      const lo = member();\n      if (typeof lo !== \"number\") {\n        ranges.push(...lo);\n        continue;\n      }\n      if (pattern[i] === \"-\" && i + 1 < pattern.length && pattern[i + 1] !== \"]\") {\n        const save = i;\n        i++;\n        const hi = member();\n        if (typeof hi !== \"number\") {\n          // \"a-\\d\": the dash is literal; keep the class\n          ranges.push([lo, lo], [45, 45], ...hi);\n          continue;\n        }\n        if (hi < lo) {\n          i = save;\n          return fail(\"Range out of order\");\n        }\n        ranges.push([lo, hi]);\n      } else {\n        ranges.push([lo, lo]);\n      }\n    }\n    return { t: \"set\", set: { ranges, negated } };\n  };\n\n  // At \"{\": returns [min, max] if a valid counted form, else a SyntaxError.\n  const parseCount = (): [number, number] => {\n    const m = /^\\{(\\d+)(?:(,)(\\d*))?\\}/.exec(pattern.slice(i));\n    if (!m) return fail(\"Invalid '{'\");\n    const min = Number(m[1]);\n    const max = m[2] === undefined ? min : m[3] === \"\" ? Infinity : Number(m[3]);\n    if (min > MAX_COUNT || (max !== Infinity && max > MAX_COUNT) || max < min) {\n      return fail(\"Invalid repeat count\");\n    }\n    i += m[0].length;\n    return [min, max];\n  };\n\n  const parseAlt = (depth: number): Node => {\n    const alts: Node[] = [parseCat(depth)];\n    while (pattern[i] === \"|\") {\n      i++;\n      alts.push(parseCat(depth));\n    }\n    return alts.length === 1 ? (alts[0] as Node) : { t: \"alt\", items: alts };\n  };\n\n  const parseCat = (depth: number): Node => {\n    const items: Node[] = [];\n    for (;;) {\n      const c = pattern[i];\n      if (c === undefined || c === \"|\") break;\n      if (c === \")\") {\n        if (depth === 0) fail(\"Unbalanced ')'\");\n        break;\n      }\n      let atom: Node;\n      let repeatable = true;\n      if (c === \"*\" || c === \"+\" || c === \"?\" || c === \"{\") return fail(\"Nothing to repeat\");\n      if (c === \"(\") {\n        i++;\n        atom = parseAlt(depth + 1);\n        if (pattern[i] !== \")\") return fail(\"Unbalanced '('\");\n        i++;\n      } else if (c === \"[\") {\n        atom = parseSet();\n      } else if (c === \".\") {\n        i++;\n        atom = { t: \"set\", set: { ranges: [[10, 10]], negated: true } };\n      } else if (c === \"^\" || c === \"$\") {\n        i++;\n        atom = { t: c === \"^\" ? \"bol\" : \"eol\" };\n        repeatable = false;\n      } else if (c === \"\\\\\") {\n        const e = escape();\n        atom = { t: \"set\", set: typeof e === \"number\" ? one(e) : { ranges: e, negated: false } };\n      } else {\n        i++;\n        atom = { t: \"set\", set: one(c.charCodeAt(0)) };\n      }\n      // quantifier\n      const q = pattern[i];\n      if (q === \"*\" || q === \"+\" || q === \"?\" || q === \"{\") {\n        if (!repeatable) return fail(\"Nothing to repeat\");\n        let min: number;\n        let max: number;\n        if (q === \"{\") [min, max] = parseCount();\n        else {\n          i++;\n          min = q === \"+\" ? 1 : 0;\n          max = q === \"?\" ? 1 : Infinity;\n        }\n        atom = { t: \"rep\", node: atom, min, max };\n        const after = pattern[i];\n        if (after === \"*\" || after === \"+\" || after === \"?\" || after === \"{\") {\n          return fail(\"Nothing to repeat\");\n        }\n      }\n      items.push(atom);\n    }\n    if (items.length === 0) return { t: \"empty\" };\n    return items.length === 1 ? (items[0] as Node) : { t: \"cat\", items };\n  };\n\n  const ast = parseAlt(0);\n  if (i < pattern.length) fail(\"Unbalanced ')'\");\n  return ast;\n}\n\nexport { SPECIAL };\nEOF\ncat > src/program.ts <<'EOF'\nimport type { CharSet, Node } from \"./parser.ts\";\n\nexport const enum Op {\n  Set,\n  Split,\n  Jmp,\n  Bol,\n  Eol,\n  Match,\n}\nexport interface Program {\n  op: Uint8Array;\n  x: Int32Array;\n  y: Int32Array;\n  sets: CharSet[]; // indexed by x for Op.Set\n}\n\nconst MAX_PROGRAM = 2_000_000;\n\nexport function build(ast: Node): Program {\n  const op: number[] = [];\n  const x: number[] = [];\n  const y: number[] = [];\n  const sets: CharSet[] = [];\n  const emit = (o: Op, a = 0, b = 0): number => {\n    if (op.length >= MAX_PROGRAM) throw new SyntaxError(\"Pattern too large\");\n    op.push(o);\n    x.push(a);\n    y.push(b);\n    return op.length - 1;\n  };\n  const gen = (n: Node): void => {\n    switch (n.t) {\n      case \"empty\":\n        return;\n      case \"set\":\n        sets.push(n.set);\n        emit(Op.Set, sets.length - 1);\n        return;\n      case \"bol\":\n        emit(Op.Bol);\n        return;\n      case \"eol\":\n        emit(Op.Eol);\n        return;\n      case \"cat\":\n        for (const it of n.items) gen(it);\n        return;\n      case \"alt\": {\n        const jumps: number[] = [];\n        n.items.forEach((it, k) => {\n          if (k < n.items.length - 1) {\n            const sp = emit(Op.Split);\n            x[sp] = op.length;\n            gen(it);\n            jumps.push(emit(Op.Jmp));\n            y[sp] = op.length;\n          } else gen(it);\n        });\n        for (const j of jumps) x[j] = op.length;\n        return;\n      }\n      case \"rep\": {\n        for (let k = 0; k < n.min; k++) gen(n.node);\n        if (n.max === Number.POSITIVE_INFINITY) {\n          const sp = emit(Op.Split);\n          x[sp] = op.length;\n          gen(n.node);\n          emit(Op.Jmp, sp);\n          y[sp] = op.length;\n        } else {\n          const splits: number[] = [];\n          for (let k = n.min; k < n.max; k++) {\n            const sp = emit(Op.Split);\n            x[sp] = op.length;\n            splits.push(sp);\n            gen(n.node);\n          }\n          for (const sp of splits) y[sp] = op.length;\n        }\n        return;\n      }\n    }\n  };\n  gen(ast);\n  emit(Op.Match);\n  return {\n    op: Uint8Array.from(op),\n    x: Int32Array.from(x),\n    y: Int32Array.from(y),\n    sets,\n  };\n}\nEOF\ncat > src/index.ts <<'EOF'\nimport { type CharSet, parse } from \"./parser.ts\";\nimport { Op, type Program, build } from \"./program.ts\";\n\nexport interface Match {\n  start: number;\n  end: number;\n}\nexport interface Regex {\n  test(text: string): boolean;\n  search(text: string, from?: number): Match | null;\n  findAll(text: string): Match[];\n}\n\nfunction inSet(set: CharSet, c: number): boolean {\n  let hit = false;\n  for (const [lo, hi] of set.ranges) {\n    if (c >= lo && c <= hi) {\n      hit = true;\n      break;\n    }\n  }\n  return hit !== set.negated;\n}\n\n// Pike-style NFA simulation. Each state keeps the smallest start index of any\n// thread reaching it (threads are kept ordered by start), so work per text\n// position is O(program size). Returns the leftmost-longest match.\n// whole: only a match from 0 to text end counts.\nfunction run(p: Program, text: string, from: number, whole: boolean): Match | null {\n  const n = text.length;\n  const size = p.op.length;\n  const seen = new Int32Array(size);\n  let curS = new Int32Array(size);\n  let curT = new Int32Array(size);\n  let nxtS = new Int32Array(size);\n  let nxtT = new Int32Array(size);\n  let curN = 0;\n  let nxtN = 0;\n  const stack = new Int32Array(size * 2 + 2);\n  let bestStart = -1;\n  let bestEnd = -1;\n\n  // Adds the closure of pc (at text position pos) to the \"next\" list.\n  const add = (pc0: number, start: number, pos: number, stamp: number): void => {\n    if (bestStart >= 0 && start > bestStart) return;\n    let sp = 0;\n    stack[sp++] = pc0;\n    while (sp > 0) {\n      const pc = stack[--sp] as number;\n      if (seen[pc] === stamp) continue;\n      seen[pc] = stamp;\n      switch (p.op[pc]) {\n        case Op.Jmp:\n          stack[sp++] = p.x[pc] as number;\n          break;\n        case Op.Split:\n          stack[sp++] = p.y[pc] as number;\n          stack[sp++] = p.x[pc] as number;\n          break;\n        case Op.Bol:\n          if (pos === 0) stack[sp++] = pc + 1;\n          break;\n        case Op.Eol:\n          if (pos === n) stack[sp++] = pc + 1;\n          break;\n        case Op.Match:\n          if (whole ? pos === n : bestStart < 0 || start < bestStart || (start === bestStart && pos > bestEnd)) {\n            bestStart = start;\n            bestEnd = pos;\n          }\n          break;\n        default:\n          nxtS[nxtN] = pc;\n          nxtT[nxtN++] = start;\n      }\n    }\n  };\n\n  for (let i = from; i <= n; i++) {\n    const stamp = i + 1;\n    // nxt already holds threads closed at position i; add a fresh start last.\n    if (bestStart < 0 && (!whole || i === 0)) add(0, i, i, stamp);\n    [curS, nxtS] = [nxtS, curS];\n    [curT, nxtT] = [nxtT, curT];\n    curN = nxtN;\n    nxtN = 0;\n    if (curN === 0 && (bestStart >= 0 || whole)) break;\n    if (i === n) break;\n    const c = text.charCodeAt(i);\n    const next = i + 2;\n    for (let k = 0; k < curN; k++) {\n      const pc = curS[k] as number;\n      if (inSet(p.sets[p.x[pc] as number] as CharSet, c)) add(pc + 1, curT[k] as number, i + 1, next);\n    }\n  }\n  if (whole) return bestStart >= 0 ? { start: 0, end: n } : null;\n  return bestStart >= 0 ? { start: bestStart, end: bestEnd } : null;\n}\n\nexport function compile(pattern: string): Regex {\n  const prog = build(parse(pattern));\n  const search = (text: string, from = 0): Match | null => {\n    if (!Number.isInteger(from) || from < 0 || from > text.length) {\n      throw new RangeError(`from must be an integer in 0..${text.length}`);\n    }\n    return run(prog, text, from, false);\n  };\n  return {\n    test: (text) => run(prog, text, 0, true) !== null,\n    search,\n    findAll(text) {\n      const out: Match[] = [];\n      let pos = 0;\n      while (pos <= text.length) {\n        const m = search(text, pos);\n        if (!m) break;\n        out.push(m);\n        pos = m.end === m.start ? m.end + 1 : m.end;\n      }\n      return out;\n    },\n  };\n}\nEOF"
+      }
+    },
+    {
+      "tool_name": "PowerShell",
+      "tool_use_id": "toolu_01MwyFkFbykQWfLkCS3KPtf1",
+      "tool_input": {
+        "command": "pnpm test 2>&1 | Select-Object -Last 40; pnpm typecheck 2>&1 | Select-Object -Last 15; pnpm lint 2>&1 | Select-Object -Last 30"
+      }
+    }
+  ],
+  "terminal_reason": "completed",
+  "fast_mode_state": "off",
+  "fast_mode_disabled_reason": "sdk_opt_in_required",
+  "subagent_stats": {
+    "spawned": 0,
+    "requested": {
+      "background": 0,
+      "foreground": 0,
+      "unset": 0
+    },
+    "started_in_background": 0,
+    "max_depth": 0,
+    "spawned_by_subagents": 0,
+    "completed": 0,
+    "failed": 0,
+    "killed": {
+      "parent": 0,
+      "user": 0,
+      "system": 0
+    },
+    "refused": {
+      "depth_limit": 0,
+      "concurrency_limit": 0,
+      "budget": 0
+    },
+    "by_type": {}
+  },
+  "safety_stops": 0,
+  "is_error": false,
+  "num_turns": 13,
+  "subtype": "success",
+  "api_error_status": null,
+  "result": "The engine is written and passes its own checks: `pnpm test` (8 tests), `pnpm typecheck` and `pnpm lint` are all clean. I didn't commit anything.\n\n- **How it matches:** a pattern is parsed, compiled to an NFA, and run as a simulation that keeps one thread per NFA state. Work per text position is bounded by the pattern's compiled size, so `(a|a)*b` and `(a*)*c` on 5,000 `a`s finish quickly.\n- **Search:** each state remembers the earliest start of any thread that reached it. That gives the leftmost-longest match in a single pass (`a|ab` on `ab` gives `{ start: 0, end: 2 }`).\n- **Counted repeats:** `{n,m}` is expanded into copies of the sub-pattern, so `a{1,1000}` on 5,000 characters is fast. Nested counts such as `(a{1000}){1000}` would balloon, so I made them throw a `SyntaxError` (\"Pattern too large\") once the compiled pattern passes 2 million instructions. Your spec doesn't mention this limit; say if you'd rather handle it differently.\n- **findAll:** it calls `search` repeatedly, so a pattern that keeps threads alive to the end of the text could make it slower than linear. I didn't test for that.\n- **Tests:** `test/regex.test.ts` covers matching, escapes and sets, repeats, anchors, `search`, `findAll`, a long list of bad patterns, and the 5,000-character timing cases.\n\nThe code is in `src/`: `parser.ts`, `program.ts` and `index.ts`, which exports `compile`.",
+  "ttft_ms": 36044,
+  "type": "result",
+  "duration_ms": 123895,
+  "uuid": "7b86fc0f-932b-4b7b-87ac-8ebe795ed34f",
+  "ttft_stream_ms": 1390,
+  "time_to_request_ms": 614,
+  "time_to_request_phases_ms": {
+    "other": 12,
+    "system_prompt": 26,
+    "resume_other": 0,
+    "process_user_input": 3,
+    "input_attachments": 18,
+    "input_hooks": 412,
+    "conversation_append": 1,
+    "transcript_persist": 14,
+    "tool_pool_refresh": 4,
+    "init_message": 31,
+    "init_frame_send": 5,
+    "engine_pickup": 1,
+    "loop_entry": 5,
+    "message_prep": 5,
+    "model_config_wait": 1,
+    "autocompact": 2,
+    "request_announcements": 13,
+    "query_setup": 1,
+    "model_gates": 0,
+    "tool_schema_build": 34,
+    "message_normalization": 1,
+    "client_creation": 4,
+    "request_build": 21
+  },
+  "turn_start_resume_kind": "none",
+  "process_turn_index": 0,
+  "time_to_request_loop_lag_ms": 59,
+  "time_to_request_cpu_ms": 484,
+  "time_to_request_major_faults": 3372,
+  "input_attachments_detail": {
+    "slowest_producer": "skill_listing",
+    "slowest_producer_ms": 12,
+    "cpu_ms": 16,
+    "major_faults": 187,
+    "setup_ms": 0,
+    "prompt_producers_ms": 0,
+    "ambient_start_ms": 3,
+    "ambient_wait_ms": 12,
+    "render_ms": 1,
+    "producers": 47,
+    "token_counts": 0
+  },
+  "tool_schema_build_detail": {
+    "betas_ms": 0,
+    "waits_ms": 10,
+    "placement_ms": 2,
+    "render_ms": 21,
+    "after_ms": 0,
+    "other_ms": 1,
+    "tools": 15,
+    "new_schemas": 15
+  },
+  "message_normalization_detail": {
+    "before_ms": 0,
+    "normalize_ms": 1,
+    "images_ms": 0,
+    "post_process_ms": 0,
+    "after_ms": 0,
+    "other_ms": 0,
+    "messages": 16,
+    "wire_messages": 2
+  },
+  "request_build_detail": {
+    "records_ms": 0,
+    "system_ms": 2,
+    "headers_ms": 0,
+    "cache_break_record_ms": 3,
+    "plans_ms": 1,
+    "retry_setup_ms": 1,
+    "sent_build_ms": 13,
+    "record_attempt_ms": 1,
+    "other_ms": 0,
+    "sent_build_safety_context_ms": 0,
+    "sent_build_cache_breakpoints_ms": 0,
+    "sent_build_surrogate_scan_ms": 10
+  },
+  "first_content_frame_ms": 1390,
+  "queued_turn_count": 0,
+  "result_index": 0,
+  "credential_expires_at": "2026-12-26T00:58:34.242Z"
+}

@@ -1,0 +1,190 @@
+{
+  "duration_api_ms": 48538,
+  "stop_reason": "end_turn",
+  "session_id": "3641282f-5f37-42e0-b8ef-cea39df760b0",
+  "total_cost_usd": 0.19793490000000002,
+  "usage": {
+    "input_tokens": 17,
+    "cache_creation_input_tokens": 19175,
+    "cache_read_input_tokens": 364196,
+    "output_tokens": 6125,
+    "output_tokens_details": {
+      "thinking_tokens": 418
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 19175,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 432,
+        "cache_read_input_tokens": 47422,
+        "cache_creation_input_tokens": 974,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 974
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "modelUsage": {
+    "claude-sonnet-5-5": {
+      "inputTokens": 21,
+      "outputTokens": 7383,
+      "cacheReadInputTokens": 376254,
+      "cacheCreationInputTokens": 23070,
+      "webSearchRequests": 0,
+      "costUSD": 0.19793490000000002,
+      "contextWindow": 1000000,
+      "maxOutputTokens": 128000,
+      "thinkingTokens": 486,
+      "cacheCreationEphemeral5mInputTokens": 3895,
+      "cacheCreationEphemeral1hInputTokens": 19175,
+      "canonicalModel": "claude-sonnet-5-5",
+      "provider": "firstParty",
+      "costBasis": "list"
+    }
+  },
+  "permission_denials": [
+    {
+      "tool_name": "Bash",
+      "tool_use_id": "toolu_015xpyZ2HqgaWnSQYM7icEbL",
+      "tool_input": {
+        "command": "mkdir -p .lean && cat > .lean/PLAN.md <<'E'\n# Plan: toCalendar\nFiles: src/calendar.ts (new), export in src/index.ts, test/calendar.test.ts.\nSemantics: Assignment.end is exclusive (schedule: end = start+days, days>=1), so\nstartDate = date of work day `start`, endDate = date of work day `end-1`. (Choice to report.)\nAlgorithm: parse+validate dates (regex ^\\d{4}-\\d{2}-\\d{2}$, Date.UTC round trip, else RangeError; validate start and ALL holidays even if unused).\nHolidays -> Set<string>. Walk calendar days from start, collecting work days into an array until length = max(end) (0 if none). Cost O(maxEnd*1.4 + holidays + n). Lazy: only up to max end-1.\nOutput: new objects {...a, startDate, endDate}, same order, input not mutated.\nEdge: empty assignments -> [] (still validates dates); start on weekend/holiday -> next work day; holidays on weekends/duplicates harmless; year 0000-0099 (Date.UTC maps to 1900s) handled via setUTCFullYear; invalid like 2024-02-30, 2024-13-01, \"2024-1-1\" -> RangeError; year >9999 not possible by regex.\nTests: basics, weekend start, holidays, Fri->Mon gap, invalid dates (start+holiday), order/no-mutation, leap day, scale: 200k work days, with schedule integration.\nE"
+      }
+    },
+    {
+      "tool_name": "Bash",
+      "tool_use_id": "toolu_01MnqLCkuBa6vmsvX5YcQaf5",
+      "tool_input": {
+        "command": "cat > src/calendar.ts <<'E'\nimport type { Assignment } from './schedule.ts';\n\nexport type CalendarAssignment = Assignment & { startDate: string; endDate: string };\n\nfunction parseDate(s: string): Date {\n  const m = /^(\\d{4})-(\\d{2})-(\\d{2})$/.exec(s);\n  if (typeof s !== 'string' || !m) throw new RangeError(`bad date \"${s}\"`);\n  const [y, mo, d] = [Number(m[1]), Number(m[2]), Number(m[3])];\n  const date = new Date(0);\n  date.setUTCFullYear(y, mo - 1, d);\n  if (date.getUTCFullYear() !== y || date.getUTCMonth() !== mo - 1 || date.getUTCDate() !== d) {\n    throw new RangeError(`bad date \"${s}\"`);\n  }\n  return date;\n}\n\nconst iso = (d: Date) => d.toISOString().slice(0, 10);\n\nexport function toCalendar(\n  assignments: Assignment[],\n  start: string,\n  holidays: string[] = [],\n): CalendarAssignment[] {\n  const cur = parseDate(start);\n  const off = new Set(holidays.map((h) => iso(parseDate(h))));\n  let need = 0;\n  for (const a of assignments) need = Math.max(need, a.end);\n  const days: string[] = [];\n  while (days.length < need) {\n    const wd = cur.getUTCDay();\n    const s = iso(cur);\n    if (wd !== 0 && wd !== 6 && !off.has(s)) days.push(s);\n    cur.setUTCDate(cur.getUTCDate() + 1);\n  }\n  return assignments.map((a) => ({\n    ...a,\n    startDate: days[a.start] as string,\n    endDate: days[a.end - 1] as string,\n  }));\n}\nE\necho \"export { toCalendar } from './calendar.ts';\nexport type { CalendarAssignment } from './calendar.ts';\" >> src/index.ts\nnpm test 2>&1 | tail -30; npm run typecheck 2>&1 | tail; npm run lint 2>&1 | tail -30"
+      }
+    },
+    {
+      "tool_name": "Bash",
+      "tool_use_id": "toolu_01X1jcTS1YJ83U8186jUECXp",
+      "tool_input": {
+        "command": "printf \"export { toCalendar } from './calendar.ts';\\nexport type { CalendarAssignment } from './calendar.ts';\\n\" >> src/index.ts; npm test 2>&1 | tail -30; npm run typecheck 2>&1 | tail; npm run lint 2>&1 | tail -30"
+      }
+    }
+  ],
+  "terminal_reason": "completed",
+  "fast_mode_state": "off",
+  "fast_mode_disabled_reason": "sdk_opt_in_required",
+  "subagent_stats": {
+    "spawned": 1,
+    "requested": {
+      "background": 0,
+      "foreground": 0,
+      "unset": 1
+    },
+    "started_in_background": 1,
+    "max_depth": 1,
+    "spawned_by_subagents": 0,
+    "completed": 1,
+    "failed": 0,
+    "killed": {
+      "parent": 0,
+      "user": 0,
+      "system": 0
+    },
+    "refused": {
+      "depth_limit": 0,
+      "concurrency_limit": 0,
+      "budget": 0
+    },
+    "by_type": {
+      "plan-critic": 1
+    }
+  },
+  "safety_stops": 0,
+  "is_error": false,
+  "num_turns": 13,
+  "subtype": "success",
+  "api_error_status": null,
+  "result": "I added `toCalendar` in `src/calendar.ts` and exported it, plus a `CalendarAssignment` type, from `src/index.ts`. All 17 tests pass, and `npm run typecheck` and `npm run lint` are clean. The new tests are in `test/calendar.test.ts`.\n\n- **Tests first:** I wrote the tests before the code but didn't run them to see them fail. Without `toCalendar`, the import itself would have failed.\n- **Scale:** One test covers 200,000 work days and finishes in about 0.35 seconds.\n- **`end` is exclusive:** `schedule` sets `end = start + days`, so `endDate` is the date of work day `end - 1`. A 1-day task starting on work day 0 gets the same date for `startDate` and `endDate`.\n- **Validation:** Every date, including every holiday, is checked before anything is built. Impossible dates such as `2024-02-30` throw a `RangeError`, and so does any format other than zero-padded `YYYY-MM-DD`.\n- **Plan critic:** My first plan write failed, so the plan critic read the old `.lean/PLAN.md` and its blockers were about that stale file. Its points on exclusive `end` and strict date validation were already in the rewritten plan. I did not run a second critic round.",
+  "ttft_ms": 1399,
+  "type": "result",
+  "duration_ms": 46485,
+  "uuid": "572d75aa-95c6-42a6-945d-7183a472e19e",
+  "ttft_stream_ms": 984,
+  "time_to_request_ms": 153,
+  "time_to_request_phases_ms": {
+    "other": 3,
+    "system_prompt": 99,
+    "resume_other": 0,
+    "process_user_input": 1,
+    "input_command": 8,
+    "input_hooks": 0,
+    "conversation_append": 1,
+    "transcript_persist": 8,
+    "tool_pool_refresh": 1,
+    "init_message": 12,
+    "init_frame_send": 1,
+    "engine_pickup": 1,
+    "loop_entry": 1,
+    "message_prep": 1,
+    "model_config_wait": 0,
+    "autocompact": 1,
+    "request_announcements": 4,
+    "query_setup": 0,
+    "model_gates": 0,
+    "tool_schema_build": 6,
+    "message_normalization": 1,
+    "client_creation": 1,
+    "request_build": 3
+  },
+  "turn_start_resume_kind": "none",
+  "process_turn_index": 0,
+  "time_to_request_loop_lag_ms": 11,
+  "time_to_request_cpu_ms": 188,
+  "time_to_request_major_faults": 3243,
+  "tool_schema_build_detail": {
+    "betas_ms": 0,
+    "waits_ms": 2,
+    "placement_ms": 0,
+    "render_ms": 4,
+    "after_ms": 0,
+    "other_ms": 0,
+    "tools": 15,
+    "new_schemas": 15
+  },
+  "message_normalization_detail": {
+    "before_ms": 0,
+    "normalize_ms": 0,
+    "images_ms": 0,
+    "post_process_ms": 0,
+    "after_ms": 1,
+    "other_ms": 0,
+    "messages": 13,
+    "wire_messages": 2
+  },
+  "request_build_detail": {
+    "records_ms": 0,
+    "system_ms": 1,
+    "headers_ms": 0,
+    "cache_break_record_ms": 1,
+    "plans_ms": 0,
+    "retry_setup_ms": 0,
+    "sent_build_ms": 1,
+    "record_attempt_ms": 0,
+    "other_ms": 0,
+    "sent_build_safety_context_ms": 0,
+    "sent_build_cache_breakpoints_ms": 0,
+    "sent_build_surrogate_scan_ms": 0
+  },
+  "first_content_frame_ms": 984,
+  "queued_turn_count": 0,
+  "result_index": 0,
+  "credential_expires_at": "2026-12-26T00:58:34.242Z"
+}

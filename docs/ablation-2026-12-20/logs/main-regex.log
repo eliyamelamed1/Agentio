@@ -1,0 +1,8 @@
+2026-12-20T08:13:41.904Z round 1
+== h-regex (agentio, plain, lean, leanr at the same time)
+h-regex plain: 12/12 hidden, 632 lines, 2 min, 445405 tokens, $0.31
+h-regex leanr: 12/12 hidden, 705 lines, 4 min, 1023559 tokens, $0.68
+h-regex lean: 12/12 hidden, 1339 lines, 42 min, 10738964 tokens, $3.19
+h-regex agentio: 12/12 hidden, 838 lines, 91 min, 31902148 tokens, $16.62
+all runs done
+finished

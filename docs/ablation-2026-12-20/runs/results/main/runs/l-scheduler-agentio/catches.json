@@ -1,0 +1,14 @@
+[
+  {
+    "file": "PLAN-CRITIC.md",
+    "text": "1. plan.json spec.agreed line 3 and DECISIONS read-back say \"same objects ... plus startDate and endDate\"; T1 how/after says \"new objects\", \"input unchanged\". Two readings of one rule. Fix: change agreed and read-back to \"copies of each assignment, same order; input left unchanged\". [P1] [medium]",
+    "peer": false,
+    "plain": false
+  },
+  {
+    "file": "PLAN-CRITIC.md",
+    "text": "2. T1 test list: no case for a leap day (2024-02-29 valid, 2026-02-29 invalid) or month 13 / day 00. Strict parsing is the riskiest code. Fix: add 2024-02-29 accepted, 2026-02-29, 2026-13-01, 2026-01-00 rejected. [P2] [medium]",
+    "peer": false,
+    "plain": false
+  }
+]

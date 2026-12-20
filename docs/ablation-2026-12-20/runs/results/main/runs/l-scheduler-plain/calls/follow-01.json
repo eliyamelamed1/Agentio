@@ -1,0 +1,187 @@
+{
+  "duration_api_ms": 39793,
+  "stop_reason": "end_turn",
+  "session_id": "db984612-5d2b-49d9-8d41-bb8924ef6a03",
+  "total_cost_usd": 0.1529295,
+  "usage": {
+    "input_tokens": 15,
+    "cache_creation_input_tokens": 16547,
+    "cache_read_input_tokens": 313815,
+    "output_tokens": 5533,
+    "output_tokens_details": {
+      "thinking_tokens": 316
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 16547,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 1,
+        "output_tokens": 449,
+        "cache_read_input_tokens": 44110,
+        "cache_creation_input_tokens": 1654,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 1654
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "modelUsage": {
+    "claude-sonnet-5-5": {
+      "inputTokens": 15,
+      "outputTokens": 5533,
+      "cacheReadInputTokens": 313815,
+      "cacheCreationInputTokens": 16547,
+      "webSearchRequests": 0,
+      "costUSD": 0.1529295,
+      "contextWindow": 1000000,
+      "maxOutputTokens": 128000,
+      "thinkingTokens": 316,
+      "cacheCreationEphemeral5mInputTokens": 0,
+      "cacheCreationEphemeral1hInputTokens": 16547,
+      "canonicalModel": "claude-sonnet-5-5",
+      "provider": "firstParty",
+      "costBasis": "list"
+    }
+  },
+  "permission_denials": [
+    {
+      "tool_name": "Bash",
+      "tool_use_id": "toolu_01M9MkZpY2q3pBwufTg4qgh8",
+      "tool_input": {
+        "command": "cd <HOME>/Desktop/eval/tri-eval/runs/l-scheduler-plain/repo-mxupc0t5 && cat > test/calendar.test.ts <<'EOF'\nimport assert from 'node:assert/strict';\nimport { test } from 'node:test';\nimport { toCalendar } from '../src/index.ts';\n\nconst a = (id: string, start: number, end: number, worker = 1) => ({ id, worker, start, end });\n\ntest('maps work days to dates, skipping weekends', () => {\n  // 2024-01-04 is a Thursday.\n  const r = toCalendar([a('x', 0, 1), a('y', 1, 4), a('z', 4, 5)], '2024-01-04');\n  assert.deepEqual(r, [\n    { ...a('x', 0, 1), startDate: '2024-01-04', endDate: '2024-01-04' },\n    { ...a('y', 1, 4), startDate: '2024-01-05', endDate: '2024-01-09' },\n    { ...a('z', 4, 5), startDate: '2024-01-10', endDate: '2024-01-10' },\n  ]);\n});\n\ntest('start on a weekend begins the next Monday', () => {\n  const r = toCalendar([a('x', 0, 2)], '2024-01-06');\n  assert.equal(r[0]?.startDate, '2024-01-08');\n  assert.equal(r[0]?.endDate, '2024-01-09');\n});\n\ntest('holidays are skipped, including on the start date and weekends', () => {\n  const r = toCalendar([a('x', 0, 1), a('y', 1, 3)], '2024-01-04', [\n    '2024-01-04',\n    '2024-01-08',\n    '2024-01-06',\n  ]);\n  assert.equal(r[0]?.startDate, '2024-01-05');\n  assert.equal(r[1]?.startDate, '2024-01-09');\n  assert.equal(r[1]?.endDate, '2024-01-10');\n});\n\ntest('keeps order and does not mutate input', () => {\n  const input = [a('b', 2, 3, 2), a('a', 0, 1)];\n  const r = toCalendar(input, '2024-01-01');\n  assert.deepEqual(\n    r.map((x) => x.id),\n    ['b', 'a'],\n  );\n  assert.deepEqual(input, [a('b', 2, 3, 2), a('a', 0, 1)]);\n});\n\ntest('empty assignments', () => {\n  assert.deepEqual(toCalendar([], '2024-01-01'), []);\n});\n\ntest('crosses month and year ends, leap day', () => {\n  assert.equal(toCalendar([a('x', 0, 2)], '2024-02-29')[0]?.endDate, '2024-03-01');\n  assert.equal(toCalendar([a('x', 0, 2)], '2024-12-31')[0]?.endDate, '2025-01-01');\n});\n\ntest('invalid dates throw RangeError', () => {\n  for (const bad of ['2024-02-30', '2023-02-29', '2024-2-1', '2024-13-01', '2024-00-10', 'x', '', '2024-01-01T00:00']) {\n    assert.throws(() => toCalendar([a('x', 0, 1)], bad), RangeError, bad);\n    assert.throws(() => toCalendar([a('x', 0, 1)], '2024-01-01', [bad]), RangeError, bad);\n  }\n  assert.throws(() => toCalendar([], 'nope'), RangeError);\n  assert.throws(() => toCalendar([], '2024-01-01', ['2024-04-31']), RangeError);\n});\nEOF\nnode --test test/calendar.test.ts 2>&1 | tail -15"
+      }
+    }
+  ],
+  "terminal_reason": "completed",
+  "fast_mode_state": "off",
+  "fast_mode_disabled_reason": "sdk_opt_in_required",
+  "subagent_stats": {
+    "spawned": 0,
+    "requested": {
+      "background": 0,
+      "foreground": 0,
+      "unset": 0
+    },
+    "started_in_background": 0,
+    "max_depth": 0,
+    "spawned_by_subagents": 0,
+    "completed": 0,
+    "failed": 0,
+    "killed": {
+      "parent": 0,
+      "user": 0,
+      "system": 0
+    },
+    "refused": {
+      "depth_limit": 0,
+      "concurrency_limit": 0,
+      "budget": 0
+    },
+    "by_type": {}
+  },
+  "safety_stops": 0,
+  "is_error": false,
+  "num_turns": 10,
+  "subtype": "success",
+  "api_error_status": null,
+  "result": "`toCalendar` is added and exported from `src/index.ts`. The full suite passes (34 tests), and `tsc --noEmit` and biome are clean.\n\nThe calendar test file failed first because `src/calendar.ts` didn't exist, then passed once I wrote it.\n\n- **`end` is exclusive.** That's how `schedule` produces it. A task with `start: 1, end: 4` covers work days 1, 2 and 3, so `endDate` is the date of work day `end - 1`. Tasks always last at least one day, so that day always exists.\n- **Strict dates.** `start` and each holiday must match `YYYY-MM-DD` exactly, and the date must exist. `2024-02-30`, `2024-2-1` and a trailing time part all throw `RangeError`. Invalid input throws even when `assignments` is empty.\n- **Weekends and holidays.** A holiday that falls on a weekend or on `start` is harmless. A `start` on a non-work day begins at the next work day.\n- **No mutation.** The input isn't changed. The output keeps the same order, with `startDate` and `endDate` added to copies.\n- **Extra export.** I also exported a `DatedAssignment` type, which you didn't ask for.\n\nThe code is in `src/calendar.ts` and the tests are in `test/calendar.test.ts`. I haven't committed anything.",
+  "ttft_ms": 2313,
+  "type": "result",
+  "duration_ms": 51643,
+  "uuid": "b547609b-8a88-4f66-b5e3-d9e3fa7e7677",
+  "ttft_stream_ms": 1722,
+  "time_to_request_ms": 174,
+  "time_to_request_phases_ms": {
+    "other": 5,
+    "system_prompt": 103,
+    "resume_other": 0,
+    "process_user_input": 2,
+    "input_attachments": 13,
+    "input_hooks": 1,
+    "conversation_append": 0,
+    "transcript_persist": 11,
+    "tool_pool_refresh": 2,
+    "init_message": 13,
+    "init_frame_send": 2,
+    "engine_pickup": 0,
+    "loop_entry": 3,
+    "message_prep": 1,
+    "model_config_wait": 0,
+    "autocompact": 1,
+    "request_announcements": 3,
+    "query_setup": 0,
+    "model_gates": 0,
+    "tool_schema_build": 9,
+    "message_normalization": 1,
+    "client_creation": 1,
+    "request_build": 3
+  },
+  "turn_start_resume_kind": "none",
+  "process_turn_index": 0,
+  "time_to_request_loop_lag_ms": 12,
+  "time_to_request_cpu_ms": 234,
+  "time_to_request_major_faults": 2764,
+  "input_attachments_detail": {
+    "slowest_producer": "skill_listing",
+    "slowest_producer_ms": 11,
+    "cpu_ms": 16,
+    "major_faults": 106,
+    "setup_ms": 0,
+    "prompt_producers_ms": 0,
+    "ambient_start_ms": 0,
+    "ambient_wait_ms": 11,
+    "render_ms": 0,
+    "producers": 45,
+    "token_counts": 0
+  },
+  "tool_schema_build_detail": {
+    "betas_ms": 0,
+    "waits_ms": 3,
+    "placement_ms": 1,
+    "render_ms": 5,
+    "after_ms": 0,
+    "other_ms": 0,
+    "tools": 15,
+    "new_schemas": 15
+  },
+  "message_normalization_detail": {
+    "before_ms": 0,
+    "normalize_ms": 1,
+    "images_ms": 0,
+    "post_process_ms": 0,
+    "after_ms": 0,
+    "other_ms": 0,
+    "messages": 11,
+    "wire_messages": 2
+  },
+  "request_build_detail": {
+    "records_ms": 0,
+    "system_ms": 1,
+    "headers_ms": 0,
+    "cache_break_record_ms": 1,
+    "plans_ms": 0,
+    "retry_setup_ms": 0,
+    "sent_build_ms": 1,
+    "record_attempt_ms": 0,
+    "other_ms": 0,
+    "sent_build_safety_context_ms": 0,
+    "sent_build_cache_breakpoints_ms": 0,
+    "sent_build_surrogate_scan_ms": 0
+  },
+  "first_content_frame_ms": 1723,
+  "queued_turn_count": 0,
+  "result_index": 0,
+  "credential_expires_at": "2026-12-26T00:58:34.242Z"
+}

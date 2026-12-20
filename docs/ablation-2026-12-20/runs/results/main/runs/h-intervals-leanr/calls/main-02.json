@@ -1,0 +1,202 @@
+{
+  "duration_api_ms": 219938,
+  "stop_reason": "end_turn",
+  "session_id": "eba46dab-835c-43e5-8ad0-04a566d2652a",
+  "total_cost_usd": 0.7262959000000001,
+  "usage": {
+    "input_tokens": 27,
+    "cache_creation_input_tokens": 21842,
+    "cache_read_input_tokens": 939237,
+    "output_tokens": 15125,
+    "output_tokens_details": {
+      "thinking_tokens": 4822
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 21842,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 1,
+        "output_tokens": 691,
+        "cache_read_input_tokens": 77926,
+        "cache_creation_input_tokens": 1425,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 1425
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "modelUsage": {
+    "claude-sonnet-5-5": {
+      "inputTokens": 70,
+      "outputTokens": 32647,
+      "thinkingTokens": 7810,
+      "cacheReadInputTokens": 1615484,
+      "cacheCreationInputTokens": 63974,
+      "cacheCreationEphemeral5mInputTokens": 11839,
+      "cacheCreationEphemeral1hInputTokens": 52135,
+      "webSearchRequests": 0,
+      "costUSD": 0.7262959000000001,
+      "contextWindow": 1000000,
+      "maxOutputTokens": 128000,
+      "canonicalModel": "claude-sonnet-5-5",
+      "provider": "firstParty",
+      "costBasis": "list"
+    }
+  },
+  "permission_denials": [
+    {
+      "tool_name": "Bash",
+      "tool_use_id": "toolu_0121LcYQhTjicaNkpGwvGRY1",
+      "tool_input": {
+        "command": "cd <HOME>/Desktop/eval/ablation-eval/results/main/runs/h-intervals-leanr/repo-mxvieiot && python - <<'EOF'\np='src/index.ts'\nt=open(p).read()\nt=t.replace(\"\"\"  let root: Node | null = null;\n\"\"\",\"\"\"  let root: Node | null = null;\n  // Mirror of the ranges as sorted arrays, patched with splice on each change,\n  // so ranges() and toString() only copy/join (never walk the tree).\n  const arr: [number, number][] = [];\n  const strs: string[] = [];\n  let cache: string | null = \"\";\n\n  // first index whose range fails `before` (before is true then false in order)\n  const bound = (before: (r: [number, number]) => boolean): number => {\n    let lo = 0;\n    let hi = arr.length;\n    while (lo < hi) {\n      const mid = (lo + hi) >> 1;\n      if (before(arr[mid])) lo = mid + 1;\n      else hi = mid;\n    }\n    return lo;\n  };\n\n  const patch = (lo: number, hi: number, repl: [number, number][]): void => {\n    arr.splice(lo, hi - lo, ...repl);\n    strs.splice(lo, hi - lo, ...repl.map((r) => `[${r[0]},${r[1]})`));\n    cache = null;\n  };\n\"\"\")\nt=t.replace(\"\"\"      root = merge(merge(lo, mk(ns, ne)), hi);\n\"\"\",\"\"\"      root = merge(merge(lo, mk(ns, ne)), hi);\n      const i = bound((r) => r[1] < s);\n      patch(i, bound((r) => r[0] <= e), [[ns, ne]]);\n\"\"\")\nt=t.replace(\"\"\"      root = merge(out, hi);\n\"\"\",\"\"\"      root = merge(out, hi);\n      const i = bound((r) => r[1] <= s);\n      const j = bound((r) => r[0] < e);\n      const repl: [number, number][] = [];\n      if (j > i) {\n        if (arr[i][0] < s) repl.push([arr[i][0], s]);\n        if (arr[j - 1][1] > e) repl.push([e, arr[j - 1][1]]);\n      }\n      patch(i, j, repl);\n\"\"\")\nt=t.replace(\"\"\"      const out: [number, number][] = [];\n      inOrder((n) => {\n        out.push([n.start, n.end]);\n      });\n      return out;\"\"\",\"\"\"      const n = arr.length;\n      const out: [number, number][] = new Array(n);\n      for (let i = 0; i < n; i++) out[i] = [arr[i][0], arr[i][1]];\n      return out;\"\"\")\nt=t.replace(\"\"\"      const parts: string[] = [];\n      inOrder((n) => {\n        parts.push(`[${n.start},${n.end})`);\n      });\n      return parts.join(\" \");\"\"\",\"\"\"      if (cache === null) cache = strs.join(\" \");\n      return cache;\"\"\")\n# remove inOrder helper\na=t.index(\"  const inOrder\")\nb=t.index(\"  const set: IntervalSet\")\nt=t[:a]+t[b:]\nopen(p,'w').write(t)\nEOF\ngrep -n \"ns, ne\\|mid)\" src/index.ts | head"
+      }
+    },
+    {
+      "tool_name": "Bash",
+      "tool_use_id": "toolu_01VtZ3BUtDKBqwAe5pYGR773",
+      "tool_input": {
+        "command": "cat > \"<HOME>/AppData/Local/Temp/claude/s/765110891839/scratchpad/p3.ts\" <<'EOF'\nconst N=100000; const a:[number,number][]=[]; for(let i=0;i<N;i++)a.push([3*i,3*i+1]);\nconst st=a.map(r=>`[${r[0]},${r[1]})`);\nlet t=Date.now(); for(let j=0;j<20000;j++){const i=(j*104729)%N; a.splice(i,1,[1,2]); } console.log(\"splice arr\",Date.now()-t);\nt=Date.now(); for(let j=0;j<20000;j++){const i=(j*104729)%N; st.splice(i,1,\"x\"); } console.log(\"splice str\",Date.now()-t);\nconst f=new Float64Array(N+10); t=Date.now(); for(let j=0;j<20000;j++){const i=(j*104729)%N; f.copyWithin(i+1,i,N); } console.log(\"copyWithin\",Date.now()-t);\nEOF\nnode \"<HOME>/AppData/Local/Temp/claude/s/765110891839/scratchpad/p3.ts\""
+      }
+    },
+    {
+      "tool_name": "PowerShell",
+      "tool_use_id": "toolu_01UtXXYZPFm42gHSmPSbGSH5",
+      "tool_input": {
+        "command": "node \"<HOME>/AppData/Local/Temp/claude/s/765110891839/scratchpad/p3.ts\""
+      }
+    }
+  ],
+  "terminal_reason": "completed",
+  "fast_mode_state": "off",
+  "fast_mode_disabled_reason": "sdk_opt_in_required",
+  "subagent_stats": {
+    "spawned": 0,
+    "requested": {
+      "background": 0,
+      "foreground": 0,
+      "unset": 0
+    },
+    "started_in_background": 0,
+    "max_depth": 0,
+    "spawned_by_subagents": 0,
+    "completed": 0,
+    "failed": 0,
+    "killed": {
+      "parent": 0,
+      "user": 0,
+      "system": 0
+    },
+    "refused": {
+      "depth_limit": 0,
+      "concurrency_limit": 0,
+      "budget": 0
+    },
+    "by_type": {}
+  },
+  "safety_stops": 0,
+  "is_error": false,
+  "num_turns": 27,
+  "subtype": "success",
+  "api_error_status": null,
+  "result": "`ranges()` and `toString()` are faster now, but `ranges()` is still linear per call, so a call after every one of 100,000 changes would still be slow. All 15 tests pass, and `npm run typecheck` and `npm run lint` are clean.\n\n- **`ranges()`:** a fresh array of fresh pairs has to be built on every call, so the output itself is as big as the set. At 100,000 ranges it takes about 6 ms, and cached data can't change that. The cached ranges can't be altered by callers, because `ranges()` hands out copies.\n- **`toString()`:** the string is cached and rebuilt only after a change. Repeated calls with no change are effectively free (about 0.2 ms at 100,000 ranges). The first call after a change joins the pieces again, which costs a few ms.\n- **How the cache is kept:** besides the tree, the ranges and their `[a,b)` text now sit in chunks of about 512–1,024. Each `add` or `remove` patches only the chunks it touches, so changes stay cheap. My first version used one flat array, and inserting into 100,000 elements made the every-method scale test about five times slower. The chunks fixed that.\n- **New tests:**\n  - **100,000 ranges, 200 changes:** it calls `ranges()` and `toString()` after each change and takes about 4 s. It also checks that mutating a returned array doesn't change the set.\n  - **Many ranges:** it checks `ranges()` and `toString()` against a plain bitmap over 6,000 mixed `add`/`remove` calls. The ranges don't reach the 1,024-per-chunk split limit, so the test may not exercise chunk splitting.\n- **Existing scale test:** it still runs in about 0.7 s.\n\nThe code-reviewer agent was denied a Bash call last round, so no independent review has covered this new code. My own testing is the tests above.",
+  "ttft_ms": 10927,
+  "type": "result",
+  "duration_ms": 150033,
+  "uuid": "26a761f8-0409-4fa1-88a0-cb49d72a621f",
+  "ttft_stream_ms": 857,
+  "time_to_request_ms": 261,
+  "time_to_request_phases_ms": {
+    "other": 5,
+    "system_prompt": 148,
+    "resume_other": 0,
+    "process_user_input": 3,
+    "input_attachments": 9,
+    "input_hooks": 2,
+    "conversation_append": 0,
+    "transcript_persist": 14,
+    "tool_pool_refresh": 3,
+    "init_message": 28,
+    "init_frame_send": 3,
+    "engine_pickup": 1,
+    "loop_entry": 4,
+    "message_prep": 1,
+    "model_config_wait": 1,
+    "autocompact": 0,
+    "request_announcements": 3,
+    "query_setup": 0,
+    "model_gates": 0,
+    "tool_schema_build": 21,
+    "message_normalization": 2,
+    "client_creation": 4,
+    "request_build": 9
+  },
+  "turn_start_resume_kind": "none",
+  "process_turn_index": 0,
+  "time_to_request_loop_lag_ms": 12,
+  "time_to_request_cpu_ms": 391,
+  "time_to_request_major_faults": 2509,
+  "input_attachments_detail": {
+    "slowest_producer": "changed_files",
+    "slowest_producer_ms": 5,
+    "cpu_ms": 16,
+    "major_faults": 62,
+    "changed_files_reread": 0,
+    "setup_ms": 0,
+    "prompt_producers_ms": 0,
+    "ambient_start_ms": 3,
+    "ambient_wait_ms": 4,
+    "render_ms": 0,
+    "producers": 45,
+    "token_counts": 0
+  },
+  "tool_schema_build_detail": {
+    "betas_ms": 0,
+    "waits_ms": 9,
+    "placement_ms": 2,
+    "render_ms": 9,
+    "after_ms": 0,
+    "other_ms": 1,
+    "tools": 15,
+    "new_schemas": 15
+  },
+  "message_normalization_detail": {
+    "before_ms": 0,
+    "normalize_ms": 2,
+    "images_ms": 0,
+    "post_process_ms": 0,
+    "after_ms": 0,
+    "other_ms": 0,
+    "messages": 60,
+    "wire_messages": 31
+  },
+  "request_build_detail": {
+    "records_ms": 0,
+    "system_ms": 2,
+    "headers_ms": 0,
+    "cache_break_record_ms": 2,
+    "plans_ms": 2,
+    "retry_setup_ms": 0,
+    "sent_build_ms": 3,
+    "record_attempt_ms": 0,
+    "other_ms": 0,
+    "sent_build_safety_context_ms": 0,
+    "sent_build_cache_breakpoints_ms": 0,
+    "sent_build_surrogate_scan_ms": 1
+  },
+  "first_content_frame_ms": 857,
+  "queued_turn_count": 0,
+  "result_index": 0,
+  "credential_expires_at": "2026-12-26T00:58:34.242Z"
+}

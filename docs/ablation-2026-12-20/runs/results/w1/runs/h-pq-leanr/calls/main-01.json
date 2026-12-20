@@ -1,0 +1,188 @@
+{
+  "duration_api_ms": 75273,
+  "stop_reason": "end_turn",
+  "session_id": "50cb1d92-0156-474b-a64e-3c6155bcc80b",
+  "total_cost_usd": 0.30200079999999996,
+  "usage": {
+    "input_tokens": 4,
+    "cache_creation_input_tokens": 1017,
+    "cache_read_input_tokens": 52607,
+    "output_tokens": 513,
+    "output_tokens_details": {
+      "thinking_tokens": 0
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 1017,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 4,
+        "output_tokens": 513,
+        "cache_read_input_tokens": 52607,
+        "cache_creation_input_tokens": 1017,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 1017
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "modelUsage": {
+    "claude-sonnet-5-5": {
+      "inputTokens": 29,
+      "outputTokens": 11477,
+      "cacheReadInputTokens": 465983,
+      "cacheCreationInputTokens": 40385,
+      "webSearchRequests": 0,
+      "costUSD": 0.30200079999999996,
+      "contextWindow": 1000000,
+      "maxOutputTokens": 128000,
+      "thinkingTokens": 1274,
+      "cacheCreationEphemeral5mInputTokens": 13977,
+      "cacheCreationEphemeral1hInputTokens": 26408,
+      "canonicalModel": "claude-sonnet-5-5",
+      "provider": "firstParty",
+      "costBasis": "list"
+    }
+  },
+  "permission_denials": [],
+  "terminal_reason": "completed",
+  "fast_mode_state": "off",
+  "fast_mode_disabled_reason": "sdk_opt_in_required",
+  "origin": {
+    "kind": "task-notification",
+    "producer": "session-task",
+    "runId": "0mxvoer0f-e44a8a2e"
+  },
+  "subagent_stats": {
+    "spawned": 2,
+    "requested": {
+      "background": 0,
+      "foreground": 0,
+      "unset": 2
+    },
+    "started_in_background": 2,
+    "max_depth": 1,
+    "spawned_by_subagents": 0,
+    "completed": 2,
+    "failed": 0,
+    "killed": {
+      "parent": 0,
+      "user": 0,
+      "system": 0
+    },
+    "refused": {
+      "depth_limit": 0,
+      "concurrency_limit": 0,
+      "budget": 0
+    },
+    "by_type": {
+      "plan-critic": 1,
+      "code-reviewer": 1
+    }
+  },
+  "safety_stops": 0,
+  "is_error": false,
+  "num_turns": 1,
+  "subtype": "success",
+  "api_error_status": null,
+  "result": "The queue is built, and all 14 tests pass, including a 100,000-job scale test that runs in about 0.2–0.5 s. Typecheck and lint are clean.\n\n- **Design:** `createQueue` is in `src/index.ts` and `test/queue.test.ts` has the tests. Jobs sit in a map plus two position-tracked heaps, one ordered by priority and entry order and one by deadline. Before every call, a sweep removes jobs whose deadline has been reached. So `size`, `has`, `peek` and `pop` never see an expired job, even if nobody has popped since it expired. `push`, `pop`, `setPriority` and `cancel` cost O(log n).\n- **`ids()`:** It sorts the waiting jobs on every call, so it is O(n log n). That is unavoidable for a call that returns every id.\n- **Process:** The plan critic's blockers were all gaps in the plan's wording, and the code already handled each one. The code reviewer made no changes. It relied on the existing scale and random-model tests and did not write its own probes. I wrote the tests and the code in the same step, so I never saw the tests fail before the code existed.\n- **Choices to know about:**\n  - A `NaN` priority or deadline is rejected before anything else. A duplicate id is checked after the expiry sweep, so a job that has just expired can be pushed again.\n  - A job pushed already expired, with the same id as a waiting job, throws the duplicate error.\n  - A deadline of `Infinity` never expires, and `-Infinity` is expired immediately.",
+  "ttft_ms": 3947,
+  "type": "result",
+  "duration_ms": 3964,
+  "uuid": "c2126cc7-445a-4469-a898-237d7bc2aa4b",
+  "ttft_stream_ms": 631,
+  "time_to_request_ms": 34,
+  "time_to_request_phases_ms": {
+    "other": 2,
+    "system_prompt": 1,
+    "resume_other": 0,
+    "process_user_input": 2,
+    "input_attachments": 4,
+    "input_hooks": 2,
+    "conversation_append": 0,
+    "transcript_persist": 4,
+    "tool_pool_refresh": 1,
+    "init_message": 1,
+    "init_frame_send": 2,
+    "engine_pickup": 1,
+    "loop_entry": 2,
+    "message_prep": 2,
+    "model_config_wait": 0,
+    "autocompact": 1,
+    "request_announcements": 1,
+    "query_setup": 1,
+    "model_gates": 0,
+    "tool_schema_build": 2,
+    "message_normalization": 1,
+    "client_creation": 1,
+    "request_build": 3
+  },
+  "turn_start_resume_kind": "none",
+  "process_turn_index": 1,
+  "time_to_request_loop_lag_ms": 0,
+  "time_to_request_cpu_ms": 63,
+  "time_to_request_major_faults": 413,
+  "input_attachments_detail": {
+    "slowest_producer": "changed_files",
+    "slowest_producer_ms": 1,
+    "cpu_ms": 0,
+    "major_faults": 60,
+    "changed_files_reread": 0,
+    "setup_ms": 0,
+    "prompt_producers_ms": 0,
+    "ambient_start_ms": 2,
+    "ambient_wait_ms": 0,
+    "render_ms": 0,
+    "producers": 40,
+    "token_counts": 0
+  },
+  "tool_schema_build_detail": {
+    "betas_ms": 0,
+    "waits_ms": 1,
+    "placement_ms": 0,
+    "render_ms": 1,
+    "after_ms": 0,
+    "other_ms": 0,
+    "tools": 15,
+    "new_schemas": 0
+  },
+  "message_normalization_detail": {
+    "before_ms": 0,
+    "normalize_ms": 1,
+    "images_ms": 0,
+    "post_process_ms": 0,
+    "after_ms": 0,
+    "other_ms": 0,
+    "messages": 49,
+    "wire_messages": 23
+  },
+  "request_build_detail": {
+    "records_ms": 0,
+    "system_ms": 0,
+    "headers_ms": 0,
+    "cache_break_record_ms": 1,
+    "plans_ms": 0,
+    "retry_setup_ms": 0,
+    "sent_build_ms": 1,
+    "record_attempt_ms": 1,
+    "other_ms": 0,
+    "sent_build_safety_context_ms": 0,
+    "sent_build_cache_breakpoints_ms": 0,
+    "sent_build_surrogate_scan_ms": 0
+  },
+  "first_content_frame_ms": 631,
+  "queued_turn_count": 0,
+  "result_index": 1,
+  "credential_expires_at": "2026-12-26T00:58:34.242Z"
+}

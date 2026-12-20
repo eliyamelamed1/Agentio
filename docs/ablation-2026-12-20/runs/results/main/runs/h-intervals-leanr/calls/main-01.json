@@ -1,0 +1,196 @@
+{
+  "duration_api_ms": 117520,
+  "stop_reason": "end_turn",
+  "session_id": "eba46dab-835c-43e5-8ad0-04a566d2652a",
+  "total_cost_usd": 0.3937002,
+  "usage": {
+    "input_tokens": 10,
+    "cache_creation_input_tokens": 2451,
+    "cache_read_input_tokens": 225737,
+    "output_tokens": 1287,
+    "output_tokens_details": {
+      "thinking_tokens": 38
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 2451,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 540,
+        "cache_read_input_tokens": 57338,
+        "cache_creation_input_tokens": 171,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 171
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "modelUsage": {
+    "claude-sonnet-5-5": {
+      "inputTokens": 43,
+      "outputTokens": 17522,
+      "cacheReadInputTokens": 676247,
+      "cacheCreationInputTokens": 42132,
+      "webSearchRequests": 0,
+      "costUSD": 0.3937002,
+      "contextWindow": 1000000,
+      "maxOutputTokens": 128000,
+      "thinkingTokens": 2988,
+      "cacheCreationEphemeral5mInputTokens": 11839,
+      "cacheCreationEphemeral1hInputTokens": 30293,
+      "canonicalModel": "claude-sonnet-5-5",
+      "provider": "firstParty",
+      "costBasis": "list"
+    }
+  },
+  "permission_denials": [
+    {
+      "tool_name": "Bash",
+      "tool_use_id": "toolu_015gAmoak7tV6p4W9X3PF2ZV",
+      "tool_input": {
+        "command": "P=\"<HOME>/AppData/Local/Temp/claude/s/765110891839/scratchpad/probe.ts\"; sed -i 's#\"C:/Users#\"file:///C:/Users#' \"$P\"; node \"$P\""
+      }
+    }
+  ],
+  "terminal_reason": "completed",
+  "fast_mode_state": "off",
+  "fast_mode_disabled_reason": "sdk_opt_in_required",
+  "origin": {
+    "kind": "task-notification",
+    "producer": "session-task",
+    "runId": "0mxvigdea-3fa1f2e2"
+  },
+  "subagent_stats": {
+    "spawned": 3,
+    "requested": {
+      "background": 0,
+      "foreground": 0,
+      "unset": 3
+    },
+    "started_in_background": 3,
+    "max_depth": 1,
+    "spawned_by_subagents": 0,
+    "completed": 3,
+    "failed": 0,
+    "killed": {
+      "parent": 0,
+      "user": 0,
+      "system": 0
+    },
+    "refused": {
+      "depth_limit": 0,
+      "concurrency_limit": 0,
+      "budget": 0
+    },
+    "by_type": {
+      "plan-critic": 2,
+      "code-reviewer": 1
+    }
+  },
+  "safety_stops": 0,
+  "is_error": false,
+  "num_turns": 4,
+  "subtype": "success",
+  "api_error_status": null,
+  "result": "I built `createIntervalSet` in `src/index.ts`. The 13 tests, `npm run typecheck` and `npm run lint` all pass.\n\n- **How it works:** the ranges sit in a balanced tree (a treap) that also keeps a running count of the integers in each part. Because of that, `add`, `remove`, `has`, `rank`, `at` and `gaps` take about log n time. `size` is constant time.\n- **Speed:** the scale test builds 100,000 ranges and calls every method after each change, in about 1.4 s. In a separate check I added 200,000 sorted ranges and then removed them all, with calls after each change. It took 0.44 s and ended with an empty set.\n- **Not covered by the reviewer:** the code-reviewer agent was denied a Bash call, so it only read the code and ran the suite. It found no bugs and added no tests. My own probe was only that one timing run.\n- **Tests:** they cover every rule, the bad-input cases, a ±1e15 case, and a randomized comparison against a plain `Set`.\n- **`ranges()` and `toString()` cost:** they take time proportional to the number of ranges on every call, because they build a new result each time. With 100,000 ranges and a call after every change, that will be slow. I did not add a cache, and the scale test doesn't call them in its loop. `gaps` does not have this problem.\n- **Choices I made:**\n  - `rank(n)` accepts any integer `n`, even one beyond ±1e15.\n  - `-0` is turned into `0`.\n  - `gaps` throws a `RangeError` on bad arguments, like `add` and `remove`.",
+  "ttft_ms": 928,
+  "type": "result",
+  "duration_ms": 12341,
+  "uuid": "6beae489-403e-4299-aaae-38a66d5ab108",
+  "ttft_stream_ms": 580,
+  "time_to_request_ms": 12,
+  "time_to_request_phases_ms": {
+    "other": 0,
+    "system_prompt": 0,
+    "resume_other": 0,
+    "process_user_input": 1,
+    "input_attachments": 1,
+    "input_hooks": 1,
+    "conversation_append": 0,
+    "transcript_persist": 2,
+    "tool_pool_refresh": 1,
+    "init_message": 0,
+    "init_frame_send": 1,
+    "engine_pickup": 0,
+    "loop_entry": 0,
+    "message_prep": 0,
+    "model_config_wait": 1,
+    "autocompact": 0,
+    "request_announcements": 0,
+    "query_setup": 0,
+    "model_gates": 0,
+    "tool_schema_build": 1,
+    "message_normalization": 1,
+    "client_creation": 0,
+    "request_build": 2
+  },
+  "turn_start_resume_kind": "none",
+  "process_turn_index": 1,
+  "time_to_request_loop_lag_ms": 0,
+  "time_to_request_cpu_ms": 16,
+  "time_to_request_major_faults": 254,
+  "input_attachments_detail": {
+    "slowest_producer": "changed_files",
+    "slowest_producer_ms": 0,
+    "cpu_ms": 0,
+    "major_faults": 10,
+    "changed_files_reread": 0,
+    "setup_ms": 0,
+    "prompt_producers_ms": 0,
+    "ambient_start_ms": 0,
+    "ambient_wait_ms": 0,
+    "render_ms": 0,
+    "producers": 40,
+    "token_counts": 0
+  },
+  "tool_schema_build_detail": {
+    "betas_ms": 0,
+    "waits_ms": 1,
+    "placement_ms": 0,
+    "render_ms": 0,
+    "after_ms": 0,
+    "other_ms": 0,
+    "tools": 15,
+    "new_schemas": 0
+  },
+  "message_normalization_detail": {
+    "before_ms": 0,
+    "normalize_ms": 1,
+    "images_ms": 0,
+    "post_process_ms": 0,
+    "after_ms": 0,
+    "other_ms": 0,
+    "messages": 52,
+    "wire_messages": 23
+  },
+  "request_build_detail": {
+    "records_ms": 0,
+    "system_ms": 0,
+    "headers_ms": 0,
+    "cache_break_record_ms": 0,
+    "plans_ms": 1,
+    "retry_setup_ms": 0,
+    "sent_build_ms": 0,
+    "record_attempt_ms": 0,
+    "other_ms": 1,
+    "sent_build_safety_context_ms": 0,
+    "sent_build_cache_breakpoints_ms": 0,
+    "sent_build_surrogate_scan_ms": 0
+  },
+  "first_content_frame_ms": 580,
+  "queued_turn_count": 0,
+  "result_index": 1,
+  "credential_expires_at": "2026-12-26T00:58:34.242Z"
+}

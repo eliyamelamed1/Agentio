@@ -1,0 +1,188 @@
+{
+  "duration_api_ms": 129434,
+  "stop_reason": "end_turn",
+  "session_id": "943de43a-61c9-4415-b9a6-50dbe80b2732",
+  "total_cost_usd": 0.44629140000000006,
+  "usage": {
+    "input_tokens": 4,
+    "cache_creation_input_tokens": 1073,
+    "cache_read_input_tokens": 62610,
+    "output_tokens": 610,
+    "output_tokens_details": {
+      "thinking_tokens": 67
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 1073,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 4,
+        "output_tokens": 610,
+        "cache_read_input_tokens": 62610,
+        "cache_creation_input_tokens": 1073,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 1073
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "modelUsage": {
+    "claude-sonnet-5-5": {
+      "inputTokens": 56,
+      "outputTokens": 18576,
+      "cacheReadInputTokens": 1000374,
+      "cacheCreationInputTokens": 44300,
+      "webSearchRequests": 0,
+      "costUSD": 0.44629140000000006,
+      "contextWindow": 1000000,
+      "maxOutputTokens": 128000,
+      "thinkingTokens": 3121,
+      "cacheCreationEphemeral5mInputTokens": 11212,
+      "cacheCreationEphemeral1hInputTokens": 33088,
+      "canonicalModel": "claude-sonnet-5-5",
+      "provider": "firstParty",
+      "costBasis": "list"
+    }
+  },
+  "permission_denials": [],
+  "terminal_reason": "completed",
+  "fast_mode_state": "off",
+  "fast_mode_disabled_reason": "sdk_opt_in_required",
+  "origin": {
+    "kind": "task-notification",
+    "producer": "session-task",
+    "runId": "0mxvmppyt-3a38d542"
+  },
+  "subagent_stats": {
+    "spawned": 2,
+    "requested": {
+      "background": 0,
+      "foreground": 0,
+      "unset": 2
+    },
+    "started_in_background": 2,
+    "max_depth": 1,
+    "spawned_by_subagents": 0,
+    "completed": 2,
+    "failed": 0,
+    "killed": {
+      "parent": 0,
+      "user": 0,
+      "system": 0
+    },
+    "refused": {
+      "depth_limit": 0,
+      "concurrency_limit": 0,
+      "budget": 0
+    },
+    "by_type": {
+      "plan-critic": 1,
+      "code-reviewer": 1
+    }
+  },
+  "safety_stops": 0,
+  "is_error": false,
+  "num_turns": 1,
+  "subtype": "success",
+  "api_error_status": null,
+  "result": "`createIntervalSet` is built in `src/index.ts`, and the tests, typecheck and lint all pass. The final reviewer was only partly done. A permission denial stopped its probe run, so it checked the code by reading and running the existing suite, and made no changes.\n\n- **How it works:** the ranges sit in a randomized balanced tree, with each node holding the total length below it. `add`, `remove`, `has`, `rank` and `at` take O(log n) time, and `size` is O(1). `gaps` takes O(log n + k), where k is the number of gaps returned. `ranges` and `toString` walk every range, which is unavoidable. Nothing visits integers one by one, so `add(-1e15, 1e15)` is instant.\n- **Tests:** 9 pass in `test/interval-set.test.ts`. They cover each rule, bad arguments leaving the set unchanged, ±1e15, a random comparison against a brute-force set, and a 100,000-range test. That last test calls `has`, `size`, `at`, `rank` and `gaps` after every change, and the suite runs in about 1 second.\n- **Skipped steps:** I didn't run the tests before writing the code to watch them fail. The plan critic only saw the plan on a second try, and nothing it found was a blocker.\n- **Choices you may want to know about:**\n  - `rank`, `has` and `at` accept any integer, with no ±1e15 limit.\n  - `gaps` checks its arguments like `add` does.\n  - `-0` is stored as `0`.\n  - The 100,000-range test doesn't call `ranges` or `toString` after every change, since they walk every range by design.",
+  "ttft_ms": 1216,
+  "type": "result",
+  "duration_ms": 4976,
+  "uuid": "bb0865a7-8ad4-45c6-834e-848fc2f077b2",
+  "ttft_stream_ms": 682,
+  "time_to_request_ms": 15,
+  "time_to_request_phases_ms": {
+    "other": 1,
+    "system_prompt": 0,
+    "resume_other": 0,
+    "process_user_input": 1,
+    "input_attachments": 2,
+    "input_hooks": 1,
+    "conversation_append": 0,
+    "transcript_persist": 2,
+    "tool_pool_refresh": 1,
+    "init_message": 0,
+    "init_frame_send": 0,
+    "engine_pickup": 0,
+    "loop_entry": 1,
+    "message_prep": 0,
+    "model_config_wait": 0,
+    "autocompact": 0,
+    "request_announcements": 1,
+    "query_setup": 0,
+    "model_gates": 0,
+    "tool_schema_build": 1,
+    "message_normalization": 1,
+    "client_creation": 1,
+    "request_build": 2
+  },
+  "turn_start_resume_kind": "none",
+  "process_turn_index": 2,
+  "time_to_request_loop_lag_ms": 0,
+  "time_to_request_cpu_ms": 16,
+  "time_to_request_major_faults": 275,
+  "input_attachments_detail": {
+    "slowest_producer": "changed_files",
+    "slowest_producer_ms": 1,
+    "cpu_ms": 0,
+    "major_faults": 26,
+    "changed_files_reread": 0,
+    "setup_ms": 0,
+    "prompt_producers_ms": 0,
+    "ambient_start_ms": 0,
+    "ambient_wait_ms": 1,
+    "render_ms": 0,
+    "producers": 40,
+    "token_counts": 0
+  },
+  "tool_schema_build_detail": {
+    "betas_ms": 0,
+    "waits_ms": 1,
+    "placement_ms": 0,
+    "render_ms": 0,
+    "after_ms": 0,
+    "other_ms": 0,
+    "tools": 15,
+    "new_schemas": 0
+  },
+  "message_normalization_detail": {
+    "before_ms": 0,
+    "normalize_ms": 1,
+    "images_ms": 0,
+    "post_process_ms": 0,
+    "after_ms": 0,
+    "other_ms": 0,
+    "messages": 79,
+    "wire_messages": 41
+  },
+  "request_build_detail": {
+    "records_ms": 0,
+    "system_ms": 0,
+    "headers_ms": 0,
+    "cache_break_record_ms": 1,
+    "plans_ms": 0,
+    "retry_setup_ms": 0,
+    "sent_build_ms": 1,
+    "record_attempt_ms": 0,
+    "other_ms": 0,
+    "sent_build_safety_context_ms": 0,
+    "sent_build_cache_breakpoints_ms": 0,
+    "sent_build_surrogate_scan_ms": 0
+  },
+  "first_content_frame_ms": 682,
+  "queued_turn_count": 0,
+  "result_index": 2,
+  "credential_expires_at": "2026-12-26T00:58:34.242Z"
+}

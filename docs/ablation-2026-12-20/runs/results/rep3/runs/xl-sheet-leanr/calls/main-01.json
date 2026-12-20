@@ -1,0 +1,189 @@
+{
+  "duration_api_ms": 572449,
+  "stop_reason": "end_turn",
+  "session_id": "aba3ef78-d9d3-4669-a394-2718e43e06db",
+  "total_cost_usd": 1.7577349000000002,
+  "usage": {
+    "input_tokens": 4,
+    "cache_creation_input_tokens": 2609,
+    "cache_read_input_tokens": 268660,
+    "output_tokens": 990,
+    "output_tokens_details": {
+      "thinking_tokens": 0
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 2609,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 877,
+        "cache_read_input_tokens": 135547,
+        "cache_creation_input_tokens": 175,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 175
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "modelUsage": {
+    "claude-sonnet-5-5": {
+      "inputTokens": 98,
+      "outputTokens": 89122,
+      "cacheReadInputTokens": 3118649,
+      "cacheCreationInputTokens": 156678,
+      "webSearchRequests": 0,
+      "costUSD": 1.7577349000000002,
+      "contextWindow": 1000000,
+      "maxOutputTokens": 128000,
+      "thinkingTokens": 27628,
+      "cacheCreationEphemeral5mInputTokens": 48172,
+      "cacheCreationEphemeral1hInputTokens": 108506,
+      "canonicalModel": "claude-sonnet-5-5",
+      "provider": "firstParty",
+      "costBasis": "list"
+    }
+  },
+  "permission_denials": [],
+  "terminal_reason": "completed",
+  "fast_mode_state": "off",
+  "fast_mode_disabled_reason": "sdk_opt_in_required",
+  "origin": {
+    "kind": "task-notification",
+    "producer": "session-task",
+    "runId": "0mxvtj1qh-26dbcfb5"
+  },
+  "subagent_stats": {
+    "spawned": 2,
+    "requested": {
+      "background": 0,
+      "foreground": 0,
+      "unset": 2
+    },
+    "started_in_background": 2,
+    "max_depth": 1,
+    "spawned_by_subagents": 0,
+    "completed": 1,
+    "failed": 0,
+    "killed": {
+      "parent": 0,
+      "user": 0,
+      "system": 0
+    },
+    "refused": {
+      "depth_limit": 0,
+      "concurrency_limit": 0,
+      "budget": 0
+    },
+    "by_type": {
+      "plan-critic": 1,
+      "code-reviewer": 1
+    }
+  },
+  "safety_stops": 0,
+  "is_error": false,
+  "num_turns": 2,
+  "subtype": "success",
+  "api_error_status": null,
+  "result": "I built the spreadsheet engine, and its 30 tests pass. `npm run typecheck` and `npm run lint` are clean.\n\nThe code is in `src/` and everything is exported from `src/index.ts`. The tests are in `test/sheet.test.ts` and `test/scale.test.ts`. The reviewer's probes at scale were fast:\n- The 9,000-formula chain builds in about 0.14 s, and changing its root cell takes about 40 ms.\n- `SUM(A1:ZZ9999)` on a near-empty sheet takes about 4 ms.\n\nThe reviewer found and fixed one slowdown. Reading a range scanned every occupied cell in the sheet, so 9,000 formulas like `=SUM(A1:A9999)` took about 4.7 s to update. Occupied cells are now indexed by column, and that case runs in about 0.3 s. A new test covers it.\n\nWhere the spec was silent, I chose as follows. Say if you want any of them changed.\n- **Out-of-grid names:** any letters-plus-digits name outside the grid, such as `A0`, `A01` or `ABC1`, gives `#REF`, not `#NAME`.\n- **Bare error words:** a bare `#NAME` or `#DIV/0` written in a formula is `#PARSE`; only `#REF` is accepted.\n- **Whole-grid sum:** `SUM(A1:ZZ9999)` placed in any cell is a `#CYCLE`, because the range contains that cell. That follows the spec's rule; the engine finds the cycle quickly without scanning the grid.\n- **`COUNT`:** a single error value passes the error on, so `COUNT(1/0)` is `#DIV/0`. Errors inside ranges are ignored.\n- **`AND` and `OR`:** errors inside ranges are skipped. With no values at all, `AND` is `TRUE` and `OR` is `FALSE`.\n- **Zero to a negative power:** `0^-1` is `#VALUE`, because only `/` gives `#DIV/0`.\n- **Exponent numbers:** `1e5` in a formula is a parse error. Exponents are not in the number syntax you listed.\n- **CSV load:** `loadCSV` throws a `RangeError` for any field outside the grid, even an empty one. A bare `\\r` inside an unquoted field is kept as text, and an unclosed quote takes the rest of the text.\n- **Nesting:** parentheses, function calls and prefix signs nest at most 300 deep; deeper gives `#PARSE`. Long chains like `1+1+…` are fine; I tested 20,000 terms.",
+  "ttft_ms": 1432,
+  "type": "result",
+  "duration_ms": 21162,
+  "uuid": "ab149935-a2a4-4d17-ada5-3d2c3ae709d9",
+  "ttft_stream_ms": 912,
+  "time_to_request_ms": 178,
+  "time_to_request_phases_ms": {
+    "other": 5,
+    "system_prompt": 1,
+    "resume_other": 0,
+    "process_user_input": 3,
+    "input_attachments": 119,
+    "input_hooks": 1,
+    "conversation_append": 2,
+    "transcript_persist": 12,
+    "tool_pool_refresh": 4,
+    "init_message": 2,
+    "init_frame_send": 2,
+    "engine_pickup": 1,
+    "loop_entry": 2,
+    "message_prep": 2,
+    "model_config_wait": 0,
+    "autocompact": 1,
+    "request_announcements": 2,
+    "query_setup": 0,
+    "model_gates": 0,
+    "tool_schema_build": 6,
+    "message_normalization": 3,
+    "client_creation": 2,
+    "request_build": 8
+  },
+  "turn_start_resume_kind": "none",
+  "process_turn_index": 1,
+  "time_to_request_loop_lag_ms": 66,
+  "time_to_request_cpu_ms": 203,
+  "time_to_request_major_faults": 1533,
+  "input_attachments_detail": {
+    "slowest_producer": "changed_files",
+    "slowest_producer_ms": 111,
+    "cpu_ms": 156,
+    "major_faults": 1113,
+    "changed_files_reread": 2,
+    "setup_ms": 0,
+    "prompt_producers_ms": 0,
+    "ambient_start_ms": 4,
+    "ambient_wait_ms": 111,
+    "render_ms": 1,
+    "producers": 40,
+    "token_counts": 0,
+    "changed_files_read_ms": 102
+  },
+  "tool_schema_build_detail": {
+    "betas_ms": 0,
+    "waits_ms": 4,
+    "placement_ms": 1,
+    "render_ms": 0,
+    "after_ms": 1,
+    "other_ms": 0,
+    "tools": 15,
+    "new_schemas": 0
+  },
+  "message_normalization_detail": {
+    "before_ms": 0,
+    "normalize_ms": 3,
+    "images_ms": 0,
+    "post_process_ms": 0,
+    "after_ms": 0,
+    "other_ms": 0,
+    "messages": 157,
+    "wire_messages": 60
+  },
+  "request_build_detail": {
+    "records_ms": 0,
+    "system_ms": 1,
+    "headers_ms": 0,
+    "cache_break_record_ms": 1,
+    "plans_ms": 0,
+    "retry_setup_ms": 0,
+    "sent_build_ms": 4,
+    "record_attempt_ms": 2,
+    "other_ms": 0,
+    "sent_build_safety_context_ms": 0,
+    "sent_build_cache_breakpoints_ms": 0,
+    "sent_build_surrogate_scan_ms": 1
+  },
+  "first_content_frame_ms": 914,
+  "queued_turn_count": 0,
+  "result_index": 1,
+  "credential_expires_at": "2026-12-26T00:58:34.242Z"
+}

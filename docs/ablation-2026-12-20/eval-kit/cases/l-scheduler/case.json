@@ -1,0 +1,20 @@
+{
+ "id": "l-scheduler",
+ "kind": "large feature",
+ "template": "_template",
+ "project": "project",
+ "reference": "reference",
+ "hidden": {
+  "hidden/scheduler.hidden.ts": "test/hidden-scheduler.test.ts"
+ },
+ "followUp": {
+  "task": "followup.md",
+  "reference": "reference-followup",
+  "hidden": {
+   "hidden/calendar.hidden.ts": "test/hidden-calendar.test.ts"
+  }
+ },
+ "stress": {
+  "stress/sched.stress.ts": "test/stress-sched.test.ts"
+ }
+}

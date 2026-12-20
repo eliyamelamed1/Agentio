@@ -1,0 +1,187 @@
+{
+  "duration_api_ms": 54768,
+  "stop_reason": "end_turn",
+  "session_id": "8b7273a5-c84e-4e08-8f2e-ec3fa763ddc9",
+  "total_cost_usd": 0.1906413,
+  "usage": {
+    "input_tokens": 17,
+    "cache_creation_input_tokens": 19422,
+    "cache_read_input_tokens": 364793,
+    "output_tokens": 7644,
+    "output_tokens_details": {
+      "thinking_tokens": 667
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 19422,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 520,
+        "cache_read_input_tokens": 46129,
+        "cache_creation_input_tokens": 509,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 509
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "modelUsage": {
+    "claude-sonnet-5-5": {
+      "inputTokens": 17,
+      "outputTokens": 7644,
+      "cacheReadInputTokens": 364793,
+      "cacheCreationInputTokens": 19422,
+      "webSearchRequests": 0,
+      "costUSD": 0.1906413,
+      "contextWindow": 1000000,
+      "maxOutputTokens": 128000,
+      "thinkingTokens": 667,
+      "cacheCreationEphemeral5mInputTokens": 0,
+      "cacheCreationEphemeral1hInputTokens": 19422,
+      "canonicalModel": "claude-sonnet-5-5",
+      "provider": "firstParty",
+      "costBasis": "list"
+    }
+  },
+  "permission_denials": [
+    {
+      "tool_name": "Bash",
+      "tool_use_id": "toolu_01KP5df4dy7LJspDcAuJaqca",
+      "tool_input": {
+        "command": "cat >> test/import.test.ts <<'EOF'\n\ntest('category named __proto__ is an ordinary key in totals', () => {\n  const r = importCsv(`${H}2026-01-01,d,__proto__,5\\n`);\n  assert.equal(Object.getOwnPropertyDescriptor(r.totals, '__proto__')?.value, 5);\n});\nEOF\npnpm test 2>&1 | grep -E \"^ℹ (pass|fail)\"\npython - <<'EOF'\np='src/import.ts'\ns=open(p).read()\ns=s.replace(\"result.totals[category] = (result.totals[category] ?? 0) + amountAgorot;\",\"sums.set(category, (sums.get(category) ?? 0) + amountAgorot);\")\ns=s.replace(\"  const seen = new Map<string, number>();\\n\",\"  const seen = new Map<string, number>();\\n  const sums = new Map<string, number>();\\n\")\ns=s.replace(\"  return result;\\n}\",\"  result.totals = Object.fromEntries(sums);\\n  return result;\\n}\")\nopen(p,'w').write(s)\nEOF\npnpm test 2>&1 | grep -E \"^ℹ (pass|fail)\"; pnpm typecheck | tail -3; pnpm lint | tail -3"
+      }
+    }
+  ],
+  "terminal_reason": "completed",
+  "fast_mode_state": "off",
+  "fast_mode_disabled_reason": "sdk_opt_in_required",
+  "subagent_stats": {
+    "spawned": 0,
+    "requested": {
+      "background": 0,
+      "foreground": 0,
+      "unset": 0
+    },
+    "started_in_background": 0,
+    "max_depth": 0,
+    "spawned_by_subagents": 0,
+    "completed": 0,
+    "failed": 0,
+    "killed": {
+      "parent": 0,
+      "user": 0,
+      "system": 0
+    },
+    "refused": {
+      "depth_limit": 0,
+      "concurrency_limit": 0,
+      "budget": 0
+    },
+    "by_type": {}
+  },
+  "safety_stops": 0,
+  "is_error": false,
+  "num_turns": 16,
+  "subtype": "success",
+  "api_error_status": null,
+  "result": "`importCsv(text)` is now exported from `src/import.ts`, with tests in `test/import.test.ts`. The full suite passes (15 tests, including the 2 that were already there), and `tsc` and `biome` are clean. I didn't commit anything.\n\nI wrote each test before the code and ran it red first. The first run failed because the module didn't exist. The `__proto__` test then failed against the first version of the totals code, and I fixed that.\n\nThe tests cover:\n- header handling\n- quoting and `\\r\\n` line endings\n- empty lines\n- line numbers across multi-line records\n- every error kind and the order they're reported in\n- duplicates\n- totals\n\nYour spec left a few things open, so I decided these:\n- **Duplicates:** two rows count as the same after cleanup (trimmed fields, lower-cased category, amount in agorot). `12` and `12.00` are duplicates, and so are `Food` and `food`. A bad row never counts as the \"earlier row\".\n- **Amounts:** parsed from the digits, with no floating point. `-0` becomes `0`.\n- **Header:** it is the first non-empty record. A UTF-8 BOM at the start of the file is stripped. If a column name appears twice, the first one is used.\n- **Dates:** a date such as `2025-02-29` is rejected, and `2024-02-29` is accepted.\n- **Quotes:** an unterminated quote runs to the end of the file. A `\"` in the middle of an unquoted field is kept as a literal character.\n- **Totals:** a category named `__proto__` is stored as an ordinary key.",
+  "ttft_ms": 2343,
+  "type": "result",
+  "duration_ms": 82275,
+  "uuid": "f96933c3-9a72-463b-b0cf-401ffc154a9d",
+  "ttft_stream_ms": 2000,
+  "time_to_request_ms": 667,
+  "time_to_request_phases_ms": {
+    "other": 20,
+    "system_prompt": 231,
+    "resume_other": 0,
+    "process_user_input": 4,
+    "input_attachments": 12,
+    "input_hooks": 2,
+    "conversation_append": 2,
+    "transcript_persist": 16,
+    "tool_pool_refresh": 9,
+    "init_message": 99,
+    "init_frame_send": 12,
+    "engine_pickup": 8,
+    "loop_entry": 11,
+    "message_prep": 9,
+    "model_config_wait": 1,
+    "autocompact": 1,
+    "request_announcements": 23,
+    "query_setup": 0,
+    "model_gates": 0,
+    "tool_schema_build": 93,
+    "message_normalization": 1,
+    "client_creation": 18,
+    "request_build": 95
+  },
+  "turn_start_resume_kind": "none",
+  "process_turn_index": 0,
+  "time_to_request_loop_lag_ms": 172,
+  "time_to_request_cpu_ms": 453,
+  "time_to_request_major_faults": 5322,
+  "input_attachments_detail": {
+    "slowest_producer": "skill_listing",
+    "slowest_producer_ms": 8,
+    "cpu_ms": 16,
+    "major_faults": 401,
+    "setup_ms": 0,
+    "prompt_producers_ms": 0,
+    "ambient_start_ms": 1,
+    "ambient_wait_ms": 7,
+    "render_ms": 1,
+    "producers": 45,
+    "token_counts": 0
+  },
+  "tool_schema_build_detail": {
+    "betas_ms": 0,
+    "waits_ms": 62,
+    "placement_ms": 0,
+    "render_ms": 30,
+    "after_ms": 0,
+    "other_ms": 1,
+    "tools": 15,
+    "new_schemas": 15
+  },
+  "message_normalization_detail": {
+    "before_ms": 0,
+    "normalize_ms": 1,
+    "images_ms": 0,
+    "post_process_ms": 0,
+    "after_ms": 0,
+    "other_ms": 0,
+    "messages": 11,
+    "wire_messages": 2
+  },
+  "request_build_detail": {
+    "records_ms": 0,
+    "system_ms": 12,
+    "headers_ms": 12,
+    "cache_break_record_ms": 31,
+    "plans_ms": 12,
+    "retry_setup_ms": 0,
+    "sent_build_ms": 21,
+    "record_attempt_ms": 7,
+    "other_ms": 0,
+    "sent_build_safety_context_ms": 0,
+    "sent_build_cache_breakpoints_ms": 1,
+    "sent_build_surrogate_scan_ms": 0
+  },
+  "first_content_frame_ms": 2000,
+  "queued_turn_count": 0,
+  "result_index": 0,
+  "credential_expires_at": "2026-12-26T00:58:34.242Z"
+}

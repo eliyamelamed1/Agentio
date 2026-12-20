@@ -1,0 +1,205 @@
+{
+  "duration_api_ms": 870530,
+  "stop_reason": "end_turn",
+  "session_id": "3174c351-35dc-4e65-8c84-94182d04f697",
+  "total_cost_usd": 4.315514599999999,
+  "usage": {
+    "input_tokens": 10,
+    "cache_creation_input_tokens": 3217,
+    "cache_read_input_tokens": 838199,
+    "output_tokens": 1697,
+    "output_tokens_details": {
+      "thinking_tokens": 395
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 3217,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 794,
+        "cache_read_input_tokens": 168694,
+        "cache_creation_input_tokens": 420,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 420
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "modelUsage": {
+    "claude-sonnet-5-5": {
+      "inputTokens": 195,
+      "outputTokens": 61218,
+      "thinkingTokens": 15171,
+      "cacheReadInputTokens": 11004539,
+      "cacheCreationInputTokens": 195671,
+      "cacheCreationEphemeral5mInputTokens": 53073,
+      "cacheCreationEphemeral1hInputTokens": 142598,
+      "webSearchRequests": 0,
+      "costUSD": 2.4160983999999996,
+      "contextWindow": 1000000,
+      "maxOutputTokens": 128000,
+      "canonicalModel": "claude-sonnet-5-5",
+      "provider": "firstParty",
+      "costBasis": "list"
+    },
+    "claude-opus-5-5": {
+      "inputTokens": 86,
+      "outputTokens": 47114,
+      "cacheReadInputTokens": 745636,
+      "cacheCreationInputTokens": 161533,
+      "webSearchRequests": 0,
+      "costUSD": 1.8994162000000003,
+      "contextWindow": 1000000,
+      "maxOutputTokens": 128000,
+      "thinkingTokens": 21169,
+      "cacheCreationEphemeral5mInputTokens": 161533,
+      "cacheCreationEphemeral1hInputTokens": 0,
+      "canonicalModel": "claude-opus-5-5",
+      "provider": "firstParty",
+      "costBasis": "list"
+    }
+  },
+  "permission_denials": [],
+  "terminal_reason": "completed",
+  "fast_mode_state": "off",
+  "fast_mode_disabled_reason": "sdk_opt_in_required",
+  "origin": {
+    "kind": "task-notification",
+    "producer": "session-task",
+    "runId": "0mxvvs36g-b09d84aa"
+  },
+  "subagent_stats": {
+    "spawned": 9,
+    "requested": {
+      "background": 0,
+      "foreground": 0,
+      "unset": 9
+    },
+    "started_in_background": 9,
+    "max_depth": 1,
+    "spawned_by_subagents": 0,
+    "completed": 9,
+    "failed": 0,
+    "killed": {
+      "parent": 0,
+      "user": 0,
+      "system": 0
+    },
+    "refused": {
+      "depth_limit": 0,
+      "concurrency_limit": 0,
+      "budget": 0
+    },
+    "by_type": {
+      "definition-checker": 2,
+      "codebase-owner": 5,
+      "general-purpose": 2
+    }
+  },
+  "safety_stops": 0,
+  "is_error": false,
+  "num_turns": 5,
+  "subtype": "success",
+  "api_error_status": null,
+  "result": "**CRITICAL for the user:** auto mode stopped \"Semver library: parse, compare, satisfies, maxSatisfying, sort in src/index.ts\": auto-ok refused 3 times: modules.json (docs box, needed to build the explain page) changed after the review pass snapshot; a fresh reviewer passed the current tree (886139541f21) but the snapshot check cannot be redone. Code and tests unchanged and green (14/14, typecheck, lint).\n\nThe library is built and verified, but the flow closed with `auto-stop` instead of a normal approval. Nothing is committed or pushed.\n\n- **What exists:** `src/version.ts`, `src/range.ts` and `src/index.ts` export `parse`, `compare`, `satisfies`, `maxSatisfying` and `sort`. The tests are in `test/`.\n- **Checks:** all 14 tests pass, and typecheck and lint are clean. Planted bugs in `range.ts` and `version.ts` were both caught by the tests. No end-to-end check was run, because this is a library.\n- **Speed:** on 200,000 versions, `sort` takes about 0.6 s and 40 compound ranges through `maxSatisfying` take about 3 s. The speed test allows 5 s for the ranges, so a much slower machine could fail it.\n- **Review:** the first review found one bug. Numeric prerelease ids above 9007199254740991 compared equal, because they were rounded to Number. I fixed it by keeping them exact internally and added a test. To do that I edited `test/compare.test.ts` after it was locked, which the flow recorded. `parse()` still shows those very large ids as rounded Numbers, because the agreed output type only allows numbers. A fresh reviewer passed the final code with no fixes needed.\n- **Why it stopped:** after the review, I added a `docs` box to `modules.json`, which the explain page needs. The flow's check for changes after the review (`auto-ok`) refused to approve that, even though a fresh reviewer then passed the current tree.\n\nI didn't write the three lessons to `.claude/skills/flow/LESSONS.md`, because that write was denied. They are in `.flow/RETRO.md`.\n\nI didn't push anything. The `auto-stop` output says to push only the branch, never merge it, and I didn't run that either.\n\n🔴 Need you: push the branch yourself, or tell me to.",
+  "ttft_ms": 1533,
+  "type": "result",
+  "duration_ms": 19120,
+  "uuid": "2c3e48b8-6128-4ebc-8633-04106bba5a04",
+  "ttft_stream_ms": 1070,
+  "time_to_request_ms": 348,
+  "time_to_request_phases_ms": {
+    "other": 1,
+    "system_prompt": 0,
+    "resume_other": 0,
+    "process_user_input": 1,
+    "input_attachments": 2,
+    "input_hooks": 334,
+    "conversation_append": 1,
+    "transcript_persist": 1,
+    "tool_pool_refresh": 0,
+    "init_message": 1,
+    "init_frame_send": 0,
+    "engine_pickup": 0,
+    "loop_entry": 0,
+    "message_prep": 1,
+    "model_config_wait": 0,
+    "autocompact": 0,
+    "request_announcements": 1,
+    "query_setup": 0,
+    "model_gates": 0,
+    "tool_schema_build": 1,
+    "message_normalization": 1,
+    "client_creation": 1,
+    "request_build": 2
+  },
+  "turn_start_resume_kind": "none",
+  "process_turn_index": 9,
+  "time_to_request_loop_lag_ms": 0,
+  "time_to_request_cpu_ms": 16,
+  "time_to_request_major_faults": 377,
+  "input_attachments_detail": {
+    "slowest_producer": "changed_files",
+    "slowest_producer_ms": 1,
+    "cpu_ms": 0,
+    "major_faults": 0,
+    "changed_files_reread": 0,
+    "setup_ms": 0,
+    "prompt_producers_ms": 0,
+    "ambient_start_ms": 1,
+    "ambient_wait_ms": 0,
+    "render_ms": 0,
+    "producers": 40,
+    "token_counts": 0
+  },
+  "tool_schema_build_detail": {
+    "betas_ms": 0,
+    "waits_ms": 1,
+    "placement_ms": 0,
+    "render_ms": 0,
+    "after_ms": 0,
+    "other_ms": 0,
+    "tools": 15,
+    "new_schemas": 0
+  },
+  "message_normalization_detail": {
+    "before_ms": 0,
+    "normalize_ms": 1,
+    "images_ms": 0,
+    "post_process_ms": 0,
+    "after_ms": 0,
+    "other_ms": 0,
+    "messages": 635,
+    "wire_messages": 212
+  },
+  "request_build_detail": {
+    "records_ms": 0,
+    "system_ms": 0,
+    "headers_ms": 0,
+    "cache_break_record_ms": 1,
+    "plans_ms": 0,
+    "retry_setup_ms": 0,
+    "sent_build_ms": 1,
+    "record_attempt_ms": 0,
+    "other_ms": 0,
+    "sent_build_safety_context_ms": 0,
+    "sent_build_cache_breakpoints_ms": 0,
+    "sent_build_surrogate_scan_ms": 0
+  },
+  "first_content_frame_ms": 1071,
+  "queued_turn_count": 0,
+  "result_index": 9,
+  "credential_expires_at": "2026-12-26T00:58:34.242Z"
+}

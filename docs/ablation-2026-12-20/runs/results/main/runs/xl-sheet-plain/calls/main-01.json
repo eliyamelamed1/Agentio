@@ -1,0 +1,201 @@
+{
+  "duration_api_ms": 369164,
+  "stop_reason": "end_turn",
+  "session_id": "37425fbf-645a-419a-8660-7a734b193122",
+  "total_cost_usd": 1.0787479,
+  "usage": {
+    "input_tokens": 33,
+    "cache_creation_input_tokens": 79647,
+    "cache_read_input_tokens": 1492939,
+    "output_tokens": 61080,
+    "output_tokens_details": {
+      "thinking_tokens": 19727
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 79647,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 1,
+        "output_tokens": 905,
+        "cache_read_input_tokens": 106394,
+        "cache_creation_input_tokens": 469,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 469
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "modelUsage": {
+    "claude-sonnet-5-5": {
+      "inputTokens": 33,
+      "outputTokens": 61080,
+      "cacheReadInputTokens": 1492939,
+      "cacheCreationInputTokens": 79647,
+      "webSearchRequests": 0,
+      "costUSD": 1.0787479,
+      "contextWindow": 1000000,
+      "maxOutputTokens": 128000,
+      "thinkingTokens": 19727,
+      "cacheCreationEphemeral5mInputTokens": 0,
+      "cacheCreationEphemeral1hInputTokens": 79647,
+      "canonicalModel": "claude-sonnet-5-5",
+      "provider": "firstParty",
+      "costBasis": "list"
+    }
+  },
+  "permission_denials": [
+    {
+      "tool_name": "Bash",
+      "tool_use_id": "toolu_01EDoSEDkwesFgEEVXH6NEjH",
+      "tool_input": {
+        "command": "mkdir -p test && cd test && cat > cells.test.ts <<'EOF'\nimport assert from 'node:assert/strict';\nimport { test } from 'node:test';\nimport { createSheet } from '../src/index.ts';\n\ntest('set/get/input basics and canonical refs', () => {\n  const s = createSheet();\n  assert.deepEqual(s.set('b7', '12'), ['B7']);\n  assert.equal(s.get('B7'), 12);\n  assert.equal(s.input('b7'), '12');\n  assert.equal(s.get('C1'), null);\n  assert.equal(s.input('C1'), null);\n  assert.deepEqual(s.set('B7', '12'), []);\n  assert.deepEqual(s.set('B7', ''), ['B7']);\n  assert.equal(s.input('B7'), null);\n});\n\ntest('grid limits', () => {\n  const s = createSheet();\n  for (const ok of ['A1', 'Z1', 'AA1', 'zz9999']) s.set(ok, '1');\n  for (const bad of ['A0', 'A10000', 'AAA1', '1A', 'A', '', 'A1:B2', ' A1', 'A-1', '$A$1'])\n    assert.throws(() => s.set(bad, '1'), RangeError, bad);\n  assert.throws(() => s.get('A0'), RangeError);\n  assert.throws(() => s.input('AAA1'), RangeError);\n  assert.throws(() => s.precedents('A0'), RangeError);\n  assert.throws(() => s.dependents('A0'), RangeError);\n});\n\ntest('input interpretation', () => {\n  const s = createSheet();\n  const cases: [string, unknown][] = [\n    ['12', 12], ['-3.5', -3.5], ['+.5', 0.5], ['7.', 7], [' 4 ', 4], ['1e3', '1e3'], ['.', '.'],\n    ['true', true], [' False ', false], ['TRUE', true], ['hello', 'hello'], ['  ', '  '], ['1 2', '1 2'],\n  ];\n  for (const [i, v] of cases) {\n    s.set('A1', i);\n    assert.deepEqual(s.get('A1'), v, i);\n    assert.equal(s.input('A1'), i);\n  }\n});\n\ntest('set returns changed refs sorted by row then column', () => {\n  const s = createSheet();\n  s.set('B1', '=A1');\n  s.set('A2', '=A1');\n  s.set('A1', '=0');\n  assert.deepEqual(s.set('A1', '5'), ['A1', 'B1', 'A2']);\n  assert.deepEqual(s.set('A1', '5.0'), []);\n});\n\ntest('errors equal by code', () => {\n  const s = createSheet();\n  s.set('A1', '=1/0');\n  assert.deepEqual(s.set('A1', '=2/0'), []);\n  assert.deepEqual(s.set('A1', '=foo'), ['A1']);\n});\n\ntest('bad set changes nothing', () => {\n  const s = createSheet();\n  s.set('A1', '1');\n  assert.throws(() => s.set('A0', '2'), RangeError);\n  assert.equal(s.get('A1'), 1);\n});\nEOF\ncat > formulas.test.ts <<'EOF'\nimport assert from 'node:assert/strict';\nimport { test } from 'node:test';\nimport { createSheet } from '../src/index.ts';\n\nconst ev = (f: string, setup: Record<string, string> = {}) => {\n  const s = createSheet();\n  for (const [k, v] of Object.entries(setup)) s.set(k, v);\n  s.set('Z99', f);\n  return s.get('Z99');\n};\nconst err = (code: string) => ({ error: code });\n\ntest('literals and precedence', () => {\n  assert.equal(ev('=12'), 12);\n  assert.equal(ev('=.5+3.5'), 4);\n  assert.equal(ev('=\"a\"\"b\"'), 'a\"b');\n  assert.equal(ev('=true'), true);\n  assert.equal(ev('=1+2*3'), 7);\n  assert.equal(ev('=(1+2)*3'), 9);\n  assert.equal(ev('=2^3^2'), 64);\n  assert.equal(ev('=-2^2'), 4);\n  assert.equal(ev('=2^-1'), 0.5);\n  assert.equal(ev('= 1 + 1 '), 2);\n  assert.equal(ev('=1+2&3'), '33');\n  assert.equal(ev('=1&2=12'), true);\n  assert.equal(ev('=1<2<3'), err('#VALUE'));\n  assert.equal(ev('=--3'), 3);\n  assert.equal(ev('=10-3-2'), 5);\n  assert.equal(ev('=8/2/2'), 2);\n});\n\ntest('parse errors', () => {\n  for (const f of ['=', '=1+', '=1 2', '=$A$1', '=\"abc', '=(1', '=1)', '=SUM(,)', '=A1:', '=1+*2', '=1e5', '=A1:foo', '=#REFX', '=@'])\n    assert.deepEqual(ev(f), err('#PARSE'), f);\n});\n\ntest('names and refs', () => {\n  assert.deepEqual(ev('=foo'), err('#NAME'));\n  assert.deepEqual(ev('=ABC1'), err('#NAME'));\n  assert.deepEqual(ev('=NOPE(1/0)'), err('#NAME'));\n  assert.deepEqual(ev('=NOPE (1)'), err('#NAME'));\n  assert.deepEqual(ev('=#REF'), err('#REF'));\n  assert.deepEqual(ev('=A0'), err('#REF'));\n  assert.deepEqual(ev('=A10000+1'), err('#REF'));\n  assert.deepEqual(ev('=SUM(A1:A0)'), err('#REF'));\n  assert.deepEqual(ev('=A1:B2'), err('#VALUE'));\n  assert.deepEqual(ev('=A1:B2+1'), err('#VALUE'));\n  assert.deepEqual(ev('=IF(TRUE,1,foo)'), 1);\n  assert.deepEqual(ev('=b2:a1', {}), err('#VALUE'));\n  assert.equal(ev('=SUM(B2:A1)', { A1: '1', B2: '2' }), 3);\n});\n\ntest('number conversion and arithmetic errors', () => {\n  assert.equal(ev('=A1+1'), 1);\n  assert.equal(ev('=A1+1', { A1: ' 2.5 ' }), 3.5);\n  assert.equal(ev('=A1+1', { A1: 'TRUE' }), 2);\n  assert.deepEqual(ev('=A1+1', { A1: '=TRUE' }), 2);\n  assert.deepEqual(ev('=A1+1', { A1: 'abc' }), err('#VALUE'));\n  assert.deepEqual(ev('=\"x\"+1'), err('#VALUE'));\n  assert.deepEqual(ev('=\"3\"*\"4\"'), 12);\n  assert.deepEqual(ev('=1/0'), err('#DIV/0'));\n  assert.deepEqual(ev('=0/0'), err('#DIV/0'));\n  assert.deepEqual(ev('=0^-1'), err('#VALUE'));\n  assert.deepEqual(ev('=(-8)^0.5'), err('#VALUE'));\n  assert.deepEqual(ev('=10^400'), err('#VALUE'));\n  assert.deepEqual(ev('=-\"a\"'), err('#VALUE'));\n});\n\ntest('errors spread leftmost', () => {\n  assert.deepEqual(ev('=1/0+foo'), err('#DIV/0'));\n  assert.deepEqual(ev('=foo+1/0'), err('#NAME'));\n  assert.deepEqual(ev('=#REF&1/0'), err('#REF'));\n  assert.deepEqual(ev('=\"x\"+#REF'), err('#REF'));\n});\n\ntest('empty result is 0', () => {\n  assert.equal(ev('=A1'), 0);\n  assert.equal(ev('=A1&\"x\"'), 'x');\n  assert.equal(ev('=A1=0'), true);\n  assert.equal(ev('=A1=\"\"'), true);\n  assert.equal(ev('=A1=FALSE'), true);\n  assert.equal(ev('=A1=B1'), true);\n});\n\ntest('text conversion', () => {\n  assert.equal(ev('=0.1+0.2&\"\"'), '0.3');\n  assert.equal(ev('=1/4&\"\"'), '0.25');\n  assert.equal(ev('=10^21&\"\"'), '1e+21');\n  assert.equal(ev('=TRUE&FALSE'), 'TRUEFALSE');\n});\n\ntest('comparison', () => {\n  assert.equal(ev('=1<2'), true);\n  assert.equal(ev('=\"a\"=\"A\"'), true);\n  assert.equal(ev('=\"a\"<\"B\"'), true);\n  assert.equal(ev('=FALSE<TRUE'), true);\n  assert.equal(ev('=1<>1'), false);\n  assert.equal(ev('=2>=2'), true);\n  assert.equal(ev('=1<=\"a\"'), err('#VALUE'));\n  assert.equal(ev('=1=\"1\"'), err('#VALUE'));\n  assert.equal(ev('=A1<1', {}), true);\n  assert.equal(ev('=A1<\"a\"'), true);\n});\n\ntest('precedents', () => {\n  const s = createSheet();\n  s.set('A1', '=b2+C3:D4+B2+SUM(d4:c3, A0, A1:A10000, zz9999)+NOPE(E5)');\n  assert.deepEqual(s.precedents('a1'), ['B2', 'C3:D4', 'ZZ9999', 'E5']);\n  s.set('A2', '=1+');\n  assert.deepEqual(s.precedents('A2'), []);\n  assert.deepEqual(s.precedents('A3'), []);\n  s.set('A3', '5');\n  assert.deepEqual(s.precedents('A3'), []);\n  s.set('A4', '=SUM(B5:A1)+IF(TRUE,Z1,Y1)');\n  assert.deepEqual(s.precedents('A4'), ['A1:B5', 'Z1', 'Y1']);\n});\nEOF\ncat > functions.test.ts <<'EOF'\nimport assert from 'node:assert/strict';\nimport { test } from 'node:test';\nimport { createSheet } from '../src/index.ts';\n\nconst ev = (f: string, setup: Record<string, string> = {}) => {\n  const s = createSheet();\n  for (const [k, v] of Object.entries(setup)) s.set(k, v);\n  s.set('Z99', f);\n  return s.get('Z99');\n};\nconst err = (code: string) => ({ error: code });\nconst data = { A1: '1', A2: 'x', A3: 'TRUE', A5: '4', B1: '=1/0', B2: '=foo' };\n\ntest('SUM/MIN/MAX/AVERAGE', () => {\n  assert.equal(ev('=SUM(A1:A5)', data), 5);\n  assert.equal(ev('=sum(A1:A5, 10, \"2\", TRUE)', data), 18);\n  assert.deepEqual(ev('=SUM(A1:B2)', data), err('#DIV/0'));\n  assert.deepEqual(ev('=SUM(B2:B1)', data), err('#DIV/0'));\n  assert.deepEqual(ev('=SUM(C1:C5)'), 0);\n  assert.deepEqual(ev('=MIN(C1:C5)'), 0);\n  assert.deepEqual(ev('=MAX(C1:C5)'), 0);\n  assert.deepEqual(ev('=AVERAGE(C1:C5)'), err('#DIV/0'));\n  assert.equal(ev('=AVERAGE(A1:A5)', data), 2.5);\n  assert.equal(ev('=MIN(A1:A5,-1)', data), -1);\n  assert.equal(ev('=MAX(A1:A5,-1)', data), 4);\n  assert.deepEqual(ev('=SUM(\"x\")'), err('#VALUE'));\n  assert.deepEqual(ev('=SUM()'), err('#VALUE'));\n  assert.equal(ev('=AVERAGE(C1)'), 0);\n  assert.deepEqual(ev('=SUM(1/0, foo)'), err('#DIV/0'));\n  assert.deepEqual(ev('=SUM(A1:A5, 1/0)', data), err('#DIV/0'));\n});\n\ntest('COUNT', () => {\n  assert.equal(ev('=COUNT(A1:B5)', data), 2);\n  assert.equal(ev('=COUNT(A1:B5, 3, \"3\", TRUE, 1/0)', data), 3);\n  assert.deepEqual(ev('=COUNT()'), err('#VALUE'));\n});\n\ntest('IF / AND / OR / NOT / IFERROR', () => {\n  assert.equal(ev('=IF(1,\"y\",\"n\")'), 'y');\n  assert.equal(ev('=IF(0,\"y\",\"n\")'), 'n');\n  assert.equal(ev('=IF(A1,\"y\",\"n\")'), 'n');\n  assert.equal(ev('=IF(FALSE,1)'), false);\n  assert.deepEqual(ev('=IF(\"x\",1,2)'), err('#VALUE'));\n  assert.deepEqual(ev('=IF(1,2,3,4)'), err('#VALUE'));\n  assert.deepEqual(ev('=IF(1/0,2,3)'), err('#DIV/0'));\n  assert.equal(ev('=IF(TRUE,1,1/0)'), 1);\n  assert.equal(ev('=AND(TRUE,1,A1:A5)', data), true);\n  assert.equal(ev('=AND(TRUE,0)'), false);\n  assert.equal(ev('=OR(FALSE,0,A1:A5)', data), true);\n  assert.equal(ev('=OR(A1)'), false);\n  assert.equal(ev('=AND(A1)'), false);\n  assert.deepEqual(ev('=AND(\"x\")'), err('#VALUE'));\n  assert.deepEqual(ev('=OR(TRUE, 1/0)'), err('#DIV/0'));\n  assert.equal(ev('=AND(A1:A2)', { A2: 'x' }), true);\n  assert.equal(ev('=NOT(0)'), true);\n  assert.equal(ev('=NOT(TRUE)'), false);\n  assert.equal(ev('=NOT(A1)'), true);\n  assert.deepEqual(ev('=NOT(\"x\")'), err('#VALUE'));\n  assert.deepEqual(ev('=NOT()'), err('#VALUE'));\n  assert.equal(ev('=IFERROR(1/0,7)'), 7);\n  assert.equal(ev('=IFERROR(3,1/0)'), 3);\n  assert.deepEqual(ev('=IFERROR(1/0,foo)'), err('#NAME'));\n  assert.equal(ev('=IFERROR(A1,5)'), 0);\n});\n\ntest('ABS / ROUND', () => {\n  assert.equal(ev('=ABS(-3)'), 3);\n  assert.equal(ev('=ABS(\"-3\")'), 3);\n  assert.deepEqual(ev('=ABS(\"x\")'), err('#VALUE'));\n  assert.equal(ev('=ROUND(1.005,2)'), 1.01);\n  assert.equal(ev('=ROUND(2.5,0)'), 3);\n  assert.equal(ev('=ROUND(-2.5,0)'), -3);\n  assert.equal(ev('=ROUND(1234,-2)'), 1200);\n  assert.equal(ev('=ROUND(1250,-2)'), 1300);\n  assert.equal(ev('=ROUND(1.2345,2.9)'), 1.23);\n  assert.equal(ev('=ROUND(1234,-2.9)'), 1200);\n  assert.equal(ev('=ROUND(1e21,-3)'), 1e21);\n  assert.equal(ev('=ROUND(123,-5)'), 0);\n  assert.equal(ev('=ROUND(-0.4,0)'), 0);\n  assert.equal(ev('=ROUND(0.000001234,8)'), 0.00000123);\n  assert.equal(ev('=ROUND(5,400)'), 5);\n  assert.deepEqual(ev('=ROUND(1)'), err('#VALUE'));\n});\n\ntest('text functions', () => {\n  assert.equal(ev('=LEN(\"abc\")'), 3);\n  assert.equal(ev('=LEN(12.50)'), 4);\n  assert.equal(ev('=LEN(A1)'), 0);\n  assert.equal(ev('=UPPER(\"aB\")&LOWER(\"Cd\")'), 'ABcd');\n  assert.equal(ev('=CONCAT(\"a\",1,TRUE,A9)'), 'a1TRUE');\n  assert.equal(ev('=CONCAT(A1:B2)', { A1: 'a', B1: 'b', A2: 'c', B2: 'd' }), 'abcd');\n  assert.deepEqual(ev('=CONCAT(A1:B2)', { B1: '=foo' }), err('#NAME'));\n  assert.deepEqual(ev('=LEN(A1:A2)'), err('#VALUE'));\n  assert.deepEqual(ev('=LEN()'), err('#VALUE'));\n  assert.deepEqual(ev('=CONCAT()'), err('#VALUE'));\n});\nEOF\ncat > recalc.test.ts <<'EOF'\nimport assert from 'node:assert/strict';\nimport { test } from 'node:test';\nimport { createSheet } from '../src/index.ts';\n\nconst err = (code: string) => ({ error: code });\n\ntest('propagation', () => {\n  const s = createSheet();\n  s.set('A1', '1');\n  s.set('B1', '=A1+1');\n  s.set('C1', '=B1*2');\n  assert.equal(s.get('C1'), 4);\n  assert.deepEqual(s.set('A1', '10'), ['A1', 'B1', 'C1']);\n  assert.equal(s.get('C1'), 22);\n  assert.deepEqual(s.set('B1', '=A1+1+0'), []);\n});\n\ntest('unchanged values stop propagation of changes', () => {\n  const s = createSheet();\n  s.set('A1', '1');\n  s.set('B1', '=A1>0');\n  s.set('C1', '=B1');\n  assert.deepEqual(s.set('A1', '2'), ['A1']);\n});\n\ntest('ranges, including empty cells', () => {\n  const s = createSheet();\n  s.set('D1', '=SUM(A1:B3)');\n  assert.equal(s.get('D1'), 0);\n  assert.deepEqual(s.set('B3', '4'), ['B3', 'D1']);\n  assert.deepEqual(s.dependents('B3'), ['D1']);\n  assert.deepEqual(s.dependents('A1'), ['D1']);\n  assert.deepEqual(s.dependents('C1'), []);\n  s.set('B3', '');\n  assert.equal(s.get('D1'), 0);\n});\n\ntest('dependents transitive, sorted, excludes self', () => {\n  const s = createSheet();\n  s.set('C3', '=A1');\n  s.set('B1', '=A1');\n  s.set('A2', '=B1+C3');\n  s.set('D9', '=SUM(A2:A3)');\n  assert.deepEqual(s.dependents('A1'), ['B1', 'A2', 'C3', 'D9']);\n  assert.deepEqual(s.dependents('D9'), []);\n});\n\ntest('cycles', () => {\n  const s = createSheet();\n  s.set('A1', '=B1');\n  s.set('B1', '=C1');\n  s.set('D1', '=A1+1');\n  assert.deepEqual(s.set('C1', '=A1'), ['A1', 'B1', 'C1', 'D1'].filter((r) => r !== 'x'));\n  for (const r of ['A1', 'B1', 'C1', 'D1']) assert.deepEqual(s.get(r), err('#CYCLE'), r);\n  assert.deepEqual(s.dependents('A1'), ['B1', 'C1', 'D1', 'A1'].sort((a, b) => (a < b ? -1 : 1)));\n  s.set('C1', '5');\n  assert.equal(s.get('A1'), 5);\n  assert.equal(s.get('B1'), 5);\n  assert.equal(s.get('D1'), 6);\n});\n\ntest('self cycle, range cycle, untaken IF branch', () => {\n  const s = createSheet();\n  s.set('A1', '=A1');\n  assert.deepEqual(s.get('A1'), err('#CYCLE'));\n  s.set('A1', '=SUM(A1:A3)');\n  assert.deepEqual(s.get('A1'), err('#CYCLE'));\n  s.set('A1', '=IF(TRUE,1,A1)');\n  assert.deepEqual(s.get('A1'), err('#CYCLE'));\n  s.set('A1', '=IF(TRUE,1,B1)');\n  assert.equal(s.get('A1'), 1);\n  s.set('B1', '=IFERROR(A1,9)');\n  s.set('A1', '=B1');\n  assert.deepEqual(s.get('B1'), 9);\n  assert.deepEqual(s.get('A1'), err('#CYCLE'));\n});\n\ntest('cycle through range recovers', () => {\n  const s = createSheet();\n  s.set('A1', '=SUM(B1:B2)');\n  s.set('B2', '=A1');\n  assert.deepEqual(s.get('B2'), err('#CYCLE'));\n  s.set('B2', '=1');\n  assert.equal(s.get('A1'), 1);\n  assert.equal(s.get('B2'), 1);\n});\n\ntest('size: chain of 9000', () => {\n  const s = createSheet();\n  s.set('A1', '1');\n  for (let r = 2; r <= 9000; r++) s.set(`A${r}`, `=A${r - 1}+1`);\n  assert.equal(s.get('A9000'), 9000);\n  const changed = s.set('A1', '2');\n  assert.equal(changed.length, 9000);\n  assert.equal(s.get('A9000'), 9001);\n  assert.equal(s.dependents('A1').length, 8999);\n  s.set('A1', '=A9000');\n  assert.deepEqual(s.get('A5000'), err('#CYCLE'));\n  s.set('A1', '1');\n  assert.equal(s.get('A9000'), 9000);\n});\n\ntest('size: huge range on sparse sheet is quick', () => {\n  const s = createSheet();\n  s.set('A1', '1');\n  s.set('ZZ9999', '2');\n  s.set('B2', '=SUM(A1:ZZ9999)');\n  s.set('B3', '=COUNT(A1:ZZ9999)+MAX(A1:ZZ9999)');\n  const t = Date.now();\n  for (let i = 0; i < 50; i++) s.set('A1', String(i));\n  assert.ok(Date.now() - t < 1000);\n  assert.equal(s.get('B2'), 51);\n});\nEOF\ncat > csv.test.ts <<'EOF'\nimport assert from 'node:assert/strict';\nimport { test } from 'node:test';\nimport { createSheet } from '../src/index.ts';\n\ntest('toCSV', () => {\n  const s = createSheet();\n  assert.equal(s.toCSV(), '');\n  s.set('A1', '1');\n  s.set('C2', 'a,b');\n  s.set('B3', 'say \"hi\"');\n  s.set('A4', '=TRUE');\n  s.set('B4', '=#REF');\n  s.set('C4', '=0.1+0.2');\n  assert.equal(s.toCSV(), '1,,\\n,,\"a,b\"\\n,\"say \"\"hi\"\"\",\\nTRUE,#REF,0.3');\n  s.set('A5', 'l1\\nl2');\n  assert.ok(s.toCSV().endsWith('\\n\"l1\\nl2\",,'));\n});\n\ntest('toCSV bounds ignore emptied cells', () => {\n  const s = createSheet();\n  s.set('D9', 'x');\n  s.set('D9', '');\n  s.set('A1', 'y');\n  assert.equal(s.toCSV(), 'y');\n});\n\ntest('loadCSV', () => {\n  const s = createSheet();\n  s.set('H8', 'old');\n  s.loadCSV('1,=A1+1,\"a,\"\"q\"\"\"\\r\\nTRUE,,x\\r\\n');\n  assert.equal(s.get('H8'), null);\n  assert.equal(s.get('B1'), 2);\n  assert.equal(s.get('C1'), 'a,\"q\"');\n  assert.equal(s.get('A2'), true);\n  assert.equal(s.input('B1'), '=A1+1');\n  assert.equal(s.toCSV(), '1,2,\"a,\"\"q\"\"\"\\nTRUE,,x');\n  s.loadCSV('');\n  assert.equal(s.toCSV(), '');\n  s.loadCSV('a\\n\\nb\\n');\n  assert.equal(s.get('A3'), 'b');\n  assert.equal(s.get('A2'), null);\n  s.loadCSV('\"x\\ny\"\\n');\n  assert.equal(s.get('A1'), 'x\\ny');\n  assert.equal(s.get('A2'), null);\n  s.loadCSV('=B1\\n3');\n  assert.equal(s.get('A1'), null === s.get('A1') ? null : 0);\n});\n\ntest('loadCSV out of grid leaves sheet', () => {\n  const s = createSheet();\n  s.set('A1', 'keep');\n  assert.throws(() => s.loadCSV(`${','.repeat(702)}x`), RangeError);\n  assert.throws(() => s.loadCSV('a\\n'.repeat(10000)), RangeError);\n  assert.equal(s.get('A1'), 'keep');\n  s.loadCSV(`${','.repeat(701)}x`);\n  assert.equal(s.get('ZZ1'), 'x');\n  s.loadCSV('a\\n'.repeat(9999));\n  assert.equal(s.get('A9999'), 'a');\n});\n\ntest('roundtrip with a formula chain', () => {\n  const s = createSheet();\n  s.loadCSV(Array.from({ length: 9000 }, (_, i) => (i === 0 ? '1' : `=A${i}+1`)).join('\\n'));\n  assert.equal(s.get('A9000'), 9000);\n});\nEOF\ncd .. && npm test 2>&1 | tail -15"
+      }
+    },
+    {
+      "tool_name": "Bash",
+      "tool_use_id": "toolu_012KZhcBgQhKF1sRuxYoW9RY",
+      "tool_input": {
+        "command": "cd src && python - <<'EOF'\np='eval.ts'\ns=open(p).read()\ns=s.replace(\"import { type Rect, inRect } from './grid.ts';\",\"import type { Rect } from './grid.ts';\")\ns=s.replace(\"\\nexport { inRect };\\n\",\"\")\ns=s.replace(\"if (args.length !== fixed && !(name === 'IFERROR' && false)) return VALUE;\",\"if (args.length !== fixed) return VALUE;\")\nopen(p,'w').write(s)\np='parser.ts'\ns=open(p).read()\ni=s.index(\"/** Cells and ranges named\")\ns=s[:i]+'''/** Cells and ranges named by the formula, in order of first appearance. */\nexport type RefItem = { key: number } | { rect: Rect };\nexport const collectRefs = (root: Node): RefItem[] => {\n  const order: RefItem[] = [];\n  const seen = new Set<string>();\n  const stack: Node[] = [root];\n  while (stack.length) {\n    const n = stack.pop() as Node;\n    switch (n.t) {\n      case 'ref':\n        if (!seen.has(`k${n.key}`)) {\n          seen.add(`k${n.key}`);\n          order.push({ key: n.key });\n        }\n        break;\n      case 'range': {\n        const id = `r${n.rect.c1},${n.rect.r1},${n.rect.c2},${n.rect.r2}`;\n        if (!seen.has(id)) {\n          seen.add(id);\n          order.push({ rect: n.rect });\n        }\n        break;\n      }\n      case 'un':\n        stack.push(n.x);\n        break;\n      case 'bin':\n        stack.push(n.r, n.l);\n        break;\n      case 'call':\n        for (let i = n.args.length - 1; i >= 0; i--) stack.push(n.args[i] as Node);\n        break;\n      default:\n        break;\n    }\n  }\n  return order;\n};\n'''\nopen(p,'w').write(s)\nEOF"
+      }
+    },
+    {
+      "tool_name": "Bash",
+      "tool_use_id": "toolu_01PiJ9BcV41o9AXsvUhYXnyT",
+      "tool_input": {
+        "command": "cd src && n=$(grep -n \"Cells and ranges named\" parser.ts | cut -d: -f1) && head -n $((n-1)) parser.ts > p.tmp && cat >> p.tmp <<'EOF'\nexport type RefItem = { key: number } | { rect: Rect };\n\n/** Cells and ranges named by the formula, in order of first appearance. */\nexport const collectRefs = (root: Node): RefItem[] => {\n  const order: RefItem[] = [];\n  const seen = new Set<string>();\n  const stack: Node[] = [root];\n  while (stack.length) {\n    const n = stack.pop() as Node;\n    switch (n.t) {\n      case 'ref':\n        if (!seen.has(`k${n.key}`)) {\n          seen.add(`k${n.key}`);\n          order.push({ key: n.key });\n        }\n        break;\n      case 'range': {\n        const id = `r${n.rect.c1},${n.rect.r1},${n.rect.c2},${n.rect.r2}`;\n        if (!seen.has(id)) {\n          seen.add(id);\n          order.push({ rect: n.rect });\n        }\n        break;\n      }\n      case 'un':\n        stack.push(n.x);\n        break;\n      case 'bin':\n        stack.push(n.r, n.l);\n        break;\n      case 'call':\n        for (let i = n.args.length - 1; i >= 0; i--) stack.push(n.args[i] as Node);\n        break;\n      default:\n        break;\n    }\n  }\n  return order;\n};\nEOF\nmv p.tmp parser.ts; tail -5 parser.ts"
+      }
+    }
+  ],
+  "terminal_reason": "completed",
+  "fast_mode_state": "off",
+  "fast_mode_disabled_reason": "sdk_opt_in_required",
+  "subagent_stats": {
+    "spawned": 0,
+    "requested": {
+      "background": 0,
+      "foreground": 0,
+      "unset": 0
+    },
+    "started_in_background": 0,
+    "max_depth": 0,
+    "spawned_by_subagents": 0,
+    "completed": 0,
+    "failed": 0,
+    "killed": {
+      "parent": 0,
+      "user": 0,
+      "system": 0
+    },
+    "refused": {
+      "depth_limit": 0,
+      "concurrency_limit": 0,
+      "budget": 0
+    },
+    "by_type": {}
+  },
+  "safety_stops": 0,
+  "is_error": false,
+  "num_turns": 42,
+  "subtype": "success",
+  "api_error_status": null,
+  "result": "The spreadsheet engine is built and exported from `src/index.ts`. The full suite passes (35 tests, 0 fail), and `tsc --noEmit` and `biome check` are clean. Nothing is committed.\n\nI wrote the tests first and ran them red, with `src/index.ts` missing. I then wrote the code until they went green. Three of my own tests were wrong, and I corrected them against the spec:\n- **`=1&2=12`:** this compares a string with a number, so the right answer is `#VALUE`.\n- **`B1 =IFERROR(A1,9)` with `A1 =B1`:** this is a real cycle.\n- **`SUM(A1:ZZ9999)` placed inside the grid:** the formula sits in its own range, so it is a cycle too.\n\n**Layout**\n- `src/grid.ts`: references, columns and ranges.\n- `src/parser.ts`: lexer, parser and reference collection.\n- `src/eval.ts`: conversions, comparison, all functions and `ROUND`.\n- `src/sheet.ts`: dependency graph, recalculation and `createSheet`.\n- `src/csv.ts`: CSV reading and writing.\n- Tests are in `test/`: `cells`, `formulas`, `functions`, `recalc` and `csv`.\n\n**How size and recalculation work**\n- A change finds its transitive dependents with an iterative search and orders them with an iterative strongly-connected-components pass, so no recursion deep enough to overflow the stack.\n- A cell is re-evaluated only if one of its precedents actually changed value.\n- Ranges are indexed by column and never expanded, and `SUM(A1:ZZ9999)` only visits the stored cells.\n- The 9,000-formula chain is covered by a test and runs in about 150 ms.\n\n**Choices where the spec was silent**\n- `A01` is accepted and means `A1`.\n- `AND` over nothing countable is `TRUE`, and `OR` over nothing is `FALSE`.\n- Errors inside ranges are skipped by `AND`, `OR` and `COUNT`. `SUM`, `MIN`, `MAX`, `AVERAGE` and `CONCAT` pass them on.\n- When one operand is an error and the other won't convert to a number, the error wins over the `#VALUE` conversion failure.\n- Range endpoints that aren't cell-shaped, like `A1:foo`, give `#PARSE`.\n- Number literals have no exponent form, so `1e5` is `#PARSE`.\n- `loadCSV` throws `RangeError` for any field outside the grid, empty ones included.\n- A formula nested so deeply that it overflows the stack gives `#VALUE` instead of crashing.",
+  "ttft_ms": 1515,
+  "type": "result",
+  "duration_ms": 388671,
+  "uuid": "08d1f4b6-0028-4abd-a79b-56dea4799615",
+  "ttft_stream_ms": 1065,
+  "time_to_request_ms": 203,
+  "time_to_request_phases_ms": {
+    "other": 6,
+    "system_prompt": 98,
+    "resume_other": 0,
+    "process_user_input": 3,
+    "input_attachments": 14,
+    "input_hooks": 3,
+    "conversation_append": 1,
+    "transcript_persist": 29,
+    "tool_pool_refresh": 3,
+    "init_message": 13,
+    "init_frame_send": 1,
+    "engine_pickup": 1,
+    "loop_entry": 4,
+    "message_prep": 1,
+    "model_config_wait": 0,
+    "autocompact": 1,
+    "request_announcements": 5,
+    "query_setup": 0,
+    "model_gates": 0,
+    "tool_schema_build": 14,
+    "message_normalization": 1,
+    "client_creation": 1,
+    "request_build": 4
+  },
+  "turn_start_resume_kind": "none",
+  "process_turn_index": 0,
+  "time_to_request_loop_lag_ms": 22,
+  "time_to_request_cpu_ms": 297,
+  "time_to_request_major_faults": 5463,
+  "input_attachments_detail": {
+    "slowest_producer": "skill_listing",
+    "slowest_producer_ms": 9,
+    "cpu_ms": 16,
+    "major_faults": 375,
+    "setup_ms": 0,
+    "prompt_producers_ms": 0,
+    "ambient_start_ms": 2,
+    "ambient_wait_ms": 9,
+    "render_ms": 1,
+    "producers": 45,
+    "token_counts": 0
+  },
+  "tool_schema_build_detail": {
+    "betas_ms": 0,
+    "waits_ms": 3,
+    "placement_ms": 1,
+    "render_ms": 9,
+    "after_ms": 1,
+    "other_ms": 0,
+    "tools": 15,
+    "new_schemas": 15
+  },
+  "message_normalization_detail": {
+    "before_ms": 0,
+    "normalize_ms": 1,
+    "images_ms": 0,
+    "post_process_ms": 0,
+    "after_ms": 0,
+    "other_ms": 0,
+    "messages": 11,
+    "wire_messages": 2
+  },
+  "request_build_detail": {
+    "records_ms": 0,
+    "system_ms": 1,
+    "headers_ms": 0,
+    "cache_break_record_ms": 2,
+    "plans_ms": 0,
+    "retry_setup_ms": 0,
+    "sent_build_ms": 1,
+    "record_attempt_ms": 0,
+    "other_ms": 0,
+    "sent_build_safety_context_ms": 0,
+    "sent_build_cache_breakpoints_ms": 0,
+    "sent_build_surrogate_scan_ms": 0
+  },
+  "first_content_frame_ms": 1065,
+  "queued_turn_count": 0,
+  "result_index": 0,
+  "credential_expires_at": "2026-12-26T00:58:34.242Z"
+}

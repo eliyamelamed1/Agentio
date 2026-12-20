@@ -1,0 +1,205 @@
+{
+  "duration_api_ms": 898221,
+  "stop_reason": "end_turn",
+  "session_id": "68fbd4a7-5e89-4844-aee3-ecdab0622fc5",
+  "total_cost_usd": 4.5532694000000005,
+  "usage": {
+    "input_tokens": 22,
+    "cache_creation_input_tokens": 13589,
+    "cache_read_input_tokens": 2139795,
+    "output_tokens": 5500,
+    "output_tokens_details": {
+      "thinking_tokens": 2553
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 13589,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 634,
+        "cache_read_input_tokens": 183996,
+        "cache_creation_input_tokens": 133,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 133
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "modelUsage": {
+    "claude-sonnet-5-5": {
+      "inputTokens": 167,
+      "outputTokens": 51328,
+      "thinkingTokens": 9064,
+      "cacheReadInputTokens": 10644075,
+      "cacheCreationInputTokens": 219516,
+      "cacheCreationEphemeral5mInputTokens": 61903,
+      "cacheCreationEphemeral1hInputTokens": 157613,
+      "webSearchRequests": 0,
+      "costUSD": 2.3632310000000003,
+      "contextWindow": 1000000,
+      "maxOutputTokens": 128000,
+      "canonicalModel": "claude-sonnet-5-5",
+      "provider": "firstParty",
+      "costBasis": "list"
+    },
+    "claude-opus-5-5": {
+      "inputTokens": 100,
+      "outputTokens": 58613,
+      "cacheReadInputTokens": 926317,
+      "cacheCreationInputTokens": 166423,
+      "webSearchRequests": 0,
+      "costUSD": 2.1900384,
+      "contextWindow": 1000000,
+      "maxOutputTokens": 128000,
+      "thinkingTokens": 16686,
+      "cacheCreationEphemeral5mInputTokens": 166423,
+      "cacheCreationEphemeral1hInputTokens": 0,
+      "canonicalModel": "claude-opus-5-5",
+      "provider": "firstParty",
+      "costBasis": "list"
+    }
+  },
+  "permission_denials": [],
+  "terminal_reason": "completed",
+  "fast_mode_state": "off",
+  "fast_mode_disabled_reason": "sdk_opt_in_required",
+  "origin": {
+    "kind": "task-notification",
+    "producer": "session-task",
+    "runId": "0mxvix3sg-f72c6cf1"
+  },
+  "subagent_stats": {
+    "spawned": 8,
+    "requested": {
+      "background": 0,
+      "foreground": 0,
+      "unset": 8
+    },
+    "started_in_background": 8,
+    "max_depth": 1,
+    "spawned_by_subagents": 0,
+    "completed": 8,
+    "failed": 0,
+    "killed": {
+      "parent": 0,
+      "user": 0,
+      "system": 0
+    },
+    "refused": {
+      "depth_limit": 0,
+      "concurrency_limit": 0,
+      "budget": 0
+    },
+    "by_type": {
+      "definition-checker": 2,
+      "codebase-owner": 4,
+      "general-purpose": 2
+    }
+  },
+  "safety_stops": 0,
+  "is_error": false,
+  "num_turns": 17,
+  "subtype": "success",
+  "api_error_status": null,
+  "result": "The flow is closed, but auto mode stopped before approving the result. The code is finished and nothing was shipped.\n\n**CRITICAL for the user:** auto mode stopped \"Interval set stored as ranges: createIntervalSet in src/index.ts\". The explain page needs a `docs` box in `modules.json`, and that box was added after the review snapshot. So the tree no longer matches the reviewed one, and `STATE auto-ok` refuses. A fresh reviewer did pass the final tree, including `modules.json` and `docs/`.\n\n- **Tests:** `npm test` passes 14 of 14, and the 100,000-range speed test finished in about 0.4 to 0.9 s against its 5 s limit. Typecheck and lint pass.\n- **Reviews:** code, security and try-to-break reviews found no code fix. The planted bug (`STATE mutate` on `src/interval-set.ts:46`, in the tree split) was caught by the tests.\n- **Edit to my own test:** I fixed one wrong expected value (`add(0,10)` returns 6, not 5). The system recorded it on the result page.\n- **Not verified:** e2e did not run because the project has no e2e command. Wide random values near 1e15 were checked only by a reviewer's throwaway script that is not in the repo.\n- **Lessons file:** the write to `LESSONS.md` was declined, so my two retro lessons are only in `.flow/RETRO.md`.\n- **Questions page:** it was never published to claude.ai. Your answers came in chat.\n- **Nothing pushed:** the repo has no remote and I'm on `main`, so there is no branch to push. The files are untracked in the working tree.\n\nThe code is in `src/index.ts` and `src/interval-set.ts`, with tests in `test/interval-set.test.ts`. The explain page is at `.flow/explain.html`.\n\n🔴 Need you: review the files and commit them",
+  "ttft_ms": 1462,
+  "type": "result",
+  "duration_ms": 61236,
+  "uuid": "049c7eeb-1fd8-44cd-aeac-7bc683164d0d",
+  "ttft_stream_ms": 1005,
+  "time_to_request_ms": 266,
+  "time_to_request_phases_ms": {
+    "other": 1,
+    "system_prompt": 0,
+    "resume_other": 0,
+    "process_user_input": 1,
+    "input_attachments": 3,
+    "input_hooks": 250,
+    "conversation_append": 1,
+    "transcript_persist": 1,
+    "tool_pool_refresh": 1,
+    "init_message": 0,
+    "init_frame_send": 1,
+    "engine_pickup": 0,
+    "loop_entry": 0,
+    "message_prep": 1,
+    "model_config_wait": 0,
+    "autocompact": 0,
+    "request_announcements": 1,
+    "query_setup": 0,
+    "model_gates": 0,
+    "tool_schema_build": 1,
+    "message_normalization": 2,
+    "client_creation": 0,
+    "request_build": 2
+  },
+  "turn_start_resume_kind": "none",
+  "process_turn_index": 8,
+  "time_to_request_loop_lag_ms": 3,
+  "time_to_request_cpu_ms": 47,
+  "time_to_request_major_faults": 372,
+  "input_attachments_detail": {
+    "slowest_producer": "changed_files",
+    "slowest_producer_ms": 1,
+    "cpu_ms": 0,
+    "major_faults": 0,
+    "changed_files_reread": 0,
+    "setup_ms": 0,
+    "prompt_producers_ms": 0,
+    "ambient_start_ms": 1,
+    "ambient_wait_ms": 1,
+    "render_ms": 0,
+    "producers": 40,
+    "token_counts": 0
+  },
+  "tool_schema_build_detail": {
+    "betas_ms": 0,
+    "waits_ms": 1,
+    "placement_ms": 0,
+    "render_ms": 0,
+    "after_ms": 0,
+    "other_ms": 0,
+    "tools": 15,
+    "new_schemas": 0
+  },
+  "message_normalization_detail": {
+    "before_ms": 0,
+    "normalize_ms": 1,
+    "images_ms": 0,
+    "post_process_ms": 0,
+    "after_ms": 0,
+    "other_ms": 1,
+    "messages": 456,
+    "wire_messages": 150
+  },
+  "request_build_detail": {
+    "records_ms": 0,
+    "system_ms": 0,
+    "headers_ms": 0,
+    "cache_break_record_ms": 1,
+    "plans_ms": 0,
+    "retry_setup_ms": 0,
+    "sent_build_ms": 1,
+    "record_attempt_ms": 0,
+    "other_ms": 0,
+    "sent_build_safety_context_ms": 0,
+    "sent_build_cache_breakpoints_ms": 0,
+    "sent_build_surrogate_scan_ms": 0
+  },
+  "first_content_frame_ms": 1006,
+  "queued_turn_count": 0,
+  "result_index": 8,
+  "credential_expires_at": "2026-12-26T00:58:34.242Z"
+}

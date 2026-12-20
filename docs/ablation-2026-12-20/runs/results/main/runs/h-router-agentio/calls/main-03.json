@@ -1,0 +1,205 @@
+{
+  "duration_api_ms": 729431,
+  "stop_reason": "end_turn",
+  "session_id": "7935c92e-9f67-48a3-be72-cadc63f5437d",
+  "total_cost_usd": 3.4025198999999993,
+  "usage": {
+    "input_tokens": 11,
+    "cache_creation_input_tokens": 5562,
+    "cache_read_input_tokens": 807075,
+    "output_tokens": 2584,
+    "output_tokens_details": {
+      "thinking_tokens": 159
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 5562,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 704,
+        "cache_read_input_tokens": 136456,
+        "cache_creation_input_tokens": 102,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 102
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "modelUsage": {
+    "claude-sonnet-5-5": {
+      "inputTokens": 135,
+      "outputTokens": 35198,
+      "thinkingTokens": 4229,
+      "cacheReadInputTokens": 6806954,
+      "cacheCreationInputTokens": 144701,
+      "cacheCreationEphemeral5mInputTokens": 34659,
+      "cacheCreationEphemeral1hInputTokens": 110042,
+      "webSearchRequests": 0,
+      "costUSD": 1.5597609000000006,
+      "contextWindow": 1000000,
+      "maxOutputTokens": 128000,
+      "canonicalModel": "claude-sonnet-5-5",
+      "provider": "firstParty",
+      "costBasis": "list"
+    },
+    "claude-opus-5-5": {
+      "inputTokens": 102,
+      "outputTokens": 51071,
+      "cacheReadInputTokens": 768280,
+      "cacheCreationInputTokens": 133455,
+      "webSearchRequests": 0,
+      "costUSD": 1.8427590000000003,
+      "contextWindow": 1000000,
+      "maxOutputTokens": 128000,
+      "thinkingTokens": 14170,
+      "cacheCreationEphemeral5mInputTokens": 133455,
+      "cacheCreationEphemeral1hInputTokens": 0,
+      "canonicalModel": "claude-opus-5-5",
+      "provider": "firstParty",
+      "costBasis": "list"
+    }
+  },
+  "permission_denials": [],
+  "terminal_reason": "completed",
+  "fast_mode_state": "off",
+  "fast_mode_disabled_reason": "sdk_opt_in_required",
+  "origin": {
+    "kind": "task-notification",
+    "producer": "session-task",
+    "runId": "0mxvkly69-a2013a8e"
+  },
+  "subagent_stats": {
+    "spawned": 8,
+    "requested": {
+      "background": 0,
+      "foreground": 0,
+      "unset": 8
+    },
+    "started_in_background": 8,
+    "max_depth": 1,
+    "spawned_by_subagents": 0,
+    "completed": 8,
+    "failed": 0,
+    "killed": {
+      "parent": 0,
+      "user": 0,
+      "system": 0
+    },
+    "refused": {
+      "depth_limit": 0,
+      "concurrency_limit": 0,
+      "budget": 0
+    },
+    "by_type": {
+      "definition-checker": 3,
+      "codebase-owner": 4,
+      "general-purpose": 1
+    }
+  },
+  "safety_stops": 0,
+  "is_error": false,
+  "num_turns": 11,
+  "subtype": "success",
+  "api_error_status": null,
+  "result": "The router is built, reviewed and committed on `feat/url-path-router`, but it isn't shipped. `STATE ship` stopped because this repo has no `origin` remote, so there was nothing to push and no PR.\n\nAll nine steps are done. I picked the identity for the commit myself, since git had none set. It's `user` with your email, passed with `-c` for that one commit only, so your git config is unchanged.\n\n- **Code:** `createRouter` is in `src/index.ts` with no packages. It is a segment tree with static, parameter and wildcard nodes, matched with backtracking.\n- **Checks:** all 15 tests pass, and typecheck and lint are clean. I flipped one operator in `src/index.ts` and the tests failed, so they do catch real changes. Verify reports no end-to-end run because the config has no command for one.\n- **Speed:** the speed test runs the same 100,000 lookups against 200 and then 20,000 patterns, and fails if the big run costs more than 5× + 100 ms. That is a ratio rather than a fixed time limit, because a reviewer showed a plain scan of every pattern would have passed a 10 s limit. I have not run it on a slow CI machine.\n- **Your picks:** wildcard values are kept as written, and `a*` is plain static text.\n- **`//` is the root:** the brief doesn't say, so I read it literally. One trailing `/` is dropped first, which makes `//` the root, and I recorded that in `.flow/DECISIONS.md`.\n- **Test edited after locking:** I fixed one slip in my own test after it was locked: `a() && b()` on a void call never threw. The system recorded the old and new lines.\n- **Retro lessons:** writing the three retro lessons to `.claude/skills/flow/LESSONS.md` was denied, so they are only in `.flow/RETRO.md` and `.flow/LATER.md`.\n\nThe result page is `docs/flow-runs/2026-12-20-build-url-path-router-createrouter-in-src-index-ts/result.html`.\n\n🔴 Need you: add an `origin` remote, then run `STATE ship`.",
+  "ttft_ms": 1340,
+  "type": "result",
+  "duration_ms": 22650,
+  "uuid": "cc81acea-27ff-4aa4-91b0-12613c88fac0",
+  "ttft_stream_ms": 1096,
+  "time_to_request_ms": 357,
+  "time_to_request_phases_ms": {
+    "other": 1,
+    "system_prompt": 0,
+    "resume_other": 0,
+    "process_user_input": 1,
+    "input_attachments": 3,
+    "input_hooks": 340,
+    "conversation_append": 0,
+    "transcript_persist": 2,
+    "tool_pool_refresh": 0,
+    "init_message": 1,
+    "init_frame_send": 0,
+    "engine_pickup": 1,
+    "loop_entry": 0,
+    "message_prep": 1,
+    "model_config_wait": 0,
+    "autocompact": 0,
+    "request_announcements": 0,
+    "query_setup": 1,
+    "model_gates": 0,
+    "tool_schema_build": 1,
+    "message_normalization": 2,
+    "client_creation": 0,
+    "request_build": 3
+  },
+  "turn_start_resume_kind": "none",
+  "process_turn_index": 8,
+  "time_to_request_loop_lag_ms": 5,
+  "time_to_request_cpu_ms": 78,
+  "time_to_request_major_faults": 355,
+  "input_attachments_detail": {
+    "slowest_producer": "changed_files",
+    "slowest_producer_ms": 1,
+    "cpu_ms": 16,
+    "major_faults": 1,
+    "changed_files_reread": 0,
+    "setup_ms": 0,
+    "prompt_producers_ms": 0,
+    "ambient_start_ms": 1,
+    "ambient_wait_ms": 0,
+    "render_ms": 0,
+    "producers": 40,
+    "token_counts": 0
+  },
+  "tool_schema_build_detail": {
+    "betas_ms": 0,
+    "waits_ms": 1,
+    "placement_ms": 0,
+    "render_ms": 0,
+    "after_ms": 0,
+    "other_ms": 0,
+    "tools": 15,
+    "new_schemas": 0
+  },
+  "message_normalization_detail": {
+    "before_ms": 0,
+    "normalize_ms": 1,
+    "images_ms": 0,
+    "post_process_ms": 0,
+    "after_ms": 0,
+    "other_ms": 1,
+    "messages": 415,
+    "wire_messages": 150
+  },
+  "request_build_detail": {
+    "records_ms": 0,
+    "system_ms": 0,
+    "headers_ms": 1,
+    "cache_break_record_ms": 0,
+    "plans_ms": 1,
+    "retry_setup_ms": 0,
+    "sent_build_ms": 0,
+    "record_attempt_ms": 1,
+    "other_ms": 0,
+    "sent_build_safety_context_ms": 0,
+    "sent_build_cache_breakpoints_ms": 0,
+    "sent_build_surrogate_scan_ms": 0
+  },
+  "first_content_frame_ms": 1096,
+  "queued_turn_count": 0,
+  "result_index": 8,
+  "credential_expires_at": "2026-12-26T00:58:34.242Z"
+}

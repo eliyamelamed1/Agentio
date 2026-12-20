@@ -1,0 +1,3 @@
+{ "id": "candy-jar", "kind": "new program", "template": "_template", "project": "project", "reference": "reference",
+  "hidden": { "hidden/pack.hidden.ts": "test/hidden-pack.test.ts" },
+  "followUp": { "task": "followup.md", "reference": "reference-followup", "hidden": { "hidden/cylinder.hidden.ts": "test/hidden-cylinder.test.ts" } } }

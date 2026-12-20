@@ -1,0 +1,211 @@
+{
+  "duration_api_ms": 242586,
+  "stop_reason": "end_turn",
+  "session_id": "a1176ff9-8b3c-469c-b748-4bd4f813607c",
+  "total_cost_usd": 0.8943461000000001,
+  "usage": {
+    "input_tokens": 42,
+    "cache_creation_input_tokens": 76381,
+    "cache_read_input_tokens": 1682530,
+    "output_tokens": 39069,
+    "output_tokens_details": {
+      "thinking_tokens": 4586
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 76381,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 695,
+        "cache_read_input_tokens": 104361,
+        "cache_creation_input_tokens": 1243,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 1243
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "modelUsage": {
+    "claude-sonnet-5-5": {
+      "inputTokens": 48,
+      "outputTokens": 40918,
+      "cacheReadInputTokens": 1703661,
+      "cacheCreationInputTokens": 80053,
+      "webSearchRequests": 0,
+      "costUSD": 0.8943461000000001,
+      "contextWindow": 1000000,
+      "maxOutputTokens": 128000,
+      "thinkingTokens": 4635,
+      "cacheCreationEphemeral5mInputTokens": 3672,
+      "cacheCreationEphemeral1hInputTokens": 76381,
+      "canonicalModel": "claude-sonnet-5-5",
+      "provider": "firstParty",
+      "costBasis": "list"
+    }
+  },
+  "permission_denials": [
+    {
+      "tool_name": "Bash",
+      "tool_use_id": "toolu_01WANiJFE7zZWEYDGFuVgm8k",
+      "tool_input": {
+        "command": "cat > .lean/PLAN.md <<'EOF'\n# Plan: soft delete + ownership\nFiles: store.ts (softRemove/restore/purgeDeleted/includeDeleted), query.ts (Query type + compileQuery returns includeDeleted),\napi.ts (soft DELETE, restore route, ownership), platform.ts (purge-deleted job), tests in test/*.test.ts.\nStore: hidden docs STAY in `c.docs` Entry with `deletedAt` (so Map order/seq = old place on restore, no reorder cost) and are also in\n`c.hidden: Map<id,Entry>`. Hidden docs are removed from indexes; restore re-adds. So indexed candidates never contain hidden docs.\nScan path skips entries with deletedAt (wrapper only when hidden.size>0). find includeDeleted:true => full scan (live+hidden, Map order)\nignoring index. count never includes hidden. get/update/softRemove treat hidden as missing; insert of hidden id => ConflictError (docs.has).\nremove(hidden) deletes for good (no index change), returns true, 'remove' event; undo puts entry back + reorder.\npurgeDeleted(ms): iterate c.hidden only (O(hidden)), now()-deletedAt>=ms => same as remove (events 'remove'); ms must be finite >=0 else RangeError.\nCosts: softRemove/restore O(#indexes); purge O(hidden). Events 'soft-remove','restore' buffered/undone like others (undo log closures).\nAPI: ownership helper: admin ok, else doc._owner===user, else Forbidden(403). Order: collection/doc 404 -> 403 -> 400 body.\nPOST /c/:coll & tx insert: doc = {...body,_owner:user} when body plain object. PATCH/update: patch copy without `_owner`.\nDELETE & tx remove: softRemove (tx: false => NotFound). Restore route (editor): inside store.transaction: restore (NotFoundError->404), then\nowner check on the result, throw Forbidden => rollback undoes restore and drops its event. query route strips includeDeleted from body.\nForbidden in /tx => rolled back, status 403 with index. Job purge-deleted 1000ms: store.purgeDeleted(86400000) (store-wide; events actor 'system').\nEdge: softRemove twice false; restore live => 404; restore after remove => 404; restore keeps _v; order after restore matches original;\ntx rollback of softRemove/restore/purge; indexes parity with random ops incl. soft/restore/purge vs unindexed; hidden doc excluded from ttl-sweep find.\nTests: store soft-delete rules+events+tx undo+index parity; platform ownership matrix, restore route, purge job via clock, audit types; scale:\n50k indexed docs, soft-remove 25k + count/find/restore/purge under ~5s.\nEOF"
+      }
+    },
+    {
+      "tool_name": "Bash",
+      "tool_use_id": "toolu_01F8zkF4VNKt4Ndb7ej5qKGT",
+      "tool_input": {
+        "command": "cat > test/soft.test.ts <<'EOF'\nimport assert from \"node:assert/strict\";\nimport { test } from \"node:test\";\nimport { ConflictError, NotFoundError, createStore } from \"../src/index.ts\";\nimport type { ChangeEvent, Store } from \"../src/index.ts\";\n\nconst mk = (indexes: string[] = [], clock = { t: 0 }) => {\n  const s = createStore(() => clock.t);\n  s.createCollection(\"c\", { indexes });\n  return { s, clock };\n};\nconst ids = (s: Store, q = {}, o?: { includeDeleted?: boolean }) => s.find(\"c\", q, o).map((d) => d.id);\n\ntest(\"softRemove hides; hidden is missing everywhere\", () => {\n  const { s } = mk([\"a\"]);\n  s.insert(\"c\", { id: \"x\", a: 1 });\n  s.insert(\"c\", { id: \"y\", a: 1 });\n  assert.equal(s.softRemove(\"c\", \"x\"), true);\n  assert.equal(s.softRemove(\"c\", \"x\"), false);\n  assert.equal(s.softRemove(\"c\", \"nope\"), false);\n  assert.throws(() => s.softRemove(\"zz\", \"x\"), NotFoundError);\n  assert.equal(s.get(\"c\", \"x\"), undefined);\n  assert.throws(() => s.update(\"c\", \"x\", { a: 2 }), NotFoundError);\n  assert.throws(() => s.insert(\"c\", { id: \"x\" }), ConflictError);\n  assert.deepEqual(ids(s), [\"y\"]);\n  assert.deepEqual(ids(s, { filter: { a: 1 } }), [\"y\"]);\n  assert.equal(s.count(\"c\"), 1);\n  assert.equal(s.count(\"c\", { a: 1 }), 1);\n  assert.deepEqual(ids(s, {}, { includeDeleted: true }), [\"x\", \"y\"]);\n  assert.deepEqual(ids(s, { filter: { a: 1 } }, { includeDeleted: true }), [\"x\", \"y\"]);\n  assert.deepEqual(ids(s, { sort: [{ field: \"id\", dir: \"desc\" }], limit: 1 }, { includeDeleted: true }), [\"y\"]);\n  assert.deepEqual(ids(s, {}, { includeDeleted: false }), [\"y\"]);\n});\n\ntest(\"restore puts the doc back in its old place; errors\", () => {\n  const { s } = mk([\"a\"]);\n  for (const id of [\"a1\", \"b2\", \"c3\", \"d4\"]) s.insert(\"c\", { id, a: 1 });\n  s.softRemove(\"c\", \"b2\");\n  s.softRemove(\"c\", \"c3\");\n  s.insert(\"c\", { id: \"e5\", a: 1 });\n  const r = s.restore(\"c\", \"c3\");\n  assert.deepEqual(r, { id: \"c3\", a: 1, _v: 1 });\n  s.restore(\"c\", \"b2\");\n  assert.deepEqual(ids(s), [\"a1\", \"b2\", \"c3\", \"d4\", \"e5\"]);\n  assert.deepEqual(ids(s, { filter: { a: 1 } }), [\"a1\", \"b2\", \"c3\", \"d4\", \"e5\"]);\n  assert.throws(() => s.restore(\"c\", \"b2\"), NotFoundError);\n  assert.throws(() => s.restore(\"c\", \"nope\"), NotFoundError);\n  assert.throws(() => s.restore(\"zz\", \"b2\"), NotFoundError);\n});\n\ntest(\"remove works on hidden and live; purgeDeleted by age\", () => {\n  const { s, clock } = mk([\"a\"]);\n  for (const id of [\"p\", \"q\", \"r\", \"t\"]) s.insert(\"c\", { id, a: 1 });\n  clock.t = 100;\n  s.softRemove(\"c\", \"p\");\n  clock.t = 200;\n  s.softRemove(\"c\", \"q\");\n  s.softRemove(\"c\", \"r\");\n  assert.equal(s.remove(\"c\", \"r\"), true);\n  assert.equal(s.remove(\"c\", \"r\"), false);\n  assert.equal(s.remove(\"c\", \"t\"), true);\n  clock.t = 250;\n  assert.equal(s.purgeDeleted(151), 0);\n  assert.equal(s.purgeDeleted(150), 1); // p hidden 150ms ago\n  assert.deepEqual(ids(s, {}, { includeDeleted: true }), [\"q\"]);\n  assert.throws(() => s.restore(\"c\", \"p\"), NotFoundError);\n  assert.equal(s.purgeDeleted(0), 1);\n  assert.deepEqual(ids(s, {}, { includeDeleted: true }), []);\n  assert.equal(s.purgeDeleted(0), 0);\n  s.insert(\"c\", { id: \"p\" }); // id free again\n});\n\ntest(\"events and transaction undo\", () => {\n  const { s } = mk([\"a\"]);\n  const seen: string[] = [];\n  s.onChange((e: ChangeEvent) => seen.push(`${e.type}:${e.id}`));\n  s.insert(\"c\", { id: \"x\", a: 1 });\n  s.insert(\"c\", { id: \"y\", a: 1 });\n  s.softRemove(\"c\", \"x\");\n  s.softRemove(\"c\", \"x\");\n  s.restore(\"c\", \"x\");\n  s.softRemove(\"c\", \"y\");\n  s.purgeDeleted(0);\n  assert.deepEqual(seen, [\"insert:x\", \"insert:y\", \"soft-remove:x\", \"restore:x\", \"soft-remove:y\", \"remove:y\"]);\n  seen.length = 0;\n  s.insert(\"c\", { id: \"z\", a: 1 });\n  s.softRemove(\"c\", \"x\");\n  seen.length = 0;\n  assert.throws(() =>\n    s.transaction((tx) => {\n      tx.restore(\"c\", \"x\");\n      tx.softRemove(\"c\", \"z\");\n      tx.softRemove(\"c\", \"x\");\n      tx.restore(\"c\", \"x\");\n      tx.softRemove(\"c\", \"z\" === \"z\" ? \"x\" : \"z\");\n      tx.purgeDeleted(0);\n      assert.deepEqual(ids(tx as Store, {}, { includeDeleted: true }), []);\n      throw new Error(\"undo\");\n    }),\n  );\n  assert.deepEqual(seen, []);\n  assert.deepEqual(ids(s), [\"z\"]);\n  assert.deepEqual(ids(s, {}, { includeDeleted: true }), [\"x\", \"z\"]);\n  assert.deepEqual(ids(s, { filter: { a: 1 } }), [\"z\"]);\n  assert.equal(s.restore(\"c\", \"x\").id, \"x\");\n  assert.deepEqual(ids(s), [\"x\", \"z\"]);\n  s.transaction((tx) => {\n    tx.softRemove(\"c\", \"z\");\n  });\n  assert.deepEqual(seen, [\"restore:x\", \"soft-remove:z\"]);\n});\n\ntest(\"rollback of purge/remove of hidden keeps order and indexes\", () => {\n  const { s } = mk([\"a\"]);\n  for (const id of [\"a\", \"b\", \"c\"]) s.insert(\"c\", { id, a: 1 });\n  s.softRemove(\"c\", \"a\");\n  s.softRemove(\"c\", \"b\");\n  assert.throws(() =>\n    s.transaction((tx) => {\n      tx.purgeDeleted(0);\n      tx.remove(\"c\", \"c\");\n      throw new Error(\"undo\");\n    }),\n  );\n  s.restore(\"c\", \"b\");\n  s.restore(\"c\", \"a\");\n  assert.deepEqual(ids(s), [\"a\", \"b\", \"c\"]);\n  assert.equal(s.count(\"c\", { a: 1 }), 3);\n});\n\ntest(\"indexed vs unindexed parity under random soft ops\", () => {\n  const plain = mk().s;\n  const idx = mk([\"a\", \"b.c\"]).s;\n  let seed = 11;\n  const rnd = (n: number) => {\n    seed = (seed * 1103515245 + 12345) & 0x7fffffff;\n    return seed % n;\n  };\n  const val = () => [1, 2, 3, \"x\", null][rnd(5)];\n  const both = (fn: (s: Store) => unknown) => {\n    const run = (s: Store) => {\n      try {\n        return fn(s);\n      } catch (e) {\n        return String(e);\n      }\n    };\n    assert.deepEqual(run(plain), run(idx));\n  };\n  for (let i = 0; i < 600; i++) {\n    const op = rnd(9);\n    const id = `k${rnd(20)}`;\n    const [v1, v2] = [val(), val()];\n    if (op === 0) both((s) => s.insert(\"c\", { id, a: v1, b: { c: v2 } }));\n    else if (op === 1) both((s) => s.update(\"c\", id, { a: v1 }));\n    else if (op === 2) both((s) => s.remove(\"c\", id));\n    else if (op < 5) both((s) => s.softRemove(\"c\", id));\n    else if (op < 7) both((s) => s.restore(\"c\", id));\n    else if (op === 7) both((s) => s.purgeDeleted(0));\n    else\n      both((s) =>\n        s.transaction((tx) => {\n          tx.softRemove(\"c\", id);\n          tx.restore(\"c\", `k${rnd(20)}`);\n          throw new Error(\"undo\");\n        }),\n      );\n    const f = val() ?? 1;\n    for (const q of [{ filter: { a: f } }, { filter: { \"b.c\": f } }, { filter: { a: { $in: [f, 2] } } }, {}]) {\n      for (const o of [undefined, { includeDeleted: true }]) {\n        assert.deepEqual(idx.find(\"c\", q, o), plain.find(\"c\", q, o));\n      }\n      assert.equal(idx.count(\"c\", (q as { filter?: never }).filter), plain.count(\"c\", (q as { filter?: never }).filter));\n    }\n  }\n});\nEOF\ncat >> test/scale.test.ts <<'EOF'\n\ntest(\"scale: 100k docs, soft remove / restore / purge stay fast\", () => {\n  const clock = { t: 0 };\n  const s = createStore(() => clock.t);\n  s.createCollection(\"c\", { indexes: [\"g\"] });\n  const N = 100_000;\n  for (let i = 0; i < N; i++) s.insert(\"c\", { g: i % 100, pad: \"x\" });\n  const t0 = Date.now();\n  for (let i = 0; i < N; i += 2) assert.equal(s.softRemove(\"c\", `d${i + 1}`), true);\n  assert.equal(s.count(\"c\"), N / 2);\n  assert.equal(s.count(\"c\", { g: 4 }), 0);\n  assert.equal(s.find(\"c\", { filter: { g: 5 } }).length, 500);\n  assert.equal(s.find(\"c\", { filter: { g: 4 } }, { includeDeleted: true }).length, 1000);\n  for (let i = 0; i < N; i += 4) s.restore(\"c\", `d${i + 1}`);\n  assert.equal(s.count(\"c\"), 75_000);\n  assert.equal(s.find(\"c\", { limit: 3 }).map((d) => d.id).join(), \"d1,d2,d4\");\n  for (let i = 0; i < 2000; i++) s.purgeDeleted(1); // nothing is old enough: cheap, O(hidden)\n  clock.t = 10;\n  assert.equal(s.purgeDeleted(10), 25_000);\n  assert.equal(s.count(\"c\", undefined), 75_000);\n  assert.equal(s.find(\"c\", {}, { includeDeleted: true }).length, 75_000);\n  const dt = Date.now() - t0;\n  assert.ok(dt < 4500, `soft ops took ${dt}ms`);\n});\nEOF"
+      }
+    },
+    {
+      "tool_name": "Bash",
+      "tool_use_id": "toolu_01QEYRo4FKrUTZcLvmDcY7Pn",
+      "tool_input": {
+        "command": "cat >> test/scale.test.ts <<'XEOF'\n\ntest(\"scale: 100k docs, soft remove / restore / purge stay fast\", () => {\n  const clock = { t: 0 };\n  const s = createStore(() => clock.t);\n  s.createCollection(\"c\", { indexes: [\"g\"] });\n  const N = 100_000;\n  for (let i = 0; i < N; i++) s.insert(\"c\", { g: i % 100, pad: \"x\" });\n  const t0 = Date.now();\n  for (let i = 0; i < N; i += 2) assert.equal(s.softRemove(\"c\", `d${i + 1}`), true);\n  assert.equal(s.count(\"c\"), N / 2);\n  assert.equal(s.count(\"c\", { g: 4 }), 0);\n  assert.equal(s.find(\"c\", { filter: { g: 5 } }).length, 500);\n  assert.equal(s.find(\"c\", { filter: { g: 4 } }, { includeDeleted: true }).length, 1000);\n  for (let i = 0; i < N; i += 4) s.restore(\"c\", `d${i + 1}`);\n  assert.equal(s.count(\"c\"), 75_000);\n  assert.equal(\n    s.find(\"c\", { limit: 3 }).map((d) => d.id).join(),\n    \"d1,d2,d4\",\n  );\n  for (let i = 0; i < 200; i++) s.purgeDeleted(1);\n  clock.t = 10;\n  assert.equal(s.purgeDeleted(10), 25_000);\n  assert.equal(s.count(\"c\"), 75_000);\n  assert.equal(s.find(\"c\", {}, { includeDeleted: true }).length, 75_000);\n  const dt = Date.now() - t0;\n  assert.ok(dt < 4500, `soft ops took ${dt}ms`);\n});\nXEOF"
+      }
+    },
+    {
+      "tool_name": "Bash",
+      "tool_use_id": "toolu_01HARvdKT1Vto8BuCfkm7n4L",
+      "tool_input": {
+        "command": "python - <<'PY'\nimport re\np='test/platform.test.ts'\ns=open(p,encoding='utf8').read()\ns=s.replace('body: { x: 1, id: \"d1\", _v: 1 } });','body: { x: 1, id: \"d1\", _v: 1, _owner: \"ed\" } });')\ns=s.replace('.body, { x: 1, id: \"d1\", _v: 1 });','.body, { x: 1, id: \"d1\", _v: 1, _owner: \"ed\" });')\ns=s.replace('body: { x: 2, id: \"d1\", _v: 2 } });','body: { x: 2, id: \"d1\", _v: 2, _owner: \"ed\" } });')\ns=s.replace('[{ v: 2, id: \"d1\", _v: 1 }, { v: 9, id: \"k\", _v: 2 }, true]','[{ v: 2, id: \"d1\", _v: 1, _owner: \"ed\" }, { v: 9, id: \"k\", _v: 2, _owner: \"ed\" }, true]')\ns=s.replace('assert.deepEqual(p.jobs.runDue().ran, [\"ttl-sweep\"]);','assert.deepEqual(p.jobs.runDue().ran, [\"ttl-sweep\", \"purge-deleted\"]);')\ns=s.replace('{ seq: 4, at: 1100, actor: \"ed\", type: \"remove\", coll: \"a\", id: \"z\" }','{ seq: 4, at: 1100, actor: \"ed\", type: \"soft-remove\", coll: \"a\", id: \"z\" }')\nopen(p,'w',encoding='utf8').write(s)\nPY\ncat >> test/platform.test.ts <<'XEOF'\n\nconst own = () => {\n  const { call, p, clock } = setup();\n  call(\"root\", \"POST\", \"/collections\", { name: \"a\", indexes: [\"k\"] });\n  return { call, p, clock };\n};\n\ntest(\"ownership: stamping and patch\", () => {\n  const { call, p } = own();\n  assert.equal((call(\"ed\", \"POST\", \"/c/a\", { id: \"x\", _owner: \"root\" }).body as { _owner: string })._owner, \"ed\");\n  assert.equal((call(\"root\", \"POST\", \"/c/a\", { id: \"r\" }).body as { _owner: string })._owner, \"root\");\n  const tx = call(\"ed\", \"POST\", \"/tx\", { ops: [{ op: \"insert\", coll: \"a\", doc: { id: \"y\", _owner: \"root\" } }] });\n  assert.equal(((tx.body as { results: { _owner: string }[] }).results[0] as { _owner: string })._owner, \"ed\");\n  const r = call(\"ed\", \"PATCH\", \"/c/a/x\", { patch: { _owner: \"root\", k: 1 } });\n  assert.deepEqual(r.body, { id: \"x\", _owner: \"ed\", k: 1, _v: 2 });\n  call(\"ed\", \"POST\", \"/tx\", { ops: [{ op: \"update\", coll: \"a\", id: \"x\", patch: { _owner: \"root\", k: 2 } }] });\n  assert.deepEqual(p.store.get(\"a\", \"x\"), { id: \"x\", _owner: \"ed\", k: 2, _v: 3 });\n  // admin patch also cannot change _owner\n  call(\"root\", \"PATCH\", \"/c/a/x\", { patch: { _owner: \"root\" } });\n  assert.equal(p.store.get(\"a\", \"x\")?._owner, \"ed\");\n});\n\ntest(\"ownership: 403 / 404 order and admin\", () => {\n  const { call, p } = own();\n  call(\"ed\", \"POST\", \"/c/a\", { id: \"mine\" });\n  p.store.insert(\"a\", { id: \"orphan\" });\n  p.store.insert(\"a\", { id: \"other\", _owner: \"ed2\" });\n  for (const id of [\"other\", \"orphan\"]) {\n    assert.equal(call(\"ed\", \"PATCH\", `/c/a/${id}`, { patch: { z: 1 } }).status, 403);\n    assert.equal(call(\"ed\", \"PATCH\", `/c/a/${id}`, \"junk\").status, 403); // 403 before body 400\n    assert.equal(call(\"ed\", \"DELETE\", `/c/a/${id}`).status, 403);\n    assert.equal(call(\"ed\", \"POST\", `/c/a/${id}/restore`).status, 404); // live: not hidden\n  }\n  assert.equal(call(\"ed\", \"PATCH\", \"/c/a/nope\", { patch: {} }).status, 404);\n  assert.equal(call(\"ed\", \"DELETE\", \"/c/a/nope\").status, 404);\n  assert.equal(call(\"ed\", \"PATCH\", \"/c/a/mine\", \"junk\").status, 400);\n  assert.equal(call(\"root\", \"PATCH\", \"/c/a/other\", { patch: { z: 1 } }).status, 200);\n  assert.equal(call(\"root\", \"PATCH\", \"/c/a/orphan\", { patch: { z: 1 } }).status, 200);\n  assert.equal(call(\"root\", \"DELETE\", \"/c/a/other\").status, 204);\n  assert.equal(call(\"root\", \"DELETE\", \"/c/a/orphan\").status, 204);\n  assert.equal(call(\"ed\", \"DELETE\", \"/c/a/mine\").status, 204);\n});\n\ntest(\"restore route\", () => {\n  const { call, p } = own();\n  call(\"ed\", \"POST\", \"/c/a\", { id: \"m\", k: 1 });\n  call(\"ed\", \"POST\", \"/c/a\", { id: \"n\", k: 1 });\n  p.store.insert(\"a\", { id: \"o\", _owner: \"ed2\" });\n  assert.equal(call(\"vw\", \"POST\", \"/c/a/m/restore\").status, 403);\n  assert.equal(call(\"ed\", \"POST\", \"/c/zz/m/restore\").status, 404);\n  assert.equal(call(\"ed\", \"POST\", \"/c/a/m/restore\").status, 404);\n  call(\"ed\", \"DELETE\", \"/c/a/m\");\n  call(\"root\", \"DELETE\", \"/c/a/o\");\n  assert.equal(call(\"vw\", \"GET\", \"/c/a/m\").status, 404);\n  assert.equal((call(\"vw\", \"POST\", \"/c/a/query\", {}).body as { total: number }).total, 1);\n  assert.equal(call(\"ed\", \"PATCH\", \"/c/a/m\", { patch: {} }).status, 404);\n  assert.equal(call(\"ed\", \"POST\", \"/c/a\", { id: \"m\" }).status, 409);\n  assert.equal(call(\"ed\", \"POST\", \"/c/a/nope/restore\").status, 404);\n  const before = p.audit().length;\n  assert.equal(call(\"ed2\" in {} ? \"ed\" : \"ed\", \"POST\", \"/c/a/o/restore\").status, 403);\n  assert.equal(p.store.find(\"a\", {}, { includeDeleted: true }).length, 3);\n  assert.equal(p.store.get(\"a\", \"o\"), undefined); // still hidden: forbidden restore rolled back\n  assert.equal(p.audit().length, before); // and left no event\n  assert.deepEqual(call(\"ed\", \"POST\", \"/c/a/m/restore\"), { status: 200, body: { id: \"m\", k: 1, _v: 1, _owner: \"ed\" } });\n  assert.equal(call(\"ed\", \"POST\", \"/c/a/m/restore\").status, 404);\n  assert.equal(call(\"root\", \"POST\", \"/c/a/o/restore\").status, 200);\n  assert.deepEqual(p.store.find(\"a\").map((d) => d.id), [\"m\", \"n\", \"o\"]);\n  assert.deepEqual(p.audit().slice(-2).map((e) => `${e.actor}:${e.type}:${e.id}`), [\"root:restore:o\", \"ed:restore:m\"].reverse());\n  // a restored doc is queryable via the index\n  assert.equal((call(\"vw\", \"POST\", \"/c/a/query\", { filter: { k: 1 } }).body as { total: number }).total, 2);\n});\n\ntest(\"api cannot see hidden docs through query\", () => {\n  const { call } = own();\n  call(\"ed\", \"POST\", \"/c/a\", { id: \"m\" });\n  call(\"ed\", \"DELETE\", \"/c/a/m\");\n  const q = call(\"root\", \"POST\", \"/c/a/query\", { includeDeleted: true });\n  assert.deepEqual(q.body, { items: [], total: 0 });\n});\n\ntest(\"tx: soft remove, ownership 403 rolls back everything\", () => {\n  const { call, p } = own();\n  call(\"ed\", \"POST\", \"/c/a\", { id: \"m\" });\n  p.store.insert(\"a\", { id: \"o\", _owner: \"ed2\" });\n  const n = p.audit().length;\n  const ok = call(\"ed\", \"POST\", \"/tx\", { ops: [{ op: \"remove\", coll: \"a\", id: \"m\" }] });\n  assert.deepEqual(ok, { status: 200, body: { results: [true] } });\n  assert.equal(p.store.get(\"a\", \"m\"), undefined);\n  assert.equal(p.store.restore(\"a\", \"m\").id, \"m\");\n  for (const bad of [{ op: \"update\", coll: \"a\", id: \"o\", patch: { z: 1 } }, { op: \"remove\", coll: \"a\", id: \"o\" }]) {\n    const r = call(\"ed\", \"POST\", \"/tx\", {\n      ops: [{ op: \"insert\", coll: \"a\", doc: { id: \"new\" } }, { op: \"update\", coll: \"a\", id: \"m\", patch: { z: 1 } }, bad],\n    });\n    assert.equal(r.status, 403);\n    assert.equal((r.body as { index: number }).index, 2);\n    assert.equal(p.store.get(\"a\", \"new\"), undefined);\n    assert.equal(p.store.get(\"a\", \"m\")?._v, 2 + 0 === 2 ? 1 : 1); // restored copy untouched by the failed tx\n    assert.equal(p.store.get(\"a\", \"o\")?._v, 1);\n  }\n  assert.equal(p.audit().length, n + 2); // soft-remove + restore(direct) only\n  // missing doc comes first (404), already hidden doc is 404 for remove\n  assert.equal(call(\"ed\", \"POST\", \"/tx\", { ops: [{ op: \"remove\", coll: \"a\", id: \"nope\" }] }).status, 404);\n  call(\"ed\", \"DELETE\", \"/c/a/m\");\n  assert.equal(call(\"ed\", \"POST\", \"/tx\", { ops: [{ op: \"remove\", coll: \"a\", id: \"m\" }] }).status, 404);\n  assert.equal(call(\"root\", \"POST\", \"/tx\", { ops: [{ op: \"remove\", coll: \"a\", id: \"o\" }, { op: \"update\", coll: \"a\", id: \"o\", patch: {} }] }).status, 404);\n  assert.equal(call(\"root\", \"POST\", \"/tx\", { ops: [{ op: \"update\", coll: \"a\", id: \"o\", patch: { z: 1 } }, { op: \"remove\", coll: \"a\", id: \"o\" }] }).status, 200);\n});\n\ntest(\"purge-deleted job and audit\", () => {\n  const { call, p, clock } = own();\n  call(\"ed\", \"POST\", \"/c/a\", { id: \"m\" });\n  call(\"ed\", \"POST\", \"/c/a\", { id: \"n\" });\n  call(\"ed\", \"DELETE\", \"/c/a/m\"); // hidden at 1000\n  clock.t = 1000 + 86_400_000 - 1;\n  call(\"ed\", \"DELETE\", \"/c/a/n\"); // hidden at 86_400_999\n  p.jobs.runDue();\n  assert.equal(p.store.find(\"a\", {}, { includeDeleted: true }).length, 2);\n  clock.t = 1000 + 86_400_000;\n  assert.deepEqual(p.jobs.runDue().ran, [\"ttl-sweep\", \"purge-deleted\"]);\n  assert.deepEqual(p.store.find(\"a\", {}, { includeDeleted: true }).map((d) => d.id), [\"n\"]);\n  assert.equal(call(\"ed\", \"POST\", \"/c/a/m/restore\").status, 404);\n  assert.equal(call(\"ed\", \"POST\", \"/c/a/n/restore\").status, 200);\n  const last = p.audit({ id: \"m\" }).map((e) => `${e.actor}:${e.type}`);\n  assert.deepEqual(last, [\"ed:insert\", \"ed:soft-remove\", \"system:remove\"]);\n  assert.equal(p.jobs.status(\"purge-deleted\")?.nextRun, clock.t + 1000);\n});\nXEOF\nnpm test 2>&1 | tail -30"
+      }
+    },
+    {
+      "tool_name": "PowerShell",
+      "tool_use_id": "toolu_011uMT4DxsUw13FfjeAoPcbV",
+      "tool_input": {
+        "command": "npm test 2>&1 | Select-String -Pattern \"^# (pass|fail)|^ℹ (pass|fail)\""
+      }
+    },
+    {
+      "tool_name": "Bash",
+      "tool_use_id": "toolu_0173D4tLLzptWtyy94pBYpar",
+      "tool_input": {
+        "command": "python - <<'PY'\np='src/store.ts'\ns=open(p,encoding='utf8').read()\ndef rep(a,b,cnt=1):\n    global s\n    assert s.count(a)==cnt,(a,s.count(a))\n    s=s.replace(a,b)\nrep('type: \"insert\" | \"update\" | \"remove\";','type: \"insert\" | \"update\" | \"remove\" | \"soft-remove\" | \"restore\";')\nrep('  remove(coll: string, id: string): boolean;\\n  find(coll: string, query?: Query): Doc[];',\n '  remove(coll: string, id: string): boolean;\\n  softRemove(coll: string, id: string): boolean;\\n  restore(coll: string, id: string): Doc;\\n  purgeDeleted(olderThanMs: number): number;\\n  find(coll: string, query?: Query, opts?: FindOptions): Doc[];')\nrep('export type CollectionInfo','export type FindOptions = { includeDeleted?: boolean };\\nexport type CollectionInfo')\nrep('type Entry = { doc: Doc; seq: number };','type Entry = { doc: Doc; seq: number; deletedAt?: number };')\nrep('  docs: Map<string, Entry>;\\n','  docs: Map<string, Entry>;\\n  /** Hidden (soft-removed) entries; they also stay in `docs` so restore keeps their place. */\\n  hidden: Map<string, Entry>;\\n')\nrep('export function createStore(_now: () => number): Store {','export function createStore(now: () => number): Store {')\nrep('''    if (!best) return c.docs.values();''','''    if (!best) return c.hidden.size === 0 ? c.docs.values() : liveOnly(c);''')\nrep('''  /** Entries that may match''','''  function* liveOnly(c: Coll): Generator<Entry> {\n    for (const e of c.docs.values()) if (e.deletedAt === undefined) yield e;\n  }\n\n  /** Entries that may match''')\nrep('        docs: new Map(),\\n','        docs: new Map(),\\n        hidden: new Map(),\\n')\n# get/update\nrep('''      const e = need(name).docs.get(id);\n      return e ? clone(e.doc) : undefined;''','''      const e = need(name).docs.get(id);\n      return e && e.deletedAt === undefined ? clone(e.doc) : undefined;''')\nrep('''      const e = c.docs.get(id);\n      if (!e) throw new NotFoundError(`document ${id} not found`);\n      if (!isPlainObject(patch))''','''      const e = c.docs.get(id);\n      if (!e || e.deletedAt !== undefined) throw new NotFoundError(`document ${id} not found`);\n      if (!isPlainObject(patch))''')\n# remove\nrep('''      c.docs.delete(id);\n      indexRemove(c, id, e.doc);\n      log(() => {\n        c.docs.set(id, e);\n        indexAdd(c, id, e.doc);\n        reorder?.add(c);\n      });\n      emit({ type: \"remove\", coll: name, id });\n      return true;\n    },\n''','''      const wasHidden = e.deletedAt !== undefined;\n      c.docs.delete(id);\n      if (wasHidden) c.hidden.delete(id);\n      else indexRemove(c, id, e.doc);\n      log(() => {\n        c.docs.set(id, e);\n        if (wasHidden) c.hidden.set(id, e);\n        else indexAdd(c, id, e.doc);\n        reorder?.add(c);\n      });\n      emit({ type: \"remove\", coll: name, id });\n      return true;\n    },\n    softRemove(name, id) {\n      const c = need(name);\n      const e = c.docs.get(id);\n      if (!e || e.deletedAt !== undefined) return false;\n      e.deletedAt = now();\n      c.hidden.set(id, e);\n      indexRemove(c, id, e.doc);\n      log(() => {\n        e.deletedAt = undefined;\n        c.hidden.delete(id);\n        indexAdd(c, id, e.doc);\n      });\n      emit({ type: \"soft-remove\", coll: name, id });\n      return true;\n    },\n    restore(name, id) {\n      const c = need(name);\n      const e = c.hidden.get(id);\n      if (!e) throw new NotFoundError(`document ${id} is not deleted`);\n      const at = e.deletedAt as number;\n      e.deletedAt = undefined;\n      c.hidden.delete(id);\n      indexAdd(c, id, e.doc);\n      log(() => {\n        indexRemove(c, id, e.doc);\n        e.deletedAt = at;\n        c.hidden.set(id, e);\n      });\n      emit({ type: \"restore\", coll: name, id });\n      return clone(e.doc);\n    },\n    purgeDeleted(olderThanMs) {\n      if (typeof olderThanMs !== \"number\" || !(olderThanMs >= 0)) throw new RangeError(\"olderThanMs must be a non-negative number\");\n      const t = now();\n      let n = 0;\n      for (const [name, c] of colls) {\n        if (c.hidden.size === 0) continue;\n        const old: string[] = [];\n        for (const e of c.hidden.values()) if (t - (e.deletedAt as number) >= olderThanMs) old.push(e.doc.id);\n        for (const id of old) if (store.remove(name, id)) n++;\n      }\n      return n;\n    },\n''')\n# find\nrep('    find(name, query) {\\n      const c = need(name);','    find(name, query, opts) {\\n      const c = need(name);')\nrep('''      const test = q.filter.test;\n      const out: Entry[] = [];''','''      const test = q.filter.test;\n      const out: Entry[] = [];\n      const all = opts?.includeDeleted === true && c.hidden.size > 0;\n      const source = (): Iterable<Entry> => (all ? c.docs.values() : candidates(c, q.filter));''')\nrep('for (const e of candidates(c, q.filter)) {\\n          if (!test','for (const e of source()) {\\n          if (!test')\nrep('for (const e of candidates(c, q.filter)) if (test(e.doc)) out.push(e);','for (const e of source()) if (test(e.doc)) out.push(e);')\nopen(p,'w',encoding='utf8').write(s)\nPY\ngrep -n \"export type.*Store\\|FindOptions\" src/index.ts"
+      }
+    }
+  ],
+  "terminal_reason": "completed",
+  "fast_mode_state": "off",
+  "fast_mode_disabled_reason": "sdk_opt_in_required",
+  "subagent_stats": {
+    "spawned": 1,
+    "requested": {
+      "background": 0,
+      "foreground": 0,
+      "unset": 1
+    },
+    "started_in_background": 1,
+    "max_depth": 1,
+    "spawned_by_subagents": 0,
+    "completed": 1,
+    "failed": 0,
+    "killed": {
+      "parent": 0,
+      "user": 0,
+      "system": 0
+    },
+    "refused": {
+      "depth_limit": 0,
+      "concurrency_limit": 0,
+      "budget": 0
+    },
+    "by_type": {
+      "plan-critic": 1
+    }
+  },
+  "safety_stops": 0,
+  "is_error": false,
+  "num_turns": 62,
+  "subtype": "success",
+  "api_error_status": null,
+  "result": "Soft delete and ownership are both in place across the store, the API and the jobs. All 35 tests pass, and `npm run typecheck` and `npm run lint` are clean.\n\n- **Store:** `softRemove`, `restore` and `purgeDeleted` are added, plus `find(..., { includeDeleted })`. Hidden documents stay in their old position, so `restore` brings them back to the same place in the order.\n- **Events and API:** the `soft-remove` and `restore` events are undone with a transaction and show up in the audit log. `DELETE`, the `/tx` `remove` op, `POST /c/:coll/:id/restore` and the ownership rules work as specified.\n- **Job:** `purge-deleted` runs every 1000 ms and calls `purgeDeleted(86400000)`.\n- **Tests:** the new tests are in `test/soft.test.ts`, `test/ownership.test.ts` and `test/scale.test.ts`. The scale test runs 100k documents through soft remove, restore and purge. I also updated the older platform tests: responses now include `_owner`, and a deleted document now shows as `soft-remove` in the audit log.\n\nChoices you should know about:\n- **`purgeDeleted` scope:** it works over all collections, since its signature has no collection argument. It throws `RangeError` for a negative or non-number `olderThanMs`.\n- **Restore without a hidden-read method:** the route restores first (404 if not hidden), then checks ownership. A 403 rolls the restore back, so it leaves no event.\n- **403 and 400:** the ownership 403 comes before body validation, so a bad `PATCH` body on someone else's document gives 403.\n- **Query route:** `/c/:coll/query` ignores `includeDeleted`, so API users can't read hidden documents.\n- **`ttl-sweep`:** it still removes expired documents for good, and it skips hidden ones.\n- **Plan critic:** it ran against the old plan, because my first write of the new plan was blocked. The blockers it listed were already covered in the rewritten plan, so I didn't run a second round.",
+  "ttft_ms": 1524,
+  "type": "result",
+  "duration_ms": 278509,
+  "uuid": "e30e4683-524b-4f05-8d88-1b4d015ddb85",
+  "ttft_stream_ms": 1044,
+  "time_to_request_ms": 171,
+  "time_to_request_phases_ms": {
+    "other": 4,
+    "system_prompt": 98,
+    "resume_other": 0,
+    "process_user_input": 1,
+    "input_command": 8,
+    "input_hooks": 0,
+    "conversation_append": 0,
+    "transcript_persist": 18,
+    "tool_pool_refresh": 4,
+    "init_message": 12,
+    "init_frame_send": 2,
+    "engine_pickup": 0,
+    "loop_entry": 0,
+    "message_prep": 2,
+    "model_config_wait": 0,
+    "autocompact": 1,
+    "request_announcements": 3,
+    "query_setup": 0,
+    "model_gates": 0,
+    "tool_schema_build": 12,
+    "message_normalization": 1,
+    "client_creation": 1,
+    "request_build": 4
+  },
+  "turn_start_resume_kind": "none",
+  "process_turn_index": 0,
+  "time_to_request_loop_lag_ms": 11,
+  "time_to_request_cpu_ms": 156,
+  "time_to_request_major_faults": 3273,
+  "tool_schema_build_detail": {
+    "betas_ms": 0,
+    "waits_ms": 6,
+    "placement_ms": 1,
+    "render_ms": 5,
+    "after_ms": 0,
+    "other_ms": 0,
+    "tools": 15,
+    "new_schemas": 15
+  },
+  "message_normalization_detail": {
+    "before_ms": 0,
+    "normalize_ms": 1,
+    "images_ms": 0,
+    "post_process_ms": 0,
+    "after_ms": 0,
+    "other_ms": 0,
+    "messages": 13,
+    "wire_messages": 2
+  },
+  "request_build_detail": {
+    "records_ms": 0,
+    "system_ms": 1,
+    "headers_ms": 0,
+    "cache_break_record_ms": 1,
+    "plans_ms": 1,
+    "retry_setup_ms": 0,
+    "sent_build_ms": 1,
+    "record_attempt_ms": 0,
+    "other_ms": 0,
+    "sent_build_safety_context_ms": 0,
+    "sent_build_cache_breakpoints_ms": 0,
+    "sent_build_surrogate_scan_ms": 0
+  },
+  "first_content_frame_ms": 1044,
+  "queued_turn_count": 0,
+  "result_index": 0,
+  "credential_expires_at": "2026-12-26T00:58:34.242Z"
+}

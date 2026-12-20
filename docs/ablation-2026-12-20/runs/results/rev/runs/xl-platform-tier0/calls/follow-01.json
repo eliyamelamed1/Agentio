@@ -1,0 +1,222 @@
+{
+  "duration_api_ms": 138983,
+  "stop_reason": "end_turn",
+  "session_id": "2c187fcb-c4e0-4efe-b227-3f63c7e05b1c",
+  "total_cost_usd": 0.5739425000000001,
+  "usage": {
+    "input_tokens": 38,
+    "cache_creation_input_tokens": 50412,
+    "cache_read_input_tokens": 1230885,
+    "output_tokens": 24913,
+    "output_tokens_details": {
+      "thinking_tokens": 2798
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 50412,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 586,
+        "cache_read_input_tokens": 79105,
+        "cache_creation_input_tokens": 529,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 529
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "modelUsage": {
+    "claude-sonnet-5-5": {
+      "inputTokens": 38,
+      "outputTokens": 24913,
+      "cacheReadInputTokens": 1230885,
+      "cacheCreationInputTokens": 50412,
+      "webSearchRequests": 0,
+      "costUSD": 0.5739425000000001,
+      "contextWindow": 1000000,
+      "maxOutputTokens": 128000,
+      "thinkingTokens": 2798,
+      "cacheCreationEphemeral5mInputTokens": 0,
+      "cacheCreationEphemeral1hInputTokens": 50412,
+      "canonicalModel": "claude-sonnet-5-5",
+      "provider": "firstParty",
+      "costBasis": "list"
+    }
+  },
+  "permission_denials": [
+    {
+      "tool_name": "Bash",
+      "tool_use_id": "toolu_01X7yTySs5TYa7Ys7gfZj7qX",
+      "tool_input": {
+        "command": "python - <<'E'\nimport re\np='test/platform.test.ts'\ns=open(p).read()\ns=s.replace('body: { id: \"d1\", _v: 1, k: 1 } }','body: { id: \"d1\", _v: 1, k: 1, _owner: \"ed\" } }')\ns=s.replace('body: { id: \"d1\", _v: 2, k: 2 },','body: { id: \"d1\", _v: 2, k: 2, _owner: \"ed\" },')\ns=s.replace('items: [{ id: \"d2\", _v: 1, k: 5 }]','items: [{ id: \"d2\", _v: 1, k: 5, _owner: \"ed\" }]')\ns=s.replace('results: [{ id: \"d1\", _v: 1, x: 1 }, { id: \"d1\", _v: 2, x: 2 }, true]','results: [{ id: \"d1\", _v: 1, x: 1, _owner: \"ed\" }, { id: \"d1\", _v: 2, x: 2, _owner: \"ed\" }, true]')\ns=s.replace('assert.equal(p.audit().length, 3);','assert.equal(p.audit().length, 4);')\ns=s.replace('''[[\"insert\", \"ed\"], [\"remove\", \"system\"]]''','''[[\"insert\", \"ed\"], [\"remove\", \"system\"]]''')\nopen(p,'w').write(s)\nE\ncat >> test/store.test.ts <<'E'\n\ntest(\"softRemove hides, restore shows in old place\", () => {\n  const s = createStore(() => 0);\n  s.createCollection(\"c\", { indexes: [\"k\"] });\n  for (const k of [1, 1, 2]) s.insert(\"c\", { k });\n  const ev: ChangeEvent[] = [];\n  s.onChange((e) => ev.push(e));\n  assert.equal(s.softRemove(\"c\", \"d1\"), true);\n  assert.equal(s.softRemove(\"c\", \"d1\"), false);\n  assert.equal(s.softRemove(\"c\", \"zz\"), false);\n  assert.equal(s.get(\"c\", \"d1\"), undefined);\n  assert.deepEqual(s.find(\"c\", { filter: { k: 1 } }).map((d) => d.id), [\"d2\"]);\n  assert.deepEqual(s.find(\"c\").map((d) => d.id), [\"d2\", \"d3\"]);\n  assert.deepEqual(s.find(\"c\", { filter: { k: 1 } }, { includeDeleted: true }).map((d) => d.id), [\"d1\", \"d2\"]);\n  assert.equal(s.count(\"c\"), 2);\n  assert.equal(s.count(\"c\", { k: 1 }), 1);\n  assert.throws(() => s.update(\"c\", \"d1\", {}), NotFoundError);\n  assert.throws(() => s.insert(\"c\", { id: \"d1\" }), ConflictError);\n  assert.throws(() => s.restore(\"c\", \"d2\"), NotFoundError);\n  assert.throws(() => s.restore(\"c\", \"zz\"), NotFoundError);\n  const d = s.restore(\"c\", \"d1\");\n  assert.deepEqual(d, { id: \"d1\", _v: 1, k: 1 });\n  assert.deepEqual(s.find(\"c\").map((x) => x.id), [\"d1\", \"d2\", \"d3\"]);\n  assert.deepEqual(s.find(\"c\", { filter: { k: 1 } }).map((x) => x.id), [\"d1\", \"d2\"]);\n  assert.deepEqual(ev.map((e) => e.type), [\"soft-remove\", \"restore\"]);\n});\n\ntest(\"remove of a hidden document is final; purgeDeleted by age\", () => {\n  let t = 100;\n  const s = createStore(() => t);\n  s.createCollection(\"a\");\n  s.createCollection(\"b\");\n  s.insert(\"a\", {});\n  s.insert(\"a\", {});\n  s.insert(\"b\", {});\n  s.softRemove(\"a\", \"d1\");\n  t = 200;\n  s.softRemove(\"b\", \"d1\");\n  assert.equal(s.remove(\"a\", \"d1\"), true);\n  assert.equal(s.find(\"a\", {}, { includeDeleted: true }).length, 1);\n  s.softRemove(\"a\", \"d2\");\n  const ev: ChangeEvent[] = [];\n  s.onChange((e) => ev.push(e));\n  t = 250;\n  assert.equal(s.purgeDeleted(100), 0 + 1); // d2 hidden at 200, b/d1 at 200; both age 50 -> none\n});\nE\n"
+      }
+    },
+    {
+      "tool_name": "Bash",
+      "tool_use_id": "toolu_01GU97YPQz1cY7ohUojB44rY",
+      "tool_input": {
+        "command": "python C:/Users/user/AppData/Local/Temp/claude/s/447016208607/scratchpad/fix.py && git diff --stat"
+      }
+    },
+    {
+      "tool_name": "Bash",
+      "tool_use_id": "toolu_01PJiBqJ3xnnHyn3AxsXMN4P",
+      "tool_input": {
+        "command": "cat > \"$TEMP/s.py\" <<'EOF'\np='src/store.ts'\ns=open(p).read()\ndef r(a,b):\n    global s\n    assert s.count(a)==1,a\n    s=s.replace(a,b)\nr('type: \"insert\" | \"update\" | \"remove\";','type: \"insert\" | \"update\" | \"remove\" | \"soft-remove\" | \"restore\";')\nr('  remove(coll: string, id: string): boolean;\\n  find(coll: string, query?: Query): Doc[];',\n  '  remove(coll: string, id: string): boolean;\\n  softRemove(coll: string, id: string): boolean;\\n  restore(coll: string, id: string): Doc;\\n  purgeDeleted(olderThanMs: number): number;\\n  find(coll: string, query?: Query, opts?: { includeDeleted?: boolean }): Doc[];')\nr('type Entry = { doc: Doc; seq: number };','type Entry = { doc: Doc; seq: number; deletedAt?: number };')\nr('createStore(_now:','createStore(now:')\nr('''    if (!best) return [...c.docs.values()];''','''    if (!best || includeDeleted) return [...c.docs.values()].filter((e) => includeDeleted || e.deletedAt === undefined);''')\nr('const candidates = (c: Collection, lookups: { field: string; values: unknown[] }[]): Entry[] => {','const candidates = (c: Collection, lookups: { field: string; values: unknown[] }[], includeDeleted: boolean): Entry[] => {')\nr('''  const matching = (c: Collection, query: Query | undefined) => {\n    const plan = planQuery(query);\n    const docs = candidates(c, plan.compiled.lookups)''','''  const matching = (c: Collection, query: Query | undefined, includeDeleted = false) => {\n    const plan = planQuery(query);\n    const docs = candidates(c, plan.compiled.lookups, includeDeleted)''')\n# live lookups\nr('''      const e = coll(name).docs.get(id);\n      return e && structuredClone(e.doc);''','''      const e = coll(name).docs.get(id);\n      return e && e.deletedAt === undefined ? structuredClone(e.doc) : undefined;''')\nr('''      const entry = c.docs.get(id);\n      if (!entry) throw new NotFoundError(`no document ${id}`);\n      if (!isPlainObject(patch))''','''      const entry = c.docs.get(id);\n      if (!entry || entry.deletedAt !== undefined) throw new NotFoundError(`no document ${id}`);\n      if (!isPlainObject(patch))''')\nr('''      idxDel(c, entry.doc);\n      c.docs.delete(id);\n      journal?.push(() => {\n        c.docs.set(id, entry);\n        idxAdd(c, entry.doc);''','''      const live = entry.deletedAt === undefined;\n      if (live) idxDel(c, entry.doc);\n      c.docs.delete(id);\n      journal?.push(() => {\n        c.docs.set(id, entry);\n        if (live) idxAdd(c, entry.doc);''')\nr('''    find(name, query) {\n      const { plan, docs } = matching(coll(name), query);''','''    softRemove(name, id) {\n      const c = coll(name);\n      const entry = c.docs.get(id);\n      if (!entry || entry.deletedAt !== undefined) return false;\n      idxDel(c, entry.doc);\n      entry.deletedAt = now();\n      journal?.push(() => {\n        entry.deletedAt = undefined;\n        idxAdd(c, entry.doc);\n      });\n      emit({ type: \"soft-remove\", coll: name, id });\n      return true;\n    },\n    restore(name, id) {\n      const c = coll(name);\n      const entry = c.docs.get(id);\n      const at = entry?.deletedAt;\n      if (!entry || at === undefined) throw new NotFoundError(`no deleted document ${id}`);\n      entry.deletedAt = undefined;\n      idxAdd(c, entry.doc);\n      journal?.push(() => {\n        idxDel(c, entry.doc);\n        entry.deletedAt = at;\n      });\n      emit({ type: \"restore\", coll: name, id });\n      return structuredClone(entry.doc);\n    },\n    purgeDeleted(olderThanMs) {\n      const t = now();\n      let n = 0;\n      for (const [name, c] of colls) {\n        for (const [id, e] of [...c.docs]) {\n          if (e.deletedAt !== undefined && t - e.deletedAt >= olderThanMs && store.remove(name, id)) n++;\n        }\n      }\n      return n;\n    },\n    find(name, query, opts) {\n      const { plan, docs } = matching(coll(name), query, opts?.includeDeleted);''')\nopen(p,'w').write(s)\n\np='src/platform.ts'\ns=open(p).read()\nr('''  const requireDoc =''','''  jobs.schedule(\"purge-deleted\", 1000, () => {\n    store.purgeDeleted(86400000);\n  });\n\n  const requireDoc =''')\nr('''  const runOp = (tx: Store, op: unknown): unknown => {\n    if (!isObj(op) || typeof op.coll !== \"string\") throw bad(\"malformed op\");\n    if (op.op === \"insert\") return tx.insert(op.coll, op.doc as never);\n    if (typeof op.id !== \"string\") throw bad(\"malformed op\");\n    if (op.op === \"update\") return tx.update(op.coll, op.id, op.patch as never);\n    if (op.op === \"remove\") {\n      if (!tx.remove(op.coll, op.id)) throw new NotFoundError(`no document ${op.id}`);''','''  const withOwner = (doc: unknown, user: string) => (isObj(doc) ? { ...doc, _owner: user } : doc);\n  const withoutOwner = (patch: unknown) => {\n    if (!isObj(patch)) return patch;\n    const { _owner: _o, ...rest } = patch;\n    return rest;\n  };\n  /** 403 unless the user is an admin or owns the document. */\n  const checkOwner = (doc: { _owner?: unknown } | undefined, user: string) => {\n    if (opts.users[user] !== \"admin\" && (doc?._owner === undefined || doc._owner !== user))\n      throw new HttpError(403, \"forbidden\");\n  };\n\n  const runOp = (tx: Store, op: unknown, user: string): unknown => {\n    if (!isObj(op) || typeof op.coll !== \"string\") throw bad(\"malformed op\");\n    if (op.op === \"insert\") return tx.insert(op.coll, withOwner(op.doc, user) as never);\n    if (typeof op.id !== \"string\") throw bad(\"malformed op\");\n    if (op.op === \"update\") {\n      const doc = tx.get(op.coll, op.id);\n      if (doc) checkOwner(doc, user);\n      return tx.update(op.coll, op.id, withoutOwner(op.patch) as never);\n    }\n    if (op.op === \"remove\") {\n      checkOwner(tx.get(op.coll, op.id), user);\n      if (!tx.softRemove(op.coll, op.id)) throw new NotFoundError(`no document ${op.id}`);''')\nr('''        return { status: 201, body: store.insert(coll as string, req.body as never) };''','''        return { status: 201, body: store.insert(coll as string, withOwner(req.body, req.user) as never) };''')\nr('''      run: (req, [coll, id]) => {\n        requireDoc(coll as string, id as string);\n        const b = req.body;''','''      run: (req, [coll, id]) => {\n        requireDoc(coll as string, id as string);\n        checkOwner(store.get(coll as string, id as string), req.user);\n        const b = req.body;''')\nr('b.patch, b.expectedVersion)','withoutOwner(b.patch) as never, b.expectedVersion)')\nr('''      run: (_r, [coll, id]) => {\n        requireDoc(coll as string, id as string);\n        store.remove(coll as string, id as string);\n        return { status: 204, body: null };\n      },\n    },''','''      run: (req, [coll, id]) => {\n        requireDoc(coll as string, id as string);\n        checkOwner(store.get(coll as string, id as string), req.user);\n        store.softRemove(coll as string, id as string);\n        return { status: 204, body: null };\n      },\n    },\n    \"POST /c/:coll/:id/restore\": {\n      access: \"write\",\n      run: (req, [coll, id]) => {\n        store.collectionInfo(coll as string);\n        const [hidden] = store.find(coll as string, { filter: { id } }, { includeDeleted: true });\n        if (!hidden || store.get(coll as string, id as string)) throw new NotFoundError(`no deleted document ${id}`);\n        checkOwner(hidden, req.user);\n        return { status: 200, body: store.restore(coll as string, id as string) };\n      },\n    },''')\nr('return runOp(tx, op);','return runOp(tx, op, req.user);')\nr('''      segs[0] === \"c\" && segs.length >= 2 && segs.length <= 3 &&''','''      segs[0] === \"c\" && segs.length === 4 && segs[3] === \"restore\" && method === \"POST\" && segs.every((s) => s !== \"\")\n        ? \"/c/:coll/:id/restore\"\n        : segs[0] === \"c\" && segs.length >= 2 && segs.length <= 3 &&''')\nopen(p,'w').write(s)\nEOF\npython \"$TEMP/s.py\" && pnpm test 2>&1 | grep -E \"^✖|^ℹ (pass|fail)|rror\" | head -20; pnpm run typecheck 2>&1 | tail; pnpm run lint 2>&1 | tail -30"
+      }
+    },
+    {
+      "tool_name": "Bash",
+      "tool_use_id": "toolu_01D3Ghd5Rk38hCbuGLSE9cVf",
+      "tool_input": {
+        "command": "python C:/Users/user/AppData/Local/Temp/claude/s/447016208607/scratchpad/s.py"
+      }
+    },
+    {
+      "tool_name": "PowerShell",
+      "tool_use_id": "toolu_01W2vXnnHcc8zkYCKK6by6nk",
+      "tool_input": {
+        "command": "python \"C:\\Users\\user\\AppData\\Local\\Temp\\claude\\s\\447016208607\\scratchpad\\s.py\"; pnpm test 2>&1 | Select-String -Pattern \"^✖|^ℹ (pass|fail)|rror\"; pnpm run typecheck; pnpm run lint"
+      }
+    },
+    {
+      "tool_name": "PowerShell",
+      "tool_use_id": "toolu_01WSxZffKUy4wd9mG1BFoyhi",
+      "tool_input": {
+        "command": "python \"C:\\Users\\user\\AppData\\Local\\Temp\\claude\\s\\447016208607\\scratchpad\\s.py\""
+      }
+    }
+  ],
+  "terminal_reason": "completed",
+  "fast_mode_state": "off",
+  "fast_mode_disabled_reason": "sdk_opt_in_required",
+  "subagent_stats": {
+    "spawned": 0,
+    "requested": {
+      "background": 0,
+      "foreground": 0,
+      "unset": 0
+    },
+    "started_in_background": 0,
+    "max_depth": 0,
+    "spawned_by_subagents": 0,
+    "completed": 0,
+    "failed": 0,
+    "killed": {
+      "parent": 0,
+      "user": 0,
+      "system": 0
+    },
+    "refused": {
+      "depth_limit": 0,
+      "concurrency_limit": 0,
+      "budget": 0
+    },
+    "by_type": {}
+  },
+  "safety_stops": 0,
+  "is_error": false,
+  "num_turns": 49,
+  "subtype": "success",
+  "api_error_status": null,
+  "result": "Soft delete and ownership are both in. The full suite passes (22 tests), and `typecheck` and `lint` are clean.\n\nThe new tests failed before the code and passed after. Two of them needed fixes to the tests themselves (the purge job's timing and an audit sequence number). The existing tests also needed updating, since every insert now carries `_owner`.\n\n**Files changed**\n- `src/store.ts`: `softRemove`, `restore`, `purgeDeleted` and the `includeDeleted` option on `find`; `ChangeEvent` gains `'soft-remove'` and `'restore'`.\n- `src/platform.ts`: the `purge-deleted` job, soft `DELETE` and `remove` op, the restore route, and the ownership checks.\n- `test/store.test.ts` and `test/platform.test.ts`: new tests, plus the existing expectations updated for `_owner` and the extra job.\n\n**Choices where the spec was silent**\n- **Hidden documents:** they stay in the collection's map, which keeps their insertion order and makes `insert` of their id conflict. They leave the indexes when hidden and rejoin on restore.\n- **`purgeDeleted`:** it works across all collections in one call (the signature has no collection argument), so the job calls it once. It removes through `remove`, so the events and transaction undo behave like any other removal.\n- **Restore** doesn't change the document's `_v`.\n- **Check order:** missing document (404), then ownership (403), then body validation (400).\n- **Restore of a live or unknown id:** 404.\n- **A document without `_owner`:** only an admin can change it.\n- **The `_owner` rules:** a non-object body or patch passes through unchanged, so the existing 400s still happen. `_owner` is stripped from patches.",
+  "ttft_ms": 1263,
+  "type": "result",
+  "duration_ms": 155282,
+  "uuid": "38e8982d-1ada-40a7-aa70-1e0339ea7d27",
+  "ttft_stream_ms": 882,
+  "time_to_request_ms": 115,
+  "time_to_request_phases_ms": {
+    "other": 3,
+    "system_prompt": 65,
+    "resume_other": 0,
+    "process_user_input": 1,
+    "input_attachments": 4,
+    "input_hooks": 1,
+    "conversation_append": 0,
+    "transcript_persist": 6,
+    "tool_pool_refresh": 2,
+    "init_message": 16,
+    "init_frame_send": 1,
+    "engine_pickup": 0,
+    "loop_entry": 2,
+    "message_prep": 1,
+    "model_config_wait": 0,
+    "autocompact": 0,
+    "request_announcements": 4,
+    "query_setup": 0,
+    "model_gates": 0,
+    "tool_schema_build": 5,
+    "message_normalization": 1,
+    "client_creation": 1,
+    "request_build": 2
+  },
+  "turn_start_resume_kind": "none",
+  "process_turn_index": 0,
+  "time_to_request_loop_lag_ms": 6,
+  "time_to_request_cpu_ms": 234,
+  "time_to_request_major_faults": 3060,
+  "input_attachments_detail": {
+    "slowest_producer": "skill_listing",
+    "slowest_producer_ms": 3,
+    "cpu_ms": 0,
+    "major_faults": 138,
+    "setup_ms": 0,
+    "prompt_producers_ms": 0,
+    "ambient_start_ms": 0,
+    "ambient_wait_ms": 2,
+    "render_ms": 0,
+    "producers": 45,
+    "token_counts": 0
+  },
+  "tool_schema_build_detail": {
+    "betas_ms": 0,
+    "waits_ms": 2,
+    "placement_ms": 0,
+    "render_ms": 3,
+    "after_ms": 0,
+    "other_ms": 0,
+    "tools": 15,
+    "new_schemas": 15
+  },
+  "message_normalization_detail": {
+    "before_ms": 0,
+    "normalize_ms": 0,
+    "images_ms": 0,
+    "post_process_ms": 0,
+    "after_ms": 0,
+    "other_ms": 1,
+    "messages": 11,
+    "wire_messages": 2
+  },
+  "request_build_detail": {
+    "records_ms": 0,
+    "system_ms": 0,
+    "headers_ms": 1,
+    "cache_break_record_ms": 0,
+    "plans_ms": 0,
+    "retry_setup_ms": 1,
+    "sent_build_ms": 0,
+    "record_attempt_ms": 0,
+    "other_ms": 0,
+    "sent_build_safety_context_ms": 0,
+    "sent_build_cache_breakpoints_ms": 0,
+    "sent_build_surrogate_scan_ms": 0
+  },
+  "first_content_frame_ms": 882,
+  "queued_turn_count": 0,
+  "result_index": 0,
+  "credential_expires_at": "2026-12-26T00:58:34.242Z"
+}

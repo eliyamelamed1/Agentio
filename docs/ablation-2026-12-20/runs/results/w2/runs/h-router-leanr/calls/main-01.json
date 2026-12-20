@@ -1,0 +1,188 @@
+{
+  "duration_api_ms": 143039,
+  "stop_reason": "end_turn",
+  "session_id": "dc00f622-caf2-42a3-9df6-a05c09b293c3",
+  "total_cost_usd": 0.48387360000000007,
+  "usage": {
+    "input_tokens": 8,
+    "cache_creation_input_tokens": 4076,
+    "cache_read_input_tokens": 190420,
+    "output_tokens": 2419,
+    "output_tokens_details": {
+      "thinking_tokens": 104
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 4076,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 423,
+        "cache_read_input_tokens": 65367,
+        "cache_creation_input_tokens": 633,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 633
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "modelUsage": {
+    "claude-sonnet-5-5": {
+      "inputTokens": 45,
+      "outputTokens": 21355,
+      "cacheReadInputTokens": 1010536,
+      "cacheCreationInputTokens": 46429,
+      "webSearchRequests": 0,
+      "costUSD": 0.48387360000000007,
+      "contextWindow": 1000000,
+      "maxOutputTokens": 128000,
+      "thinkingTokens": 4047,
+      "cacheCreationEphemeral5mInputTokens": 11024,
+      "cacheCreationEphemeral1hInputTokens": 35405,
+      "canonicalModel": "claude-sonnet-5-5",
+      "provider": "firstParty",
+      "costBasis": "list"
+    }
+  },
+  "permission_denials": [],
+  "terminal_reason": "completed",
+  "fast_mode_state": "off",
+  "fast_mode_disabled_reason": "sdk_opt_in_required",
+  "origin": {
+    "kind": "task-notification",
+    "producer": "session-task",
+    "runId": "0mxvoi55p-eb1a9ee3"
+  },
+  "subagent_stats": {
+    "spawned": 2,
+    "requested": {
+      "background": 0,
+      "foreground": 0,
+      "unset": 2
+    },
+    "started_in_background": 2,
+    "max_depth": 1,
+    "spawned_by_subagents": 0,
+    "completed": 2,
+    "failed": 0,
+    "killed": {
+      "parent": 0,
+      "user": 0,
+      "system": 0
+    },
+    "refused": {
+      "depth_limit": 0,
+      "concurrency_limit": 0,
+      "budget": 0
+    },
+    "by_type": {
+      "plan-critic": 1,
+      "code-reviewer": 1
+    }
+  },
+  "safety_stops": 0,
+  "is_error": false,
+  "num_turns": 6,
+  "subtype": "success",
+  "api_error_status": null,
+  "result": "The router is built: `createRouter` is exported from `src/index.ts`, with its tests in `test/router.test.ts`. All 21 tests pass, and `npm run typecheck` and `npm run lint` are clean.\n\n- **Design:** it uses a trie. A match costs about one step per segment, and backtracking visits each trie node at most once. The 20,000-pattern, 100,000-match test runs in about 0.2 seconds.\n- **Reviewer:** `code-reviewer` lost Bash partway and never ran its probes, so I ran the checks myself. I compared the router against a brute-force model of the priority rules on 300 random pattern sets (about 18,000 urls). It matched every time. That fuzz script lives in my scratchpad, not in the repo.\n\nChoices to know about:\n- Wildcard values are joined as written and not percent-decoded, because the spec only says parameter values are decoded.\n- `//`, as a pattern or a url, has one trailing `/` cut and so counts as the root. `/a//` is rejected as having an empty segment.\n- If a pattern matches a url through a static segment and then a wildcard, it beats a parameter route. For example, with `/a/:x/c` and `/a/b/*` added, `/a/b/c` matches `/a/b/*`.",
+  "ttft_ms": 1250,
+  "type": "result",
+  "duration_ms": 18265,
+  "uuid": "924746c6-6d7d-424c-9049-58cc47f24af0",
+  "ttft_stream_ms": 652,
+  "time_to_request_ms": 20,
+  "time_to_request_phases_ms": {
+    "other": 1,
+    "system_prompt": 0,
+    "resume_other": 0,
+    "process_user_input": 1,
+    "input_attachments": 2,
+    "input_hooks": 0,
+    "conversation_append": 1,
+    "transcript_persist": 2,
+    "tool_pool_refresh": 1,
+    "init_message": 0,
+    "init_frame_send": 0,
+    "engine_pickup": 1,
+    "loop_entry": 0,
+    "message_prep": 1,
+    "model_config_wait": 0,
+    "autocompact": 0,
+    "request_announcements": 1,
+    "query_setup": 0,
+    "model_gates": 0,
+    "tool_schema_build": 2,
+    "message_normalization": 1,
+    "client_creation": 2,
+    "request_build": 4
+  },
+  "turn_start_resume_kind": "none",
+  "process_turn_index": 1,
+  "time_to_request_loop_lag_ms": 0,
+  "time_to_request_cpu_ms": 31,
+  "time_to_request_major_faults": 328,
+  "input_attachments_detail": {
+    "slowest_producer": "changed_files",
+    "slowest_producer_ms": 0,
+    "cpu_ms": 0,
+    "major_faults": 24,
+    "changed_files_reread": 0,
+    "setup_ms": 0,
+    "prompt_producers_ms": 0,
+    "ambient_start_ms": 0,
+    "ambient_wait_ms": 0,
+    "render_ms": 0,
+    "producers": 40,
+    "token_counts": 0
+  },
+  "tool_schema_build_detail": {
+    "betas_ms": 0,
+    "waits_ms": 1,
+    "placement_ms": 0,
+    "render_ms": 1,
+    "after_ms": 0,
+    "other_ms": 0,
+    "tools": 15,
+    "new_schemas": 0
+  },
+  "message_normalization_detail": {
+    "before_ms": 0,
+    "normalize_ms": 1,
+    "images_ms": 0,
+    "post_process_ms": 0,
+    "after_ms": 0,
+    "other_ms": 0,
+    "messages": 88,
+    "wire_messages": 37
+  },
+  "request_build_detail": {
+    "records_ms": 0,
+    "system_ms": 0,
+    "headers_ms": 0,
+    "cache_break_record_ms": 1,
+    "plans_ms": 0,
+    "retry_setup_ms": 0,
+    "sent_build_ms": 2,
+    "record_attempt_ms": 0,
+    "other_ms": 1,
+    "sent_build_safety_context_ms": 0,
+    "sent_build_cache_breakpoints_ms": 0,
+    "sent_build_surrogate_scan_ms": 0
+  },
+  "first_content_frame_ms": 653,
+  "queued_turn_count": 0,
+  "result_index": 1,
+  "credential_expires_at": "2026-12-26T00:58:34.242Z"
+}

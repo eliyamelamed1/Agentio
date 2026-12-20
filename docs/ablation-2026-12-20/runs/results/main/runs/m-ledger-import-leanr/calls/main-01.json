@@ -1,0 +1,203 @@
+{
+  "duration_api_ms": 98117,
+  "stop_reason": "end_turn",
+  "session_id": "48fbbdd7-8a00-4289-aa3d-595a00124ae7",
+  "total_cost_usd": 0.33992750000000005,
+  "usage": {
+    "input_tokens": 14,
+    "cache_creation_input_tokens": 4577,
+    "cache_read_input_tokens": 304539,
+    "output_tokens": 2589,
+    "output_tokens_details": {
+      "thinking_tokens": 161
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 4577,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 398,
+        "cache_read_input_tokens": 52034,
+        "cache_creation_input_tokens": 1014,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 1014
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "modelUsage": {
+    "claude-sonnet-5-5": {
+      "inputTokens": 45,
+      "outputTokens": 14106,
+      "cacheReadInputTokens": 645070,
+      "cacheCreationInputTokens": 38209,
+      "webSearchRequests": 0,
+      "costUSD": 0.33992750000000005,
+      "contextWindow": 1000000,
+      "maxOutputTokens": 128000,
+      "thinkingTokens": 1754,
+      "cacheCreationEphemeral5mInputTokens": 12377,
+      "cacheCreationEphemeral1hInputTokens": 25832,
+      "canonicalModel": "claude-sonnet-5-5",
+      "provider": "firstParty",
+      "costBasis": "list"
+    }
+  },
+  "permission_denials": [
+    {
+      "tool_name": "Bash",
+      "tool_use_id": "toolu_012HcRv7pYA924Ai8N7yTjky",
+      "tool_input": {
+        "command": "cat > \"$TEMP/p.ts\" <<'EOF'\nimport { importCsv } from '/c/Users/user/Desktop/eval/ablation-eval/results/main/runs/m-ledger-import-leanr/repo-mxviggqp/src/import.ts';\nEOF\ncat > probe.ts <<'EOF'\nimport { importCsv } from './src/import.ts';\nconst H='date,description,category,amount\\r\\n';\nlet s=H; for(let i=0;i<1000000;i++) s+=`2024-01-01,\"a\\r\\nb ${i}\",c${i%9},${i}.5\\r\\n`;\nlet t=Date.now(); let r=importCsv(s); console.log('1M multiline',Date.now()-t,r.rows.length);\ns=H; for(let i=0;i<300000;i++) s+='2024-01-01,x,c,1\\n';\nt=Date.now(); r=importCsv(s); console.log('dups',Date.now()-t,r.errors.length);\ns=H+'2024-01-01,\"x,c,1\\n'.repeat(100000);\nt=Date.now(); r=importCsv(s); console.log('unterminated',Date.now()-t,r.rows.length,r.errors.length);\nconsole.log(importCsv(H+'2024-01-01,x,c,99999999999999999\\n').rows);\nEOF\nnode probe.ts; rm probe.ts"
+      }
+    },
+    {
+      "tool_name": "Bash",
+      "tool_use_id": "toolu_015wKkCttT3HycE7RYdiARWB",
+      "tool_input": {
+        "command": "cat > probe.ts <<'EOF'\nimport { importCsv } from './src/import.ts';\nconst H='date,description,category,amount\\r\\n';\nlet s=H; for(let i=0;i<1000000;i++) s+=`2024-01-01,\"a\\r\\nb ${i}\",c${i%9},${i}.5\\r\\n`;\nlet t=Date.now(); let r=importCsv(s); console.log('1M multiline',Date.now()-t,r.rows.length);\ns=H; for(let i=0;i<300000;i++) s+='2024-01-01,x,c,1\\n';\nt=Date.now(); r=importCsv(s); console.log('dups',Date.now()-t,r.errors.length);\ns=H+'2024-01-01,\"x,c,1\\n'.repeat(100000);\nt=Date.now(); r=importCsv(s); console.log('unterminated',Date.now()-t,r.rows.length,r.errors.length);\nconsole.log(importCsv(H+'2024-01-01,x,c,99999999999999999\\n').rows);\nEOF\nnode probe.ts; rm probe.ts"
+      }
+    }
+  ],
+  "terminal_reason": "completed",
+  "fast_mode_state": "off",
+  "fast_mode_disabled_reason": "sdk_opt_in_required",
+  "origin": {
+    "kind": "task-notification",
+    "producer": "session-task",
+    "runId": "0mxvihnpx-20b65de7"
+  },
+  "subagent_stats": {
+    "spawned": 2,
+    "requested": {
+      "background": 0,
+      "foreground": 0,
+      "unset": 2
+    },
+    "started_in_background": 2,
+    "max_depth": 1,
+    "spawned_by_subagents": 0,
+    "completed": 2,
+    "failed": 0,
+    "killed": {
+      "parent": 0,
+      "user": 0,
+      "system": 0
+    },
+    "refused": {
+      "depth_limit": 0,
+      "concurrency_limit": 0,
+      "budget": 0
+    },
+    "by_type": {
+      "plan-critic": 1,
+      "code-reviewer": 1
+    }
+  },
+  "safety_stops": 0,
+  "is_error": false,
+  "num_turns": 8,
+  "subtype": "success",
+  "api_error_status": null,
+  "result": "`importCsv` is in `src/import.ts` and all 16 tests pass, with `npm run typecheck` and `npm run lint` clean.\n\nThe final reviewer agent couldn't run its probes because Bash was denied, so it only read the code. I ran the probes myself. A 1M-row file with quoted line breaks and CRLF endings parsed in about 2.5 s. 300k duplicate rows took about 0.3 s, and a file with unterminated quotes finished in under 0.1 s.\n\nThe probes also showed that a huge amount such as `99999999999999999` lost precision. Any amount that can't be held exactly as whole agorot is now an `amount` error, and there's a test for it.\n\nChoices you may want to change:\n- An unterminated quote runs to the end of the file.\n- A leading byte-order mark is ignored.\n- `-0` becomes `0`.\n- A column name that appears twice in the header uses its first occurrence.\n- A whitespace-only line without quotes counts as empty.\n- Duplicates are compared on the cleaned values, so `Food` and `food`, or `5` and `5.00`, are the same row. Only good rows can be the earlier row, and the message reads `duplicate of line N`.",
+  "ttft_ms": 1418,
+  "type": "result",
+  "duration_ms": 27418,
+  "uuid": "e89f6b49-153c-49c0-8a90-a5333eebee00",
+  "ttft_stream_ms": 913,
+  "time_to_request_ms": 13,
+  "time_to_request_phases_ms": {
+    "other": 1,
+    "system_prompt": 0,
+    "resume_other": 0,
+    "process_user_input": 1,
+    "input_attachments": 1,
+    "input_hooks": 1,
+    "conversation_append": 0,
+    "transcript_persist": 2,
+    "tool_pool_refresh": 0,
+    "init_message": 1,
+    "init_frame_send": 0,
+    "engine_pickup": 0,
+    "loop_entry": 1,
+    "message_prep": 0,
+    "model_config_wait": 0,
+    "autocompact": 0,
+    "request_announcements": 1,
+    "query_setup": 0,
+    "model_gates": 0,
+    "tool_schema_build": 1,
+    "message_normalization": 0,
+    "client_creation": 1,
+    "request_build": 2
+  },
+  "turn_start_resume_kind": "none",
+  "process_turn_index": 1,
+  "time_to_request_loop_lag_ms": 0,
+  "time_to_request_cpu_ms": 16,
+  "time_to_request_major_faults": 278,
+  "input_attachments_detail": {
+    "slowest_producer": "changed_files",
+    "slowest_producer_ms": 0,
+    "cpu_ms": 0,
+    "major_faults": 5,
+    "changed_files_reread": 0,
+    "setup_ms": 0,
+    "prompt_producers_ms": 0,
+    "ambient_start_ms": 1,
+    "ambient_wait_ms": 0,
+    "render_ms": 0,
+    "producers": 40,
+    "token_counts": 0
+  },
+  "tool_schema_build_detail": {
+    "betas_ms": 0,
+    "waits_ms": 0,
+    "placement_ms": 1,
+    "render_ms": 0,
+    "after_ms": 0,
+    "other_ms": 0,
+    "tools": 15,
+    "new_schemas": 0
+  },
+  "message_normalization_detail": {
+    "before_ms": 0,
+    "normalize_ms": 0,
+    "images_ms": 0,
+    "post_process_ms": 0,
+    "after_ms": 0,
+    "other_ms": 0,
+    "messages": 44,
+    "wire_messages": 18
+  },
+  "request_build_detail": {
+    "records_ms": 0,
+    "system_ms": 0,
+    "headers_ms": 0,
+    "cache_break_record_ms": 1,
+    "plans_ms": 0,
+    "retry_setup_ms": 0,
+    "sent_build_ms": 1,
+    "record_attempt_ms": 0,
+    "other_ms": 0,
+    "sent_build_safety_context_ms": 0,
+    "sent_build_cache_breakpoints_ms": 0,
+    "sent_build_surrogate_scan_ms": 0
+  },
+  "first_content_frame_ms": 913,
+  "queued_turn_count": 0,
+  "result_index": 1,
+  "credential_expires_at": "2026-12-26T00:58:34.242Z"
+}

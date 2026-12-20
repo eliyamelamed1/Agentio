@@ -1,0 +1,236 @@
+{
+  "duration_api_ms": 715867,
+  "stop_reason": "end_turn",
+  "session_id": "eed0028e-2346-43e4-9954-4b1ac6a63ffb",
+  "total_cost_usd": 2.4741909999999994,
+  "usage": {
+    "input_tokens": 70,
+    "cache_creation_input_tokens": 60567,
+    "cache_read_input_tokens": 5805186,
+    "output_tokens": 41895,
+    "output_tokens_details": {
+      "thinking_tokens": 16274
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 60567,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 1049,
+        "cache_read_input_tokens": 176842,
+        "cache_creation_input_tokens": 759,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 759
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "modelUsage": {
+    "claude-sonnet-5-5": {
+      "inputTokens": 119,
+      "outputTokens": 106047,
+      "thinkingTokens": 46118,
+      "cacheReadInputTokens": 8119430,
+      "cacheCreationInputTokens": 150385,
+      "cacheCreationEphemeral5mInputTokens": 0,
+      "cacheCreationEphemeral1hInputTokens": 150385,
+      "webSearchRequests": 0,
+      "costUSD": 2.4741909999999994,
+      "contextWindow": 1000000,
+      "maxOutputTokens": 128000,
+      "canonicalModel": "claude-sonnet-5-5",
+      "provider": "firstParty",
+      "costBasis": "list"
+    }
+  },
+  "permission_denials": [
+    {
+      "tool_name": "Bash",
+      "tool_use_id": "toolu_01VPbTeXo8bFwbqD6YEdBZeF",
+      "tool_input": {
+        "command": "cat >> test/sheet.test.ts <<'EOF'\n\nconst names = (from: number, to: number): string[] => {\n  const out: string[] = [];\n  for (let r = from; r <= to; r++) out.push(`A${r}`);\n  return out;\n};\n\ntest('9000 rows set top-down, each formula refers to the row below', () => {\n  const s = createSheet();\n  const start = Date.now();\n  let total = 0;\n  for (let r = 1; r <= 9000; r++) {\n    const changed = s.set(`A${r}`, r < 9000 ? `=A${r + 1}+1` : '1');\n    assert.equal(changed.length, r);\n    assert.equal(changed[0], 'A1');\n    assert.equal(changed[r - 1], `A${r}`);\n    if (r % 1500 === 0 || r < 4) assert.deepEqual(changed, names(1, r));\n    total += changed.length;\n  }\n  assert.equal(total, (9000 * 9001) / 2);\n  assert.equal(s.get('A1'), 9000);\n  assert.equal(s.get('A9000'), 1);\n  assert.ok(Date.now() - start < 15000, `took ${Date.now() - start} ms`);\n});\n\ntest('9000 rows set bottom-up, each formula refers to the row above', () => {\n  const s = createSheet();\n  const start = Date.now();\n  for (let r = 9000; r >= 2; r--) {\n    const changed = s.set(`A${r}`, `=A${r - 1}+1`);\n    assert.equal(changed.length, 9001 - r);\n    if (r % 1500 === 0 || r > 8996) assert.deepEqual(changed, names(r, 9000));\n  }\n  assert.equal(s.set('A1', '1').length, 9000);\n  assert.equal(s.get('A9000'), 9000);\n  assert.deepEqual(s.set('A1', '2').slice(0, 2), ['A1', 'A2']);\n  assert.equal(s.get('A9000'), 9001);\n  assert.ok(Date.now() - start < 15000, `took ${Date.now() - start} ms`);\n});\n\ntest('choices where the spec is silent', () => {\n  // a row with a leading zero is not a cell\n  assert.throws(() => createSheet().set('A01', '1'), RangeError);\n  assert.deepEqual(calc('=A01'), err('#REF'));\n  // AND / OR over a range with no booleans or numbers\n  assert.equal(calc('=AND(A1:A3)', { A1: 'x' }), true);\n  assert.equal(calc('=OR(A1:A3)', { A1: 'x' }), false);\n  // errors inside a range reach AND / OR\n  assert.deepEqual(calc('=AND(A1:A3)', { A2: '=1/0' }), err('#DIV/0'));\n  // COUNT: a single error is passed on, an error in a range is ignored\n  assert.deepEqual(calc('=COUNT(1/0)'), err('#DIV/0'));\n  assert.equal(calc('=COUNT(A1:A2)', { A1: '=#REF', A2: '3' }), 1);\n  // #REF in any case\n  assert.deepEqual(calc('=#ref'), err('#REF'));\n  // a one-cell range stays a range\n  const s = createSheet();\n  s.set('B1', '=A1:A1+A1');\n  assert.deepEqual(s.precedents('B1'), ['A1:A1', 'A1']);\n  // $ is a parse error with no precedents\n  s.set('B2', '=$A$1');\n  assert.deepEqual(s.get('B2'), err('#PARSE'));\n  assert.deepEqual(s.precedents('B2'), []);\n  // an error operand wins over a failed conversion, in functions too\n  assert.deepEqual(calc('=SUM(\"x\",1/0)'), err('#DIV/0'));\n  assert.deepEqual(calc('=SUM(\"x\")'), err('#VALUE'));\n});\nEOF\nnpm test 2>&1 | grep -E \"^(✔|✖|ℹ (pass|fail))|took|Error\" | head -20"
+      }
+    },
+    {
+      "tool_name": "Bash",
+      "tool_use_id": "toolu_01LACMwnwRwYvFdcbLnczSCn",
+      "tool_input": {
+        "command": "cd C:/Users/user/AppData/Local/Temp/claude/s/121702800239/scratchpad && rm -rf prof && node --cpu-prof --cpu-prof-dir=prof p.ts && node -e \"\nconst fs=require('fs');const f=fs.readdirSync('prof')[0];const p=JSON.parse(fs.readFileSync('prof/'+f));\nconst self=new Map();const dt=p.timeDeltas;const idx=new Map(p.nodes.map(n=>[n.id,n]));\np.samples.forEach((s,i)=>{const n=idx.get(s);const k=n.callFrame.functionName+':'+n.callFrame.lineNumber;self.set(k,(self.get(k)||0)+dt[i])});\nconsole.log([...self].sort((a,b)=>b[1]-a[1]).slice(0,10).map(x=>x[0]+' '+(x[1]/1000|0)).join('\\n'))\"",
+        "timeout": 120000
+      }
+    },
+    {
+      "tool_name": "PowerShell",
+      "tool_use_id": "toolu_01UcTw8FC7jobez7yDwGXNeb",
+      "tool_input": {
+        "command": "$d='C:\\Users\\user\\AppData\\Local\\Temp\\claude\\s\\121702800239\\scratchpad\\prof'; Remove-Item -Recurse -Force $d; node --cpu-prof --cpu-prof-dir=$d C:\\Users\\user\\AppData\\Local\\Temp\\claude\\s\\121702800239\\scratchpad\\p.ts; node C:\\Users\\user\\AppData\\Local\\Temp\\claude\\s\\121702800239\\scratchpad\\prof.cjs",
+        "timeout": 180000
+      }
+    },
+    {
+      "tool_name": "PowerShell",
+      "tool_use_id": "toolu_01YA3UiebNQ9ML1Y85CVPxuC",
+      "tool_input": {
+        "command": "Remove-Item -Recurse -Force 'C:\\Users\\user\\AppData\\Local\\Temp\\claude\\s\\121702800239\\scratchpad\\prof'; node --cpu-prof --cpu-prof-dir='C:\\Users\\user\\AppData\\Local\\Temp\\claude\\s\\121702800239\\scratchpad\\prof' 'C:\\Users\\user\\AppData\\Local\\Temp\\claude\\s\\121702800239\\scratchpad\\p.ts'; node 'C:\\Users\\user\\AppData\\Local\\Temp\\claude\\s\\121702800239\\scratchpad\\prof.cjs'",
+        "timeout": 180000
+      }
+    },
+    {
+      "tool_name": "Bash",
+      "tool_use_id": "toolu_01Tc7sVGiqUn1iZKinKsxw8v",
+      "tool_input": {
+        "command": "cp C:/Users/user/AppData/Local/Temp/claude/s/121702800239/scratchpad/sheet.bak /dev/null; grep -n \"__t\\|globalThis\" src/sheet.ts"
+      }
+    },
+    {
+      "tool_name": "Bash",
+      "tool_use_id": "toolu_01P6thUPsPBTgCiVTy5vAmNF",
+      "tool_input": {
+        "command": "for i in 1 2 3; do node C:/Users/user/AppData/Local/Temp/claude/s/121702800239/scratchpad/p.ts | head -2 | tr '\\n' ' '; echo; done",
+        "timeout": 300000
+      }
+    },
+    {
+      "tool_name": "Bash",
+      "tool_use_id": "toolu_01YbBsyTYmzzSefMSwKgH2Xg",
+      "tool_input": {
+        "command": "npm test 2>&1 | grep -E \"^(✔|✖|ℹ (tests|pass|fail))|took|rror:\"; npx tsc --noEmit; echo tsc=$?; npx biome check src test 2>&1 | tail -3; git status --short",
+        "timeout": 400000
+      }
+    }
+  ],
+  "terminal_reason": "completed",
+  "fast_mode_state": "off",
+  "fast_mode_disabled_reason": "sdk_opt_in_required",
+  "subagent_stats": {
+    "spawned": 0,
+    "requested": {
+      "background": 0,
+      "foreground": 0,
+      "unset": 0
+    },
+    "started_in_background": 0,
+    "max_depth": 0,
+    "spawned_by_subagents": 0,
+    "completed": 0,
+    "failed": 0,
+    "killed": {
+      "parent": 0,
+      "user": 0,
+      "system": 0
+    },
+    "refused": {
+      "depth_limit": 0,
+      "concurrency_limit": 0,
+      "budget": 0
+    },
+    "by_type": {}
+  },
+  "safety_stops": 0,
+  "is_error": false,
+  "num_turns": 66,
+  "subtype": "success",
+  "api_error_status": null,
+  "result": "The quadratic cost is much lower, but it isn't gone, and 9,000 rows still takes about 5–7 s per direction. The full suite passes (19 tests, 0 failures), `tsc --noEmit` reports nothing, and `biome check src test` is clean. I haven't committed anything.\n\n**Why it can't be linear**\n- **Output size:** When each formula refers to the row below and is set top-down, setting row *k* really does change *k* cells. The same is true bottom-up. The 9,000 calls therefore return about 40.5 million names in total.\n- **What I fixed:** The cost per returned cell, which was about 2 µs and is now about 130–170 ns.\n\n**Timings** (the same code ranged from 4.5 to 25 s on this machine, so treat these as rough)\n\n| Test | Before | After |\n|---|---|---|\n| 9,000 rows, each refers to the row below, set top-down | 73 s | 5.4 s |\n| 9,000 rows, each refers to the row above, set bottom-up | 43 s | 7.0 s |\n\n**What I changed in `src/`**\n- **Cells hold their own recalculation state:** Each cell now carries the recalculation scratch state and a cached name, and the dependency lists point at cell objects. Recalculation no longer builds maps or typed arrays on every `set`.\n- **One walk, no Tarjan in the common case:** It's a single depth-first walk. The component search only runs if that walk meets a cycle, and the cycle-recovery tests still pass.\n- **Change list:** It is usually already in ascending or descending order, so it costs one pass. It is only sorted when it isn't.\n- **`bin` nodes without a left-hand `bin`:** These skip the temporary array in the evaluator.\n- **Cell shape:** Cells are all built from one object literal so they share a shape.\n\n**Tests added in `test/sheet.test.ts`**\n- Two full 9,000-row tests, one per direction. They check each `set`'s result length, the first and last name, the exact list at sample rows, the total of 40,504,500 changes for top-down, and the final values. They also fail if either direction takes over 15 s.\n- One test for the spec-silent choices:\n  - `A01` is not a cell.\n  - `AND` and `OR` over a range with no booleans or numbers give `TRUE` and `FALSE`.\n  - An error inside a range reaches `AND`.\n  - `COUNT(1/0)` is passed on, while an error inside a `COUNT` range is ignored.\n  - `=#ref` gives `#REF`.\n  - `A1:A1` stays a range in `precedents`.\n  - `$` is `#PARSE` with no precedents.\n  - `SUM(\"x\",1/0)` is `#DIV/0`.\n- The large tests were red before the fix, with the 73 s and 43 s timings above. The silent-choice test was already green, since it only pins behaviour I had already built.\n\n**Remaining limit:** I can't get 9,000 rows well below 5 s without dropping the exact output, because the output itself is about 40 million strings. The 15 s limit in those tests leaves room for slow machines, but a stricter one could fail them.",
+  "ttft_ms": 63058,
+  "type": "result",
+  "duration_ms": 754132,
+  "uuid": "c33b52cb-4979-4c90-8459-98685d75116a",
+  "ttft_stream_ms": 1518,
+  "time_to_request_ms": 495,
+  "time_to_request_phases_ms": {
+    "other": 8,
+    "system_prompt": 224,
+    "resume_other": 0,
+    "process_user_input": 3,
+    "input_attachments": 101,
+    "input_hooks": 2,
+    "conversation_append": 1,
+    "transcript_persist": 18,
+    "tool_pool_refresh": 3,
+    "init_message": 23,
+    "init_frame_send": 5,
+    "engine_pickup": 1,
+    "loop_entry": 14,
+    "message_prep": 5,
+    "model_config_wait": 1,
+    "autocompact": 2,
+    "request_announcements": 3,
+    "query_setup": 1,
+    "model_gates": 0,
+    "tool_schema_build": 60,
+    "message_normalization": 5,
+    "client_creation": 4,
+    "request_build": 11
+  },
+  "turn_start_resume_kind": "none",
+  "process_turn_index": 0,
+  "time_to_request_loop_lag_ms": 38,
+  "time_to_request_cpu_ms": 656,
+  "time_to_request_major_faults": 2661,
+  "input_attachments_detail": {
+    "slowest_producer": "changed_files",
+    "slowest_producer_ms": 91,
+    "cpu_ms": 109,
+    "major_faults": 665,
+    "changed_files_reread": 1,
+    "setup_ms": 1,
+    "prompt_producers_ms": 0,
+    "ambient_start_ms": 5,
+    "ambient_wait_ms": 91,
+    "render_ms": 1,
+    "producers": 45,
+    "token_counts": 0,
+    "changed_files_read_ms": 31
+  },
+  "tool_schema_build_detail": {
+    "betas_ms": 0,
+    "waits_ms": 41,
+    "placement_ms": 4,
+    "render_ms": 13,
+    "after_ms": 2,
+    "other_ms": 0,
+    "tools": 15,
+    "new_schemas": 15
+  },
+  "message_normalization_detail": {
+    "before_ms": 0,
+    "normalize_ms": 4,
+    "images_ms": 0,
+    "post_process_ms": 0,
+    "after_ms": 0,
+    "other_ms": 1,
+    "messages": 150,
+    "wire_messages": 64
+  },
+  "request_build_detail": {
+    "records_ms": 0,
+    "system_ms": 2,
+    "headers_ms": 0,
+    "cache_break_record_ms": 4,
+    "plans_ms": 1,
+    "retry_setup_ms": 1,
+    "sent_build_ms": 2,
+    "record_attempt_ms": 1,
+    "other_ms": 0,
+    "sent_build_safety_context_ms": 0,
+    "sent_build_cache_breakpoints_ms": 0,
+    "sent_build_surrogate_scan_ms": 1
+  },
+  "first_content_frame_ms": 1518,
+  "queued_turn_count": 0,
+  "result_index": 0,
+  "credential_expires_at": "2026-12-26T00:58:34.242Z"
+}

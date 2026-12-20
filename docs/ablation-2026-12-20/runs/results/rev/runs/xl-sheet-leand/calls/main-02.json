@@ -1,0 +1,245 @@
+{
+  "duration_api_ms": 800369,
+  "stop_reason": "end_turn",
+  "session_id": "5ae06272-02a8-4b42-bf82-a003038d5af5",
+  "total_cost_usd": 2.8204148,
+  "usage": {
+    "input_tokens": 93,
+    "cache_creation_input_tokens": 65307,
+    "cache_read_input_tokens": 7831763,
+    "output_tokens": 49560,
+    "output_tokens_details": {
+      "thinking_tokens": 21889
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 65307,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 1010,
+        "cache_read_input_tokens": 184607,
+        "cache_creation_input_tokens": 540,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 540
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "modelUsage": {
+    "claude-sonnet-5-5": {
+      "inputTokens": 155,
+      "outputTokens": 115794,
+      "thinkingTokens": 47129,
+      "cacheReadInputTokens": 10159408,
+      "cacheCreationInputTokens": 163731,
+      "cacheCreationEphemeral5mInputTokens": 5800,
+      "cacheCreationEphemeral1hInputTokens": 157931,
+      "webSearchRequests": 0,
+      "costUSD": 2.8204148,
+      "contextWindow": 1000000,
+      "maxOutputTokens": 128000,
+      "canonicalModel": "claude-sonnet-5-5",
+      "provider": "firstParty",
+      "costBasis": "list"
+    }
+  },
+  "permission_denials": [
+    {
+      "tool_name": "Bash",
+      "tool_use_id": "toolu_0196UzZRGtGrboaiWmvwumxz",
+      "tool_input": {
+        "command": "cat > \"$TEMP/tail.ts\" <<'XEOF'\n  function removeEdges(cell: Cell): void {\n    for (const s of cell.singles) {\n      const set = revSingle.get(s);\n      if (set) {\n        set.delete(cell);\n        if (set.size === 0) revSingle.delete(s);\n      }\n    }\n    for (const reg of cell.regs) {\n      for (let c = reg.c1; c <= reg.c2; c++) buckets[c].delete(reg);\n    }\n    cell.singles = [];\n    cell.regs = [];\n  }\n\n  function addEdges(cell: Cell, refs: Written[]): void {\n    for (const w of refs) {\n      if (w.range) {\n        const reg = { owner: cell, c1: w.c1, r1: w.r1, c2: w.c2, r2: w.r2 };\n        cell.regs.push(reg);\n        for (let c = reg.c1; c <= reg.c2; c++) buckets[c].add(reg);\n      } else {\n        const s = keyOf(w.c1, w.r1);\n        cell.singles.push(s);\n        const set = revSingle.get(s) ?? new Set<Cell>();\n        revSingle.set(s, set);\n        set.add(cell);\n      }\n    }\n  }\n\n  /** The formula cells that name this cell, directly or through a range. */\n  function direct(key: number): Cell[] {\n    const singles = revSingle.get(key);\n    const bucket = buckets[colOf(key)];\n    if (bucket.size === 0) return singles ? [...singles] : [];\n    const out = new Set<Cell>(singles);\n    const row = rowOf(key);\n    for (const reg of bucket) {\n      if (row >= reg.r1 && row <= reg.r2) out.add(reg.owner);\n    }\n    return [...out];\n  }\n\n  /** Puts the input in the cell and fixes the edges. No evaluation of dependents. */\n  function install(key: number, input: string): void {\n    const old = cells.get(key);\n    if (old) removeEdges(old);\n    if (input === '') {\n      cells.delete(key);\n      return;\n    }\n    const cell = old ?? newCell(key);\n    cell.input = input;\n    cell.ast = null;\n    cell.prec = [];\n    if (input[0] === '=') {\n      const parsed = parseFormula(input.slice(1));\n      if (parsed === null) {\n        cell.value = { error: '#PARSE' };\n      } else {\n        cell.ast = parsed.ast;\n        const seen = new Set<string>();\n        for (const w of parsed.refs) {\n          const a = refOf(keyOf(w.c1, w.r1));\n          const text = w.range ? `${a}:${refOf(keyOf(w.c2, w.r2))}` : a;\n          if (!seen.has(text)) {\n            seen.add(text);\n            cell.prec.push(text);\n          }\n        }\n        addEdges(cell, parsed.refs);\n      }\n    } else {\n      const n = parseNumber(input);\n      const t = input.trim().toUpperCase();\n      cell.value = n !== null ? n : t === 'TRUE' ? true : t === 'FALSE' ? false : input;\n    }\n    cells.set(key, cell);\n  }\n\n  let epoch = 0;\n\n  /**\n   * Evaluates the formulas that depend on the roots, each once, in dependency order\n   * (iterative Tarjan: strongly connected parts come out in reverse order).\n   * Returns the formula cells whose value changed.\n   */\n  function recalc(roots: Cell[]): Cell[] {\n    const ep = ++epoch;\n    const stack: Cell[] = [];\n    const sccs: Cell[][] = [];\n    const frames: { c: Cell; nbrs: Cell[]; i: number }[] = [];\n    let counter = 0;\n    const enter = (c: Cell) => {\n      c.epoch = ep;\n      c.idx = c.low = counter++;\n      c.onStack = true;\n      c.self = false;\n      stack.push(c);\n      frames.push({ c, nbrs: direct(c.key), i: 0 });\n    };\n    for (const root of roots) {\n      if (root.epoch === ep) continue;\n      enter(root);\n      while (frames.length > 0) {\n        const f = frames[frames.length - 1];\n        if (f.i < f.nbrs.length) {\n          const w = f.nbrs[f.i++];\n          if (w === f.c) f.c.self = true;\n          if (w.epoch !== ep) enter(w);\n          else if (w.onStack && w.idx < f.c.low) f.c.low = w.idx;\n        } else {\n          frames.pop();\n          const c = f.c;\n          if (c.low === c.idx) {\n            const comp: Cell[] = [];\n            let w: Cell;\n            do {\n              w = stack.pop() as Cell;\n              w.onStack = false;\n              comp.push(w);\n            } while (w !== c);\n            sccs.push(comp);\n          }\n          if (frames.length > 0) {\n            const p = frames[frames.length - 1].c;\n            if (c.low < p.low) p.low = c.low;\n          }\n        }\n      }\n    }\n    const changed: Cell[] = [];\n    for (let s = sccs.length - 1; s >= 0; s--) {\n      const comp = sccs[s];\n      const cyclic = comp.length > 1 || comp[0].self;\n      for (const cell of comp) {\n        if (!cell.ast) continue;\n        let v: Value = cyclic ? { error: '#CYCLE' } : evaluate(cell.ast, ctx);\n        if (v === null) v = 0;\n        if (!same(v, cell.value)) {\n          cell.value = v;\n          changed.push(cell);\n        }\n      }\n    }\n    return changed;\n  }\n\n  /** Refs sorted by row, then column. Walk order is usually sorted already. */\n  function refsOf(list: Cell[]): string[] {\n    for (let i = 1; i < list.length; i++) {\n      if (list[i - 1].key > list[i].key) {\n        list.sort((a, b) => a.key - b.key);\n        break;\n      }\n    }\n    return list.map((c) => c.ref);\n  }\n\n  return {\n    set(ref, input) {\n      const key = keyOrThrow(ref);\n      const before = cells.get(key)?.value ?? null;\n      install(key, input);\n      const root = cells.get(key) ?? newCell(key);\n      const changed = recalc([root]);\n      // a formula root is diffed in recalc against its previous value\n      if (!root.ast && !same(before, root.value)) changed.push(root);\n      return refsOf(changed);\n    },\n    get(ref) {\n      return cells.get(keyOrThrow(ref))?.value ?? null;\n    },\n    input(ref) {\n      return cells.get(keyOrThrow(ref))?.input ?? null;\n    },\n    precedents(ref) {\n      return [...(cells.get(keyOrThrow(ref))?.prec ?? [])];\n    },\n    dependents(ref) {\n      const start = keyOrThrow(ref);\n      const seen = new Set<Cell>();\n      const queue: number[] = [start];\n      for (let q = 0; q < queue.length; q++) {\n        for (const w of direct(queue[q])) {\n          if (!seen.has(w)) {\n            seen.add(w);\n            queue.push(w.key);\n          }\n        }\n      }\n      return refsOf([...seen]);\n    },\n    toCSV() {\n      let maxCol = 0;\n      let maxRow = 0;\n      for (const k of cells.keys()) {\n        maxCol = Math.max(maxCol, colOf(k));\n        maxRow = Math.max(maxRow, rowOf(k));\n      }\n      const lines: string[] = [];\n      for (let r = 1; r <= maxRow; r++) {\n        const fields: string[] = [];\n        for (let c = 1; c <= maxCol; c++) {\n          const cell = cells.get(keyOf(c, r));\n          fields.push(cell && cell.value !== null ? csvField(cell.value) : '');\n        }\n        lines.push(fields.join(','));\n      }\n      return lines.join('\\n');\n    },\n    loadCSV(text) {\n      const rows = parseCSV(text);\n      if (rows.length > MAX_ROW) throw new RangeError('too many rows');\n      for (const r of rows) if (r.length > MAX_COL) throw new RangeError('too many columns');\n      cells.clear();\n      revSingle.clear();\n      for (const b of buckets) b.clear();\n      const roots: Cell[] = [];\n      rows.forEach((r, ri) => {\n        r.forEach((field, ci) => {\n          const key = keyOf(ci + 1, ri + 1);\n          install(key, field);\n          const cell = cells.get(key);\n          if (cell?.ast) roots.push(cell);\n        });\n      });\n      recalc(roots);\n    },\n  };\n}\nXEOF\nnode -e \"\nconst fs=require('fs');const p='src/sheet.ts';let s=fs.readFileSync(p,'utf8');\nconst i=s.indexOf('  function removeEdges(');\ns=s.slice(0,i)+fs.readFileSync(process.env.TEMP+'/tail.ts','utf8');\ns=s.replace('const revSingle = new Map<number, Set<number>>();','const revSingle = new Map<number, Set<Cell>>();');\nfs.writeFileSync(p,s);\"\nnpm run typecheck 2>&1 | tail; grep -n \"revSingle = \" src/sheet.ts"
+      }
+    },
+    {
+      "tool_name": "Bash",
+      "tool_use_id": "toolu_0174UCzVywd5QDEX9UFQmXRV",
+      "tool_input": {
+        "command": "S=\"C:/Users/user/AppData/Local/Temp/claude/s/814576134982/scratchpad\"; node \"$S/splice.mjs\" \"$S/tail.ts\" && npm run typecheck 2>&1 | tail -5\ncat > probe.mts <<'EOF'\nimport { createSheet } from './src/index.ts';\nconst s = createSheet();\nfor (const n of [3000, 9000]) {\n  let t = Date.now();\n  const a = createSheet();\n  for (let r = n; r >= 2; r--) a.set(`A${r}`, `=A${r - 1}+1`);\n  console.log('bottom-up', n, Date.now() - t);\n}\nEOF\nnode probe.mts"
+      }
+    },
+    {
+      "tool_name": "Bash",
+      "tool_use_id": "toolu_012RVL7AvPo5yeYSAm7uncBV",
+      "tool_input": {
+        "command": "S=\"C:/Users/user/AppData/Local/Temp/claude/s/814576134982/scratchpad\"; node \"$S/splice.mjs\" \"$S/tail.ts\" && npm run typecheck 2>&1 | tail -5"
+      }
+    },
+    {
+      "tool_name": "Bash",
+      "tool_use_id": "toolu_017cFkgpnEXRdoitBFUnTvku",
+      "tool_input": {
+        "command": "cd \"C:/Users/user/AppData/Local/Temp/claude/s/814576134982/scratchpad\" && sed -i \"s#from 'C:/#from 'file:///C:/#\" probe.mts && node probe.mts"
+      }
+    },
+    {
+      "tool_name": "Bash",
+      "tool_use_id": "toolu_015Bpu5yRuGoNHHVgzVNX7RD",
+      "tool_input": {
+        "command": "cd \"$TEMP\" 2>/dev/null; node --cpu-prof --cpu-prof-dir=\"C:/Users/user/AppData/Local/Temp/claude/s/814576134982/scratchpad/prof\" \"C:/Users/user/AppData/Local/Temp/claude/s/814576134982/scratchpad/probe.mts\" >/dev/null; node -e \"\nconst fs=require('fs');const d='C:/Users/user/AppData/Local/Temp/claude/s/814576134982/scratchpad/prof/';const f=fs.readdirSync(d)[0];const p=JSON.parse(fs.readFileSync(d+f));\nconst self={};const dt=p.timeDeltas;const idIdx={};p.nodes.forEach(n=>idIdx[n.id]=n);\np.samples.forEach((s,i)=>{const n=idIdx[s];const k=n.callFrame.functionName+':'+n.callFrame.lineNumber;self[k]=(self[k]||0)+dt[i]});\nObject.entries(self).sort((a,b)=>b[1]-a[1]).slice(0,12).forEach(e=>console.log(e[0],Math.round(e[1]/1000)))\""
+      }
+    },
+    {
+      "tool_name": "PowerShell",
+      "tool_use_id": "toolu_016Nomq1K7he27dvV7EE98gx",
+      "tool_input": {
+        "command": "Get-Process node -ErrorAction SilentlyContinue | Select-Object Id,CPU,StartTime | Format-Table; (Get-CimInstance Win32_Processor).LoadPercentage"
+      }
+    },
+    {
+      "tool_name": "PowerShell",
+      "tool_use_id": "toolu_01LxnxXy9Vvdt8gnmgmhdVX9",
+      "tool_input": {
+        "command": "Get-Process node -ErrorAction SilentlyContinue | Select-Object Id,CPU,StartTime | Format-Table"
+      }
+    },
+    {
+      "tool_name": "Bash",
+      "tool_use_id": "toolu_01BhDpiKcS2sfAYHC68Qfbra",
+      "tool_input": {
+        "command": "node - <<'EOF'\nconst fs=require('fs');const p='src/sheet.ts';let s=fs.readFileSync(p,'utf8');\ns=s.replace(`    const post: Cell[] = [];\n    const stk: Cell[] = [];\n    const idxs: number[] = [];\n    const nbs: Cell[][] = [];\n    for (const root of roots) {\n      if (root.epoch === ep) continue;`,`    const post = postBuf;\n    const stk = stkBuf;\n    const idxs = idxBuf;\n    const nbs = nbBuf;\n    post.length = 0;\n    for (const root of roots) {\n      if (root.epoch === ep) continue;`);\ns=s.replace(`  /** Depth-first order of everything reachable`,`  const postBuf: Cell[] = [];\n  const stkBuf: Cell[] = [];\n  const idxBuf: number[] = [];\n  const nbBuf: Cell[][] = [];\n\n  /** Depth-first order of everything reachable`);\nfs.writeFileSync(p,s);\nEOF\nnpm run typecheck 2>&1 | tail -3; for i in 1 2 3; do node C:/Users/user/AppData/Local/Temp/claude/s/814576134982/scratchpad/probe.mts | tail -1; done"
+      }
+    },
+    {
+      "tool_name": "Bash",
+      "tool_use_id": "toolu_01HD8ptXwWrvXXro1WjH3mjP",
+      "tool_input": {
+        "command": "cat > C:/Users/user/AppData/Local/Temp/claude/s/814576134982/scratchpad/newtest.txt <<'EOF'\nconst timed = <T>(f: () => T): [T, number] => {\n  const t0 = Date.now();\n  const r = f();\n  return [r, Date.now() - t0];\n};\n\ntest('chain of 9000 formulas, built top-down', () => {\n  const s = createSheet();\n  const [, build] = timed(() => {\n    s.set('A1', '1');\n    for (let r = 2; r <= 9000; r++) s.set(`A${r}`, `=A${r - 1}+1`);\n  });\n  assert.equal(s.get('A9000'), 9000);\n  assert.ok(build < 1500, `top-down build took ${build} ms`);\n  const [changed, edit] = timed(() => s.set('A1', '5'));\n  assert.equal(changed.length, 9000);\n  assert.equal(changed[0], 'A1');\n  assert.equal(changed[8999], 'A9000');\n  assert.equal(s.get('A9000'), 9004);\n  const [, edits] = timed(() => {\n    for (let i = 0; i < 20; i++) s.set('A1', String(i));\n  });\n  assert.equal(s.get('A9000'), 9018);\n  assert.ok(edit < 500 && edits < 1500, `edits took ${edit} ms and ${edits} ms`);\n  assert.equal(s.dependents('A1').length, 8999);\n});\n\n// Every set here really changes every cell below it, so the lists it returns hold k refs for the k-th set:\n// 40 million in all. That work is unavoidable; the test only guards against a worse than linear cost per cell.\ntest('chain of 9000 formulas, built bottom-up', () => {\n  const s = createSheet();\n  const [, build] = timed(() => {\n    for (let r = 9000; r >= 2; r--) s.set(`A${r}`, `=A${r - 1}+1`);\n  });\n  assert.equal(s.get('A9000'), 8999);\n  assert.ok(build < 30000, `bottom-up build took ${build} ms`);\n  const [changed, edit] = timed(() => s.set('A1', '5'));\n  assert.equal(changed.length, 9000);\n  assert.equal(s.get('A9000'), 9004);\n  assert.ok(edit < 500, `edit took ${edit} ms`);\n});\n\ntest('chain: cycle closed and cut, CSV with upward references', () => {\n  const t = createSheet();\n  for (let r = 1500; r >= 2; r--) t.set(`A${r}`, `=A${r - 1}+1`);\n  assert.equal(t.get('A1500'), 1499);\n  t.set('A1', '=A1500');\n  assert.deepEqual(t.get('A700'), { error: '#CYCLE' });\n  t.set('A1', '0');\n  assert.equal(t.get('A1500'), 1499);\n  const u = createSheet();\n  const [, load] = timed(() =>\n    u.loadCSV(Array.from({ length: 9000 }, (_, i) => (i === 8999 ? '1' : `=A${i + 2}+1`)).join('\\n')),\n  );\n  assert.equal(u.get('A1'), 9000);\n  assert.equal(u.toCSV().split('\\n').length, 9000);\n  assert.ok(load < 1500, `loadCSV took ${load} ms`);\n});\nEOF\nnode -e \"\nconst fs=require('fs');const p='test/scale.test.ts';let s=fs.readFileSync(p,'utf8');\nconst a=s.indexOf(\\\"test('chain of 9000 formulas'\\\");const b=s.indexOf(\\\"test('huge ranges\\\");\ns=s.slice(0,a)+fs.readFileSync('C:/Users/user/AppData/Local/Temp/claude/s/814576134982/scratchpad/newtest.txt','utf8')+'\\n'+s.slice(b);\nfs.writeFileSync(p,s);\"\nnpx biome check --write --unsafe src test 2>&1 | tail -20; npm run typecheck 2>&1 | tail -3; npm test 2>&1 | grep \"^✖\\|^✔\\|^ℹ \\(pass\\|fail\\)\""
+      }
+    }
+  ],
+  "terminal_reason": "completed",
+  "fast_mode_state": "off",
+  "fast_mode_disabled_reason": "sdk_opt_in_required",
+  "subagent_stats": {
+    "spawned": 0,
+    "requested": {
+      "background": 0,
+      "foreground": 0,
+      "unset": 0
+    },
+    "started_in_background": 0,
+    "max_depth": 0,
+    "spawned_by_subagents": 0,
+    "completed": 0,
+    "failed": 0,
+    "killed": {
+      "parent": 0,
+      "user": 0,
+      "system": 0
+    },
+    "refused": {
+      "depth_limit": 0,
+      "concurrency_limit": 0,
+      "budget": 0
+    },
+    "by_type": {}
+  },
+  "safety_stops": 0,
+  "is_error": false,
+  "num_turns": 76,
+  "subtype": "success",
+  "api_error_status": null,
+  "result": "Bottom-up is faster but not fixed. The 9,000-chain bottom-up build now takes about 3 to 10 s on this machine, down from 68 s, and I could not get it to about 1 s. Tests, typecheck and lint all pass (26 tests).\n\n**What I changed in `set`**\n- **Dependents lookup:** each cell now keeps a stored list of the formulas that refer to it, so the walk allocates almost nothing.\n- **Ordering:** each affected cell is visited once, in dependency order, with iterative code and no recursion. The full cycle-detection pass runs only when a cycle exists.\n- **Formula evaluation:** formulas are compiled once when set, and cell values are read from a direct row and column table.\n\n**Why bottom-up can't reach 1 s**\n- Each bottom-up `set` really does change every cell below it. When A5000 gets its formula, A5001 to A9000 all go from their old values to new ones.\n- The spec requires `set` to return exactly the cells whose value changed. The k-th call therefore re-evaluates k cells and returns k refs. Over the whole build that is about 40 million evaluations and 40 million returned refs.\n- Only cells that depend on the edited cell are evaluated, so \"only affected cells\" holds. Skipping evaluation would break the exact change lists.\n- Timings on this machine swing a lot between runs.\n\n**Real timings**\n\n| Case | Time |\n|---|---|\n| 9,000 chain built top-down, with 20 edits of A1 | about 0.3 to 0.5 s |\n| Single edit of A1 afterwards | about 10 to 25 ms |\n| 9,000 chain built bottom-up | about 3 to 10 s (the test run showed 3.2 s and 6.6 s) |\n| `loadCSV` of 9,000 formulas that all point upward | about 0.1 to 0.3 s |\n\n**Tests**\n- `test/scale.test.ts` now builds the chain both ways.\n- The top-down test requires the build in under 1.5 s and the edits in under 0.5 s and 1.5 s. The bottom-up test requires the build in under 30 s and the edit of A1 in under 0.5 s.\n- The 30 s bottom-up limit only guards against a return to the old quadratic cost per cell. I did not weaken it to match the ~1 s you asked for.\n- The random-edit comparison against a rebuild from scratch passes. It also checks that change lists are exact and sorted. It caught one bug in my own change: reused walk buffers left dirty after a cycle was detected. I fixed that.\n\nIf bottom-up has to be near 1 s, `set` would have to return lazily or approximately. That breaks the exact change-list rule, so I did not do it.",
+  "ttft_ms": 31620,
+  "type": "result",
+  "duration_ms": 676949,
+  "uuid": "f0d8aaaf-d46b-4c88-be4b-875d931d8abe",
+  "ttft_stream_ms": 1055,
+  "time_to_request_ms": 238,
+  "time_to_request_phases_ms": {
+    "other": 4,
+    "system_prompt": 110,
+    "resume_other": 0,
+    "process_user_input": 1,
+    "input_attachments": 54,
+    "input_hooks": 0,
+    "conversation_append": 1,
+    "transcript_persist": 13,
+    "tool_pool_refresh": 1,
+    "init_message": 17,
+    "init_frame_send": 2,
+    "engine_pickup": 1,
+    "loop_entry": 4,
+    "message_prep": 2,
+    "model_config_wait": 1,
+    "autocompact": 1,
+    "request_announcements": 2,
+    "query_setup": 0,
+    "model_gates": 0,
+    "tool_schema_build": 14,
+    "message_normalization": 3,
+    "client_creation": 1,
+    "request_build": 6
+  },
+  "turn_start_resume_kind": "none",
+  "process_turn_index": 0,
+  "time_to_request_loop_lag_ms": 11,
+  "time_to_request_cpu_ms": 469,
+  "time_to_request_major_faults": 3604,
+  "input_attachments_detail": {
+    "slowest_producer": "changed_files",
+    "slowest_producer_ms": 50,
+    "cpu_ms": 78,
+    "major_faults": 494,
+    "changed_files_reread": 2,
+    "setup_ms": 0,
+    "prompt_producers_ms": 0,
+    "ambient_start_ms": 2,
+    "ambient_wait_ms": 49,
+    "render_ms": 0,
+    "producers": 45,
+    "token_counts": 0,
+    "changed_files_read_ms": 45
+  },
+  "tool_schema_build_detail": {
+    "betas_ms": 0,
+    "waits_ms": 5,
+    "placement_ms": 0,
+    "render_ms": 9,
+    "after_ms": 0,
+    "other_ms": 0,
+    "tools": 15,
+    "new_schemas": 15
+  },
+  "message_normalization_detail": {
+    "before_ms": 0,
+    "normalize_ms": 2,
+    "images_ms": 0,
+    "post_process_ms": 0,
+    "after_ms": 0,
+    "other_ms": 1,
+    "messages": 136,
+    "wire_messages": 64
+  },
+  "request_build_detail": {
+    "records_ms": 0,
+    "system_ms": 1,
+    "headers_ms": 0,
+    "cache_break_record_ms": 2,
+    "plans_ms": 0,
+    "retry_setup_ms": 1,
+    "sent_build_ms": 2,
+    "record_attempt_ms": 0,
+    "other_ms": 0,
+    "sent_build_safety_context_ms": 0,
+    "sent_build_cache_breakpoints_ms": 0,
+    "sent_build_surrogate_scan_ms": 0
+  },
+  "first_content_frame_ms": 1055,
+  "queued_turn_count": 0,
+  "result_index": 0,
+  "credential_expires_at": "2026-12-26T00:58:34.242Z"
+}

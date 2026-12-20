@@ -1,0 +1,194 @@
+{
+  "duration_api_ms": 375120,
+  "stop_reason": "end_turn",
+  "session_id": "26af6af5-f0fb-4754-9a2c-3dee363f2588",
+  "total_cost_usd": 1.0411750999999998,
+  "usage": {
+    "input_tokens": 39,
+    "cache_creation_input_tokens": 78486,
+    "cache_read_input_tokens": 1532031,
+    "output_tokens": 57395,
+    "output_tokens_details": {
+      "thinking_tokens": 24199
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 78486,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 760,
+        "cache_read_input_tokens": 104693,
+        "cache_creation_input_tokens": 1009,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 1009
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "modelUsage": {
+    "claude-sonnet-5-5": {
+      "inputTokens": 39,
+      "outputTokens": 57395,
+      "cacheReadInputTokens": 1532031,
+      "cacheCreationInputTokens": 78486,
+      "webSearchRequests": 0,
+      "costUSD": 1.0411750999999998,
+      "contextWindow": 1000000,
+      "maxOutputTokens": 128000,
+      "thinkingTokens": 24199,
+      "cacheCreationEphemeral5mInputTokens": 0,
+      "cacheCreationEphemeral1hInputTokens": 78486,
+      "canonicalModel": "claude-sonnet-5-5",
+      "provider": "firstParty",
+      "costBasis": "list"
+    }
+  },
+  "permission_denials": [
+    {
+      "tool_name": "Bash",
+      "tool_use_id": "toolu_01D5CvVoHaLq8ACN8qVFJonp",
+      "tool_input": {
+        "command": "cat > test/refs.test.ts <<'EOF'\nimport assert from 'node:assert/strict';\nimport { test } from 'node:test';\nimport { cellKey, cellName, parseCell } from '../src/refs.ts';\n\ntest('parseCell accepts cells of the grid in any case', () => {\n  assert.deepEqual(parseCell('A1'), { col: 1, row: 1 });\n  assert.deepEqual(parseCell('z26'), { col: 26, row: 26 });\n  assert.deepEqual(parseCell('AA1'), { col: 27, row: 1 });\n  assert.deepEqual(parseCell('zz9999'), { col: 702, row: 9999 });\n});\n\ntest('parseCell rejects what is not a cell', () => {\n  for (const s of ['', 'A', '1', 'A0', 'A10000', 'AAA1', 'A01', ' A1', 'A1 ', 'A-1', '$A1', 'A1:B2', 'É1']) {\n    assert.equal(parseCell(s), null, s);\n  }\n});\n\ntest('cellName and cellKey round trip', () => {\n  assert.equal(cellName(1, 1), 'A1');\n  assert.equal(cellName(27, 10), 'AA10');\n  assert.equal(cellName(702, 9999), 'ZZ9999');\n  assert.ok(cellKey(2, 1) > cellKey(1, 1));\n  assert.ok(cellKey(1, 2) > cellKey(702, 1));\n});\nEOF\nnode --test test/refs.test.ts 2>&1 | tail -8"
+      }
+    },
+    {
+      "tool_name": "Bash",
+      "tool_use_id": "toolu_01Rc44FdzoG16nAb5sKuxB1P",
+      "tool_input": {
+        "command": "python3 - <<'EOF' 2>/dev/null || node -e \"\nconst fs=require('fs');let s=fs.readFileSync('src/eval.ts','utf8');\ns=s.replace('return isError(x as Value) ? arg(1) : x;','return !isRng(x) && isError(x) ? arg(1) : x;');\nfs.writeFileSync('src/eval.ts',s)\"\nEOF\ngrep -n \"isRng(x)\" src/eval.ts"
+      }
+    }
+  ],
+  "terminal_reason": "completed",
+  "fast_mode_state": "off",
+  "fast_mode_disabled_reason": "sdk_opt_in_required",
+  "subagent_stats": {
+    "spawned": 0,
+    "requested": {
+      "background": 0,
+      "foreground": 0,
+      "unset": 0
+    },
+    "started_in_background": 0,
+    "max_depth": 0,
+    "spawned_by_subagents": 0,
+    "completed": 0,
+    "failed": 0,
+    "killed": {
+      "parent": 0,
+      "user": 0,
+      "system": 0
+    },
+    "refused": {
+      "depth_limit": 0,
+      "concurrency_limit": 0,
+      "budget": 0
+    },
+    "by_type": {}
+  },
+  "safety_stops": 0,
+  "is_error": false,
+  "num_turns": 30,
+  "subtype": "success",
+  "api_error_status": null,
+  "result": "The spreadsheet engine is in `src/`, exported from `src/index.ts`. All 45 tests pass, and `tsc --noEmit` and `biome check` are clean. The work is uncommitted; I didn't commit it.\n\nI wrote the tests before the code and ran them red, once per round. Round 1 covered cell references. Round 2 covered formulas and the sheet. The CSV tests came in the third round, written before I ran them, so I never saw them fail on their own. Four round-2 failures were mistakes in my tests, so I fixed the tests, not the code.\n\n**Performance**\n- A column of 9,000 formulas, each adding 1 to the one above, takes about 0.2 s to build.\n- `SUM(A1:ZZ9998)` on a sheet of a few cells is quick, because only stored cells are read.\n- Deep chains and a 6,000-term `1+1+…` formula don't overflow the stack.\n- Building a chain of 9,000 formulas that each refer to the row below, one `set` at a time, is quadratic and took about 50 s. That is inherent, because every earlier cell's value really changes on each call. `loadCSV` recalculates once, so the same chain loads quickly there, and a test covers it.\n\n**Choices where the spec was ambiguous**\n- `AND` and `OR` skip errors inside a range. `SUM`, `MIN`, `MAX`, `AVERAGE` and `CONCAT` pass them on. A single error argument to `COUNT` spreads.\n- `AND` over a range with no booleans or numbers is `TRUE`, and `OR` is `FALSE`.\n- `IF` and `IFERROR` pass a range through as their result. A range that ends up as a cell's value is `#VALUE`.\n- `AAA1` is `#NAME`. `A01` is not a cell, so `set` throws and a formula gives `#REF`.\n- A `:` with a non-cell on either side is `#PARSE`. A range with an out-of-grid corner is `#REF`.\n- Formula numbers accept `7.` but not exponents like `1e5`.\n- `loadCSV` checks every field's position, including empty ones, before it clears the sheet.\n- A lone `\\r` inside a CSV field is kept as data.\n\nRun `npm test` to repeat the checks.",
+  "ttft_ms": 2293,
+  "type": "result",
+  "duration_ms": 456453,
+  "uuid": "9f2747d5-2f1d-4e9c-b9cf-3c2a0e7f2b5b",
+  "ttft_stream_ms": 1647,
+  "time_to_request_ms": 539,
+  "time_to_request_phases_ms": {
+    "other": 15,
+    "system_prompt": 288,
+    "resume_other": 1,
+    "process_user_input": 5,
+    "input_attachments": 27,
+    "input_hooks": 4,
+    "conversation_append": 0,
+    "transcript_persist": 21,
+    "tool_pool_refresh": 3,
+    "init_message": 37,
+    "init_frame_send": 5,
+    "engine_pickup": 2,
+    "loop_entry": 5,
+    "message_prep": 10,
+    "model_config_wait": 1,
+    "autocompact": 2,
+    "request_announcements": 13,
+    "query_setup": 1,
+    "model_gates": 1,
+    "tool_schema_build": 58,
+    "message_normalization": 4,
+    "client_creation": 6,
+    "request_build": 30
+  },
+  "turn_start_resume_kind": "none",
+  "process_turn_index": 0,
+  "time_to_request_loop_lag_ms": 54,
+  "time_to_request_cpu_ms": 734,
+  "time_to_request_major_faults": 3184,
+  "input_attachments_detail": {
+    "slowest_producer": "skill_listing",
+    "slowest_producer_ms": 18,
+    "cpu_ms": 31,
+    "major_faults": 108,
+    "setup_ms": 1,
+    "prompt_producers_ms": 0,
+    "ambient_start_ms": 4,
+    "ambient_wait_ms": 18,
+    "render_ms": 2,
+    "producers": 45,
+    "token_counts": 0
+  },
+  "tool_schema_build_detail": {
+    "betas_ms": 0,
+    "waits_ms": 25,
+    "placement_ms": 3,
+    "render_ms": 29,
+    "after_ms": 1,
+    "other_ms": 0,
+    "tools": 15,
+    "new_schemas": 15
+  },
+  "message_normalization_detail": {
+    "before_ms": 0,
+    "normalize_ms": 3,
+    "images_ms": 0,
+    "post_process_ms": 0,
+    "after_ms": 1,
+    "other_ms": 0,
+    "messages": 11,
+    "wire_messages": 2
+  },
+  "request_build_detail": {
+    "records_ms": 2,
+    "system_ms": 6,
+    "headers_ms": 1,
+    "cache_break_record_ms": 6,
+    "plans_ms": 3,
+    "retry_setup_ms": 0,
+    "sent_build_ms": 9,
+    "record_attempt_ms": 2,
+    "other_ms": 1,
+    "sent_build_safety_context_ms": 0,
+    "sent_build_cache_breakpoints_ms": 1,
+    "sent_build_surrogate_scan_ms": 2
+  },
+  "first_content_frame_ms": 1647,
+  "queued_turn_count": 0,
+  "result_index": 0,
+  "credential_expires_at": "2026-12-26T00:58:34.242Z"
+}

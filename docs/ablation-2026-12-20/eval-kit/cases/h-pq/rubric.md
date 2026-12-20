@@ -1,0 +1,6 @@
+- A heap (or a balanced tree) ordered by priority and entry order; no sort of the whole queue and no scan of all jobs per operation.
+- cancel and setPriority do not scan: an index by id, with lazy removal or a position map.
+- Expiry is handled without scanning every job on each `size()`/`has()`: a second ordering by deadline (or equal care).
+- The entry order is a counter, renewed by setPriority also when the priority is unchanged; ties are FIFO.
+- Boundaries on purpose: deadline equal to now, expired on push, re-pushing an id, NaN, infinite priorities.
+- Every rule of the task is tested, including the clock moving between calls.

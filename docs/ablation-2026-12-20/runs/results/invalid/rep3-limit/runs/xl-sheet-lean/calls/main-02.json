@@ -1,0 +1,210 @@
+{
+  "duration_api_ms": 421989,
+  "stop_reason": "end_turn",
+  "session_id": "54d73da3-7c33-426d-8482-14ae0a917df5",
+  "total_cost_usd": 1.3613143000000003,
+  "usage": {
+    "input_tokens": 42,
+    "cache_creation_input_tokens": 29725,
+    "cache_read_input_tokens": 2350464,
+    "output_tokens": 22902,
+    "output_tokens_details": {
+      "thinking_tokens": 8536
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 29725,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 700,
+        "cache_read_input_tokens": 119605,
+        "cache_creation_input_tokens": 777,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 777
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "modelUsage": {
+    "claude-sonnet-5-5": {
+      "inputTokens": 73,
+      "outputTokens": 64236,
+      "thinkingTokens": 21835,
+      "cacheReadInputTokens": 3262118,
+      "cacheCreationInputTokens": 101139,
+      "cacheCreationEphemeral5mInputTokens": 7973,
+      "cacheCreationEphemeral1hInputTokens": 93166,
+      "webSearchRequests": 0,
+      "costUSD": 1.3613143000000003,
+      "contextWindow": 1000000,
+      "maxOutputTokens": 128000,
+      "canonicalModel": "claude-sonnet-5-5",
+      "provider": "firstParty",
+      "costBasis": "list"
+    }
+  },
+  "permission_denials": [
+    {
+      "tool_name": "Bash",
+      "tool_use_id": "toolu_0129hXbJhRPsDvrS3UVbVXBu",
+      "tool_input": {
+        "command": "cat > prof.mjs <<'EOF'\nimport { createSheet } from './src/index.ts';\nconst s = createSheet(); const t=Date.now();\nconst N=Number(process.argv[2]||3000);\nfor (let r = N; r >= 2; r--) s.set('A'+r, '=A'+(r-1)+'+1');\ns.set('A1','1'); console.log(s.get('A'+N), Date.now()-t);\nEOF\nnode --cpu-prof --cpu-prof-dir=prof prof.mjs 3000 && node -e \"\nconst fs=require('fs');const f=fs.readdirSync('prof')[0];const p=JSON.parse(fs.readFileSync('prof/'+f));\nconst self={};const dt=p.timeDeltas;const idm={};p.nodes.forEach(n=>idm[n.id]=n);\np.samples.forEach((id,i)=>{const n=idm[id];const k=n.callFrame.functionName+':'+n.callFrame.lineNumber;self[k]=(self[k]||0)+dt[i]});\nconsole.log(Object.entries(self).sort((a,b)=>b[1]-a[1]).slice(0,12).map(([k,v])=>k+' '+(v/1000|0)+'ms').join('\\n'))\""
+      }
+    },
+    {
+      "tool_name": "Bash",
+      "tool_use_id": "toolu_01LKBjeC78NwZTX4SZNpL19t",
+      "tool_input": {
+        "command": "cat > recalc.new <<'EOF'\n  /** Recomputes the starts and everything that depends on them. Returns keys whose value changed, sorted. */\n  const recalc = (starts: number[]): number[] => {\n    // Discover the affected cells (BFS over dependents) into flat arrays: edges of node i are\n    // edgeTo[edgeStart[i] .. edgeStart[i + 1]).\n    epoch++;\n    const nodes: number[] = [];\n    const edgeTo: number[] = [];\n    const edgeStart: number[] = [];\n    const slotOf = (key: number): number => {\n      if (stamp[key] === epoch) return slot[key];\n      stamp[key] = epoch;\n      slot[key] = nodes.length;\n      nodes.push(key);\n      return nodes.length - 1;\n    };\n    for (const s of starts) slotOf(s);\n    for (let i = 0; i < nodes.length; i++) {\n      const key = nodes[i];\n      edgeStart.push(edgeTo.length);\n      const set = rev.get(key);\n      if (set) for (const d of set) edgeTo.push(slotOf(d));\n      if (rangeEntries.size > 0) {\n        const c = colOf(key);\n        const r = rowOf(key);\n        for (const e of rangeEntries) {\n          const q = e.rect;\n          if (c >= q.c1 && c <= q.c2 && r >= q.r1 && r <= q.r2) edgeTo.push(slotOf(e.owner));\n        }\n      }\n    }\n    const n = nodes.length;\n    edgeStart.push(edgeTo.length);\n    // Iterative Tarjan. Edges go from a cell to its dependents, so SCCs come out last-evaluated first.\n    // Components are stored flat: compNodes in emission order, compEnd marks the ends.\n    const index = new Int32Array(n).fill(-1);\n    const low = new Int32Array(n);\n    const onStack = new Uint8Array(n);\n    const edgePos = new Int32Array(n);\n    const stack = new Int32Array(n);\n    const work = new Int32Array(n);\n    const compNodes = new Int32Array(n);\n    const compEnd: number[] = [];\n    let sp = 0;\n    let wp = 0;\n    let cp = 0;\n    let counter = 0;\n    for (let root = 0; root < n; root++) {\n      if (index[root] !== -1) continue;\n      work[wp++] = root;\n      index[root] = low[root] = counter++;\n      stack[sp++] = root;\n      onStack[root] = 1;\n      edgePos[root] = edgeStart[root];\n      while (wp > 0) {\n        const v = work[wp - 1];\n        if (edgePos[v] < edgeStart[v + 1]) {\n          const w = edgeTo[edgePos[v]++];\n          if (index[w] === -1) {\n            index[w] = low[w] = counter++;\n            stack[sp++] = w;\n            onStack[w] = 1;\n            edgePos[w] = edgeStart[w];\n            work[wp++] = w;\n          } else if (onStack[w] && index[w] < low[v]) low[v] = index[w];\n        } else {\n          wp--;\n          if (wp > 0) {\n            const u = work[wp - 1];\n            if (low[v] < low[u]) low[u] = low[v];\n          }\n          if (low[v] === index[v]) {\n            let w: number;\n            do {\n              w = stack[--sp];\n              onStack[w] = 0;\n              compNodes[cp++] = w;\n            } while (w !== v);\n            compEnd.push(cp);\n          }\n        }\n      }\n    }\n    const changed: number[] = [];\n    const store = (key: number, v: Value) => {\n      const old = values.get(key);\n      if (old === undefined ? v !== null : !sameValue(old, v)) changed.push(key);\n      if (v === null) values.delete(key);\n      else values.set(key, v);\n    };\n    for (let c = compEnd.length - 1; c >= 0; c--) {\n      const from = c === 0 ? 0 : compEnd[c - 1];\n      const to = compEnd[c];\n      const first = compNodes[from];\n      let cyclic = to - from > 1;\n      if (!cyclic) {\n        for (let e = edgeStart[first]; e < edgeStart[first + 1]; e++) if (edgeTo[e] === first) cyclic = true;\n      }\n      if (cyclic) for (let i = from; i < to; i++) store(nodes[compNodes[i]], mkErr('#CYCLE'));\n      else store(nodes[first], compute(nodes[first]));\n    }\n    for (let i = 1; i < changed.length; i++) {\n      if (changed[i - 1] > changed[i]) {\n        changed.sort((a, b) => a - b);\n        break;\n      }\n    }\n    return changed;\n  };\nEOF\nnode -e \"\nconst fs=require('fs');let L=fs.readFileSync('src/sheet.ts','utf8').split('\\n');\nconst nw=fs.readFileSync('recalc.new','utf8').replace(/\\n\\$/,'').split('\\n');\nL.splice(178,265-178,...nw);\nlet s=L.join('\\n');\ns=s.replace('  let rangeEntries = new Set<RangeEntry>();\\n','  let rangeEntries = new Set<RangeEntry>();\\n  const stamp = new Int32Array(COLS * (MAX_ROW + 1));\\n  const slot = new Int32Array(COLS * (MAX_ROW + 1));\\n  let epoch = 0;\\n  const refs = new Map<number, string>();\\n  const refName = (k: number): string => {\\n    let r = refs.get(k);\\n    if (r === undefined) {\\n      r = refOf(k);\\n      refs.set(k, r);\\n    }\\n    return r;\\n  };\\n');\ns=s.replace('recalc([key]).map(refOf)','recalc([key]).map(refName)');\nfs.writeFileSync('src/sheet.ts',s);\n\"\nrm recalc.new; npx biome check --write src test | tail -20; npm run typecheck | tail -5; node prof.mjs 9000"
+      }
+    },
+    {
+      "tool_name": "Bash",
+      "tool_use_id": "toolu_01XXXiDnE1b9P85NoMH9d119",
+      "tool_input": {
+        "command": "cp src/sheet.ts /tmp/sheet.bak 2>/dev/null || cp src/sheet.ts sheet.bak; node -e \"\nconst fs=require('fs');let s=fs.readFileSync('src/sheet.ts','utf8');\ns=s.replace('    epoch++;\\n    let n = 0;','    const T0=performance.now();epoch++;\\n    let n = 0;');\ns=s.replace('    edgeStart[n] = ne;','    edgeStart[n] = ne;const T1=performance.now();');\ns=s.replace('    const changed: number[] = [];\\n    let sorted','const T2=performance.now();    const changed: number[] = [];\\n    let sorted');\ns=s.replace('    if (!sorted) changed.sort((x, y) => x - y);','    if (!sorted) changed.sort((x, y) => x - y);const T3=performance.now();(globalThis as any).TT=((globalThis as any).TT||[0,0,0]);(globalThis as any).TT[0]+=T1-T0;(globalThis as any).TT[1]+=T2-T1;(globalThis as any).TT[2]+=T3-T2;');\nfs.writeFileSync('src/sheet.ts',s);\"\nnode --input-type=module -e \"\nimport { createSheet } from './src/index.ts';\nconst s=createSheet();const t=Date.now();const N=5000;\nfor (let r=N;r>=2;r--) s.set('A'+r,'=A'+(r-1)+'+1');\nconsole.log(Date.now()-t, globalThis.TT);\nconst t2=Date.now(); let tot=0; for(let r=N;r>=2;r--){} \n\"; cp sheet.bak src/sheet.ts 2>/dev/null || cp /tmp/sheet.bak src/sheet.ts"
+      }
+    },
+    {
+      "tool_name": "Bash",
+      "tool_use_id": "toolu_01467wFrnRBVEZp8RDPrQGfF",
+      "tool_input": {
+        "command": "rm -rf prof prof.mjs prof-report.mjs timing.mjs; cat >> test/sheet.test.ts <<'EOF'\n\ntest('scale: 9000-formula chain built bottom-up', () => {\n  const s = createSheet();\n  const t0 = Date.now();\n  for (let r = 9000; r >= 2; r--) s.set(`A${r}`, `=A${r - 1}+1`);\n  const changed = s.set('A1', '1');\n  assert.equal(changed.length, 9000);\n  assert.equal(s.get('A9000'), 9000);\n  // Known slow: every set re-evaluates the whole chain below it (about 40M evaluations in all).\n  assert.ok(Date.now() - t0 < 30000, `took ${Date.now() - t0}ms`);\n});\nEOF\nnpx biome check --write src test | tail -5; npm run typecheck | tail -3; npm test 2>&1 | grep -E \"^ℹ (tests|pass|fail)|^✖|took\""
+      }
+    }
+  ],
+  "terminal_reason": "completed",
+  "fast_mode_state": "off",
+  "fast_mode_disabled_reason": "sdk_opt_in_required",
+  "subagent_stats": {
+    "spawned": 0,
+    "requested": {
+      "background": 0,
+      "foreground": 0,
+      "unset": 0
+    },
+    "started_in_background": 0,
+    "max_depth": 0,
+    "spawned_by_subagents": 0,
+    "completed": 0,
+    "failed": 0,
+    "killed": {
+      "parent": 0,
+      "user": 0,
+      "system": 0
+    },
+    "refused": {
+      "depth_limit": 0,
+      "concurrency_limit": 0,
+      "budget": 0
+    },
+    "by_type": {}
+  },
+  "safety_stops": 0,
+  "is_error": false,
+  "num_turns": 28,
+  "subtype": "success",
+  "api_error_status": null,
+  "result": "The bottom-up build is still slow, and the bottom-up test you asked for isn't written yet. I ran out of usage before I could finish.\n\n**Where it stands**\n- **Bottom-up speed:** Building the 9,000-formula chain bottom-up with `set` still takes about 13 seconds, down from 19. Top-down is fast.\n- **Why:** Each bottom-up `set` changes every formula below it, so the build needs about 40 million evaluations in total. Profiling showed roughly 45% of the time in evaluation (the cell and value lookups plus the arithmetic), about 25% in finding the affected cells, and under 10% in cycle detection. Sorting costs almost nothing now.\n- **Speed-ups kept:** `recalc` in `src/sheet.ts` uses flat arrays instead of per-cell maps. It also skips the sort when the changed cells are already in order. `src/formula.ts` has a fast path for number-only `+`, `-` and `*`.\n- **Not done:** I didn't reach the point of getting a bottom-up build under a few seconds.\n- **Tests, typecheck and lint after the latest changes:** I didn't re-run them, so I can't say they still pass. Before these speed-ups all 16 tests, typecheck and lint were clean.\n\n**Left to do**\n1. Add the bottom-up test with a time limit. My last command that did this was blocked by a permission prompt, so it didn't run. I'd start with a generous limit of about 30 seconds and tighten it as the speed improves.\n2. Delete the profiling files `prof.mjs`, `prof-report.mjs`, `timing.mjs` and the `prof/` folder. The same blocked command was meant to remove them.\n3. Re-run `npm test`, `npm run typecheck` and `npm run lint`.\n4. Speed up the two heaviest steps, the per-cell evaluation and the value and cell lookups.",
+  "ttft_ms": 10186,
+  "type": "result",
+  "duration_ms": 254097,
+  "uuid": "26272748-6d78-4b4c-840b-6d7c063210be",
+  "ttft_stream_ms": 723,
+  "time_to_request_ms": 150,
+  "time_to_request_phases_ms": {
+    "other": 2,
+    "system_prompt": 75,
+    "resume_other": 0,
+    "process_user_input": 0,
+    "input_attachments": 37,
+    "input_hooks": 1,
+    "conversation_append": 0,
+    "transcript_persist": 5,
+    "tool_pool_refresh": 0,
+    "init_message": 8,
+    "init_frame_send": 1,
+    "engine_pickup": 1,
+    "loop_entry": 2,
+    "message_prep": 0,
+    "model_config_wait": 1,
+    "autocompact": 0,
+    "request_announcements": 1,
+    "query_setup": 0,
+    "model_gates": 0,
+    "tool_schema_build": 9,
+    "message_normalization": 2,
+    "client_creation": 1,
+    "request_build": 4
+  },
+  "turn_start_resume_kind": "none",
+  "process_turn_index": 0,
+  "time_to_request_loop_lag_ms": 13,
+  "time_to_request_cpu_ms": 188,
+  "time_to_request_major_faults": 3310,
+  "input_attachments_detail": {
+    "slowest_producer": "changed_files",
+    "slowest_producer_ms": 35,
+    "cpu_ms": 47,
+    "major_faults": 1173,
+    "changed_files_reread": 1,
+    "setup_ms": 0,
+    "prompt_producers_ms": 0,
+    "ambient_start_ms": 1,
+    "ambient_wait_ms": 34,
+    "render_ms": 0,
+    "producers": 45,
+    "token_counts": 0,
+    "changed_files_read_ms": 9
+  },
+  "tool_schema_build_detail": {
+    "betas_ms": 0,
+    "waits_ms": 3,
+    "placement_ms": 0,
+    "render_ms": 6,
+    "after_ms": 0,
+    "other_ms": 0,
+    "tools": 15,
+    "new_schemas": 15
+  },
+  "message_normalization_detail": {
+    "before_ms": 0,
+    "normalize_ms": 1,
+    "images_ms": 0,
+    "post_process_ms": 0,
+    "after_ms": 1,
+    "other_ms": 0,
+    "messages": 67,
+    "wire_messages": 34
+  },
+  "request_build_detail": {
+    "records_ms": 0,
+    "system_ms": 1,
+    "headers_ms": 0,
+    "cache_break_record_ms": 1,
+    "plans_ms": 1,
+    "retry_setup_ms": 0,
+    "sent_build_ms": 1,
+    "record_attempt_ms": 0,
+    "other_ms": 0,
+    "sent_build_safety_context_ms": 0,
+    "sent_build_cache_breakpoints_ms": 0,
+    "sent_build_surrogate_scan_ms": 0
+  },
+  "first_content_frame_ms": 723,
+  "queued_turn_count": 0,
+  "result_index": 0,
+  "credential_expires_at": "2026-12-26T00:58:34.242Z"
+}

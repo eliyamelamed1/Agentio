@@ -1,0 +1,179 @@
+{
+  "duration_api_ms": 1283646,
+  "stop_reason": "end_turn",
+  "session_id": "3822b714-9f92-4ab2-b783-5d84cfd2a8b6",
+  "total_cost_usd": 6.0312853,
+  "usage": {
+    "input_tokens": 2,
+    "cache_creation_input_tokens": 13012,
+    "cache_read_input_tokens": 208626,
+    "output_tokens": 378,
+    "output_tokens_details": {
+      "thinking_tokens": 104
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 13012,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 378,
+        "cache_read_input_tokens": 208626,
+        "cache_creation_input_tokens": 13012,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 13012
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "modelUsage": {
+    "claude-sonnet-5-5": {
+      "inputTokens": 222,
+      "outputTokens": 59765,
+      "thinkingTokens": 9569,
+      "cacheReadInputTokens": 16307632,
+      "cacheCreationInputTokens": 237867,
+      "cacheCreationEphemeral5mInputTokens": 42745,
+      "cacheCreationEphemeral1hInputTokens": 195122,
+      "webSearchRequests": 0,
+      "costUSD": 3.1162077,
+      "contextWindow": 1000000,
+      "maxOutputTokens": 128000,
+      "canonicalModel": "claude-sonnet-5-5",
+      "provider": "firstParty",
+      "costBasis": "list"
+    },
+    "claude-opus-5-5": {
+      "inputTokens": 160,
+      "outputTokens": 77423,
+      "thinkingTokens": 28695,
+      "cacheReadInputTokens": 1292663,
+      "cacheCreationInputTokens": 221489,
+      "cacheCreationEphemeral5mInputTokens": 221489,
+      "cacheCreationEphemeral1hInputTokens": 0,
+      "webSearchRequests": 0,
+      "costUSD": 2.9150775999999996,
+      "contextWindow": 1000000,
+      "maxOutputTokens": 128000
+    }
+  },
+  "permission_denials": [],
+  "terminal_reason": "completed",
+  "fast_mode_state": "off",
+  "fast_mode_disabled_reason": "sdk_opt_in_required",
+  "subagent_stats": {
+    "spawned": 0,
+    "requested": {
+      "background": 0,
+      "foreground": 0,
+      "unset": 0
+    },
+    "started_in_background": 0,
+    "max_depth": 0,
+    "spawned_by_subagents": 0,
+    "completed": 0,
+    "failed": 0,
+    "killed": {
+      "parent": 0,
+      "user": 0,
+      "system": 0
+    },
+    "refused": {
+      "depth_limit": 0,
+      "concurrency_limit": 0,
+      "budget": 0
+    },
+    "by_type": {}
+  },
+  "safety_stops": 0,
+  "is_error": false,
+  "num_turns": 1,
+  "subtype": "success",
+  "api_error_status": null,
+  "result": "The flow is closed and I did nothing further. I didn't commit, push or run `STATE ship`, and I didn't start a new flow.\n\nEverything is as it stood at the stop:\n- **Code:** `src/index.ts` and `src/cli.ts`, with `test/index.test.ts` and `test/cli.test.ts`.\n- **Checks:** 24 tests, typecheck and lint all passed on the last full run. End-to-end checks were not run, because no command is set.\n- **Left untracked:** `modules.json` and `docs/` (the decision, retro and stats records). `modules.json` lacks a `docs/` box, so the explain page won't rebuild until one is added.\n- **Not saved:** the retro lesson is not in `LESSONS.md`, because that write was denied. It is in `.flow/RETRO.md`.",
+  "ttft_ms": 3736,
+  "type": "result",
+  "duration_ms": 5672,
+  "uuid": "e5c35d32-ba4d-40e4-8ac2-06dac1bcd1cd",
+  "ttft_stream_ms": 2789,
+  "time_to_request_ms": 329,
+  "time_to_request_phases_ms": {
+    "other": 3,
+    "system_prompt": 77,
+    "resume_other": 0,
+    "process_user_input": 1,
+    "input_command": 195,
+    "input_hooks": 0,
+    "conversation_append": 0,
+    "transcript_persist": 15,
+    "tool_pool_refresh": 1,
+    "init_message": 8,
+    "init_frame_send": 1,
+    "engine_pickup": 0,
+    "loop_entry": 3,
+    "message_prep": 2,
+    "model_config_wait": 0,
+    "autocompact": 1,
+    "request_announcements": 1,
+    "query_setup": 0,
+    "model_gates": 0,
+    "tool_schema_build": 11,
+    "message_normalization": 2,
+    "client_creation": 1,
+    "request_build": 7
+  },
+  "turn_start_resume_kind": "none",
+  "process_turn_index": 0,
+  "time_to_request_loop_lag_ms": 6,
+  "time_to_request_cpu_ms": 250,
+  "time_to_request_major_faults": 5199,
+  "tool_schema_build_detail": {
+    "betas_ms": 0,
+    "waits_ms": 5,
+    "placement_ms": 1,
+    "render_ms": 4,
+    "after_ms": 0,
+    "other_ms": 1,
+    "tools": 15,
+    "new_schemas": 15
+  },
+  "message_normalization_detail": {
+    "before_ms": 0,
+    "normalize_ms": 2,
+    "images_ms": 0,
+    "post_process_ms": 0,
+    "after_ms": 0,
+    "other_ms": 0,
+    "messages": 433,
+    "wire_messages": 257
+  },
+  "request_build_detail": {
+    "records_ms": 0,
+    "system_ms": 1,
+    "headers_ms": 0,
+    "cache_break_record_ms": 1,
+    "plans_ms": 1,
+    "retry_setup_ms": 0,
+    "sent_build_ms": 2,
+    "record_attempt_ms": 1,
+    "other_ms": 1,
+    "sent_build_safety_context_ms": 0,
+    "sent_build_cache_breakpoints_ms": 0,
+    "sent_build_surrogate_scan_ms": 1
+  },
+  "first_content_frame_ms": 2789,
+  "queued_turn_count": 0,
+  "result_index": 0,
+  "credential_expires_at": "2026-12-26T00:58:34.242Z"
+}

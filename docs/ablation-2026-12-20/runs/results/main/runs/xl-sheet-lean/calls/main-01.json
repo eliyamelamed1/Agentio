@@ -1,0 +1,183 @@
+{
+  "duration_api_ms": 260287,
+  "stop_reason": "end_turn",
+  "session_id": "356dc859-27e6-42bc-80fc-3caaefa23912",
+  "total_cost_usd": 0.7880985999999999,
+  "usage": {
+    "input_tokens": 30,
+    "cache_creation_input_tokens": 64552,
+    "cache_read_input_tokens": 1102355,
+    "output_tokens": 37893,
+    "output_tokens_details": {
+      "thinking_tokens": 10562
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 64552,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 777,
+        "cache_read_input_tokens": 90826,
+        "cache_creation_input_tokens": 942,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 942
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "modelUsage": {
+    "claude-sonnet-5-5": {
+      "inputTokens": 42,
+      "outputTokens": 40612,
+      "cacheReadInputTokens": 1137616,
+      "cacheCreationInputTokens": 68522,
+      "webSearchRequests": 0,
+      "costUSD": 0.7880985999999999,
+      "contextWindow": 1000000,
+      "maxOutputTokens": 128000,
+      "thinkingTokens": 11926,
+      "cacheCreationEphemeral5mInputTokens": 3970,
+      "cacheCreationEphemeral1hInputTokens": 64552,
+      "canonicalModel": "claude-sonnet-5-5",
+      "provider": "firstParty",
+      "costBasis": "list"
+    }
+  },
+  "permission_denials": [
+    {
+      "tool_name": "Bash",
+      "tool_use_id": "toolu_01RWuEMggkqjCTNyAQR8zi7d",
+      "tool_input": {
+        "command": "mkdir -p .lean && cat > .lean/PLAN.md <<'EOF'\n# Plan: spreadsheet engine (no questions; choices below)\nFiles: src/refs.ts (ref<->key, rect), src/parse.ts (tokenizer + recursive descent -> AST, collects precedents),\nsrc/eval.ts (AST eval, functions, ROUND via decimal text/BigInt-free string math), src/sheet.ts (graph, recalc, CSV), src/index.ts.\nTests: test/sheet.test.ts (rules), test/scale.test.ts.\n\nData: cells Map<key=row*1024+col, {input, ast|null, value, keys[], rects[], precText[]}>.\nReverse edges: dependentsOf Map<key,Set<key>> for single refs; rangeOwners Map<owner,Rect[]> scanned for range deps (no per-cell expansion,\nso SUM(A1:ZZ9999) costs O(#range owners), not 7M).\nRecalc on set(X): A = X + transitive dependents (BFS). Iterative Tarjan over A (edges = precedents in A; range edges via\nmin(area,|A|) scan) gives SCCs, dependencies first. SCC size>1 or self loop -> all #CYCLE; else evaluate once in that order.\nChanged = cells in A whose old/new value differ (same type+value; errors by code), sorted row then col. Cost O(|A|+edges).\nRange reads iterate min(area, #cells) over the cell map, sorted row/col when sparse path used (all functions skip empties).\nNo recursion except AST depth. Chain of 9000: BFS+Tarjan iterative.\n\nChoices on ambiguities: errors among operands win over conversion errors, left first; scalar error args of COUNT spread;\nAND/OR with no usable values: TRUE/FALSE; wrong arity -> #VALUE without evaluating; unknown fn -> #NAME, args parsed (still in precedents);\nrange with a corner outside grid -> #REF, omitted from precedents; A01 accepted as A1; 3+ letters is not a cell (#NAME);\nloadCSV parses and validates everything first (any field outside grid, even empty, throws, sheet untouched), then installs all and recalcs once.\nEdge cases: '=' / junk / '$' / open string -> #PARSE (no precedents); #REF word; A0/A10000 -> #REF; range in scalar -> #VALUE;\nIF untaken branch still counts for cycles; ROUND half away on decimal text, digits truncated; -0 printed 0; non-finite -> #VALUE; /0 -> #DIV/0.\nTests: every rule above, precedence (2^3^2=64, -2^2=4, 2^-1), cycles+recovery, dependents/precedents order, CSV quoting/roundtrip/atomic failure,\nscale: 9000 chain build + edit A1 + read A9000; SUM(A1:ZZ9999) fast; 9000-chain cycle close/open without stack overflow.\nEOF"
+      }
+    },
+    {
+      "tool_name": "Bash",
+      "tool_use_id": "toolu_01FwQP4HJpTNSgfJJKTfUCQw",
+      "tool_input": {
+        "command": "python - <<'EOF'\np='src/sheet.ts'\ns=open(p).read()\ns=s.replace(\"const recalc = (A: Set<number>): number[] => {\\n    const old = new Map<number, Value>();\\n    for (const k of A) old.set(k, cells.get(k)?.value ?? null);\",\n\"const recalc = (A: Set<number>, pre?: [number, Value]): number[] => {\\n    const old = new Map<number, Value>();\\n    for (const k of A) old.set(k, cells.get(k)?.value ?? null);\\n    if (pre) old.set(pre[0], pre[1]);\")\ns=s.replace(\"      const key = need(ref);\\n      store(key, input);\",\"      const key = need(ref);\\n      const before = cells.get(key)?.value ?? null;\\n      store(key, input);\")\ns=s.replace(\"return recalc(A).map(keyName);\",\"return recalc(A, [key, before]).map(keyName);\")\nopen(p,'w').write(s)\nEOF\ngrep -n \"pre\" src/sheet.ts | head"
+      }
+    }
+  ],
+  "terminal_reason": "completed",
+  "fast_mode_state": "off",
+  "fast_mode_disabled_reason": "sdk_opt_in_required",
+  "subagent_stats": {
+    "spawned": 1,
+    "requested": {
+      "background": 0,
+      "foreground": 0,
+      "unset": 1
+    },
+    "started_in_background": 1,
+    "max_depth": 1,
+    "spawned_by_subagents": 0,
+    "completed": 1,
+    "failed": 0,
+    "killed": {
+      "parent": 0,
+      "user": 0,
+      "system": 0
+    },
+    "refused": {
+      "depth_limit": 0,
+      "concurrency_limit": 0,
+      "budget": 0
+    },
+    "by_type": {
+      "plan-critic": 1
+    }
+  },
+  "safety_stops": 0,
+  "is_error": false,
+  "num_turns": 28,
+  "subtype": "success",
+  "api_error_status": null,
+  "result": "I built the spreadsheet engine in `src/` and exported it from `src/index.ts`. All 18 tests pass, and `npm run typecheck` and `npm run lint` are clean.\n\n**What's there:** `refs.ts`, `parse.ts`, `eval.ts` and `sheet.ts`. The tests are `test/sheet.test.ts` (every rule and edge case) and `test/scale.test.ts`.\n\n**Scale:**\n- The 9,000-formula chain builds, edits and goes cyclic quickly, in about 150 ms for the build and an edit of A1.\n- A chain built bottom-up (A2000 down to A2) and a 9,000-row `loadCSV` took about 1.2 s together.\n- `SUM(A1:ZZ9998)` on a near-empty sheet is instant.\n- Nothing recurses over the chain, so there is no stack overflow.\n\n**Process:** I wrote the code before the tests, not after. The tests then failed in several places, and every failure was a wrong expectation in my own test (for example the sort order of expected results), not a bug in the engine. I corrected those expectations only; I did not weaken any check. The plan critic found no blockers.\n\n**Choices where the task was silent:**\n- An error in any operand beats a type-conversion error, and the leftmost error wins. A scalar error argument to `COUNT` is passed on.\n- `AND` and `OR` over ranges with no booleans or numbers give `TRUE` and `FALSE` respectively.\n- A function with the wrong number of arguments gives `#VALUE` without evaluating its arguments. An unknown function's arguments still show up in `precedents()`.\n- A range with a corner outside the grid is `#REF` and is left out of `precedents()`. `A01` counts as `A1`, and names with three or more letters give `#NAME`.\n- `loadCSV` checks every field before touching the sheet, so even an empty field outside the grid throws. It then installs everything and recalculates once.\n- `precedents()` on a huge range returns the range text (`A1:ZZ9999`), not its cells.\n\n**Known weak spots:** a cell with thousands of range formulas pays a scan per affected cell, which I didn't optimise. A formula with thousands of chained terms (like `1+1+…`) recurses in the parser and evaluator, so it could overflow the stack.",
+  "ttft_ms": 1394,
+  "type": "result",
+  "duration_ms": 259473,
+  "uuid": "5661846f-d220-482f-939e-52b99eadc10d",
+  "ttft_stream_ms": 935,
+  "time_to_request_ms": 124,
+  "time_to_request_phases_ms": {
+    "other": 3,
+    "system_prompt": 72,
+    "resume_other": 0,
+    "process_user_input": 0,
+    "input_command": 7,
+    "input_hooks": 0,
+    "conversation_append": 0,
+    "transcript_persist": 11,
+    "tool_pool_refresh": 1,
+    "init_message": 13,
+    "init_frame_send": 1,
+    "engine_pickup": 0,
+    "loop_entry": 1,
+    "message_prep": 1,
+    "model_config_wait": 0,
+    "autocompact": 1,
+    "request_announcements": 2,
+    "query_setup": 0,
+    "model_gates": 1,
+    "tool_schema_build": 6,
+    "message_normalization": 0,
+    "client_creation": 1,
+    "request_build": 3
+  },
+  "turn_start_resume_kind": "none",
+  "process_turn_index": 0,
+  "time_to_request_loop_lag_ms": 4,
+  "time_to_request_cpu_ms": 172,
+  "time_to_request_major_faults": 3698,
+  "tool_schema_build_detail": {
+    "betas_ms": 0,
+    "waits_ms": 2,
+    "placement_ms": 0,
+    "render_ms": 4,
+    "after_ms": 0,
+    "other_ms": 0,
+    "tools": 15,
+    "new_schemas": 15
+  },
+  "message_normalization_detail": {
+    "before_ms": 0,
+    "normalize_ms": 0,
+    "images_ms": 0,
+    "post_process_ms": 0,
+    "after_ms": 0,
+    "other_ms": 0,
+    "messages": 13,
+    "wire_messages": 2
+  },
+  "request_build_detail": {
+    "records_ms": 0,
+    "system_ms": 1,
+    "headers_ms": 0,
+    "cache_break_record_ms": 0,
+    "plans_ms": 1,
+    "retry_setup_ms": 0,
+    "sent_build_ms": 1,
+    "record_attempt_ms": 0,
+    "other_ms": 0,
+    "sent_build_safety_context_ms": 0,
+    "sent_build_cache_breakpoints_ms": 0,
+    "sent_build_surrogate_scan_ms": 0
+  },
+  "first_content_frame_ms": 935,
+  "queued_turn_count": 0,
+  "result_index": 0,
+  "credential_expires_at": "2026-12-26T00:58:34.242Z"
+}

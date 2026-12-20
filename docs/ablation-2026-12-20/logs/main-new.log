@@ -1,0 +1,18 @@
+2026-12-20T07:13:01.225Z round 1
+== h-intervals (agentio, plain, lean, leanr at the same time)
+h-intervals plain: 11/11 hidden, 398 lines, 2 min, 269559 tokens, $0.22
+h-intervals lean: 11/11 hidden, 452 lines, 2 min, 460245 tokens, $0.27
+h-intervals leanr: 10/11 hidden, 761 lines, 7 min, 2757332 tokens, $1.06
+h-intervals agentio: 11/11 hidden, 521 lines, 18 min, 13797348 tokens, $4.83
+== h-pq (agentio, plain, lean, leanr at the same time)
+h-pq plain: 11/11 hidden, 392 lines, 2 min, 367226 tokens, $0.24
+h-pq lean: 11/11 hidden, 421 lines, 2 min, 617426 tokens, $0.3
+h-pq leanr: 11/11 hidden, 381 lines, 2 min, 741866 tokens, $0.37
+h-pq agentio: 11/11 hidden, 477 lines, 30 min, 15127948 tokens, $7.09
+== h-router (agentio, plain, lean, leanr at the same time)
+h-router plain: 11/11 hidden, 334 lines, 1 min, 316552 tokens, $0.22
+h-router lean: 11/11 hidden, 272 lines, 2 min, 630147 tokens, $0.34
+h-router leanr: 11/11 hidden, 708 lines, 7 min, 3367295 tokens, $1.16
+h-router agentio: 10/11 hidden, 331 lines, 14 min, 8355208 tokens, $3.46
+all runs done
+finished

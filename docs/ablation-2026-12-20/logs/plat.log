@@ -1,0 +1,11 @@
+2026-12-20T12:26:00.539Z round 1
+== xl-platform (agentio, plain, lean, leanr, skills at the same time)
+xl-platform plain: 13/17 hidden, 1884 lines, 9 min, 2693198 tokens, $1.51
+xl-platform lean: 12/17 hidden, 1852 lines, 10 min, 3100818 tokens, $1.81
+xl-platform leanr: 12/17 hidden, 1759 lines, 11 min, 4442528 tokens, $2.05
+xl-platform skills: 13/17 hidden, 2752 lines, 12 min, 4095233 tokens, $2.1
+xl-platform agentio: 16/17 hidden, 1835 lines, 75 min, 34385355 tokens, $14.79
+all runs done
+finished
+2026-12-20T13:41:27.715Z round 1
+== xl-platform (agentio-nd at the same time)

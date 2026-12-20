@@ -1,0 +1,6 @@
+- CSV parsing (quotes, escaped quotes, line breaks in quotes, CRLF) is separate from row validation, each with a clear interface.
+- Line numbers are tracked by the parser, not guessed afterwards.
+- Amounts become whole agorot without float rounding errors (e.g. parsed from the text, not `parseFloat(x) * 100`).
+- Dates are checked as real calendar dates (2026-02-30 is bad, 2028-02-29 is good).
+- Each rule of the task has a test, including the edge cases (quoted comma, `""`, multi-line field, duplicate, missing column).
+- Code reuses the existing `Transaction` type; no needless abstraction.

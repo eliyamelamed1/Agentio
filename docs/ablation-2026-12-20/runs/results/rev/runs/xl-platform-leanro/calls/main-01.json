@@ -1,0 +1,188 @@
+{
+  "duration_api_ms": 348702,
+  "stop_reason": "end_turn",
+  "session_id": "c5f29724-8c32-4f50-96f0-3357f6387188",
+  "total_cost_usd": 1.0501968000000002,
+  "usage": {
+    "input_tokens": 7,
+    "cache_creation_input_tokens": 3746,
+    "cache_read_input_tokens": 282964,
+    "output_tokens": 1986,
+    "output_tokens_details": {
+      "thinking_tokens": 85
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 3746,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 1,
+        "output_tokens": 632,
+        "cache_read_input_tokens": 95350,
+        "cache_creation_input_tokens": 1324,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 1324
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "modelUsage": {
+    "claude-sonnet-5-5": {
+      "inputTokens": 54,
+      "outputTokens": 54163,
+      "cacheReadInputTokens": 1411093,
+      "cacheCreationInputTokens": 105265,
+      "webSearchRequests": 0,
+      "costUSD": 1.0501968000000002,
+      "contextWindow": 1000000,
+      "maxOutputTokens": 128000,
+      "thinkingTokens": 15380,
+      "cacheCreationEphemeral5mInputTokens": 35807,
+      "cacheCreationEphemeral1hInputTokens": 69458,
+      "canonicalModel": "claude-sonnet-5-5",
+      "provider": "firstParty",
+      "costBasis": "list"
+    }
+  },
+  "permission_denials": [],
+  "terminal_reason": "completed",
+  "fast_mode_state": "off",
+  "fast_mode_disabled_reason": "sdk_opt_in_required",
+  "origin": {
+    "kind": "task-notification",
+    "producer": "session-task",
+    "runId": "0mxvvy3gt-885e03e0"
+  },
+  "subagent_stats": {
+    "spawned": 2,
+    "requested": {
+      "background": 0,
+      "foreground": 0,
+      "unset": 2
+    },
+    "started_in_background": 2,
+    "max_depth": 1,
+    "spawned_by_subagents": 0,
+    "completed": 2,
+    "failed": 0,
+    "killed": {
+      "parent": 0,
+      "user": 0,
+      "system": 0
+    },
+    "refused": {
+      "depth_limit": 0,
+      "concurrency_limit": 0,
+      "budget": 0
+    },
+    "by_type": {
+      "plan-critic": 1,
+      "code-reviewer": 1
+    }
+  },
+  "safety_stops": 0,
+  "is_error": false,
+  "num_turns": 6,
+  "subtype": "success",
+  "api_error_status": null,
+  "result": "The platform is built, and all 20 tests pass. `npm run typecheck` and `npm run lint` pass too.\n\n**Layout.** `src/` has `errors.ts`, `query.ts` (filter compile, sort), `store.ts`, `jobs.ts`, `platform.ts` and `index.ts`. The platform only uses the public `Store` and `Jobs` interfaces. To support `GET /jobs`, I added a `names()` method to `Jobs`.\n\n**Tests.** They are in `test/` and cover each module. One scale test runs 100k docs with indexed lookups and a 10k-op rollback. The whole suite takes about 1.3 s.\n\n**Choices to know about:**\n- **Test order:** I wrote the code before the tests rather than after, so no test was seen failing first.\n- **Plan critic:** It first ran before the plan file existed, so I re-sent it. Its second pass found nothing that needed a change.\n- **Unknown collection:** `get`, `find` and `count` on an unknown collection throw `NotFoundError`.\n- **Operands:** Operator operands must be primitives, otherwise `QueryError`. Empty `{}` values and `undefined` values are also `QueryError`.\n- **Transactions:** Creating a collection inside a transaction is undone on rollback.\n- **`enable(name)`:** Returns false for an unknown name. It clears only `consecutiveFailures`, so total `failures` is kept.\n- **`/tx` ops:** Update ops also accept an optional `expectedVersion`.\n- **Review fixes:** The reviewer found that a user with a role that isn't admin, editor or viewer got full access. That is now a 403. I fixed it and added a test.\n- **Left as is:** A `ttlField` name starting with `$` would make the sweep job fail, and `/query` runs both `find` and `count` when `limit`, `offset` or `sort` is given.",
+  "ttft_ms": 1346,
+  "type": "result",
+  "duration_ms": 19870,
+  "uuid": "0d1e1325-4b11-42fa-922d-4ba3a1193165",
+  "ttft_stream_ms": 680,
+  "time_to_request_ms": 12,
+  "time_to_request_phases_ms": {
+    "other": 0,
+    "system_prompt": 0,
+    "resume_other": 0,
+    "process_user_input": 1,
+    "input_attachments": 2,
+    "input_hooks": 0,
+    "conversation_append": 1,
+    "transcript_persist": 1,
+    "tool_pool_refresh": 1,
+    "init_message": 0,
+    "init_frame_send": 0,
+    "engine_pickup": 0,
+    "loop_entry": 1,
+    "message_prep": 0,
+    "model_config_wait": 0,
+    "autocompact": 0,
+    "request_announcements": 1,
+    "query_setup": 0,
+    "model_gates": 0,
+    "tool_schema_build": 1,
+    "message_normalization": 1,
+    "client_creation": 0,
+    "request_build": 2
+  },
+  "turn_start_resume_kind": "none",
+  "process_turn_index": 1,
+  "time_to_request_loop_lag_ms": 0,
+  "time_to_request_cpu_ms": 16,
+  "time_to_request_major_faults": 315,
+  "input_attachments_detail": {
+    "slowest_producer": "changed_files",
+    "slowest_producer_ms": 0,
+    "cpu_ms": 0,
+    "major_faults": 27,
+    "changed_files_reread": 0,
+    "setup_ms": 0,
+    "prompt_producers_ms": 0,
+    "ambient_start_ms": 1,
+    "ambient_wait_ms": 0,
+    "render_ms": 0,
+    "producers": 40,
+    "token_counts": 0
+  },
+  "tool_schema_build_detail": {
+    "betas_ms": 0,
+    "waits_ms": 0,
+    "placement_ms": 1,
+    "render_ms": 0,
+    "after_ms": 0,
+    "other_ms": 0,
+    "tools": 15,
+    "new_schemas": 0
+  },
+  "message_normalization_detail": {
+    "before_ms": 0,
+    "normalize_ms": 1,
+    "images_ms": 0,
+    "post_process_ms": 0,
+    "after_ms": 0,
+    "other_ms": 0,
+    "messages": 112,
+    "wire_messages": 40
+  },
+  "request_build_detail": {
+    "records_ms": 0,
+    "system_ms": 0,
+    "headers_ms": 0,
+    "cache_break_record_ms": 1,
+    "plans_ms": 0,
+    "retry_setup_ms": 0,
+    "sent_build_ms": 0,
+    "record_attempt_ms": 0,
+    "other_ms": 1,
+    "sent_build_safety_context_ms": 0,
+    "sent_build_cache_breakpoints_ms": 0,
+    "sent_build_surrogate_scan_ms": 0
+  },
+  "first_content_frame_ms": 680,
+  "queued_turn_count": 0,
+  "result_index": 1,
+  "credential_expires_at": "2026-12-26T00:58:34.242Z"
+}

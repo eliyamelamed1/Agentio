@@ -1,0 +1,176 @@
+{
+  "duration_api_ms": 70554,
+  "stop_reason": "end_turn",
+  "session_id": "9b6578da-79a4-4588-ad07-4c363bd6bdc3",
+  "total_cost_usd": 0.25465010000000005,
+  "usage": {
+    "input_tokens": 19,
+    "cache_creation_input_tokens": 23285,
+    "cache_read_input_tokens": 423261,
+    "output_tokens": 8873,
+    "output_tokens_details": {
+      "thinking_tokens": 743
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 23285,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 381,
+        "cache_read_input_tokens": 49700,
+        "cache_creation_input_tokens": 801,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 801
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "modelUsage": {
+    "claude-sonnet-5-5": {
+      "inputTokens": 29,
+      "outputTokens": 10374,
+      "cacheReadInputTokens": 454921,
+      "cacheCreationInputTokens": 28173,
+      "webSearchRequests": 0,
+      "costUSD": 0.25465010000000005,
+      "contextWindow": 1000000,
+      "maxOutputTokens": 128000,
+      "thinkingTokens": 1293,
+      "cacheCreationEphemeral5mInputTokens": 4888,
+      "cacheCreationEphemeral1hInputTokens": 23285,
+      "canonicalModel": "claude-sonnet-5-5",
+      "provider": "firstParty",
+      "costBasis": "list"
+    }
+  },
+  "permission_denials": [
+    {
+      "tool_name": "Bash",
+      "tool_use_id": "toolu_01PDKe8sPmHcapmwU5RAmFJF",
+      "tool_input": {
+        "command": "mkdir -p .lean && cat > .lean/PLAN.md <<'EOF'\n# Plan\nFiles: src/import.ts (importCsv, ImportResult), test/import.test.ts.\n- parse(text): one pass char scanner -> records {line, fields[]}. O(n). Tracks line = 1 + newlines seen before record start\n  (counts \\n inside quotes too; \\r\\n counts once). Empty line (no chars before the line end) skipped. Last record without newline ok.\n  Strips leading BOM. Unterminated quote: field runs to end of text. Text after a closing quote is appended.\n- Header: first record, names trimmed+lowercased, first occurrence wins; missing -> throw Error naming column.\n- Row checks in order: field count, date (regex + real calendar, leap years, year 0000 ok via UTC), amount (/^-?\\d+(\\.\\d{1,2})?$/,\n  integer math on strings, no float; \"-0\" -> 0), category empty, duplicate.\n  NOTE the task order: fields, date, amount, category, duplicate? Task lists date, amount, category, fields but says fields first: order = fields, date, amount, category, duplicate.\n- Duplicate: Map<key, line> of good rows, key = JSON of [date, description, category(lowercased), agorot]. O(1) each.\n- totals: plain object built with Object.create(null)-free Map->Object; category \"__proto__\" safe by using Object.defineProperty / Map then Object.fromEntries.\n- Scale: 200k rows must run < 2s.\nTests: each rule, CRLF, quoted comma/newline/\"\", line numbers across multiline records, empty lines, extra columns, header order/case/spaces,\nmissing column throws, first-error order, duplicate message line, negative/decimal amounts, leap day, __proto__ category, scale.\nEOF"
+      }
+    }
+  ],
+  "terminal_reason": "completed",
+  "fast_mode_state": "off",
+  "fast_mode_disabled_reason": "sdk_opt_in_required",
+  "subagent_stats": {
+    "spawned": 2,
+    "requested": {
+      "background": 0,
+      "foreground": 0,
+      "unset": 2
+    },
+    "started_in_background": 2,
+    "max_depth": 1,
+    "spawned_by_subagents": 0,
+    "completed": 2,
+    "failed": 0,
+    "killed": {
+      "parent": 0,
+      "user": 0,
+      "system": 0
+    },
+    "refused": {
+      "depth_limit": 0,
+      "concurrency_limit": 0,
+      "budget": 0
+    },
+    "by_type": {
+      "plan-critic": 2
+    }
+  },
+  "safety_stops": 0,
+  "is_error": false,
+  "num_turns": 12,
+  "subtype": "success",
+  "api_error_status": null,
+  "result": "`importCsv` is in `src/import.ts`, with 14 new tests in `test/import.test.ts`. The full suite (16 tests) passes, and `npm run typecheck` and `npm run lint` are clean. The tests include a 200k-row case that runs in well under 3 seconds. I did not commit anything.\n\nThe plan critic found no blockers. Its first run happened before the plan file existed, so I ran it again.\n\nChoices you may want to know about:\n- **Duplicates:** the comparison uses the cleaned values, so category case and `1` versus `1.00` don't make a row distinct. A bad row is never remembered as an earlier row.\n- **`-0`:** it becomes `0`, not `-0`.\n- **Totals:** the result is safe even for a category named `__proto__`.\n- **Header:** a leading BOM is ignored. If a column name appears twice, the first one is used.\n- **Odd quoting:** an unterminated quote runs to the end of the text. Text after a closing quote is kept as part of the field.\n- **Error messages:** a wrong field count says `expected N fields, got M`. A duplicate says `duplicate of row at line N`.",
+  "ttft_ms": 1336,
+  "type": "result",
+  "duration_ms": 68338,
+  "uuid": "323661e8-2292-4ac9-8412-704f57e4ca7c",
+  "ttft_stream_ms": 898,
+  "time_to_request_ms": 163,
+  "time_to_request_phases_ms": {
+    "other": 3,
+    "system_prompt": 94,
+    "resume_other": 0,
+    "process_user_input": 0,
+    "input_command": 6,
+    "input_hooks": 1,
+    "conversation_append": 0,
+    "transcript_persist": 13,
+    "tool_pool_refresh": 1,
+    "init_message": 21,
+    "init_frame_send": 2,
+    "engine_pickup": 0,
+    "loop_entry": 1,
+    "message_prep": 1,
+    "model_config_wait": 0,
+    "autocompact": 1,
+    "request_announcements": 2,
+    "query_setup": 1,
+    "model_gates": 0,
+    "tool_schema_build": 10,
+    "message_normalization": 1,
+    "client_creation": 1,
+    "request_build": 4
+  },
+  "turn_start_resume_kind": "none",
+  "process_turn_index": 0,
+  "time_to_request_loop_lag_ms": 9,
+  "time_to_request_cpu_ms": 219,
+  "time_to_request_major_faults": 2702,
+  "tool_schema_build_detail": {
+    "betas_ms": 0,
+    "waits_ms": 3,
+    "placement_ms": 1,
+    "render_ms": 6,
+    "after_ms": 0,
+    "other_ms": 0,
+    "tools": 15,
+    "new_schemas": 15
+  },
+  "message_normalization_detail": {
+    "before_ms": 0,
+    "normalize_ms": 1,
+    "images_ms": 0,
+    "post_process_ms": 0,
+    "after_ms": 0,
+    "other_ms": 0,
+    "messages": 13,
+    "wire_messages": 2
+  },
+  "request_build_detail": {
+    "records_ms": 0,
+    "system_ms": 1,
+    "headers_ms": 0,
+    "cache_break_record_ms": 1,
+    "plans_ms": 0,
+    "retry_setup_ms": 1,
+    "sent_build_ms": 1,
+    "record_attempt_ms": 0,
+    "other_ms": 0,
+    "sent_build_safety_context_ms": 0,
+    "sent_build_cache_breakpoints_ms": 0,
+    "sent_build_surrogate_scan_ms": 0
+  },
+  "first_content_frame_ms": 898,
+  "queued_turn_count": 0,
+  "result_index": 0,
+  "credential_expires_at": "2026-12-26T00:58:34.242Z"
+}

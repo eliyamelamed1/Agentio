@@ -1,0 +1,194 @@
+{
+  "duration_api_ms": 63310,
+  "stop_reason": "end_turn",
+  "session_id": "868b3761-df5f-4e31-b509-9317a20b2472",
+  "total_cost_usd": 0.22168670000000001,
+  "usage": {
+    "input_tokens": 13,
+    "cache_creation_input_tokens": 21581,
+    "cache_read_input_tokens": 284267,
+    "output_tokens": 10691,
+    "output_tokens_details": {
+      "thinking_tokens": 1499
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 21581,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 1,
+        "output_tokens": 511,
+        "cache_read_input_tokens": 48136,
+        "cache_creation_input_tokens": 661,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 661
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "modelUsage": {
+    "claude-sonnet-5-5": {
+      "inputTokens": 13,
+      "outputTokens": 10691,
+      "cacheReadInputTokens": 284267,
+      "cacheCreationInputTokens": 21581,
+      "webSearchRequests": 0,
+      "costUSD": 0.22168670000000001,
+      "contextWindow": 1000000,
+      "maxOutputTokens": 128000,
+      "thinkingTokens": 1499,
+      "cacheCreationEphemeral5mInputTokens": 0,
+      "cacheCreationEphemeral1hInputTokens": 21581,
+      "canonicalModel": "claude-sonnet-5-5",
+      "provider": "firstParty",
+      "costBasis": "list"
+    }
+  },
+  "permission_denials": [
+    {
+      "tool_name": "Bash",
+      "tool_use_id": "toolu_01LMSsWUmCiY3wFWLm7eBbUp",
+      "tool_input": {
+        "command": "cat > test/router.test.ts <<'EOF'\nimport assert from \"node:assert/strict\";\nimport { test } from \"node:test\";\nimport { createRouter } from \"../src/index.ts\";\n\nconst r1 = <T>(pats: [string, T][]) => {\n  const r = createRouter<T>();\n  for (const [p, v] of pats) r.add(p, v);\n  return r;\n};\n\ntest(\"static, root and size\", () => {\n  const r = r1([[\"/\", \"root\"], [\"/users\", \"u\"], [\"/v1.2/x\", \"v\"]]);\n  assert.equal(r.size(), 3);\n  assert.deepEqual(r.match(\"/\"), { value: \"root\", params: {} });\n  assert.deepEqual(r.match(\"/users\"), { value: \"u\", params: {} });\n  assert.deepEqual(r.match(\"/users/\"), { value: \"u\", params: {} });\n  assert.deepEqual(r.match(\"/v1.2/x\"), { value: \"v\", params: {} });\n  assert.equal(r.match(\"/Users\"), null);\n  assert.equal(r.match(\"/users/1\"), null);\n  assert.equal(r.match(\"users\"), null);\n  assert.equal(r.match(\"\"), null);\n});\n\ntest(\"trailing slash in pattern ignored\", () => {\n  const r = r1([[\"/users/\", 1]]);\n  assert.equal(r.match(\"/users\")?.value, 1);\n  assert.throws(() => r.add(\"/users\", 2));\n});\n\ntest(\"query and fragment stripped\", () => {\n  const r = r1([[\"/a\", 1]]);\n  assert.equal(r.match(\"/a?x=1\")?.value, 1);\n  assert.equal(r.match(\"/a#frag\")?.value, 1);\n  assert.equal(r.match(\"/a#x?y\")?.value, 1);\n  assert.equal(r.match(\"/a?x#y\")?.value, 1);\n  assert.equal(r.match(\"/a/?x\")?.value, 1);\n  assert.equal(r.match(\"?/a\"), null);\n});\n\ntest(\"params\", () => {\n  const r = r1([[\"/u/:id/p/:post_1\", \"x\"]]);\n  assert.deepEqual(r.match(\"/u/5/p/9\"), { value: \"x\", params: { id: \"5\", post_1: \"9\" } });\n  assert.equal(r.match(\"/u//p/9\"), null);\n  assert.equal(r.match(\"/u/5/p\"), null);\n  assert.deepEqual(r.match(\"/u/a%20b/p/%E4%BD%A0\")?.params, { id: \"a b\", post_1: \"你\" });\n  assert.deepEqual(r.match(\"/u/%zz/p/%E4\")?.params, { id: \"%zz\", post_1: \"%E4\" });\n});\n\ntest(\"wildcard needs one or more segments\", () => {\n  const r = r1([[\"/files/*\", \"w\"]]);\n  assert.deepEqual(r.match(\"/files/a/b/c\"), { value: \"w\", params: { \"*\": \"a/b/c\" } });\n  assert.deepEqual(r.match(\"/files/a/\"), { value: \"w\", params: { \"*\": \"a\" } });\n  assert.equal(r.match(\"/files\"), null);\n  assert.equal(r.match(\"/files/\"), null);\n  assert.equal(r.match(\"/files/a//b\"), null);\n  const root = r1([[\"/*\", \"all\"]]);\n  assert.equal(root.match(\"/\"), null);\n  assert.equal(root.match(\"/a\")?.params[\"*\"], \"a\");\n});\n\ntest(\"empty url segments never match\", () => {\n  const r = r1([[\"/a/:x/c\", 1], [\"/a/*\", 2]]);\n  assert.equal(r.match(\"/a//c\"), null);\n  assert.equal(r.match(\"//\"), null);\n  assert.equal(r.match(\"//a\"), null);\n});\n\ntest(\"precedence and backtracking\", () => {\n  const r = r1([[\"/a/b/c\", \"s\"], [\"/a/:x/d\", \"p\"], [\"/a/*\", \"w\"], [\"/:y/b/c\", \"q\"]]);\n  assert.equal(r.match(\"/a/b/c\")?.value, \"s\");\n  assert.deepEqual(r.match(\"/a/b/d\"), { value: \"p\", params: { x: \"b\" } });\n  assert.deepEqual(r.match(\"/a/b/e\"), { value: \"w\", params: { \"*\": \"b/e\" } });\n  assert.deepEqual(r.match(\"/z/b/c\"), { value: \"q\", params: { y: \"z\" } });\n  assert.equal(r.match(\"/a/b\")?.value, \"w\");\n});\n\ntest(\"param beats wildcard, then falls back\", () => {\n  const r = r1([[\"/:a\", \"p\"], [\"/*\", \"w\"]]);\n  assert.equal(r.match(\"/x\")?.value, \"p\");\n  assert.equal(r.match(\"/x/y\")?.value, \"w\");\n});\n\ntest(\"add validation\", () => {\n  const r = createRouter<number>();\n  for (const bad of [\"a\", \"\", \"/a//b\", \"/*/a\", \"/a/*/b\", \"/:\", \"/:a-b\", \"/:a/:a\", \"//\", \"/a//\"]) {\n    assert.throws(() => r.add(bad, 1), Error, bad);\n  }\n  assert.equal(r.size(), 0);\n  r.add(\"/u/:id\", 1);\n  assert.throws(() => r.add(\"/u/:name\", 2), Error);\n  r.add(\"/u/*\", 3);\n  assert.throws(() => r.add(\"/u/*\", 4), Error);\n  r.add(\"/u/:id/x\", 5);\n  assert.throws(() => r.add(\"/u/:q/x\", 6), Error);\n  assert.equal(r.size(), 3);\n  assert.equal(r.match(\"/u/1\")?.value, 1);\n  assert.equal(r.match(\"/u/1/x\")?.value, 5);\n});\n\ntest(\"failed add changes nothing\", () => {\n  const r = createRouter<number>();\n  assert.throws(() => r.add(\"/a/:x/:x\", 1));\n  assert.equal(r.match(\"/a/1/2\"), null);\n  r.add(\"/a/:x/:y\", 2);\n  assert.deepEqual(r.match(\"/a/1/2\")?.params, { x: \"1\", y: \"2\" });\n});\n\ntest(\"same names, different places: params named per pattern\", () => {\n  const r = r1([[\"/a/:x/b\", 1], [\"/a/:y/c\", 2]]);\n  assert.deepEqual(r.match(\"/a/1/b\")?.params, { x: \"1\" });\n  assert.deepEqual(r.match(\"/a/1/c\")?.params, { y: \"1\" });\n});\n\ntest(\"odd names are safe\", () => {\n  const r = r1([[\"/constructor\", 1], [\"/:__proto__\", 2]]);\n  assert.equal(r.match(\"/constructor\")?.value, 1);\n  const m = r.match(\"/toString\");\n  assert.equal(m?.value, 2);\n  assert.equal(Object.getOwnPropertyDescriptor(m?.params, \"__proto__\")?.value, \"toString\");\n});\n\ntest(\"fast with 20k patterns and 100k matches\", () => {\n  const r = createRouter<number>();\n  for (let i = 0; i < 20000; i++) {\n    r.add(i % 3 === 0 ? `/s${i}/:id/x` : i % 3 === 1 ? `/s${i}/*` : `/s${i}/y/z`, i);\n  }\n  const t = Date.now();\n  let hits = 0;\n  for (let i = 0; i < 100000; i++) {\n    const k = i % 20000;\n    const url = k % 3 === 0 ? `/s${k}/${i}/x` : k % 3 === 1 ? `/s${k}/a/b` : `/s${k}/y/z`;\n    if (r.match(url)?.value === k) hits++;\n  }\n  assert.equal(hits, 100000);\n  assert.ok(Date.now() - t < 2000, `took ${Date.now() - t}ms`);\n});\nEOF\nnpm test 2>&1 | tail -8"
+      }
+    },
+    {
+      "tool_name": "Bash",
+      "tool_use_id": "toolu_01UQnDTsw3jyr7xn8icMKNnj",
+      "tool_input": {
+        "command": "python - <<'EOF'\np='src/index.ts'\ns=open(p,encoding='utf8').read()\ns=s.replace(\"\"\"        let next = node.statics.get(s);\n        if (!next) node.statics.set(s, (next = newNode<T>()));\n        node = next;\"\"\",\"\"\"        let next = node.statics.get(s);\n        if (!next) {\n          next = newNode<T>();\n          node.statics.set(s, next);\n        }\n        node = next;\"\"\")\nopen(p,'w',encoding='utf8').write(s)\nEOF\nnpm run lint 2>&1 | tail -15; npm run typecheck 2>&1 | tail -3; npm test 2>&1 | grep -E \"^ℹ (pass|fail)\""
+      }
+    }
+  ],
+  "terminal_reason": "completed",
+  "fast_mode_state": "off",
+  "fast_mode_disabled_reason": "sdk_opt_in_required",
+  "subagent_stats": {
+    "spawned": 0,
+    "requested": {
+      "background": 0,
+      "foreground": 0,
+      "unset": 0
+    },
+    "started_in_background": 0,
+    "max_depth": 0,
+    "spawned_by_subagents": 0,
+    "completed": 0,
+    "failed": 0,
+    "killed": {
+      "parent": 0,
+      "user": 0,
+      "system": 0
+    },
+    "refused": {
+      "depth_limit": 0,
+      "concurrency_limit": 0,
+      "budget": 0
+    },
+    "by_type": {}
+  },
+  "safety_stops": 0,
+  "is_error": false,
+  "num_turns": 10,
+  "subtype": "success",
+  "api_error_status": null,
+  "result": "`createRouter` is in `src/index.ts` and the tests are in `test/router.test.ts`. All 13 tests pass, and typecheck and lint are clean. I wrote the tests first and ran them red, since the module didn't exist yet. I then wrote the code and ran the full suite.\n\n**How it works**\n- **Trie:** patterns go into a trie of segments. Each node has a map of static children, one parameter child and an optional wildcard. A match walks the url's segments, so the cost depends on the url's length, not on how many patterns exist.\n- **Order and backtracking:** at each segment it tries static, then parameter, then wildcard, and backs up when a branch dead-ends. `/a/b/d` therefore matches `/a/:x/d` even when `/a/b/c` exists.\n- **Atomic `add`:** all validation and the clash check run before anything is inserted, so a failed `add` changes nothing.\n- **Same shape:** parameter names aren't part of the trie, so `/u/:id` and `/u/:name` clash. `/u/:id` and `/u/*` don't.\n- **Performance:** the test adds 20,000 patterns and runs 100,000 matches in well under its 2-second limit.\n\n**Choices where the spec was silent**\n- A wildcard's value is the raw segments joined with `/`, not decoded. Only parameters are decoded.\n- `//` is rejected as a pattern and gives `null` as a url, because it has an empty segment.\n- A parameter named `__proto__` is stored as an ordinary property on `params`.",
+  "ttft_ms": 1496,
+  "type": "result",
+  "duration_ms": 71393,
+  "uuid": "05f03d34-40aa-4bc2-9bf1-a4893e6cabb6",
+  "ttft_stream_ms": 1074,
+  "time_to_request_ms": 202,
+  "time_to_request_phases_ms": {
+    "other": 4,
+    "system_prompt": 124,
+    "resume_other": 0,
+    "process_user_input": 2,
+    "input_attachments": 10,
+    "input_hooks": 2,
+    "conversation_append": 1,
+    "transcript_persist": 13,
+    "tool_pool_refresh": 1,
+    "init_message": 22,
+    "init_frame_send": 2,
+    "engine_pickup": 1,
+    "loop_entry": 2,
+    "message_prep": 1,
+    "model_config_wait": 0,
+    "autocompact": 1,
+    "request_announcements": 3,
+    "query_setup": 0,
+    "model_gates": 0,
+    "tool_schema_build": 7,
+    "message_normalization": 1,
+    "client_creation": 1,
+    "request_build": 4
+  },
+  "turn_start_resume_kind": "none",
+  "process_turn_index": 0,
+  "time_to_request_loop_lag_ms": 20,
+  "time_to_request_cpu_ms": 313,
+  "time_to_request_major_faults": 5376,
+  "input_attachments_detail": {
+    "slowest_producer": "skill_listing",
+    "slowest_producer_ms": 6,
+    "cpu_ms": 16,
+    "major_faults": 433,
+    "setup_ms": 0,
+    "prompt_producers_ms": 0,
+    "ambient_start_ms": 1,
+    "ambient_wait_ms": 5,
+    "render_ms": 1,
+    "producers": 45,
+    "token_counts": 0
+  },
+  "tool_schema_build_detail": {
+    "betas_ms": 0,
+    "waits_ms": 2,
+    "placement_ms": 1,
+    "render_ms": 4,
+    "after_ms": 0,
+    "other_ms": 0,
+    "tools": 15,
+    "new_schemas": 15
+  },
+  "message_normalization_detail": {
+    "before_ms": 0,
+    "normalize_ms": 0,
+    "images_ms": 0,
+    "post_process_ms": 1,
+    "after_ms": 0,
+    "other_ms": 0,
+    "messages": 11,
+    "wire_messages": 2
+  },
+  "request_build_detail": {
+    "records_ms": 0,
+    "system_ms": 1,
+    "headers_ms": 0,
+    "cache_break_record_ms": 1,
+    "plans_ms": 0,
+    "retry_setup_ms": 0,
+    "sent_build_ms": 2,
+    "record_attempt_ms": 0,
+    "other_ms": 0,
+    "sent_build_safety_context_ms": 0,
+    "sent_build_cache_breakpoints_ms": 0,
+    "sent_build_surrogate_scan_ms": 0
+  },
+  "first_content_frame_ms": 1074,
+  "queued_turn_count": 0,
+  "result_index": 0,
+  "credential_expires_at": "2026-12-26T00:58:34.242Z"
+}

@@ -1,0 +1,181 @@
+{
+  "duration_api_ms": 30187,
+  "stop_reason": "end_turn",
+  "session_id": "7935c92e-9f67-48a3-be72-cadc63f5437d",
+  "total_cost_usd": 0.2585285,
+  "usage": {
+    "input_tokens": 17,
+    "cache_creation_input_tokens": 42087,
+    "cache_read_input_tokens": 521865,
+    "output_tokens": 3796,
+    "output_tokens_details": {
+      "thinking_tokens": 730
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 42087,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 232,
+        "cache_read_input_tokens": 68110,
+        "cache_creation_input_tokens": 493,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 493
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "modelUsage": {
+    "claude-sonnet-5-5": {
+      "inputTokens": 17,
+      "outputTokens": 3796,
+      "cacheReadInputTokens": 521865,
+      "cacheCreationInputTokens": 42087,
+      "webSearchRequests": 0,
+      "costUSD": 0.2585285,
+      "contextWindow": 1000000,
+      "maxOutputTokens": 128000,
+      "thinkingTokens": 730,
+      "cacheCreationEphemeral5mInputTokens": 0,
+      "cacheCreationEphemeral1hInputTokens": 42087,
+      "canonicalModel": "claude-sonnet-5-5",
+      "provider": "firstParty",
+      "costBasis": "list"
+    }
+  },
+  "permission_denials": [
+    {
+      "tool_name": "Bash",
+      "tool_use_id": "toolu_012T5PWnf3kJ2UwbrfqQWXyz",
+      "tool_input": {
+        "command": "cd <HOME>/Desktop/eval/ablation-eval/results/main/runs/h-router-agentio/repo-mxvk5537 && mkdir -p .flow && cat > .flow/questions.json <<'EOF'\n{\n  \"title\": \"URL path router\",\n  \"readBack\": {\n    \"who\": \"Developers who call createRouter to map url paths to values.\",\n    \"examples\": [\n      \"When I add /users/:id and match /users/42 → I get the value and params {id: '42'}\",\n      \"When /a/b/c and /a/:x/d exist and I match /a/b/d → the second pattern wins\",\n      \"When I match /files/a/b/c against /files/* → params {'*': 'a/b/c'}\",\n      \"When I add /u/:id and then /u/:name → add throws and nothing changes\",\n      \"When I match /a//b or a url not starting with / → null\",\n      \"When 20,000 patterns exist → each match walks one path, not all patterns\"\n    ],\n    \"notDoing\": [\"No HTTP server, no method matching, no packages\", \"No regex or optional segments\"]\n  },\n  \"questions\": [\n    {\n      \"key\": \"wildcard-decode\",\n      \"label\": \"Wildcard value\",\n      \"group\": \"Behavior\",\n      \"question\": \"Should the wildcard value have its percent-escapes decoded?\",\n      \"example\": \"Url /f/a%20b/c matches /f/*. Is the value 'a%20b/c' or 'a b/c'?\",\n      \"pick\": \"raw\",\n      \"pickWhy\": \"The brief says decode only for parameters.\",\n      \"options\": [\n        {\"id\": \"raw\", \"title\": \"Keep as written\", \"pros\": [\"Follows the brief to the letter\"], \"cons\": [\"Caller must decode it\"]},\n        {\"id\": \"decoded\", \"title\": \"Decode each segment\", \"pros\": [\"Same as parameters\"], \"cons\": [\"Not what the brief says; '/' escapes could blur segments\"]}\n      ]\n    },\n    {\n      \"key\": \"star-inside\",\n      \"label\": \"Star inside text\",\n      \"group\": \"Scope\",\n      \"question\": \"How is a segment like 'a*' or 'x:y' treated?\",\n      \"example\": \"Pattern /a*/b is added. Is it an error or plain text?\",\n      \"pick\": \"static\",\n      \"pickWhy\": \"The brief: static is any text not starting with ':' and not exactly '*'.\",\n      \"options\": [\n        {\"id\": \"static\", \"title\": \"Plain static text\", \"pros\": [\"Matches the brief\"], \"cons\": [\"Might hide a typo\"]},\n        {\"id\": \"error\", \"title\": \"Throw an error\", \"pros\": [\"Catches typos\"], \"cons\": [\"Rejects what the brief allows\"]}\n      ]\n    }\n  ],\n  \"sure\": 92,\n  \"decided\": [\"Matching order, errors, trailing slash, query and hash rules are in the task text.\"]\n}\nEOF\nls .claude/skills/flow/*.js; node .claude/skills/flow/build-page.js questions 2>&1 | tail -15"
+      }
+    },
+    {
+      "tool_name": "Bash",
+      "tool_use_id": "toolu_01FUdVfRA1TVxH1TtW4T4ePa",
+      "tool_input": {
+        "command": "S=.claude/hooks/flow-state.js; node $S asked 2>&1 | tail -8; node $S serve 2>&1 | tail -8"
+      }
+    }
+  ],
+  "terminal_reason": "completed",
+  "fast_mode_state": "off",
+  "fast_mode_disabled_reason": "sdk_opt_in_required",
+  "subagent_stats": {
+    "spawned": 0,
+    "requested": {
+      "background": 0,
+      "foreground": 0,
+      "unset": 0
+    },
+    "started_in_background": 0,
+    "max_depth": 0,
+    "spawned_by_subagents": 0,
+    "completed": 0,
+    "failed": 0,
+    "killed": {
+      "parent": 0,
+      "user": 0,
+      "system": 0
+    },
+    "refused": {
+      "depth_limit": 0,
+      "concurrency_limit": 0,
+      "budget": 0
+    },
+    "by_type": {}
+  },
+  "safety_stops": 0,
+  "is_error": false,
+  "num_turns": 11,
+  "subtype": "success",
+  "api_error_status": null,
+  "result": "1 Interview (current) · 2 Plan · 3 Tests first · 4 Build · 5 Simplify · 6 Verify · 7 Review · 8 Retro · 9 Explain\n\nThe questions page is up: http://127.0.0.1:47100/?t=d1534eeaf2cb1232491485bd340819a276280601c920111d\n\nIt has 2 open questions: whether wildcard values get decoded, and how a segment like `a*` is treated. It also has the read-back of the behaviour I understood. I recommended \"keep as written\" for the first and \"plain static text\" for the second.\n\n🔴 Need you: confirm the read-back, answer the questions, then type `flow auto` or `flow plan`.",
+  "ttft_ms": 2250,
+  "type": "result",
+  "duration_ms": 33949,
+  "uuid": "ea841148-fb53-4873-8ef6-507c0de0a93e",
+  "ttft_stream_ms": 2132,
+  "time_to_request_ms": 573,
+  "time_to_request_phases_ms": {
+    "other": 5,
+    "system_prompt": 138,
+    "resume_other": 0,
+    "process_user_input": 1,
+    "input_command": 381,
+    "input_hooks": 0,
+    "conversation_append": 0,
+    "transcript_persist": 13,
+    "tool_pool_refresh": 1,
+    "init_message": 11,
+    "init_frame_send": 2,
+    "engine_pickup": 1,
+    "loop_entry": 0,
+    "message_prep": 1,
+    "model_config_wait": 1,
+    "autocompact": 2,
+    "request_announcements": 3,
+    "query_setup": 1,
+    "model_gates": 0,
+    "tool_schema_build": 8,
+    "message_normalization": 0,
+    "client_creation": 1,
+    "request_build": 3
+  },
+  "turn_start_resume_kind": "none",
+  "process_turn_index": 0,
+  "time_to_request_loop_lag_ms": 22,
+  "time_to_request_cpu_ms": 453,
+  "time_to_request_major_faults": 7345,
+  "tool_schema_build_detail": {
+    "betas_ms": 0,
+    "waits_ms": 3,
+    "placement_ms": 1,
+    "render_ms": 4,
+    "after_ms": 0,
+    "other_ms": 0,
+    "tools": 15,
+    "new_schemas": 15
+  },
+  "message_normalization_detail": {
+    "before_ms": 0,
+    "normalize_ms": 0,
+    "images_ms": 0,
+    "post_process_ms": 0,
+    "after_ms": 0,
+    "other_ms": 0,
+    "messages": 14,
+    "wire_messages": 2
+  },
+  "request_build_detail": {
+    "records_ms": 0,
+    "system_ms": 1,
+    "headers_ms": 0,
+    "cache_break_record_ms": 0,
+    "plans_ms": 1,
+    "retry_setup_ms": 0,
+    "sent_build_ms": 1,
+    "record_attempt_ms": 0,
+    "other_ms": 0,
+    "sent_build_safety_context_ms": 0,
+    "sent_build_cache_breakpoints_ms": 0,
+    "sent_build_surrogate_scan_ms": 0
+  },
+  "first_content_frame_ms": 2132,
+  "queued_turn_count": 0,
+  "result_index": 0,
+  "credential_expires_at": "2026-12-26T00:58:34.242Z"
+}

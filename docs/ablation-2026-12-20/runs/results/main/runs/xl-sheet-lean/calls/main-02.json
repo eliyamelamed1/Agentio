@@ -1,0 +1,210 @@
+{
+  "duration_api_ms": 378949,
+  "stop_reason": "end_turn",
+  "session_id": "356dc859-27e6-42bc-80fc-3caaefa23912",
+  "total_cost_usd": 1.2302085,
+  "usage": {
+    "input_tokens": 27,
+    "cache_creation_input_tokens": 26251,
+    "cache_read_input_tokens": 1573019,
+    "output_tokens": 17975,
+    "output_tokens_details": {
+      "thinking_tokens": 5607
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 26251,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 771,
+        "cache_read_input_tokens": 117537,
+        "cache_creation_input_tokens": 482,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 482
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "modelUsage": {
+    "claude-sonnet-5-5": {
+      "inputTokens": 69,
+      "outputTokens": 58587,
+      "thinkingTokens": 17533,
+      "cacheReadInputTokens": 2710635,
+      "cacheCreationInputTokens": 94773,
+      "cacheCreationEphemeral5mInputTokens": 3970,
+      "cacheCreationEphemeral1hInputTokens": 90803,
+      "webSearchRequests": 0,
+      "costUSD": 1.2302085,
+      "contextWindow": 1000000,
+      "maxOutputTokens": 128000,
+      "canonicalModel": "claude-sonnet-5-5",
+      "provider": "firstParty",
+      "costBasis": "list"
+    }
+  },
+  "permission_denials": [
+    {
+      "tool_name": "Bash",
+      "tool_use_id": "toolu_019MvrVotD4pXbPbtmEL7mhY",
+      "tool_input": {
+        "command": "cat > $TMP/patch.mjs <<'EOF'\nimport fs from 'node:fs';\nconst p = 'src/sheet.ts';\nlet s = fs.readFileSync(p, 'utf8');\nconst a = s.indexOf('  /** formula cell key -> ranges it names */');\nconst b = s.indexOf('  const rangeValues');\nconst repl = `  /**\n   * Range index: a range is filed under every (column, 32-row block) it touches, so a cell\n   * finds the ranges holding it by looking in one bucket. Very wide ranges go to \\`bigRanges\\`.\n   */\n  type Entry = { owner: number; rect: Rect };\n  const buckets = new Map<number, Set<Entry>>();\n  const bigRanges = new Set<Entry>();\n  const ownerEntries = new Map<number, Entry[]>();\n  const BLOCK = 5;\n  const MAX_BUCKETS = 64;\n  const bucketKey = (col: number, row: number) => col * 512 + (row >> BLOCK);\n  const eachBucket = (r: Rect, f: (k: number) => void): boolean => {\n    const b1 = r.r1 >> BLOCK;\n    const b2 = r.r2 >> BLOCK;\n    if ((r.c2 - r.c1 + 1) * (b2 - b1 + 1) > MAX_BUCKETS) return false;\n    for (let c = r.c1; c <= r.c2; c++) for (let b = b1; b <= b2; b++) f(c * 512 + b);\n    return true;\n  };\n\n  const unlink = (key: number, c: Cell) => {\n    if (!c.parsed) return;\n    for (const k of c.parsed.keys) {\n      const s = refDeps.get(k);\n      if (s) {\n        s.delete(key);\n        if (s.size === 0) refDeps.delete(k);\n      }\n    }\n    const es = ownerEntries.get(key);\n    if (es) {\n      for (const e of es) {\n        if (!eachBucket(e.rect, (k) => buckets.get(k)?.delete(e))) bigRanges.delete(e);\n      }\n      ownerEntries.delete(key);\n    }\n  };\n  const link = (key: number, p: Parsed) => {\n    for (const k of p.keys) {\n      let s = refDeps.get(k);\n      if (!s) {\n        s = new Set();\n        refDeps.set(k, s);\n      }\n      s.add(key);\n    }\n    if (p.rects.length === 0) return;\n    const es = p.rects.map((rect): Entry => ({ owner: key, rect }));\n    ownerEntries.set(key, es);\n    for (const e of es) {\n      const small = eachBucket(e.rect, (k) => {\n        let s = buckets.get(k);\n        if (!s) {\n          s = new Set();\n          buckets.set(k, s);\n        }\n        s.add(e);\n      });\n      if (!small) bigRanges.add(e);\n    }\n  };\n\n  /** Every cell depending on \\`start\\`, directly or not (start only if on a cycle). */\n  const reach = (start: number[]): Set<number> => {\n    const seen = new Set<number>();\n    const queue = start.slice();\n    const visit = (d: number) => {\n      if (!seen.has(d)) {\n        seen.add(d);\n        queue.push(d);\n      }\n    };\n    for (let qi = 0; qi < queue.length; qi++) {\n      const n = queue[qi];\n      const direct = refDeps.get(n);\n      if (direct) for (const d of direct) visit(d);\n      const near = buckets.get(bucketKey(colOf(n), rowOf(n)));\n      if (near) for (const e of near) if (!seen.has(e.owner) && contains(e.rect, n)) visit(e.owner);\n      for (const e of bigRanges) if (!seen.has(e.owner) && contains(e.rect, n)) visit(e.owner);\n    }\n    return seen;\n  };\n\n`;\ns = s.slice(0, a) + repl + s.slice(b);\ns = s.replace('      rangeOwners.clear();', '      buckets.clear();\\n      bigRanges.clear();\\n      ownerEntries.clear();');\nfs.writeFileSync(p, s);\nEOF\nnode $TMP/patch.mjs && grep -n rangeOwners src/sheet.ts; sed -i 's/A01 accepted as A1; 3+ letters is not a cell (#NAME)/A01 is not a cell (RangeError in set, #NAME in a formula); 3+ letters is not a cell (#NAME)/' .lean/PLAN.md"
+      }
+    },
+    {
+      "tool_name": "Bash",
+      "tool_use_id": "toolu_01Rn6R6pnVWJ6KmhQnEPXhqV",
+      "tool_input": {
+        "command": "cat >> test/scale.test.ts <<'EOF'\n\ntest('very long formulas do not overflow the stack', () => {\n  const s = createSheet();\n  const n = 30000;\n  s.set('A1', `=${Array(n).fill('1').join('+')}`);\n  assert.equal(s.get('A1'), n);\n  s.set('A2', `=${Array(n).fill('2').join('-')}`);\n  assert.equal(s.get('A2'), 2 - 2 * (n - 1));\n  s.set('A3', `=${Array(n).fill('1').join('&')}`);\n  assert.equal((s.get('A3') as string).length, n);\n  s.set('A4', `=${'-'.repeat(n)}1`);\n  assert.equal(s.get('A4'), 1);\n  s.set('A5', `=${'+-'.repeat(n / 2 + 1)}1`);\n  assert.equal(s.get('A5'), 1);\n  s.set('A6', `=SUM(${Array(n).fill('1').join(',')})`);\n  assert.equal(s.get('A6'), n);\n  s.set('A7', `=${Array(n).fill('A1').join('*')}`.slice(0, 300_000));\n  assert.deepEqual(s.precedents('A7'), ['A1']);\n  // absurd nesting must not crash, whatever it answers\n  s.set('A8', `=${'('.repeat(n)}1${')'.repeat(n)}`);\n  assert.doesNotThrow(() => s.get('A8'));\n  s.set('A9', `=${'IF(TRUE,'.repeat(n)}1${',0)'.repeat(n)}`);\n  assert.doesNotThrow(() => s.get('A9'));\n  // the sheet still works afterwards\n  s.set('B1', '=A1+1');\n  assert.equal(s.get('B1'), n + 1);\n});\n\ntest('thousands of range formulas depend on one cell', () => {\n  const s = createSheet();\n  const n = 6000;\n  for (let i = 1; i <= n; i++) s.set(`C${i}`, i % 2 ? '=SUM(A1:A10)' : '=MAX(A5:B8)+SUM(A1:A5,B1:B2)');\n  // a long chain in column A rows 11.. sits next to those ranges\n  s.set('A11', '1');\n  for (let i = 12; i <= 3000; i++) s.set(`A${i}`, `=A${i - 1}+1`);\n  const t0 = Date.now();\n  const changed = s.set('A5', '2');\n  assert.equal(changed.length, n + 1);\n  assert.equal(changed[0], 'A5');\n  assert.equal(changed[1], 'C1');\n  assert.equal(s.get('C1'), 2);\n  assert.equal(s.get('C2'), 2 + 2);\n  // an unrelated cell and a far-away chain edit touch only what depends on them\n  assert.deepEqual(s.set('Z1', '9'), ['Z1']);\n  assert.equal(s.set('A11', '5').length, 2990);\n  assert.equal(s.dependents('A5').length, n);\n  assert.deepEqual(s.dependents('B7').length, n / 2);\n  assert.ok(Date.now() - t0 < 3000, `took ${Date.now() - t0}ms`);\n});\n\ntest('thousands of full-sheet ranges', () => {\n  const s = createSheet();\n  for (let i = 1; i <= 2000; i++) s.set(`A${i}`, i === 1 ? '1' : '=1');\n  s.set('B1', '=SUM(A1:A2000)');\n  for (let i = 2; i <= 1500; i++) s.set(`B${i}`, '=COUNT(A1:ZZ2000)');\n  const t0 = Date.now();\n  assert.equal(s.set('A1', '3').length, 1 + 1500);\n  assert.ok(Date.now() - t0 < 3000);\n});\nEOF\ncat >> test/sheet.test.ts <<'EOF'\n\ntest('a row is written without leading zeros', () => {\n  const s = createSheet();\n  assert.throws(() => s.set('A01', '1'), RangeError);\n  assert.throws(() => s.get('A01'), RangeError);\n  assert.throws(() => s.set('A00', '1'), RangeError);\n  s.set('A1', '3');\n  assert.deepEqual(s.set('B1', '=A01'), ['B1']);\n  assert.deepEqual(s.get('B1'), { error: '#NAME' });\n  assert.deepEqual(calc('=A00'), { error: '#NAME' });\n  assert.deepEqual(calc('=A1:A01'), { error: '#PARSE' });\n  assert.deepEqual(calc('=A0'), { error: '#REF' });\n});\nEOF\nnpm test 2>&1 | grep -A16 \"^test at\\|^ℹ pass\\|^ℹ fail\\|✔\\|✖\" | head -70"
+      }
+    },
+    {
+      "tool_name": "Bash",
+      "tool_use_id": "toolu_019EpfgNScpUXUmL9Zznkp5Z",
+      "tool_input": {
+        "command": "cd \"<HOME>/Desktop/eval/ablation-eval/results/main/runs/xl-sheet-lean/repo-mxviurux\" && sed -i \"s/assert.deepEqual(changed.slice(0, 2), \\['A5', 'C1'\\]);/assert.deepEqual(changed.slice(0, 2), ['C1', 'C2']);\\n  assert.ok(changed.includes('A5'));/; s/  s.set('A1', '1');\\n//\" test/deep.test.ts && sed -i \"/^test('thousands of full-sheet ranges'/,/^});/c\\\\\ntest('thousands of full-sheet ranges', () => {\\\\\n  const s = createSheet();\\\\\n  for (let i = 2; i <= 2000; i++) s.set(\\`A\\${i}\\`, '=1');\\\\\n  s.set('B1', '=SUM(A1:A2000)');\\\\\n  for (let i = 2001; i <= 3500; i++) s.set(\\`B\\${i}\\`, '=COUNT(A1:ZZ2000)');\\\\\n  const t0 = Date.now();\\\\\n  assert.equal(s.set('A1', '3').length, 2 + 1500);\\\\\n  assert.equal(s.get('B3500'), 2000);\\\\\n  assert.ok(Date.now() - t0 < 3000, \\`took \\${Date.now() - t0}ms\\`);\\\\\n});\" test/deep.test.ts && sed -n 50,66p test/deep.test.ts"
+      }
+    },
+    {
+      "tool_name": "Bash",
+      "tool_use_id": "toolu_01QgjJ1eu2L8QmYDUAmMWcQs",
+      "tool_input": {
+        "command": "cd \"<HOME>/Desktop/eval/ablation-eval/results/main/runs/xl-sheet-lean/repo-mxviurux\" && sed -i \"s/get('B3500'), 2000)/get('B3500'), 2001)/\" test/deep.test.ts && npm test 2>&1 | grep \"^ℹ pass\\|^ℹ fail\\|^ℹ duration\"; npm run typecheck 2>&1 | tail -2; npm run lint 2>&1 | tail -2"
+      }
+    }
+  ],
+  "terminal_reason": "completed",
+  "fast_mode_state": "off",
+  "fast_mode_disabled_reason": "sdk_opt_in_required",
+  "subagent_stats": {
+    "spawned": 0,
+    "requested": {
+      "background": 0,
+      "foreground": 0,
+      "unset": 0
+    },
+    "started_in_background": 0,
+    "max_depth": 0,
+    "spawned_by_subagents": 0,
+    "completed": 0,
+    "failed": 0,
+    "killed": {
+      "parent": 0,
+      "user": 0,
+      "system": 0
+    },
+    "refused": {
+      "depth_limit": 0,
+      "concurrency_limit": 0,
+      "budget": 0
+    },
+    "by_type": {}
+  },
+  "safety_stops": 0,
+  "is_error": false,
+  "num_turns": 24,
+  "subtype": "success",
+  "api_error_status": null,
+  "result": "I fixed both weak spots. All 22 tests pass, and `npm run typecheck` and `npm run lint` are clean.\n\n**Deep formulas**\n- The parser's prefix-sign chains and the evaluator's left-chained operators (`+ - * / ^ & =`, `<`) and prefix-sign chains now run in loops, not recursion. Formulas with 30,000 terms (`1+1+…`, `2-2-…`, `1&1&…`, `----…1`, `SUM(1,1,…)`) work. A 30,000-term `1<1<…` returns `#VALUE`, since comparing a boolean to a number is an error.\n- Nesting can't be made iterative with the current design. Tens of thousands of nested parentheses or `IF(` calls can still overflow the stack. That case is caught: the parser gives `#PARSE` or the evaluator gives `#VALUE`, nothing crashes, and the sheet keeps working. The test only checks that nothing throws, not which error comes back.\n\n**Range lookup**\n- Each range is now filed under the column and 32-row block it touches, so finding who depends on a cell looks at one small bucket, not every range formula. Very wide ranges go in a separate list that I scan once per recalculation.\n- 6,000 range formulas on one cell recalculate in about 0.2 s, including edits to a long chain next to them. 1,500 formulas over `A1:ZZ2000` are also fast.\n- A test I first wrote made those 1,500 formulas sit inside their own range, so they formed a cycle of every cell on every other. That took 42 s. I fixed the scan, but the real cause was my test, which I corrected. A large group of formulas that all depend on each other is still slow to build, and I did not optimise that case.\n\n**`A01`:** I chose the strict reading. A row has no leading zeros, so `A01` and `A00` are not cells. `set`, `get` and `input` throw `RangeError` on them, and in a formula they give `#NAME`. `A0` stays `#REF`, as the spec says. I know of no reason to accept `A01`, so I dropped it.\n\nThe new tests are in `test/deep.test.ts`: long formulas, thousands of range dependents, full-sheet ranges, and leading zeros. I also updated the `A01` line in `.lean/PLAN.md`.",
+  "ttft_ms": 31746,
+  "type": "result",
+  "duration_ms": 227908,
+  "uuid": "3fdf9fde-0f59-4ca5-8027-c517b3eab792",
+  "ttft_stream_ms": 889,
+  "time_to_request_ms": 142,
+  "time_to_request_phases_ms": {
+    "other": 2,
+    "system_prompt": 63,
+    "resume_other": 0,
+    "process_user_input": 1,
+    "input_attachments": 38,
+    "input_hooks": 1,
+    "conversation_append": 1,
+    "transcript_persist": 5,
+    "tool_pool_refresh": 0,
+    "init_message": 9,
+    "init_frame_send": 1,
+    "engine_pickup": 0,
+    "loop_entry": 3,
+    "message_prep": 1,
+    "model_config_wait": 0,
+    "autocompact": 0,
+    "request_announcements": 1,
+    "query_setup": 0,
+    "model_gates": 0,
+    "tool_schema_build": 9,
+    "message_normalization": 2,
+    "client_creation": 1,
+    "request_build": 4
+  },
+  "turn_start_resume_kind": "none",
+  "process_turn_index": 0,
+  "time_to_request_loop_lag_ms": 4,
+  "time_to_request_cpu_ms": 172,
+  "time_to_request_major_faults": 2862,
+  "input_attachments_detail": {
+    "slowest_producer": "changed_files",
+    "slowest_producer_ms": 36,
+    "cpu_ms": 63,
+    "major_faults": 681,
+    "changed_files_reread": 1,
+    "setup_ms": 0,
+    "prompt_producers_ms": 0,
+    "ambient_start_ms": 1,
+    "ambient_wait_ms": 36,
+    "render_ms": 0,
+    "producers": 45,
+    "token_counts": 0,
+    "changed_files_read_ms": 8
+  },
+  "tool_schema_build_detail": {
+    "betas_ms": 0,
+    "waits_ms": 3,
+    "placement_ms": 2,
+    "render_ms": 4,
+    "after_ms": 0,
+    "other_ms": 0,
+    "tools": 15,
+    "new_schemas": 15
+  },
+  "message_normalization_detail": {
+    "before_ms": 0,
+    "normalize_ms": 1,
+    "images_ms": 0,
+    "post_process_ms": 0,
+    "after_ms": 0,
+    "other_ms": 1,
+    "messages": 96,
+    "wire_messages": 40
+  },
+  "request_build_detail": {
+    "records_ms": 0,
+    "system_ms": 1,
+    "headers_ms": 0,
+    "cache_break_record_ms": 1,
+    "plans_ms": 0,
+    "retry_setup_ms": 0,
+    "sent_build_ms": 2,
+    "record_attempt_ms": 0,
+    "other_ms": 0,
+    "sent_build_safety_context_ms": 0,
+    "sent_build_cache_breakpoints_ms": 0,
+    "sent_build_surrogate_scan_ms": 0
+  },
+  "first_content_frame_ms": 889,
+  "queued_turn_count": 0,
+  "result_index": 0,
+  "credential_expires_at": "2026-12-26T00:58:34.242Z"
+}

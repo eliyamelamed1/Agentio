@@ -1,0 +1,180 @@
+{
+  "duration_api_ms": 324954,
+  "stop_reason": "end_turn",
+  "session_id": "eba46dab-835c-43e5-8ad0-04a566d2652a",
+  "total_cost_usd": 1.3371477000000003,
+  "usage": {
+    "input_tokens": 1,
+    "cache_creation_input_tokens": 67198,
+    "cache_read_input_tokens": 27216,
+    "output_tokens": 493,
+    "output_tokens_details": {
+      "thinking_tokens": 0
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 67198,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 1,
+        "output_tokens": 493,
+        "cache_read_input_tokens": 27216,
+        "cache_creation_input_tokens": 67198,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 67198
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "modelUsage": {
+    "claude-sonnet-5-5": {
+      "inputTokens": 106,
+      "outputTokens": 47857,
+      "thinkingTokens": 11608,
+      "cacheReadInputTokens": 2646892,
+      "cacheCreationInputTokens": 157385,
+      "cacheCreationEphemeral5mInputTokens": 23909,
+      "cacheCreationEphemeral1hInputTokens": 133476,
+      "webSearchRequests": 0,
+      "costUSD": 1.3371477000000003,
+      "contextWindow": 1000000,
+      "maxOutputTokens": 128000,
+      "canonicalModel": "claude-sonnet-5-5",
+      "provider": "firstParty",
+      "costBasis": "list"
+    }
+  },
+  "permission_denials": [],
+  "terminal_reason": "completed",
+  "fast_mode_state": "off",
+  "fast_mode_disabled_reason": "sdk_opt_in_required",
+  "subagent_stats": {
+    "spawned": 0,
+    "requested": {
+      "background": 0,
+      "foreground": 0,
+      "unset": 0
+    },
+    "started_in_background": 0,
+    "max_depth": 0,
+    "spawned_by_subagents": 0,
+    "completed": 0,
+    "failed": 0,
+    "killed": {
+      "parent": 0,
+      "user": 0,
+      "system": 0
+    },
+    "refused": {
+      "depth_limit": 0,
+      "concurrency_limit": 0,
+      "budget": 0
+    },
+    "by_type": {}
+  },
+  "safety_stops": 0,
+  "is_error": false,
+  "num_turns": 1,
+  "subtype": "success",
+  "api_error_status": null,
+  "result": "- Project: tests run with `node --test` straight on `.ts` files (erasable syntax only, `.ts` import extensions), and the lint/format tool is biome 1.9.4. A script run by absolute path needs a `file:///C:/...` import URL on Windows.\n- Project: Bash heredocs and compound commands (`cd … && python - <<EOF`) get blocked by the permission checker, and that blocked the reviewer's probes too. Write files with Write or Edit and run one plain command.\n- Mistake: I wrote `.lean/PLAN.md` with a heredoc that failed to parse, and the critic reviewed a missing file. Rule: confirm the plan file exists before spawning the critic.\n- Mistake: I accepted \"ranges() must be O(n) anyway\" and finished without the user's real requirement of a fast call after every change. Rule: when the spec says a call must not go through all the ranges, design the output path (cache, shared frozen data, bulk copy) first, and put that call in the scale-test loop.\n- Mistake: a flat mirror array made inserts slow (the scale test went from 1.4 s to 7 s), and I only noticed because I re-ran the existing scale test. Rule: after adding a mirror structure, re-time every existing scale test.\n- Mistake: my first chunk test never reached the 1,024-per-chunk split limit, and my own test mutated a frozen pair. Rule: size tests above each internal threshold, and re-check old tests when a contract changes.",
+  "ttft_ms": 5994,
+  "type": "result",
+  "duration_ms": 6019,
+  "uuid": "959b1e08-0a40-40a9-b369-1fb5818fbd8d",
+  "ttft_stream_ms": 2108,
+  "time_to_request_ms": 137,
+  "time_to_request_phases_ms": {
+    "other": 2,
+    "system_prompt": 84,
+    "resume_other": 0,
+    "process_user_input": 1,
+    "input_attachments": 4,
+    "input_hooks": 0,
+    "conversation_append": 1,
+    "transcript_persist": 8,
+    "tool_pool_refresh": 1,
+    "init_message": 10,
+    "init_frame_send": 1,
+    "engine_pickup": 1,
+    "loop_entry": 2,
+    "message_prep": 1,
+    "model_config_wait": 0,
+    "autocompact": 1,
+    "request_announcements": 1,
+    "query_setup": 0,
+    "model_gates": 0,
+    "tool_schema_build": 12,
+    "message_normalization": 2,
+    "client_creation": 1,
+    "request_build": 4
+  },
+  "turn_start_resume_kind": "none",
+  "process_turn_index": 0,
+  "time_to_request_loop_lag_ms": 9,
+  "time_to_request_cpu_ms": 141,
+  "time_to_request_major_faults": 2386,
+  "input_attachments_detail": {
+    "slowest_producer": "todo_reminders",
+    "slowest_producer_ms": 2,
+    "cpu_ms": 0,
+    "major_faults": 13,
+    "changed_files_reread": 0,
+    "setup_ms": 0,
+    "prompt_producers_ms": 0,
+    "ambient_start_ms": 1,
+    "ambient_wait_ms": 1,
+    "render_ms": 0,
+    "producers": 45,
+    "token_counts": 0
+  },
+  "tool_schema_build_detail": {
+    "betas_ms": 0,
+    "waits_ms": 4,
+    "placement_ms": 1,
+    "render_ms": 7,
+    "after_ms": 0,
+    "other_ms": 0,
+    "tools": 15,
+    "new_schemas": 15
+  },
+  "message_normalization_detail": {
+    "before_ms": 0,
+    "normalize_ms": 2,
+    "images_ms": 0,
+    "post_process_ms": 0,
+    "after_ms": 0,
+    "other_ms": 0,
+    "messages": 190,
+    "wire_messages": 88
+  },
+  "request_build_detail": {
+    "records_ms": 0,
+    "system_ms": 1,
+    "headers_ms": 0,
+    "cache_break_record_ms": 1,
+    "plans_ms": 1,
+    "retry_setup_ms": 0,
+    "sent_build_ms": 1,
+    "record_attempt_ms": 0,
+    "other_ms": 0,
+    "sent_build_safety_context_ms": 0,
+    "sent_build_cache_breakpoints_ms": 0,
+    "sent_build_surrogate_scan_ms": 0
+  },
+  "first_content_frame_ms": 2108,
+  "queued_turn_count": 0,
+  "result_index": 0,
+  "credential_expires_at": "2026-12-26T00:58:34.242Z"
+}

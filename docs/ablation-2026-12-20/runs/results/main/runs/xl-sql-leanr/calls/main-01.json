@@ -1,0 +1,189 @@
+{
+  "duration_api_ms": 431934,
+  "stop_reason": "end_turn",
+  "session_id": "bc1fdae1-34b7-4a06-90c9-a754bafa5172",
+  "total_cost_usd": 1.2994037,
+  "usage": {
+    "input_tokens": 4,
+    "cache_creation_input_tokens": 1926,
+    "cache_read_input_tokens": 207293,
+    "output_tokens": 663,
+    "output_tokens_details": {
+      "thinking_tokens": 0
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 1926,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 553,
+        "cache_read_input_tokens": 104528,
+        "cache_creation_input_tokens": 163,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 163
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "modelUsage": {
+    "claude-sonnet-5-5": {
+      "inputTokens": 83,
+      "outputTokens": 67284,
+      "cacheReadInputTokens": 2078202,
+      "cacheCreationInputTokens": 120946,
+      "webSearchRequests": 0,
+      "costUSD": 1.2994037,
+      "contextWindow": 1000000,
+      "maxOutputTokens": 128000,
+      "thinkingTokens": 21381,
+      "cacheCreationEphemeral5mInputTokens": 43471,
+      "cacheCreationEphemeral1hInputTokens": 77475,
+      "canonicalModel": "claude-sonnet-5-5",
+      "provider": "firstParty",
+      "costBasis": "list"
+    }
+  },
+  "permission_denials": [],
+  "terminal_reason": "completed",
+  "fast_mode_state": "off",
+  "fast_mode_disabled_reason": "sdk_opt_in_required",
+  "origin": {
+    "kind": "task-notification",
+    "producer": "session-task",
+    "runId": "0mxvmu7yl-d93b833c"
+  },
+  "subagent_stats": {
+    "spawned": 2,
+    "requested": {
+      "background": 0,
+      "foreground": 0,
+      "unset": 2
+    },
+    "started_in_background": 2,
+    "max_depth": 1,
+    "spawned_by_subagents": 0,
+    "completed": 2,
+    "failed": 0,
+    "killed": {
+      "parent": 0,
+      "user": 0,
+      "system": 0
+    },
+    "refused": {
+      "depth_limit": 0,
+      "concurrency_limit": 0,
+      "budget": 0
+    },
+    "by_type": {
+      "plan-critic": 1,
+      "code-reviewer": 1
+    }
+  },
+  "safety_stops": 0,
+  "is_error": false,
+  "num_turns": 2,
+  "subtype": "success",
+  "api_error_status": null,
+  "result": "I built the SQL engine in `src/`: `query` and `SqlError` are exported from `src/index.ts`, and the tests are in `test/engine.test.ts`. I re-ran everything after the reviewer's fix. All 18 tests pass, and `npm run typecheck` and `npm run lint` are clean.\n\n- **Speed:** the reviewer's timings were fast. A 20k × 20k join on a key took about 0.1 s, `GROUP BY` over 200k rows 0.3–0.8 s, and `ORDER BY` over 200k rows 0.7–0.9 s. The joins use a hash lookup, not a pair-by-pair compare.\n- **Review fix:** a missing key could read a value from `Object.prototype` (for example a column named `constructor`) instead of null. It's fixed, with a test that fails without the fix.\n\nChoices the spec left open:\n- **No short-circuit:** both sides of `AND`, `OR` and `COALESCE` are always evaluated, so `FALSE AND 'a' + 1` is an error.\n- **`HAVING` without grouping:** a query with no `GROUP BY` and no aggregate treats `HAVING` as a plain row filter.\n- **Reserved words:** words like `order` or `desc` can't be used as bare column or alias names. After a dot (`t.order`) any name works.\n- **`DISTINCT` with `ORDER BY`:** a qualified column such as `t.a` is allowed if it is in the select list.\n- **`LIKE`:** `_` matches one code point, not one UTF-16 unit.\n\nThe plan is in `.lean/PLAN.md`. The plan critic found no blockers.",
+  "ttft_ms": 1272,
+  "type": "result",
+  "duration_ms": 13174,
+  "uuid": "72f0c868-1852-4bb8-9d3e-c0f5d08ebff8",
+  "ttft_stream_ms": 780,
+  "time_to_request_ms": 113,
+  "time_to_request_phases_ms": {
+    "other": 3,
+    "system_prompt": 1,
+    "resume_other": 0,
+    "process_user_input": 2,
+    "input_attachments": 69,
+    "input_hooks": 1,
+    "conversation_append": 1,
+    "transcript_persist": 6,
+    "tool_pool_refresh": 3,
+    "init_message": 1,
+    "init_frame_send": 1,
+    "engine_pickup": 1,
+    "loop_entry": 2,
+    "message_prep": 1,
+    "model_config_wait": 1,
+    "autocompact": 0,
+    "request_announcements": 2,
+    "query_setup": 0,
+    "model_gates": 0,
+    "tool_schema_build": 5,
+    "message_normalization": 5,
+    "client_creation": 2,
+    "request_build": 6
+  },
+  "turn_start_resume_kind": "none",
+  "process_turn_index": 1,
+  "time_to_request_loop_lag_ms": 28,
+  "time_to_request_cpu_ms": 125,
+  "time_to_request_major_faults": 1698,
+  "input_attachments_detail": {
+    "slowest_producer": "changed_files",
+    "slowest_producer_ms": 65,
+    "cpu_ms": 63,
+    "major_faults": 1459,
+    "changed_files_reread": 2,
+    "setup_ms": 0,
+    "prompt_producers_ms": 0,
+    "ambient_start_ms": 3,
+    "ambient_wait_ms": 64,
+    "render_ms": 0,
+    "producers": 40,
+    "token_counts": 0,
+    "changed_files_read_ms": 60
+  },
+  "tool_schema_build_detail": {
+    "betas_ms": 0,
+    "waits_ms": 3,
+    "placement_ms": 1,
+    "render_ms": 0,
+    "after_ms": 1,
+    "other_ms": 0,
+    "tools": 15,
+    "new_schemas": 0
+  },
+  "message_normalization_detail": {
+    "before_ms": 0,
+    "normalize_ms": 4,
+    "images_ms": 0,
+    "post_process_ms": 0,
+    "after_ms": 1,
+    "other_ms": 0,
+    "messages": 120,
+    "wire_messages": 45
+  },
+  "request_build_detail": {
+    "records_ms": 0,
+    "system_ms": 1,
+    "headers_ms": 0,
+    "cache_break_record_ms": 1,
+    "plans_ms": 0,
+    "retry_setup_ms": 1,
+    "sent_build_ms": 2,
+    "record_attempt_ms": 1,
+    "other_ms": 0,
+    "sent_build_safety_context_ms": 0,
+    "sent_build_cache_breakpoints_ms": 0,
+    "sent_build_surrogate_scan_ms": 0
+  },
+  "first_content_frame_ms": 781,
+  "queued_turn_count": 0,
+  "result_index": 1,
+  "credential_expires_at": "2026-12-26T00:58:34.242Z"
+}

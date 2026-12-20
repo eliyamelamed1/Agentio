@@ -1,0 +1,180 @@
+{
+  "duration_api_ms": 45573,
+  "stop_reason": "end_turn",
+  "session_id": "773a8805-30a0-405e-856e-10a8a61eeb2c",
+  "total_cost_usd": 0.3338793,
+  "usage": {
+    "input_tokens": 4,
+    "cache_creation_input_tokens": 7281,
+    "cache_read_input_tokens": 135848,
+    "output_tokens": 949,
+    "output_tokens_details": {
+      "thinking_tokens": 187
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 7281,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 364,
+        "cache_read_input_tokens": 68376,
+        "cache_creation_input_tokens": 6377,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 6377
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "modelUsage": {
+    "claude-sonnet-5-5": {
+      "inputTokens": 25,
+      "outputTokens": 6340,
+      "thinkingTokens": 971,
+      "cacheReadInputTokens": 774813,
+      "cacheCreationInputTokens": 48237,
+      "cacheCreationEphemeral5mInputTokens": 0,
+      "cacheCreationEphemeral1hInputTokens": 48237,
+      "webSearchRequests": 0,
+      "costUSD": 0.3338793,
+      "contextWindow": 1000000,
+      "maxOutputTokens": 128000,
+      "canonicalModel": "claude-sonnet-5-5",
+      "provider": "firstParty",
+      "costBasis": "list"
+    }
+  },
+  "permission_denials": [],
+  "terminal_reason": "completed",
+  "fast_mode_state": "off",
+  "fast_mode_disabled_reason": "sdk_opt_in_required",
+  "subagent_stats": {
+    "spawned": 0,
+    "requested": {
+      "background": 0,
+      "foreground": 0,
+      "unset": 0
+    },
+    "started_in_background": 0,
+    "max_depth": 0,
+    "spawned_by_subagents": 0,
+    "completed": 0,
+    "failed": 0,
+    "killed": {
+      "parent": 0,
+      "user": 0,
+      "system": 0
+    },
+    "refused": {
+      "depth_limit": 0,
+      "concurrency_limit": 0,
+      "budget": 0
+    },
+    "by_type": {}
+  },
+  "safety_stops": 0,
+  "is_error": false,
+  "num_turns": 3,
+  "subtype": "success",
+  "api_error_status": null,
+  "result": "1 Interview (current) · 2 Plan · 3 Tests · 4 Build · 5 Simplify · 6 Verify · 7 Review · 8 Retro · 9 Explain\n\nI wrote your picks and the read-back to `.flow/DECISIONS.md`. `STATE next` refused to leave the interview because no mode is set. The system only accepts the whole message `flow auto` as the mode pick, and yours had other words with it. I won't set the mode myself.\n\n🔴 Need you: send the message `flow auto` alone",
+  "ttft_ms": 3381,
+  "type": "result",
+  "duration_ms": 8363,
+  "uuid": "323f08c7-0c7d-4a01-8ec6-64e0609a01f4",
+  "ttft_stream_ms": 1329,
+  "time_to_request_ms": 568,
+  "time_to_request_phases_ms": {
+    "other": 5,
+    "system_prompt": 81,
+    "resume_other": 0,
+    "process_user_input": 1,
+    "input_attachments": 5,
+    "input_hooks": 408,
+    "conversation_append": 1,
+    "transcript_persist": 6,
+    "tool_pool_refresh": 1,
+    "init_message": 13,
+    "init_frame_send": 1,
+    "engine_pickup": 1,
+    "loop_entry": 7,
+    "message_prep": 9,
+    "model_config_wait": 0,
+    "autocompact": 1,
+    "request_announcements": 2,
+    "query_setup": 1,
+    "model_gates": 0,
+    "tool_schema_build": 13,
+    "message_normalization": 1,
+    "client_creation": 2,
+    "request_build": 9
+  },
+  "turn_start_resume_kind": "none",
+  "process_turn_index": 0,
+  "time_to_request_loop_lag_ms": 11,
+  "time_to_request_cpu_ms": 219,
+  "time_to_request_major_faults": 3663,
+  "input_attachments_detail": {
+    "slowest_producer": "changed_files",
+    "slowest_producer_ms": 3,
+    "cpu_ms": 0,
+    "major_faults": 19,
+    "changed_files_reread": 0,
+    "setup_ms": 0,
+    "prompt_producers_ms": 0,
+    "ambient_start_ms": 1,
+    "ambient_wait_ms": 2,
+    "render_ms": 0,
+    "producers": 45,
+    "token_counts": 0
+  },
+  "tool_schema_build_detail": {
+    "betas_ms": 0,
+    "waits_ms": 5,
+    "placement_ms": 1,
+    "render_ms": 6,
+    "after_ms": 1,
+    "other_ms": 0,
+    "tools": 15,
+    "new_schemas": 15
+  },
+  "message_normalization_detail": {
+    "before_ms": 0,
+    "normalize_ms": 1,
+    "images_ms": 0,
+    "post_process_ms": 0,
+    "after_ms": 0,
+    "other_ms": 0,
+    "messages": 56,
+    "wire_messages": 28
+  },
+  "request_build_detail": {
+    "records_ms": 0,
+    "system_ms": 1,
+    "headers_ms": 1,
+    "cache_break_record_ms": 4,
+    "plans_ms": 1,
+    "retry_setup_ms": 0,
+    "sent_build_ms": 2,
+    "record_attempt_ms": 0,
+    "other_ms": 0,
+    "sent_build_safety_context_ms": 0,
+    "sent_build_cache_breakpoints_ms": 0,
+    "sent_build_surrogate_scan_ms": 1
+  },
+  "first_content_frame_ms": 1329,
+  "queued_turn_count": 0,
+  "result_index": 0,
+  "credential_expires_at": "2026-12-26T00:58:34.242Z"
+}

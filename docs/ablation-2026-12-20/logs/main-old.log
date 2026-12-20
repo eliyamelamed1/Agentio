@@ -1,0 +1,18 @@
+2026-12-20T07:13:01.605Z round 1
+== s-cart-total (agentio, plain, lean, leanr at the same time)
+s-cart-total lean: 6/6 hidden, 94 lines, 1 min, 369225 tokens, $0.17
+s-cart-total leanr: 6/6 hidden, 125 lines, 2 min, 656031 tokens, $0.41
+== m-ledger-import (agentio, plain, lean, leanr at the same time)
+m-ledger-import lean: 7/7 hidden, 271 lines, 1 min, 493497 tokens, $0.25
+m-ledger-import leanr: 7/7 hidden, 255 lines, 2 min, 697430 tokens, $0.34
+== l-scheduler (agentio, plain, lean, leanr at the same time)
+l-scheduler lean: 12/12 hidden, 600 lines, 3 min, 1076393 tokens, $0.61
+l-scheduler leanr: 12/12 hidden, 731 lines, 5 min, 1987092 tokens, $0.91
+== candy-jar (agentio, plain, lean, leanr at the same time)
+candy-jar lean: 9/9 hidden, 321 lines, 3 min, 1402676 tokens, $0.63
+candy-jar leanr: 9/9 hidden, 318 lines, 4 min, 1890964 tokens, $0.75
+== xl-sheet (agentio, plain, lean, leanr at the same time)
+xl-sheet lean: 30/30 hidden, 1751 lines, 13 min, 4592678 tokens, $1.94
+xl-sheet leanr: 29/30 hidden, 2055 lines, 19 min, 5913201 tokens, $2.84
+all runs done
+finished

@@ -1,0 +1,174 @@
+{
+  "duration_api_ms": 35206,
+  "stop_reason": "end_turn",
+  "session_id": "75505bea-9c51-42e6-a1a1-e454f04c2a13",
+  "total_cost_usd": 0.24801300000000007,
+  "usage": {
+    "input_tokens": 17,
+    "cache_creation_input_tokens": 37813,
+    "cache_read_input_tokens": 491070,
+    "output_tokens": 4762,
+    "output_tokens_details": {
+      "thinking_tokens": 795
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 37813,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 260,
+        "cache_read_input_tokens": 63943,
+        "cache_creation_input_tokens": 386,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 386
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "modelUsage": {
+    "claude-sonnet-5-5": {
+      "inputTokens": 17,
+      "outputTokens": 4762,
+      "cacheReadInputTokens": 491070,
+      "cacheCreationInputTokens": 37813,
+      "webSearchRequests": 0,
+      "costUSD": 0.24801300000000007,
+      "contextWindow": 1000000,
+      "maxOutputTokens": 128000,
+      "thinkingTokens": 795,
+      "cacheCreationEphemeral5mInputTokens": 0,
+      "cacheCreationEphemeral1hInputTokens": 37813,
+      "canonicalModel": "claude-sonnet-5-5",
+      "provider": "firstParty",
+      "costBasis": "list"
+    }
+  },
+  "permission_denials": [
+    {
+      "tool_name": "Bash",
+      "tool_use_id": "toolu_01LKqKpqGYP2xZcAnS17bj4u",
+      "tool_input": {
+        "command": "cd /c/Users/user/Desktop/eval/ablation-eval/results/main/runs/h-pq-agentio/repo-mxvj22tx && cat > .flow/questions.json <<'EOF'\n{\n  \"title\": \"Job queue: last open choices\",\n  \"readBack\": {\n    \"who\": \"Code that schedules jobs and reads a clock.\",\n    \"examples\": [\n      \"When a job is pushed with a deadline that is already reached → it is not added and push returns normally\",\n      \"When two jobs have the same priority → the one that entered first comes out first\",\n      \"When setPriority is called on a waiting job → it goes behind every job of that priority, even with the same number\",\n      \"When a job's deadline passes → size, has, ids, peek and pop ignore it without anyone calling pop\",\n      \"When an id was popped, cancelled or expired → it can be pushed again\",\n      \"When a priority or deadline is NaN → push or setPriority throws RangeError and changes nothing\"\n    ],\n    \"notDoing\": [\"No timers or callbacks when a job expires\", \"No packages\", \"No bulk or async methods\"]\n  },\n  \"questions\": [\n    {\n      \"key\": \"infdeadline\",\n      \"label\": \"Infinite deadline\",\n      \"group\": \"Behavior\",\n      \"question\": \"What do deadline Infinity and -Infinity mean?\",\n      \"example\": \"A caller passes Infinity to say 'no deadline' and another passes -Infinity by mistake.\",\n      \"pick\": \"natural\",\n      \"pickWhy\": \"Follows the rule now >= deadline with no special cases.\",\n      \"options\": [\n        { \"id\": \"natural\", \"title\": \"Infinity never expires, -Infinity is expired at once\", \"pros\": [\"No special rule to explain\"], \"cons\": [\"-Infinity job is silently dropped\"] },\n        { \"id\": \"reject\", \"title\": \"Throw RangeError for both\", \"pros\": [\"Catches mistakes early\"], \"cons\": [\"Goes beyond what was asked\"] }\n      ]\n    },\n    {\n      \"key\": \"checkorder\",\n      \"label\": \"Which error first\",\n      \"group\": \"Behavior\",\n      \"question\": \"A push has a duplicate id and a NaN priority. Which error wins?\",\n      \"example\": \"push('a', x, NaN) while 'a' is already waiting.\",\n      \"pick\": \"range\",\n      \"pickWhy\": \"Bad input is checked before the queue state.\",\n      \"options\": [\n        { \"id\": \"range\", \"title\": \"RangeError (check the numbers first)\", \"pros\": [\"Input check is independent of state\"], \"cons\": [\"None worth noting\"] },\n        { \"id\": \"dup\", \"title\": \"Error for the duplicate id first\", \"pros\": [\"Simple order of checks\"], \"cons\": [\"Hides the bad number\"] }\n      ]\n    },\n    {\n      \"key\": \"expiredpush\",\n      \"label\": \"Expired duplicate\",\n      \"group\": \"Scope\",\n      \"question\": \"Pushing an id that is waiting, with a deadline already reached: throw or return?\",\n      \"example\": \"'a' is waiting; push('a', y, 1, 0) arrives with an expired deadline.\",\n      \"pick\": \"throw\",\n      \"pickWhy\": \"The id is in the queue, so the duplicate rule applies first.\",\n      \"options\": [\n        { \"id\": \"throw\", \"title\": \"Throw the duplicate-id Error\", \"pros\": [\"Duplicate rule has no exception\"], \"cons\": [\"Throws for a job that would not be added\"] },\n        { \"id\": \"quiet\", \"title\": \"Return quietly, change nothing\", \"pros\": [\"Expired pushes are always harmless\"], \"cons\": [\"Hides a clash of ids\"] }\n      ]\n    }\n  ],\n  \"sure\": 90,\n  \"decided\": [\"Order by priority, then entry time\", \"Expired at now >= deadline\", \"setPriority always re-enters the job\", \"Fast with 100,000 jobs, no packages\"]\n}\nEOF\nnode .claude/skills/flow/build-page.js --help 2>&1 | head -5; cat .claude/hooks/flow-state.js | grep -n \"PAGE\" | head"
+      }
+    }
+  ],
+  "terminal_reason": "completed",
+  "fast_mode_state": "off",
+  "fast_mode_disabled_reason": "sdk_opt_in_required",
+  "subagent_stats": {
+    "spawned": 0,
+    "requested": {
+      "background": 0,
+      "foreground": 0,
+      "unset": 0
+    },
+    "started_in_background": 0,
+    "max_depth": 0,
+    "spawned_by_subagents": 0,
+    "completed": 0,
+    "failed": 0,
+    "killed": {
+      "parent": 0,
+      "user": 0,
+      "system": 0
+    },
+    "refused": {
+      "depth_limit": 0,
+      "concurrency_limit": 0,
+      "budget": 0
+    },
+    "by_type": {}
+  },
+  "safety_stops": 0,
+  "is_error": false,
+  "num_turns": 10,
+  "subtype": "success",
+  "api_error_status": null,
+  "result": "1 Interview (current) · 2 Plan · 3 Tests · 4 Build · 5 Simplify · 6 Verify · 7 Review · 8 Retro · 9 Explain\n\nThe questions page is built. It has 3 questions, each with a recommended pick:\n- **Infinite deadline:** I recommend that Infinity never expires and -Infinity is expired at once.\n- **Which error first:** I recommend that a bad number throws RangeError before the duplicate-id check.\n- **Expired duplicate:** I recommend that pushing a waiting id throws, even if its deadline has already passed.\n\nThe page is at `.flow/questions.html`. Open it, answer the questions, and paste the copied line here.\n\n🔴 Need you: confirm the behaviour lines and answer the questions page",
+  "ttft_ms": 2708,
+  "type": "result",
+  "duration_ms": 39257,
+  "uuid": "abc2966c-4f7f-4b4d-a3c4-7477ca5bb82d",
+  "ttft_stream_ms": 2450,
+  "time_to_request_ms": 727,
+  "time_to_request_phases_ms": {
+    "other": 7,
+    "system_prompt": 189,
+    "resume_other": 0,
+    "process_user_input": 2,
+    "input_command": 495,
+    "input_hooks": 0,
+    "conversation_append": 0,
+    "transcript_persist": 5,
+    "tool_pool_refresh": 1,
+    "init_message": 9,
+    "init_frame_send": 2,
+    "engine_pickup": 0,
+    "loop_entry": 0,
+    "message_prep": 2,
+    "model_config_wait": 0,
+    "autocompact": 1,
+    "request_announcements": 4,
+    "query_setup": 0,
+    "model_gates": 0,
+    "tool_schema_build": 6,
+    "message_normalization": 1,
+    "client_creation": 1,
+    "request_build": 2
+  },
+  "turn_start_resume_kind": "none",
+  "process_turn_index": 0,
+  "time_to_request_loop_lag_ms": 16,
+  "time_to_request_cpu_ms": 547,
+  "time_to_request_major_faults": 4279,
+  "tool_schema_build_detail": {
+    "betas_ms": 0,
+    "waits_ms": 2,
+    "placement_ms": 1,
+    "render_ms": 3,
+    "after_ms": 0,
+    "other_ms": 0,
+    "tools": 15,
+    "new_schemas": 15
+  },
+  "message_normalization_detail": {
+    "before_ms": 0,
+    "normalize_ms": 0,
+    "images_ms": 0,
+    "post_process_ms": 0,
+    "after_ms": 0,
+    "other_ms": 1,
+    "messages": 14,
+    "wire_messages": 2
+  },
+  "request_build_detail": {
+    "records_ms": 0,
+    "system_ms": 1,
+    "headers_ms": 0,
+    "cache_break_record_ms": 0,
+    "plans_ms": 1,
+    "retry_setup_ms": 0,
+    "sent_build_ms": 0,
+    "record_attempt_ms": 0,
+    "other_ms": 0,
+    "sent_build_safety_context_ms": 0,
+    "sent_build_cache_breakpoints_ms": 0,
+    "sent_build_surrogate_scan_ms": 0
+  },
+  "first_content_frame_ms": 2450,
+  "queued_turn_count": 0,
+  "result_index": 0,
+  "credential_expires_at": "2026-12-26T00:58:34.242Z"
+}

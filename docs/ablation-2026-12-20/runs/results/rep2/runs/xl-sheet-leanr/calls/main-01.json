@@ -1,0 +1,189 @@
+{
+  "duration_api_ms": 552321,
+  "stop_reason": "end_turn",
+  "session_id": "b8063be6-15b8-4652-8fb9-b3d91ba4c5ec",
+  "total_cost_usd": 1.6250586999999992,
+  "usage": {
+    "input_tokens": 4,
+    "cache_creation_input_tokens": 2695,
+    "cache_read_input_tokens": 217815,
+    "output_tokens": 809,
+    "output_tokens_details": {
+      "thinking_tokens": 0
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 2695,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 696,
+        "cache_read_input_tokens": 110172,
+        "cache_creation_input_tokens": 166,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 166
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "modelUsage": {
+    "claude-sonnet-5-5": {
+      "inputTokens": 118,
+      "outputTokens": 80203,
+      "cacheReadInputTokens": 3527697,
+      "cacheCreationInputTokens": 138136,
+      "webSearchRequests": 0,
+      "costUSD": 1.6250586999999992,
+      "contextWindow": 1000000,
+      "maxOutputTokens": 128000,
+      "thinkingTokens": 30611,
+      "cacheCreationEphemeral5mInputTokens": 55014,
+      "cacheCreationEphemeral1hInputTokens": 83122,
+      "canonicalModel": "claude-sonnet-5-5",
+      "provider": "firstParty",
+      "costBasis": "list"
+    }
+  },
+  "permission_denials": [],
+  "terminal_reason": "completed",
+  "fast_mode_state": "off",
+  "fast_mode_disabled_reason": "sdk_opt_in_required",
+  "origin": {
+    "kind": "task-notification",
+    "producer": "session-task",
+    "runId": "0mxvmy4dz-e2a973f8"
+  },
+  "subagent_stats": {
+    "spawned": 2,
+    "requested": {
+      "background": 0,
+      "foreground": 0,
+      "unset": 2
+    },
+    "started_in_background": 2,
+    "max_depth": 1,
+    "spawned_by_subagents": 0,
+    "completed": 1,
+    "failed": 0,
+    "killed": {
+      "parent": 0,
+      "user": 0,
+      "system": 0
+    },
+    "refused": {
+      "depth_limit": 0,
+      "concurrency_limit": 0,
+      "budget": 0
+    },
+    "by_type": {
+      "plan-critic": 1,
+      "code-reviewer": 1
+    }
+  },
+  "safety_stops": 0,
+  "is_error": false,
+  "num_turns": 2,
+  "subtype": "success",
+  "api_error_status": null,
+  "result": "The spreadsheet engine is built and exported from `src/index.ts`. I re-ran everything after the review: 18 tests pass, and `typecheck` and `lint` are clean.\n\nThe reviewer found and fixed two bugs and added a test for each:\n- **Slow range lookups:** finding the formulas that depend on a cell was too slow when thousands of formulas each held a range, such as 9,000 prefix sums. It now uses an index. Building that sheet took 1.8s before and about 0.5s after.\n- **Stale `#CYCLE`:** a cell that had left a cycle could keep `#CYCLE` when another cycle replaced the one it was on. It is now always recomputed.\n\nThe scale cases pass:\n- A 9,000-formula chain.\n- A wide `SUM` over a near-empty sheet.\n- A 9,000-cell ring.\n- A CSV round-trip.\n\nChoices the spec left open, which you may want to check:\n- `AND` and `OR` pass on an error found inside a range. The spec doesn't say.\n- Cell names with a leading zero (`A01`) are not cells. In a formula they give `#REF`, and in `set` they throw `RangeError`.\n- A CSV field counts as outside the grid whenever its position is past column ZZ or row 9999, even if it is empty.\n- A function call with the wrong number of arguments gives `#VALUE` before any argument is evaluated.\n\nTwo cases are still quadratic:\n- **Chains set in dependency order:** building a chain where each new cell already has a long chain of dependents, like `A1=A2`, `A2=A3`, … set top-down. A 9,000-cell ring built that way took about 36 seconds. The chain where each cell adds 1 to the one above is fast in either build order.\n- **Many cyclic cells sharing one range:** a large group of cells on a cycle that all hold the same range.\n\nThe `plan-critic` never reviewed the plan. My first write of `.lean/PLAN.md` failed, and the critic's reply said the file was missing. I resent it after the file existed but got no review back, so I wrote the tests and code without it.",
+  "ttft_ms": 1385,
+  "type": "result",
+  "duration_ms": 21471,
+  "uuid": "44be0608-591d-4634-86e7-71a026fd1e58",
+  "ttft_stream_ms": 970,
+  "time_to_request_ms": 155,
+  "time_to_request_phases_ms": {
+    "other": 14,
+    "system_prompt": 3,
+    "resume_other": 0,
+    "process_user_input": 5,
+    "input_attachments": 48,
+    "input_hooks": 5,
+    "conversation_append": 2,
+    "transcript_persist": 6,
+    "tool_pool_refresh": 8,
+    "init_message": 4,
+    "init_frame_send": 1,
+    "engine_pickup": 2,
+    "loop_entry": 3,
+    "message_prep": 2,
+    "model_config_wait": 1,
+    "autocompact": 1,
+    "request_announcements": 3,
+    "query_setup": 1,
+    "model_gates": 1,
+    "tool_schema_build": 20,
+    "message_normalization": 8,
+    "client_creation": 4,
+    "request_build": 13
+  },
+  "turn_start_resume_kind": "none",
+  "process_turn_index": 1,
+  "time_to_request_loop_lag_ms": 55,
+  "time_to_request_cpu_ms": 203,
+  "time_to_request_major_faults": 535,
+  "input_attachments_detail": {
+    "slowest_producer": "changed_files",
+    "slowest_producer_ms": 39,
+    "cpu_ms": 78,
+    "major_faults": 216,
+    "changed_files_reread": 1,
+    "setup_ms": 0,
+    "prompt_producers_ms": 0,
+    "ambient_start_ms": 6,
+    "ambient_wait_ms": 39,
+    "render_ms": 1,
+    "producers": 40,
+    "token_counts": 0,
+    "changed_files_read_ms": 27
+  },
+  "tool_schema_build_detail": {
+    "betas_ms": 1,
+    "waits_ms": 13,
+    "placement_ms": 2,
+    "render_ms": 2,
+    "after_ms": 2,
+    "other_ms": 0,
+    "tools": 15,
+    "new_schemas": 0
+  },
+  "message_normalization_detail": {
+    "before_ms": 0,
+    "normalize_ms": 7,
+    "images_ms": 0,
+    "post_process_ms": 1,
+    "after_ms": 0,
+    "other_ms": 0,
+    "messages": 116,
+    "wire_messages": 60
+  },
+  "request_build_detail": {
+    "records_ms": 0,
+    "system_ms": 2,
+    "headers_ms": 0,
+    "cache_break_record_ms": 2,
+    "plans_ms": 1,
+    "retry_setup_ms": 1,
+    "sent_build_ms": 5,
+    "record_attempt_ms": 2,
+    "other_ms": 0,
+    "sent_build_safety_context_ms": 0,
+    "sent_build_cache_breakpoints_ms": 1,
+    "sent_build_surrogate_scan_ms": 0
+  },
+  "first_content_frame_ms": 974,
+  "queued_turn_count": 0,
+  "result_index": 1,
+  "credential_expires_at": "2026-12-26T00:58:34.242Z"
+}

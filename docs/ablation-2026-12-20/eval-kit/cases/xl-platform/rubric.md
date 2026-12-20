@@ -1,0 +1,5 @@
+- Store, query, jobs and the API/permissions/audit layer are separate modules with small interfaces; `src/index.ts` only re-exports.
+- The API layer uses the store only through its public interface; roles are checked in one place, not in each route.
+- Indexes are maintained in one place (not patched into each operation by hand); the transaction undo path restores them.
+- The audit log and the TTL sweep use the store's change events or public API; no copy of the data.
+- A change that touches one concern (permissions, soft delete, audit) lands in few files.

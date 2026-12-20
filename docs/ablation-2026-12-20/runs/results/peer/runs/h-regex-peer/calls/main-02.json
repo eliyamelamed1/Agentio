@@ -1,0 +1,195 @@
+{
+  "duration_api_ms": 177384,
+  "stop_reason": "end_turn",
+  "session_id": "488d5bae-7ac1-4b45-9b16-85dba015e234",
+  "total_cost_usd": 0.5920319999999999,
+  "usage": {
+    "input_tokens": 17,
+    "cache_creation_input_tokens": 11621,
+    "cache_read_input_tokens": 661581,
+    "output_tokens": 8846,
+    "output_tokens_details": {
+      "thinking_tokens": 2971
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 11621,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 586,
+        "cache_read_input_tokens": 78280,
+        "cache_creation_input_tokens": 1127,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 1127
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "modelUsage": {
+    "claude-sonnet-5-5": {
+      "inputTokens": 30,
+      "outputTokens": 27755,
+      "thinkingTokens": 7397,
+      "cacheReadInputTokens": 1037580,
+      "cacheCreationInputTokens": 52666,
+      "cacheCreationEphemeral5mInputTokens": 0,
+      "cacheCreationEphemeral1hInputTokens": 52666,
+      "webSearchRequests": 0,
+      "costUSD": 0.5920319999999999,
+      "contextWindow": 1000000,
+      "maxOutputTokens": 128000,
+      "canonicalModel": "claude-sonnet-5-5",
+      "provider": "firstParty",
+      "costBasis": "list"
+    }
+  },
+  "permission_denials": [
+    {
+      "tool_name": "Bash",
+      "tool_use_id": "toolu_01GBpHvgQ7ren4Fme9Si1Zrv",
+      "tool_input": {
+        "command": "cat > temp_t.ts <<'EOF'\nimport { compile } from \"./src/index.ts\";\nconst t = \"a\".repeat(5000);\nfor (const p of [\"a*c|a\", \"(a|a)*c|a\", \"a{1,1000}c|a\", \"(a*)*c|a\"]) {\n  const s = Date.now();\n  const r = compile(p).findAll(t);\n  console.log(p, r.length, Date.now() - s, \"ms\");\n}\nEOF\nnode temp_t.ts; rm temp_t.ts"
+      }
+    },
+    {
+      "tool_name": "Bash",
+      "tool_use_id": "toolu_01NPCHoKqG7FNwJF1DwHtMxC",
+      "tool_input": {
+        "command": "cat >> test/regex.test.ts <<'EOF'\n\ntest(\"findAll is linear time\", () => {\n  const text = \"a\".repeat(5000);\n  for (const p of [\"a*c|a\", \"(a|a)*c|a\", \"a{1,1000}c|a\", \"(a*)*c|a\", \"a*\", \"(a|aa)*b|a?\"]) {\n    const t0 = Date.now();\n    const found = compile(p).findAll(text);\n    assert.ok(found.length >= 2500, p);\n    assert.ok(Date.now() - t0 < 1000, `${p} took ${Date.now() - t0}ms`);\n  }\n});\n\ntest(\"findAll agrees with repeated search\", () => {\n  const patterns = [\"a*\", \"a|ab\", \"ab*c|b\", \"(a|b)*c|a\", \"^a|b$\", \"a?b?\", \"x*\", \"(ab|a)(bc|c)?\", \"\\\\w+|\\\\s\", \"a{2}|a\", \"\"];\n  const texts = [\"\", \"a\", \"abc\", \"aabbcc\", \"baac\", \"abab c\", \"aaaa\", \"bab\"];\n  for (const p of patterns) {\n    const re = compile(p);\n    for (const text of texts) {\n      const expected = [];\n      let pos = 0;\n      while (pos <= text.length) {\n        const m = re.search(text, pos);\n        if (!m) break;\n        expected.push(m);\n        pos = m.end === m.start ? m.end + 1 : m.end;\n      }\n      assert.deepEqual(re.findAll(text), expected, `${p} on ${JSON.stringify(text)}`);\n    }\n  }\n});\n\ntest(\"oversized programs are a SyntaxError\", () => {\n  bad(\"(((a{1000}){1000}){1000})\");\n  bad(\"((a{1000}){1000}){3}\");\n});\nEOF\npnpm test 2>&1 | grep -E \"^ℹ (pass|fail)|✖|Error\" ; pnpm typecheck 2>&1 | tail -3; pnpm lint 2>&1 | tail -20; node \"<HOME>/AppData/Local/Temp/claude/s/762812770844/scratchpad/time.ts\""
+      }
+    }
+  ],
+  "terminal_reason": "completed",
+  "fast_mode_state": "off",
+  "fast_mode_disabled_reason": "sdk_opt_in_required",
+  "subagent_stats": {
+    "spawned": 0,
+    "requested": {
+      "background": 0,
+      "foreground": 0,
+      "unset": 0
+    },
+    "started_in_background": 0,
+    "max_depth": 0,
+    "spawned_by_subagents": 0,
+    "completed": 0,
+    "failed": 0,
+    "killed": {
+      "parent": 0,
+      "user": 0,
+      "system": 0
+    },
+    "refused": {
+      "depth_limit": 0,
+      "concurrency_limit": 0,
+      "budget": 0
+    },
+    "by_type": {}
+  },
+  "safety_stops": 0,
+  "is_error": false,
+  "num_turns": 16,
+  "subtype": "success",
+  "api_error_status": null,
+  "result": "`findAll` was quadratic on your case, and it's now linear. All 12 tests pass, and typecheck and lint are clean.\n\n- **Before:** on 5,000 `a`s, `a*c|a` took about 0.9s, and `(a|a)*c|a`, `a{1,1000}c|a` and `(a*)*c|a` took 1 to 2.6s. Each `search` ran to the end of the text to rule out the longer alternative, and `findAll` did that once per match.\n- **Fix:** `findAll` now makes one right-to-left pass with a reversed copy of the pattern. That pass records, for every start index, the longest match end. `findAll` then walks those results. The same patterns now take 1 to 6 ms. `search` and `test` are unchanged.\n- **Cost:** `compile` now builds the pattern twice, so it's a bit slower and uses more memory. It matters mostly for large counted repeats.\n- **New tests:**\n  - `findAll` timing on `a*c|a`, `(a|a)*c|a`, `a{1,1000}c|a`, `(a*)*c|a` and `(a|aa)*b|a?`. Each must find at least 2,500 matches in under 1s.\n  - An exact check that `a*` on 5,000 `a`s gives `[0,5000]` and `[5000,5000]`.\n  - A comparison of `findAll` against a loop of `search` calls, over 11 patterns and 8 texts. It includes anchors and empty matches.\n  - The 2 million instruction limit: `(((a{1000}){1000}){1000})` and `((a{1000}){1000}){3}` both throw `SyntaxError`.\n\nThe size-limit test takes about 0.5s, because `compile` builds up to the limit before it throws.",
+  "ttft_ms": 24333,
+  "type": "result",
+  "duration_ms": 81120,
+  "uuid": "aa475890-f72b-4882-be52-01faf217083e",
+  "ttft_stream_ms": 992,
+  "time_to_request_ms": 356,
+  "time_to_request_phases_ms": {
+    "other": 4,
+    "system_prompt": 38,
+    "resume_other": 0,
+    "process_user_input": 1,
+    "input_attachments": 4,
+    "input_hooks": 244,
+    "conversation_append": 1,
+    "transcript_persist": 8,
+    "tool_pool_refresh": 1,
+    "init_message": 12,
+    "init_frame_send": 2,
+    "engine_pickup": 0,
+    "loop_entry": 4,
+    "message_prep": 1,
+    "model_config_wait": 0,
+    "autocompact": 1,
+    "request_announcements": 1,
+    "query_setup": 0,
+    "model_gates": 0,
+    "tool_schema_build": 17,
+    "message_normalization": 4,
+    "client_creation": 2,
+    "request_build": 11
+  },
+  "turn_start_resume_kind": "none",
+  "process_turn_index": 0,
+  "time_to_request_loop_lag_ms": 10,
+  "time_to_request_cpu_ms": 203,
+  "time_to_request_major_faults": 2447,
+  "input_attachments_detail": {
+    "slowest_producer": "changed_files",
+    "slowest_producer_ms": 3,
+    "cpu_ms": 16,
+    "major_faults": 6,
+    "changed_files_reread": 0,
+    "setup_ms": 0,
+    "prompt_producers_ms": 0,
+    "ambient_start_ms": 1,
+    "ambient_wait_ms": 2,
+    "render_ms": 0,
+    "producers": 47,
+    "token_counts": 0
+  },
+  "tool_schema_build_detail": {
+    "betas_ms": 0,
+    "waits_ms": 5,
+    "placement_ms": 3,
+    "render_ms": 8,
+    "after_ms": 1,
+    "other_ms": 0,
+    "tools": 15,
+    "new_schemas": 15
+  },
+  "message_normalization_detail": {
+    "before_ms": 0,
+    "normalize_ms": 3,
+    "images_ms": 0,
+    "post_process_ms": 1,
+    "after_ms": 0,
+    "other_ms": 0,
+    "messages": 55,
+    "wire_messages": 19
+  },
+  "request_build_detail": {
+    "records_ms": 0,
+    "system_ms": 2,
+    "headers_ms": 0,
+    "cache_break_record_ms": 3,
+    "plans_ms": 1,
+    "retry_setup_ms": 0,
+    "sent_build_ms": 4,
+    "record_attempt_ms": 1,
+    "other_ms": 0,
+    "sent_build_safety_context_ms": 0,
+    "sent_build_cache_breakpoints_ms": 0,
+    "sent_build_surrogate_scan_ms": 1
+  },
+  "first_content_frame_ms": 992,
+  "queued_turn_count": 0,
+  "result_index": 0,
+  "credential_expires_at": "2026-12-26T00:58:34.242Z"
+}

@@ -1,0 +1,18 @@
+xl-sheet agentio: stress 4/7 60ms 24748ms 295ms 2353ms 1ms 2745ms 8ms
+xl-sheet plain: stress 7/7 64ms 2704ms 443ms 1259ms 2ms 376ms 216ms
+xl-sheet lean: stress 5/7 105ms 11924ms 28369ms 2275ms 4ms 1802ms 728ms
+xl-sheet leanr: stress 6/7 76ms 5033ms 389ms 802ms 2ms 596ms 524ms
+xl-sql agentio: stress 6/6 63ms 54ms 1228ms 245ms 373ms 142ms
+xl-sql plain: stress 6/6 60ms 51ms 381ms 170ms 529ms 28ms
+xl-sql lean: stress 6/6 47ms 45ms 680ms 194ms 348ms 23ms
+xl-sql leanr: stress 6/6 56ms 70ms 258ms 116ms 281ms 23ms
+xl-sheet plain: stress 5/7 119ms 41485ms 1502ms 11515ms 2ms 2335ms 287ms
+xl-sheet lean: stress 7/7 87ms 78ms 15ms 49ms 2ms 27ms 204ms
+xl-sheet leanr: stress 6/7 61ms 32129ms 163ms 2771ms 3ms 2516ms 152ms
+h-pq skills: stress 4/4 78ms 104ms 98ms 30ms
+h-pq agentio-nd: stress 4/4 91ms 97ms 133ms 54ms
+h-router skills: stress 4/4 151ms 90ms 184ms 8ms
+h-router agentio-nd: stress 4/4 176ms 110ms 170ms 8ms
+h-semver skills: stress 3/3 1131ms 155ms 112ms
+h-semver agentio-nd: stress 3/3 1300ms 176ms 120ms
+xl-sql skills: stress 6/6 38ms 46ms 282ms 113ms 236ms 21ms

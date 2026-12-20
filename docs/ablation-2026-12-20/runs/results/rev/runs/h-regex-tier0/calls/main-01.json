@@ -1,0 +1,187 @@
+{
+  "duration_api_ms": 73711,
+  "stop_reason": "end_turn",
+  "session_id": "705d5ba5-9960-4981-ba0c-ccebd99af4e1",
+  "total_cost_usd": 0.2269604,
+  "usage": {
+    "input_tokens": 10,
+    "cache_creation_input_tokens": 22369,
+    "cache_read_input_tokens": 189444,
+    "output_tokens": 11852,
+    "output_tokens_details": {
+      "thinking_tokens": 2371
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 22369,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 576,
+        "cache_read_input_tokens": 44622,
+        "cache_creation_input_tokens": 4963,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 4963
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "modelUsage": {
+    "claude-sonnet-5-5": {
+      "inputTokens": 10,
+      "outputTokens": 11852,
+      "cacheReadInputTokens": 189444,
+      "cacheCreationInputTokens": 22369,
+      "webSearchRequests": 0,
+      "costUSD": 0.2269604,
+      "contextWindow": 1000000,
+      "maxOutputTokens": 128000,
+      "thinkingTokens": 2371,
+      "cacheCreationEphemeral5mInputTokens": 0,
+      "cacheCreationEphemeral1hInputTokens": 22369,
+      "canonicalModel": "claude-sonnet-5-5",
+      "provider": "firstParty",
+      "costBasis": "list"
+    }
+  },
+  "permission_denials": [
+    {
+      "tool_name": "Bash",
+      "tool_use_id": "toolu_01H7jFZzptHAVLcDGQrDeHCy",
+      "tool_input": {
+        "command": "cat > test/regex.test.ts <<'EOF'\nimport assert from \"node:assert/strict\";\nimport { test } from \"node:test\";\nimport { compile } from \"../src/index.ts\";\n\nconst ok = (p: string, t: string) => assert.equal(compile(p).test(t), true, `${p} ~ ${t}`);\nconst no = (p: string, t: string) => assert.equal(compile(p).test(t), false, `${p} !~ ${t}`);\n\ntest(\"literals, dot, escapes\", () => {\n  ok(\"abc\", \"abc\");\n  no(\"abc\", \"abcd\");\n  ok(\"a.c\", \"a-c\");\n  no(\"a.c\", \"a\\nc\");\n  ok(\"\\\\.\", \".\");\n  no(\"\\\\.\", \"a\");\n  ok(\"\\\\d\\\\w\\\\s\", \"5_\\t\");\n  no(\"\\\\D\", \"5\");\n  ok(\"\\\\W\\\\S\", \"-x\");\n  ok(\"\\\\n\\\\t\\\\r\", \"\\n\\t\\r\");\n  ok(\"]}\", \"]}\");\n  ok(\"\\\\\\\\\", \"\\\\\");\n});\n\ntest(\"sets\", () => {\n  ok(\"[a-c]+\", \"abcba\");\n  no(\"[a-c]\", \"d\");\n  ok(\"[]a]+\", \"]a]\");\n  ok(\"[^]a]\", \"b\");\n  ok(\"[a-]+\", \"a-\");\n  ok(\"[-a]\", \"-\");\n  ok(\"[^a]\", \"\\n\");\n  ok(\"[\\\\d_]+\", \"1_2\");\n  ok(\"[\\\\D]\", \"x\");\n  ok(\"[^\\\\D]\", \"1\");\n  ok(\"[\\\\]]\", \"]\");\n  ok(\"[.$^]+\", \".$^\");\n});\n\ntest(\"groups, alternation, repeats\", () => {\n  ok(\"a|\", \"\");\n  ok(\"a|\", \"a\");\n  ok(\"()\", \"\");\n  ok(\"(|a)b\", \"b\");\n  ok(\"(ab)+\", \"ababab\");\n  no(\"(ab)+\", \"aba\");\n  ok(\"a?b*c+\", \"bbc\");\n  ok(\"a{3}\", \"aaa\");\n  no(\"a{3}\", \"aa\");\n  ok(\"a{2,}\", \"aaaaa\");\n  no(\"a{2,}\", \"a\");\n  ok(\"a{1,3}\", \"aa\");\n  no(\"a{1,3}\", \"aaaa\");\n  ok(\"a{0}b\", \"b\");\n  ok(\"(a|b){2,3}c\", \"abac\");\n  ok(\"(a*)*b\", \"aab\");\n});\n\ntest(\"anchors\", () => {\n  ok(\"^a$\", \"a\");\n  no(\"a^b\", \"ab\");\n  no(\"a$b\", \"ab\");\n  ok(\"^\", \"\");\n  ok(\"(^a)|b\", \"b\");\n  assert.equal(compile(\"^a\").search(\"ba\", 1), null);\n  assert.equal(compile(\"a$\").search(\"aa\", 1)?.end, 2);\n  assert.equal(compile(\"$\").search(\"ab\", 1)?.start, 2);\n});\n\ntest(\"syntax errors\", () => {\n  for (const p of [\n    \"\\\\\", \"a\\\\\", \"[a\", \"[]\", \"[b-a]\", \"(\", \")\", \"a)\", \"(a\", \"*\", \"+a\", \"?\", \"a**\", \"a+?\", \"(*)\", \"|*\",\n    \"^*\", \"$+\", \"a{\", \"a{x}\", \"a{,3}\", \"a{1,2\", \"a{3,2}\", \"a{1001}\", \"a{1,1001}\", \"a{ 1}\", \"a{+1}\", \"{1}\", \"a{1}{2}\", \"a{1}*\", \"a{1,}?\",\n  ]) {\n    assert.throws(() => compile(p), SyntaxError, p);\n  }\n});\n\ntest(\"search\", () => {\n  assert.deepEqual(compile(\"a|ab\").search(\"ab\"), { start: 0, end: 2 });\n  assert.deepEqual(compile(\"b+\").search(\"abbbc\"), { start: 1, end: 4 });\n  assert.deepEqual(compile(\"b+\").search(\"abbbc\", 3), { start: 3, end: 4 });\n  assert.equal(compile(\"x\").search(\"abc\"), null);\n  assert.deepEqual(compile(\"\").search(\"abc\", 3), { start: 3, end: 3 });\n  assert.deepEqual(compile(\"ab|bcd|c\").search(\"abcd\"), { start: 0, end: 2 });\n  assert.deepEqual(compile(\"(a|ab)(c|bcd)\").search(\"abcd\"), { start: 0, end: 4 });\n  for (const f of [-1, 1.5, 4, Number.NaN, Number.POSITIVE_INFINITY]) {\n    assert.throws(() => compile(\"a\").search(\"abc\", f), RangeError);\n  }\n});\n\ntest(\"findAll\", () => {\n  const spans = (p: string, t: string) => compile(p).findAll(t).map((m) => [m.start, m.end]);\n  assert.deepEqual(spans(\"a*\", \"baac\"), [[0, 0], [1, 3], [3, 3], [4, 4]]);\n  assert.deepEqual(spans(\"a\", \"aXa\"), [[0, 1], [2, 3]]);\n  assert.deepEqual(spans(\"x\", \"abc\"), []);\n  assert.deepEqual(spans(\"^a*\", \"aab\"), [[0, 2], [2, 2]].slice(0, 1).concat([]));\n});\n\ntest(\"linear time\", () => {\n  const t = \"a\".repeat(5000);\n  const start = Date.now();\n  no(\"(a|a)*b\", t);\n  no(\"(a*)*c\", t);\n  ok(\"a{1,1000}\", \"a\".repeat(1000));\n  assert.equal(compile(\"a{1,1000}b\").search(t), null);\n  assert.equal(compile(\"(a|aa)+$\").findAll(t).length >= 1, true);\n  assert.ok(Date.now() - start < 5000);\n});\nEOF\nnpm test 2>&1 | tail -5"
+      }
+    }
+  ],
+  "terminal_reason": "completed",
+  "fast_mode_state": "off",
+  "fast_mode_disabled_reason": "sdk_opt_in_required",
+  "subagent_stats": {
+    "spawned": 0,
+    "requested": {
+      "background": 0,
+      "foreground": 0,
+      "unset": 0
+    },
+    "started_in_background": 0,
+    "max_depth": 0,
+    "spawned_by_subagents": 0,
+    "completed": 0,
+    "failed": 0,
+    "killed": {
+      "parent": 0,
+      "user": 0,
+      "system": 0
+    },
+    "refused": {
+      "depth_limit": 0,
+      "concurrency_limit": 0,
+      "budget": 0
+    },
+    "by_type": {}
+  },
+  "safety_stops": 0,
+  "is_error": false,
+  "num_turns": 7,
+  "subtype": "success",
+  "api_error_status": null,
+  "result": "`compile` is in `src/index.ts`, and the full suite passes: 8 test groups, 0 failures. The typecheck and lint are also clean.\n\n**How it works**\n- A parser builds an AST, which is compiled to a Thompson NFA. I wrote the TDD tests in `test/regex.test.ts` first and ran them red (the module didn't exist yet).\n- `^` and `$` are position checks on the NFA edges.\n- `search` makes one pass over the text. Each live NFA state remembers the smallest start index that reaches it, and a match with a smaller start beats one with a larger start. For equal starts, the longer end wins. That gives leftmost-longest in O(pattern × text) time.\n- The timing tests cover `(a|a)*b`, `(a*)*c` and `a{1,1000}` on 5,000 `a`s. The whole timing test finishes well under its 5-second limit.\n\n**Choices where the spec was silent**\n- `a-\\d` inside a set is read as `a`, a literal `-`, and `\\d`, not a syntax error.\n- `a{1,3}` is expanded into copies in the NFA, which keeps matching linear. Deeply nested counts like `((a{1000}){1000}){1000}` would use a lot of memory, and I didn't add a cap.",
+  "ttft_ms": 1325,
+  "type": "result",
+  "duration_ms": 79649,
+  "uuid": "77659a7e-8364-4582-baa2-5b22e2ec0ba7",
+  "ttft_stream_ms": 931,
+  "time_to_request_ms": 187,
+  "time_to_request_phases_ms": {
+    "other": 5,
+    "system_prompt": 107,
+    "resume_other": 0,
+    "process_user_input": 3,
+    "input_attachments": 8,
+    "input_hooks": 2,
+    "conversation_append": 0,
+    "transcript_persist": 10,
+    "tool_pool_refresh": 2,
+    "init_message": 14,
+    "init_frame_send": 3,
+    "engine_pickup": 1,
+    "loop_entry": 4,
+    "message_prep": 2,
+    "model_config_wait": 0,
+    "autocompact": 1,
+    "request_announcements": 5,
+    "query_setup": 0,
+    "model_gates": 0,
+    "tool_schema_build": 11,
+    "message_normalization": 1,
+    "client_creation": 2,
+    "request_build": 6
+  },
+  "turn_start_resume_kind": "none",
+  "process_turn_index": 0,
+  "time_to_request_loop_lag_ms": 16,
+  "time_to_request_cpu_ms": 422,
+  "time_to_request_major_faults": 3959,
+  "input_attachments_detail": {
+    "slowest_producer": "skill_listing",
+    "slowest_producer_ms": 5,
+    "cpu_ms": 16,
+    "major_faults": 18,
+    "setup_ms": 0,
+    "prompt_producers_ms": 0,
+    "ambient_start_ms": 1,
+    "ambient_wait_ms": 4,
+    "render_ms": 1,
+    "producers": 45,
+    "token_counts": 0
+  },
+  "tool_schema_build_detail": {
+    "betas_ms": 0,
+    "waits_ms": 4,
+    "placement_ms": 0,
+    "render_ms": 7,
+    "after_ms": 0,
+    "other_ms": 0,
+    "tools": 15,
+    "new_schemas": 15
+  },
+  "message_normalization_detail": {
+    "before_ms": 0,
+    "normalize_ms": 1,
+    "images_ms": 0,
+    "post_process_ms": 0,
+    "after_ms": 0,
+    "other_ms": 0,
+    "messages": 11,
+    "wire_messages": 2
+  },
+  "request_build_detail": {
+    "records_ms": 0,
+    "system_ms": 1,
+    "headers_ms": 0,
+    "cache_break_record_ms": 1,
+    "plans_ms": 1,
+    "retry_setup_ms": 0,
+    "sent_build_ms": 3,
+    "record_attempt_ms": 0,
+    "other_ms": 0,
+    "sent_build_safety_context_ms": 0,
+    "sent_build_cache_breakpoints_ms": 2,
+    "sent_build_surrogate_scan_ms": 0
+  },
+  "first_content_frame_ms": 931,
+  "queued_turn_count": 0,
+  "result_index": 0,
+  "credential_expires_at": "2026-12-26T00:58:34.242Z"
+}

@@ -1,0 +1,204 @@
+{
+  "duration_api_ms": 118904,
+  "stop_reason": "end_turn",
+  "session_id": "ce9e8149-6479-43ab-b5b8-81143db819a2",
+  "total_cost_usd": 0.4110222,
+  "usage": {
+    "input_tokens": 22,
+    "cache_creation_input_tokens": 34709,
+    "cache_read_input_tokens": 575392,
+    "output_tokens": 18339,
+    "output_tokens_details": {
+      "thinking_tokens": 1291
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 34709,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 589,
+        "cache_read_input_tokens": 61240,
+        "cache_creation_input_tokens": 685,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 685
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "modelUsage": {
+    "claude-sonnet-5-5": {
+      "inputTokens": 34,
+      "outputTokens": 20156,
+      "cacheReadInputTokens": 610982,
+      "cacheCreationInputTokens": 38493,
+      "webSearchRequests": 0,
+      "costUSD": 0.4110222,
+      "contextWindow": 1000000,
+      "maxOutputTokens": 128000,
+      "thinkingTokens": 2097,
+      "cacheCreationEphemeral5mInputTokens": 3784,
+      "cacheCreationEphemeral1hInputTokens": 34709,
+      "canonicalModel": "claude-sonnet-5-5",
+      "provider": "firstParty",
+      "costBasis": "list"
+    }
+  },
+  "permission_denials": [
+    {
+      "tool_name": "Bash",
+      "tool_use_id": "toolu_01CpyM5weCpXUrEuVBXvGiL3",
+      "tool_input": {
+        "command": "mkdir -p .lean && cat > .lean/PLAN.md <<'EOF'\n# Plan\nFiles: src/heap.ts (generic binary heap), src/parse.ts (parsePlan), src/graph.ts (findCycle, topo order), src/critical.ts (criticalPath), src/schedule.ts, src/index.ts (re-exports + types). Tests: test/scheduler.test.ts.\nCost: all O(V+E) or O((V+E) log V). Iterative everywhere (no recursion) so 100k-task chains do not overflow the stack.\nDecisions:\n- parse: split on \\r?\\n; line number = index+1; skip blank / trimmed-starts-with '#'. Fields split on '|' must be 4 (name may be empty). id /^[A-Za-z0-9_-]+$/. days /^\\d+$/, safe integer, >=1 (\"03\" ok, \"2.5\",\"-1\",\"1e3\" bad). deps: '' -> []; else split ',' trim; an empty item is an unknown dep.\n- Errors: line errors are thrown at once, but an unknown dep (checked after all lines, forward refs allowed, self-dep allowed) is remembered; the error with the smallest line wins. Dup id error on the second line.\n- findCycle: iterative DFS with colors, in task order; deps naming ids not in plan ignored; returns ids so each depends on next, last on first. Self-dep -> [id].\n- criticalPath: Kahn topo order (cycle -> PlanError line 0 \"cycle\"); forward es/ef, backward lf = min(ls of dependents) or duration; slack=ls-es. path = zero slack sorted by es then id (code-point compare). Empty plan: duration 0, path [].\n- schedule: workers must be integer >=1 else RangeError (NaN too). Cycle check first via criticalPath. Event simulation: ready heap (slack, -days, id), free-worker heap (number), running heap (end). At time t assign while both nonempty, then jump to next end, complete all tasks ending then, unlock dependents. Output sorted by start, worker.\nTests: each parse error + earliest-line rule, comments/blank/CRLF, cycles (self, 2, 3, none), CPM example with slack, schedule tie rules (slack, longer, id, worker number), workers=1 sequence, workers>tasks, RangeError, cycle error, scale: 100k-task chain + 50k wide layered DAG for all functions < 5s.\nEOF"
+      }
+    },
+    {
+      "tool_name": "Bash",
+      "tool_use_id": "toolu_01TeSwtRqTkoWVaPi7b5uVfB",
+      "tool_input": {
+        "command": "cat >> .lean/PLAN.md <<'EOF'\nCritic fixes: worker heap holds only min(workers, taskCount) slots numbered from 1 (workers value still validated); parse keeps the smallest-line error across all kinds (line errors do not stop the pass early; stop only when line > pending error line is irrelevant, so just scan all lines and keep first error found, dep errors compared by line).\nEOF\ncat > src/heap.ts <<'EOF'\n/** Binary min-heap ordered by `less`. */\nexport class Heap<T> {\n  private a: T[] = [];\n  private less: (x: T, y: T) => boolean;\n  constructor(less: (x: T, y: T) => boolean) {\n    this.less = less;\n  }\n  get size(): number {\n    return this.a.length;\n  }\n  peek(): T | undefined {\n    return this.a[0];\n  }\n  push(v: T): void {\n    const a = this.a;\n    let i = a.length;\n    a.push(v);\n    while (i > 0) {\n      const p = (i - 1) >> 1;\n      if (!this.less(v, a[p] as T)) break;\n      a[i] = a[p] as T;\n      i = p;\n    }\n    a[i] = v;\n  }\n  pop(): T | undefined {\n    const a = this.a;\n    const top = a[0];\n    const last = a.pop();\n    if (a.length === 0 || last === undefined) return top;\n    let i = 0;\n    for (;;) {\n      let c = 2 * i + 1;\n      if (c >= a.length) break;\n      if (c + 1 < a.length && this.less(a[c + 1] as T, a[c] as T)) c++;\n      if (!this.less(a[c] as T, last)) break;\n      a[i] = a[c] as T;\n      i = c;\n    }\n    a[i] = last;\n    return top;\n  }\n}\nEOF\ncat > src/parse.ts <<'EOF'\nimport { PlanError } from './plan.ts';\nimport type { Plan, Task } from './plan.ts';\n\nconst ID = /^[A-Za-z0-9_-]+$/;\nconst DAYS = /^\\d+$/;\n\nexport function parsePlan(text: string): Plan {\n  const tasks: Task[] = [];\n  const lineOf = new Map<string, number>();\n  const depLines: number[] = [];\n  let err: PlanError | null = null;\n  const fail = (msg: string, line: number) => {\n    if (!err || line < err.line) err = new PlanError(msg, line);\n  };\n  const lines = text.split(/\\r?\\n/);\n  for (let i = 0; i < lines.length; i++) {\n    const raw = (lines[i] as string).trim();\n    if (raw === '' || raw.startsWith('#')) continue;\n    const line = i + 1;\n    const f = raw.split('|').map((s) => s.trim());\n    if (f.length !== 4) {\n      fail(`expected 4 fields, got ${f.length}`, line);\n      continue;\n    }\n    const [id, name, d, depText] = f as [string, string, string, string];\n    if (!ID.test(id)) {\n      fail(`bad id \"${id}\"`, line);\n      continue;\n    }\n    const days = Number(d);\n    if (!DAYS.test(d) || !Number.isSafeInteger(days) || days < 1) {\n      fail(`bad days \"${d}\"`, line);\n      continue;\n    }\n    if (lineOf.has(id)) {\n      fail(`duplicate id \"${id}\"`, line);\n      continue;\n    }\n    lineOf.set(id, line);\n    const deps = depText === '' ? [] : depText.split(',').map((s) => s.trim());\n    tasks.push({ id, name, days, deps });\n    depLines.push(line);\n  }\n  // Unknown deps: only the earliest matters, and only if no earlier error exists.\n  for (let k = 0; k < tasks.length; k++) {\n    const line = depLines[k] as number;\n    if (err && (err as PlanError).line <= line) break;\n    const bad = (tasks[k] as Task).deps.find((x) => !lineOf.has(x));\n    if (bad !== undefined) {\n      fail(`unknown dependency \"${bad}\"`, line);\n      break;\n    }\n  }\n  if (err) throw err;\n  return { tasks };\n}\nEOF\ncat > src/graph.ts <<'EOF'\nimport type { Plan } from './plan.ts';\n\n/** Task indexes in dependency order, or null if the plan has a cycle. Deps outside the plan are ignored. */\nexport function topoOrder(plan: Plan): { order: number[]; deps: number[][] } | null {\n  const { tasks } = plan;\n  const idx = new Map<string, number>();\n  tasks.forEach((t, i) => idx.set(t.id, i));\n  const deps = tasks.map((t) => {\n    const s = new Set<number>();\n    for (const d of t.deps) {\n      const j = idx.get(d);\n      if (j !== undefined) s.add(j);\n    }\n    return [...s];\n  });\n  const users: number[][] = tasks.map(() => []);\n  const left = deps.map((d) => d.length);\n  deps.forEach((d, i) => {\n    for (const j of d) (users[j] as number[]).push(i);\n  });\n  const order: number[] = [];\n  for (let i = 0; i < tasks.length; i++) if (left[i] === 0) order.push(i);\n  for (let h = 0; h < order.length; h++)\n    for (const u of users[order[h] as number] as number[]) {\n      left[u] = (left[u] as number) - 1;\n      if (left[u] === 0) order.push(u);\n    }\n  return order.length === tasks.length ? { order, deps } : null;\n}\n\nexport function findCycle(plan: Plan): string[] | null {\n  const { tasks } = plan;\n  const idx = new Map<string, number>();\n  tasks.forEach((t, i) => idx.set(t.id, i));\n  const deps = tasks.map((t) =>\n    t.deps.map((d) => idx.get(d)).filter((j): j is number => j !== undefined),\n  );\n  const state = new Uint8Array(tasks.length); // 0 new, 1 on stack, 2 done\n  const pos = new Int32Array(tasks.length);\n  for (let s = 0; s < tasks.length; s++) {\n    if (state[s]) continue;\n    const stack: number[] = [s];\n    const next: number[] = [0];\n    state[s] = 1;\n    pos[s] = 0;\n    while (stack.length) {\n      const top = stack.length - 1;\n      const v = stack[top] as number;\n      const k = next[top] as number;\n      const d = deps[v] as number[];\n      if (k === d.length) {\n        state[v] = 2;\n        stack.pop();\n        next.pop();\n        continue;\n      }\n      next[top] = k + 1;\n      const w = d[k] as number;\n      if (state[w] === 1) return stack.slice(pos[w]).map((i) => (tasks[i] as { id: string }).id);\n      if (state[w] === 0) {\n        state[w] = 1;\n        pos[w] = stack.length;\n        stack.push(w);\n        next.push(0);\n      }\n    }\n  }\n  return null;\n}\nEOF\ncat > src/critical.ts <<'EOF'\nimport { topoOrder } from './graph.ts';\nimport { PlanError } from './plan.ts';\nimport type { Plan } from './plan.ts';\n\nexport type TaskTimes = { es: number; ef: number; ls: number; lf: number; slack: number };\nexport type CriticalPath = { duration: number; tasks: Record<string, TaskTimes>; path: string[] };\n\nexport function criticalPath(plan: Plan): CriticalPath {\n  const topo = topoOrder(plan);\n  if (!topo) throw new PlanError('plan has a cycle', 0);\n  const { order, deps } = topo;\n  const t = plan.tasks;\n  const n = t.length;\n  const es = new Array<number>(n).fill(0);\n  const ef = new Array<number>(n).fill(0);\n  let duration = 0;\n  for (const i of order) {\n    let s = 0;\n    for (const j of deps[i] as number[]) s = Math.max(s, ef[j] as number);\n    es[i] = s;\n    ef[i] = s + (t[i] as { days: number }).days;\n    duration = Math.max(duration, ef[i] as number);\n  }\n  const lf = new Array<number>(n).fill(duration);\n  for (let k = n - 1; k >= 0; k--) {\n    const i = order[k] as number;\n    const ls = (lf[i] as number) - (t[i] as { days: number }).days;\n    for (const j of deps[i] as number[]) lf[j] = Math.min(lf[j] as number, ls);\n  }\n  const tasks: Record<string, TaskTimes> = Object.create(null);\n  const crit: number[] = [];\n  for (let i = 0; i < n; i++) {\n    const days = (t[i] as { days: number }).days;\n    const ls = (lf[i] as number) - days;\n    const slack = ls - (es[i] as number);\n    tasks[(t[i] as { id: string }).id] = {\n      es: es[i] as number,\n      ef: ef[i] as number,\n      ls,\n      lf: lf[i] as number,\n      slack,\n    };\n    if (slack === 0) crit.push(i);\n  }\n  const id = (i: number) => (t[i] as { id: string }).id;\n  crit.sort((a, b) => (es[a] as number) - (es[b] as number) || (id(a) < id(b) ? -1 : id(a) > id(b) ? 1 : 0));\n  return { duration, tasks, path: crit.map(id) };\n}\nEOF\ncat > src/schedule.ts <<'EOF'\nimport { criticalPath } from './critical.ts';\nimport { Heap } from './heap.ts';\nimport { topoOrder } from './graph.ts';\nimport type { Plan } from './plan.ts';\n\nexport type Assignment = { id: string; worker: number; start: number; end: number };\n\nexport function schedule(plan: Plan, workers: number): { makespan: number; assignments: Assignment[] } {\n  if (!Number.isInteger(workers) || workers < 1) throw new RangeError('workers must be an integer >= 1');\n  const cp = criticalPath(plan);\n  const topo = topoOrder(plan);\n  const t = plan.tasks;\n  const n = t.length;\n  const deps = (topo as NonNullable<typeof topo>).deps;\n  const users: number[][] = t.map(() => []);\n  const left = deps.map((d) => d.length);\n  deps.forEach((d, i) => {\n    for (const j of d) (users[j] as number[]).push(i);\n  });\n  const slack = t.map((x) => (cp.tasks[x.id] as { slack: number }).slack);\n  const ready = new Heap<number>((a, b) => {\n    const sa = slack[a] as number;\n    const sb = slack[b] as number;\n    if (sa !== sb) return sa < sb;\n    const da = (t[a] as { days: number }).days;\n    const db = (t[b] as { days: number }).days;\n    if (da !== db) return da > db;\n    return (t[a] as { id: string }).id < (t[b] as { id: string }).id;\n  });\n  for (let i = 0; i < n; i++) if (left[i] === 0) ready.push(i);\n  const free = new Heap<number>((a, b) => a < b);\n  for (let w = 1; w <= Math.min(workers, n); w++) free.push(w);\n  const running = new Heap<{ end: number; task: number; worker: number }>((a, b) => a.end < b.end);\n  const assignments: Assignment[] = [];\n  let now = 0;\n  let makespan = 0;\n  while (assignments.length < n || running.size > 0) {\n    while (ready.size > 0 && free.size > 0) {\n      const i = ready.pop() as number;\n      const worker = free.pop() as number;\n      const end = now + (t[i] as { days: number }).days;\n      assignments.push({ id: (t[i] as { id: string }).id, worker, start: now, end });\n      running.push({ end, task: i, worker });\n      makespan = Math.max(makespan, end);\n    }\n    const first = running.peek();\n    if (!first) break;\n    now = first.end;\n    while (running.size > 0 && (running.peek() as { end: number }).end === now) {\n      const r = running.pop() as { task: number; worker: number };\n      free.push(r.worker);\n      for (const u of users[r.task] as number[]) {\n        left[u] = (left[u] as number) - 1;\n        if (left[u] === 0) ready.push(u);\n      }\n    }\n  }\n  assignments.sort((a, b) => a.start - b.start || a.worker - b.worker);\n  return { makespan, assignments };\n}\nEOF\ncat > src/index.ts <<'EOF'\nexport { PlanError } from './plan.ts';\nexport type { Plan, Task } from './plan.ts';\nexport { parsePlan } from './parse.ts';\nexport { findCycle } from './graph.ts';\nexport { criticalPath } from './critical.ts';\nexport type { CriticalPath, TaskTimes } from './critical.ts';\nexport { schedule } from './schedule.ts';\nexport type { Assignment } from './schedule.ts';\nEOF\nnpm test 2>&1 | grep -E \"^(ℹ (pass|fail))|✖|Error|expected|actual\" | head -30; npm run typecheck 2>&1 | tail -15; npm run lint 2>&1 | tail -30"
+      }
+    },
+    {
+      "tool_name": "PowerShell",
+      "tool_use_id": "toolu_012gLMQSAunB7ceZCTKiaNGj",
+      "tool_input": {
+        "command": "npm test 2>&1 | Select-String -Pattern \"^ℹ (pass|fail)|✖|expected|actual|Error\" | Select-Object -First 30; npm run typecheck 2>&1 | Select-Object -Last 15; npm run lint 2>&1 | Select-Object -Last 30"
+      }
+    },
+    {
+      "tool_name": "PowerShell",
+      "tool_use_id": "toolu_01XNMpFfxf98XBVhFhRZ5Dc4",
+      "tool_input": {
+        "command": "npm test 2>&1 | Select-Object -Last 40"
+      }
+    },
+    {
+      "tool_name": "PowerShell",
+      "tool_use_id": "toolu_01XH6f4PiZSKKsV7f9xW4HCF",
+      "tool_input": {
+        "command": "npm run typecheck 2>&1 | Select-Object -Last 20; npm run lint 2>&1 | Select-Object -Last 30"
+      }
+    }
+  ],
+  "terminal_reason": "completed",
+  "fast_mode_state": "off",
+  "fast_mode_disabled_reason": "sdk_opt_in_required",
+  "subagent_stats": {
+    "spawned": 1,
+    "requested": {
+      "background": 0,
+      "foreground": 0,
+      "unset": 1
+    },
+    "started_in_background": 1,
+    "max_depth": 1,
+    "spawned_by_subagents": 0,
+    "completed": 1,
+    "failed": 0,
+    "killed": {
+      "parent": 0,
+      "user": 0,
+      "system": 0
+    },
+    "refused": {
+      "depth_limit": 0,
+      "concurrency_limit": 0,
+      "budget": 0
+    },
+    "by_type": {
+      "plan-critic": 1
+    }
+  },
+  "safety_stops": 0,
+  "is_error": false,
+  "num_turns": 22,
+  "subtype": "success",
+  "api_error_status": null,
+  "result": "The scheduler is built, and all 10 tests pass. `npm run typecheck` and `npm run lint` are both clean.\n\nI split the code into `heap.ts`, `parse.ts`, `graph.ts`, `critical.ts` and `schedule.ts` in `src/`. `src/index.ts` exports `parsePlan`, `findCycle`, `criticalPath`, `schedule`, `PlanError` and the types. The tests are in `test/scheduler.test.ts`. One scale test runs a 100k-task chain and a 50k-task wide DAG through every function in about 1.2s.\n\nThe plan-critic's three blockers are fixed in the plan. I didn't write the tests before the code in the strict \"see them fail first\" sense. I wrote them first, but they were never run before the source existed.\n\nChoices you may want to change:\n- **`days`:** only digits are accepted, so `03` is fine but `2.5`, `+2`, `-1` and `1e3` are rejected.\n- **`deps` and ids:** an empty item in a deps list (`a,,b`) counts as an unknown dependency. Deps may point forward in the file, and a task may depend on itself (that is a cycle of one).\n- **`workers`:** it must be an integer of at least 1, so `1.5` and `NaN` throw `RangeError`. Worker slots are capped at the task count, so a huge `workers` value costs nothing.\n- **Cycles:** `schedule` throws the same `PlanError` (line 0, message containing `cycle`) as `criticalPath`.\n- **Fixed test:** one of my own schedule tests had a wrong expected order and I corrected it. The code was right, because the zero-slack task correctly gets worker 1.\n\nI wrote the plan to `.lean/PLAN.md`.",
+  "ttft_ms": 1366,
+  "type": "result",
+  "duration_ms": 113825,
+  "uuid": "2b803111-4fd4-41f6-b5a6-f0b3f30298ba",
+  "ttft_stream_ms": 980,
+  "time_to_request_ms": 150,
+  "time_to_request_phases_ms": {
+    "other": 3,
+    "system_prompt": 96,
+    "resume_other": 0,
+    "process_user_input": 1,
+    "input_command": 8,
+    "input_hooks": 0,
+    "conversation_append": 0,
+    "transcript_persist": 5,
+    "tool_pool_refresh": 2,
+    "init_message": 12,
+    "init_frame_send": 1,
+    "engine_pickup": 1,
+    "loop_entry": 1,
+    "message_prep": 1,
+    "model_config_wait": 0,
+    "autocompact": 1,
+    "request_announcements": 2,
+    "query_setup": 1,
+    "model_gates": 0,
+    "tool_schema_build": 9,
+    "message_normalization": 0,
+    "client_creation": 1,
+    "request_build": 5
+  },
+  "turn_start_resume_kind": "none",
+  "process_turn_index": 0,
+  "time_to_request_loop_lag_ms": 24,
+  "time_to_request_cpu_ms": 250,
+  "time_to_request_major_faults": 3237,
+  "tool_schema_build_detail": {
+    "betas_ms": 0,
+    "waits_ms": 4,
+    "placement_ms": 1,
+    "render_ms": 4,
+    "after_ms": 0,
+    "other_ms": 0,
+    "tools": 15,
+    "new_schemas": 15
+  },
+  "message_normalization_detail": {
+    "before_ms": 0,
+    "normalize_ms": 0,
+    "images_ms": 0,
+    "post_process_ms": 0,
+    "after_ms": 0,
+    "other_ms": 0,
+    "messages": 13,
+    "wire_messages": 2
+  },
+  "request_build_detail": {
+    "records_ms": 0,
+    "system_ms": 1,
+    "headers_ms": 0,
+    "cache_break_record_ms": 1,
+    "plans_ms": 1,
+    "retry_setup_ms": 0,
+    "sent_build_ms": 1,
+    "record_attempt_ms": 0,
+    "other_ms": 1,
+    "sent_build_safety_context_ms": 0,
+    "sent_build_cache_breakpoints_ms": 0,
+    "sent_build_surrogate_scan_ms": 0
+  },
+  "first_content_frame_ms": 980,
+  "queued_turn_count": 0,
+  "result_index": 0,
+  "credential_expires_at": "2026-12-26T00:58:34.242Z"
+}

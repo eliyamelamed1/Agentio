@@ -1,0 +1,9 @@
+2026-12-20T09:12:06.000Z round 1
+== h-intervals (leanr at the same time)
+h-intervals leanr: 11/11 hidden, 467 lines, 8 min, 3408720 tokens, $1.01
+== h-pq (leanr at the same time)
+h-pq leanr: 11/11 hidden, 416 lines, 2 min, 654372 tokens, $0.35
+== h-router (leanr at the same time)
+h-router leanr: 11/11 hidden, 278 lines, 3 min, 601449 tokens, $0.38
+all runs done
+finished

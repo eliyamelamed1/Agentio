@@ -1,0 +1,17 @@
+2026-12-20T12:17:00.621Z round 1
+== xl-sheet (peer at the same time)
+xl-sheet peer: 30/30 hidden, 1528 lines, 10 min, 2931007 tokens, $1.77
+== h-intervals (peer at the same time)
+h-intervals peer: 11/11 hidden, 385 lines, 14 min, 652932 tokens, $0.35
+== h-pq (peer at the same time)
+h-pq peer: 11/11 hidden, 348 lines, 2 min, 561793 tokens, $0.32
+== h-router (peer at the same time)
+h-router peer: 11/11 hidden, 222 lines, 2 min, 376961 tokens, $0.26
+== h-regex (peer at the same time)
+h-regex peer: 12/12 hidden, 676 lines, 4 min, 1118031 tokens, $0.59
+== h-semver (peer at the same time)
+h-semver peer: 7/7 hidden, 491 lines, 2 min, 548408 tokens, $0.38
+== xl-sql (peer at the same time)
+xl-sql peer: 18/18 hidden, 2393 lines, 19 min, 8486465 tokens, $3.22
+all runs done
+finished

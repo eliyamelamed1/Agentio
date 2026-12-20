@@ -1,0 +1,204 @@
+{
+  "duration_api_ms": 2679124,
+  "stop_reason": "end_turn",
+  "session_id": "499b00f1-5b89-45ca-b067-baf9276c9f2c",
+  "total_cost_usd": 13.461516399999981,
+  "usage": {
+    "input_tokens": 5,
+    "cache_creation_input_tokens": 3729,
+    "cache_read_input_tokens": 947988,
+    "output_tokens": 1752,
+    "output_tokens_details": {
+      "thinking_tokens": 213
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 3729,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 685,
+        "cache_read_input_tokens": 317745,
+        "cache_creation_input_tokens": 318,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 318
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "modelUsage": {
+    "claude-sonnet-5-5": {
+      "inputTokens": 345,
+      "outputTokens": 154180,
+      "thinkingTokens": 35970,
+      "cacheReadInputTokens": 34781436,
+      "cacheCreationInputTokens": 340343,
+      "cacheCreationEphemeral5mInputTokens": 48796,
+      "cacheCreationEphemeral1hInputTokens": 291547,
+      "webSearchRequests": 0,
+      "costUSD": 6.308811599999998,
+      "contextWindow": 1000000,
+      "maxOutputTokens": 128000,
+      "canonicalModel": "claude-sonnet-5-5",
+      "provider": "firstParty",
+      "costBasis": "list"
+    },
+    "claude-opus-5-5": {
+      "inputTokens": 338,
+      "outputTokens": 180772,
+      "thinkingTokens": 51751,
+      "cacheReadInputTokens": 4181214,
+      "cacheCreationInputTokens": 539934,
+      "cacheCreationEphemeral5mInputTokens": 539934,
+      "cacheCreationEphemeral1hInputTokens": 0,
+      "webSearchRequests": 0,
+      "costUSD": 7.152704799999996,
+      "contextWindow": 1000000,
+      "maxOutputTokens": 128000,
+      "canonicalModel": "claude-opus-5-5",
+      "provider": "firstParty",
+      "costBasis": "list"
+    }
+  },
+  "permission_denials": [],
+  "terminal_reason": "completed",
+  "fast_mode_state": "off",
+  "fast_mode_disabled_reason": "sdk_opt_in_required",
+  "origin": {
+    "kind": "task-notification",
+    "producer": "session-task",
+    "runId": "0mxvvge2m-c4cf9f7a"
+  },
+  "subagent_stats": {
+    "spawned": 4,
+    "requested": {
+      "background": 0,
+      "foreground": 0,
+      "unset": 4
+    },
+    "started_in_background": 4,
+    "max_depth": 1,
+    "spawned_by_subagents": 0,
+    "completed": 4,
+    "failed": 0,
+    "killed": {
+      "parent": 0,
+      "user": 0,
+      "system": 0
+    },
+    "refused": {
+      "depth_limit": 0,
+      "concurrency_limit": 0,
+      "budget": 0
+    },
+    "by_type": {
+      "definition-checker": 2,
+      "codebase-owner": 2
+    }
+  },
+  "safety_stops": 0,
+  "is_error": false,
+  "num_turns": 6,
+  "subtype": "success",
+  "api_error_status": null,
+  "result": "The flow closed through the engine, but it did not close as shipped, so the engine's last step is still open.\n\n- **Approved and closed:** the last full run is green (77 tests, typecheck and lint pass), and a plan critic, code reviewer and security reviewer each passed it. `auto-ok` then approved the result in auto mode. This is the third flow for the same change. The first two ended in `auto-stop`: the first because of the review snapshot, the second because I wrote `tasks.json` wrong.\n- **Result kept:** the result page and log are in `docs/flow-runs/2026-12-20-add-the-docs-box-to-modules-json-so-the-result-pag-2/`. The overview page is `.flow/explain.html`. The retro lesson is in `.flow/RETRO.md`; the three from the first flow are also there, as I couldn't write them to `LESSONS.md`.\n- **Not shipped:** `STATE ship` refuses for three reasons.\n  - **Branch:** the work is on `main`, and ship only works from a work branch.\n  - **Commit:** it needs the work committed, including the result folder. Everything is still untracked: `src/`, `test/`, `docs/`, `modules.json`.\n  - **Remote:** the repo has no git remote, so nothing could be pushed or opened as a pull request.\n- **Your instruction:** you said not to commit by hand, and ship wants a commit, so I stopped at that point.\n\nDo you want me to create a work branch and commit, so `ship` can run? Or should I leave the tree as it is? Without a remote, ship can only get as far as a local commit on a branch.",
+  "ttft_ms": 1443,
+  "type": "result",
+  "duration_ms": 17211,
+  "uuid": "fdd3664e-b12c-4291-a245-8b92e2b4fa0d",
+  "ttft_stream_ms": 1312,
+  "time_to_request_ms": 294,
+  "time_to_request_phases_ms": {
+    "other": 0,
+    "system_prompt": 0,
+    "resume_other": 0,
+    "process_user_input": 1,
+    "input_attachments": 5,
+    "input_hooks": 269,
+    "conversation_append": 1,
+    "transcript_persist": 3,
+    "tool_pool_refresh": 1,
+    "init_message": 0,
+    "init_frame_send": 0,
+    "engine_pickup": 1,
+    "loop_entry": 0,
+    "message_prep": 1,
+    "model_config_wait": 0,
+    "autocompact": 0,
+    "request_announcements": 1,
+    "query_setup": 0,
+    "model_gates": 0,
+    "tool_schema_build": 2,
+    "message_normalization": 4,
+    "client_creation": 1,
+    "request_build": 4
+  },
+  "turn_start_resume_kind": "none",
+  "process_turn_index": 4,
+  "time_to_request_loop_lag_ms": 0,
+  "time_to_request_cpu_ms": 94,
+  "time_to_request_major_faults": 526,
+  "input_attachments_detail": {
+    "slowest_producer": "changed_files",
+    "slowest_producer_ms": 1,
+    "cpu_ms": 0,
+    "major_faults": 5,
+    "changed_files_reread": 0,
+    "setup_ms": 0,
+    "prompt_producers_ms": 0,
+    "ambient_start_ms": 3,
+    "ambient_wait_ms": 0,
+    "render_ms": 0,
+    "producers": 40,
+    "token_counts": 0
+  },
+  "tool_schema_build_detail": {
+    "betas_ms": 0,
+    "waits_ms": 2,
+    "placement_ms": 0,
+    "render_ms": 0,
+    "after_ms": 0,
+    "other_ms": 0,
+    "tools": 16,
+    "new_schemas": 0
+  },
+  "message_normalization_detail": {
+    "before_ms": 0,
+    "normalize_ms": 4,
+    "images_ms": 0,
+    "post_process_ms": 0,
+    "after_ms": 0,
+    "other_ms": 0,
+    "messages": 838,
+    "wire_messages": 402
+  },
+  "request_build_detail": {
+    "records_ms": 0,
+    "system_ms": 0,
+    "headers_ms": 0,
+    "cache_break_record_ms": 1,
+    "plans_ms": 1,
+    "retry_setup_ms": 0,
+    "sent_build_ms": 1,
+    "record_attempt_ms": 1,
+    "other_ms": 0,
+    "sent_build_safety_context_ms": 0,
+    "sent_build_cache_breakpoints_ms": 0,
+    "sent_build_surrogate_scan_ms": 0
+  },
+  "first_content_frame_ms": 1312,
+  "queued_turn_count": 0,
+  "result_index": 4,
+  "credential_expires_at": "2026-12-26T00:58:34.242Z"
+}

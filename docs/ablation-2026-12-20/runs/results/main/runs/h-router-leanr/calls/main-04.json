@@ -1,0 +1,188 @@
+{
+  "duration_api_ms": 376262,
+  "stop_reason": "end_turn",
+  "session_id": "c46aa0bb-f85e-4e8d-a070-d74befbb0ca1",
+  "total_cost_usd": 1.1641936000000002,
+  "usage": {
+    "input_tokens": 22,
+    "cache_creation_input_tokens": 20648,
+    "cache_read_input_tokens": 1029597,
+    "output_tokens": 15217,
+    "output_tokens_details": {
+      "thinking_tokens": 6123
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 20648,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 798,
+        "cache_read_input_tokens": 102699,
+        "cache_creation_input_tokens": 682,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 682
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "modelUsage": {
+    "claude-sonnet-5-5": {
+      "inputTokens": 110,
+      "outputTokens": 50755,
+      "thinkingTokens": 16311,
+      "cacheReadInputTokens": 3226596,
+      "cacheCreationInputTokens": 89834,
+      "cacheCreationEphemeral5mInputTokens": 17048,
+      "cacheCreationEphemeral1hInputTokens": 72786,
+      "webSearchRequests": 0,
+      "costUSD": 1.1641936000000002,
+      "contextWindow": 1000000,
+      "maxOutputTokens": 128000,
+      "canonicalModel": "claude-sonnet-5-5",
+      "provider": "firstParty",
+      "costBasis": "list"
+    }
+  },
+  "permission_denials": [
+    {
+      "tool_name": "Bash",
+      "tool_use_id": "toolu_01Vq1BjJDfiBKKESzsUwdn24",
+      "tool_input": {
+        "command": "cd <HOME>/Desktop/eval/ablation-eval/results/main/runs/h-router-leanr/repo-mxvk5a9j && node -e '\nconst fs=require(\"fs\");let s=fs.readFileSync(\"src/index.ts\",\"utf8\");\nconst rep=(a,b)=>{if(!s.includes(a))throw new Error(a);s=s.replace(a,b)};\nrep(\"  hasWild: boolean;\\n}\",\"  hasWild: boolean;\\n  // Structure id: nodes with equal ids have equal subtries (so equal match outcomes).\\n  shape: number;\\n  // Own id, never shared: used for big fan-out nodes and every ancestor of one.\\n  unique: boolean;\\n}\");\nrep(\"hasWild: false };\",\"hasWild: false, shape: -1, unique: false };\");\nrep(\"const PARAM_NAME\",\"// Nodes with more children than this are not shared (keeps `add` cheap).\\nconst SHARE_FANOUT = 8;\\n\\nconst PARAM_NAME\");\nrep(\"  let count = 0;\\n\",\"  let count = 0;\\n  let nextShape = 0;\\n  const shapes = new Map<string, number>();\\n\\n  // Recompute shape ids along an insertion path, deepest first. Stops at a node that is already\\n  // unique: it and all its ancestors keep their own ids.\\n  function reshape(path: Node<T>[]): void {\\n    for (let i = path.length - 1; i >= 0; i--) {\\n      const nd = path[i] as Node<T>;\\n      if (nd.unique) return;\\n      let big = nd.statics.size + (nd.param ? 1 : 0) > SHARE_FANOUT || nd.param?.unique === true;\\n      if (!big) for (const c of nd.statics.values()) if (c.unique) big = true;\\n      if (big) {\\n        nd.unique = true;\\n        nd.shape = nextShape++;\\n        continue;\\n      }\\n      const kids: (string | number)[] = [];\\n      for (const [t, c] of [...nd.statics].sort((a, b) => (a[0] < b[0] ? -1 : 1))) kids.push(t, c.shape);\\n      const key = JSON.stringify([nd.term ? 1 : 0, nd.wild ? 1 : 0, nd.param ? nd.param.shape : -1, kids]);\\n      let id = shapes.get(key);\\n      if (id === undefined) {\\n        id = nextShape++;\\n        shapes.set(key, id);\\n      }\\n      nd.shape = id;\\n    }\\n  }\\n\");\nrep(\"    node = root;\\n    root.hasWild ||= wildcard;\",\"    node = root;\\n    const path: Node<T>[] = [root];\\n    root.hasWild ||= wildcard;\");\nrep(\"      widen(node, i + 1);\\n      node.hasWild\",\"      path.push(node);\\n      widen(node, i + 1);\\n      node.hasWild\");\nrep(\"    else node.term = entry;\\n    count++;\",\"    else node.term = entry;\\n    reshape(path);\\n    count++;\");\nrep(\"    let wildFrom = -1;\\n\",\"    let wildFrom = -1;\\n    // Failed (shape, depth) states of this match: equal subtries fail alike, so skip repeats.\\n    let memo: Set<number> | null = null;\\n    let fails = 0;\\n    const stride = n + 1;\\n\");\nrep(\"        if (next && (feasible || next.hasWild) && n - d - 1 >= next.lo && n - d - 1 <= next.hi) {\",\"        if (\\n          next &&\\n          (feasible || next.hasWild) &&\\n          n - d - 1 >= next.lo &&\\n          n - d - 1 <= next.hi &&\\n          !memo?.has(next.shape * stride + d + 1)\\n        ) {\");\nrep(\"        if (node.param && (feasible || node.param.hasWild) && n - d - 1 >= node.param.lo && n - d - 1 <= node.param.hi) {\",\"        const pn = node.param;\\n        if (\\n          pn &&\\n          (feasible || pn.hasWild) &&\\n          n - d - 1 >= pn.lo &&\\n          n - d - 1 <= pn.hi &&\\n          !memo?.has(pn.shape * stride + d + 1)\\n        ) {\");\nrep(\"          break;\\n        }\\n        nodes.pop();\\n        stages.pop();\\n      }\\n    }\",\"          break;\\n        }\\n        if (++fails > 32) (memo ??= new Set()).add(node.shape * stride + d);\\n        nodes.pop();\\n        stages.pop();\\n      }\\n    }\");\nfs.writeFileSync(\"src/index.ts\",s);'\nnpx biome check --write src test 2>&1 | tail -5\nfor L in 12 13 14; do node <HOME>/AppData/Local/Temp/claude/s/584774729723/scratchpad/adv3.mts $L; done"
+      }
+    }
+  ],
+  "terminal_reason": "completed",
+  "fast_mode_state": "off",
+  "fast_mode_disabled_reason": "sdk_opt_in_required",
+  "subagent_stats": {
+    "spawned": 0,
+    "requested": {
+      "background": 0,
+      "foreground": 0,
+      "unset": 0
+    },
+    "started_in_background": 0,
+    "max_depth": 0,
+    "spawned_by_subagents": 0,
+    "completed": 0,
+    "failed": 0,
+    "killed": {
+      "parent": 0,
+      "user": 0,
+      "system": 0
+    },
+    "refused": {
+      "depth_limit": 0,
+      "concurrency_limit": 0,
+      "budget": 0
+    },
+    "by_type": {}
+  },
+  "safety_stops": 0,
+  "is_error": false,
+  "num_turns": 16,
+  "subtype": "success",
+  "api_error_status": null,
+  "result": "The joint-fail case is fixed, and the gap I called a remaining limit is closed. All 29 tests pass, and `npm run typecheck` and `npm run lint` are clean.\n\n**Cost before the fix.** Patterns are 12 or 13 positions of `a` or a parameter, then `b/y` or `c/x`. The url ends in `b/x`, so every position fits on its own but no pattern matches as a whole.\n\n| Patterns | Before | After |\n|---|---|---|\n| 8,192 | 0.47 ms per match | 0.010 ms per match |\n| 16,384 | 1.4 ms per match | 0.005 ms per match |\n| 32,768 | not measured | 0.020 ms per match |\n\nFor 16,384 patterns that is about 280 times faster. At 100,000 matches the old cost was about 140 s and the new one is about 0.5 s.\n\n**The fix, in `src/index.ts`.** Memoizing `(node, depth)` alone wouldn't have helped, because each trie node is already visited only once per match. The repeated work was in structurally identical subtries under different prefixes, so I did two things:\n- **Shape ids.** `add` gives each node a shape id, shared by nodes with identical subtries. To keep `add` cheap, a node with more than 8 children, and every ancestor of one, gets its own unshared id.\n- **Failure memo.** `match` remembers failed `(shape, depth)` states and skips them. It starts remembering only after 32 failures, so normal matches pay almost nothing.\n\n**Other timings.** The 20,000-pattern, 100,000-match scale test still takes about 0.24 s. The wrong-length and last-segment-fail cases are still about 1–2 µs per match.\n\n**Tests added in `test/router.test.ts`:**\n- **Joint failure:** 16,384 patterns, 20,000 failing matches in under 2 s, plus a check that adding a pattern afterwards flips the result.\n- **Brute-force comparison:** 60 seeded rounds, up to 400 patterns and 60 urls each, with matches interleaved with adds. It compares the winner and the params against a slow reference matcher, and clashing patterns must throw. This protects the shape sharing, memo and position filter from changing results.\n\n**Not covered:** I did not check that the brute-force test would fail if I broke the memo on purpose. It has no direct count of how often the memo kicks in.",
+  "ttft_ms": 10894,
+  "type": "result",
+  "duration_ms": 125086,
+  "uuid": "4b46ab27-a731-4a97-8163-1b9d2d341de0",
+  "ttft_stream_ms": 876,
+  "time_to_request_ms": 149,
+  "time_to_request_phases_ms": {
+    "other": 2,
+    "system_prompt": 97,
+    "resume_other": 0,
+    "process_user_input": 1,
+    "input_attachments": 7,
+    "input_hooks": 1,
+    "conversation_append": 0,
+    "transcript_persist": 7,
+    "tool_pool_refresh": 1,
+    "init_message": 9,
+    "init_frame_send": 1,
+    "engine_pickup": 0,
+    "loop_entry": 3,
+    "message_prep": 1,
+    "model_config_wait": 0,
+    "autocompact": 0,
+    "request_announcements": 1,
+    "query_setup": 0,
+    "model_gates": 0,
+    "tool_schema_build": 10,
+    "message_normalization": 1,
+    "client_creation": 2,
+    "request_build": 5
+  },
+  "turn_start_resume_kind": "none",
+  "process_turn_index": 0,
+  "time_to_request_loop_lag_ms": 8,
+  "time_to_request_cpu_ms": 156,
+  "time_to_request_major_faults": 3030,
+  "input_attachments_detail": {
+    "slowest_producer": "changed_files",
+    "slowest_producer_ms": 4,
+    "cpu_ms": 16,
+    "major_faults": 66,
+    "changed_files_reread": 0,
+    "setup_ms": 0,
+    "prompt_producers_ms": 0,
+    "ambient_start_ms": 2,
+    "ambient_wait_ms": 4,
+    "render_ms": 0,
+    "producers": 45,
+    "token_counts": 0
+  },
+  "tool_schema_build_detail": {
+    "betas_ms": 0,
+    "waits_ms": 3,
+    "placement_ms": 1,
+    "render_ms": 5,
+    "after_ms": 0,
+    "other_ms": 1,
+    "tools": 15,
+    "new_schemas": 15
+  },
+  "message_normalization_detail": {
+    "before_ms": 0,
+    "normalize_ms": 1,
+    "images_ms": 0,
+    "post_process_ms": 0,
+    "after_ms": 0,
+    "other_ms": 0,
+    "messages": 158,
+    "wire_messages": 79
+  },
+  "request_build_detail": {
+    "records_ms": 0,
+    "system_ms": 1,
+    "headers_ms": 0,
+    "cache_break_record_ms": 2,
+    "plans_ms": 0,
+    "retry_setup_ms": 0,
+    "sent_build_ms": 2,
+    "record_attempt_ms": 0,
+    "other_ms": 0,
+    "sent_build_safety_context_ms": 0,
+    "sent_build_cache_breakpoints_ms": 0,
+    "sent_build_surrogate_scan_ms": 1
+  },
+  "first_content_frame_ms": 876,
+  "queued_turn_count": 0,
+  "result_index": 0,
+  "credential_expires_at": "2026-12-26T00:58:34.242Z"
+}

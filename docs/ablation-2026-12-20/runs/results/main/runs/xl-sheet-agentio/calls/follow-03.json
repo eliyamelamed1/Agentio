@@ -1,0 +1,205 @@
+{
+  "duration_api_ms": 1137885,
+  "stop_reason": "end_turn",
+  "session_id": "3fac9894-9b92-4f80-b8b2-5a0b5c5dfb87",
+  "total_cost_usd": 5.2369812,
+  "usage": {
+    "input_tokens": 9,
+    "cache_creation_input_tokens": 5666,
+    "cache_read_input_tokens": 909589,
+    "output_tokens": 2635,
+    "output_tokens_details": {
+      "thinking_tokens": 264
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 5666,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 850,
+        "cache_read_input_tokens": 184310,
+        "cache_creation_input_tokens": 408,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 408
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "modelUsage": {
+    "claude-sonnet-5-5": {
+      "inputTokens": 148,
+      "outputTokens": 68794,
+      "thinkingTokens": 19433,
+      "cacheReadInputTokens": 9490815,
+      "cacheCreationInputTokens": 227089,
+      "cacheCreationEphemeral5mInputTokens": 42371,
+      "cacheCreationEphemeral1hInputTokens": 184718,
+      "webSearchRequests": 0,
+      "costUSD": 2.482117,
+      "contextWindow": 1000000,
+      "maxOutputTokens": 128000,
+      "canonicalModel": "claude-sonnet-5-5",
+      "provider": "firstParty",
+      "costBasis": "list"
+    },
+    "claude-opus-5-5": {
+      "inputTokens": 116,
+      "outputTokens": 68685,
+      "cacheReadInputTokens": 1751601,
+      "cacheCreationInputTokens": 206076,
+      "webSearchRequests": 0,
+      "costUSD": 2.7548642000000005,
+      "contextWindow": 1000000,
+      "maxOutputTokens": 128000,
+      "thinkingTokens": 29463,
+      "cacheCreationEphemeral5mInputTokens": 206076,
+      "cacheCreationEphemeral1hInputTokens": 0,
+      "canonicalModel": "claude-opus-5-5",
+      "provider": "firstParty",
+      "costBasis": "list"
+    }
+  },
+  "permission_denials": [],
+  "terminal_reason": "completed",
+  "fast_mode_state": "off",
+  "fast_mode_disabled_reason": "sdk_opt_in_required",
+  "origin": {
+    "kind": "task-notification",
+    "producer": "session-task",
+    "runId": "0mxv4w0r1-a9be5162"
+  },
+  "subagent_stats": {
+    "spawned": 6,
+    "requested": {
+      "background": 0,
+      "foreground": 0,
+      "unset": 6
+    },
+    "started_in_background": 6,
+    "max_depth": 1,
+    "spawned_by_subagents": 0,
+    "completed": 6,
+    "failed": 0,
+    "killed": {
+      "parent": 0,
+      "user": 0,
+      "system": 0
+    },
+    "refused": {
+      "depth_limit": 0,
+      "concurrency_limit": 0,
+      "budget": 0
+    },
+    "by_type": {
+      "definition-checker": 2,
+      "codebase-owner": 3,
+      "general-purpose": 1
+    }
+  },
+  "safety_stops": 0,
+  "is_error": false,
+  "num_turns": 8,
+  "subtype": "success",
+  "api_error_status": null,
+  "result": "1 Interview ✅ · 2 Plan ✅ · 3 Tests ✅ · 4 Build ✅ · 5 Simplify ✅ · 6 Verify ✅ · 7 Review ✅ · 8 Retro ✅ · 9 Explain ✅\n\nAbsolute references, `copy` and `insertRow` are built and committed on `feature/spreadsheet-engine` as `de9a2c3`. The full suite passes (129 tests), and typecheck and lint are clean. Auto mode closed the flow. `STATE ship` did nothing because the repo has no remote, so there is no push or PR.\n\n- **`$` references:** `$A1`, `A$1`, `$A$1` and `$A$1:B2` name the same cells as without `$`, and `precedents` lists them without `$`.\n- **`copy`:** it follows your spec, including `#REF` for a moved reference that leaves the grid.\n- **`insertRow`:** it follows your spec, including the `RangeError` cases that change nothing.\n- **Open points:** I took your recommended answers. A reference or range pushed past row 9999 becomes `#REF`. Only the references in a formula's text are rewritten, so anything unparseable is left as typed.\n- **Side effect:** a whole-column range like `=SUM(A1:A9999)` becomes `=SUM(#REF)` after any `insertRow` above row 9999.\n- **Speed:** `insertRow` rebuilds the whole sheet. It took 2.7 s on 9,000 running-total formulas.\n- **Checks:** a bug I planted in `src/rewrite.ts` was caught by the tests. The code, security and break-it reviews all passed.\n- **e2e:** not run, because the repo has no e2e command.\n\nTwo things went wrong in the process:\n- **Missing red run:** I ran `STATE next` too early, so `insertRow` has no recorded failing-test run. Its tests were still written before its code.\n- **Lessons not saved:** `.claude/skills/flow/LESSONS.md` wasn't writable, so the three lessons are only in `.flow/RETRO.md`.\n\nThe new code is in `src/rewrite.ts`, plus changes to `src/parser.ts`, `src/refs.ts` and `src/sheet.ts`. The new tests are in `test/absolute.test.ts`, `test/copy.test.ts` and `test/insert-row.test.ts`. I also edited `test/parser.test.ts`, removing `$A1` and `A$1` from its list of formulas that must not parse.",
+  "ttft_ms": 1769,
+  "type": "result",
+  "duration_ms": 22725,
+  "uuid": "121f78b9-48c1-41e9-9571-b325f7cec893",
+  "ttft_stream_ms": 1118,
+  "time_to_request_ms": 259,
+  "time_to_request_phases_ms": {
+    "other": 0,
+    "system_prompt": 0,
+    "resume_other": 0,
+    "process_user_input": 1,
+    "input_attachments": 3,
+    "input_hooks": 244,
+    "conversation_append": 1,
+    "transcript_persist": 1,
+    "tool_pool_refresh": 1,
+    "init_message": 0,
+    "init_frame_send": 1,
+    "engine_pickup": 0,
+    "loop_entry": 0,
+    "message_prep": 1,
+    "model_config_wait": 0,
+    "autocompact": 0,
+    "request_announcements": 0,
+    "query_setup": 1,
+    "model_gates": 0,
+    "tool_schema_build": 1,
+    "message_normalization": 1,
+    "client_creation": 1,
+    "request_build": 2
+  },
+  "turn_start_resume_kind": "none",
+  "process_turn_index": 6,
+  "time_to_request_loop_lag_ms": 8,
+  "time_to_request_cpu_ms": 63,
+  "time_to_request_major_faults": 283,
+  "input_attachments_detail": {
+    "slowest_producer": "changed_files",
+    "slowest_producer_ms": 1,
+    "cpu_ms": 0,
+    "major_faults": 0,
+    "changed_files_reread": 0,
+    "setup_ms": 0,
+    "prompt_producers_ms": 0,
+    "ambient_start_ms": 1,
+    "ambient_wait_ms": 1,
+    "render_ms": 0,
+    "producers": 40,
+    "token_counts": 0
+  },
+  "tool_schema_build_detail": {
+    "betas_ms": 0,
+    "waits_ms": 1,
+    "placement_ms": 0,
+    "render_ms": 0,
+    "after_ms": 0,
+    "other_ms": 0,
+    "tools": 15,
+    "new_schemas": 0
+  },
+  "message_normalization_detail": {
+    "before_ms": 0,
+    "normalize_ms": 1,
+    "images_ms": 0,
+    "post_process_ms": 0,
+    "after_ms": 0,
+    "other_ms": 0,
+    "messages": 556,
+    "wire_messages": 168
+  },
+  "request_build_detail": {
+    "records_ms": 0,
+    "system_ms": 0,
+    "headers_ms": 0,
+    "cache_break_record_ms": 1,
+    "plans_ms": 0,
+    "retry_setup_ms": 0,
+    "sent_build_ms": 1,
+    "record_attempt_ms": 0,
+    "other_ms": 0,
+    "sent_build_safety_context_ms": 0,
+    "sent_build_cache_breakpoints_ms": 0,
+    "sent_build_surrogate_scan_ms": 0
+  },
+  "first_content_frame_ms": 1118,
+  "queued_turn_count": 0,
+  "result_index": 6,
+  "credential_expires_at": "2026-12-26T00:58:34.242Z"
+}

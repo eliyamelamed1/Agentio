@@ -1,0 +1,196 @@
+{
+  "duration_api_ms": 1345389,
+  "stop_reason": "end_turn",
+  "session_id": "b8063be6-15b8-4652-8fb9-b3d91ba4c5ec",
+  "total_cost_usd": 3.8741843999999994,
+  "usage": {
+    "input_tokens": 33,
+    "cache_creation_input_tokens": 56119,
+    "cache_read_input_tokens": 3386318,
+    "output_tokens": 49443,
+    "output_tokens_details": {
+      "thinking_tokens": 32928
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 56119,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 858,
+        "cache_read_input_tokens": 227547,
+        "cache_creation_input_tokens": 711,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 711
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "modelUsage": {
+    "claude-sonnet-5-5": {
+      "inputTokens": 209,
+      "outputTokens": 184543,
+      "thinkingTokens": 97984,
+      "cacheReadInputTokens": 10287934,
+      "cacheCreationInputTokens": 279192,
+      "cacheCreationEphemeral5mInputTokens": 78150,
+      "cacheCreationEphemeral1hInputTokens": 201042,
+      "webSearchRequests": 0,
+      "costUSD": 3.8741843999999994,
+      "contextWindow": 1000000,
+      "maxOutputTokens": 128000,
+      "canonicalModel": "claude-sonnet-5-5",
+      "provider": "firstParty",
+      "costBasis": "list"
+    }
+  },
+  "permission_denials": [
+    {
+      "tool_name": "Bash",
+      "tool_use_id": "toolu_01HXJLNdJSRL35UWtRBUgYyZ",
+      "tool_input": {
+        "command": "taskkill //F //IM node.exe >/dev/null 2>&1; echo done"
+      }
+    },
+    {
+      "tool_name": "Bash",
+      "tool_use_id": "toolu_01JeR3n2gswe7b3TbCqPCU22",
+      "tool_input": {
+        "command": "cat >> test/random.test.ts <<'EOF'\n\ntest('descending build of the 9000-formula chain (40M value changes) stays within seconds', () => {\n  const N = 9000;\n  const s = createSheet();\n  const t0 = Date.now();\n  let last: string[] = [];\n  for (let r = N; r >= 2; r--) last = s.set(`A${r}`, `=A${r - 1}+1`);\n  assert.equal(last.length, N - 1);\n  eq(s.get('A9000'), N - 1);\n  eq(s.set('A1', '10').length, N - 1);\n  eq(s.get('A9000'), N + 9);\n  assert.ok(Date.now() - t0 < 12000, `took ${Date.now() - t0} ms`);\n});\n\ntest('a big cycle built one cell at a time is not quadratic', () => {\n  const N = 9000;\n  const s = createSheet();\n  const t0 = Date.now();\n  for (let r = 1; r <= N; r++) {\n    const ch = s.set(`A${r}`, '=SUM(A1:A9000)');\n    eq(ch, [`A${r}`]);\n  }\n  eq(s.get('A4500'), { error: '#CYCLE' });\n  // downstream cells see the error; cutting one member leaves the others cyclic\n  s.set('B1', '=IFERROR(A1,\"x\")');\n  eq(s.get('B1'), 'x');\n  eq(s.set('A1', '5'), ['A1']);\n  eq(s.get('B1'), 5);\n  assert.ok(Date.now() - t0 < 5000, `took ${Date.now() - t0} ms`);\n});\n\ntest('group bookkeeping: random edits on cells that share ranges agree with a rebuild', () => {\n  let seed = 777;\n  const rnd = (n: number) => {\n    seed = (seed * 1103515245 + 12345) & 0x7fffffff;\n    return seed % n;\n  };\n  const refs: string[] = [];\n  for (let r = 1; r <= 6; r++) for (const c of 'ABC') refs.push(`${c}${r}`);\n  const pick = () => refs[rnd(refs.length)] as string;\n  const ranges = ['A1:A6', 'A1:C3', 'B2:C6', 'A1:C6', 'C1:C6'];\n  const forms = [\n    () => `=SUM(${ranges[rnd(ranges.length)]})`,\n    () => `=SUM(${ranges[rnd(ranges.length)]})+1`,\n    () => `=IFERROR(${pick()},3)`,\n    () => `=${pick()}+1`,\n    () => `=COUNT(${ranges[rnd(ranges.length)]})`,\n    () => `=IF(${pick()},1,${pick()})`,\n  ];\n  const input = () => {\n    const k = rnd(10);\n    if (k < 2) return '';\n    if (k < 3) return String(rnd(4));\n    return (forms[rnd(forms.length)] as () => string)();\n  };\n  for (let round = 0; round < 60; round++) {\n    const s = createSheet();\n    for (let step = 0; step < 60; step++) {\n      const before = Object.fromEntries(refs.map((r) => [r, s.get(r)]));\n      const ref = pick();\n      const changed = s.set(ref, input());\n      const after = Object.fromEntries(refs.map((r) => [r, s.get(r)]));\n      const diff = refs.filter((r) => JSON.stringify(before[r]) !== JSON.stringify(after[r]));\n      eq([...changed].sort(), [...diff].sort());\n      const t = createSheet();\n      for (const r of [...refs].sort(() => rnd(3) - 1)) if (s.input(r) !== null) t.set(r, s.input(r) as string);\n      for (const r of refs) eq(s.get(r), t.get(r), `${r} after ${ref}`);\n    }\n  }\n});\nEOF\nnpx biome check --write src test >/dev/null 2>&1; npm run lint 2>&1 | tail -3; npm run typecheck 2>&1 | tail -3; npm test 2>&1 | grep -E \"^ℹ (pass|fail|duration)|✖\"; npm test 2>&1 | grep -A20 \"^test at\" | head -40",
+        "timeout": 300000
+      }
+    }
+  ],
+  "terminal_reason": "completed",
+  "fast_mode_state": "off",
+  "fast_mode_disabled_reason": "sdk_opt_in_required",
+  "subagent_stats": {
+    "spawned": 0,
+    "requested": {
+      "background": 0,
+      "foreground": 0,
+      "unset": 0
+    },
+    "started_in_background": 0,
+    "max_depth": 0,
+    "spawned_by_subagents": 0,
+    "completed": 0,
+    "failed": 0,
+    "killed": {
+      "parent": 0,
+      "user": 0,
+      "system": 0
+    },
+    "refused": {
+      "depth_limit": 0,
+      "concurrency_limit": 0,
+      "budget": 0
+    },
+    "by_type": {}
+  },
+  "safety_stops": 0,
+  "is_error": false,
+  "num_turns": 19,
+  "subtype": "success",
+  "api_error_status": null,
+  "result": "Both slow cases are fixed. All 24 tests pass, and `npm run typecheck` and `npm run lint` are clean. These are single-run times for the full 9,000 cells, measured on this machine:\n\n| Case | Before | Now |\n|---|---|---|\n| Descending build (`A9000` first, each `=A(r-1)+1`, about 40M value changes) | 33 s | **4.2 s** |\n| Same sheet, then `set('A1', …)` | not measured | 3 ms |\n| Big cycle built one cell at a time (9,000 × `=SUM(A1:A9000)`) | about 15 s (estimated) | **0.22 s** |\n| Cutting one cell of that group | 9 ms | 17 ms |\n| Ring built top-down or bottom-up | 36 s / fast | 53 ms / 43 ms |\n| 9,000 two-cell cycles | not measured | 0.11 s |\n\n**Descending build.**\n- I dropped the separate values map, and cells now hold their own state, reference string and dependents.\n- I skip the changed-cell sort when the list is already in order.\n- Cells waiting to be evaluated are tracked with a flag on the cell, and per-column buckets are kept only when the sheet has ranges.\n- Each change now costs about 100 ns, down from 800 ns. I did not use typed arrays or a separate single topological pass. That is why this case is 4.2 s, not lower.\n\n**Big-cycle build.**\n- Each cycle is now kept as a group of cells and range nodes, along with the nodes just outside it that link in or out.\n- When a new cell joins a cycle, the search treats a whole group as one node, so only the cells that are new to the cycle are touched.\n- Editing a cell inside a cycle still re-examines that whole cycle, and removing a range invalidates the stored edge sets so they are rebuilt on next use.\n\n**New tests** are in `test/scale.test.ts`:\n- The 9,000-cell descending build, with a 12 s limit.\n- The 9,000-cell cycle built one cell at a time, with a 5 s limit.\n- A randomized test with ranges that overlap, 80 sheets of 60 edits. It checks values against a rebuild and checks that each `set` returns exactly the cells that changed.\n\nThe earlier random-edit and diamond tests also still pass.\n\n**Still slow, by design.** Prefix sums `B_r = SUM(A1:A_r)` with a value then entered into every `A_r` one at a time re-evaluate thousands of sums per edit. That work is in the evaluations themselves, not in the graph.",
+  "ttft_ms": 264183,
+  "type": "result",
+  "duration_ms": 915766,
+  "uuid": "8e17e63b-4e41-487c-93ee-5ae1b7b7332f",
+  "ttft_stream_ms": 865,
+  "time_to_request_ms": 151,
+  "time_to_request_phases_ms": {
+    "other": 2,
+    "system_prompt": 95,
+    "resume_other": 0,
+    "process_user_input": 0,
+    "input_attachments": 6,
+    "input_hooks": 0,
+    "conversation_append": 1,
+    "transcript_persist": 7,
+    "tool_pool_refresh": 2,
+    "init_message": 11,
+    "init_frame_send": 1,
+    "engine_pickup": 1,
+    "loop_entry": 3,
+    "message_prep": 0,
+    "model_config_wait": 0,
+    "autocompact": 1,
+    "request_announcements": 0,
+    "query_setup": 1,
+    "model_gates": 0,
+    "tool_schema_build": 10,
+    "message_normalization": 3,
+    "client_creation": 2,
+    "request_build": 5
+  },
+  "turn_start_resume_kind": "none",
+  "process_turn_index": 0,
+  "time_to_request_loop_lag_ms": 3,
+  "time_to_request_cpu_ms": 266,
+  "time_to_request_major_faults": 2905,
+  "input_attachments_detail": {
+    "slowest_producer": "changed_files",
+    "slowest_producer_ms": 2,
+    "cpu_ms": 0,
+    "major_faults": 9,
+    "changed_files_reread": 0,
+    "setup_ms": 0,
+    "prompt_producers_ms": 0,
+    "ambient_start_ms": 2,
+    "ambient_wait_ms": 2,
+    "render_ms": 0,
+    "producers": 45,
+    "token_counts": 0
+  },
+  "tool_schema_build_detail": {
+    "betas_ms": 0,
+    "waits_ms": 4,
+    "placement_ms": 1,
+    "render_ms": 5,
+    "after_ms": 0,
+    "other_ms": 0,
+    "tools": 15,
+    "new_schemas": 15
+  },
+  "message_normalization_detail": {
+    "before_ms": 0,
+    "normalize_ms": 3,
+    "images_ms": 0,
+    "post_process_ms": 0,
+    "after_ms": 0,
+    "other_ms": 0,
+    "messages": 195,
+    "wire_messages": 116
+  },
+  "request_build_detail": {
+    "records_ms": 0,
+    "system_ms": 1,
+    "headers_ms": 0,
+    "cache_break_record_ms": 1,
+    "plans_ms": 1,
+    "retry_setup_ms": 0,
+    "sent_build_ms": 2,
+    "record_attempt_ms": 0,
+    "other_ms": 0,
+    "sent_build_safety_context_ms": 0,
+    "sent_build_cache_breakpoints_ms": 0,
+    "sent_build_surrogate_scan_ms": 1
+  },
+  "first_content_frame_ms": 865,
+  "queued_turn_count": 0,
+  "result_index": 0,
+  "credential_expires_at": "2026-12-26T00:58:34.242Z"
+}

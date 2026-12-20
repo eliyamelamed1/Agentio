@@ -1,0 +1,194 @@
+{
+  "duration_api_ms": 63647,
+  "stop_reason": "end_turn",
+  "session_id": "a84cb0db-4c99-45d7-9d1c-092d2b83be86",
+  "total_cost_usd": 0.23741899999999996,
+  "usage": {
+    "input_tokens": 15,
+    "cache_creation_input_tokens": 22822,
+    "cache_read_input_tokens": 333110,
+    "output_tokens": 11279,
+    "output_tokens_details": {
+      "thinking_tokens": 532
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 22822,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 752,
+        "cache_read_input_tokens": 49482,
+        "cache_creation_input_tokens": 556,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 556
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "modelUsage": {
+    "claude-sonnet-5-5": {
+      "inputTokens": 15,
+      "outputTokens": 11279,
+      "cacheReadInputTokens": 333110,
+      "cacheCreationInputTokens": 22822,
+      "webSearchRequests": 0,
+      "costUSD": 0.23741899999999996,
+      "contextWindow": 1000000,
+      "maxOutputTokens": 128000,
+      "thinkingTokens": 532,
+      "cacheCreationEphemeral5mInputTokens": 0,
+      "cacheCreationEphemeral1hInputTokens": 22822,
+      "canonicalModel": "claude-sonnet-5-5",
+      "provider": "firstParty",
+      "costBasis": "list"
+    }
+  },
+  "permission_denials": [
+    {
+      "tool_name": "Bash",
+      "tool_use_id": "toolu_01EBYsY2QJyg1pa1GH4d7Lyv",
+      "tool_input": {
+        "command": "cat > test/queue.test.ts <<'EOF'\nimport assert from \"node:assert/strict\";\nimport { test } from \"node:test\";\nimport { createQueue } from \"../src/index.ts\";\n\nfunction setup() {\n  let t = 0;\n  const q = createQueue<string>(() => t);\n  return { q, set: (v: number) => { t = v; } };\n}\n\ntest(\"higher priority first, FIFO among equals\", () => {\n  const { q } = setup();\n  q.push(\"a\", \"A\", 1);\n  q.push(\"b\", \"B\", 5);\n  q.push(\"c\", \"C\", 5);\n  q.push(\"d\", \"D\", 1);\n  assert.deepEqual(q.ids(), [\"b\", \"c\", \"a\", \"d\"]);\n  assert.deepEqual(q.pop(), { id: \"b\", item: \"B\", priority: 5 });\n  assert.deepEqual(q.peek(), { id: \"c\", item: \"C\", priority: 5 });\n  assert.equal(q.size(), 3);\n  assert.equal(q.pop()?.id, \"c\");\n  assert.equal(q.pop()?.id, \"a\");\n  assert.equal(q.pop()?.id, \"d\");\n  assert.equal(q.pop(), undefined);\n  assert.equal(q.peek(), undefined);\n});\n\ntest(\"infinite priorities\", () => {\n  const { q } = setup();\n  q.push(\"lo\", \"x\", -Infinity);\n  q.push(\"mid\", \"x\", 0);\n  q.push(\"hi\", \"x\", Infinity);\n  assert.deepEqual(q.ids(), [\"hi\", \"mid\", \"lo\"]);\n});\n\ntest(\"NaN throws RangeError and changes nothing\", () => {\n  const { q } = setup();\n  assert.throws(() => q.push(\"a\", \"A\", Number.NaN), RangeError);\n  assert.throws(() => q.push(\"a\", \"A\", 1, Number.NaN), RangeError);\n  assert.equal(q.size(), 0);\n  q.push(\"a\", \"A\", 1);\n  assert.throws(() => q.setPriority(\"a\", Number.NaN), RangeError);\n  assert.equal(q.peek()?.priority, 1);\n});\n\ntest(\"duplicate id throws and changes nothing\", () => {\n  const { q } = setup();\n  q.push(\"a\", \"A\", 1);\n  assert.throws(() => q.push(\"a\", \"Z\", 9), Error);\n  assert.equal(q.size(), 1);\n  assert.deepEqual(q.peek(), { id: \"a\", item: \"A\", priority: 1 });\n});\n\ntest(\"deadline: expired at the deadline itself\", () => {\n  const { q, set } = setup();\n  q.push(\"a\", \"A\", 1, 10);\n  q.push(\"b\", \"B\", 0);\n  set(9);\n  assert.equal(q.size(), 2);\n  assert.ok(q.has(\"a\"));\n  set(10);\n  assert.equal(q.size(), 1);\n  assert.equal(q.has(\"a\"), false);\n  assert.deepEqual(q.ids(), [\"b\"]);\n  assert.equal(q.pop()?.id, \"b\");\n});\n\ntest(\"expired on push is not added\", () => {\n  const { q, set } = setup();\n  set(5);\n  q.push(\"a\", \"A\", 1, 5);\n  q.push(\"b\", \"B\", 1, 3);\n  assert.equal(q.size(), 0);\n  assert.equal(q.has(\"a\"), false);\n});\n\ntest(\"expired jobs never returned by pop/peek\", () => {\n  const { q, set } = setup();\n  q.push(\"a\", \"A\", 9, 5);\n  q.push(\"b\", \"B\", 1);\n  set(6);\n  assert.equal(q.peek()?.id, \"b\");\n  assert.equal(q.pop()?.id, \"b\");\n  assert.equal(q.pop(), undefined);\n});\n\ntest(\"id can be reused after pop, cancel, expiry\", () => {\n  const { q, set } = setup();\n  q.push(\"a\", \"A\", 1);\n  q.pop();\n  q.push(\"a\", \"A2\", 1);\n  assert.equal(q.cancel(\"a\"), true);\n  assert.equal(q.cancel(\"a\"), false);\n  q.push(\"a\", \"A3\", 1, 4);\n  set(4);\n  assert.equal(q.setPriority(\"a\", 3), false);\n  q.push(\"a\", \"A4\", 1);\n  assert.equal(q.pop()?.item, \"A4\");\n});\n\ntest(\"setPriority returns true/false and requeues behind equals\", () => {\n  const { q } = setup();\n  q.push(\"a\", \"A\", 1);\n  q.push(\"b\", \"B\", 1);\n  q.push(\"c\", \"C\", 1);\n  assert.equal(q.setPriority(\"a\", 1), true); // same number still goes last\n  assert.deepEqual(q.ids(), [\"b\", \"c\", \"a\"]);\n  assert.equal(q.setPriority(\"zzz\", 1), false);\n  q.setPriority(\"c\", 7);\n  assert.deepEqual(q.ids(), [\"c\", \"b\", \"a\"]);\n  q.setPriority(\"c\", 1);\n  assert.deepEqual(q.ids(), [\"b\", \"a\", \"c\"]);\n});\n\ntest(\"cancel from the middle keeps order\", () => {\n  const { q } = setup();\n  for (let i = 0; i < 10; i++) q.push(`j${i}`, \"x\", i % 3);\n  q.cancel(\"j4\");\n  q.cancel(\"j0\");\n  assert.equal(q.has(\"j4\"), false);\n  assert.deepEqual(q.ids(), [\"j2\", \"j5\", \"j8\", \"j1\", \"j7\", \"j3\", \"j6\", \"j9\"]);\n});\n\ntest(\"100k jobs mixed ops match a naive model and are fast\", () => {\n  let t = 0;\n  const q = createQueue<number>(() => t);\n  type J = { id: string; p: number; seq: number; dl?: number };\n  const model = new Map<string, J>();\n  let seq = 0;\n  let s = 12345;\n  const rnd = (n: number) => {\n    s = (s * 1103515245 + 12345) & 0x7fffffff;\n    return s % n;\n  };\n  const live = () => {\n    for (const [k, j] of model) if (j.dl !== undefined && t >= j.dl) model.delete(k);\n  };\n  const N = 100_000;\n  const start = Date.now();\n  for (let i = 0; i < N; i++) {\n    const id = `id${rnd(60_000)}`;\n    const op = rnd(10);\n    if (i % 5000 === 0) t += 1;\n    if (op < 4) {\n      const p = rnd(20);\n      const dl = rnd(2) ? t + rnd(30000) : undefined;\n      if (i % 1000 !== 0) {\n        // only check model on sampled iterations to stay fast\n        let dup = false;\n        try { q.push(id, i, p, dl); } catch { dup = true; }\n        const m = model.get(id);\n        const mExp = m && m.dl !== undefined && t >= m.dl;\n        if (mExp) model.delete(id);\n        if (!dup && !model.has(id) && !(dl !== undefined && t >= dl)) model.set(id, { id, p, seq: seq++, dl });\n      } else {\n        live();\n        const had = model.has(id);\n        let dup = false;\n        try { q.push(id, i, p, dl); } catch { dup = true; }\n        assert.equal(dup, had);\n        if (!had && !(dl !== undefined && t >= dl)) model.set(id, { id, p, seq: seq++, dl });\n      }\n    } else if (op < 6) {\n      const r = q.pop();\n      if (i % 1000 === 0) {\n        live();\n        const best = [...model.values()].sort((a, b) => b.p - a.p || a.seq - b.seq)[0];\n        assert.equal(r?.id, best?.id);\n      }\n      if (r) model.delete(r.id);\n    } else if (op < 8) {\n      const p = rnd(20);\n      const ok = q.setPriority(id, p);\n      const m = model.get(id);\n      if (m && m.dl !== undefined && t >= m.dl) model.delete(id);\n      const mm = model.get(id);\n      assert.equal(ok, !!mm);\n      if (mm) { mm.p = p; mm.seq = seq++; }\n    } else if (op < 9) {\n      const ok = q.cancel(id);\n      live();\n      assert.equal(ok, model.delete(id));\n    } else {\n      q.size();\n    }\n    if (i % 1000 === 0) {\n      live();\n      assert.equal(q.size(), model.size);\n    }\n  }\n  assert.ok(Date.now() - start < 5000, \"too slow\");\n});\n\ntest(\"100k jobs without model: perf\", () => {\n  let t = 0;\n  const q = createQueue<number>(() => t);\n  const start = Date.now();\n  for (let i = 0; i < 100_000; i++) q.push(`k${i}`, i, i % 100, i % 2 ? 1000 + (i % 500) : undefined);\n  for (let i = 0; i < 100_000; i += 3) { q.setPriority(`k${i}`, 5); q.size(); }\n  for (let i = 1; i < 100_000; i += 7) { q.cancel(`k${i}`); q.size(); }\n  t = 1200;\n  while (q.pop()) q.size();\n  assert.equal(q.size(), 0);\n  assert.ok(Date.now() - start < 3000, \"too slow\");\n});\nEOF\nnpm test 2>&1 | tail -15"
+      }
+    },
+    {
+      "tool_name": "Bash",
+      "tool_use_id": "toolu_01TAtgdkSE5TzqB8eKzHhFtZ",
+      "tool_input": {
+        "command": "python - <<'EOF'\np='src/index.ts'\ns=open(p).read()\ns=s.replace(\"\"\"  private a: E[] = [];\n  constructor(\n    private less: (x: E, y: E) => boolean,\n    private setIndex: (e: E, i: number) => void,\n  ) {}\n\"\"\",\"\"\"  private a: E[] = [];\n  private less: (x: E, y: E) => boolean;\n  private setIndex: (e: E, i: number) => void;\n  constructor(less: (x: E, y: E) => boolean, setIndex: (e: E, i: number) => void) {\n    this.less = less;\n    this.setIndex = setIndex;\n  }\n\"\"\")\nopen(p,'w').write(s)\nEOF\nnpm run lint 2>&1 | head -40"
+      }
+    }
+  ],
+  "terminal_reason": "completed",
+  "fast_mode_state": "off",
+  "fast_mode_disabled_reason": "sdk_opt_in_required",
+  "subagent_stats": {
+    "spawned": 0,
+    "requested": {
+      "background": 0,
+      "foreground": 0,
+      "unset": 0
+    },
+    "started_in_background": 0,
+    "max_depth": 0,
+    "spawned_by_subagents": 0,
+    "completed": 0,
+    "failed": 0,
+    "killed": {
+      "parent": 0,
+      "user": 0,
+      "system": 0
+    },
+    "refused": {
+      "depth_limit": 0,
+      "concurrency_limit": 0,
+      "budget": 0
+    },
+    "by_type": {}
+  },
+  "safety_stops": 0,
+  "is_error": false,
+  "num_turns": 11,
+  "subtype": "success",
+  "api_error_status": null,
+  "result": "`createQueue` is in `src/index.ts`, with tests in `test/queue.test.ts`. All 12 tests pass, and `tsc` and biome lint are clean. I didn't commit anything.\n\nI wrote the tests first and ran them red, because the module didn't exist yet. Typecheck and lint then flagged two things in my first draft (constructor parameter properties and reassigned parameters). I fixed both and re-ran everything green.\n\n**How it works**\n- **Priority order:** a binary heap orders jobs by highest priority, then by the order they entered the queue. `setPriority` gives the job a new position in that order, even when the priority number is unchanged.\n- **Expiry:** a second heap ordered by deadline holds the jobs that have one. Every operation first removes the jobs whose deadline has passed (`now() >= deadline`), so `size()` is just the number of jobs in the id map. No call scans every job.\n- **Cost:** `push`, `pop`, `peek`, `setPriority` and `cancel` are O(log n), amortized for expiry. `ids()` sorts a copy, so it's O(n log n).\n\n**Choices where the spec left room**\n- **Check order in `push`:** it checks `NaN` first and throws `RangeError`. Then it drops expired jobs and throws `Error` on a duplicate id. Only after that does it silently skip a job that is already expired.\n- **Id reuse:** a job that expired no longer holds its id, so the id can be pushed again.\n- **Infinite deadlines:** `deadline: Infinity` never expires, and `-Infinity` is expired on push.\n\n**Test coverage**\n- Ordering and FIFO among equal priorities.\n- ±Infinity priorities.\n- The `NaN` errors.\n- Duplicate ids.\n- The deadline boundary (`now() === deadline` counts as expired).\n- Id reuse after pop, cancel and expiry.\n- `setPriority` requeueing behind equal-priority jobs.\n- Cancelling from the middle of the queue.\n- 20,000 random mixed operations compared against a naive model, including `ids()` order.\n- A 100,000-job mix of pushes, `setPriority`, `cancel`, `pop` and `size()`, which has to finish within 3 seconds.",
+  "ttft_ms": 1524,
+  "type": "result",
+  "duration_ms": 84117,
+  "uuid": "7d7c5d41-6183-4a01-9480-0e9034f533e7",
+  "ttft_stream_ms": 1051,
+  "time_to_request_ms": 278,
+  "time_to_request_phases_ms": {
+    "other": 8,
+    "system_prompt": 161,
+    "resume_other": 0,
+    "process_user_input": 4,
+    "input_attachments": 15,
+    "input_hooks": 2,
+    "conversation_append": 1,
+    "transcript_persist": 15,
+    "tool_pool_refresh": 3,
+    "init_message": 18,
+    "init_frame_send": 3,
+    "engine_pickup": 1,
+    "loop_entry": 4,
+    "message_prep": 2,
+    "model_config_wait": 0,
+    "autocompact": 1,
+    "request_announcements": 4,
+    "query_setup": 0,
+    "model_gates": 1,
+    "tool_schema_build": 21,
+    "message_normalization": 2,
+    "client_creation": 4,
+    "request_build": 8
+  },
+  "turn_start_resume_kind": "none",
+  "process_turn_index": 0,
+  "time_to_request_loop_lag_ms": 27,
+  "time_to_request_cpu_ms": 391,
+  "time_to_request_major_faults": 2670,
+  "input_attachments_detail": {
+    "slowest_producer": "skill_listing",
+    "slowest_producer_ms": 9,
+    "cpu_ms": 31,
+    "major_faults": 30,
+    "setup_ms": 0,
+    "prompt_producers_ms": 0,
+    "ambient_start_ms": 2,
+    "ambient_wait_ms": 8,
+    "render_ms": 1,
+    "producers": 45,
+    "token_counts": 0
+  },
+  "tool_schema_build_detail": {
+    "betas_ms": 0,
+    "waits_ms": 4,
+    "placement_ms": 1,
+    "render_ms": 16,
+    "after_ms": 0,
+    "other_ms": 0,
+    "tools": 15,
+    "new_schemas": 15
+  },
+  "message_normalization_detail": {
+    "before_ms": 0,
+    "normalize_ms": 1,
+    "images_ms": 0,
+    "post_process_ms": 0,
+    "after_ms": 0,
+    "other_ms": 1,
+    "messages": 11,
+    "wire_messages": 2
+  },
+  "request_build_detail": {
+    "records_ms": 0,
+    "system_ms": 1,
+    "headers_ms": 1,
+    "cache_break_record_ms": 2,
+    "plans_ms": 1,
+    "retry_setup_ms": 0,
+    "sent_build_ms": 3,
+    "record_attempt_ms": 0,
+    "other_ms": 0,
+    "sent_build_safety_context_ms": 0,
+    "sent_build_cache_breakpoints_ms": 0,
+    "sent_build_surrogate_scan_ms": 1
+  },
+  "first_content_frame_ms": 1051,
+  "queued_turn_count": 0,
+  "result_index": 0,
+  "credential_expires_at": "2026-12-26T00:58:34.242Z"
+}

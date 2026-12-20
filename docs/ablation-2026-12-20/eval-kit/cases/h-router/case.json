@@ -1,0 +1,3 @@
+{ "id": "h-router", "kind": "hard feature", "template": "_template", "project": "project", "reference": "reference",
+  "hidden": { "hidden/router.hidden.ts": "test/hidden-router.test.ts" },
+  "stress": { "stress/router.stress.ts": "test/stress-router.test.ts" } }

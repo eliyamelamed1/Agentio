@@ -1,0 +1,3 @@
+{ "id": "xl-sql", "kind": "very large feature", "template": "_template", "project": "project", "reference": "reference",
+  "hidden": { "hidden/sql.hidden.ts": "test/hidden-sql.test.ts" },
+  "stress": { "stress/sql.stress.ts": "test/stress-sql.test.ts" } }

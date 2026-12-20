@@ -1,0 +1,205 @@
+{
+  "duration_api_ms": 1278459,
+  "stop_reason": "end_turn",
+  "session_id": "3822b714-9f92-4ab2-b783-5d84cfd2a8b6",
+  "total_cost_usd": 5.954590700000001,
+  "usage": {
+    "input_tokens": 19,
+    "cache_creation_input_tokens": 11156,
+    "cache_read_input_tokens": 2035310,
+    "output_tokens": 4467,
+    "output_tokens_details": {
+      "thinking_tokens": 1630
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 11156,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 842,
+        "cache_read_input_tokens": 207603,
+        "cache_creation_input_tokens": 1023,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 1023
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "modelUsage": {
+    "claude-sonnet-5-5": {
+      "inputTokens": 220,
+      "outputTokens": 59387,
+      "thinkingTokens": 9465,
+      "cacheReadInputTokens": 16099006,
+      "cacheCreationInputTokens": 224855,
+      "cacheCreationEphemeral5mInputTokens": 42745,
+      "cacheCreationEphemeral1hInputTokens": 182110,
+      "webSearchRequests": 0,
+      "costUSD": 3.0395130999999997,
+      "contextWindow": 1000000,
+      "maxOutputTokens": 128000,
+      "canonicalModel": "claude-sonnet-5-5",
+      "provider": "firstParty",
+      "costBasis": "list"
+    },
+    "claude-opus-5-5": {
+      "inputTokens": 160,
+      "outputTokens": 77423,
+      "cacheReadInputTokens": 1292663,
+      "cacheCreationInputTokens": 221489,
+      "webSearchRequests": 0,
+      "costUSD": 2.9150775999999996,
+      "contextWindow": 1000000,
+      "maxOutputTokens": 128000,
+      "thinkingTokens": 28695,
+      "cacheCreationEphemeral5mInputTokens": 221489,
+      "cacheCreationEphemeral1hInputTokens": 0,
+      "canonicalModel": "claude-opus-5-5",
+      "provider": "firstParty",
+      "costBasis": "list"
+    }
+  },
+  "permission_denials": [],
+  "terminal_reason": "completed",
+  "fast_mode_state": "off",
+  "fast_mode_disabled_reason": "sdk_opt_in_required",
+  "origin": {
+    "kind": "task-notification",
+    "producer": "session-task",
+    "runId": "0mxuxjeut-c1e680d0"
+  },
+  "subagent_stats": {
+    "spawned": 11,
+    "requested": {
+      "background": 0,
+      "foreground": 0,
+      "unset": 11
+    },
+    "started_in_background": 11,
+    "max_depth": 1,
+    "spawned_by_subagents": 0,
+    "completed": 11,
+    "failed": 0,
+    "killed": {
+      "parent": 0,
+      "user": 0,
+      "system": 0
+    },
+    "refused": {
+      "depth_limit": 0,
+      "concurrency_limit": 0,
+      "budget": 0
+    },
+    "by_type": {
+      "definition-checker": 3,
+      "codebase-owner": 7,
+      "general-purpose": 1
+    }
+  },
+  "safety_stops": 0,
+  "is_error": false,
+  "num_turns": 11,
+  "subtype": "success",
+  "api_error_status": null,
+  "result": "The program is built and passes its checks, but Auto mode could not close the flow. There is no remote here, so nothing was pushed.\n\n**CRITICAL for the user:** auto mode stopped \"Candy jar packing: packJar in src/index.ts and CLI src/cli.ts\". The work is reviewed and green: 24 tests, typecheck and lint. Auto-ok cannot pass for this reason:\n- The result page needs a `docs/` box in `modules.json`, because the flow creates `docs/` at retro.\n- Any `modules.json` edit after the review counts as unreviewed code, and the flow cannot go back to review.\n- It needs your ok on the result.\n\n**What exists** (all uncommitted in the working tree):\n- `src/index.ts` exports `packJar(jar, candy, available)`. It returns `{ count, layers, weightGrams, emptyVolume, fillRatio }`.\n- `src/cli.ts` runs as `node src/cli.ts <file.json>`. It prints one unrounded JSON line, or one stderr line with exit 1.\n- `test/index.test.ts` and `test/cli.test.ts` hold the 24 tests. Four fresh reviewers went through the code, and three review rounds found real bugs that are now fixed. A planted bug was caught by the tests.\n\n**Your answers:**\n- An unknown shape throws a RangeError.\n- The command prints numbers unrounded.\n- A candy taller than the jar gives count 0 and layers 0, with no error.\n\n**Things you should know:**\n- **Stock 0:** my first read-back said a zero stock throws. Your task allows 0, so I changed it: stock 0 gives count 0, and only a negative or non-whole stock throws.\n- **Tiny candies:** if the jar is more than 1e6 candy-widths across, it throws a RangeError. This is my choice, because a candy like 1e-300 mm made the count hang. A stock of 0 or a candy taller than the jar skips the check.\n- **Float limits:** absurdly large or small sizes can still give NaN or Infinity. Reviewers accepted this.\n- **Not run:** there is no end-to-end command set in `agentio.config.json`.\n- **Skipped:** the retro lesson could not be appended to `LESSONS.md` because that write was denied. It is in `.flow/RETRO.md`.\n- **Not published:** the questions page was never published live, because the publish was declined. I used your pasted answers instead.\n\nThe new `docs/` and `modules.json` are untracked too. I did not commit anything.",
+  "ttft_ms": 2871,
+  "type": "result",
+  "duration_ms": 57115,
+  "uuid": "c4889a0c-ba9d-4898-b5bd-d9d20a042f1c",
+  "ttft_stream_ms": 1815,
+  "time_to_request_ms": 335,
+  "time_to_request_phases_ms": {
+    "other": 0,
+    "system_prompt": 0,
+    "resume_other": 0,
+    "process_user_input": 1,
+    "input_attachments": 2,
+    "input_hooks": 321,
+    "conversation_append": 1,
+    "transcript_persist": 1,
+    "tool_pool_refresh": 0,
+    "init_message": 1,
+    "init_frame_send": 0,
+    "engine_pickup": 0,
+    "loop_entry": 1,
+    "message_prep": 0,
+    "model_config_wait": 0,
+    "autocompact": 0,
+    "request_announcements": 1,
+    "query_setup": 0,
+    "model_gates": 0,
+    "tool_schema_build": 1,
+    "message_normalization": 2,
+    "client_creation": 0,
+    "request_build": 3
+  },
+  "turn_start_resume_kind": "none",
+  "process_turn_index": 11,
+  "time_to_request_loop_lag_ms": 1,
+  "time_to_request_cpu_ms": 31,
+  "time_to_request_major_faults": 385,
+  "input_attachments_detail": {
+    "slowest_producer": "changed_files",
+    "slowest_producer_ms": 1,
+    "cpu_ms": 0,
+    "major_faults": 0,
+    "changed_files_reread": 0,
+    "setup_ms": 0,
+    "prompt_producers_ms": 0,
+    "ambient_start_ms": 1,
+    "ambient_wait_ms": 0,
+    "render_ms": 0,
+    "producers": 40,
+    "token_counts": 0
+  },
+  "tool_schema_build_detail": {
+    "betas_ms": 0,
+    "waits_ms": 1,
+    "placement_ms": 0,
+    "render_ms": 0,
+    "after_ms": 0,
+    "other_ms": 0,
+    "tools": 15,
+    "new_schemas": 0
+  },
+  "message_normalization_detail": {
+    "before_ms": 0,
+    "normalize_ms": 1,
+    "images_ms": 0,
+    "post_process_ms": 0,
+    "after_ms": 1,
+    "other_ms": 0,
+    "messages": 602,
+    "wire_messages": 234
+  },
+  "request_build_detail": {
+    "records_ms": 0,
+    "system_ms": 0,
+    "headers_ms": 0,
+    "cache_break_record_ms": 1,
+    "plans_ms": 0,
+    "retry_setup_ms": 0,
+    "sent_build_ms": 1,
+    "record_attempt_ms": 0,
+    "other_ms": 1,
+    "sent_build_safety_context_ms": 0,
+    "sent_build_cache_breakpoints_ms": 0,
+    "sent_build_surrogate_scan_ms": 0
+  },
+  "first_content_frame_ms": 1816,
+  "queued_turn_count": 0,
+  "result_index": 11,
+  "credential_expires_at": "2026-12-26T00:58:34.242Z"
+}

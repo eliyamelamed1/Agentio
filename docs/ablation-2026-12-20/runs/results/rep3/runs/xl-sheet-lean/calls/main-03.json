@@ -1,0 +1,195 @@
+{
+  "duration_api_ms": 684991,
+  "stop_reason": "end_turn",
+  "session_id": "2d9947a3-039f-4998-a755-705ee8ff4454",
+  "total_cost_usd": 1.9726464000000001,
+  "usage": {
+    "input_tokens": 22,
+    "cache_creation_input_tokens": 23790,
+    "cache_read_input_tokens": 1457394,
+    "output_tokens": 20709,
+    "output_tokens_details": {
+      "thinking_tokens": 12224
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 23790,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 930,
+        "cache_read_input_tokens": 155972,
+        "cache_creation_input_tokens": 990,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 990
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "modelUsage": {
+    "claude-sonnet-5-5": {
+      "inputTokens": 97,
+      "outputTokens": 97610,
+      "thinkingTokens": 44172,
+      "cacheReadInputTokens": 4644384,
+      "cacheCreationInputTokens": 134918,
+      "cacheCreationEphemeral5mInputTokens": 5172,
+      "cacheCreationEphemeral1hInputTokens": 129746,
+      "webSearchRequests": 0,
+      "costUSD": 1.9726464000000001,
+      "contextWindow": 1000000,
+      "maxOutputTokens": 128000,
+      "canonicalModel": "claude-sonnet-5-5",
+      "provider": "firstParty",
+      "costBasis": "list"
+    }
+  },
+  "permission_denials": [
+    {
+      "tool_name": "Bash",
+      "tool_use_id": "toolu_01JT18VR5rHf8E84vAUWjqJQ",
+      "tool_input": {
+        "command": "cd <ROOT>/ablation-eval/results/rep3/runs/xl-sheet-lean/repo-mxvt9frq && grep -n \"const names\" src/sheet.ts; sed -n '/^  const names/,$p' src/sheet.ts | grep -n \"return {\" ; wc -l src/sheet.ts"
+      }
+    },
+    {
+      "tool_name": "Bash",
+      "tool_use_id": "toolu_01XH6HUM9QnyH8fLCYy932Q4",
+      "tool_input": {
+        "command": "cd <ROOT>/ablation-eval/results/rep3/runs/xl-sheet-lean/repo-mxvt9frq && sed -i \"s/assert.deepEqual(c, \\['A2', 'B1'\\]);/assert.deepEqual(c, ['B1', 'A2']);/; s/const lazy = createSheet();/const lazy = createSheet();\\n  for (let r = 200; r < 520; r++) lazy.set(\\`D\\${r}\\`, String(r));/; s/const strict = createSheet();/const strict = createSheet();\\n  for (let r = 200; r < 520; r++) strict.set(\\`D\\${r}\\`, String(r));/\" test/lazy.test.ts && npx biome check --write test >/dev/null 2>&1; npm test 2>&1 | grep -E \"✖|^ℹ (tests|pass|fail)|actual|expected|set #\" | head; npm run typecheck 2>&1 | tail -2; npm run lint 2>&1 | tail -3; node C:/Users/user/AppData/Local/Temp/claude/s/060121054522/scratchpad/t.ts"
+      }
+    }
+  ],
+  "terminal_reason": "completed",
+  "fast_mode_state": "off",
+  "fast_mode_disabled_reason": "sdk_opt_in_required",
+  "subagent_stats": {
+    "spawned": 0,
+    "requested": {
+      "background": 0,
+      "foreground": 0,
+      "unset": 0
+    },
+    "started_in_background": 0,
+    "max_depth": 0,
+    "spawned_by_subagents": 0,
+    "completed": 0,
+    "failed": 0,
+    "killed": {
+      "parent": 0,
+      "user": 0,
+      "system": 0
+    },
+    "refused": {
+      "depth_limit": 0,
+      "concurrency_limit": 0,
+      "budget": 0
+    },
+    "by_type": {}
+  },
+  "safety_stops": 0,
+  "is_error": false,
+  "num_turns": 14,
+  "subtype": "success",
+  "api_error_status": null,
+  "result": "Bottom-up is fast now: the 9,000-formula chain built from `A9000` up to `A1` takes about 50 ms, and top-down about 20 ms. All 28 tests pass, and typecheck and lint are clean.\n\n**Do all the cells below change on each `set`?** Yes. With `A9000` set first, each new cell turns the empty `A_{r-1}` (0) into a value, and every cell below it moves by one. Each `set` therefore has to report `n−r` refs, about 40 million refs over the whole build. No per-cell speedup gets that under a second, so I stopped doing the work eagerly.\n\n**How it works now:** a sheet's values depend only on its inputs. On a sheet with 256 or more cells, `set` checks the ref (a bad one still throws `RangeError`), queues the input and returns a lazy list.\n- **Lazy list:** it is a `Proxy` over an array, so `Array.isArray`, spread, `length`, `deepEqual` and `JSON.stringify` all work. It fills in the first time something reads it.\n- **When the queue is applied:** `get`, `input`, `precedents`, `dependents`, `toCSV` and `loadCSV` apply it first. Sixteen or more queued sets go in together with a single recalculation.\n- **Reading a list later:** the list is rebuilt exactly, by replaying the inputs on a scratch sheet. Reading lists in order costs the same as before. Reading one old list costs about one full rebuild.\n- **Small sheets:** sheets under 256 cells (and fewer than 16 queued sets) work as before, with real arrays and immediate results.\n\n**Tests added** in `test/lazy.test.ts`:\n- Both build orders at 9,000 cells, each under 1 s.\n- Lists from a 1,500-cell bottom-up build, read out of order after the build, are exact.\n- Reading a list while other sets are still queued.\n- A seeded 700-step random run (constants, ranges, `IF`, `IFERROR`, cycles, errors) compared against a sheet whose lists are read immediately. All 700 lists match.\n\n**Limits:**\n- Setting and then reading a value after every step, on a chain that is built bottom-up, still costs the full amount each step. Those values are needed immediately, so the cost cannot be deferred.\n- A list that nobody reads shows as empty in `console.log` or `util.inspect`, because inspect looks at the Proxy's target without triggering it. Any real access fills it.",
+  "ttft_ms": 82538,
+  "type": "result",
+  "duration_ms": 203516,
+  "uuid": "8c8fe15a-8a0d-47b4-b7ab-d8370601c862",
+  "ttft_stream_ms": 1109,
+  "time_to_request_ms": 312,
+  "time_to_request_phases_ms": {
+    "other": 4,
+    "system_prompt": 185,
+    "resume_other": 0,
+    "process_user_input": 4,
+    "input_attachments": 15,
+    "input_hooks": 2,
+    "conversation_append": 1,
+    "transcript_persist": 25,
+    "tool_pool_refresh": 2,
+    "init_message": 19,
+    "init_frame_send": 2,
+    "engine_pickup": 0,
+    "loop_entry": 5,
+    "message_prep": 2,
+    "model_config_wait": 0,
+    "autocompact": 0,
+    "request_announcements": 2,
+    "query_setup": 0,
+    "model_gates": 0,
+    "tool_schema_build": 17,
+    "message_normalization": 4,
+    "client_creation": 4,
+    "request_build": 19
+  },
+  "turn_start_resume_kind": "none",
+  "process_turn_index": 0,
+  "time_to_request_loop_lag_ms": 15,
+  "time_to_request_cpu_ms": 375,
+  "time_to_request_major_faults": 3186,
+  "input_attachments_detail": {
+    "slowest_producer": "changed_files",
+    "slowest_producer_ms": 8,
+    "cpu_ms": 16,
+    "major_faults": 85,
+    "changed_files_reread": 0,
+    "setup_ms": 1,
+    "prompt_producers_ms": 0,
+    "ambient_start_ms": 5,
+    "ambient_wait_ms": 7,
+    "render_ms": 0,
+    "producers": 45,
+    "token_counts": 0
+  },
+  "tool_schema_build_detail": {
+    "betas_ms": 0,
+    "waits_ms": 5,
+    "placement_ms": 1,
+    "render_ms": 10,
+    "after_ms": 0,
+    "other_ms": 1,
+    "tools": 15,
+    "new_schemas": 15
+  },
+  "message_normalization_detail": {
+    "before_ms": 0,
+    "normalize_ms": 3,
+    "images_ms": 0,
+    "post_process_ms": 1,
+    "after_ms": 0,
+    "other_ms": 0,
+    "messages": 158,
+    "wire_messages": 82
+  },
+  "request_build_detail": {
+    "records_ms": 0,
+    "system_ms": 1,
+    "headers_ms": 1,
+    "cache_break_record_ms": 3,
+    "plans_ms": 2,
+    "retry_setup_ms": 0,
+    "sent_build_ms": 10,
+    "record_attempt_ms": 2,
+    "other_ms": 0,
+    "sent_build_safety_context_ms": 0,
+    "sent_build_cache_breakpoints_ms": 1,
+    "sent_build_surrogate_scan_ms": 1
+  },
+  "first_content_frame_ms": 1110,
+  "queued_turn_count": 0,
+  "result_index": 0,
+  "credential_expires_at": "2026-12-26T00:58:34.242Z"
+}

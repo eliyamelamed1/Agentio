@@ -1,0 +1,3 @@
+{ "id": "h-regex", "kind": "hard feature", "template": "_template", "project": "project", "reference": "reference",
+  "hidden": { "hidden/regex.hidden.ts": "test/hidden-regex.test.ts" },
+  "stress": { "stress/regex.stress.ts": "test/stress-regex.test.ts" } }

@@ -1,0 +1,6 @@
+== s-cart-total (lean, leanr at the same time)
+(node:13744) [DEP0190] DeprecationWarning: Passing args to a child process with shell option true can lead to security vulnerabilities, as the arguments are not escaped, only concatenated.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+s-cart-total lean: 6/6 hidden, 95 lines, 1 min, 356597 tokens, $0.18
+s-cart-total leanr: 6/6 hidden, 160 lines, 2 min, 620630 tokens, $0.36
+all runs done

@@ -1,0 +1,203 @@
+{
+  "duration_api_ms": 518324,
+  "stop_reason": "end_turn",
+  "session_id": "0405a2a0-0359-4117-959a-f5211107960e",
+  "total_cost_usd": 2.2159217,
+  "usage": {
+    "input_tokens": 32,
+    "cache_creation_input_tokens": 29560,
+    "cache_read_input_tokens": 2112095,
+    "output_tokens": 24145,
+    "output_tokens_details": {
+      "thinking_tokens": 5042
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 29560,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 737,
+        "cache_read_input_tokens": 140313,
+        "cache_creation_input_tokens": 1718,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 1718
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "modelUsage": {
+    "claude-sonnet-5-5": {
+      "inputTokens": 92,
+      "outputTokens": 55945,
+      "thinkingTokens": 19828,
+      "cacheReadInputTokens": 4713785,
+      "cacheCreationInputTokens": 115515,
+      "cacheCreationEphemeral5mInputTokens": 0,
+      "cacheCreationEphemeral1hInputTokens": 115515,
+      "webSearchRequests": 0,
+      "costUSD": 1.4930724999999998,
+      "contextWindow": 1000000,
+      "maxOutputTokens": 128000,
+      "canonicalModel": "claude-sonnet-5-5",
+      "provider": "firstParty",
+      "costBasis": "list"
+    },
+    "claude-opus-5-5": {
+      "inputTokens": 40,
+      "outputTokens": 13562,
+      "cacheReadInputTokens": 516171,
+      "cacheCreationInputTokens": 69643,
+      "webSearchRequests": 0,
+      "costUSD": 0.7228492000000001,
+      "contextWindow": 1000000,
+      "maxOutputTokens": 128000,
+      "thinkingTokens": 3548,
+      "cacheCreationEphemeral5mInputTokens": 69643,
+      "cacheCreationEphemeral1hInputTokens": 0,
+      "canonicalModel": "claude-opus-5-5",
+      "provider": "firstParty",
+      "costBasis": "list"
+    }
+  },
+  "permission_denials": [],
+  "terminal_reason": "completed",
+  "fast_mode_state": "off",
+  "fast_mode_disabled_reason": "sdk_opt_in_required",
+  "origin": {
+    "kind": "task-notification",
+    "producer": "session-task",
+    "runId": "0mxvox3yj-aeac7075"
+  },
+  "subagent_stats": {
+    "spawned": 2,
+    "requested": {
+      "background": 0,
+      "foreground": 0,
+      "unset": 2
+    },
+    "started_in_background": 2,
+    "max_depth": 1,
+    "spawned_by_subagents": 0,
+    "completed": 2,
+    "failed": 0,
+    "killed": {
+      "parent": 0,
+      "user": 0,
+      "system": 0
+    },
+    "refused": {
+      "depth_limit": 0,
+      "concurrency_limit": 0,
+      "budget": 0
+    },
+    "by_type": {
+      "definition-checker": 2
+    }
+  },
+  "safety_stops": 0,
+  "is_error": false,
+  "num_turns": 30,
+  "subtype": "success",
+  "api_error_status": null,
+  "result": "I've hit the usage limit, so I'm stopping here. The engine is only partly built: the sheet itself, the `src/index.ts` exports and the recalculation are not written. Nothing is committed.\n\n**Where the flow is:** Auto mode is on and the plan is approved. The flow is currently in step 5 (Simplify), which is not where it should be (see below). Verify, review, retro and explain have not run.\n\n**Done**\n- `src/refs.ts` and `src/parse.ts` (cell names, formula parser) are written. `test/parse.test.ts` passes, 7 tests.\n- `src/csv.ts` is written. `test/csv.test.ts` passes, 4 tests.\n- `src/eval.ts` is written (operators, errors and all the listed functions). `test/eval.test.ts` passes, 8 tests.\n- I have not run typecheck or lint on any of it.\n\n**Not done**\n- `src/sheet.ts` and `src/index.ts`: `createSheet` with `set`, `get`, `input`, `precedents`, `dependents`, `toCSV` and `loadCSV`. This includes the recalculation, the `#CYCLE` handling and the fast path for large ranges.\n- `test/sheet.test.ts`.\n- `STATE next` moved the flow to Simplify while T2 and T4 were still unbuilt, and there is no way to go back. So T2's test was never recorded as red first, and T4 will be built the same way. The system should list that on the result page.\n\n**To resume:** run `/flow` again. The design for the sheet is settled:\n- Cells are stored by a numeric key.\n- Dependents are looked up through a single-cell index plus a list of range subscriptions.\n- Recalculation finds the affected cells, then orders them with an iterative Tarjan pass. Cycles become `#CYCLE`. A cell is re-evaluated only if one of its inputs changed.\n- Range reads visit only filled cells.\n- `loadCSV` parses everything first and checks the grid, then installs all the cells and recalculates once.\n\nThe first plan critic had no shell, so its record was unsigned. A second critic signed the plan with no blockers. A background agent may still be running, but I'm not aware of any that I need to stop.",
+  "ttft_ms": 1511,
+  "type": "result",
+  "duration_ms": 168786,
+  "uuid": "37561756-8bdc-4972-a65b-43996ae60d08",
+  "ttft_stream_ms": 971,
+  "time_to_request_ms": 294,
+  "time_to_request_phases_ms": {
+    "other": 1,
+    "system_prompt": 0,
+    "resume_other": 0,
+    "process_user_input": 1,
+    "input_attachments": 3,
+    "input_hooks": 276,
+    "conversation_append": 0,
+    "transcript_persist": 3,
+    "tool_pool_refresh": 1,
+    "init_message": 0,
+    "init_frame_send": 1,
+    "engine_pickup": 0,
+    "loop_entry": 1,
+    "message_prep": 0,
+    "model_config_wait": 0,
+    "autocompact": 1,
+    "request_announcements": 0,
+    "query_setup": 0,
+    "model_gates": 0,
+    "tool_schema_build": 2,
+    "message_normalization": 1,
+    "client_creation": 1,
+    "request_build": 2
+  },
+  "turn_start_resume_kind": "none",
+  "process_turn_index": 2,
+  "time_to_request_loop_lag_ms": 0,
+  "time_to_request_cpu_ms": 31,
+  "time_to_request_major_faults": 407,
+  "input_attachments_detail": {
+    "slowest_producer": "changed_files",
+    "slowest_producer_ms": 1,
+    "cpu_ms": 0,
+    "major_faults": 1,
+    "changed_files_reread": 0,
+    "setup_ms": 0,
+    "prompt_producers_ms": 0,
+    "ambient_start_ms": 1,
+    "ambient_wait_ms": 0,
+    "render_ms": 0,
+    "producers": 40,
+    "token_counts": 0
+  },
+  "tool_schema_build_detail": {
+    "betas_ms": 0,
+    "waits_ms": 1,
+    "placement_ms": 0,
+    "render_ms": 0,
+    "after_ms": 0,
+    "other_ms": 1,
+    "tools": 15,
+    "new_schemas": 0
+  },
+  "message_normalization_detail": {
+    "before_ms": 0,
+    "normalize_ms": 1,
+    "images_ms": 0,
+    "post_process_ms": 0,
+    "after_ms": 0,
+    "other_ms": 0,
+    "messages": 198,
+    "wire_messages": 76
+  },
+  "request_build_detail": {
+    "records_ms": 0,
+    "system_ms": 0,
+    "headers_ms": 0,
+    "cache_break_record_ms": 1,
+    "plans_ms": 0,
+    "retry_setup_ms": 0,
+    "sent_build_ms": 1,
+    "record_attempt_ms": 0,
+    "other_ms": 0,
+    "sent_build_safety_context_ms": 0,
+    "sent_build_cache_breakpoints_ms": 0,
+    "sent_build_surrogate_scan_ms": 0
+  },
+  "first_content_frame_ms": 971,
+  "queued_turn_count": 0,
+  "result_index": 2,
+  "credential_expires_at": "2026-12-26T00:58:34.242Z"
+}

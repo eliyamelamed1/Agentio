@@ -1,0 +1,20 @@
+{
+ "id": "xl-sheet",
+ "kind": "very large feature",
+ "template": "_template",
+ "project": "project",
+ "reference": "reference",
+ "hidden": {
+  "hidden/sheet.hidden.ts": "test/hidden-sheet.test.ts"
+ },
+ "followUp": {
+  "task": "followup.md",
+  "reference": "reference-followup",
+  "hidden": {
+   "hidden/edit.hidden.ts": "test/hidden-edit.test.ts"
+  }
+ },
+ "stress": {
+  "stress/sheet.stress.ts": "test/stress-sheet.test.ts"
+ }
+}

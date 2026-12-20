@@ -1,0 +1,201 @@
+{
+  "duration_api_ms": 115040,
+  "stop_reason": "end_turn",
+  "session_id": "2dd33ce7-5aad-4d09-9912-3c73ab52d85c",
+  "total_cost_usd": 0.4375353,
+  "usage": {
+    "input_tokens": 34,
+    "cache_creation_input_tokens": 40693,
+    "cache_read_input_tokens": 1041653,
+    "output_tokens": 17053,
+    "output_tokens_details": {
+      "thinking_tokens": 5787
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 40693,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 705,
+        "cache_read_input_tokens": 70605,
+        "cache_creation_input_tokens": 683,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 683
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "modelUsage": {
+    "claude-sonnet-5-5": {
+      "inputTokens": 34,
+      "outputTokens": 17053,
+      "cacheReadInputTokens": 1041653,
+      "cacheCreationInputTokens": 40693,
+      "webSearchRequests": 0,
+      "costUSD": 0.4375353,
+      "contextWindow": 1000000,
+      "maxOutputTokens": 128000,
+      "thinkingTokens": 5787,
+      "cacheCreationEphemeral5mInputTokens": 0,
+      "cacheCreationEphemeral1hInputTokens": 40693,
+      "canonicalModel": "claude-sonnet-5-5",
+      "provider": "firstParty",
+      "costBasis": "list"
+    }
+  },
+  "permission_denials": [
+    {
+      "tool_name": "Bash",
+      "tool_use_id": "toolu_01FRJYHf2Wscw9H1X97CFcT3",
+      "tool_input": {
+        "command": "cat >> test/sheet.test.ts <<'EOF'\n\ntest('absolute references', () => {\n  const s = createSheet();\n  s.set('A1', '5');\n  s.set('B1', '=$A$1+A$1+$A1');\n  assert.equal(s.get('B1'), 15);\n  assert.deepEqual(s.precedents('B1'), ['A1']);\n  s.set('B2', '=SUM($A$1:A1)');\n  assert.equal(s.get('B2'), 5);\n  assert.deepEqual(s.precedents('B2'), ['A1:A1']);\n  assert.deepEqual(s.set('A1', '6'), ['A1', 'B1', 'B2']);\n  for (const bad of ['=$A', '=A$', '=$1', '=$$A1', '=A1$']) {\n    s.set('C1', bad);\n    assert.deepEqual(s.get('C1'), err('#PARSE'));\n  }\n});\n\ntest('copy', () => {\n  const s = createSheet();\n  s.set('A1', '1');\n  s.set('B2', '=A1+$A1+A$1+$A$1+SUM(A1:B1)+\"A1\"');\n  assert.deepEqual(s.copy('B2', 'C4'), ['C4']);\n  assert.equal(s.input('C4'), '=B3+$A3+B$1+$A$1+SUM(B3:C3)+\"A1\"');\n  s.set('D1', 'text');\n  s.copy('D1', 'E5');\n  assert.equal(s.input('E5'), 'text');\n  // leaving the grid\n  s.set('B1', '=A1+SUM(A1:B2)+$A1');\n  s.copy('B1', 'A1');\n  assert.equal(s.input('A1'), '=#REF+#REF+$A1');\n  s.set('B3', '=B1:C2+Z9999');\n  s.copy('B3', 'B9999');\n  assert.equal(s.input('B9999'), '=B9997:C9998+#REF');\n  // empty source empties the target\n  s.copy('F9', 'D1');\n  assert.equal(s.input('D1'), null);\n  assert.throws(() => s.copy('A0', 'A1'), RangeError);\n  assert.throws(() => s.copy('A1', 'AAA1'), RangeError);\n});\n\ntest('insertRow', () => {\n  const s = createSheet();\n  s.set('A1', '1');\n  s.set('A2', '2');\n  s.set('A3', '=SUM(A1:A2)+$A$2+A3x');\n  s.set('B1', '=SUM(A1:A3)');\n  s.set('B2', '=A$2');\n  s.set('C1', '=A2');\n  assert.deepEqual(s.insertRow(2), ['A3', 'B2', 'B3', 'C1']);\n  assert.equal(s.input('A2'), null);\n  assert.equal(s.input('A3'), '2');\n  assert.equal(s.input('A4'), '=SUM(A1:A3)+$A$3+A4x');\n  assert.equal(s.input('B1'), '=SUM(A1:A4)');\n  assert.equal(s.input('B3'), '=A$3');\n  assert.equal(s.input('C1'), '=A3');\n  assert.deepEqual(s.insertRow(9999), []);\n  assert.equal(s.input('B1'), '=SUM(A1:#REF)'.replace('A1:#REF', 'A1:A4'));\n  s.set('D9999', '1');\n  assert.throws(() => s.insertRow(1), RangeError);\n  assert.equal(s.input('D9999'), '1');\n  assert.equal(s.input('A2'), null);\n  for (const bad of [0, 10000, 1.5, Number.NaN]) assert.throws(() => s.insertRow(bad), RangeError);\n});\nEOF\npython - <<'EOF'\nimport re\np='test/sheet.test.ts'\nt=open(p).read()\nt=t.replace(\"\"\"  // $ is a parse error with no precedents\n  s.set('B2', '=$A$1');\n  assert.deepEqual(s.get('B2'), err('#PARSE'));\n  assert.deepEqual(s.precedents('B2'), []);\n\"\"\",\"\"\"  // a stray $ is a parse error with no precedents\n  s.set('B2', '=$A');\n  assert.deepEqual(s.get('B2'), err('#PARSE'));\n  assert.deepEqual(s.precedents('B2'), []);\n\"\"\")\nopen(p,'w').write(t)\nEOF\npnpm test 2>&1 | grep -E \"^# |✖|not ok|TypeError\" | head"
+      }
+    },
+    {
+      "tool_name": "Bash",
+      "tool_use_id": "toolu_01EmyD38idPXxsoEacgzf4oj",
+      "tool_input": {
+        "command": "cat >> test/sheet.test.ts <<'EOF'\n\ntest('absolute references', () => {\n  const s = createSheet();\n  s.set('A1', '5');\n  s.set('B1', '=$A$1+A$1+$A1');\n  assert.equal(s.get('B1'), 15);\n  assert.deepEqual(s.precedents('B1'), ['A1']);\n  s.set('B2', '=SUM($A$1:A1)');\n  assert.equal(s.get('B2'), 5);\n  assert.deepEqual(s.precedents('B2'), ['A1:A1']);\n  assert.deepEqual(s.set('A1', '6'), ['A1', 'B1', 'B2']);\n  for (const bad of ['=$A', '=A$', '=$1', '=$$A1', '=A1$']) {\n    s.set('C1', bad);\n    assert.deepEqual(s.get('C1'), err('#PARSE'));\n  }\n});\n\ntest('copy', () => {\n  const s = createSheet();\n  s.set('A1', '1');\n  s.set('B2', '=A1+$A1+A$1+$A$1+SUM(A1:B1)+\"A1\"');\n  assert.deepEqual(s.copy('B2', 'C4'), ['C4']);\n  assert.equal(s.input('C4'), '=B3+$A3+B$1+$A$1+SUM(B3:C3)+\"A1\"');\n  s.set('D1', 'text');\n  s.copy('D1', 'E5');\n  assert.equal(s.input('E5'), 'text');\n  // leaving the grid\n  s.set('B1', '=A1+SUM(A1:B2)+$A1');\n  s.copy('B1', 'A1');\n  assert.equal(s.input('A1'), '=#REF+#REF+$A1');\n  s.set('B3', '=B1:C2+Z9999');\n  s.copy('B3', 'B9999');\n  assert.equal(s.input('B9999'), '=B9997:C9998+#REF');\n  // empty source empties the target\n  s.copy('F9', 'D1');\n  assert.equal(s.input('D1'), null);\n  assert.throws(() => s.copy('A0', 'A1'), RangeError);\n  assert.throws(() => s.copy('A1', 'AAA1'), RangeError);\n});\n\ntest('insertRow', () => {\n  const s = createSheet();\n  s.set('A1', '1');\n  s.set('A2', '2');\n  s.set('A3', '=SUM(A1:A2)+$A$2');\n  s.set('B1', '=SUM(A1:A3)');\n  s.set('B2', '=A$2');\n  s.set('C1', '=A2');\n  assert.deepEqual(s.insertRow(2), ['A2', 'B2', 'A3', 'B3', 'A4']);\n  assert.equal(s.input('A2'), null);\n  assert.equal(s.input('A3'), '2');\n  assert.equal(s.input('A4'), '=SUM(A1:A3)+$A$3');\n  assert.equal(s.input('B1'), '=SUM(A1:A4)');\n  assert.equal(s.input('B3'), '=A$3');\n  assert.equal(s.input('C1'), '=A3');\n  assert.deepEqual(s.insertRow(9999), []);\n  s.set('E1', '=A9999+SUM(A1:A9999)');\n  s.insertRow(5);\n  assert.equal(s.input('E1'), '=#REF+#REF');\n  s.set('D9999', '1');\n  assert.throws(() => s.insertRow(1), RangeError);\n  assert.equal(s.input('D9999'), '1');\n  assert.equal(s.input('A2'), null);\n  for (const bad of [0, 10000, 1.5, Number.NaN]) assert.throws(() => s.insertRow(bad), RangeError);\n});\nEOF"
+      }
+    },
+    {
+      "tool_name": "Bash",
+      "tool_use_id": "toolu_01BaY1EnBgfMFyd6gwVTHVUR",
+      "tool_input": {
+        "command": "cat > $TEMP/p.mjs <<'EOF'\nimport fs from 'node:fs';\nconst f = 'src/parser.ts';\nlet t = fs.readFileSync(f, 'utf8');\nconst rep = (a, b) => { if (!t.includes(a)) throw new Error(a); t = t.replace(a, b); };\nrep(\"type Tok = { t: 'num' | 'str' | 'id' | 'op' | 'ref'; v: string };\", \"type Tok = { t: 'num' | 'str' | 'id' | 'op' | 'ref'; v: string; s: number; e: number };\");\nrep(\"const tokenize = (src: string): Tok[] => {\\n  const toks: Tok[] = [];\", \"const tokenize = (src: string): Tok[] => {\\n  const toks: Tok[] = [];\\n  const add = (t: Tok['t'], v: string, s: number) => toks.push({ t, v, s, e: i });\");\nfs.writeFileSync(f, t);\nEOF\necho skip"
+      }
+    }
+  ],
+  "terminal_reason": "completed",
+  "fast_mode_state": "off",
+  "fast_mode_disabled_reason": "sdk_opt_in_required",
+  "subagent_stats": {
+    "spawned": 0,
+    "requested": {
+      "background": 0,
+      "foreground": 0,
+      "unset": 0
+    },
+    "started_in_background": 0,
+    "max_depth": 0,
+    "spawned_by_subagents": 0,
+    "completed": 0,
+    "failed": 0,
+    "killed": {
+      "parent": 0,
+      "user": 0,
+      "system": 0
+    },
+    "refused": {
+      "depth_limit": 0,
+      "concurrency_limit": 0,
+      "budget": 0
+    },
+    "by_type": {}
+  },
+  "safety_stops": 0,
+  "is_error": false,
+  "num_turns": 25,
+  "subtype": "success",
+  "api_error_status": null,
+  "result": "Absolute references, `copy` and `insertRow` are in. The full suite passes (22 tests), and `typecheck` and `lint` are clean. I ran the three new tests red first, then wrote the code.\n\n**What changed**\n- **`src/parser.ts`:**\n  - The tokenizer accepts `$A1`, `A$1`, `$A$1`, and ranges like `$A$1:B2`. `precedents` still lists them without `$`.\n  - A new `moveRefs` function rewrites the references in a formula's text. It leaves spaces and strings alone, treats a name followed by `(` as a function, and turns a reference or range that would leave the grid into `#REF`.\n- **`src/sheet.ts`:**\n  - `copy` moves each reference by the distance between the two cells, except the parts with `$`, which stay. Non-formula text is copied as is. An empty `from` empties `to`. It returns what `set` returns.\n  - `insertRow` validates `at` and refuses the call if row 9999 is in use, before changing anything. Otherwise it shifts the cells and rewrites every formula, then recalculates. It returns the references whose value differs, sorted by row, then column.\n- **`test/sheet.test.ts`:** new tests `absolute references`, `copy` and `insertRow`. I also changed two old assertions that treated `$A1` as a parse error (now `$A`, which is still one).\n\n**Choices I made where the spec was silent**\n- A `$` that isn't part of a valid reference, such as `$A`, `A$` or `$1`, is still `#PARSE`.\n- A reference that is already outside the grid, like `A10000`, is left as written.\n- In `insertRow`, a reference or range end that would land on row 10000 becomes `#REF`. This applies to a plain reference (`A9999`) and to a range (`A1:A9999`), where the whole range becomes `#REF`.\n- Formulas that fail to tokenize are copied and shifted unchanged. Formulas that tokenize but don't parse, like `=A1+`, still have their references moved.\n- Unchanged references keep their original text, including lowercase letters.",
+  "ttft_ms": 1376,
+  "type": "result",
+  "duration_ms": 192241,
+  "uuid": "0b224ef6-19ca-46c8-8e5e-d511b8832ab8",
+  "ttft_stream_ms": 1013,
+  "time_to_request_ms": 199,
+  "time_to_request_phases_ms": {
+    "other": 4,
+    "system_prompt": 82,
+    "resume_other": 0,
+    "process_user_input": 1,
+    "input_attachments": 8,
+    "input_hooks": 1,
+    "conversation_append": 0,
+    "transcript_persist": 6,
+    "tool_pool_refresh": 1,
+    "init_message": 11,
+    "init_frame_send": 1,
+    "engine_pickup": 0,
+    "loop_entry": 6,
+    "message_prep": 1,
+    "model_config_wait": 0,
+    "autocompact": 1,
+    "request_announcements": 3,
+    "query_setup": 1,
+    "model_gates": 62,
+    "tool_schema_build": 6,
+    "message_normalization": 0,
+    "client_creation": 1,
+    "request_build": 3
+  },
+  "turn_start_resume_kind": "none",
+  "process_turn_index": 0,
+  "time_to_request_loop_lag_ms": 25,
+  "time_to_request_cpu_ms": 203,
+  "time_to_request_major_faults": 2929,
+  "input_attachments_detail": {
+    "slowest_producer": "skill_listing",
+    "slowest_producer_ms": 5,
+    "cpu_ms": 0,
+    "major_faults": 123,
+    "setup_ms": 0,
+    "prompt_producers_ms": 0,
+    "ambient_start_ms": 2,
+    "ambient_wait_ms": 4,
+    "render_ms": 0,
+    "producers": 45,
+    "token_counts": 0
+  },
+  "tool_schema_build_detail": {
+    "betas_ms": 0,
+    "waits_ms": 2,
+    "placement_ms": 0,
+    "render_ms": 4,
+    "after_ms": 0,
+    "other_ms": 0,
+    "tools": 15,
+    "new_schemas": 15
+  },
+  "message_normalization_detail": {
+    "before_ms": 0,
+    "normalize_ms": 0,
+    "images_ms": 0,
+    "post_process_ms": 0,
+    "after_ms": 0,
+    "other_ms": 0,
+    "messages": 11,
+    "wire_messages": 2
+  },
+  "request_build_detail": {
+    "records_ms": 0,
+    "system_ms": 1,
+    "headers_ms": 0,
+    "cache_break_record_ms": 1,
+    "plans_ms": 0,
+    "retry_setup_ms": 0,
+    "sent_build_ms": 1,
+    "record_attempt_ms": 0,
+    "other_ms": 0,
+    "sent_build_safety_context_ms": 0,
+    "sent_build_cache_breakpoints_ms": 0,
+    "sent_build_surrogate_scan_ms": 0
+  },
+  "first_content_frame_ms": 1013,
+  "queued_turn_count": 0,
+  "result_index": 0,
+  "credential_expires_at": "2026-12-26T00:58:34.242Z"
+}

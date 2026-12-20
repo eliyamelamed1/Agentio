@@ -1,0 +1,195 @@
+{
+  "duration_api_ms": 70824,
+  "stop_reason": "end_turn",
+  "session_id": "7278e63c-6ee2-42f6-9ba6-8ab83dc4a0a6",
+  "total_cost_usd": 0.41814670000000004,
+  "usage": {
+    "input_tokens": 11,
+    "cache_creation_input_tokens": 4419,
+    "cache_read_input_tokens": 459824,
+    "output_tokens": 2127,
+    "output_tokens_details": {
+      "thinking_tokens": 156
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 4419,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 325,
+        "cache_read_input_tokens": 78553,
+        "cache_creation_input_tokens": 241,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 241
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "modelUsage": {
+    "claude-sonnet-5-5": {
+      "inputTokens": 36,
+      "outputTokens": 8865,
+      "thinkingTokens": 3071,
+      "cacheReadInputTokens": 1283447,
+      "cacheCreationInputTokens": 50270,
+      "cacheCreationEphemeral5mInputTokens": 0,
+      "cacheCreationEphemeral1hInputTokens": 50270,
+      "webSearchRequests": 0,
+      "costUSD": 0.41814670000000004,
+      "contextWindow": 1000000,
+      "maxOutputTokens": 128000,
+      "canonicalModel": "claude-sonnet-5-5",
+      "provider": "firstParty",
+      "costBasis": "list"
+    }
+  },
+  "permission_denials": [
+    {
+      "tool_name": "Bash",
+      "tool_use_id": "toolu_01EoppuS7vpqzcbhdhnxXWZN",
+      "tool_input": {
+        "command": "cd \"<HOME>/Desktop/eval/ablation-eval/results/plat/runs/xl-platform-agentio/repo-mxvtkuxt\" && cat >> .flow/DECISIONS.md <<'EOF'\n## Terms / answers (user took all picks; Mode: auto)\n- restore-version: keep the same version on restore (hiding and showing change no content).\n- ttl-hidden: only the purge job removes hidden documents; the expiry sweep ignores them.\n- store-owner: only the API ignores _owner in patches; the store does not.\n## Confirmed read-back\n- When an editor deletes their own document → it is hidden, the answer is 204, and a restore brings it back in its old place.\n- When an editor deletes or patches a document owned by someone else → 403, nothing changes.\n- When a document was hidden a day ago or more → the purge job removes it for good, as a 'remove' change by 'system'.\n- When an editor creates a document with _owner in the body → _owner becomes the editor, not the body's value.\n- When one step of a /tx batch gets a 403 → the whole batch is undone and the error carries that step's index.\nEOF\nnode .claude/hooks/flow-state.js next 2>&1 | tail -12; cat package.json; sed -n 1,40p test/store.test.ts; cat modules.json | head -30"
+      }
+    },
+    {
+      "tool_name": "Bash",
+      "tool_use_id": "toolu_01ULgC9EWgmhFwvyv35AXMcU",
+      "tool_input": {
+        "command": "cd \"<HOME>/Desktop/eval/ablation-eval/results/plat/runs/xl-platform-agentio/repo-mxvtkuxt\" && printf '%s\\n' '## Answers (user took all picks; Mode: auto)' '- restore-version: same version on restore.' '- ttl-hidden: only the purge job removes hidden documents; expiry sweep ignores them.' '- store-owner: only the API ignores _owner in patches.' '## Confirmed read-back' '- When an editor deletes their own document → it is hidden, the answer is 204, and a restore brings it back in its old place.' '- When an editor deletes or patches a document owned by someone else → 403, nothing changes.' \"- When a document was hidden a day ago or more → the purge job removes it for good, as a 'remove' change by 'system'.\" '- When an editor creates a document with _owner in the body → _owner becomes the editor, not the body'\"'\"'s value.' '- When one step of a /tx batch gets a 403 → the whole batch is undone and the error carries that step'\"'\"'s index.' >> .flow/DECISIONS.md\nnode .claude/hooks/flow-state.js next 2>&1 | tail -12"
+      }
+    }
+  ],
+  "terminal_reason": "completed",
+  "fast_mode_state": "off",
+  "fast_mode_disabled_reason": "sdk_opt_in_required",
+  "subagent_stats": {
+    "spawned": 0,
+    "requested": {
+      "background": 0,
+      "foreground": 0,
+      "unset": 0
+    },
+    "started_in_background": 0,
+    "max_depth": 0,
+    "spawned_by_subagents": 0,
+    "completed": 0,
+    "failed": 0,
+    "killed": {
+      "parent": 0,
+      "user": 0,
+      "system": 0
+    },
+    "refused": {
+      "depth_limit": 0,
+      "concurrency_limit": 0,
+      "budget": 0
+    },
+    "by_type": {}
+  },
+  "safety_stops": 0,
+  "is_error": false,
+  "num_turns": 7,
+  "subtype": "success",
+  "api_error_status": null,
+  "result": "1 Interview (current) · 2 Plan · 3 Tests · 4 Build · 5 Simplify · 6 Verify · 7 Review · 8 Retro · 9 Explain\n\nI wrote your picks and the read-back lines to `.flow/DECISIONS.md`. I can't move on yet: `STATE next` refused because no mode is recorded. The system only counts a message that is exactly `flow auto`, or an answer ending `Mode: auto`. Your longer message didn't register as either, and I can't set the mode myself.\n\nAfter you send that, I carry on alone to the end.\n\n🔴 Need you: type exactly `flow auto` as the whole message",
+  "ttft_ms": 4078,
+  "type": "result",
+  "duration_ms": 17686,
+  "uuid": "defc4eec-d64d-4e5f-a750-3cc5093b65ba",
+  "ttft_stream_ms": 1740,
+  "time_to_request_ms": 504,
+  "time_to_request_phases_ms": {
+    "other": 4,
+    "system_prompt": 101,
+    "resume_other": 0,
+    "process_user_input": 0,
+    "input_attachments": 4,
+    "input_hooks": 356,
+    "conversation_append": 1,
+    "transcript_persist": 7,
+    "tool_pool_refresh": 1,
+    "init_message": 8,
+    "init_frame_send": 1,
+    "engine_pickup": 1,
+    "loop_entry": 3,
+    "message_prep": 1,
+    "model_config_wait": 0,
+    "autocompact": 0,
+    "request_announcements": 1,
+    "query_setup": 1,
+    "model_gates": 1,
+    "tool_schema_build": 6,
+    "message_normalization": 1,
+    "client_creation": 1,
+    "request_build": 5
+  },
+  "turn_start_resume_kind": "none",
+  "process_turn_index": 0,
+  "time_to_request_loop_lag_ms": 12,
+  "time_to_request_cpu_ms": 219,
+  "time_to_request_major_faults": 4106,
+  "input_attachments_detail": {
+    "slowest_producer": "changed_files",
+    "slowest_producer_ms": 2,
+    "cpu_ms": 16,
+    "major_faults": 10,
+    "changed_files_reread": 0,
+    "setup_ms": 0,
+    "prompt_producers_ms": 0,
+    "ambient_start_ms": 1,
+    "ambient_wait_ms": 1,
+    "render_ms": 0,
+    "producers": 45,
+    "token_counts": 0
+  },
+  "tool_schema_build_detail": {
+    "betas_ms": 0,
+    "waits_ms": 2,
+    "placement_ms": 1,
+    "render_ms": 3,
+    "after_ms": 0,
+    "other_ms": 0,
+    "tools": 15,
+    "new_schemas": 15
+  },
+  "message_normalization_detail": {
+    "before_ms": 0,
+    "normalize_ms": 1,
+    "images_ms": 0,
+    "post_process_ms": 0,
+    "after_ms": 0,
+    "other_ms": 0,
+    "messages": 56,
+    "wire_messages": 32
+  },
+  "request_build_detail": {
+    "records_ms": 0,
+    "system_ms": 1,
+    "headers_ms": 0,
+    "cache_break_record_ms": 1,
+    "plans_ms": 0,
+    "retry_setup_ms": 1,
+    "sent_build_ms": 2,
+    "record_attempt_ms": 0,
+    "other_ms": 0,
+    "sent_build_safety_context_ms": 0,
+    "sent_build_cache_breakpoints_ms": 0,
+    "sent_build_surrogate_scan_ms": 1
+  },
+  "first_content_frame_ms": 1741,
+  "queued_turn_count": 0,
+  "result_index": 0,
+  "credential_expires_at": "2026-12-26T00:58:34.242Z"
+}

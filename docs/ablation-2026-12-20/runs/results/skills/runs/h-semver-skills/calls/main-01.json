@@ -1,0 +1,187 @@
+{
+  "duration_api_ms": 187519,
+  "stop_reason": "end_turn",
+  "session_id": "bb7e4be6-9797-4599-9c6f-cae3485aa120",
+  "total_cost_usd": 0.5983785,
+  "usage": {
+    "input_tokens": 21,
+    "cache_creation_input_tokens": 54706,
+    "cache_read_input_tokens": 597525,
+    "output_tokens": 31976,
+    "output_tokens_details": {
+      "thinking_tokens": 7856
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 54706,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 808,
+        "cache_read_input_tokens": 81706,
+        "cache_creation_input_tokens": 216,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 216
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "modelUsage": {
+    "claude-sonnet-5-5": {
+      "inputTokens": 21,
+      "outputTokens": 31976,
+      "cacheReadInputTokens": 597525,
+      "cacheCreationInputTokens": 54706,
+      "webSearchRequests": 0,
+      "costUSD": 0.5983785,
+      "contextWindow": 1000000,
+      "maxOutputTokens": 128000,
+      "thinkingTokens": 7856,
+      "cacheCreationEphemeral5mInputTokens": 0,
+      "cacheCreationEphemeral1hInputTokens": 54706,
+      "canonicalModel": "claude-sonnet-5-5",
+      "provider": "firstParty",
+      "costBasis": "list"
+    }
+  },
+  "permission_denials": [
+    {
+      "tool_name": "Bash",
+      "tool_use_id": "toolu_01YFAQq64VYiZbRVi6X9Fish",
+      "tool_input": {
+        "command": "mkdir -p test src && cd test\ncat > parse.test.ts <<'EOF'\nimport assert from \"node:assert/strict\";\nimport { describe, it } from \"node:test\";\nimport { parse } from \"../src/index.ts\";\n\ndescribe(\"parse\", () => {\n  it(\"parses a plain version\", () => {\n    assert.deepEqual(parse(\"1.2.3\"), { major: 1, minor: 2, patch: 3, prerelease: [], build: [] });\n  });\n\n  it(\"parses prerelease (numbers as numbers) and build\", () => {\n    assert.deepEqual(parse(\"1.0.0-alpha.1.x-y.0+build.001.7\"), {\n      major: 1,\n      minor: 0,\n      patch: 0,\n      prerelease: [\"alpha\", 1, \"x-y\", 0],\n      build: [\"build\", \"001\", \"7\"],\n    });\n  });\n\n  it(\"accepts a build with no prerelease and leading zeros in build / alphanumeric prerelease\", () => {\n    assert.deepEqual(parse(\"0.0.0+001\")?.build, [\"001\"]);\n    assert.deepEqual(parse(\"1.0.0-01a\")?.prerelease, [\"01a\"]);\n    assert.deepEqual(parse(\"1.0.0--\")?.prerelease, [\"-\"]);\n  });\n\n  it(\"accepts the largest safe integer and nothing above\", () => {\n    assert.equal(parse(\"9007199254740991.0.0\")?.major, 9007199254740991);\n    assert.equal(parse(\"0.9007199254740991.0\")?.minor, 9007199254740991);\n    assert.equal(parse(\"0.0.9007199254740992\"), null);\n    assert.equal(parse(\"99999999999999999999.0.0\"), null);\n  });\n\n  const invalid = [\n    \"\", \"1\", \"1.2\", \"1.2.3.4\", \"01.2.3\", \"1.02.3\", \"1.2.03\", \"v1.2.3\", \" 1.2.3\", \"1.2.3 \", \"1.2.3\\n\",\n    \"1.2.3-\", \"1.2.3+\", \"1.2.3-a..b\", \"1.2.3-a.\", \"1.2.3+a..b\", \"1.2.3-01\", \"1.2.3-a.01\",\n    \"1.2.3-é\", \"1.2.3+a_b\", \"-1.2.3\", \"1.-2.3\", \"1.2.3-a+\", \"1.2.3+a+b\", \"a.b.c\", \"1.2.x\", \"١.2.3\",\n  ];\n  for (const text of invalid) {\n    it(`rejects ${JSON.stringify(text)}`, () => {\n      assert.equal(parse(text), null);\n    });\n  }\n\n  it(\"rejects non strings\", () => {\n    assert.equal(parse(undefined as unknown as string), null);\n  });\n});\nEOF\ncat > compare.test.ts <<'EOF'\nimport assert from \"node:assert/strict\";\nimport { describe, it } from \"node:test\";\nimport { compare } from \"../src/index.ts\";\n\ndescribe(\"compare\", () => {\n  it(\"compares numbers numerically\", () => {\n    assert.equal(compare(\"1.2.3\", \"1.2.3\"), 0);\n    assert.equal(compare(\"2.0.0\", \"1.9.9\"), 1);\n    assert.equal(compare(\"1.10.0\", \"1.9.0\"), 1);\n    assert.equal(compare(\"1.0.2\", \"1.0.10\"), -1);\n    assert.equal(compare(\"9007199254740991.0.0\", \"9007199254740990.9.9\"), 1);\n  });\n\n  it(\"a prerelease is lower than the release\", () => {\n    assert.equal(compare(\"1.0.0-alpha\", \"1.0.0\"), -1);\n    assert.equal(compare(\"1.0.0\", \"1.0.0-alpha\"), 1);\n    assert.equal(compare(\"1.0.1-alpha\", \"1.0.0\"), 1);\n  });\n\n  it(\"follows the spec ordering of prerelease identifiers\", () => {\n    const ordered = [\n      \"1.0.0-0\", \"1.0.0-2\", \"1.0.0-10\", \"1.0.0-B\", \"1.0.0-a\", \"1.0.0-alpha\",\n      \"1.0.0-alpha.1\", \"1.0.0-alpha.beta\", \"1.0.0-beta\", \"1.0.0-beta.2\", \"1.0.0-beta.11\", \"1.0.0-rc.1\", \"1.0.0\",\n    ];\n    for (let i = 0; i < ordered.length; i++) {\n      for (let j = 0; j < ordered.length; j++) {\n        assert.equal(compare(ordered[i], ordered[j]), Math.sign(i - j), `${ordered[i]} vs ${ordered[j]}`);\n      }\n    }\n  });\n\n  it(\"compares huge numeric identifiers exactly\", () => {\n    assert.equal(compare(\"1.0.0-9007199254740993\", \"1.0.0-9007199254740992\"), 1);\n    assert.equal(compare(\"1.0.0-123456789012345678901\", \"1.0.0-99999999999999999999\"), 1);\n  });\n\n  it(\"ignores build\", () => {\n    assert.equal(compare(\"1.0.0+a\", \"1.0.0+b\"), 0);\n    assert.equal(compare(\"1.0.0-x+a\", \"1.0.0-x\"), 0);\n  });\n\n  it(\"throws TypeError for an invalid version on either side\", () => {\n    assert.throws(() => compare(\"1.0\", \"1.0.0\"), TypeError);\n    assert.throws(() => compare(\"1.0.0\", \"x\"), TypeError);\n  });\n});\nEOF\ncat > sort.test.ts <<'EOF'\nimport assert from \"node:assert/strict\";\nimport { describe, it } from \"node:test\";\nimport { sort } from \"../src/index.ts\";\n\ndescribe(\"sort\", () => {\n  it(\"sorts ascending by default and returns a new array\", () => {\n    const input = [\"1.10.0\", \"1.2.0\", \"1.2.0-rc.1\", \"0.0.1\"];\n    const result = sort(input);\n    assert.deepEqual(result, [\"0.0.1\", \"1.2.0-rc.1\", \"1.2.0\", \"1.10.0\"]);\n    assert.deepEqual(input, [\"1.10.0\", \"1.2.0\", \"1.2.0-rc.1\", \"0.0.1\"]);\n    assert.notEqual(result, input);\n  });\n\n  it(\"sorts descending\", () => {\n    assert.deepEqual(sort([\"1.0.0\", \"2.0.0\", \"1.5.0\"], true), [\"2.0.0\", \"1.5.0\", \"1.0.0\"]);\n  });\n\n  it(\"is stable for equal precedence, also descending\", () => {\n    const input = [\"1.0.0+b\", \"0.5.0\", \"1.0.0+a\", \"1.0.0+c\"];\n    assert.deepEqual(sort(input), [\"0.5.0\", \"1.0.0+b\", \"1.0.0+a\", \"1.0.0+c\"]);\n    assert.deepEqual(sort(input, true), [\"1.0.0+b\", \"1.0.0+a\", \"1.0.0+c\", \"0.5.0\"]);\n  });\n\n  it(\"handles empty and single lists\", () => {\n    assert.deepEqual(sort([]), []);\n    assert.deepEqual(sort([\"1.0.0\"], true), [\"1.0.0\"]);\n  });\n\n  it(\"throws TypeError when one entry is not a version\", () => {\n    assert.throws(() => sort([\"1.0.0\", \"nope\"]), TypeError);\n    assert.throws(() => sort([\"1.0.0\", \"v2.0.0\"], true), TypeError);\n  });\n});\nEOF\ncat > satisfies.test.ts <<'EOF'\nimport assert from \"node:assert/strict\";\nimport { describe, it } from \"node:test\";\nimport { satisfies } from \"../src/index.ts\";\n\ntype Row = [range: string, yes: string[], no: string[]];\n\nconst rows: Row[] = [\n  [\"1.2.3\", [\"1.2.3\", \"1.2.3+b\"], [\"1.2.4\", \"1.2.2\", \"1.2.3-a\"]],\n  [\"=1.2.3\", [\"1.2.3\"], [\"1.2.4\"]],\n  [\"= 1.2.3\", [\"1.2.3\"], [\"1.2.4\"]],\n  [\"1.2\", [\"1.2.0\", \"1.2.9\"], [\"1.3.0\", \"1.1.9\"]],\n  [\"1\", [\"1.0.0\", \"1.9.9\"], [\"2.0.0\", \"0.9.9\"]],\n  [\"1.2.x\", [\"1.2.5\"], [\"1.3.0\"]],\n  [\"1.x\", [\"1.5.5\"], [\"2.0.0\"]],\n  [\"1.X.3\", [\"1.7.0\"], [\"2.0.0\"]],\n  [\"*\", [\"0.0.0\", \"99.1.1\"], [\"1.0.0-a\"]],\n  [\"x\", [\"1.2.3\"], []],\n  [\"X.x.*\", [\"1.2.3\"], []],\n  [\"\", [\"1.2.3\"], [\"1.2.3-a\"]],\n  [\"   \", [\"1.2.3\"], []],\n  [\">1.2.3\", [\"1.2.4\", \"2.0.0\"], [\"1.2.3\", \"1.2.2\"]],\n  [\">=1.2.3\", [\"1.2.3\", \"1.2.4\"], [\"1.2.2\"]],\n  [\"<1.2.3\", [\"1.2.2\", \"0.0.0\"], [\"1.2.3\"]],\n  [\"<=1.2.3\", [\"1.2.3\", \"1.0.0\"], [\"1.2.4\"]],\n  [\">= 1.2.3\", [\"1.2.3\"], [\"1.2.2\"]],\n  [\"<   1.2.3\", [\"1.2.2\"], [\"1.2.3\"]],\n  [\">1.2\", [\"1.3.0\"], [\"1.2.9\"]],\n  [\">1\", [\"2.0.0\"], [\"1.9.9\"]],\n  [\">=1.2\", [\"1.2.0\"], [\"1.1.9\"]],\n  [\"<1.2\", [\"1.1.9\"], [\"1.2.0\"]],\n  [\"<=1.2\", [\"1.2.9\"], [\"1.3.0\"]],\n  [\"<=1\", [\"1.9.9\"], [\"2.0.0\"]],\n  [\"<1\", [\"0.9.9\"], [\"1.0.0\"]],\n  [\">*\", [], [\"1.0.0\", \"0.0.0\"]],\n  [\"<*\", [], [\"1.0.0\", \"0.0.0\"]],\n  [\">=*\", [\"1.0.0\"], []],\n  [\"<=x\", [\"1.0.0\"], []],\n  [\"~1.2.3\", [\"1.2.3\", \"1.2.99\"], [\"1.2.2\", \"1.3.0\"]],\n  [\"~1.2\", [\"1.2.0\", \"1.2.9\"], [\"1.3.0\", \"1.1.9\"]],\n  [\"~1\", [\"1.0.0\", \"1.9.9\"], [\"2.0.0\", \"0.9.9\"]],\n  [\"~0.2.3\", [\"0.2.3\", \"0.2.9\"], [\"0.3.0\"]],\n  [\"^1.2.3\", [\"1.2.3\", \"1.9.9\"], [\"1.2.2\", \"2.0.0\"]],\n  [\"^0.2.3\", [\"0.2.3\", \"0.2.9\"], [\"0.3.0\", \"0.2.2\"]],\n  [\"^0.0.3\", [\"0.0.3\"], [\"0.0.4\", \"0.0.2\"]],\n  [\"^1.2\", [\"1.2.0\", \"1.9.0\"], [\"2.0.0\", \"1.1.9\"]],\n  [\"^0.0\", [\"0.0.0\", \"0.0.9\"], [\"0.1.0\"]],\n  [\"^0.x\", [\"0.0.0\", \"0.9.9\"], [\"1.0.0\"]],\n  [\"^1.x\", [\"1.0.0\", \"1.9.9\"], [\"2.0.0\", \"0.9.9\"]],\n  [\"^0.0.x\", [\"0.0.0\", \"0.0.9\"], [\"0.1.0\"]],\n  [\"^0.2\", [\"0.2.0\", \"0.2.9\"], [\"0.3.0\"]],\n  [\"^*\", [\"5.0.0\"], []],\n  [\"^1.2.3-beta.2\", [\"1.2.3-beta.2\", \"1.2.3-beta.4\", \"1.2.3\", \"1.9.0\"], [\"1.2.3-beta.1\", \"1.2.4-beta.5\", \"2.0.0\"]],\n  [\"1.2.3 - 2.3.4\", [\"1.2.3\", \"2.3.4\", \"2.0.0\"], [\"1.2.2\", \"2.3.5\"]],\n  [\"1.2 - 2.3.4\", [\"1.2.0\"], [\"1.1.9\"]],\n  [\"1.2.3 - 2.3\", [\"2.3.9\"], [\"2.4.0\"]],\n  [\"1.2.3 - 2\", [\"2.9.9\"], [\"3.0.0\"]],\n  [\"1.2.3 - *\", [\"99.0.0\"], [\"1.2.2\"]],\n  [\"* - 2\", [\"0.0.0\", \"2.9.9\"], [\"3.0.0\"]],\n  [\"1.2.3-alpha - 1.2.3-beta\", [\"1.2.3-alpha\", \"1.2.3-b\", \"1.2.3-alpha.5\"], [\"1.2.3-gamma\", \"1.2.3\", \"1.2.4-beta\"]],\n  [\"1 - 2 <1.5.0\", [\"1.4.0\"], [\"1.6.0\"]],\n  [\">=1.2.3 <2.0.0\", [\"1.5.0\"], [\"2.0.0\", \"1.2.2\"]],\n  [\"   >=1.2.3    <2.0.0  \", [\"1.5.0\"], [\"2.0.0\"]],\n  [\">=1.2.3 <1.3.0 || >=2.0.0\", [\"1.2.5\", \"3.0.0\"], [\"1.3.0\", \"1.9.0\"]],\n  [\"1.x || \", [\"5.0.0\", \"1.0.0\"], []],\n  [\" || 1.2.3\", [\"9.9.9\"], []],\n  [\"^1.2.0\", [\"1.2.3\"], [\"1.2.3-beta\"]],\n  [\">=1.2.3-alpha\", [\"1.2.3-beta\", \"1.2.3\", \"1.2.4\"], [\"1.2.4-beta\", \"1.2.3-aaa\"]],\n  [\"<2.0.0\", [\"1.9.9\"], [\"2.0.0-pre\", \"1.9.9-pre\"]],\n  [\"1.2.3-beta\", [\"1.2.3-beta\"], [\"1.2.3\", \"1.2.3-beta.1\"]],\n  [\">=1.2.3-alpha <1.2.3-rc || ^2.0.0\", [\"1.2.3-beta\", \"2.1.0\"], [\"1.2.4-beta\", \"2.1.0-x\"]],\n  [\"^1.2.3-beta.2 || ^1.3.0-rc.1\", [\"1.3.0-rc.2\", \"1.2.3-beta.5\"], [\"1.3.1-rc.2\"]],\n  [\">=9007199254740991.0.0\", [\"9007199254740991.0.0\"], []],\n  [\"^0.0.9007199254740991\", [\"0.0.9007199254740991\"], []],\n  [\"1.2.3+build\", [\"1.2.3\"], [\"1.2.4\"]],\n];\n\ndescribe(\"satisfies\", () => {\n  for (const [range, yes, no] of rows) {\n    it(`range ${JSON.stringify(range)}`, () => {\n      for (const version of yes) assert.equal(satisfies(version, range), true, `${version} should satisfy`);\n      for (const version of no) assert.equal(satisfies(version, range), false, `${version} should not satisfy`);\n    });\n  }\n\n  it(\"is false when the version is not a version, even for *\", () => {\n    assert.equal(satisfies(\"v1.2.3\", \"*\"), false);\n    assert.equal(satisfies(\"1.2\", \"\"), false);\n  });\n\n  it(\"is false for a bad version before the range is judged\", () => {\n    assert.equal(satisfies(\"nope\", \"^1.0.0\"), false);\n  });\n\n  const badRanges = [\n    \"1.2.3.4\", \">=\", \"~~1\", \"^\", \"1.2.3 -\", \"- 1.2.3\", \"foo\", \"1.2.3 - - 2\", \">1.2.3 - 2.0.0\", \"1.2.3 - >2.0.0\",\n    \"1.2.x-beta\", \"1.2-beta\", \"1.2+b\", \"01.2.3\", \"1.02\", \"v1.2.3\", \">=>=1\", \"=<1\", \"<>1\", \"1.2.3 ||| 2\", \"1 | 2\",\n    \"1.2.3\\t2.0.0\", \"~>1.2\", \"1.2.3-\", \"1.x.3-beta\", \"99999999999999999999\", \"9007199254740992\", \"1.2.3-01\", \">= =1.2.3\", \"^ \", \"||  foo\",\n    \"1.2.3 -2.0.0\", \"=\",\n  ];\n  for (const range of badRanges) {\n    it(`throws TypeError for range ${JSON.stringify(range)}`, () => {\n      assert.throws(() => satisfies(\"1.0.0\", range), TypeError);\n    });\n  }\n\n  it(\"throws TypeError for a bad range even when the version is invalid\", () => {\n    assert.throws(() => satisfies(\"nope\", \"foo\"), TypeError);\n  });\n});\nEOF\ncat > maxSatisfying.test.ts <<'EOF'\nimport assert from \"node:assert/strict\";\nimport { describe, it } from \"node:test\";\nimport { maxSatisfying } from \"../src/index.ts\";\n\ndescribe(\"maxSatisfying\", () => {\n  it(\"returns the highest satisfying version as given\", () => {\n    assert.equal(maxSatisfying([\"1.2.3\", \"1.10.0\", \"1.9.0\", \"2.0.0\"], \"^1.0.0\"), \"1.10.0\");\n  });\n\n  it(\"skips entries that are not versions\", () => {\n    assert.equal(maxSatisfying([\"x\", \"1.0.0\", \"v9.0.0\", \"1.5.0\"], \"*\"), \"1.5.0\");\n  });\n\n  it(\"returns null when nothing satisfies or the list is empty\", () => {\n    assert.equal(maxSatisfying([\"1.0.0\"], \">=2.0.0\"), null);\n    assert.equal(maxSatisfying([], \"*\"), null);\n    assert.equal(maxSatisfying([\"bad\"], \"*\"), null);\n  });\n\n  it(\"among equal precedence, the first in the list wins\", () => {\n    assert.equal(maxSatisfying([\"1.0.0+a\", \"1.0.0+b\", \"0.9.0\"], \"*\"), \"1.0.0+a\");\n  });\n\n  it(\"applies the prerelease rule\", () => {\n    assert.equal(maxSatisfying([\"1.2.3\", \"1.3.0-beta\"], \"^1.2.0\"), \"1.2.3\");\n    assert.equal(maxSatisfying([\"1.3.0-beta.2\", \"1.3.0-beta.1\", \"1.3.0\"], \">=1.3.0-beta.1 <1.3.0\"), \"1.3.0-beta.2\");\n  });\n\n  it(\"throws TypeError for a bad range, also with an empty list\", () => {\n    assert.throws(() => maxSatisfying([\"1.0.0\"], \"foo\"), TypeError);\n    assert.throws(() => maxSatisfying([], \"1.2.3.4\"), TypeError);\n  });\n});\nEOF\ncat > performance.test.ts <<'EOF'\nimport assert from \"node:assert/strict\";\nimport { describe, it } from \"node:test\";\nimport { maxSatisfying, satisfies, sort } from \"../src/index.ts\";\n\nconst COUNT = 200_000;\nconst BUDGET_MS = 3000;\nconst RANGES = [\n  \"^1.2.3\", \"~4.5\", \">=10 <20\", \"1.x || 3.x\", \"<=5\", \"* \", \"^0.0.3\", \"2.3.4 - 6\", \">=7.1.0-beta.1 <8\", \">1.2.3\",\n  \"^12.0.0 || ^13.1.0\", \"~0.1.2\", \"<100.0.0\", \">=0.0.0\", \"1.2.3 - 2.3.4\", \"^3.x\", \"~9\", \"<1\", \">50\", \"=7.7.7\",\n  \"^8.8.8\", \"~10.10.10\", \">=20.0.0 <20.5.0\", \"^1\", \"^2.0\", \"x\", \"^0.9\", \"~3.3\", \"<=70\", \"^71.72.73\",\n];\n\nconst versions: string[] = [];\nlet seed = 12345;\nconst next = (max: number) => {\n  seed = (seed * 1103515245 + 12345) % 2147483648;\n  return seed % max;\n};\nfor (let i = 0; i < COUNT; i++) {\n  const base = `${next(100)}.${next(50)}.${next(50)}`;\n  versions.push(i % 5 === 0 ? `${base}-beta.${next(20)}` : base);\n}\n\nconst timed = (action: () => void): number => {\n  const start = performance.now();\n  action();\n  return performance.now() - start;\n};\n\ndescribe(\"performance with 200,000 versions\", () => {\n  it(\"sorts quickly and correctly\", () => {\n    let sorted: string[] = [];\n    assert.ok(timed(() => { sorted = sort(versions); }) < BUDGET_MS);\n    assert.equal(sorted.length, COUNT);\n    sorted = sort(versions, true);\n    assert.equal(sorted.length, COUNT);\n  });\n\n  it(\"runs maxSatisfying for a few dozen ranges quickly\", () => {\n    const elapsed = timed(() => {\n      for (const range of RANGES) maxSatisfying(versions, range);\n    });\n    assert.ok(elapsed < BUDGET_MS * 2, `took ${elapsed}ms`);\n  });\n\n  it(\"many satisfies calls on one range stay fast\", () => {\n    assert.ok(timed(() => { for (const v of versions) satisfies(v, \"^10.2.3 || >=50 <60\"); }) < BUDGET_MS);\n  });\n});\nEOF\ncd .. && npm test 2>&1 | grep -E \"^ℹ (tests|pass|fail)|Cannot find|ERR_MODULE\" | head"
+      }
+    }
+  ],
+  "terminal_reason": "completed",
+  "fast_mode_state": "off",
+  "fast_mode_disabled_reason": "sdk_opt_in_required",
+  "subagent_stats": {
+    "spawned": 0,
+    "requested": {
+      "background": 0,
+      "foreground": 0,
+      "unset": 0
+    },
+    "started_in_background": 0,
+    "max_depth": 0,
+    "spawned_by_subagents": 0,
+    "completed": 0,
+    "failed": 0,
+    "killed": {
+      "parent": 0,
+      "user": 0,
+      "system": 0
+    },
+    "refused": {
+      "depth_limit": 0,
+      "concurrency_limit": 0,
+      "budget": 0
+    },
+    "by_type": {}
+  },
+  "safety_stops": 0,
+  "is_error": false,
+  "num_turns": 19,
+  "subtype": "success",
+  "api_error_status": null,
+  "result": "I built the library in `src/` with six test files in `test/`. The full suite passes (154 tests), and typecheck and lint are clean. Before any code existed, all six test files failed with \"module not found\" (a missing-module error, not a typo). There is no `src/index.ts` to import in that state.\n\n**Layout**\n- `src/index.ts` exports `parse`, `compare`, `satisfies`, `maxSatisfying` and `sort`.\n- `src/version.util.ts` does the version parsing and comparison.\n- `src/range.util.ts` compiles a range and applies the prerelease rule.\n- `src/semver.consts.ts` holds the limits and constants.\n- The tests are `parse`, `compare`, `sort`, `satisfies`, `maxSatisfying` and `performance`, each in `test/<name>.test.ts`.\n\n**Speed.** The 200,000-version performance test passes. It sorts ascending and descending, runs `maxSatisfying` over 30 ranges, and makes 200,000 `satisfies` calls on one range. The whole file runs in about 2.4 seconds, including building the list. Ranges are compiled once per call and not cached between calls.\n\n**Choices where the spec was silent**\n- **Bad range and bad version:** if both are bad, `satisfies` throws the `TypeError`, because it checks the range first.\n- **Whitespace:** only the space character separates range tokens. A tab makes the range invalid.\n- **Operator spacing:** a space is allowed after any operator (`= 1.2.3`, `~ 1.2`, `^ 1`), not only after `>`, `>=`, `<` and `<=`.\n- **Match-nothing ranges:** `>*` and `<*` match nothing. `>=*` and `<=*` match everything.\n- **Hyphen ranges:**\n  - They combine with other comparators in the same set (`1 - 2 <1.5.0`).\n  - The `*` in `1.2.3 - *` or `* - 2` leaves that side open.\n  - Operators on either side of the hyphen are invalid.\n- **Huge numeric prerelease identifiers:** `compare` orders them exactly by their digits. `parse` turns them into numbers, so a value above 9007199254740991 loses precision there.\n\nI didn't commit anything.",
+  "ttft_ms": 1252,
+  "type": "result",
+  "duration_ms": 201120,
+  "uuid": "882d072d-6f00-4b2a-aa53-745d73c92c7d",
+  "ttft_stream_ms": 905,
+  "time_to_request_ms": 193,
+  "time_to_request_phases_ms": {
+    "other": 8,
+    "system_prompt": 106,
+    "resume_other": 0,
+    "process_user_input": 3,
+    "input_attachments": 21,
+    "input_hooks": 1,
+    "conversation_append": 1,
+    "transcript_persist": 14,
+    "tool_pool_refresh": 2,
+    "init_message": 12,
+    "init_frame_send": 2,
+    "engine_pickup": 0,
+    "loop_entry": 2,
+    "message_prep": 1,
+    "model_config_wait": 0,
+    "autocompact": 1,
+    "request_announcements": 3,
+    "query_setup": 0,
+    "model_gates": 0,
+    "tool_schema_build": 7,
+    "message_normalization": 1,
+    "client_creation": 2,
+    "request_build": 6
+  },
+  "turn_start_resume_kind": "none",
+  "process_turn_index": 0,
+  "time_to_request_loop_lag_ms": 31,
+  "time_to_request_cpu_ms": 219,
+  "time_to_request_major_faults": 2796,
+  "input_attachments_detail": {
+    "slowest_producer": "skill_listing",
+    "slowest_producer_ms": 13,
+    "cpu_ms": 16,
+    "major_faults": 42,
+    "setup_ms": 0,
+    "prompt_producers_ms": 0,
+    "ambient_start_ms": 4,
+    "ambient_wait_ms": 13,
+    "render_ms": 1,
+    "producers": 45,
+    "token_counts": 0
+  },
+  "tool_schema_build_detail": {
+    "betas_ms": 0,
+    "waits_ms": 2,
+    "placement_ms": 0,
+    "render_ms": 4,
+    "after_ms": 1,
+    "other_ms": 0,
+    "tools": 15,
+    "new_schemas": 15
+  },
+  "message_normalization_detail": {
+    "before_ms": 0,
+    "normalize_ms": 1,
+    "images_ms": 0,
+    "post_process_ms": 0,
+    "after_ms": 0,
+    "other_ms": 0,
+    "messages": 11,
+    "wire_messages": 2
+  },
+  "request_build_detail": {
+    "records_ms": 0,
+    "system_ms": 1,
+    "headers_ms": 0,
+    "cache_break_record_ms": 2,
+    "plans_ms": 0,
+    "retry_setup_ms": 1,
+    "sent_build_ms": 2,
+    "record_attempt_ms": 0,
+    "other_ms": 0,
+    "sent_build_safety_context_ms": 0,
+    "sent_build_cache_breakpoints_ms": 0,
+    "sent_build_surrogate_scan_ms": 1
+  },
+  "first_content_frame_ms": 905,
+  "queued_turn_count": 0,
+  "result_index": 0,
+  "credential_expires_at": "2026-12-26T00:58:34.242Z"
+}

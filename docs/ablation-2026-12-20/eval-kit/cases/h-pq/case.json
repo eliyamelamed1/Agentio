@@ -1,0 +1,3 @@
+{ "id": "h-pq", "kind": "hard feature", "template": "_template", "project": "project", "reference": "reference",
+  "hidden": { "hidden/pq.hidden.ts": "test/hidden-pq.test.ts" },
+  "stress": { "stress/pq.stress.ts": "test/stress-pq.test.ts" } }

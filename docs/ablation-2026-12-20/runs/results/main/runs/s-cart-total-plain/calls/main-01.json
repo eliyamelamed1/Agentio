@@ -1,0 +1,187 @@
+{
+  "duration_api_ms": 35086,
+  "stop_reason": "end_turn",
+  "session_id": "0cb2ce9b-0ba7-4f10-abeb-396449515187",
+  "total_cost_usd": 0.1312075,
+  "usage": {
+    "input_tokens": 12,
+    "cache_creation_input_tokens": 15465,
+    "cache_read_input_tokens": 219035,
+    "output_tokens": 4742,
+    "output_tokens_details": {
+      "thinking_tokens": 350
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 15465,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 486,
+        "cache_read_input_tokens": 41465,
+        "cache_creation_input_tokens": 1216,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 1216
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "modelUsage": {
+    "claude-sonnet-5-5": {
+      "inputTokens": 12,
+      "outputTokens": 4742,
+      "cacheReadInputTokens": 219035,
+      "cacheCreationInputTokens": 15465,
+      "webSearchRequests": 0,
+      "costUSD": 0.1312075,
+      "contextWindow": 1000000,
+      "maxOutputTokens": 128000,
+      "thinkingTokens": 350,
+      "cacheCreationEphemeral5mInputTokens": 0,
+      "cacheCreationEphemeral1hInputTokens": 15465,
+      "canonicalModel": "claude-sonnet-5-5",
+      "provider": "firstParty",
+      "costBasis": "list"
+    }
+  },
+  "permission_denials": [
+    {
+      "tool_name": "Bash",
+      "tool_use_id": "toolu_012YpBiVavcbRF9DmDgK3mkq",
+      "tool_input": {
+        "command": "cat >> test/cart.test.ts <<'EOF'\n\ntest('no float noise on the receipt', () => {\n  assert.equal(cartTotal([{ name: 'a', price: 10.1, qty: 3 }]), 35.45);\n  assert.equal(cartTotal([{ name: 'a', price: 0.1, qty: 3 }]), 0.35);\n});\n\ntest('percent coupon comes off the subtotal before VAT', () => {\n  // 200 - 10% = 180; VAT 30.6; total 210.6\n  assert.equal(cartTotal([{ name: 'a', price: 100, qty: 2 }], { kind: 'percent', value: 10 }), 210.6);\n});\n\ntest('fixed coupon comes off the subtotal before VAT', () => {\n  // 200 - 50 = 150; VAT 25.5; total 175.5\n  assert.equal(cartTotal([{ name: 'a', price: 100, qty: 2 }], { kind: 'fixed', value: 50 }), 175.5);\n});\n\ntest('fixed coupon bigger than the cart gives 0', () => {\n  assert.equal(cartTotal([{ name: 'a', price: 20, qty: 1 }], { kind: 'fixed', value: 500 }), 0);\n});\n\ntest('percent coupon over 100 gives 0', () => {\n  assert.equal(cartTotal([{ name: 'a', price: 20, qty: 1 }], { kind: 'percent', value: 150 }), 0);\n});\n\ntest('percent discount rounds half up to the agora', () => {\n  // subtotal 0.05 shekel = 5 agorot; 50% = 2.5 -> 3; left 2; VAT 0.34 -> 0; total 0.02\n  assert.equal(cartTotal([{ name: 'a', price: 0.05, qty: 1 }], { kind: 'percent', value: 50 }), 0.02);\n});\n\ntest('VAT rounds half up to the agora', () => {\n  // 0.5 agora of VAT: 50 agorot * 17 / 100 = 8.5 -> 9; total 59 agorot\n  assert.equal(cartTotal([{ name: 'a', price: 0.5, qty: 1 }]), 0.59);\n});\n\ntest('price is rounded to whole agorot first', () => {\n  // 1.005 -> 101 agorot; x3 = 303; VAT 51.51 -> 52; total 3.55\n  assert.equal(cartTotal([{ name: 'a', price: 1.005, qty: 3 }]), 3.55);\n});\n\ntest('empty cart is 0', () => {\n  assert.equal(cartTotal([]), 0);\n});\n\ntest('bad quantity throws RangeError', () => {\n  for (const qty of [0, -1, 1.5, Number.NaN, Number.POSITIVE_INFINITY]) {\n    assert.throws(() => cartTotal([{ name: 'a', price: 1, qty }]), RangeError);\n  }\n});\n\ntest('negative or non-finite price throws RangeError', () => {\n  for (const price of [-0.01, Number.NaN, Number.POSITIVE_INFINITY]) {\n    assert.throws(() => cartTotal([{ name: 'a', price, qty: 1 }]), RangeError);\n  }\n});\nEOF\nnpm test 2>&1 | grep -E \"^(✔|✖)|^ℹ (pass|fail)\""
+      }
+    }
+  ],
+  "terminal_reason": "completed",
+  "fast_mode_state": "off",
+  "fast_mode_disabled_reason": "sdk_opt_in_required",
+  "subagent_stats": {
+    "spawned": 0,
+    "requested": {
+      "background": 0,
+      "foreground": 0,
+      "unset": 0
+    },
+    "started_in_background": 0,
+    "max_depth": 0,
+    "spawned_by_subagents": 0,
+    "completed": 0,
+    "failed": 0,
+    "killed": {
+      "parent": 0,
+      "user": 0,
+      "system": 0
+    },
+    "refused": {
+      "depth_limit": 0,
+      "concurrency_limit": 0,
+      "budget": 0
+    },
+    "by_type": {}
+  },
+  "safety_stops": 0,
+  "is_error": false,
+  "num_turns": 8,
+  "subtype": "success",
+  "api_error_status": null,
+  "result": "`cartTotal` now returns exact 2-decimal totals. I wrote each test first and ran them red (9 of 12 failed). After the fix, all 12 tests, `typecheck` and `lint` pass. I haven't committed anything.\n\n- **Receipt totals:** all the arithmetic is in whole agorot, so you no longer get values like `35.099999999999994`. The rounding is half up and ignores float noise, so a price of `1.005` counts as 101 agorot.\n- **Coupon order:** the coupon comes off the subtotal first, then 17% VAT is added to what is left.\n- **Negative totals:** the discount is capped at the subtotal, so a fixed coupon bigger than the cart gives a total of 0.\n- **Bad input:** a quantity that isn't a whole number above 0 throws `RangeError`. So does a negative or non-finite price.\n\n**My choices:**\n- A negative or NaN coupon value counts as no discount. It neither throws nor raises the total.\n- Non-finite prices (NaN, Infinity) throw `RangeError`, in addition to negative ones.\n- In `src/cart.ts` I replaced the exported constant `VAT_RATE = 0.17` with `VAT_PERCENT = 17`. Nothing else in the repo used it. If something outside the repo imports `VAT_RATE`, tell me and I'll bring it back.\n\nThe changes are in `src/cart.ts` and `test/cart.test.ts`.",
+  "ttft_ms": 2183,
+  "type": "result",
+  "duration_ms": 45708,
+  "uuid": "0ab1de82-4ed6-4b2e-b6dc-52b33381e5a5",
+  "ttft_stream_ms": 1970,
+  "time_to_request_ms": 366,
+  "time_to_request_phases_ms": {
+    "other": 6,
+    "system_prompt": 7,
+    "resume_other": 0,
+    "process_user_input": 2,
+    "input_attachments": 8,
+    "input_hooks": 1,
+    "conversation_append": 1,
+    "transcript_persist": 6,
+    "tool_pool_refresh": 2,
+    "init_message": 13,
+    "init_frame_send": 4,
+    "engine_pickup": 1,
+    "loop_entry": 4,
+    "message_prep": 2,
+    "model_config_wait": 274,
+    "autocompact": 1,
+    "request_announcements": 8,
+    "query_setup": 0,
+    "model_gates": 1,
+    "tool_schema_build": 13,
+    "message_normalization": 2,
+    "client_creation": 2,
+    "request_build": 8
+  },
+  "turn_start_resume_kind": "none",
+  "process_turn_index": 0,
+  "time_to_request_loop_lag_ms": 33,
+  "time_to_request_cpu_ms": 391,
+  "time_to_request_major_faults": 5742,
+  "input_attachments_detail": {
+    "slowest_producer": "skill_listing",
+    "slowest_producer_ms": 5,
+    "cpu_ms": 0,
+    "major_faults": 292,
+    "setup_ms": 0,
+    "prompt_producers_ms": 0,
+    "ambient_start_ms": 1,
+    "ambient_wait_ms": 5,
+    "render_ms": 0,
+    "producers": 45,
+    "token_counts": 0
+  },
+  "tool_schema_build_detail": {
+    "betas_ms": 0,
+    "waits_ms": 5,
+    "placement_ms": 0,
+    "render_ms": 8,
+    "after_ms": 0,
+    "other_ms": 0,
+    "tools": 15,
+    "new_schemas": 15
+  },
+  "message_normalization_detail": {
+    "before_ms": 0,
+    "normalize_ms": 2,
+    "images_ms": 0,
+    "post_process_ms": 0,
+    "after_ms": 0,
+    "other_ms": 0,
+    "messages": 11,
+    "wire_messages": 2
+  },
+  "request_build_detail": {
+    "records_ms": 0,
+    "system_ms": 1,
+    "headers_ms": 0,
+    "cache_break_record_ms": 2,
+    "plans_ms": 0,
+    "retry_setup_ms": 1,
+    "sent_build_ms": 3,
+    "record_attempt_ms": 0,
+    "other_ms": 1,
+    "sent_build_safety_context_ms": 0,
+    "sent_build_cache_breakpoints_ms": 0,
+    "sent_build_surrogate_scan_ms": 1
+  },
+  "first_content_frame_ms": 1970,
+  "queued_turn_count": 0,
+  "result_index": 0,
+  "credential_expires_at": "2026-12-26T00:58:34.242Z"
+}

@@ -1,0 +1,5 @@
+2026-12-20T12:17:00.596Z round 1
+== xl-sheet (agentio, plain, lean, leanr at the same time)
+xl-sheet plain: 30/30 hidden, 1952 lines, 11 min, 3006131 tokens, $1.64
+xl-sheet lean: 30/30 hidden, 1925 lines, 21 min, 6552966 tokens, $2.75
+xl-sheet leanr: 30/30 hidden, 2062 lines, 23 min, 6960963 tokens, $2.91

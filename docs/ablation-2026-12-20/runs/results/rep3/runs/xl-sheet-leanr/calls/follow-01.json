@@ -1,0 +1,188 @@
+{
+  "duration_api_ms": 241414,
+  "stop_reason": "end_turn",
+  "session_id": "d0382c79-fd79-4f67-8f5a-1d76f6464967",
+  "total_cost_usd": 0.8536850999999996,
+  "usage": {
+    "input_tokens": 8,
+    "cache_creation_input_tokens": 3325,
+    "cache_read_input_tokens": 283342,
+    "output_tokens": 1485,
+    "output_tokens_details": {
+      "thinking_tokens": 79
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 3325,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 734,
+        "cache_read_input_tokens": 95731,
+        "cache_creation_input_tokens": 704,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 704
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "modelUsage": {
+    "claude-sonnet-5-5": {
+      "inputTokens": 59,
+      "outputTokens": 35868,
+      "cacheReadInputTokens": 1796636,
+      "cacheCreationInputTokens": 85764,
+      "webSearchRequests": 0,
+      "costUSD": 0.8536850999999996,
+      "contextWindow": 1000000,
+      "maxOutputTokens": 128000,
+      "thinkingTokens": 9891,
+      "cacheCreationEphemeral5mInputTokens": 18555,
+      "cacheCreationEphemeral1hInputTokens": 67209,
+      "canonicalModel": "claude-sonnet-5-5",
+      "provider": "firstParty",
+      "costBasis": "list"
+    }
+  },
+  "permission_denials": [],
+  "terminal_reason": "completed",
+  "fast_mode_state": "off",
+  "fast_mode_disabled_reason": "sdk_opt_in_required",
+  "origin": {
+    "kind": "task-notification",
+    "producer": "session-task",
+    "runId": "0mxvtw0pk-62e75824"
+  },
+  "subagent_stats": {
+    "spawned": 2,
+    "requested": {
+      "background": 0,
+      "foreground": 0,
+      "unset": 2
+    },
+    "started_in_background": 2,
+    "max_depth": 1,
+    "spawned_by_subagents": 0,
+    "completed": 2,
+    "failed": 0,
+    "killed": {
+      "parent": 0,
+      "user": 0,
+      "system": 0
+    },
+    "refused": {
+      "depth_limit": 0,
+      "concurrency_limit": 0,
+      "budget": 0
+    },
+    "by_type": {
+      "plan-critic": 1,
+      "code-reviewer": 1
+    }
+  },
+  "safety_stops": 0,
+  "is_error": false,
+  "num_turns": 4,
+  "subtype": "success",
+  "api_error_status": null,
+  "result": "Absolute references, `copy` and `insertRow` are built. The full suite passes, and `npm run typecheck` and `npm run lint` are clean. In a quick timing run, `insertRow` on a 10,000-cell sheet took 330 ms and `copy` took 13 ms.\n\nThe `code-reviewer` agent could not run anything. Its Bash access was denied, so it only read the code and found no bugs. My own checks were the suite and the timing run. No random comparison against a slow model was done.\n\n- **Absolute refs:** `$A1`, `A$1`, `$A$1` and `$A$1:B2` work, and `precedents` lists them without `$`. A stray or malformed `$` (such as `=$A` or `=$A1(1)`) gives `#PARSE`. One old test expected `=$A$1` to be `#PARSE`. That conflicts with the new rule, so I removed it from `test/sheet.test.ts`.\n- **`copy`:** it moves the non-`$` parts. A ref that would leave the grid becomes `#REF`, and a range with any end off the grid becomes a single `#REF`. A formula that doesn't parse is copied as is.\n- **`insertRow`:** it checks `at` and row 9999 before changing anything. It then rebuilds the sheet and recalculates everything once, so each call costs time in proportion to the number of cells. The returned list compares old and new values at the same reference.\n- **Tests:** the new ones are in `test/edit.test.ts` and include a 9000-cell chain. Code is in `src/parser.ts` (`rewriteRefs`, tokenizer) and `src/sheet.ts`.\n\nChoices for you to confirm:\n- **Row 10000 from `insertRow`:** a ref pushed to row 10000 becomes `#REF`. This also covers a range such as `A1:A9999` when its end is pushed past the grid. The task doesn't say what should happen here.\n- **Rewritten refs:** a ref that doesn't move keeps its original text, including lowercase. One that moves is written in uppercase.\n\nI also wrote a new `.lean/PLAN.md`. The critic read the old plan, so its blockers described the old plan. The new plan already covers them.",
+  "ttft_ms": 1477,
+  "type": "result",
+  "duration_ms": 24407,
+  "uuid": "f046e285-9097-4cfc-8ecf-9c56339b655a",
+  "ttft_stream_ms": 745,
+  "time_to_request_ms": 30,
+  "time_to_request_phases_ms": {
+    "other": 1,
+    "system_prompt": 1,
+    "resume_other": 0,
+    "process_user_input": 1,
+    "input_attachments": 3,
+    "input_hooks": 1,
+    "conversation_append": 1,
+    "transcript_persist": 3,
+    "tool_pool_refresh": 2,
+    "init_message": 2,
+    "init_frame_send": 0,
+    "engine_pickup": 1,
+    "loop_entry": 1,
+    "message_prep": 1,
+    "model_config_wait": 0,
+    "autocompact": 0,
+    "request_announcements": 1,
+    "query_setup": 0,
+    "model_gates": 1,
+    "tool_schema_build": 2,
+    "message_normalization": 2,
+    "client_creation": 1,
+    "request_build": 5
+  },
+  "turn_start_resume_kind": "none",
+  "process_turn_index": 1,
+  "time_to_request_loop_lag_ms": 0,
+  "time_to_request_cpu_ms": 31,
+  "time_to_request_major_faults": 310,
+  "input_attachments_detail": {
+    "slowest_producer": "changed_files",
+    "slowest_producer_ms": 1,
+    "cpu_ms": 0,
+    "major_faults": 40,
+    "changed_files_reread": 0,
+    "setup_ms": 0,
+    "prompt_producers_ms": 0,
+    "ambient_start_ms": 2,
+    "ambient_wait_ms": 0,
+    "render_ms": 0,
+    "producers": 40,
+    "token_counts": 0
+  },
+  "tool_schema_build_detail": {
+    "betas_ms": 0,
+    "waits_ms": 1,
+    "placement_ms": 1,
+    "render_ms": 0,
+    "after_ms": 0,
+    "other_ms": 0,
+    "tools": 15,
+    "new_schemas": 0
+  },
+  "message_normalization_detail": {
+    "before_ms": 0,
+    "normalize_ms": 2,
+    "images_ms": 0,
+    "post_process_ms": 0,
+    "after_ms": 0,
+    "other_ms": 0,
+    "messages": 99,
+    "wire_messages": 47
+  },
+  "request_build_detail": {
+    "records_ms": 0,
+    "system_ms": 0,
+    "headers_ms": 1,
+    "cache_break_record_ms": 0,
+    "plans_ms": 1,
+    "retry_setup_ms": 0,
+    "sent_build_ms": 2,
+    "record_attempt_ms": 0,
+    "other_ms": 1,
+    "sent_build_safety_context_ms": 0,
+    "sent_build_cache_breakpoints_ms": 0,
+    "sent_build_surrogate_scan_ms": 0
+  },
+  "first_content_frame_ms": 746,
+  "queued_turn_count": 0,
+  "result_index": 1,
+  "credential_expires_at": "2026-12-26T00:58:34.242Z"
+}

@@ -1,0 +1,205 @@
+{
+  "duration_api_ms": 1523702,
+  "stop_reason": "end_turn",
+  "session_id": "75505bea-9c51-42e6-a1a1-e454f04c2a13",
+  "total_cost_usd": 7.0900355999999976,
+  "usage": {
+    "input_tokens": 17,
+    "cache_creation_input_tokens": 12172,
+    "cache_read_input_tokens": 1596287,
+    "output_tokens": 4423,
+    "output_tokens_details": {
+      "thinking_tokens": 1820
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 12172,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 781,
+        "cache_read_input_tokens": 182276,
+        "cache_creation_input_tokens": 947,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 947
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "modelUsage": {
+    "claude-sonnet-5-5": {
+      "inputTokens": 216,
+      "outputTokens": 60791,
+      "thinkingTokens": 9044,
+      "cacheReadInputTokens": 12302511,
+      "cacheCreationInputTokens": 236626,
+      "cacheCreationEphemeral5mInputTokens": 79919,
+      "cacheCreationEphemeral1hInputTokens": 156707,
+      "webSearchRequests": 0,
+      "costUSD": 2.6652185999999993,
+      "contextWindow": 1000000,
+      "maxOutputTokens": 128000,
+      "canonicalModel": "claude-sonnet-5-5",
+      "provider": "firstParty",
+      "costBasis": "list"
+    },
+    "claude-opus-5-5": {
+      "inputTokens": 206,
+      "outputTokens": 123245,
+      "cacheReadInputTokens": 2096390,
+      "cacheCreationInputTokens": 307963,
+      "webSearchRequests": 0,
+      "costUSD": 4.424817,
+      "contextWindow": 1000000,
+      "maxOutputTokens": 128000,
+      "thinkingTokens": 28378,
+      "cacheCreationEphemeral5mInputTokens": 307963,
+      "cacheCreationEphemeral1hInputTokens": 0,
+      "canonicalModel": "claude-opus-5-5",
+      "provider": "firstParty",
+      "costBasis": "list"
+    }
+  },
+  "permission_denials": [],
+  "terminal_reason": "completed",
+  "fast_mode_state": "off",
+  "fast_mode_disabled_reason": "sdk_opt_in_required",
+  "origin": {
+    "kind": "task-notification",
+    "producer": "session-task",
+    "runId": "0mxvk1upp-cdf7dba4"
+  },
+  "subagent_stats": {
+    "spawned": 14,
+    "requested": {
+      "background": 0,
+      "foreground": 0,
+      "unset": 14
+    },
+    "started_in_background": 14,
+    "max_depth": 1,
+    "spawned_by_subagents": 0,
+    "completed": 14,
+    "failed": 0,
+    "killed": {
+      "parent": 0,
+      "user": 0,
+      "system": 0
+    },
+    "refused": {
+      "depth_limit": 0,
+      "concurrency_limit": 0,
+      "budget": 0
+    },
+    "by_type": {
+      "definition-checker": 3,
+      "codebase-owner": 9,
+      "general-purpose": 2
+    }
+  },
+  "safety_stops": 0,
+  "is_error": false,
+  "num_turns": 10,
+  "subtype": "success",
+  "api_error_status": null,
+  "result": "**CRITICAL for the user:** auto mode stopped \"Job queue with priorities and deadlines (createQueue in src/index.ts)\": Code and tests are reviewed and green (18/18). The only post-review change is a docs box in modules.json, which the result page needs for the decision records in docs/; auto mode counts it as unreviewed, so the flow closes without an auto-merge.\n\nThe queue is built and the flow is closed. I haven't pushed anything, and nothing is merged. The repo has no remote, so there was nothing to push to.\n\n- **What's in place:** `createQueue` is exported from `src/index.ts`, with 18 tests in `test/queue.test.ts`.\n  - It uses two heaps, one ordered by priority and one by deadline. Every call first drops jobs whose deadline has been reached, so no call scans all jobs.\n  - Your three picks are in: Infinity never expires, a NaN check comes before the duplicate-id check, and a waiting id pushed with an expired deadline throws.\n- **Checks:** `npm test` passes 18 of 18, and typecheck and lint are clean. The 100,000-job mixed test took about 180 ms against a 3 s limit.\n- **Review:** the code, security and try-to-break reviews all passed. The try-to-break reviewer ran 31 mutants against the tests: 28 were caught, and the other 3 can't change a result for any finite clock.\n- **Why auto-merge stopped:** the retro wrote `docs/`, and the result page can only be rebuilt with a `docs` box in `modules.json`. That edit came after the review snapshot, and I couldn't reopen the review. The final tree was reviewed again by a fresh agent, with the `docs` box in place, and passed. I then removed the `docs` box again, so `modules.json` is back to the reviewed state, but the result page was already built with it.\n- **Not run:** there is no end-to-end command in this repo, so that check didn't run.\n- **LESSONS.md:** I couldn't write to `.claude/skills/flow/LESSONS.md` (permission was denied). The three retro lessons are in `.flow/RETRO.md` only.\n\nThe files are `src/index.ts`, `test/queue.test.ts`, `modules.json` and `docs/`, all untracked. Nothing is committed yet. The result page is `.flow/explain.html`.",
+  "ttft_ms": 2024,
+  "type": "result",
+  "duration_ms": 49750,
+  "uuid": "f2b3d712-4184-4b5c-87db-5de3bdf022c2",
+  "ttft_stream_ms": 1190,
+  "time_to_request_ms": 278,
+  "time_to_request_phases_ms": {
+    "other": 0,
+    "system_prompt": 0,
+    "resume_other": 0,
+    "process_user_input": 1,
+    "input_attachments": 2,
+    "input_hooks": 263,
+    "conversation_append": 1,
+    "transcript_persist": 2,
+    "tool_pool_refresh": 0,
+    "init_message": 1,
+    "init_frame_send": 0,
+    "engine_pickup": 0,
+    "loop_entry": 1,
+    "message_prep": 0,
+    "model_config_wait": 0,
+    "autocompact": 0,
+    "request_announcements": 1,
+    "query_setup": 0,
+    "model_gates": 0,
+    "tool_schema_build": 1,
+    "message_normalization": 2,
+    "client_creation": 1,
+    "request_build": 2
+  },
+  "turn_start_resume_kind": "none",
+  "process_turn_index": 14,
+  "time_to_request_loop_lag_ms": 0,
+  "time_to_request_cpu_ms": 31,
+  "time_to_request_major_faults": 321,
+  "input_attachments_detail": {
+    "slowest_producer": "changed_files",
+    "slowest_producer_ms": 1,
+    "cpu_ms": 0,
+    "major_faults": 1,
+    "changed_files_reread": 0,
+    "setup_ms": 0,
+    "prompt_producers_ms": 0,
+    "ambient_start_ms": 1,
+    "ambient_wait_ms": 0,
+    "render_ms": 0,
+    "producers": 40,
+    "token_counts": 0
+  },
+  "tool_schema_build_detail": {
+    "betas_ms": 0,
+    "waits_ms": 1,
+    "placement_ms": 0,
+    "render_ms": 0,
+    "after_ms": 0,
+    "other_ms": 0,
+    "tools": 15,
+    "new_schemas": 0
+  },
+  "message_normalization_detail": {
+    "before_ms": 0,
+    "normalize_ms": 2,
+    "images_ms": 0,
+    "post_process_ms": 0,
+    "after_ms": 0,
+    "other_ms": 0,
+    "messages": 623,
+    "wire_messages": 220
+  },
+  "request_build_detail": {
+    "records_ms": 0,
+    "system_ms": 0,
+    "headers_ms": 0,
+    "cache_break_record_ms": 1,
+    "plans_ms": 0,
+    "retry_setup_ms": 0,
+    "sent_build_ms": 1,
+    "record_attempt_ms": 0,
+    "other_ms": 0,
+    "sent_build_safety_context_ms": 0,
+    "sent_build_cache_breakpoints_ms": 0,
+    "sent_build_surrogate_scan_ms": 0
+  },
+  "first_content_frame_ms": 1190,
+  "queued_turn_count": 0,
+  "result_index": 14,
+  "credential_expires_at": "2026-12-26T00:58:34.242Z"
+}

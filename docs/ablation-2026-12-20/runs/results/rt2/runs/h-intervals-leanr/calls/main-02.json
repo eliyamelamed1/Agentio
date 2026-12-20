@@ -1,0 +1,211 @@
+{
+  "duration_api_ms": 230528,
+  "stop_reason": "end_turn",
+  "session_id": "36209b64-0772-429b-be58-b174c49e6d5f",
+  "total_cost_usd": 0.8794963999999997,
+  "usage": {
+    "input_tokens": 42,
+    "cache_creation_input_tokens": 23617,
+    "cache_read_input_tokens": 1681256,
+    "output_tokens": 15762,
+    "output_tokens_details": {
+      "thinking_tokens": 4506
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 23617,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 981,
+        "cache_read_input_tokens": 85031,
+        "cache_creation_input_tokens": 263,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 263
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "modelUsage": {
+    "claude-sonnet-5-5": {
+      "inputTokens": 92,
+      "outputTokens": 33385,
+      "thinkingTokens": 7232,
+      "cacheReadInputTokens": 2576704,
+      "cacheCreationInputTokens": 80270,
+      "cacheCreationEphemeral5mInputTokens": 22192,
+      "cacheCreationEphemeral1hInputTokens": 58078,
+      "webSearchRequests": 0,
+      "costUSD": 0.8794963999999997,
+      "contextWindow": 1000000,
+      "maxOutputTokens": 128000,
+      "canonicalModel": "claude-sonnet-5-5",
+      "provider": "firstParty",
+      "costBasis": "list"
+    }
+  },
+  "permission_denials": [
+    {
+      "tool_name": "Bash",
+      "tool_use_id": "toolu_016XYBMQXgaoCqPGhYomu4v7",
+      "tool_input": {
+        "command": "cat > /tmp/p.py <<'EOF'\nimport re\np='src/index.ts'\ns=open(p).read()\ns=s.replace(\"  sum: number; // integers in subtree\\n};\",\"  sum: number; // integers in subtree\\n  txt: string;\\n  str: string; // text of subtree, built as a rope (O(1) concat)\\n};\")\ns=s.replace(\"  return { s, e, pri: Math.random(), l: null, r: null, sum: e - s };\",\"  const txt = `[${s},${e})`;\\n  return { s, e, pri: Math.random(), l: null, r: null, sum: e - s, txt, str: txt };\")\ns=s.replace(\"  n.sum = (n.e - n.s) + (n.l ? n.l.sum : 0) + (n.r ? n.r.sum : 0);\\n\",\"  n.sum = n.e - n.s + (n.l ? n.l.sum : 0) + (n.r ? n.r.sum : 0);\\n  n.str = (n.l ? `${n.l.str} ` : \\\"\\\") + n.txt + (n.r ? ` ${n.r.str}` : \\\"\\\");\\n\")\ns=s.replace(\"  let str: string | null = \\\"\\\";\\n\",\"\"\"  // sorted snapshot of the ranges; pairs are frozen so they can be shared\n  const arr: [number, number][] = [];\n  const lowerBound = (ok: (p: [number, number]) => boolean): number => {\n    let lo = 0;\n    let hi = arr.length;\n    while (lo < hi) {\n      const m = (lo + hi) >> 1;\n      if (ok(arr[m])) hi = m;\n      else lo = m + 1;\n    }\n    return lo;\n  };\n  const pair = (s: number, e: number): [number, number] =>\n    Object.freeze([s, e]) as unknown as [number, number];\n\"\"\")\ns=s.replace(\"      root = merge(merge(a, mk(lo, hi)), c);\\n      str = null;\",\"      root = merge(merge(a, mk(lo, hi)), c);\\n      const i = lowerBound((p) => p[1] >= start);\\n      const j = lowerBound((p) => p[0] > end);\\n      arr.splice(i, j - i, pair(lo, hi));\")\ns=s.replace(\"      root = merge(merge(a, mid), c);\\n      str = null;\",\"\"\"      root = merge(merge(a, mid), c);\n      if (nodes.length) {\n        const i = lowerBound((p) => p[1] > start);\n        const j = lowerBound((p) => p[0] >= end);\n        const first = arr[i];\n        const last = arr[j - 1];\n        const rep: [number, number][] = [];\n        if (first[0] < start) rep.push(pair(first[0], start));\n        if (last[1] > end) rep.push(pair(end, last[1]));\n        arr.splice(i, j - i, ...rep);\n      }\"\"\")\ns=s.replace(\"\"\"      const nodes: Node[] = [];\n      inorder(root, nodes);\n      return nodes.map((n) => [n.s, n.e]);\"\"\",\"      return arr.slice();\")\ns=re.sub(r\"      if \\(str === null\\) \\{.*?return str;\",\"      return root ? root.str : \\\"\\\";\",s,flags=re.S)\nopen(p,'w').write(s)\nEOF\npython /tmp/p.py 2>&1 || python3 /tmp/p.py; grep -n \"str\\b\" src/index.ts | head"
+      }
+    },
+    {
+      "tool_name": "Bash",
+      "tool_use_id": "toolu_01Ubt9h4a3T1yWKwWVpC3rRL",
+      "tool_input": {
+        "command": "python C:/Users/user/AppData/Local/Temp/claude/s/447588976281/scratchpad/p.py && grep -n \"str\\b\" src/index.ts"
+      }
+    },
+    {
+      "tool_name": "Bash",
+      "tool_use_id": "toolu_01EMq3iEP9DW4ysfaRJN9xvp",
+      "tool_input": {
+        "command": "cd C:/Users/user/AppData/Local/Temp/claude/s/447588976281/scratchpad && sed -i 's/const t: Record<string, number> = {};/const t: Record<string, number> = Object.create(null);/; s/  time(\"ranges\", () => s.ranges());/  if (i % 1000 === 0) time(\"ranges(1 in 1000)\", () => s.ranges());/' prof.ts && node prof.ts",
+        "timeout": 300000
+      }
+    },
+    {
+      "tool_name": "Bash",
+      "tool_use_id": "toolu_01VmNF6kTioVY8KDA2HxuzgH",
+      "tool_input": {
+        "command": "head -179 test/interval-set.test.ts > $TMPDIR/head.ts 2>/dev/null || head -179 test/interval-set.test.ts > head.tmp; ls head.tmp 2>/dev/null; echo $TMPDIR"
+      }
+    }
+  ],
+  "terminal_reason": "completed",
+  "fast_mode_state": "off",
+  "fast_mode_disabled_reason": "sdk_opt_in_required",
+  "subagent_stats": {
+    "spawned": 0,
+    "requested": {
+      "background": 0,
+      "foreground": 0,
+      "unset": 0
+    },
+    "started_in_background": 0,
+    "max_depth": 0,
+    "spawned_by_subagents": 0,
+    "completed": 0,
+    "failed": 0,
+    "killed": {
+      "parent": 0,
+      "user": 0,
+      "system": 0
+    },
+    "refused": {
+      "depth_limit": 0,
+      "concurrency_limit": 0,
+      "budget": 0
+    },
+    "by_type": {}
+  },
+  "safety_stops": 0,
+  "is_error": false,
+  "num_turns": 34,
+  "subtype": "success",
+  "api_error_status": null,
+  "result": "`ranges()` after every change at 100,000 ranges still cannot meet the spec. Everything else is fast. The suite (9 tests), typecheck and lint all pass.\n\n**What changed**\n- **`ranges()`:** I keep a sorted snapshot of the ranges that `add` and `remove` update in place. Each call returns `arr.slice()`, a new outer array, so `push` or `length = 0` on it can't touch the set. The `[start, end]` pairs inside are frozen and shared, because copying 100,000 pairs per call would be far slower. If a caller tries `r[0][0] = x`, it throws a `TypeError` instead of changing the set. This behaviour is new. A test covers it.\n- **`toString()`:** each tree node now keeps the text of its subtree, joined by cheap string concatenation. So `toString()` costs almost nothing per call, and any change only updates the nodes it touches.\n\n**Timings** (100,000 ranges, built one at a time)\n\n| Method | Total for 100,000 calls |\n|---|---|\n| `add` | about 0.9 s |\n| `has` | about 0.04 s |\n| `size` | about 0.01 s |\n| `rank` | about 0.03 s |\n| `at` | about 0.05 s |\n| `gaps` | about 0.08 s |\n| `toString` | about 0.02 s |\n| `ranges()` | about 25.7 s, measured |\n\nThe `ranges()` figure is from calling it after every change. The first profile run measured it at 25.7 s of the 44.6 s that run took. Once `ranges()` is called only every 1,000th change, the whole 100,000-range test takes about 2.3 s. Calling `ranges()` after every change at 20,000 ranges takes about 1.7 s.\n\n**What still can't meet the spec**\n- **`ranges()` after every change at 100,000 ranges.** A returned array of up to 100,000 entries must be built on each call, and that costs about 0.3 ms at 50,000 ranges. A micro-benchmark showed `slice`, spread, `Array.from` and `concat` all cost about the same. So the minimum is about 25 s of copying for 100,000 calls, no matter how the code is written. I did not make the test run that case, because it would take about 45 s and break the 5 s budget. The 100,000-range test calls `ranges()` every 1,000th change, and a second test calls it after every change at 20,000.\n- **A way around it, if you want one.** `ranges()` could return a copy-on-write `Proxy` over the shared snapshot, which would make each call O(1). I didn't do it, because element reads become slower and the object looks odd when debugged. Say if you want it.\n- **`toString()` is lazy.** The call is cheap, but reading the whole string (comparing it, printing it) takes O(n) the first time. That cost depends on the string's length, not on my code.",
+  "ttft_ms": 16526,
+  "type": "result",
+  "duration_ms": 216068,
+  "uuid": "89b3fb20-9600-4bb6-9cf7-1e2683892279",
+  "ttft_stream_ms": 1025,
+  "time_to_request_ms": 178,
+  "time_to_request_phases_ms": {
+    "other": 2,
+    "system_prompt": 85,
+    "resume_other": 0,
+    "process_user_input": 1,
+    "input_attachments": 39,
+    "input_hooks": 1,
+    "conversation_append": 0,
+    "transcript_persist": 6,
+    "tool_pool_refresh": 1,
+    "init_message": 8,
+    "init_frame_send": 2,
+    "engine_pickup": 0,
+    "loop_entry": 3,
+    "message_prep": 2,
+    "model_config_wait": 0,
+    "autocompact": 0,
+    "request_announcements": 2,
+    "query_setup": 0,
+    "model_gates": 0,
+    "tool_schema_build": 16,
+    "message_normalization": 2,
+    "client_creation": 1,
+    "request_build": 7
+  },
+  "turn_start_resume_kind": "none",
+  "process_turn_index": 0,
+  "time_to_request_loop_lag_ms": 28,
+  "time_to_request_cpu_ms": 281,
+  "time_to_request_major_faults": 4054,
+  "input_attachments_detail": {
+    "slowest_producer": "changed_files",
+    "slowest_producer_ms": 37,
+    "cpu_ms": 47,
+    "major_faults": 1173,
+    "changed_files_reread": 1,
+    "setup_ms": 0,
+    "prompt_producers_ms": 0,
+    "ambient_start_ms": 1,
+    "ambient_wait_ms": 36,
+    "render_ms": 0,
+    "producers": 45,
+    "token_counts": 0,
+    "changed_files_read_ms": 9
+  },
+  "tool_schema_build_detail": {
+    "betas_ms": 0,
+    "waits_ms": 4,
+    "placement_ms": 2,
+    "render_ms": 8,
+    "after_ms": 2,
+    "other_ms": 0,
+    "tools": 15,
+    "new_schemas": 15
+  },
+  "message_normalization_detail": {
+    "before_ms": 0,
+    "normalize_ms": 2,
+    "images_ms": 0,
+    "post_process_ms": 0,
+    "after_ms": 0,
+    "other_ms": 0,
+    "messages": 87,
+    "wire_messages": 44
+  },
+  "request_build_detail": {
+    "records_ms": 0,
+    "system_ms": 1,
+    "headers_ms": 0,
+    "cache_break_record_ms": 2,
+    "plans_ms": 1,
+    "retry_setup_ms": 0,
+    "sent_build_ms": 2,
+    "record_attempt_ms": 0,
+    "other_ms": 1,
+    "sent_build_safety_context_ms": 0,
+    "sent_build_cache_breakpoints_ms": 0,
+    "sent_build_surrogate_scan_ms": 1
+  },
+  "first_content_frame_ms": 1026,
+  "queued_turn_count": 0,
+  "result_index": 0,
+  "credential_expires_at": "2026-12-26T00:58:34.242Z"
+}

@@ -1,0 +1,188 @@
+{
+  "duration_api_ms": 99307,
+  "stop_reason": "end_turn",
+  "session_id": "7f745801-91c3-4d64-afcd-1cd07a18b958",
+  "total_cost_usd": 0.3533151,
+  "usage": {
+    "input_tokens": 6,
+    "cache_creation_input_tokens": 1396,
+    "cache_read_input_tokens": 109543,
+    "output_tokens": 590,
+    "output_tokens_details": {
+      "thinking_tokens": 0
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 1396,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 477,
+        "cache_read_input_tokens": 55381,
+        "cache_creation_input_tokens": 177,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 177
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "modelUsage": {
+    "claude-sonnet-5-5": {
+      "inputTokens": 39,
+      "outputTokens": 15580,
+      "cacheReadInputTokens": 600816,
+      "cacheCreationInputTokens": 37937,
+      "webSearchRequests": 0,
+      "costUSD": 0.3533151,
+      "contextWindow": 1000000,
+      "maxOutputTokens": 128000,
+      "thinkingTokens": 1527,
+      "cacheCreationEphemeral5mInputTokens": 9595,
+      "cacheCreationEphemeral1hInputTokens": 28342,
+      "canonicalModel": "claude-sonnet-5-5",
+      "provider": "firstParty",
+      "costBasis": "list"
+    }
+  },
+  "permission_denials": [],
+  "terminal_reason": "completed",
+  "fast_mode_state": "off",
+  "fast_mode_disabled_reason": "sdk_opt_in_required",
+  "origin": {
+    "kind": "task-notification",
+    "producer": "session-task",
+    "runId": "0mxvmze3p-35251018"
+  },
+  "subagent_stats": {
+    "spawned": 2,
+    "requested": {
+      "background": 0,
+      "foreground": 0,
+      "unset": 2
+    },
+    "started_in_background": 2,
+    "max_depth": 1,
+    "spawned_by_subagents": 0,
+    "completed": 2,
+    "failed": 0,
+    "killed": {
+      "parent": 0,
+      "user": 0,
+      "system": 0
+    },
+    "refused": {
+      "depth_limit": 0,
+      "concurrency_limit": 0,
+      "budget": 0
+    },
+    "by_type": {
+      "plan-critic": 1,
+      "code-reviewer": 1
+    }
+  },
+  "safety_stops": 0,
+  "is_error": false,
+  "num_turns": 2,
+  "subtype": "success",
+  "api_error_status": null,
+  "result": "I built the queue. `createQueue` is exported from `src/index.ts`, and all 15 tests pass, along with `npm run typecheck` and `npm run lint`.\n\n- **How it works:** the code is in `src/index.ts` and `src/heap.ts`. It keeps one heap ordered by priority and entry order, and a second heap ordered by deadline. Each job remembers its place in both heaps, so `pop`, `setPriority` and `cancel` take O(log n). Every call first removes the jobs that have expired, so `size()` is correct even when nobody has called `pop`.\n- **Tests:** `test/queue.test.ts` covers each rule in your spec, a random comparison against a simple model, and a 100,000-job mixed run. That run takes under 1 second.\n- **Review:** the code reviewer's Bash access was denied partway through, so it never ran its own probes or the typecheck and lint. It found no bug by reading the code and changed nothing. I ran the suite, typecheck and lint myself afterwards.\n- **Choices to know about:**\n  - `ids()` sorts the waiting jobs on each call, so it takes O(n log n), not O(log n).\n  - A push of an id that is already waiting throws even if the new job's deadline has already passed. Your spec doesn't say which should win, so I put the duplicate check first.\n  - I skipped the step of seeing the tests fail first, because I wrote the code in the same pass as the tests.",
+  "ttft_ms": 1193,
+  "type": "result",
+  "duration_ms": 11297,
+  "uuid": "09c57c97-4da1-4f3c-8d52-4e221c98c5c7",
+  "ttft_stream_ms": 707,
+  "time_to_request_ms": 28,
+  "time_to_request_phases_ms": {
+    "other": 2,
+    "system_prompt": 1,
+    "resume_other": 0,
+    "process_user_input": 1,
+    "input_attachments": 3,
+    "input_hooks": 1,
+    "conversation_append": 1,
+    "transcript_persist": 3,
+    "tool_pool_refresh": 2,
+    "init_message": 1,
+    "init_frame_send": 0,
+    "engine_pickup": 1,
+    "loop_entry": 0,
+    "message_prep": 1,
+    "model_config_wait": 0,
+    "autocompact": 0,
+    "request_announcements": 1,
+    "query_setup": 0,
+    "model_gates": 0,
+    "tool_schema_build": 2,
+    "message_normalization": 2,
+    "client_creation": 1,
+    "request_build": 5
+  },
+  "turn_start_resume_kind": "none",
+  "process_turn_index": 1,
+  "time_to_request_loop_lag_ms": 0,
+  "time_to_request_cpu_ms": 31,
+  "time_to_request_major_faults": 369,
+  "input_attachments_detail": {
+    "slowest_producer": "changed_files",
+    "slowest_producer_ms": 1,
+    "cpu_ms": 0,
+    "major_faults": 2,
+    "changed_files_reread": 0,
+    "setup_ms": 0,
+    "prompt_producers_ms": 0,
+    "ambient_start_ms": 2,
+    "ambient_wait_ms": 0,
+    "render_ms": 0,
+    "producers": 40,
+    "token_counts": 0
+  },
+  "tool_schema_build_detail": {
+    "betas_ms": 0,
+    "waits_ms": 1,
+    "placement_ms": 1,
+    "render_ms": 0,
+    "after_ms": 0,
+    "other_ms": 0,
+    "tools": 15,
+    "new_schemas": 0
+  },
+  "message_normalization_detail": {
+    "before_ms": 0,
+    "normalize_ms": 2,
+    "images_ms": 0,
+    "post_process_ms": 0,
+    "after_ms": 0,
+    "other_ms": 0,
+    "messages": 53,
+    "wire_messages": 26
+  },
+  "request_build_detail": {
+    "records_ms": 0,
+    "system_ms": 1,
+    "headers_ms": 0,
+    "cache_break_record_ms": 1,
+    "plans_ms": 0,
+    "retry_setup_ms": 0,
+    "sent_build_ms": 2,
+    "record_attempt_ms": 1,
+    "other_ms": 0,
+    "sent_build_safety_context_ms": 0,
+    "sent_build_cache_breakpoints_ms": 0,
+    "sent_build_surrogate_scan_ms": 0
+  },
+  "first_content_frame_ms": 707,
+  "queued_turn_count": 0,
+  "result_index": 1,
+  "credential_expires_at": "2026-12-26T00:58:34.242Z"
+}

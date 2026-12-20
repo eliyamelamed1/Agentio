@@ -1,0 +1,187 @@
+{
+  "duration_api_ms": 225281,
+  "stop_reason": "end_turn",
+  "session_id": "e438a849-bad9-4d18-a6aa-f9dfa46bd619",
+  "total_cost_usd": 0.7933333999999999,
+  "usage": {
+    "input_tokens": 8,
+    "cache_creation_input_tokens": 4976,
+    "cache_read_input_tokens": 265067,
+    "output_tokens": 2344,
+    "output_tokens_details": {
+      "thinking_tokens": 318
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 4976,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 469,
+        "cache_read_input_tokens": 90205,
+        "cache_creation_input_tokens": 998,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 998
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "modelUsage": {
+    "claude-sonnet-5-5": {
+      "inputTokens": 48,
+      "outputTokens": 34436,
+      "cacheReadInputTokens": 1536079,
+      "cacheCreationInputTokens": 80921,
+      "webSearchRequests": 0,
+      "costUSD": 0.7933333999999999,
+      "contextWindow": 1000000,
+      "maxOutputTokens": 128000,
+      "thinkingTokens": 10625,
+      "cacheCreationEphemeral5mInputTokens": 18943,
+      "cacheCreationEphemeral1hInputTokens": 61978,
+      "canonicalModel": "claude-sonnet-5-5",
+      "provider": "firstParty",
+      "costBasis": "list"
+    }
+  },
+  "permission_denials": [],
+  "terminal_reason": "completed",
+  "fast_mode_state": "off",
+  "fast_mode_disabled_reason": "sdk_opt_in_required",
+  "origin": {
+    "kind": "task-notification",
+    "producer": "session-task",
+    "runId": "0mxvu32s4-661af8ef"
+  },
+  "subagent_stats": {
+    "spawned": 1,
+    "requested": {
+      "background": 0,
+      "foreground": 0,
+      "unset": 1
+    },
+    "started_in_background": 1,
+    "max_depth": 1,
+    "spawned_by_subagents": 0,
+    "completed": 1,
+    "failed": 0,
+    "killed": {
+      "parent": 0,
+      "user": 0,
+      "system": 0
+    },
+    "refused": {
+      "depth_limit": 0,
+      "concurrency_limit": 0,
+      "budget": 0
+    },
+    "by_type": {
+      "code-reviewer": 1
+    }
+  },
+  "safety_stops": 0,
+  "is_error": false,
+  "num_turns": 7,
+  "subtype": "success",
+  "api_error_status": null,
+  "result": "Absolute references, `copy` and `insertRow` are in `src/`, and the 26 tests pass. Typecheck and lint pass too. The code is in `src/parser.ts` and `src/sheet.ts`, and the new tests are in `test/edit.test.ts`.\n\nThe review found no definite bugs. I acted on two of its points:\n- **Unchanged references keep their text.** A reference that doesn't move keeps its original case, for example `=$a$1` stays as written. A range with at least one moved end is rewritten whole, in uppercase.\n- **Extra tests.** I added tests for an off-grid range on insert, a reversed range, a formula that doesn't parse, `copy` onto itself, and a non-number `at`.\n\nChoices you should know about:\n- **Row 9999 on insert.** A reference to row 9999 that `insertRow` would push to row 10000 becomes `#REF` (the whole range if it's a range end). The spec doesn't say what should happen here.\n- **Slow `insertRow` with many range formulas.** It recalculates every cell. With about 10,000 cells that each hold a range formula, that is slow (roughly 10,000 × 10,000 steps). `loadCSV` already worked this way. I left it, and the scale test only uses single-reference chains.\n- **Skipped steps.** I skipped the questions step and the plan-critic round, and I didn't update `.lean/PLAN.md`.",
+  "ttft_ms": 2502,
+  "type": "result",
+  "duration_ms": 28063,
+  "uuid": "97d95662-94ba-45af-8cd5-de51664e60ee",
+  "ttft_stream_ms": 763,
+  "time_to_request_ms": 19,
+  "time_to_request_phases_ms": {
+    "other": 1,
+    "system_prompt": 0,
+    "resume_other": 0,
+    "process_user_input": 1,
+    "input_attachments": 2,
+    "input_hooks": 1,
+    "conversation_append": 0,
+    "transcript_persist": 3,
+    "tool_pool_refresh": 1,
+    "init_message": 0,
+    "init_frame_send": 1,
+    "engine_pickup": 0,
+    "loop_entry": 0,
+    "message_prep": 1,
+    "model_config_wait": 0,
+    "autocompact": 0,
+    "request_announcements": 1,
+    "query_setup": 0,
+    "model_gates": 0,
+    "tool_schema_build": 1,
+    "message_normalization": 2,
+    "client_creation": 1,
+    "request_build": 3
+  },
+  "turn_start_resume_kind": "none",
+  "process_turn_index": 1,
+  "time_to_request_loop_lag_ms": 0,
+  "time_to_request_cpu_ms": 47,
+  "time_to_request_major_faults": 196,
+  "input_attachments_detail": {
+    "slowest_producer": "changed_files",
+    "slowest_producer_ms": 0,
+    "cpu_ms": 31,
+    "major_faults": 19,
+    "changed_files_reread": 0,
+    "setup_ms": 0,
+    "prompt_producers_ms": 0,
+    "ambient_start_ms": 1,
+    "ambient_wait_ms": 0,
+    "render_ms": 0,
+    "producers": 40,
+    "token_counts": 0
+  },
+  "tool_schema_build_detail": {
+    "betas_ms": 0,
+    "waits_ms": 1,
+    "placement_ms": 0,
+    "render_ms": 0,
+    "after_ms": 0,
+    "other_ms": 0,
+    "tools": 15,
+    "new_schemas": 0
+  },
+  "message_normalization_detail": {
+    "before_ms": 0,
+    "normalize_ms": 2,
+    "images_ms": 0,
+    "post_process_ms": 0,
+    "after_ms": 0,
+    "other_ms": 0,
+    "messages": 135,
+    "wire_messages": 46
+  },
+  "request_build_detail": {
+    "records_ms": 0,
+    "system_ms": 0,
+    "headers_ms": 0,
+    "cache_break_record_ms": 1,
+    "plans_ms": 0,
+    "retry_setup_ms": 0,
+    "sent_build_ms": 1,
+    "record_attempt_ms": 0,
+    "other_ms": 1,
+    "sent_build_safety_context_ms": 0,
+    "sent_build_cache_breakpoints_ms": 0,
+    "sent_build_surrogate_scan_ms": 0
+  },
+  "first_content_frame_ms": 763,
+  "queued_turn_count": 0,
+  "result_index": 1,
+  "credential_expires_at": "2026-12-26T00:58:34.242Z"
+}

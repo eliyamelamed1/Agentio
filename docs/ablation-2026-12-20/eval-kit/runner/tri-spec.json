@@ -1,0 +1,38 @@
+{
+  "id": "three-way",
+  "title": "Agentio, a peer kit and plain Claude on the same 4 tasks, scored on hidden tests and blind judges",
+  "sides": {
+    "agentio": "this checkout's kit installed in the copy (node install.js <copy>); the prompt is /flow <task>",
+    "peer": "a peer kit checkout's .claude/, CLAUDE.md, AGENTS.md and scripts/ copied in, its rule hooks wired into the copy's .claude/settings.local.json; the prompt is the task",
+    "plain": "no kit; the prompt is the task and the fixed plan-then-TDD text (tri.js PLAIN_TEXT)"
+  },
+  "models": {
+    "run": "sonnet",
+    "standIn": "sonnet",
+    "judges": [
+      "sonnet",
+      "opus"
+    ],
+    "catch": "sonnet"
+  },
+  "limits": {
+    "minutesPerRun": 180,
+    "standInReplies": 25,
+    "retriesWhenBroken": 1
+  },
+  "tasks": [
+    "s-cart-total",
+    "m-ledger-import",
+    "l-scheduler",
+    "candy-jar",
+    "xl-sheet",
+    "h-intervals",
+    "h-pq",
+    "h-router",
+    "h-regex",
+    "h-semver",
+    "xl-sql",
+    "xl-platform"
+  ],
+  "rule": "A task is won by passing more hidden tests than each other side. Agentio wins on 3 of 4 task wins and when the judges prefer it over each other side (a pair counts only when every judge model picks the same side in both orders). Anything less is a loss; a tie is a loss. The same rule is reported for peer against plain."
+}

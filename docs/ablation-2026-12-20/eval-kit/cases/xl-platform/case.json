@@ -1,0 +1,4 @@
+{ "id": "xl-platform", "kind": "architecture-scale project", "template": "_template", "project": "project", "reference": "reference",
+  "hidden": { "hidden/platform.hidden.ts": "test/hidden-platform.test.ts" },
+  "followUp": { "task": "followup.md", "reference": "reference-followup", "hidden": { "hidden/followup.hidden.ts": "test/hidden-followup.test.ts" } },
+  "stress": { "stress/platform.stress.ts": "test/stress-platform.test.ts" } }

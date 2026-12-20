@@ -1,0 +1,229 @@
+{
+  "duration_api_ms": 2123979,
+  "stop_reason": "end_turn",
+  "session_id": "773a8805-30a0-405e-856e-10a8a61eeb2c",
+  "total_cost_usd": 9.1087091,
+  "usage": {
+    "input_tokens": 6,
+    "cache_creation_input_tokens": 5163,
+    "cache_read_input_tokens": 572318,
+    "output_tokens": 1900,
+    "output_tokens_details": {
+      "thinking_tokens": 409
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 5163,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 76,
+        "cache_read_input_tokens": 192581,
+        "cache_creation_input_tokens": 1140,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 1140
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "modelUsage": {
+    "claude-sonnet-5-5": {
+      "inputTokens": 184,
+      "outputTokens": 67671,
+      "thinkingTokens": 14374,
+      "cacheReadInputTokens": 11953843,
+      "cacheCreationInputTokens": 167205,
+      "cacheCreationEphemeral5mInputTokens": 0,
+      "cacheCreationEphemeral1hInputTokens": 167205,
+      "webSearchRequests": 0,
+      "costUSD": 2.5412822999999993,
+      "contextWindow": 1000000,
+      "maxOutputTokens": 128000,
+      "canonicalModel": "claude-sonnet-5-5",
+      "provider": "firstParty",
+      "costBasis": "list"
+    },
+    "claude-opus-5-5": {
+      "inputTokens": 360,
+      "outputTokens": 167837,
+      "cacheReadInputTokens": 4890209,
+      "cacheCreationInputTokens": 446241,
+      "webSearchRequests": 0,
+      "costUSD": 6.567426800000002,
+      "contextWindow": 1000000,
+      "maxOutputTokens": 128000,
+      "thinkingTokens": 67391,
+      "cacheCreationEphemeral5mInputTokens": 446241,
+      "cacheCreationEphemeral1hInputTokens": 0,
+      "canonicalModel": "claude-opus-5-5",
+      "provider": "firstParty",
+      "costBasis": "list"
+    }
+  },
+  "permission_denials": [
+    {
+      "tool_name": "Bash",
+      "tool_use_id": "toolu_01VQsx6hGwbQ933AhJ3qj4ip",
+      "tool_input": {
+        "command": "cd <HOME>/Desktop/eval/ablation-eval/results/main/runs/h-regex-agentio/repo-mxvkkdsy && sed -n 55,110p src/parse.ts && cd <HOME>/AppData/Local/Temp/claude/s/394703462719/scratchpad && head -30 fuzz4.mjs && echo ---- && head -30 fuzz3.mjs && ls secfix mut5",
+        "description": "Read parse count logic and fuzz script headers"
+      }
+    },
+    {
+      "tool_name": "Bash",
+      "tool_use_id": "toolu_01H3SW5gWu3ju772ToWHeFRz",
+      "tool_input": {
+        "command": "S=<HOME>/AppData/Local/Temp/claude/s/394703462719/scratchpad; R=<HOME>/Desktop/eval/ablation-eval/results/main/runs/h-regex-agentio/repo-mxvkkdsy; mkdir -p $S/r6/src $S/r6/test $S/r6m/src $S/r6m/test && cp $R/src/*.ts $S/r6/src/ && cp $R/test/*.ts $S/r6/test/ && cp $R/src/*.ts $S/r6m/src/ && cp $R/test/*.ts $S/r6m/test/ && cp $R/package.json $S/r6/ && cp $R/package.json $S/r6m/ && cat $R/package.json && node --version",
+        "description": "Copy src and tests to two scratchpad trees"
+      }
+    },
+    {
+      "tool_name": "Bash",
+      "tool_use_id": "toolu_01Sag5kgYFxuVCVCTpQPvYuh",
+      "tool_input": {
+        "command": "cd <HOME>/AppData/Local/Temp/claude/s/394703462719/scratchpad && node mut6.mjs && cd r6 && node --test test/index.test.ts 2>&1 | grep -E \"^(not ok|ok|# (pass|fail))|took|nested\" | head -20",
+        "description": "Build mutants and run the unmutated copy's index test"
+      }
+    }
+  ],
+  "terminal_reason": "completed",
+  "fast_mode_state": "off",
+  "fast_mode_disabled_reason": "sdk_opt_in_required",
+  "origin": {
+    "kind": "task-notification",
+    "producer": "session-task",
+    "runId": "0mxvluljo-0b68eaa1"
+  },
+  "subagent_stats": {
+    "spawned": 14,
+    "requested": {
+      "background": 0,
+      "foreground": 0,
+      "unset": 14
+    },
+    "started_in_background": 14,
+    "max_depth": 1,
+    "spawned_by_subagents": 0,
+    "completed": 13,
+    "failed": 0,
+    "killed": {
+      "parent": 0,
+      "user": 0,
+      "system": 1
+    },
+    "refused": {
+      "depth_limit": 0,
+      "concurrency_limit": 0,
+      "budget": 0
+    },
+    "by_type": {
+      "definition-checker": 4,
+      "codebase-owner": 10
+    }
+  },
+  "safety_stops": 0,
+  "is_error": false,
+  "num_turns": 5,
+  "subtype": "success",
+  "api_error_status": null,
+  "result": "7 Review (current): I fixed the compile-time blowup on nested empty counts, with a test, and verify is green (24 of 24). A fresh code reviewer is re-checking, and the security and try-to-break reviewers follow.",
+  "ttft_ms": 4507,
+  "type": "result",
+  "duration_ms": 24629,
+  "uuid": "7dc41327-2bff-4fda-b53b-05be1ae8fecf",
+  "ttft_stream_ms": 2240,
+  "time_to_request_ms": 316,
+  "time_to_request_phases_ms": {
+    "other": 1,
+    "system_prompt": 0,
+    "resume_other": 0,
+    "process_user_input": 2,
+    "input_attachments": 4,
+    "input_hooks": 286,
+    "conversation_append": 1,
+    "transcript_persist": 5,
+    "tool_pool_refresh": 1,
+    "init_message": 1,
+    "init_frame_send": 0,
+    "engine_pickup": 1,
+    "loop_entry": 1,
+    "message_prep": 1,
+    "model_config_wait": 0,
+    "autocompact": 0,
+    "request_announcements": 1,
+    "query_setup": 0,
+    "model_gates": 1,
+    "tool_schema_build": 2,
+    "message_normalization": 3,
+    "client_creation": 1,
+    "request_build": 4
+  },
+  "turn_start_resume_kind": "none",
+  "process_turn_index": 13,
+  "time_to_request_loop_lag_ms": 14,
+  "time_to_request_cpu_ms": 47,
+  "time_to_request_major_faults": 441,
+  "input_attachments_detail": {
+    "slowest_producer": "changed_files",
+    "slowest_producer_ms": 1,
+    "cpu_ms": 16,
+    "major_faults": 2,
+    "changed_files_reread": 0,
+    "setup_ms": 0,
+    "prompt_producers_ms": 0,
+    "ambient_start_ms": 2,
+    "ambient_wait_ms": 1,
+    "render_ms": 0,
+    "producers": 40,
+    "token_counts": 0
+  },
+  "tool_schema_build_detail": {
+    "betas_ms": 0,
+    "waits_ms": 1,
+    "placement_ms": 1,
+    "render_ms": 0,
+    "after_ms": 0,
+    "other_ms": 0,
+    "tools": 15,
+    "new_schemas": 0
+  },
+  "message_normalization_detail": {
+    "before_ms": 0,
+    "normalize_ms": 3,
+    "images_ms": 0,
+    "post_process_ms": 0,
+    "after_ms": 0,
+    "other_ms": 0,
+    "messages": 681,
+    "wire_messages": 224
+  },
+  "request_build_detail": {
+    "records_ms": 0,
+    "system_ms": 0,
+    "headers_ms": 0,
+    "cache_break_record_ms": 1,
+    "plans_ms": 0,
+    "retry_setup_ms": 0,
+    "sent_build_ms": 2,
+    "record_attempt_ms": 1,
+    "other_ms": 0,
+    "sent_build_safety_context_ms": 0,
+    "sent_build_cache_breakpoints_ms": 1,
+    "sent_build_surrogate_scan_ms": 0
+  },
+  "first_content_frame_ms": 2240,
+  "queued_turn_count": 0,
+  "result_index": 13,
+  "credential_expires_at": "2026-12-26T00:58:34.242Z"
+}

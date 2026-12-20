@@ -1,0 +1,221 @@
+{
+  "duration_api_ms": 687570,
+  "stop_reason": "end_turn",
+  "session_id": "c1ec0297-6077-4c73-9e99-166ed9c11406",
+  "total_cost_usd": 3.4344969249999995,
+  "usage": {
+    "input_tokens": 5,
+    "cache_creation_input_tokens": 6251,
+    "cache_read_input_tokens": 445651,
+    "output_tokens": 3224,
+    "output_tokens_details": {
+      "thinking_tokens": 237
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 6251,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 900,
+        "cache_read_input_tokens": 151475,
+        "cache_creation_input_tokens": 926,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 926
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "modelUsage": {
+    "claude-sonnet-5-5": {
+      "inputTokens": 166,
+      "outputTokens": 41657,
+      "thinkingTokens": 7085,
+      "cacheReadInputTokens": 8697351,
+      "cacheCreationInputTokens": 169804,
+      "cacheCreationEphemeral5mInputTokens": 43919,
+      "cacheCreationEphemeral1hInputTokens": 125885,
+      "webSearchRequests": 0,
+      "costUSD": 1.8999745999999993,
+      "contextWindow": 1000000,
+      "maxOutputTokens": 128000,
+      "canonicalModel": "claude-sonnet-5-5",
+      "provider": "firstParty",
+      "costBasis": "list"
+    },
+    "claude-opus-5-5": {
+      "inputTokens": 92,
+      "outputTokens": 40824,
+      "cacheReadInputTokens": 964660,
+      "cacheCreationInputTokens": 104186,
+      "webSearchRequests": 0,
+      "costUSD": 1.5307100000000002,
+      "contextWindow": 1000000,
+      "maxOutputTokens": 128000,
+      "thinkingTokens": 11115,
+      "cacheCreationEphemeral5mInputTokens": 104186,
+      "cacheCreationEphemeral1hInputTokens": 0,
+      "canonicalModel": "claude-opus-5-5",
+      "provider": "firstParty",
+      "costBasis": "list"
+    },
+    "claude-haiku-5-5": {
+      "inputTokens": 2,
+      "outputTokens": 61,
+      "cacheReadInputTokens": 0,
+      "cacheCreationInputTokens": 30253,
+      "webSearchRequests": 0,
+      "costUSD": 0.0038123249999999997,
+      "contextWindow": 1000000,
+      "maxOutputTokens": 128000,
+      "thinkingTokens": 0,
+      "cacheCreationEphemeral5mInputTokens": 30253,
+      "cacheCreationEphemeral1hInputTokens": 0,
+      "canonicalModel": "claude-haiku-5-5",
+      "provider": "firstParty",
+      "costBasis": "list"
+    }
+  },
+  "permission_denials": [],
+  "terminal_reason": "completed",
+  "fast_mode_state": "off",
+  "fast_mode_disabled_reason": "sdk_opt_in_required",
+  "origin": {
+    "kind": "task-notification",
+    "producer": "session-task",
+    "runId": "0mxvu3v8e-5c076775"
+  },
+  "subagent_stats": {
+    "spawned": 6,
+    "requested": {
+      "background": 0,
+      "foreground": 0,
+      "unset": 6
+    },
+    "started_in_background": 6,
+    "max_depth": 1,
+    "spawned_by_subagents": 0,
+    "completed": 5,
+    "failed": 0,
+    "killed": {
+      "parent": 0,
+      "user": 0,
+      "system": 0
+    },
+    "refused": {
+      "depth_limit": 0,
+      "concurrency_limit": 0,
+      "budget": 0
+    },
+    "by_type": {
+      "definition-checker": 1,
+      "codebase-owner": 3,
+      "general-purpose": 2
+    }
+  },
+  "safety_stops": 0,
+  "is_error": false,
+  "num_turns": 10,
+  "subtype": "success",
+  "api_error_status": null,
+  "result": "The queue is built, tested and reviewed, but I couldn't commit it or ship it. There's no git identity configured, and the repo has no remote. I didn't want to make up an author. It's on branch `feat/job-queue`, staged. `STATE ship` would need a commit and a remote, so I didn't run it. The flow itself is closed, and the result page is in `docs/flow-runs/2026-12-20-job-queue-with-priorities-and-deadlines-createqueu/`.\n\nAll 22 tests pass, and typecheck and lint are clean. `createQueue` is in `src/index.ts` and the tests are in `test/queue.test.ts`.\n\n- **How it works:** two heaps keep every operation fast. One orders jobs by priority, with ties broken by entry order. The other orders them by deadline. A job's position is tracked, so `cancel`, `setPriority` and expiry never scan all jobs.\n- **Expiry:** expired jobs are dropped at the start of every call. So `size`, `has`, `peek`, `pop` and `ids` never show them, even if nobody called `pop`.\n- **Your picks:** `Infinity` as a deadline never expires, and `-Infinity` means the job isn't added. A `NaN` deadline throws `RangeError`.\n- **Speed:** the 100,000-job test takes about 0.7 seconds.\n\nReview found one real problem. My random test used a weak number generator, so it only ever grew a heap of about 10 jobs and would have missed a wrong repair after a cancel. I fixed the test. A scratch copy with that bug now fails it. A fresh reviewer then passed the code, and a separate break-it reviewer found no bugs.\n\nThings left open:\n- **Planted-bug run:** the built-in run stalled on a lock, so there is no record from it. The reviewers ran those checks by hand instead.\n- **Cancel's sweep:** no test would notice if `cancel` stopped dropping expired jobs first. The behaviour is correct today.\n- **Speed test:** it doesn't expire jobs at scale or fully mix every operation. The break-it reviewer's own 100,000-job mixed runs were fast.\n- **Lesson not saved:** the write to `.claude/skills/flow/LESSONS.md` was denied.\n\n🔴 Need you: set `git user.name` and `git user.email`, then say commit",
+  "ttft_ms": 1853,
+  "type": "result",
+  "duration_ms": 24337,
+  "uuid": "83d72797-6075-4a3a-acea-fe9192d13d0e",
+  "ttft_stream_ms": 1522,
+  "time_to_request_ms": 784,
+  "time_to_request_phases_ms": {
+    "other": 3,
+    "system_prompt": 1,
+    "resume_other": 0,
+    "process_user_input": 3,
+    "input_attachments": 6,
+    "input_hooks": 734,
+    "conversation_append": 2,
+    "transcript_persist": 5,
+    "tool_pool_refresh": 2,
+    "init_message": 1,
+    "init_frame_send": 1,
+    "engine_pickup": 0,
+    "loop_entry": 2,
+    "message_prep": 1,
+    "model_config_wait": 1,
+    "autocompact": 0,
+    "request_announcements": 2,
+    "query_setup": 0,
+    "model_gates": 1,
+    "tool_schema_build": 4,
+    "message_normalization": 4,
+    "client_creation": 3,
+    "request_build": 8
+  },
+  "turn_start_resume_kind": "none",
+  "process_turn_index": 7,
+  "time_to_request_loop_lag_ms": 28,
+  "time_to_request_cpu_ms": 63,
+  "time_to_request_major_faults": 497,
+  "input_attachments_detail": {
+    "slowest_producer": "changed_files",
+    "slowest_producer_ms": 2,
+    "cpu_ms": 0,
+    "major_faults": 5,
+    "changed_files_reread": 0,
+    "setup_ms": 0,
+    "prompt_producers_ms": 0,
+    "ambient_start_ms": 3,
+    "ambient_wait_ms": 1,
+    "render_ms": 0,
+    "producers": 40,
+    "token_counts": 0
+  },
+  "tool_schema_build_detail": {
+    "betas_ms": 0,
+    "waits_ms": 3,
+    "placement_ms": 0,
+    "render_ms": 0,
+    "after_ms": 1,
+    "other_ms": 0,
+    "tools": 15,
+    "new_schemas": 0
+  },
+  "message_normalization_detail": {
+    "before_ms": 0,
+    "normalize_ms": 4,
+    "images_ms": 0,
+    "post_process_ms": 0,
+    "after_ms": 0,
+    "other_ms": 0,
+    "messages": 480,
+    "wire_messages": 196
+  },
+  "request_build_detail": {
+    "records_ms": 0,
+    "system_ms": 1,
+    "headers_ms": 0,
+    "cache_break_record_ms": 1,
+    "plans_ms": 1,
+    "retry_setup_ms": 0,
+    "sent_build_ms": 4,
+    "record_attempt_ms": 1,
+    "other_ms": 0,
+    "sent_build_safety_context_ms": 1,
+    "sent_build_cache_breakpoints_ms": 0,
+    "sent_build_surrogate_scan_ms": 0
+  },
+  "first_content_frame_ms": 1522,
+  "queued_turn_count": 0,
+  "result_index": 7,
+  "credential_expires_at": "2026-12-26T00:58:34.242Z"
+}

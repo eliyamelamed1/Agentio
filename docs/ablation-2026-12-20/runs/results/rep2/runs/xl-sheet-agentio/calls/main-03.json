@@ -1,0 +1,232 @@
+{
+  "duration_api_ms": 3527665,
+  "stop_reason": "end_turn",
+  "session_id": "d68de2d7-c174-4ab6-8dc5-b7667aa980a1",
+  "total_cost_usd": 14.891767099999997,
+  "usage": {
+    "input_tokens": 4,
+    "cache_creation_input_tokens": 3700,
+    "cache_read_input_tokens": 580804,
+    "output_tokens": 1358,
+    "output_tokens_details": {
+      "thinking_tokens": 45
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 3700,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 124,
+        "cache_read_input_tokens": 291439,
+        "cache_creation_input_tokens": 1626,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 1626
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "modelUsage": {
+    "claude-sonnet-5-5": {
+      "inputTokens": 228,
+      "outputTokens": 156322,
+      "thinkingTokens": 52628,
+      "cacheReadInputTokens": 22330391,
+      "cacheCreationInputTokens": 266549,
+      "cacheCreationEphemeral5mInputTokens": 0,
+      "cacheCreationEphemeral1hInputTokens": 266549,
+      "webSearchRequests": 0,
+      "costUSD": 4.862911100000001,
+      "contextWindow": 1000000,
+      "maxOutputTokens": 128000,
+      "canonicalModel": "claude-sonnet-5-5",
+      "provider": "firstParty",
+      "costBasis": "list"
+    },
+    "claude-opus-5-5": {
+      "inputTokens": 378,
+      "outputTokens": 253911,
+      "cacheReadInputTokens": 7650195,
+      "cacheCreationInputTokens": 683817,
+      "webSearchRequests": 0,
+      "costUSD": 10.028855999999992,
+      "contextWindow": 1000000,
+      "maxOutputTokens": 128000,
+      "thinkingTokens": 144609,
+      "cacheCreationEphemeral5mInputTokens": 683817,
+      "cacheCreationEphemeral1hInputTokens": 0,
+      "canonicalModel": "claude-opus-5-5",
+      "provider": "firstParty",
+      "costBasis": "list"
+    }
+  },
+  "permission_denials": [
+    {
+      "tool_name": "Bash",
+      "tool_use_id": "toolu_01LuvXzYLhh78W76pqPDRNPd",
+      "tool_input": {
+        "command": "mkdir -p \"<HOME>/AppData/Local/Temp/claude/s/487886206004/scratchpad\" && cd \"<HOME>/AppData/Local/Temp/claude/s/487886206004/scratchpad\" && cat > p1.mjs <<'EOF'\nconst R = 'file:///<HOME>/Desktop/eval/ablation-eval/results/rep2/runs/xl-sheet-agentio/repo-mxvmmu4k/src/';\nconst { createSheet } = await import(R + 'index.ts');\nconst { parseCsv } = await import(R + 'csv.ts');\nconst mode = process.argv[2];\nconst n = Number(process.argv[3]);\nconst t0 = Date.now();\nconst mem = () => Math.round(process.memoryUsage().heapUsed / 1048576) + 'MB';\nif (mode === 'smallranges') {\n  // n formula cells each with a tiny range, as CSV in column A rows\n  const rows = Math.min(n, 9999);\n  const cols = Math.ceil(n / rows);\n  const line = Array.from({ length: cols }, () => '=A1:A2').join(',');\n  const text = Array.from({ length: rows }, () => line).join('\\n');\n  console.log('csv chars', text.length);\n  const s = createSheet();\n  s.loadCSV(text);\n  console.log('load ms', Date.now() - t0, mem());\n} else if (mode === 'longformula') {\n  const f = '=' + '1+'.repeat(n) + '1';\n  const s = createSheet();\n  s.set('A1', f);\n  global.gc?.();\n  console.log('chars', f.length, 'ms', Date.now() - t0, mem(), s.get('A1'));\n} else if (mode === 'bigfield') {\n  const text = '\"' + 'x'.repeat(n) + '\"';\n  const r = parseCsv(text, { rows: 9999, cols: 702 });\n  console.log('ms', Date.now() - t0, mem(), r[0][0].length);\n} else if (mode === 'bigstr') {\n  const f = '=\"' + 'x'.repeat(n) + '\"';\n  const s = createSheet();\n  s.set('A1', f);\n  console.log('ms', Date.now() - t0, mem());\n} else if (mode === 'fullgrid') {\n  const line = Array.from({ length: 702 }, () => '1').join(',');\n  const text = Array.from({ length: n }, () => line).join('\\n');\n  console.log('csv chars', text.length);\n  const s = createSheet();\n  s.loadCSV(text);\n  console.log('load ms', Date.now() - t0, mem());\n  const out = s.toCSV();\n  console.log('tocsv ms', Date.now() - t0, out.length);\n}\nEOF\nnode p1.mjs smallranges 10000; node p1.mjs smallranges 30000",
+        "timeout": 300000,
+        "description": "Probe many small-range formulas via CSV"
+      }
+    },
+    {
+      "tool_name": "Bash",
+      "tool_use_id": "toolu_01721bcuhjm8Yqd1487LYF8H",
+      "tool_input": {
+        "command": "cd \"<HOME>/AppData/Local/Temp/claude/s/487886206004/scratchpad\" && sed -i \"s/() => '1').join(',')/() => (process.argv[4] ?? '1')).join(',')/\" p1.mjs && grep -n \"argv\\[4\\]\" p1.mjs && node p1.mjs fullgrid 3000 =1 2>&1 | head -4 && node p1.mjs fullgrid 9999 =1 2>&1 | head -6",
+        "timeout": 600000,
+        "description": "Probe full-grid CSV of tiny formulas"
+      }
+    },
+    {
+      "tool_name": "Bash",
+      "tool_use_id": "toolu_01Ei6d4Sb2SVUTBzLgeQbfaG",
+      "tool_input": {
+        "command": "cd \"<HOME>/AppData/Local/Temp/claude/s/487886206004/scratchpad\" && node p2.mjs 9999 =A1 2>&1 | grep -E \"csv|load|FATAL\"",
+        "timeout": 600000,
+        "description": "Probe full grid of single-ref formulas"
+      }
+    }
+  ],
+  "terminal_reason": "completed",
+  "fast_mode_state": "off",
+  "fast_mode_disabled_reason": "sdk_opt_in_required",
+  "origin": {
+    "kind": "task-notification",
+    "producer": "session-task",
+    "runId": "0mxvox4xj-71a6760b"
+  },
+  "subagent_stats": {
+    "spawned": 12,
+    "requested": {
+      "background": 0,
+      "foreground": 0,
+      "unset": 12
+    },
+    "started_in_background": 12,
+    "max_depth": 1,
+    "spawned_by_subagents": 0,
+    "completed": 11,
+    "failed": 0,
+    "killed": {
+      "parent": 0,
+      "user": 0,
+      "system": 1
+    },
+    "refused": {
+      "depth_limit": 0,
+      "concurrency_limit": 0,
+      "budget": 0
+    },
+    "by_type": {
+      "definition-checker": 3,
+      "codebase-owner": 9
+    }
+  },
+  "safety_stops": 0,
+  "is_error": false,
+  "num_turns": 2,
+  "subtype": "success",
+  "api_error_status": null,
+  "result": "1–6 ✅ · 7 Review (round 6: code review passed; security reviewer running) · 8 Retro · 9 Explain\n\nThe code reviewer passed the final code with no fixes. It checked the new CSV reader against every CSV rule in your spec. The security reviewer is on this code now, with the two known open items already marked as skipped. The break-it reviewer follows.",
+  "ttft_ms": 1446,
+  "type": "result",
+  "duration_ms": 10411,
+  "uuid": "fe244bc6-b53d-4cdd-8e65-60d4cb8a50f1",
+  "ttft_stream_ms": 1118,
+  "time_to_request_ms": 434,
+  "time_to_request_phases_ms": {
+    "other": 2,
+    "system_prompt": 1,
+    "resume_other": 0,
+    "process_user_input": 2,
+    "input_attachments": 6,
+    "input_hooks": 395,
+    "conversation_append": 2,
+    "transcript_persist": 5,
+    "tool_pool_refresh": 2,
+    "init_message": 1,
+    "init_frame_send": 0,
+    "engine_pickup": 1,
+    "loop_entry": 1,
+    "message_prep": 1,
+    "model_config_wait": 0,
+    "autocompact": 1,
+    "request_announcements": 1,
+    "query_setup": 1,
+    "model_gates": 0,
+    "tool_schema_build": 2,
+    "message_normalization": 5,
+    "client_creation": 1,
+    "request_build": 4
+  },
+  "turn_start_resume_kind": "none",
+  "process_turn_index": 12,
+  "time_to_request_loop_lag_ms": 2,
+  "time_to_request_cpu_ms": 63,
+  "time_to_request_major_faults": 458,
+  "input_attachments_detail": {
+    "slowest_producer": "changed_files",
+    "slowest_producer_ms": 2,
+    "cpu_ms": 0,
+    "major_faults": 1,
+    "changed_files_reread": 0,
+    "setup_ms": 0,
+    "prompt_producers_ms": 0,
+    "ambient_start_ms": 2,
+    "ambient_wait_ms": 2,
+    "render_ms": 0,
+    "producers": 40,
+    "token_counts": 0
+  },
+  "tool_schema_build_detail": {
+    "betas_ms": 0,
+    "waits_ms": 2,
+    "placement_ms": 0,
+    "render_ms": 0,
+    "after_ms": 0,
+    "other_ms": 0,
+    "tools": 15,
+    "new_schemas": 0
+  },
+  "message_normalization_detail": {
+    "before_ms": 0,
+    "normalize_ms": 4,
+    "images_ms": 0,
+    "post_process_ms": 0,
+    "after_ms": 1,
+    "other_ms": 0,
+    "messages": 1053,
+    "wire_messages": 290
+  },
+  "request_build_detail": {
+    "records_ms": 0,
+    "system_ms": 1,
+    "headers_ms": 0,
+    "cache_break_record_ms": 1,
+    "plans_ms": 0,
+    "retry_setup_ms": 0,
+    "sent_build_ms": 1,
+    "record_attempt_ms": 1,
+    "other_ms": 0,
+    "sent_build_safety_context_ms": 0,
+    "sent_build_cache_breakpoints_ms": 0,
+    "sent_build_surrogate_scan_ms": 0
+  },
+  "first_content_frame_ms": 1118,
+  "queued_turn_count": 0,
+  "result_index": 12,
+  "credential_expires_at": "2026-12-26T00:58:34.242Z"
+}

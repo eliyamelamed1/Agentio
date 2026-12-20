@@ -1,0 +1,176 @@
+{
+  "duration_api_ms": 41191,
+  "stop_reason": "end_turn",
+  "session_id": "e48597a5-b0a6-40f5-85f1-2c8b52a322be",
+  "total_cost_usd": 0.16648860000000001,
+  "usage": {
+    "input_tokens": 15,
+    "cache_creation_input_tokens": 17207,
+    "cache_read_input_tokens": 309073,
+    "output_tokens": 4430,
+    "output_tokens_details": {
+      "thinking_tokens": 220
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 17207,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 407,
+        "cache_read_input_tokens": 43517,
+        "cache_creation_input_tokens": 906,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 906
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "modelUsage": {
+    "claude-sonnet-5-5": {
+      "inputTokens": 27,
+      "outputTokens": 5601,
+      "cacheReadInputTokens": 343491,
+      "cacheCreationInputTokens": 20106,
+      "webSearchRequests": 0,
+      "costUSD": 0.16648860000000001,
+      "contextWindow": 1000000,
+      "maxOutputTokens": 128000,
+      "thinkingTokens": 661,
+      "cacheCreationEphemeral5mInputTokens": 2899,
+      "cacheCreationEphemeral1hInputTokens": 17207,
+      "canonicalModel": "claude-sonnet-5-5",
+      "provider": "firstParty",
+      "costBasis": "list"
+    }
+  },
+  "permission_denials": [
+    {
+      "tool_name": "Bash",
+      "tool_use_id": "toolu_01VUtTH9tNrP2zJrHtxPXA3r",
+      "tool_input": {
+        "command": "mkdir -p .lean; cat > .lean/PLAN.md <<'E'\n# Plan\nFiles: src/cart.ts (rewrite body, same signature/exports), test/cart.test.ts (extend).\nMoney in integer agorot. Cost O(n) over items.\n- price check: finite, >=0 else RangeError; qty: Number.isInteger and >0 else RangeError.\n- line = round(price*100) * qty (round half up via Math.round, price>=0).\n- subtotal = sum of lines.\n- percent: discount = floor((subtotal*value + 50)/100) using integers when value is integer; general: Math.round(subtotal*value/100). Chosen: Math.round(subtotal*value/100) (half up, values >=0).\n- fixed: discount = Math.round(value*100). Negative/NaN coupon value -> discount 0 (choice).\n- discount = min(discount, subtotal).\n- vat = Math.round(net*17/100) (net integer, so net*17 exact; half up).\n- return (net+vat)/100.\nEdge: empty cart ->0; qty 0.5/0/-1/NaN throw; price -1 throws; 35.099999.. case; coupon > cart ->0; percent>100 capped.\nTests: each rule, exact half-up cases (net 10 -> vat 1.7->2; net 3 -> 0.51->1), 10-agora case, scale test 100k items.\nE"
+      }
+    }
+  ],
+  "terminal_reason": "completed",
+  "fast_mode_state": "off",
+  "fast_mode_disabled_reason": "sdk_opt_in_required",
+  "subagent_stats": {
+    "spawned": 1,
+    "requested": {
+      "background": 0,
+      "foreground": 0,
+      "unset": 1
+    },
+    "started_in_background": 1,
+    "max_depth": 1,
+    "spawned_by_subagents": 0,
+    "completed": 1,
+    "failed": 0,
+    "killed": {
+      "parent": 0,
+      "user": 0,
+      "system": 0
+    },
+    "refused": {
+      "depth_limit": 0,
+      "concurrency_limit": 0,
+      "budget": 0
+    },
+    "by_type": {
+      "plan-critic": 1
+    }
+  },
+  "safety_stops": 0,
+  "is_error": false,
+  "num_turns": 12,
+  "subtype": "success",
+  "api_error_status": null,
+  "result": "I rewrote `cartTotal` in `src/cart.ts` to work in whole agorot, and all three problems in the bug report are fixed. All 14 tests pass, and `typecheck` and `lint` are clean. The plan critic found no blockers.\n\n- **Receipt totals:** totals now come out exact to the agora, with no more `35.099999999999994`.\n- **Coupon order:** the coupon comes off the subtotal first, and VAT is added to what is left.\n- **Negative totals:** the discount is capped at the subtotal, so a coupon bigger than the cart gives a total of 0.\n- **Invalid items:** a quantity that is not a whole number above 0, or a negative or non-finite price, throws a `RangeError`.\n- **Tests:** `test/cart.test.ts` now covers every rule in the report, including a 100,000-item cart.\n\nChoices you should know about:\n- A coupon with a zero, negative or NaN value takes nothing off.\n- A percent coupon over 100% is capped at the subtotal, so the total is 0.\n- Prices are rounded with `Math.round(price*100)`. A price like `1.005` becomes 100 agorot, not 101, because floating point stores it as `1.00499…`.",
+  "ttft_ms": 1274,
+  "type": "result",
+  "duration_ms": 39051,
+  "uuid": "9457213d-bcb6-466c-86e3-55ebd9aa5e1b",
+  "ttft_stream_ms": 915,
+  "time_to_request_ms": 131,
+  "time_to_request_phases_ms": {
+    "other": 4,
+    "system_prompt": 68,
+    "resume_other": 1,
+    "process_user_input": 1,
+    "input_command": 11,
+    "input_hooks": 0,
+    "conversation_append": 1,
+    "transcript_persist": 8,
+    "tool_pool_refresh": 1,
+    "init_message": 10,
+    "init_frame_send": 2,
+    "engine_pickup": 0,
+    "loop_entry": 1,
+    "message_prep": 2,
+    "model_config_wait": 0,
+    "autocompact": 1,
+    "request_announcements": 2,
+    "query_setup": 1,
+    "model_gates": 0,
+    "tool_schema_build": 9,
+    "message_normalization": 2,
+    "client_creation": 2,
+    "request_build": 4
+  },
+  "turn_start_resume_kind": "none",
+  "process_turn_index": 0,
+  "time_to_request_loop_lag_ms": 13,
+  "time_to_request_cpu_ms": 172,
+  "time_to_request_major_faults": 5139,
+  "tool_schema_build_detail": {
+    "betas_ms": 0,
+    "waits_ms": 2,
+    "placement_ms": 1,
+    "render_ms": 5,
+    "after_ms": 1,
+    "other_ms": 0,
+    "tools": 15,
+    "new_schemas": 15
+  },
+  "message_normalization_detail": {
+    "before_ms": 0,
+    "normalize_ms": 2,
+    "images_ms": 0,
+    "post_process_ms": 0,
+    "after_ms": 0,
+    "other_ms": 0,
+    "messages": 13,
+    "wire_messages": 2
+  },
+  "request_build_detail": {
+    "records_ms": 0,
+    "system_ms": 1,
+    "headers_ms": 0,
+    "cache_break_record_ms": 1,
+    "plans_ms": 1,
+    "retry_setup_ms": 0,
+    "sent_build_ms": 1,
+    "record_attempt_ms": 0,
+    "other_ms": 0,
+    "sent_build_safety_context_ms": 0,
+    "sent_build_cache_breakpoints_ms": 0,
+    "sent_build_surrogate_scan_ms": 0
+  },
+  "first_content_frame_ms": 915,
+  "queued_turn_count": 0,
+  "result_index": 0,
+  "credential_expires_at": "2026-12-26T00:58:34.242Z"
+}

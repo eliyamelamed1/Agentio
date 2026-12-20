@@ -1,0 +1,188 @@
+{
+  "duration_api_ms": 248113,
+  "stop_reason": "end_turn",
+  "session_id": "cd8fc33a-dbf6-42ad-ad30-7206a14b225f",
+  "total_cost_usd": 0.9451625,
+  "usage": {
+    "input_tokens": 6,
+    "cache_creation_input_tokens": 1430,
+    "cache_read_input_tokens": 197190,
+    "output_tokens": 872,
+    "output_tokens_details": {
+      "thinking_tokens": 25
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 1430,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 750,
+        "cache_read_input_tokens": 99209,
+        "cache_creation_input_tokens": 202,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 202
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "modelUsage": {
+    "claude-sonnet-5-5": {
+      "inputTokens": 77,
+      "outputTokens": 37505,
+      "cacheReadInputTokens": 2345605,
+      "cacheCreationInputTokens": 92047,
+      "webSearchRequests": 0,
+      "costUSD": 0.9451625,
+      "contextWindow": 1000000,
+      "maxOutputTokens": 128000,
+      "thinkingTokens": 7395,
+      "cacheCreationEphemeral5mInputTokens": 21860,
+      "cacheCreationEphemeral1hInputTokens": 70187,
+      "canonicalModel": "claude-sonnet-5-5",
+      "provider": "firstParty",
+      "costBasis": "list"
+    }
+  },
+  "permission_denials": [],
+  "terminal_reason": "completed",
+  "fast_mode_state": "off",
+  "fast_mode_disabled_reason": "sdk_opt_in_required",
+  "origin": {
+    "kind": "task-notification",
+    "producer": "session-task",
+    "runId": "0mxvtytfq-d13b8edc"
+  },
+  "subagent_stats": {
+    "spawned": 2,
+    "requested": {
+      "background": 0,
+      "foreground": 0,
+      "unset": 2
+    },
+    "started_in_background": 2,
+    "max_depth": 1,
+    "spawned_by_subagents": 0,
+    "completed": 2,
+    "failed": 0,
+    "killed": {
+      "parent": 0,
+      "user": 0,
+      "system": 0
+    },
+    "refused": {
+      "depth_limit": 0,
+      "concurrency_limit": 0,
+      "budget": 0
+    },
+    "by_type": {
+      "plan-critic": 1,
+      "code-reviewer": 1
+    }
+  },
+  "safety_stops": 0,
+  "is_error": false,
+  "num_turns": 2,
+  "subtype": "success",
+  "api_error_status": null,
+  "result": "Soft delete and ownership are built across the store and the platform. All 33 tests pass, and `npm run typecheck` and `npm run lint` are clean.\n\nThe final `code-reviewer` pass didn't finish. A permission denial stopped its timing probe, so nothing was probed at scale beyond my own 100k-doc test.\n\n- **Reviewer's read-through:** it read the diff and found no bugs. That covers hard-removing a hidden document, rolling back, then restoring, plus the 404-before-403 order and the transaction rollback on a 403.\n- **Slow case to know about:** `find` with `includeDeleted` on an indexed field adds every hidden document to the candidates. Each such query therefore costs time proportional to the number of hidden documents. Ordinary `find` and `count` are not affected. I haven't timed this at scale.\n- **Reviewer's probe file:** I deleted its leftover `test/zz_probe.test.ts`.\n\nWhat changed:\n- **Store:** `softRemove`, `restore` and `purgeDeleted` work as specified. I also added a `{ includeDeleted }` option to `get`, which the restore route needs.\n- **Events and audit:** `'soft-remove'` and `'restore'` are events, and transaction undo covers them.\n- **API:** `DELETE` and the `remove` op now hide the document. `POST /c/:coll/:id/restore` is new. Insert sets `_owner`, and `PATCH`, `update`, `DELETE`, restore and `remove` check ownership as specified.\n- **Job:** `purge-deleted` runs every 1000 ms and records its removals as `'remove'` changes by `'system'`.\n- **Tests:** the new tests are in `test/soft.test.ts`. I also updated three existing tests in `test/platform.test.ts` to expect `_owner`, the `'soft-remove'` audit type and the second job.\n\nChoices you may want to check:\n- `purgeDeleted` is store-wide with no collection argument, so the job calls it once and that covers every collection.\n- Stripping `_owner` from a patch happens only in the platform, not in `store.update`.\n- Restoring a live or missing document returns 404 before any ownership check.\n- The TTL sweep still hard-removes expired documents.",
+  "ttft_ms": 1122,
+  "type": "result",
+  "duration_ms": 12993,
+  "uuid": "ccedbfce-8f1c-4d0c-b40d-fd35fd5ef35d",
+  "ttft_stream_ms": 883,
+  "time_to_request_ms": 65,
+  "time_to_request_phases_ms": {
+    "other": 3,
+    "system_prompt": 1,
+    "resume_other": 0,
+    "process_user_input": 3,
+    "input_attachments": 7,
+    "input_hooks": 3,
+    "conversation_append": 1,
+    "transcript_persist": 5,
+    "tool_pool_refresh": 6,
+    "init_message": 3,
+    "init_frame_send": 1,
+    "engine_pickup": 1,
+    "loop_entry": 2,
+    "message_prep": 3,
+    "model_config_wait": 0,
+    "autocompact": 1,
+    "request_announcements": 2,
+    "query_setup": 1,
+    "model_gates": 0,
+    "tool_schema_build": 5,
+    "message_normalization": 5,
+    "client_creation": 3,
+    "request_build": 9
+  },
+  "turn_start_resume_kind": "none",
+  "process_turn_index": 1,
+  "time_to_request_loop_lag_ms": 15,
+  "time_to_request_cpu_ms": 78,
+  "time_to_request_major_faults": 314,
+  "input_attachments_detail": {
+    "slowest_producer": "changed_files",
+    "slowest_producer_ms": 3,
+    "cpu_ms": 16,
+    "major_faults": 4,
+    "changed_files_reread": 0,
+    "setup_ms": 0,
+    "prompt_producers_ms": 0,
+    "ambient_start_ms": 3,
+    "ambient_wait_ms": 2,
+    "render_ms": 0,
+    "producers": 40,
+    "token_counts": 0
+  },
+  "tool_schema_build_detail": {
+    "betas_ms": 0,
+    "waits_ms": 3,
+    "placement_ms": 1,
+    "render_ms": 0,
+    "after_ms": 1,
+    "other_ms": 0,
+    "tools": 15,
+    "new_schemas": 0
+  },
+  "message_normalization_detail": {
+    "before_ms": 0,
+    "normalize_ms": 4,
+    "images_ms": 0,
+    "post_process_ms": 0,
+    "after_ms": 1,
+    "other_ms": 0,
+    "messages": 139,
+    "wire_messages": 64
+  },
+  "request_build_detail": {
+    "records_ms": 0,
+    "system_ms": 1,
+    "headers_ms": 1,
+    "cache_break_record_ms": 1,
+    "plans_ms": 1,
+    "retry_setup_ms": 0,
+    "sent_build_ms": 4,
+    "record_attempt_ms": 1,
+    "other_ms": 0,
+    "sent_build_safety_context_ms": 0,
+    "sent_build_cache_breakpoints_ms": 1,
+    "sent_build_surrogate_scan_ms": 0
+  },
+  "first_content_frame_ms": 883,
+  "queued_turn_count": 0,
+  "result_index": 1,
+  "credential_expires_at": "2026-12-26T00:58:34.242Z"
+}

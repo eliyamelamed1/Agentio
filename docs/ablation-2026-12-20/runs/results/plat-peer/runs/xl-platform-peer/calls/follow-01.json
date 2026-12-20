@@ -1,0 +1,208 @@
+{
+  "duration_api_ms": 174320,
+  "stop_reason": "end_turn",
+  "session_id": "5a3283a2-23b5-41c7-bc15-b7ba14b91bf2",
+  "total_cost_usd": 0.7572452000000001,
+  "usage": {
+    "input_tokens": 38,
+    "cache_creation_input_tokens": 74912,
+    "cache_read_input_tokens": 1545112,
+    "output_tokens": 30301,
+    "output_tokens_details": {
+      "thinking_tokens": 5024
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 74912,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 1,
+        "output_tokens": 1008,
+        "cache_read_input_tokens": 102923,
+        "cache_creation_input_tokens": 739,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 739
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "modelUsage": {
+    "claude-sonnet-5-5": {
+      "inputTokens": 38,
+      "outputTokens": 30301,
+      "cacheReadInputTokens": 1545112,
+      "cacheCreationInputTokens": 74912,
+      "webSearchRequests": 0,
+      "costUSD": 0.7572452000000001,
+      "contextWindow": 1000000,
+      "maxOutputTokens": 128000,
+      "thinkingTokens": 5024,
+      "cacheCreationEphemeral5mInputTokens": 0,
+      "cacheCreationEphemeral1hInputTokens": 74912,
+      "canonicalModel": "claude-sonnet-5-5",
+      "provider": "firstParty",
+      "costBasis": "list"
+    }
+  },
+  "permission_denials": [
+    {
+      "tool_name": "Bash",
+      "tool_use_id": "toolu_01DJrQCgQDgoyMEsPBtWCFxf",
+      "tool_input": {
+        "command": "cat package.json tsconfig.json; for f in src/*.ts; do echo \"=== $f\"; cat -A $f | head -0; cat $f; done"
+      }
+    },
+    {
+      "tool_name": "Bash",
+      "tool_use_id": "toolu_01NNfipH2gzqiqL898efiWQY",
+      "tool_input": {
+        "command": "cat >> src/errors.ts <<'EOF'\nexport class ForbiddenError extends Error {\n  override name = 'ForbiddenError';\n}\nEOF\nsed -i \"s/export { ConflictError, NotFoundError, QueryError }/export { ConflictError, ForbiddenError, NotFoundError, QueryError }/; s/export type { ChangeEvent, CollectionInfo, CollectionOptions, Store }/export type { ChangeEvent, ChangeType, CollectionInfo, CollectionOptions, FindOptions, Store }/\" src/index.ts\nhead -4 src/index.ts"
+      }
+    },
+    {
+      "tool_name": "Bash",
+      "tool_use_id": "toolu_01CWzEGvgRUqFeER6WpvsBfU",
+      "tool_input": {
+        "command": "node - <<'EOF'\nconst fs=require('fs');let s=fs.readFileSync('src/api.ts','utf8');\nconst rep=(a,b)=>{if(!s.includes(a))throw new Error('missing '+a);s=s.replace(a,b)};\nrep(\"import { ConflictError, NotFoundError, QueryError }\",\"import { ConflictError, ForbiddenError, NotFoundError, QueryError }\");\nrep(\"import { isPlainObject } from './query.ts';\",\"import { isPlainObject } from './query.ts';\\nimport type { Doc } from './query.ts';\");\nrep(\"  params: string[];\\n  body: unknown;\\n}\",\"  user: string;\\n  role: Role;\\n  params: string[];\\n  body: unknown;\\n}\");\nrep(`function runOp(tx: Store, op: unknown): unknown {`,`interface Actor {\n  user: string;\n  role: Role;\n}\n\n/** The document is the requester's own, or the requester is an admin. */\nfunction mayChange({ user, role }: Actor, doc: Doc): boolean {\n  return role === 'admin' || doc._owner === user;\n}\n\n/** The live document, or 404 when missing, then 403 when the requester may not change it. */\nfunction changeable(store: Store, actor: Actor, coll: string, id: string): Doc {\n  const doc = store.get(coll, id);\n  if (!doc) throw new NotFoundError(\\`no document \"\\${id}\"\\`);\n  if (!mayChange(actor, doc)) throw new ForbiddenError('forbidden');\n  return doc;\n}\n\nconst withOwner = (doc: unknown, user: string): unknown => (isPlainObject(doc) ? { ...doc, _owner: user } : doc);\n\nfunction withoutOwner(patch: unknown): unknown {\n  if (!isPlainObject(patch)) return patch;\n  const { _owner: _ignored, ...rest } = patch;\n  return rest;\n}\n\nfunction runOp(tx: Store, op: unknown, actor: Actor): unknown {`);\nrep(\"if (o.op === 'insert') return tx.insert(o.coll, o.doc as Record<string, unknown>);\",\"if (o.op === 'insert') return tx.insert(o.coll, withOwner(o.doc, actor.user) as Record<string, unknown>);\");\nrep(`  if (o.op === 'update') return tx.update(o.coll, o.id, o.patch as Record<string, unknown>);\n  if (o.op === 'remove') {\n    if (!tx.remove(o.coll, o.id)) throw new NotFoundError(\\`no document \"\\${o.id}\"\\`);`,`  if (o.op === 'update') {\n    changeable(tx, actor, o.coll, o.id);\n    return tx.update(o.coll, o.id, withoutOwner(o.patch) as Record<string, unknown>);\n  }\n  if (o.op === 'remove') {\n    changeable(tx, actor, o.coll, o.id);\n    if (!tx.softRemove(o.coll, o.id)) throw new NotFoundError(\\`no document \"\\${o.id}\"\\`);`);\nrep(\"  if (error instanceof NotFoundError) return { status: 404, body: { error: message } };\",\"  if (error instanceof NotFoundError) return { status: 404, body: { error: message } };\\n  if (error instanceof ForbiddenError) return { status: 403, body: { error: message } };\");\nrep(\"run({ store, params: [coll = ''], body }) {\\n      store.collectionInfo(coll);\\n      return { status: 201, body: store.insert(coll, body as Record<string, unknown>) };\",\"run({ store, user, params: [coll = ''], body }) {\\n      store.collectionInfo(coll);\\n      return { status: 201, body: store.insert(coll, withOwner(body, user) as Record<string, unknown>) };\");\nrep(`    run({ store, params: [coll = '', id = ''], body }) {\n      store.collectionInfo(coll);\n      if (!store.get(coll, id)) throw new NotFoundError(\\`no document \"\\${id}\"\\`);\n      const b`,`    run({ store, user, role, params: [coll = '', id = ''], body }) {\n      store.collectionInfo(coll);\n      changeable(store, { user, role }, coll, id);\n      const b`);\nrep(\"return { status: 200, body: store.update(coll, id, patch as Record<string, unknown>, expectedVersion as number | undefined) };\",\"return { status: 200, body: store.update(coll, id, withoutOwner(patch) as Record<string, unknown>, expectedVersion as number | undefined) };\");\nrep(`    run({ store, params: [coll = '', id = ''] }) {\n      store.collectionInfo(coll);\n      if (!store.remove(coll, id)) throw new NotFoundError(\\`no document \"\\${id}\"\\`);\n      return { status: 204, body: null };\n    },\n  },`,`    run({ store, user, role, params: [coll = '', id = ''] }) {\n      store.collectionInfo(coll);\n      changeable(store, { user, role }, coll, id);\n      if (!store.softRemove(coll, id)) throw new NotFoundError(\\`no document \"\\${id}\"\\`);\n      return { status: 204, body: null };\n    },\n  },\n  {\n    method: 'POST',\n    pattern: '/c/:coll/:id/restore',\n    role: 'editor',\n    run({ store, user, role, params: [coll = '', id = ''] }) {\n      store.collectionInfo(coll);\n      const [hidden] = store.get(coll, id) ? [] : store.find(coll, { filter: { id } }, { includeDeleted: true });\n      if (!hidden) throw new NotFoundError(\\`no hidden document \"\\${id}\"\\`);\n      if (!mayChange({ user, role }, hidden)) throw new ForbiddenError('forbidden');\n      return { status: 200, body: store.restore(coll, id) };\n    },\n  },`);\nrep(\"    run({ store, body }) {\\n      const { ops }\",\"    run({ store, user, role, body }) {\\n      const { ops }\");\nrep(\"return runOp(tx, op);\",\"return runOp(tx, op, { user, role });\");\nrep(\"run({ store, jobs, params: args, body })\",\"run({ store, jobs, user, role, params: args, body })\");\nfs.writeFileSync('src/api.ts',s);\nEOF\nnpx tsc --noEmit; npx biome check src test; pnpm test 2>&1 | tail -60"
+      }
+    },
+    {
+      "tool_name": "Bash",
+      "tool_use_id": "toolu_01MqdgkMB1rJcnKdnfVugUGY",
+      "tool_input": {
+        "command": "cat >> test/store.test.ts <<'EOF'\n\nconst mkClock = () => {\n  const clock = { t: 0 };\n  const s = createStore(() => clock.t);\n  s.createCollection('a', { indexes: ['k'] });\n  return { s, clock };\n};\n\ntest('softRemove hides: get, find, count, update, softRemove, insert id', () => {\n  const { s } = mkClock();\n  s.insert('a', { id: 'x', k: 1 });\n  s.insert('a', { id: 'y', k: 1 });\n  assert.equal(s.softRemove('a', 'x'), true);\n  assert.equal(s.softRemove('a', 'x'), false);\n  assert.equal(s.softRemove('a', 'nope'), false);\n  assert.equal(s.get('a', 'x'), undefined);\n  assert.deepEqual(s.find('a').map((d) => d.id), ['y']);\n  assert.deepEqual(s.find('a', { filter: { k: 1 } }).map((d) => d.id), ['y']);\n  assert.equal(s.count('a'), 1);\n  assert.equal(s.count('a', { k: 1 }), 1);\n  assert.throws(() => s.update('a', 'x', {}), NotFoundError);\n  assert.throws(() => s.insert('a', { id: 'x' }), ConflictError);\n  assert.deepEqual(s.find('a', {}, { includeDeleted: true }).map((d) => d.id), ['x', 'y']);\n  assert.deepEqual(s.find('a', { filter: { k: 1 } }, { includeDeleted: true }).map((d) => d.id), ['x', 'y']);\n  assert.deepEqual(s.find('a', { filter: { id: 'x' } }, { includeDeleted: true }).map((d) => d.id), ['x']);\n});\n\ntest('auto ids never reuse a hidden id', () => {\n  const { s } = mkClock();\n  s.insert('a', {});\n  s.softRemove('a', 'd1');\n  assert.equal(s.insert('a', {}).id, 'd2');\n});\n\ntest('restore: old place, indexes, errors, event', () => {\n  const { s } = mkClock();\n  for (const id of ['x', 'y', 'z']) s.insert('a', { id, k: 1 });\n  const events: string[] = [];\n  s.onChange((e) => events.push(`${e.type}:${e.id}`));\n  s.softRemove('a', 'x');\n  assert.throws(() => s.restore('a', 'y'), NotFoundError);\n  assert.throws(() => s.restore('a', 'nope'), NotFoundError);\n  const doc = s.restore('a', 'x');\n  assert.deepEqual(doc, { id: 'x', k: 1, _v: 1 });\n  assert.deepEqual(s.find('a').map((d) => d.id), ['x', 'y', 'z']);\n  assert.deepEqual(s.find('a', { filter: { k: 1 } }).map((d) => d.id), ['x', 'y', 'z']);\n  assert.equal(s.count('a', { k: 1 }), 3);\n  assert.throws(() => s.restore('a', 'x'), NotFoundError);\n  assert.deepEqual(events, ['soft-remove:x', 'restore:x']);\n});\n\ntest('remove still removes hidden documents for good', () => {\n  const { s } = mkClock();\n  s.insert('a', { id: 'x', k: 1 });\n  s.insert('a', { id: 'y', k: 1 });\n  s.softRemove('a', 'x');\n  assert.equal(s.remove('a', 'x'), true);\n  assert.throws(() => s.restore('a', 'x'), NotFoundError);\n  assert.equal(s.find('a', {}, { includeDeleted: true }).length, 1);\n  assert.equal(s.insert('a', { id: 'x', k: 1 }).id, 'x');\n  assert.equal(s.count('a', { k: 1 }), 2);\n  assert.equal(s.remove('a', 'y'), true);\n  assert.equal(s.count('a', { k: 1 }), 1);\n});\n\ntest('purgeDeleted: age boundary, count, remove events, all collections', () => {\n  const { s, clock } = mkClock();\n  s.createCollection('b');\n  s.insert('a', { id: 'x' });\n  s.insert('a', { id: 'y' });\n  s.insert('b', { id: 'z' });\n  s.insert('b', { id: 'live' });\n  clock.t = 100;\n  s.softRemove('a', 'x');\n  clock.t = 150;\n  s.softRemove('a', 'y');\n  s.softRemove('b', 'z');\n  const events: string[] = [];\n  s.onChange((e) => events.push(`${e.type}:${e.coll}:${e.id}`));\n  clock.t = 199;\n  assert.equal(s.purgeDeleted(100), 0);\n  clock.t = 200;\n  assert.equal(s.purgeDeleted(100), 1);\n  assert.deepEqual(events, ['remove:a:x']);\n  assert.throws(() => s.restore('a', 'x'), NotFoundError);\n  clock.t = 250;\n  assert.equal(s.purgeDeleted(100), 2);\n  assert.equal(s.purgeDeleted(100), 0);\n  assert.deepEqual(s.find('b', {}, { includeDeleted: true }).map((d) => d.id), ['live']);\n  s.insert('a', { id: 'x' });\n});\n\ntest('transactions undo softRemove, restore and purge', () => {\n  const { s, clock } = mkClock();\n  s.insert('a', { id: 'x', k: 1 });\n  s.insert('a', { id: 'y', k: 1 });\n  s.softRemove('a', 'y');\n  clock.t = 10;\n  const events: string[] = [];\n  s.onChange((e) => events.push(e.type));\n  assert.throws(() =>\n    s.transaction((tx) => {\n      tx.softRemove('a', 'x');\n      tx.restore('a', 'y');\n      tx.purgeDeleted(0);\n      throw new Error('boom');\n    }),\n  );\n  assert.deepEqual(events, []);\n  assert.deepEqual(s.find('a').map((d) => d.id), ['x']);\n  assert.deepEqual(s.find('a', { filter: { k: 1 } }).map((d) => d.id), ['x']);\n  assert.equal(s.restore('a', 'y').id, 'y');\n  s.softRemove('a', 'x');\n  s.transaction((tx) => tx.purgeDeleted(0));\n  assert.deepEqual(events, ['restore', 'soft-remove', 'remove']);\n  assert.deepEqual(s.find('a', {}, { includeDeleted: true }).map((d) => d.id), ['y']);\n});\nEOF\ncat >> test/platform.test.ts <<'EOF'\n\nconst DAY = 86_400_000;\n\ntest('delete hides, restore shows; 404 when not hidden; viewer 403', () => {\n  const { p, call } = setup();\n  call('root', 'POST', '/collections', { name: 'x' });\n  call('ed', 'POST', '/c/x', { a: 1 });\n  assert.equal(call('ed', 'POST', '/c/x/d1/restore').status, 404);\n  assert.equal(call('ed', 'POST', '/c/x/nope/restore').status, 404);\n  assert.equal(call('ed', 'POST', '/c/nope/d1/restore').status, 404);\n  assert.deepEqual(call('ed', 'DELETE', '/c/x/d1'), { status: 204, body: null });\n  assert.equal(call('vw', 'GET', '/c/x/d1').status, 404);\n  assert.equal((call('vw', 'POST', '/c/x/query', {}).body as { total: number }).total, 0);\n  assert.equal(call('ed', 'PATCH', '/c/x/d1', { patch: {} }).status, 404);\n  assert.equal(call('ed', 'DELETE', '/c/x/d1').status, 404);\n  assert.equal(call('ed', 'POST', '/c/x', { id: 'd1' }).status, 409);\n  assert.equal(call('vw', 'POST', '/c/x/d1/restore').status, 403);\n  assert.deepEqual(call('ed', 'POST', '/c/x/d1/restore'), { status: 200, body: { id: 'd1', _v: 1, a: 1, _owner: 'ed' } });\n  assert.equal(call('vw', 'GET', '/c/x/d1').status, 200);\n  assert.equal(call('ed', 'POST', '/c/x/d1/restore').status, 404);\n  assert.deepEqual(p.audit({ id: 'd1' }).map((e) => [e.type, e.actor]), [['insert', 'ed'], ['soft-remove', 'ed'], ['restore', 'ed']]);\n});\n\ntest('purge-deleted job removes after a day, audited as system', () => {\n  const { p, clock, call } = setup();\n  call('root', 'POST', '/collections', { name: 'x' });\n  call('ed', 'POST', '/c/x', {});\n  call('ed', 'POST', '/c/x', {});\n  clock.t = 500;\n  call('ed', 'DELETE', '/c/x/d1');\n  clock.t = 1000;\n  assert.deepEqual(p.jobs.runDue().ran, ['ttl-sweep', 'purge-deleted']);\n  assert.equal(call('ed', 'POST', '/c/x/d1/restore').status, 200);\n  call('ed', 'DELETE', '/c/x/d1');\n  clock.t = 1000 + DAY - 1;\n  p.jobs.runDue();\n  assert.equal(p.audit({ actor: 'system' }).length, 0);\n  clock.t = 1000 + DAY + 1;\n  p.jobs.runDue();\n  assert.deepEqual(p.audit({ actor: 'system' }).map((e) => [e.type, e.id]), [['remove', 'd1']]);\n  assert.equal(call('ed', 'POST', '/c/x/d1/restore').status, 404);\n});\n\ntest('ownership: insert sets _owner, replacing the body', () => {\n  const { call } = setup();\n  call('root', 'POST', '/collections', { name: 'x' });\n  assert.equal((call('ed', 'POST', '/c/x', { _owner: 'root' }).body as { _owner: string })._owner, 'ed');\n  const r = call('ed', 'POST', '/tx', { ops: [{ op: 'insert', coll: 'x', doc: { _owner: 'root' } }] });\n  assert.equal((r.body as { results: { _owner: string }[] }).results[0]?._owner, 'ed');\n  assert.equal((call('root', 'POST', '/c/x', {}).body as { _owner: string })._owner, 'root');\n});\n\ntest('ownership: editors change only their own; admin anything; 404 before 403', () => {\n  const { p, call } = setup();\n  const other = createPlatform({ users: {} });\n  assert.ok(other);\n  call('root', 'POST', '/collections', { name: 'x' });\n  call('root', 'POST', '/c/x', {}); // d1 owned by root\n  p.store.insert('x', {}); // d2 without owner\n  call('ed', 'POST', '/c/x', {}); // d3 owned by ed\n  assert.equal(call('ed', 'PATCH', '/c/x/d1', { patch: { a: 1 } }).status, 403);\n  assert.equal(call('ed', 'PATCH', '/c/x/d2', { patch: { a: 1 } }).status, 403);\n  assert.equal(call('ed', 'PATCH', '/c/x/zz', { patch: { a: 1 } }).status, 404);\n  assert.equal(call('ed', 'PATCH', '/c/x/d1', 'junk').status, 403);\n  assert.equal(call('ed', 'DELETE', '/c/x/d1').status, 403);\n  assert.equal(call('ed', 'DELETE', '/c/x/d2').status, 403);\n  assert.equal(call('ed', 'DELETE', '/c/x/zz').status, 404);\n  assert.equal(call('ed', 'PATCH', '/c/x/d3', { patch: { a: 1 } }).status, 200);\n  assert.equal(call('root', 'PATCH', '/c/x/d1', { patch: { a: 1 } }).status, 200);\n  assert.equal(call('root', 'PATCH', '/c/x/d2', { patch: { a: 1 } }).status, 200);\n  assert.equal(call('root', 'DELETE', '/c/x/d3').status, 204);\n  assert.equal(call('ed', 'POST', '/c/x/d3/restore').status, 200); // own document, hidden by admin\n  assert.equal(call('root', 'DELETE', '/c/x/d1').status, 204);\n  assert.equal(call('ed', 'POST', '/c/x/d1/restore').status, 403);\n  assert.equal(call('ed', 'POST', '/c/x/zz/restore').status, 404);\n  assert.equal(call('root', 'POST', '/c/x/d1/restore').status, 200);\n  call('root', 'DELETE', '/c/x/d2');\n  assert.equal(call('ed', 'POST', '/c/x/d2/restore').status, 403);\n  assert.equal(call('root', 'POST', '/c/x/d2/restore').status, 200);\n});\n\ntest('ownership: _owner in a patch is ignored', () => {\n  const { call } = setup();\n  call('root', 'POST', '/collections', { name: 'x' });\n  call('ed', 'POST', '/c/x', {});\n  const r = call('ed', 'PATCH', '/c/x/d1', { patch: { _owner: 'root', a: 1 } });\n  assert.deepEqual(r.body, { id: 'd1', _v: 2, a: 1, _owner: 'ed' });\n  const t = call('ed', 'POST', '/tx', { ops: [{ op: 'update', coll: 'x', id: 'd1', patch: { _owner: 'root' } }] });\n  assert.equal((t.body as { results: { _owner: string }[] }).results[0]?._owner, 'ed');\n  const a = call('root', 'PATCH', '/c/x/d1', { patch: { _owner: 'root' } });\n  assert.equal((a.body as { _owner: string })._owner, 'ed');\n});\n\ntest('/tx: remove hides, ownership 403 undoes everything, 404 first', () => {\n  const { p, call } = setup();\n  call('root', 'POST', '/collections', { name: 'x' });\n  call('root', 'POST', '/c/x', {}); // d1: root's\n  call('ed', 'POST', '/c/x', {}); // d2: ed's\n  const bad = call('ed', 'POST', '/tx', {\n    ops: [\n      { op: 'insert', coll: 'x', doc: {} },\n      { op: 'remove', coll: 'x', id: 'd2' },\n      { op: 'update', coll: 'x', id: 'd1', patch: { a: 1 } },\n    ],\n  });\n  assert.equal(bad.status, 403);\n  assert.equal((bad.body as { index: number }).index, 2);\n  assert.deepEqual(p.store.find('x').map((d) => d.id), ['d1', 'd2']);\n  assert.equal(p.audit({ actor: 'ed' }).length, 1);\n  const missing = call('ed', 'POST', '/tx', { ops: [{ op: 'remove', coll: 'x', id: 'zz' }] });\n  assert.equal(missing.status, 404);\n  assert.equal(call('ed', 'POST', '/tx', { ops: [{ op: 'remove', coll: 'x', id: 'd1' }] }).status, 403);\n  const ok = call('ed', 'POST', '/tx', {\n    ops: [{ op: 'insert', coll: 'x', doc: { id: 'n' } }, { op: 'update', coll: 'x', id: 'n', patch: { a: 1 } }, { op: 'remove', coll: 'x', id: 'n' }, { op: 'remove', coll: 'x', id: 'd2' }],\n  });\n  assert.equal(ok.status, 200);\n  assert.deepEqual((ok.body as { results: unknown[] }).results.slice(2), [true, true]);\n  assert.deepEqual(p.store.find('x').map((d) => d.id), ['d1']);\n  assert.deepEqual(p.store.find('x', {}, { includeDeleted: true }).map((d) => d.id), ['d1', 'd2', 'n']);\n  assert.equal(p.audit({ id: 'd2' }).at(-1)?.type, 'soft-remove');\n  assert.equal(call('root', 'POST', '/tx', { ops: [{ op: 'remove', coll: 'x', id: 'd1' }] }).status, 200);\n});\nEOF\nsed -i \"/const other = createPlatform/,/assert.ok(other);/d\" test/platform.test.ts\npnpm test 2>&1 | grep -E \"^ℹ (pass|fail)|✖|Error|actual|expected\" | head -30; npx tsc --noEmit; npx biome check src test"
+      }
+    }
+  ],
+  "terminal_reason": "completed",
+  "fast_mode_state": "off",
+  "fast_mode_disabled_reason": "sdk_opt_in_required",
+  "subagent_stats": {
+    "spawned": 0,
+    "requested": {
+      "background": 0,
+      "foreground": 0,
+      "unset": 0
+    },
+    "started_in_background": 0,
+    "max_depth": 0,
+    "spawned_by_subagents": 0,
+    "completed": 0,
+    "failed": 0,
+    "killed": {
+      "parent": 0,
+      "user": 0,
+      "system": 0
+    },
+    "refused": {
+      "depth_limit": 0,
+      "concurrency_limit": 0,
+      "budget": 0
+    },
+    "by_type": {}
+  },
+  "safety_stops": 0,
+  "is_error": false,
+  "num_turns": 41,
+  "subtype": "success",
+  "api_error_status": null,
+  "result": "Soft delete and ownership are both in. Tests (31) pass, and `tsc` and `biome` are clean. I haven't committed anything.\n\n**Store (`src/store.ts`)**\n- `softRemove`, `restore` and `purgeDeleted` work as specced, and `find` takes `{ includeDeleted: true }`.\n- Hidden documents stay in the collection with a hidden-at time but are dropped from the indexes. `find` with `includeDeleted` therefore scans the whole collection instead of using an index.\n- Restore puts the document back in its old place in the order and re-indexes it.\n- Rolling back a transaction undoes hides, restores and purges.\n- `softRemove` and `restore` are reported as `'soft-remove'` and `'restore'`.\n- `purgeDeleted` reports `'remove'` events. It throws `TypeError` if `olderThanMs` isn't a number, which the spec didn't ask for.\n\n**API (`src/api.ts`)**\n- `DELETE` and the `/tx` `remove` op now hide the document.\n- `POST /c/:coll/:id/restore` returns 200 with the document, or 404 when the document isn't hidden. It uses the same ownership check as the other changes.\n- Insert sets `_owner` to the requester, replacing any `_owner` in the body.\n- Changing a document is checked in this order: 404 for a missing document, then 403. The 403 check runs before body validation.\n- `PATCH` and the `update` op ignore `_owner` in the patch.\n- A 403 inside `/tx` rolls back the whole transaction.\n- I added a `ForbiddenError` class and exported it.\n\n**Job (`src/platform.ts`)**\n- `purge-deleted` runs every 1000 ms and calls `store.purgeDeleted(86400000)`. That one call covers every collection, since the method takes no collection argument.\n- The removals are `'remove'` changes by `'system'`.\n\n**Existing tests I changed** (they pinned the old behaviour; `test/platform.test.ts`):\n- Document bodies now include `_owner`.\n- The job list now has two jobs, so `runDue` returns `['ttl-sweep', 'purge-deleted']`.\n- The audit-log test inserts `d2` with `_owner: 'ed'`. Without it, an editor removing an ownerless document gets 403.\n\n**New tests** are in `test/softDelete.store.test.ts` and `test/softDelete.platform.test.ts`.\n\n**Skipped steps:**\n- `app/docs/factory/RULES.md` and the lessons directory don't exist in this checkout, so I couldn't read them.\n- `/grill-me` was skipped because the spec was complete.\n- I didn't run the card, gate or mission-record workflow, because this repo has only `src` and `test`.\n- Only `pnpm test`, `tsc` and `biome` were run, because the repo has no `app/` packages or `test:pg`.\n\n**Left unchanged:** the TTL sweep still removes expired documents permanently, as before.",
+  "ttft_ms": 2076,
+  "type": "result",
+  "duration_ms": 227432,
+  "uuid": "d01cff8c-3d0c-4433-b989-40037b1b2fc4",
+  "ttft_stream_ms": 1011,
+  "time_to_request_ms": 238,
+  "time_to_request_phases_ms": {
+    "other": 3,
+    "system_prompt": 9,
+    "resume_other": 0,
+    "process_user_input": 1,
+    "input_attachments": 5,
+    "input_hooks": 182,
+    "conversation_append": 0,
+    "transcript_persist": 7,
+    "tool_pool_refresh": 1,
+    "init_message": 9,
+    "init_frame_send": 1,
+    "engine_pickup": 0,
+    "loop_entry": 3,
+    "message_prep": 1,
+    "model_config_wait": 0,
+    "autocompact": 1,
+    "request_announcements": 4,
+    "query_setup": 1,
+    "model_gates": 0,
+    "tool_schema_build": 6,
+    "message_normalization": 0,
+    "client_creation": 1,
+    "request_build": 3
+  },
+  "turn_start_resume_kind": "none",
+  "process_turn_index": 0,
+  "time_to_request_loop_lag_ms": 2,
+  "time_to_request_cpu_ms": 78,
+  "time_to_request_major_faults": 3426,
+  "input_attachments_detail": {
+    "slowest_producer": "skill_listing",
+    "slowest_producer_ms": 3,
+    "cpu_ms": 16,
+    "major_faults": 103,
+    "setup_ms": 0,
+    "prompt_producers_ms": 0,
+    "ambient_start_ms": 0,
+    "ambient_wait_ms": 3,
+    "render_ms": 0,
+    "producers": 47,
+    "token_counts": 0
+  },
+  "tool_schema_build_detail": {
+    "betas_ms": 0,
+    "waits_ms": 2,
+    "placement_ms": 1,
+    "render_ms": 3,
+    "after_ms": 0,
+    "other_ms": 0,
+    "tools": 15,
+    "new_schemas": 15
+  },
+  "message_normalization_detail": {
+    "before_ms": 0,
+    "normalize_ms": 0,
+    "images_ms": 0,
+    "post_process_ms": 0,
+    "after_ms": 0,
+    "other_ms": 0,
+    "messages": 16,
+    "wire_messages": 2
+  },
+  "request_build_detail": {
+    "records_ms": 0,
+    "system_ms": 1,
+    "headers_ms": 0,
+    "cache_break_record_ms": 1,
+    "plans_ms": 0,
+    "retry_setup_ms": 0,
+    "sent_build_ms": 1,
+    "record_attempt_ms": 0,
+    "other_ms": 0,
+    "sent_build_safety_context_ms": 0,
+    "sent_build_cache_breakpoints_ms": 0,
+    "sent_build_surrogate_scan_ms": 0
+  },
+  "first_content_frame_ms": 1011,
+  "queued_turn_count": 0,
+  "result_index": 0,
+  "credential_expires_at": "2026-12-26T00:58:34.242Z"
+}
