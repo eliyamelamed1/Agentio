@@ -16,7 +16,7 @@ Commands (run from the repo root): `node src/core/cli.js <verb>`
 | `next` | Move to the next phase: interview, plan, build, ship. Leaving plan needs the owner's "go". Leaving build measures the changed files; the tier only goes up, and it says so. |
 | `status` | Print the phase line. |
 | `done` | Close the task; logs tier and minutes. |
-| `report` | Anonymized numbers of the log (counts and medians, no text) to `.agentio/report.json`. Nothing is sent. |
+| `report` | Anonymized numbers of the log (counts and medians, no text) to `.agentio/report.json`. Each run is also appended to `.agentio/reports.jsonl` (kept locally until the private repo exists). Nothing is sent. |
 
 ## Before "go"
 
