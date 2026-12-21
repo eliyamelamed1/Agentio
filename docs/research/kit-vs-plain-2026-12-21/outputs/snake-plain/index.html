@@ -1,0 +1,629 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#0b1126">
+<meta name="description" content="Snake, in a single HTML file.">
+<title>Snake</title>
+<style>
+  :root {
+    --bg: #0b1126;
+    --panel: rgba(255, 255, 255, 0.04);
+    --line: rgba(255, 255, 255, 0.08);
+    --text: #e2e8f0;
+    --muted: #94a3b8;
+    --accent: #6ee7b7;
+    --accent-2: #34d399;
+    --food: #f472b6;
+    --danger: #f87171;
+  }
+
+  * { box-sizing: border-box; }
+
+  html, body { height: 100%; margin: 0; }
+
+  body {
+    height: 100vh;
+    height: 100dvh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    overscroll-behavior: none;
+    touch-action: manipulation;   /* no double-tap zoom on buttons; the board overrides this */
+    background:
+      radial-gradient(900px 500px at 50% -10%, #1d2b5c 0%, transparent 70%),
+      var(--bg);
+    color: var(--text);
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .app {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding: 16px;
+    max-width: 100%;
+  }
+
+  /* ---- header: title, score, best, pause ---- */
+  .top {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .brand {
+    font-weight: 900;
+    letter-spacing: 0.22em;
+    font-size: 14px;
+    background: linear-gradient(90deg, var(--accent), var(--accent-2));
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    margin-right: auto;
+  }
+  .stats { display: flex; gap: 6px; }
+  .stat {
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 5px 10px;
+    min-width: 64px;
+    text-align: center;
+  }
+  .stat span {
+    display: block;
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+  .stat b {
+    display: block;
+    font-size: 18px;
+    line-height: 1.25;
+    font-variant-numeric: tabular-nums;
+  }
+  .icon-btn {
+    width: 40px;
+    height: 40px;
+    border-radius: 10px;
+    border: 1px solid var(--line);
+    background: var(--panel);
+    color: var(--text);
+    font-size: 13px;
+    cursor: pointer;
+    flex: none;
+  }
+  .icon-btn:disabled { opacity: 0.35; cursor: default; }
+  .icon-btn:not(:disabled):hover { background: rgba(255, 255, 255, 0.09); }
+
+  /* ---- board ---- */
+  .board {
+    position: relative;
+    border-radius: 14px;
+    box-shadow:
+      0 24px 60px rgba(0, 0, 0, 0.55),
+      0 0 0 1px rgba(255, 255, 255, 0.07);
+    touch-action: none;
+  }
+  .board canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+    border-radius: 14px;
+  }
+
+  /* ---- overlays ---- */
+  .overlay {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 14px;
+    padding: 24px;
+    text-align: center;
+    border-radius: 14px;
+    background: rgba(7, 11, 26, 0.7);
+    backdrop-filter: blur(4px);
+    -webkit-backdrop-filter: blur(4px);
+  }
+  .overlay[hidden] { display: none; }
+  .overlay h2 {
+    margin: 0;
+    font-size: clamp(28px, 8vw, 40px);
+    font-weight: 800;
+    letter-spacing: 0.02em;
+  }
+  .overlay p { margin: 0; color: var(--muted); font-size: 15px; line-height: 1.5; }
+  .title {
+    font-size: clamp(44px, 13vw, 72px);
+    font-weight: 900;
+    letter-spacing: 0.06em;
+    line-height: 1;
+    background: linear-gradient(135deg, #a7f3d0 0%, var(--accent-2) 45%, var(--food) 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    filter: drop-shadow(0 6px 24px rgba(52, 211, 153, 0.25));
+  }
+  .press {
+    color: var(--text) !important;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    animation: pulse 1.6s ease-in-out infinite;
+  }
+  @keyframes pulse { 50% { opacity: 0.35; } }
+  .over-title { color: var(--danger); }
+  .final {
+    display: flex;
+    gap: 10px;
+  }
+  .final > div {
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 8px 18px;
+    min-width: 100px;
+  }
+  .final span {
+    display: block;
+    font-size: 11px;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+  .final b { font-size: 26px; font-variant-numeric: tabular-nums; }
+  .record {
+    color: var(--accent) !important;
+    font-weight: 700;
+  }
+  .btn {
+    margin-top: 4px;
+    padding: 13px 34px;
+    border: 0;
+    border-radius: 12px;
+    font: inherit;
+    font-size: 16px;
+    font-weight: 700;
+    color: #052e1f;
+    background: linear-gradient(135deg, #a7f3d0, var(--accent-2));
+    box-shadow: 0 10px 30px rgba(52, 211, 153, 0.35);
+    cursor: pointer;
+    transition: transform 0.08s ease;
+  }
+  .btn:active { transform: scale(0.97); }
+  .btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+  .hint { font-size: 12px !important; color: var(--muted) !important; opacity: 0.85; }
+
+  /* ---- footer hints ---- */
+  .foot {
+    text-align: center;
+    font-size: 12px;
+    color: var(--muted);
+    min-height: 16px;
+  }
+
+  /* keyboard hints on desktop, touch hints on phones/tablets */
+  @media (pointer: coarse) { .kb { display: none; } }
+  @media not (pointer: coarse) { .touch { display: none; } }
+</style>
+</head>
+<body>
+<div class="app" id="app">
+  <header class="top" id="top">
+    <div class="brand">SNAKE</div>
+    <div class="stats">
+      <div class="stat"><span>Score</span><b id="score">0</b></div>
+      <div class="stat"><span>Best</span><b id="best">0</b></div>
+      <div class="stat"><span>Lvl</span><b id="lvl">1</b></div>
+    </div>
+    <button class="icon-btn" id="pause-btn" aria-label="Pause" title="Pause (Space)" disabled>❚❚</button>
+  </header>
+
+  <main class="board" id="board">
+    <canvas id="c" role="img" aria-label="Snake game board"></canvas>
+
+    <section class="overlay" id="ov-start">
+      <div class="title">SNAKE</div>
+      <p class="press">Press any key</p>
+      <p class="hint kb">Arrows or WASD to steer · Space to pause</p>
+      <p class="hint touch">Swipe to steer</p>
+    </section>
+
+    <section class="overlay" id="ov-pause" hidden>
+      <h2>Paused</h2>
+      <p class="kb">Press Space to resume</p>
+      <p class="touch">Tap to resume</p>
+    </section>
+
+    <section class="overlay" id="ov-over" hidden>
+      <h2 class="over-title">Game Over</h2>
+      <div class="final">
+        <div><span>Score</span><b id="final-score">0</b></div>
+        <div><span>Best</span><b id="final-best">0</b></div>
+      </div>
+      <p class="record" id="record" hidden>New best!</p>
+      <button class="btn" id="restart">Restart</button>
+      <p class="hint kb">or press Enter</p>
+    </section>
+  </main>
+
+  <div class="foot" id="foot">
+    <span class="kb">Arrows / WASD to steer · Space to pause</span>
+    <span class="touch">Swipe to steer · ❚❚ to pause</span>
+  </div>
+</div>
+
+<script>
+(() => {
+  'use strict';
+
+  const COLS = 20;
+  const ROWS = 20;
+  const BEST_KEY = 'snake.best';
+  const TAU = Math.PI * 2;
+
+  const $ = (id) => document.getElementById(id);
+  const canvas = $('c');
+  const ctx = canvas.getContext('2d');
+  const boardEl = $('board');
+  const appEl = $('app');
+  const pauseBtn = $('pause-btn');
+
+  const DIRS = {
+    up: { x: 0, y: -1 },
+    down: { x: 0, y: 1 },
+    left: { x: -1, y: 0 },
+    right: { x: 1, y: 0 },
+  };
+  const KEYS = {
+    ArrowUp: 'up', w: 'up', W: 'up',
+    ArrowDown: 'down', s: 'down', S: 'down',
+    ArrowLeft: 'left', a: 'left', A: 'left',
+    ArrowRight: 'right', d: 'right', D: 'right',
+  };
+
+  // ---- persistent best score (localStorage can be blocked; fail quietly) ----
+  function loadBest() {
+    try { return Math.max(0, parseInt(localStorage.getItem(BEST_KEY), 10) || 0); }
+    catch (e) { return 0; }
+  }
+  function saveBest() {
+    try { localStorage.setItem(BEST_KEY, String(best)); } catch (e) { /* ignore */ }
+  }
+
+  // ---- game state ----
+  let snake = [];
+  let dir = DIRS.right;
+  let queue = [];          // buffered turns, so quick key presses are not lost
+  let food = null;
+  let score = 0;
+  let eaten = 0;
+  let best = loadBest();
+  let runStartBest = best;
+  let newRecord = false;
+  let state = 'ready';     // 'ready' | 'playing' | 'paused' | 'over'
+  let acc = 0;
+  let last = null;
+  let time = 0;
+
+  // ---- board geometry (set in layout) ----
+  let side = 0;
+  let cell = 1;
+  let dpr = 1;
+
+  function speedLevel() { return Math.floor(eaten / 5); }            // +1 speed every 5 foods
+  function stepMs() { return Math.max(55, 150 - 12 * speedLevel()); } // ms per move
+
+  function spawnFood() {
+    const taken = new Set(snake.map((s) => s.y * COLS + s.x));
+    const free = [];
+    for (let i = 0; i < COLS * ROWS; i++) {
+      if (!taken.has(i)) free.push({ x: i % COLS, y: Math.floor(i / COLS) });
+    }
+    return free.length ? free[Math.floor(Math.random() * free.length)] : null;
+  }
+
+  function reset() {
+    const cx = COLS >> 1;
+    const cy = ROWS >> 1;
+    snake = [{ x: cx, y: cy }, { x: cx - 1, y: cy }, { x: cx - 2, y: cy }];
+    dir = DIRS.right;
+    queue = [];
+    score = 0;
+    eaten = 0;
+    acc = 0;
+    newRecord = false;
+    runStartBest = best;
+    food = spawnFood();
+    updateHud();
+  }
+
+  function turn(name) {
+    const d = DIRS[name];
+    const ref = queue.length ? queue[queue.length - 1] : dir;
+    if ((d.x === ref.x && d.y === ref.y) || (d.x === -ref.x && d.y === -ref.y)) return; // no same/reverse turns
+    if (queue.length >= 2) return;
+    queue.push(d);
+  }
+
+  function tick() {
+    if (queue.length) dir = queue.shift();
+    const head = { x: snake[0].x + dir.x, y: snake[0].y + dir.y };
+
+    if (head.x < 0 || head.y < 0 || head.x >= COLS || head.y >= ROWS) return gameOver();
+
+    const eats = !!food && head.x === food.x && head.y === food.y;
+    // The tail moves away this tick unless we grow, so it is not a collision target.
+    const body = eats ? snake : snake.slice(0, -1);
+    if (body.some((s) => s.x === head.x && s.y === head.y)) return gameOver();
+
+    snake.unshift(head);
+    if (eats) {
+      score += 10;
+      eaten++;
+      if (score > best) { best = score; saveBest(); }
+      food = spawnFood();
+      updateHud();
+      if (!food) gameOver(); // board completely filled
+    } else {
+      snake.pop();
+    }
+  }
+
+  // ---- state transitions ----
+  function start() {
+    reset();
+    last = null;
+    setState('playing');
+  }
+
+  function togglePause() {
+    if (state === 'playing') setState('paused');
+    else if (state === 'paused') setState('playing');
+  }
+
+  function gameOver() {
+    state = 'over';
+    newRecord = score > 0 && score > runStartBest;
+    saveBest();
+    $('final-score').textContent = score;
+    $('final-best').textContent = best;
+    $('record').hidden = !newRecord;
+    refreshUI();
+  }
+
+  function setState(s) {
+    state = s;
+    last = null;
+    refreshUI();
+  }
+
+  function refreshUI() {
+    const show = {
+      'ov-start': state === 'ready',
+      'ov-pause': state === 'paused',
+      'ov-over': state === 'over',
+    };
+    for (const id in show) $(id).hidden = !show[id];
+    const active = state === 'playing' || state === 'paused';
+    pauseBtn.disabled = !active;
+    pauseBtn.textContent = state === 'paused' ? '▶' : '❚❚';
+    pauseBtn.setAttribute('aria-label', state === 'paused' ? 'Resume' : 'Pause');
+  }
+
+  function updateHud() {
+    $('score').textContent = score;
+    $('best').textContent = best;
+    $('lvl').textContent = speedLevel() + 1;
+  }
+
+  // ---- drawing ----
+  function roundRect(x, y, w, h, r) {
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.arcTo(x + w, y, x + w, y + h, r);
+    ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r);
+    ctx.arcTo(x, y, x + w, y, r);
+    ctx.closePath();
+  }
+
+  function draw() {
+    if (!side) return;
+    const s = side;
+    ctx.clearRect(0, 0, s, s);
+
+    // background + grid
+    const bg = ctx.createLinearGradient(0, 0, 0, s);
+    bg.addColorStop(0, '#141f42');
+    bg.addColorStop(1, '#0b1126');
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, s, s);
+
+    ctx.strokeStyle = 'rgba(148, 163, 184, 0.08)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    for (let i = 1; i < COLS; i++) {
+      const p = Math.round(i * cell) + 0.5;
+      ctx.moveTo(p, 0); ctx.lineTo(p, s);
+      ctx.moveTo(0, p); ctx.lineTo(s, p);
+    }
+    ctx.stroke();
+
+    // food: pulsing glowing orb
+    if (food) {
+      const cx = (food.x + 0.5) * cell;
+      const cy = (food.y + 0.5) * cell;
+      const r = cell * (0.3 + 0.03 * Math.sin(time / 160));
+      ctx.save();
+      ctx.shadowColor = 'rgba(244, 114, 182, 0.9)';
+      ctx.shadowBlur = cell * 0.7;
+      ctx.fillStyle = '#f472b6';
+      ctx.beginPath(); ctx.arc(cx, cy, r, 0, TAU); ctx.fill();
+      ctx.restore();
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.55)';
+      ctx.beginPath(); ctx.arc(cx - r * 0.3, cy - r * 0.3, r * 0.28, 0, TAU); ctx.fill();
+    }
+
+    // body: rounded segments, fading from head to tail
+    const n = snake.length;
+    const inset = cell * 0.08;
+    const rad = cell * 0.3;
+    for (let i = n - 1; i >= 1; i--) {
+      const seg = snake[i];
+      ctx.fillStyle = `hsl(160 70% ${52 - 18 * (i / n)}%)`;
+      roundRect(seg.x * cell + inset, seg.y * cell + inset, cell - 2 * inset, cell - 2 * inset, rad);
+      ctx.fill();
+    }
+
+    // head: brighter, glowing, with eyes facing the direction of travel
+    const h = snake[0];
+    const dead = state === 'over';
+    const hi = cell * 0.05;
+    ctx.save();
+    ctx.shadowColor = dead ? 'rgba(248, 113, 113, 0.85)' : 'rgba(110, 231, 183, 0.8)';
+    ctx.shadowBlur = cell * 0.6;
+    ctx.fillStyle = dead ? '#fca5a5' : '#d1fae5';
+    roundRect(h.x * cell + hi, h.y * cell + hi, cell - 2 * hi, cell - 2 * hi, rad * 1.05);
+    ctx.fill();
+    ctx.restore();
+
+    const hx = (h.x + 0.5) * cell;
+    const hy = (h.y + 0.5) * cell;
+    const fx = dir.x, fy = dir.y;
+    const px = -fy, py = fx;
+    for (const sgn of [-1, 1]) {
+      const ex = hx + fx * cell * 0.16 + px * sgn * cell * 0.17;
+      const ey = hy + fy * cell * 0.16 + py * sgn * cell * 0.17;
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath(); ctx.arc(ex, ey, cell * 0.11, 0, TAU); ctx.fill();
+      ctx.fillStyle = '#0b1126';
+      ctx.beginPath(); ctx.arc(ex + fx * cell * 0.04, ey + fy * cell * 0.04, cell * 0.06, 0, TAU); ctx.fill();
+    }
+  }
+
+  // ---- layout: square board that fits the viewport, crisp on high-DPI ----
+  function layout() {
+    dpr = Math.min(window.devicePixelRatio || 1, 3);
+    const pad = 16;
+    const gap = 12;
+    const vh = window.visualViewport ? window.visualViewport.height : window.innerHeight;
+    const chrome = $('top').offsetHeight + $('foot').offsetHeight;
+    const reserved = chrome + gap * 2 + pad * 2;
+    const avail = Math.min(window.innerWidth - pad * 2, vh - reserved, 520);
+    side = Math.max(160, Math.floor(avail));
+    cell = side / COLS;
+
+    boardEl.style.width = side + 'px';
+    boardEl.style.height = side + 'px';
+    appEl.style.width = side + 'px';
+    canvas.width = Math.round(side * dpr);
+    canvas.height = Math.round(side * dpr);
+    ctx.setTransform(canvas.width / side, 0, 0, canvas.height / side, 0, 0);
+    draw();
+  }
+
+  // ---- main loop: fixed-step logic, render every frame ----
+  function frame(t) {
+    if (last === null) last = t;
+    const dt = Math.min(t - last, 200);
+    last = t;
+    time += dt;
+
+    if (state === 'playing') {
+      acc += dt;
+      let ms = stepMs();
+      while (acc >= ms && state === 'playing') {
+        tick();
+        acc -= ms;
+        ms = stepMs();
+      }
+    }
+    draw();
+    requestAnimationFrame(frame);
+  }
+
+  // ---- keyboard ----
+  window.addEventListener('keydown', (e) => {
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    const name = KEYS[e.key];
+    if (name || e.key === ' ' || e.key === 'Enter') e.preventDefault();
+
+    if (e.key === 'Enter') {                       // Enter (re)starts from anywhere but mid-run
+      if (state !== 'playing') start();
+      return;
+    }
+    if (e.key === ' ') {                           // Space pauses / resumes; any key starts
+      if (state === 'ready') start();
+      else if ((state === 'playing' || state === 'paused') && !e.repeat) togglePause();
+      return;
+    }
+    if (state === 'ready') {                       // "Press any key"
+      start();
+      if (name) turn(name);
+      return;
+    }
+    if (state === 'playing' && name) turn(name);
+  });
+
+  // ---- touch: swipe to steer, tap to start / resume ----
+  let touchStartPt = null;
+  const SWIPE_MIN = 24;
+
+  boardEl.addEventListener('touchstart', (e) => {
+    const t = e.changedTouches[0];
+    touchStartPt = { x: t.clientX, y: t.clientY };
+  }, { passive: true });
+
+  boardEl.addEventListener('touchmove', (e) => {
+    if (touchStartPt) e.preventDefault();          // stop the page from scrolling/bouncing
+  }, { passive: false });
+
+  boardEl.addEventListener('touchend', (e) => {
+    if (!touchStartPt) return;
+    const t = e.changedTouches[0];
+    const dx = t.clientX - touchStartPt.x;
+    const dy = t.clientY - touchStartPt.y;
+    touchStartPt = null;
+    const moved = Math.max(Math.abs(dx), Math.abs(dy)) >= SWIPE_MIN;
+    const name = Math.abs(dx) > Math.abs(dy)
+      ? (dx > 0 ? 'right' : 'left')
+      : (dy > 0 ? 'down' : 'up');
+
+    if (state === 'ready') { start(); if (moved) turn(name); return; }
+    if (state === 'paused' && !moved) { togglePause(); return; }
+    if (state === 'playing' && moved) turn(name);
+  }, { passive: true });
+
+  // ---- buttons ----
+  $('ov-start').addEventListener('click', () => { if (state === 'ready') start(); });
+  $('restart').addEventListener('click', (e) => { start(); e.currentTarget.blur(); });
+  pauseBtn.addEventListener('click', (e) => { togglePause(); e.currentTarget.blur(); });
+
+  // auto-pause when the tab or app is hidden
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden && state === 'playing') setState('paused');
+  });
+
+  window.addEventListener('resize', layout);
+  if (window.visualViewport) window.visualViewport.addEventListener('resize', layout);
+
+  // ---- boot ----
+  reset();
+  state = 'ready';
+  refreshUI();
+  layout();
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,377 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Low-poly fox</title>
+  <style>
+    :root {
+      --sky: #9bd4f2;
+      --ink: #1d2a33;
+    }
+    html, body {
+      margin: 0;
+      height: 100%;
+      overflow: hidden;
+      background: var(--sky);
+      font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+    }
+    canvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+      touch-action: none;
+      cursor: grab;
+    }
+    canvas:active { cursor: grabbing; }
+    .hud {
+      position: fixed;
+      left: 16px;
+      right: 16px;
+      top: 16px;
+      pointer-events: none;
+      color: var(--ink);
+    }
+    .hud h1 {
+      margin: 0;
+      font-size: 18px;
+      font-weight: 650;
+    }
+    .hud p {
+      margin: 4px 0 0;
+      font-size: 14px;
+      opacity: 0.75;
+    }
+  </style>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "./node_modules/three/build/three.module.js"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div class="hud">
+    <h1>Low-poly fox</h1>
+    <p>Drag to orbit · pinch or scroll to zoom</p>
+  </div>
+
+  <script type="module">
+    import * as THREE from 'three';
+
+    // ---- Constants -------------------------------------------------------
+
+    const SKY_COLOR = 0x9bd4f2;
+    const GROUND_COLOR = 0xa9cf7e;
+    const ORANGE = 0xe07a2f;
+    const CREAM = 0xfbf3e6;
+    const DARK = 0x2b2420;
+    const ROCK_COLOR = 0x9aa3a8;
+
+    const FOX_CENTER = new THREE.Vector3(0, 1.0, 0);
+    const FOX_BOUND_RADIUS = 2.3; // bounding sphere used to frame the fox
+    const VIEW_FOV_DEG = 35;
+
+    const PHI_MIN = 0.2;          // rad from straight-down view
+    const PHI_MAX = 1.45;         // stays above the ground
+    const ZOOM_MIN = 0.5;         // multiples of the fit distance
+    const ZOOM_MAX = 1.8;
+    const ROTATE_SPEED = 0.006;   // rad per pixel dragged
+    const WHEEL_SPEED = 0.0012;
+
+    const BLINK_DURATION = 0.14;  // seconds
+    const BLINK_MIN_GAP = 2.0;
+    const BLINK_RANDOM_GAP = 3.0;
+    const EYE_CLOSED_SCALE = 0.1;
+
+    // ---- Renderer, scene, camera ----------------------------------------
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFShadowMap;
+    document.body.appendChild(renderer.domElement);
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(SKY_COLOR);
+    scene.fog = new THREE.Fog(SKY_COLOR, 14, 34);
+
+    const camera = new THREE.PerspectiveCamera(VIEW_FOV_DEG, 1, 0.1, 100);
+
+    // ---- Lights and ground ----------------------------------------------
+
+    scene.add(new THREE.HemisphereLight(0xeaf6ff, 0x7d9a5a, 1.1));
+
+    const sun = new THREE.DirectionalLight(0xfff4e0, 2.0);
+    sun.position.set(4, 8, 5);
+    sun.castShadow = true;
+    sun.shadow.mapSize.set(2048, 2048);
+    sun.shadow.camera.left = -4;
+    sun.shadow.camera.right = 4;
+    sun.shadow.camera.top = 4;
+    sun.shadow.camera.bottom = -4;
+    sun.shadow.camera.near = 1;
+    sun.shadow.camera.far = 25;
+    sun.shadow.radius = 4;
+    sun.shadow.bias = -0.0005;
+    sun.shadow.normalBias = 0.03;
+    scene.add(sun);
+
+    const ground = new THREE.Mesh(
+      new THREE.CircleGeometry(12, 32),
+      new THREE.MeshStandardMaterial({ color: GROUND_COLOR, roughness: 1, flatShading: true })
+    );
+    ground.rotation.x = -Math.PI / 2;
+    ground.receiveShadow = true;
+    scene.add(ground);
+
+    const rockMaterial = new THREE.MeshStandardMaterial({ color: ROCK_COLOR, roughness: 0.9, flatShading: true });
+    const ROCKS = [
+      { x: -1.9, z: 1.6, size: 0.35, spin: 0.4 },
+      { x: 2.1, z: -0.9, size: 0.26, spin: 1.2 },
+      { x: 1.3, z: 2.4, size: 0.2, spin: 2.1 }
+    ];
+    for (const rock of ROCKS) {
+      const mesh = new THREE.Mesh(new THREE.DodecahedronGeometry(rock.size, 0), rockMaterial);
+      mesh.position.set(rock.x, rock.size * 0.4, rock.z);
+      mesh.rotation.set(0.4, rock.spin, 0.2);
+      mesh.scale.y = 0.6;
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      scene.add(mesh);
+    }
+
+    // ---- Fox -------------------------------------------------------------
+
+    const orangeMat = new THREE.MeshStandardMaterial({ color: ORANGE, roughness: 0.75, flatShading: true });
+    const creamMat = new THREE.MeshStandardMaterial({ color: CREAM, roughness: 0.7, flatShading: true });
+    const darkMat = new THREE.MeshStandardMaterial({ color: DARK, roughness: 0.6, flatShading: true });
+    const shineMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+
+    function part(geometry, material, position = [0, 0, 0], scale = [1, 1, 1]) {
+      const mesh = new THREE.Mesh(geometry, material);
+      mesh.position.set(...position);
+      mesh.scale.set(...scale);
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      return mesh;
+    }
+
+    function pivot(position, parent) {
+      const group = new THREE.Group();
+      group.position.set(...position);
+      parent.add(group);
+      return group;
+    }
+
+    const fox = new THREE.Group();
+    scene.add(fox);
+
+    // Body (breathes)
+    const bodyGroup = pivot([0, 0, 0], fox);
+    bodyGroup.add(part(new THREE.SphereGeometry(0.75, 10, 7), orangeMat, [0, 1.15, 0], [1.05, 0.72, 1.55]));
+    bodyGroup.add(part(new THREE.SphereGeometry(0.5, 8, 6), creamMat, [0, 0.92, 0.85], [0.7, 0.55, 0.8]));
+
+    // Head (turns and nods)
+    const HEAD_BASE_Y = 1.6;
+    const head = pivot([0, HEAD_BASE_Y, 1.05], fox);
+    head.add(part(new THREE.SphereGeometry(0.5, 10, 8), orangeMat, [0, 0, 0], [1, 0.88, 0.95]));
+    head.add(part(new THREE.SphereGeometry(0.3, 8, 6), creamMat, [0, -0.2, 0.2], [1.1, 0.7, 0.9]));
+
+    const snoutGeometry = new THREE.ConeGeometry(0.2, 0.55, 6);
+    snoutGeometry.rotateX(Math.PI / 2); // tip points along +z
+    head.add(part(snoutGeometry, orangeMat, [0, -0.08, 0.5]));
+    head.add(part(new THREE.SphereGeometry(0.07, 6, 5), darkMat, [0, -0.06, 0.78]));
+
+    // Ears (small twitch)
+    const earGeometry = new THREE.ConeGeometry(0.2, 0.55, 4);
+    const earTipGeometry = new THREE.ConeGeometry(0.06, 0.14, 4);
+    const ears = [-1, 1].map((side) => {
+      const ear = pivot([side * 0.26, 0.36, -0.02], head);
+      ear.rotation.z = -side * 0.2;
+      ear.rotation.x = -0.15;
+      ear.add(part(earGeometry, orangeMat, [0, 0.27, 0]));
+      ear.add(part(earTipGeometry, darkMat, [0, 0.48, 0]));
+      return ear;
+    });
+
+    // Eyes (blink by squashing the group)
+    const eyes = [-1, 1].map((side) => {
+      const eye = pivot([side * 0.22, 0.1, 0.4], head);
+      eye.add(part(new THREE.SphereGeometry(0.075, 6, 5), darkMat, [0, 0, 0], [1, 1.1, 0.6]));
+      eye.add(part(new THREE.SphereGeometry(0.02, 4, 3), shineMat, [0.025, 0.03, 0.05]));
+      return eye;
+    });
+
+    // Legs (pivot at the hip)
+    const legGeometry = new THREE.CylinderGeometry(0.14, 0.12, 0.5, 6);
+    const shinGeometry = new THREE.CylinderGeometry(0.12, 0.11, 0.3, 6);
+    const pawGeometry = new THREE.SphereGeometry(0.17, 6, 5);
+    const HIP_Y = 0.9;
+    const LEG_HIPS = [
+      [-0.32, HIP_Y, 0.75],
+      [0.32, HIP_Y, 0.75],
+      [-0.32, HIP_Y, -0.7],
+      [0.32, HIP_Y, -0.7]
+    ];
+    for (const hip of LEG_HIPS) {
+      const leg = pivot(hip, fox);
+      leg.add(part(legGeometry, orangeMat, [0, -0.25, 0]));
+      leg.add(part(shinGeometry, darkMat, [0, -0.6, 0]));
+      leg.add(part(pawGeometry, darkMat, [0, -0.8, 0.06], [1, 0.6, 1.35]));
+    }
+
+    // Bushy tail: three chained segments, each a pivot that sways
+    const tailRoot = pivot([0, 1.2, -1.0], fox);
+    tailRoot.rotation.x = 0.25; // lifted up and away from the body
+    tailRoot.add(part(new THREE.SphereGeometry(0.3, 8, 6), orangeMat, [0, 0, -0.3], [1, 1, 1.5]));
+    const tailMid = pivot([0, 0, -0.6], tailRoot);
+    tailMid.add(part(new THREE.SphereGeometry(0.36, 8, 6), orangeMat, [0, 0, -0.35], [1, 1, 1.45]));
+    const tailTip = pivot([0, 0, -0.7], tailMid);
+    tailTip.add(part(new THREE.SphereGeometry(0.32, 8, 6), orangeMat, [0, 0, -0.3], [1, 1, 1.4]));
+    tailTip.add(part(new THREE.SphereGeometry(0.25, 7, 5), creamMat, [0, 0, -0.75], [1, 1, 1.1]));
+
+    // ---- Framing and orbit controls -------------------------------------
+
+    const orbit = {
+      theta: 0.5,     // azimuth around the fox
+      phi: 1.25,      // polar angle from straight up
+      zoom: 1,        // multiple of the fit distance
+      fit: 8          // distance that frames the fox, set on resize
+    };
+
+    function fitDistance(aspect) {
+      const halfVertical = THREE.MathUtils.degToRad(VIEW_FOV_DEG / 2);
+      const halfHorizontal = Math.atan(Math.tan(halfVertical) * aspect);
+      return FOX_BOUND_RADIUS / Math.sin(Math.min(halfVertical, halfHorizontal));
+    }
+
+    function applyOrbit() {
+      const radius = orbit.fit * orbit.zoom;
+      const sinPhi = Math.sin(orbit.phi);
+      camera.position.set(
+        FOX_CENTER.x + radius * sinPhi * Math.sin(orbit.theta),
+        FOX_CENTER.y + radius * Math.cos(orbit.phi),
+        FOX_CENTER.z + radius * sinPhi * Math.cos(orbit.theta)
+      );
+      camera.lookAt(FOX_CENTER);
+    }
+
+    function zoomBy(factor) {
+      orbit.zoom = THREE.MathUtils.clamp(orbit.zoom * factor, ZOOM_MIN, ZOOM_MAX);
+    }
+
+    const canvas = renderer.domElement;
+    const pointers = new Map();
+    let pinchSpan = 0;
+
+    function currentPinchSpan() {
+      const [a, b] = pointers.values();
+      return Math.hypot(a.x - b.x, a.y - b.y);
+    }
+
+    canvas.addEventListener('pointerdown', (event) => {
+      canvas.setPointerCapture(event.pointerId);
+      pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+      if (pointers.size === 2) pinchSpan = currentPinchSpan();
+    });
+
+    canvas.addEventListener('pointermove', (event) => {
+      const previous = pointers.get(event.pointerId);
+      if (!previous) return;
+      pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+
+      if (pointers.size === 1) {
+        orbit.theta -= (event.clientX - previous.x) * ROTATE_SPEED;
+        orbit.phi = THREE.MathUtils.clamp(
+          orbit.phi - (event.clientY - previous.y) * ROTATE_SPEED,
+          PHI_MIN,
+          PHI_MAX
+        );
+      } else if (pointers.size === 2) {
+        const span = currentPinchSpan();
+        if (span > 0 && pinchSpan > 0) zoomBy(pinchSpan / span);
+        pinchSpan = span;
+      }
+    });
+
+    function endPointer(event) {
+      pointers.delete(event.pointerId);
+      pinchSpan = 0;
+      if (canvas.hasPointerCapture(event.pointerId)) {
+        canvas.releasePointerCapture(event.pointerId);
+      }
+    }
+    canvas.addEventListener('pointerup', endPointer);
+    canvas.addEventListener('pointercancel', endPointer);
+
+    canvas.addEventListener('wheel', (event) => {
+      event.preventDefault();
+      zoomBy(Math.exp(event.deltaY * WHEEL_SPEED));
+    }, { passive: false });
+
+    // ---- Resize ----------------------------------------------------------
+
+    function handleResize() {
+      const width = window.innerWidth;
+      const height = window.innerHeight;
+      renderer.setSize(width, height);
+      camera.aspect = width / height;
+      camera.updateProjectionMatrix();
+      orbit.fit = fitDistance(camera.aspect); // user zoom is kept as a ratio
+    }
+    window.addEventListener('resize', handleResize);
+    handleResize();
+
+    // ---- Idle animation --------------------------------------------------
+
+    const startTime = performance.now();
+    let nextBlinkAt = 1.5;
+
+    function animateFox(t) {
+      const breath = Math.sin(t * 1.9);
+
+      // Breathing: body swells up and out slightly
+      bodyGroup.scale.set(1 - 0.006 * breath, 1 + 0.018 * breath, 1 - 0.006 * breath);
+      head.position.y = HEAD_BASE_Y + 0.01 * breath;
+
+      // Head turns slowly left and right, with a small nod
+      head.rotation.y = 0.32 * Math.sin(t * 0.45) + 0.05 * Math.sin(t * 1.3);
+      head.rotation.x = 0.05 * Math.sin(t * 0.9);
+
+      // Ears twitch
+      ears[0].rotation.x = -0.15 + 0.05 * Math.sin(t * 2.1);
+      ears[1].rotation.x = -0.15 + 0.05 * Math.sin(t * 2.1 + 0.8);
+
+      // Tail sways, each segment lagging the one before
+      tailRoot.rotation.y = 0.35 * Math.sin(t * 1.6);
+      tailRoot.rotation.x = 0.25 + 0.05 * Math.sin(t * 0.8);
+      tailMid.rotation.y = 0.2 * Math.sin(t * 1.6 - 0.7);
+      tailTip.rotation.y = 0.18 * Math.sin(t * 1.6 - 1.4);
+
+      // Blink at random intervals
+      if (t >= nextBlinkAt + BLINK_DURATION) {
+        nextBlinkAt = t + BLINK_MIN_GAP + Math.random() * BLINK_RANDOM_GAP;
+      }
+      const blinking = t >= nextBlinkAt && t < nextBlinkAt + BLINK_DURATION;
+      for (const eye of eyes) {
+        eye.scale.y = blinking ? EYE_CLOSED_SCALE : 1;
+      }
+    }
+
+    // ---- Loop ------------------------------------------------------------
+
+    function frame() {
+      const t = (performance.now() - startTime) / 1000;
+      animateFox(t);
+      applyOrbit();
+      renderer.render(scene, camera);
+      requestAnimationFrame(frame);
+    }
+    frame();
+  </script>
+</body>
+</html>
