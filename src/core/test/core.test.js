@@ -114,3 +114,16 @@ test('cli: start, tier, next, status, done in one run', () => {
   assert.strictEqual(cli.main(['status'], d), 'No task open.');
   assert.match(cli.main(['start', 'card', '--issue', '7'], d), /build · approved/);
 });
+
+test('cli: next measures the tier from the changed files and raises it, never lowers it; report holds numbers only', () => {
+  const cp = require('child_process'); const d = tmp(); const git = (...a) => cp.spawnSync('git', ['-c', 'user.email=a@b', '-c', 'user.name=t'].concat(a), { cwd: d });
+  fs.writeFileSync(d + '/a.txt', '1'); git('init', '-q'); git('add', '-A'); git('commit', '-qm', 'x');
+  cli.main(['start', 'private words', '--issue', '5', '--tier', '0'], d);
+  for (const f of ['b', 'c', 'd']) fs.writeFileSync(d + '/' + f + '.txt', f);
+  const out = cli.main(['next'], d); assert.match(out, /grew from 0 to 2 \(3 files\)/);
+  assert.strictEqual(S.read(d).tier, 2);
+  cli.main(['done'], d);
+  const r = JSON.parse(cli.main(['report'], d));
+  assert.strictEqual(r.tasks, 1); assert.strictEqual(r.tierGrew, 1); assert.deepStrictEqual(r.byTier, { 2: 1 });
+  assert.ok(!fs.readFileSync(d + '/.agentio/report.json', 'utf8').includes('private words'), 'no task text in the report');
+});

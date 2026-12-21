@@ -17,13 +17,15 @@ time the user asks.
 1. Read the project's decisions first: `docs/decisions/INDEX.md` (and the kit's own `docs/decisions/`). Never re-propose a
    rejected option unless new evidence says otherwise; then name the record and say what changed.
 2. Read the sources in `sources.json`, in order (primary sources first). Look at what is new in the last 7 to 14 days.
-3. Read the pace of the last tasks (`.agentio/log.jsonl`, where it exists). A time sink that repeats may become one kit-wide proposal (a self-check line, a test split); never one that drops a review, a test or the owner's approval.
+3. Read the pace of the last tasks: run `node src/core/cli.js report` (numbers only) and read `.agentio/report.json`, else `.agentio/log.jsonl` where it exists. A time sink that repeats may become one kit-wide proposal (a self-check line, a test split); never one that drops a review, a test or the owner's approval.
 4. Check every item of `depends-on.md` against what you read: a hook event, an input field, a settings key, a frontmatter
    field, how skills and agent descriptions load, the model aliases in `team/models.json`. A change to one of those comes first.
 5. Write the report (below). Then mark the run: `node .claude/factory/cli.js weekly-check done`. If the sources could not be
    read (offline, an error): `node .claude/factory/cli.js weekly-check failed` and say so in one line; it stays due.
 
 ## The report
+
+- Every proposed change carries two lines: `Predicts:` the effect you expect, and `Check:` how it will be seen later. A proposal with no prediction is not made.
 
 - At most 200 words, in the language of `config.language` (agentio.config.json).
 - Top line: the most important thing, or "nothing new that changes anything".

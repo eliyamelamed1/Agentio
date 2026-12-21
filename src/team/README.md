@@ -11,8 +11,8 @@ A role is a sub-agent only when it needs its own context, fewer tools, another m
 | role | when | model | applies | writes | reviews |
 |---|---|---|---|---|---|
 | builder | Spawn for one approved task of the plan, in its own context: builds it test-first on the model its task row passes, server or client. Never reviews its own work. | per task (MODELS.md) | code only | code, tests | — |
-| codebase-owner | Spawn fresh at the review step of every code task: reviews code and tests it did not write, for correctness, security and kit rules, and writes the signed review record. | Opus · high | code only | — | code, tests |
-| definition-checker | Spawn fresh before planning, to score how well a task is defined, and as plan critic: value, acceptance, risks, token cost. Writes only its signed record. | Opus · medium | any task | — | plan |
+| codebase-owner | Spawn fresh at the review step of every code task: reviews code and tests it did not write, for correctness, security and kit rules, and reports findings. | Sonnet · high | code only | — | code, tests |
+| definition-checker | Spawn fresh before planning, to score how well a task is defined, and as plan critic: value, acceptance, risks, token cost. Writes only its record. | Opus · medium | any task | — | plan |
 | research-auditor | Spawn fresh at the review step of a research task, to check every claim of a result it did not write; also at a task's close, to measure the research used. | Sonnet · low | any task | — | result |
 | researcher | Spawn to answer one research question that needs much reading: sourced, bottom line first, every claim checked. Never reviews its own result. | Sonnet · medium | any task | result | — |
 | user-advocate | Spawn fresh to use a page or flow as its users would, by clicking, on phone and desktop: after a visible change and before a release. Changes nothing in the project; writes only its record. | Sonnet · medium | any task | — | page |

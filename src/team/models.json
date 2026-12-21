@@ -7,7 +7,7 @@
     "verify": { "model": "sonnet", "effort": "low", "when": "A verify run or a status audit that follows a script" },
     "research": { "model": "sonnet", "effort": "medium", "when": "Research, docs, proposals, briefs, walkthroughs" },
     "build": { "model": "sonnet", "effort": "high", "when": "A well-specified build: one screen, route or component from a clear spec" },
-    "review": { "model": "opus", "effort": "high", "when": "The main code review of a change: a reviewer that has the whole diff and judges it" },
+    "review": { "model": "sonnet", "effort": "high", "when": "The main code review of a change: a reviewer that has the whole diff and judges it. Spawn it with model opus when the diff touches securityPaths" },
     "recheck": { "model": "sonnet", "effort": "medium", "when": "A narrow re-check: did this fix close this finding? Not a new review" },
     "coordinate": { "model": "opus", "effort": "medium", "when": "Steering and judging: running the team, scoring a task definition, planning tests" },
     "design": { "model": "opus", "effort": "high", "when": "Design across modules; domain rules where subtle mistakes hide; data model, migrations, prompts" },

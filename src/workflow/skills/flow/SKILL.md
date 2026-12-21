@@ -13,12 +13,14 @@ Commands (run from the repo root): `node src/core/cli.js <verb>`
 |---|---|
 | `start "<task>"` | Open the task. Phase: interview. A card already approved: `start "<task>" --issue N` begins in build. |
 | `tier <files> <risk yes\|no> <clear yes\|no> [steps]` | Task tier 0/1/2 from fixed rules. Say it in the plan. |
-| `next` | Move to the next phase: interview, plan, build, ship. Leaving plan needs the owner's "go". |
+| `next` | Move to the next phase: interview, plan, build, ship. Leaving plan needs the owner's "go". Leaving build measures the changed files; the tier only goes up, and it says so. |
 | `status` | Print the phase line. |
-| `done` | Close the task. |
+| `done` | Close the task; logs tier and minutes. |
+| `report` | Anonymized numbers of the log (counts and medians, no text) to `.agentio/report.json`. Nothing is sent. |
 
 ## Before "go"
 
+0. Tier 0 (small, clear, no risk, one or two files): no interview, no plan. `start "<task>" --approved`, then work as below.
 1. `start`. Read `docs/README.md` and `docs/decisions/INDEX.md`: never ask what is decided.
 2. Interview: ask only what the repo and the docs cannot answer. Few, concrete questions.
 3. Plan: goal, files, tests, risks, tier. Short. Docs may change; project files may not.
@@ -26,13 +28,13 @@ Commands (run from the repo root): `node src/core/cli.js <verb>`
 
 ## After "go"
 
-Work alone to the end: tests first for logic, build, run the repo's tests until green, commit, push the task branch. Decide unclear points yourself and write the choice in the commit or a decision record. Never ask the owner, never wait. Then `done`.
+Work alone to the end: tests first for logic, build, run only the tests of the files you changed until green (the full suite is GitHub's), commit, push the task branch. Decide unclear points yourself and write the choice in the commit or a decision record. Never ask the owner, never wait. Then `done`.
 
 The hook blocks five things only: secrets and env files, push to main or develop, force push, deleting the root, skipped tests or a bypassed git hook. If one blocks, take the safe way round it; do not retry the same call.
 
 ## Roles (fresh agents, never the one that wrote the work)
 
-- Before `done`, tier 1 and 2: spawn `codebase-owner` on the diff; fix what it finds. Tier 0: skip.
+- Before `done`, tier 1 and 2: spawn `codebase-owner` on the diff (the model `src/team/models.json` gives a diff that touches securityPaths), one round; it also lists each removed or changed test line and what that leaves unchecked. Tier 0: skip.
 - A research task: `researcher` answers, `research-auditor` checks every claim before `done`.
 - A change the owner will see on a screen: `user-advocate` clicks through it first.
 

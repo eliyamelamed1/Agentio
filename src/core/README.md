@@ -8,6 +8,7 @@ One owner approval, then the agent works alone to the end. The only hard rules a
 | `hook.js` | The one hook. On a prompt: the owner's whole message `go` approves, the reply is one phase line. On a tool call: the safety rules, and no project file changes before approval (docs/ stays free). |
 | `safety.js` | The five rules: secrets and .env files; push to main or develop; force push; deleting the root or home; skipped tests or a bypassed git hook. Best effort on shell text, the shell is not a sandbox. |
 | `cli.js` | `start`, `tier`, `next`, `status`, `done`. A card already approved: `start "<task>" --issue N` begins in build. |
+| `report.js` | The anonymized numbers of the log (counts, medians; no text): `cli.js report`. Sending them is a separate step. |
 | `tier.js` | Task tier 0/1/2 from fixed rules. |
 | `log.js` | Telemetry events to `.agentio/log.jsonl`. Central reporting reads it later (issue 157). |
 
