@@ -1,6 +1,6 @@
 {
   "home": true,
-  "_help": "Agentio settings for this repo. Fill in what you use, leave the rest. commands: how to run checks (null = not used). urls.testSite: the site the QA roles walk (null = none). paths: where code, tests and docs (decisions, plans, the system guide) live. branches: your trunk and your integration branch. language: language of what the agent writes to you. tracker: null, or the name of your ticket tool. factory: the add-on for cards (factory/README.md), off unless enabled is true: cardsDir (default backlog), tiers (null = factory/templates/risk-tiers.json), tracker (null, or { \"type\": \"jira\", \"baseUrl\", \"project\", \"statusMap\", \"userEnv\", \"tokenEnv\" }: the NAMES of the environment variables that hold the user and the token, never the token), weeklyCheck.everyDays (default 7). contextBudget.alwaysLoadedTotalChars: the most all skill and agent names + descriptions may total together; node install.js --check prints the current total against it, as a warning only. vendor: the third-party skills from vendor/ to install as skills in .claude/skills/<name>/, e.g. [\"task-observer\", \"grill-me\"] (default none; every installed skill adds an always-loaded description; the names are in vendor/sources.json). The guides in .claude/skills/ and the roles in .claude/agents/ read these values as {{config.<key>}}: a null value shows as (not set). evals.casesDirs: folders (relative to this repo) holding your own eval cases in the formats of evals/CASES.md.",
+  "_help": "Agentio settings for this repo. Fill in what you use, leave the rest. commands: how to run checks (null = not used). urls.testSite: the site the QA roles walk (null = none). paths: where code, tests and docs (decisions, plans, the system guide) live. branches: your trunk and your integration branch. language: language of what the agent writes to you. tracker: null, or the name of your ticket tool. factory: the add-on for cards (factory/README.md), off unless enabled is true: cardsDir (default backlog), tiers (null = factory/templates/risk-tiers.json), tracker (null, or { \"type\": \"jira\", \"baseUrl\", \"project\", \"statusMap\", \"userEnv\", \"tokenEnv\" }: the NAMES of the environment variables that hold the user and the token, never the token), weeklyCheck.everyDays (default 7). contextBudget.alwaysLoadedTotalChars: the most all skill and agent names + descriptions may total together; node install.js --check prints the current total against it, as a warning only. vendor: the third-party skills from vendor/ to install as skills in .claude/skills/<name>/, e.g. [\"task-observer\", \"grill-me\"] (default none; every installed skill adds an always-loaded description; the names are in vendor/sources.json). The guides in .claude/skills/ and the roles in .claude/agents/ read these values as {{config.<key>}}: a null value shows as (not set). telemetry.repo: the owner's private repo (owner/name) that `node src/core/cli.js send` ships the anonymized report archive to; null keeps it on this machine. evals.casesDirs: folders (relative to this repo) holding your own eval cases in the formats of evals/CASES.md.",
   "commands": {
     "test": "node run-tests.js",
     "typecheck": null,
@@ -41,8 +41,13 @@
       "everyDays": 7
     }
   },
-  "vendor": ["update-design-log"],
+  "vendor": [
+    "update-design-log"
+  ],
   "evals": {
     "casesDirs": []
+  },
+  "telemetry": {
+    "repo": null
   }
 }

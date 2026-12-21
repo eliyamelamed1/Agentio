@@ -4,7 +4,7 @@
 //   start "<task>" [--issue N] [--approved] [--tier N]   open a task (a card already approved starts in build)
 //   tier <files> <risk yes|no> <clear yes|no> [steps]    the task tier from the fixed rules
 //   next                                                 interview -> plan -> build -> ship (leaving plan needs approval)
-//   status | done | report                              report: anonymized numbers of the log, written to .agentio/report.json (nothing is sent)
+//   status | done | report | send                       report: anonymized numbers to .agentio/report.json and the archive; send: the archive to the telemetry repo
 const fs = require('fs'); const path = require('path'); const cp = require('child_process');
 const S = require('./state'); const log = require('./log'); const { tierFor } = require('./tier'); const R = require('./report');
 const RISKY = /^(src\/core\/|src\/guards\/|install\.js$|\.github\/|\.env)/; // the kit's own safety code, CI and env files
@@ -45,9 +45,10 @@ function main(argv, project) {
     fs.appendFileSync(path.join(project, '.agentio', 'reports.jsonl'), JSON.stringify(Object.assign({ at: new Date().toISOString() }, r)) + '\n'); // the local archive, sent to the private repo later (issue 157)
     return JSON.stringify(r);
   }
+  if (verb === 'send') return require('./send').send(project).line;
   if (verb === 'status') return S.line(S.read(project)) || 'No task open.';
   if (verb === 'done') { const s = S.done(project); if (s) log.event(project, 'done', { task: s.task, tier: s.tier, issue: s.issue, minutes: s.startedAt ? Math.round((Date.now() - Date.parse(s.startedAt)) / 60000) : undefined }); return s ? 'Done: ' + s.task : 'No task open.'; }
-  throw new Error('usage: start | tier | next | status | done | report');
+  throw new Error('usage: start | tier | next | status | done | report | send');
 }
 
 if (require.main === module) {

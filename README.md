@@ -35,7 +35,7 @@ Where it is going: [docs/VISION.md](docs/VISION.md). Why it is built the way it 
 - Five safety rules, and nothing else blocks: secrets and env files; a push to main or develop; a force push; deleting the root or home; skipped tests or a bypassed git hook. The shell is not a sandbox: these are best effort on the command text.
 - State is one file, `.agentio/state.json`, never committed. Events go to `.agentio/log.jsonl`.
 - Task tier 0, 1 or 2 from fixed rules: `node src/core/cli.js tier <files> <risk> <clear> [steps]`. It is measured again when build ends (changed files, risky paths) and only goes up. Tier 0 skips the interview and plan.
-- Numbers: `node src/core/cli.js report` writes counts and medians (no text) to `.agentio/report.json`; `node src/scripts/improve.js` turns them into propose-only suggestions, each with a prediction and how to check it. Nothing is sent anywhere.
+- Numbers: `node src/core/cli.js report` writes counts and medians (no text) to `.agentio/report.json`; `node src/scripts/improve.js` turns them into propose-only suggestions, each with a prediction and how to check it. Nothing is sent anywhere until `telemetry.repo` names the owner's private repo; then `node src/core/cli.js send` ships the archive, and `node src/scripts/improve.js --archive <clone>/reports` proposes over all projects.
 - Review: before `done` the skill spawns a fresh `codebase-owner` (tier 1 and 2); research tasks use `researcher` + `research-auditor`; visible changes `user-advocate`.
 
 ## factory in short
