@@ -1,6 +1,6 @@
 ---
 name: flow
-description: Interview and plan until the owner types go, then work alone to the end. Start it unasked for a feature, cross-file change, risky fix, refactor, research, design; /flow. Not for quick questions.
+description: Interview and plan until the owner types go, then work alone to the end. Start it unasked for a change over several files, a risky or unclear one, research, design; /flow. Not for quick questions or a one-file change.
 ---
 
 # /flow
@@ -34,7 +34,7 @@ The hook blocks five things only: secrets and env files, push to main or develop
 
 ## Roles (fresh agents, never the one that wrote the work)
 
-- Before `done`, tier 1 and 2: spawn `codebase-owner` on the diff (the model `src/team/models.json` gives a diff that touches securityPaths), one round; it also lists each removed or changed test line and what that leaves unchecked. Tier 0: skip.
+- Before `done`, tier 2 only: spawn `codebase-owner` on the diff (the model `src/team/models.json` gives a diff that touches securityPaths), one round; it also lists each removed or changed test line and what that leaves unchecked. Tier 0 and 1: no reviewer; run the changed tests and read your own diff once.
 - A research task: `researcher` answers, `research-auditor` checks every claim before `done`.
 - A change the owner will see on a screen: `user-advocate` clicks through it first.
 
