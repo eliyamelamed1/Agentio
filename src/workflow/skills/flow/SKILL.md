@@ -13,9 +13,10 @@ Commands (run from the repo root): `node src/core/cli.js <verb>`
 |---|---|
 | `start "<task>"` | Open the task. Phase: interview. A card already approved: `start "<task>" --issue N` begins in build. |
 | `tier <files> <risk yes\|no> <clear yes\|no> [steps]` | Task tier 0/1/2 from fixed rules. Say it in the plan. |
-| `next` | Move to the next phase: interview, plan, build, ship. Leaving plan needs the owner's "go". |
+| `next` | Move to the next phase: interview, plan, build, ship. Leaving plan needs the owner's "go". Leaving build measures the changed files; the tier only goes up, and it says so. |
 | `status` | Print the phase line. |
-| `done` | Close the task. |
+| `done` | Close the task; logs tier and minutes. |
+| `report` | Anonymized numbers of the log (counts and medians, no text) to `.agentio/report.json`. Nothing is sent. |
 
 ## Before "go"
 
