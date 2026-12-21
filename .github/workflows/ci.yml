@@ -16,6 +16,21 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  # Every pull request into develop leaves its tl;dr: a new or changed record in docs/decisions/. Label `no-record` skips it.
+  decision-record:
+    if: github.event_name == 'pull_request' && github.base_ref == 'develop' && !contains(github.event.pull_request.labels.*.name, 'no-record')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: A record in docs/decisions/ is added or changed
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          if git diff --name-only "$BASE"...HEAD -- docs/decisions/ | grep -v 'INDEX.md$' | grep -q .; then echo "record found"; else
+            echo "::error::No record in docs/decisions/. Write the session's tl;dr record (flow skill), or add the label no-record."; exit 1; fi
+
   ci:
     name: ci (${{ matrix.os }}, node ${{ matrix.node }})
     runs-on: ${{ matrix.os }}
