@@ -62,6 +62,10 @@ github.com/neondatabase/agent-skills · Apache-2.0 · src/vendor/neondatabase/LI
   neon · Apache-2.0 · src/vendor/neondatabase/neon
   neon-postgres · Apache-2.0 · src/vendor/neondatabase/neon-postgres
 
+github.com/orrozen/cdd-starter · MIT · src/vendor/orrozen/LICENSE
+  Copyright (c) 2026 Or Rozenzweig
+  update-design-log · MIT · src/vendor/orrozen/update-design-log
+
 github.com/rebelytics/one-skill-to-rule-them-all · CC-BY-4.0 · src/vendor/rebelytics/LICENSE
   Copyright (c) 2026 Eoghan Henn / rebelytics.com (as stated in the upstream README)
   task-observer · CC-BY-4.0 · src/vendor/rebelytics/task-observer

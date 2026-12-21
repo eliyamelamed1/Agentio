@@ -133,6 +133,7 @@ Other people's skills live in [`src/vendor/`](src/vendor/), one folder per autho
 | writing-for-agents | MIT | src/vendor/mattpocock/writing-for-agents | with the flow |
 | neon | Apache-2.0 | src/vendor/neondatabase/neon | opt-in |
 | neon-postgres | Apache-2.0 | src/vendor/neondatabase/neon-postgres | opt-in |
+| update-design-log | MIT | src/vendor/orrozen/update-design-log | opt-in |
 | task-observer | CC-BY-4.0 | src/vendor/rebelytics/task-observer | opt-in |
 | impeccable | Apache-2.0 | https://github.com/pbakaus/impeccable/tree/fd00b34ef636a3b69b82e500b18370664dc9274e/.claude/skills/impeccable | link only |
 | neon-ai-gateway | Apache-2.0 | https://github.com/neondatabase/agent-skills/tree/main/skills/neon-ai-gateway | link only |
