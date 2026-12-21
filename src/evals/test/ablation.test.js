@@ -3,13 +3,15 @@
 // can run it later without finding a case that does not exist or a guide a role never loads. The cut rule is a function, tested on made-up scores.
 const test = require('node:test'); const assert = require('node:assert');
 const fs = require('fs'); const path = require('path');
-const ROOT = path.resolve(__dirname, '..', '..', '..'); const A = require(path.join(ROOT, 'src', 'evals', 'ablation.js')); const C = require(path.join(ROOT, 'src', 'guards', 'context.js'));
+const ROOT = path.resolve(__dirname, '..', '..', '..'); const A = require(path.join(ROOT, 'src', 'evals', 'ablation.js'));
+// What a role loads: the guides (src/guides/<name>) its role file names in backticks.
+const rolesOf = () => Object.fromEntries(fs.readdirSync(path.join(ROOT, 'src', 'team', 'roles')).filter((f) => /\.md$/.test(f)).map((f) => { const t = fs.readFileSync(path.join(ROOT, 'src', 'team', 'roles', f), 'utf8'); const guides = Array.from(new Set(Array.from(t.matchAll(/`([a-z0-9]+(?:-[a-z0-9]+)*)`/g), (m) => m[1]))).filter((g) => fs.existsSync(path.join(ROOT, 'src', 'guides', g, 'SKILL.md'))); return [f.replace(/\.md$/, ''), { name: f.replace(/\.md$/, ''), guides }]; }));
 const spec = JSON.parse(fs.readFileSync(path.join(ROOT, 'src', 'evals', 'ablation-spec.json'), 'utf8'));
 
 test('the spec: two sides, blind, at least 3 runs per side, only existing cases, trims only of guides the role loads', () => {
   assert.deepEqual(Object.keys(spec.sides).sort(), ['A', 'B']); assert.equal(spec.sides.A.kit, 'full'); assert.equal(spec.sides.B.kit, 'trimmed');
   assert.equal(spec.blind, true); assert.ok(spec.runsPerSide >= 3); assert.equal(spec.run, 'by the owner, later: this change does not run it');
-  const roles = Object.fromEntries(C.measure(ROOT).roles.map((r) => [r.name, r]));
+  const roles = rolesOf();
   assert.ok(Object.keys(spec.cases).length >= 3);
   for (const [id, role] of Object.entries(spec.cases)) { assert.ok(fs.existsSync(path.join(ROOT, 'src', 'evals', 'cases', 'full', id, 'case.json')), id); assert.ok(roles[role], role); }
   for (const [role, drop] of Object.entries(spec.sides.B.trim)) { assert.ok(roles[role], role); for (const g of drop) assert.ok(roles[role].guides.includes(g), role + ' does not load ' + g); }

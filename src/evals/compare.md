@@ -60,6 +60,6 @@ runs are averaged.
 
 ## What it cannot tell
 
-One or two runs per side per task is a small sample: a model differs run to run, so a 3–2 result is a hint, not proof. The tasks are small
+Judge at least 10 runs, with the order of X and Y swapped on half of them, and report how often the verdict flips (13.6% in the 12-18 measurement, docs/meta-harness-2026-12-18.md). One or two runs per side per task is a small sample: a model differs run to run, so a 3–2 result is a hint, not proof. The tasks are small
 (the flow is built for larger work, where its plan and review should matter more). The stand-in owner always approves: a real owner
 who sends a plan back is not measured. The first result: [docs/flow-vs-prompt-2026-12-16.md](../../docs/flow-vs-prompt-2026-12-16.md). The judge sees only the diff, not how the work went.

@@ -2,12 +2,6 @@
   "_help": "Files allowed to hold a private-fact pattern. Each entry names the path, the pattern, the exact line it covers (line = the text, lineRe = a regex; anyLine: true only for a whole file) and a reason. Keep it short: a guide never goes here. An entry that matches nothing fails the scan.",
   "allow": [
     {
-      "path": "docs/overview.html",
-      "pattern": "owner-name",
-      "lineRe": "^(<pre>)?git clone https://github\\.com/eliyamelamed1/Agentio",
-      "reason": "The clone URL of this repo (it lives under the owner's account), as in the README."
-    },
-    {
       "path": "README.md",
       "pattern": "owner-name",
       "line": "MIT © 2026 Eliya Melamed",
@@ -26,42 +20,6 @@
       "reason": "The CI badge URL of this repo (it lives under the owner's account; update it when the repo is renamed)."
     },
     {
-      "path": "**/hooks/flow-lib.js",
-      "pattern": "hebrew",
-      "lineRe": "^const APPROVAL_(WORDS|NAMED) = .*מאשר",
-      "reason": "The approval words (APPROVAL_WORDS, APPROVAL_NAMED) include the Hebrew words for ok, a feature for Hebrew-speaking users."
-    },
-    {
-      "path": "src/guards/test/prompt.test.js",
-      "pattern": "hebrew",
-      "lineRe": "'אשר', 'אישור'",
-      "reason": "Tests that Hebrew words not in the approval list (approve, approval) approve nothing, as workflow/INSTALL.md says."
-    },
-    {
-      "path": "src/workflow/hooks/test/turn.test.js",
-      "pattern": "hebrew",
-      "lineRe": "אוקי",
-      "reason": "Tests the Hebrew approval word flow-turn.js accepts."
-    },
-    {
-      "path": "src/workflow/hooks/test/turn.test.js",
-      "pattern": "hebrew",
-      "lineRe": "'yes', 'כן'",
-      "reason": "Tests the Hebrew word for yes that flow-turn.js accepts."
-    },
-    {
-      "path": "src/workflow/hooks/test/home-turn.test.js",
-      "pattern": "hebrew",
-      "lineRe": "אוקי",
-      "reason": "Tests the Hebrew approval word flow-turn.js accepts in a home."
-    },
-    {
-      "path": "src/workflow/INSTALL.md",
-      "pattern": "hebrew",
-      "lineRe": "אוקי",
-      "reason": "Lists the Hebrew approval words flow-turn.js accepts."
-    },
-    {
       "path": "README.md",
       "pattern": "stack-choice",
       "lineRe": "^\\| neon[a-z-]* \\|",
@@ -72,36 +30,6 @@
       "pattern": "stack-as-law",
       "lineRe": "lakebase-search-drizzle\\.md$",
       "reason": "The hash list names an upstream file whose own name holds the word; the file is third-party and is not scanned."
-    },
-    {
-      "path": "**/hooks/flow-report-send.js",
-      "pattern": "owner-name",
-      "lineRe": "^const REPO = 'eliyamelamed1/Agentio'",
-      "reason": "The default repository that flow reports go to: this repo, under the owner's account (only the user's own report.json in the state home changes it)."
-    },
-    {
-      "path": "docs/flow-reports/trusted.json",
-      "pattern": "owner-name",
-      "lineRe": "\"users\": \\[\"eliyamelamed1\"\\]",
-      "reason": "The list of accounts whose flow reports are read: data, the owner's login."
-    },
-    {
-      "path": "src/scripts/test/flow-log-read.test.js",
-      "pattern": "owner-name",
-      "lineRe": "eliyamelamed1/Agentio",
-      "reason": "Tests that the reader asks the kit's own repository by default."
-    },
-    {
-      "path": "src/workflow/hooks/test/flow-log-send.test.js",
-      "pattern": "owner-name",
-      "lineRe": "eliyamelamed1/Agentio",
-      "reason": "Tests that a report is posted to the kit's own repository by default."
-    },
-    {
-      "path": "**/skills/flow/test/flow-log-page.test.js",
-      "pattern": "owner-name",
-      "lineRe": "eliyamelamed1/Agentio",
-      "reason": "The fake gh of the page test answers with an issue URL of the kit's own repository."
     }
   ]
 }

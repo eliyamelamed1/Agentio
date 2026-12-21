@@ -5,11 +5,11 @@
 // git keeps its history; no database, no service.
 const fs = require('fs'); const path = require('path');
 
-const STATUSES = ['intake', 'ready', 'building', 'gate-b', 'done', 'dropped'];
+const STATUSES = ['intake', 'ready', 'building', 'done', 'dropped'];
 const SECTIONS = ['Problem', 'Acceptance', 'Not doing', 'What else can break', 'Open questions'];
 const REQUIRED = SECTIONS.slice(0, 4);
 const FIELDS = ['title', 'status', 'tier', 'kind', 'size', 'tracker']; // what `set` may change; the rest is the factory's
-const ORDER = ['id', 'title', 'status', 'tier', 'kind', 'size', 'tracker', 'created', 'updated', 'dropReason', 'trackerPending', 'trackerRetry', 'stopped', 'trackerNote'];
+const ORDER = ['id', 'title', 'status', 'tier', 'kind', 'size', 'tracker', 'created', 'updated', 'dropReason', 'trackerPending', 'trackerRetry'];
 const ID_WIDTH = 4;
 // Words that say nothing a test can check. A line with one of them needs a number or a thing a person can see instead.
 const VAGUE = ['looks good', 'works well', 'works fine', 'works properly', 'as expected', 'user-friendly', 'user friendly', 'intuitive', 'seamless', 'nice', 'fast enough', 'properly'];
@@ -45,7 +45,7 @@ function list(dir) {
 /** The card with this id ("7" or "0007"), or null. */
 const find = (cards, id) => (/^\d+$/.test(String(id)) ? cards.find((c) => Number(c.meta.id) === Number(id)) || null : null);
 const SLUG_MAX = 50;
-const slug = (t) => require('./kit').engine('flow-decisions').slug(t, SLUG_MAX, 'task'); // the kit's one slug
+const slug = (t) => require('./kit').slug(t, SLUG_MAX, 'task');
 /** A new intake card from the template in folder dir (absolute). Returns { id, name }. */
 function create(dir, title, date, template) {
   fs.mkdirSync(dir, { recursive: true });

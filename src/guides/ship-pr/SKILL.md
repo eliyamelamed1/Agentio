@@ -8,8 +8,9 @@ applies: code only
 
 **Every finished task merges through a PR** that carries the red and green runs. When a PR is asked
 for, open it **against `{{config.branches.develop}}`** with **annotated, full-screen** screenshots.
-A flow's own PR is opened by `STATE ship` after the final approval, against `{{config.branches.main}}`, and merges
-when GitHub's required checks are green; add the screenshots to that PR.
+A task's PR is opened by the agent only when the task says so, against `{{config.branches.develop}}`, and merges
+when GitHub's required checks are green; add the screenshots to that PR. List every point the
+agent decided in the PR body. The production branch is reached only by the release PR, a hotfix included.
 
 ## Preconditions
 - The project's merge check is green on the pushed SHA, log attached.

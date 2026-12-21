@@ -1,0 +1,382 @@
+{
+ "v": 2,
+ "date": "2026-12-18",
+ "type": "research",
+ "card": null,
+ "mode": "auto",
+ "closed": "done",
+ "way": "loose",
+ "project": {
+  "kind": "other",
+  "kindFrom": "files",
+  "languages": [
+   "JavaScript",
+   "HTML",
+   "Shell"
+  ],
+  "files": 842
+ },
+ "workMs": 1129050,
+ "waitMs": 214662,
+ "totalMs": 1343712,
+ "stops": 2,
+ "unplanned": [
+  {
+   "step": "questions",
+   "cause": "turn ended",
+   "ms": 155184
+  }
+ ],
+ "phases": {
+  "questions": {
+   "workMs": 391975,
+   "waitMs": 214662,
+   "visits": 1,
+   "agents": 0
+  },
+  "plan": {
+   "workMs": 222248,
+   "waitMs": 0,
+   "visits": 1,
+   "agents": 2
+  },
+  "work": {
+   "workMs": 199616,
+   "waitMs": 0,
+   "visits": 1,
+   "agents": 0
+  },
+  "review": {
+   "workMs": 145362,
+   "waitMs": 0,
+   "visits": 1,
+   "agents": 3
+  },
+  "retro": {
+   "workMs": 103200,
+   "waitMs": 0,
+   "visits": 1,
+   "agents": 1
+  },
+  "explain": {
+   "workMs": 66649,
+   "waitMs": 0,
+   "visits": 1,
+   "agents": 1
+  }
+ },
+ "reviews": {
+  "rounds": 1,
+  "failRounds": 0,
+  "byLens": {
+   "code": {
+    "rounds": 1,
+    "fail": 0,
+    "findings": 0,
+    "sev": {},
+    "real": 0,
+    "judged": 0,
+    "reviewMs": 145362,
+    "round1": 0,
+    "later": 0,
+    "afterPass": 0,
+    "critAfterPass": 0
+   }
+  }
+ },
+ "findingCategories": {},
+ "findings": {
+  "total": 0,
+  "real": 0,
+  "judged": 0,
+  "severity": {},
+  "perReviewHour": 0
+ },
+ "escapes": {
+  "lensFailAfterPass": 0,
+  "reopened": 1,
+  "total": 1
+ },
+ "files": [
+  "docs/meta-harness-2026-12-18.md",
+  "docs/README.md",
+  "src/workflow/skills/flow/retro.md",
+  "src/workflow/skills/flow/test/retro-predicts.test.js",
+  "src/evals/baseline.json"
+ ],
+ "estimate": {
+  "totalMin": 75,
+  "actualMin": 19,
+  "tasks": [
+   {
+    "id": "R1",
+    "estimateMin": 15,
+    "actualMin": 1,
+    "redFirst": null
+   },
+   {
+    "id": "R2",
+    "estimateMin": 35,
+    "actualMin": 1,
+    "redFirst": false
+   },
+   {
+    "id": "R3",
+    "estimateMin": 15,
+    "actualMin": 1,
+    "redFirst": null
+   },
+   {
+    "id": "R4",
+    "estimateMin": 10,
+    "actualMin": 1,
+    "redFirst": null
+   }
+  ],
+  "missing": 0
+ },
+ "runs": [],
+ "testMs": 0,
+ "agents": {
+  "count": 7,
+  "models": {
+   "definition-checker · opus": 2,
+   "research-auditor · sonnet": 3,
+   "general-purpose · unknown": 2
+  }
+ },
+ "pace": {
+  "none": false,
+  "by": "sub-agent"
+ },
+ "retro": {
+  "kept": 1,
+  "rolledBack": 0
+ },
+ "sealBreaks": 0,
+ "blocks": {
+  "flow-guard": 3
+ },
+ "hooks": {
+  "flow-guard": {
+   "helped": 1,
+   "friction": 2,
+   "deadEnd": 0
+  }
+ },
+ "cost": {
+  "alwaysLoaded": 6302,
+  "perTurn": 950
+ },
+ "kit": {
+  "sha": "7076fb21cffa",
+  "files": "775be8efad83"
+ },
+ "texts": {
+  "task": "Read meta-harness research and report what Agentio can learn to improve itself (report only)",
+  "plan": [
+   "Report what the meta-harness papers teach Agentio, plus one first change",
+   "Papers from 2026 show an agent can improve its own setup from past runs, with big gains. Agentio changes itself by hand-written lessons and has no proof they help.",
+   "Read 6 papers + 2 judge studies, read Agentio code and past run logs, write a ranked report, open the top 3 ideas as Backlog issues, make one prompt change."
+  ],
+  "agreed": [
+   "When you open the report → you see each paper read, with its link, what it did and its numbers.",
+   "When you read 'What Agentio is' → Agentio is placed in the papers' terms: what it already does, what it lacks.",
+   "When you read the lessons → a ranked list of changes, each tied to a part of Agentio, with gain and cost.",
+   "When a lesson needs proof → the report names the test that would show it; running it is the evaluation thread's job."
+  ],
+  "decision": [
+   "Agentio improves itself the meta-harness way; the owner approves each self-change",
+   "Self-improvement: an agent reads raw logs of many runs, proposes one change with its predicted effect; a hidden test set decides keep or revert (#144, #86, #145).",
+   "Every retro lesson states Predicts and Check, so it can be kept or dropped on evidence.",
+   "Agentio may change only its prompts and settings about itself, the owner approves each change, and it never changes its safety list, approvals, review independence, graders or hidden sets.",
+   "Why: Meta-Harness found raw traces beat summaries (median 50.0 vs 34.9); stacked hand-picked tricks made a harness worse (Harbor); Agentio's flow lost to a plain prompt 1 of 5 at 36x the cost, with no proof which parts h",
+   "Rejected: An LLM judge deciding keep or revert: one judge flips 13.6% of runs on the same pair",
+   "Rejected: Letting the loop edit its own grader or hidden sets",
+   "Rejected: A wide survey of self-improving agents (owner picked the core papers)"
+  ],
+  "advice": [
+   "Write questions.json with one Write or Edit call, never an inline script (pace review, change 1)",
+   "Research flows: read each cited source's arXiv status first; batch wording fixes into one re-review (pace review, change 2)",
+   "Plan critic: a research plan lists no kit code or test file; use a feature flow (pace review, change 3)",
+   "Fix issue #147 (opened by this retro): the page press and a chat question were misread as answers"
+  ],
+  "lessons": [
+   "A research flow that will also change a kit file (code or a test) is opened as a feature flow, or its code part goes to its own flow: in a research flow the guard never opens kit sources, so the planned test could not be",
+   "A source the result rests on is opened at its arXiv abstract page and its status read before it is cited; an html mirror can hide a withdrawal.",
+   "Edits after the first review make it stale: collect all small wording fixes, then ask for one re-review.",
+   "Issue: The page press (Mode: auto, answers sent as comments) was not recorded, and a chat question was taken as the answers",
+   "Measured: summed over the 10 flow-stats records, flow-guard blocks were judged helped 25, friction 136, dead end 8 (docs/meta-harness-2026-12-18.md).",
+   "Measured: docs/flow-runs log.jsonl transcript paths do not survive the session (checked 18 Dec).",
+   "Open: does the Predicts/Check line make lessons checkable? Answered by #145 after 10 flows."
+  ],
+  "pace": [
+   "Change: in the questions step of the flow skill, one line: write `.flow/questions.json` with one Write or Edit call, never an inline node script, and send the whole question set in one turn · Saves: about 2m35 (the unpla",
+   "Change: in the `## Self-check before review` section of `review.md`, one line for research flows: open every cited source's abstract page and read its status, and batch all small wording fixes before asking for the re-re",
+   "Change: in the plan-critic checklist, one line: a research flow's plan must list no kit `src/**/*.js` file or test; if one is needed, open a feature flow · Saves: about 1m (the blocked write and the dropped R3 test) · Ri"
+  ],
+  "marks": [],
+  "unclear": []
+ },
+ "usage": null,
+ "loosened": [
+  {
+   "kind": "unreadable"
+  },
+  {
+   "kind": "unreadable"
+  },
+  {
+   "kind": "not-local"
+  }
+ ],
+ "notes": {
+  "of": 4,
+  "written": 0,
+  "missing": [
+   "R1",
+   "R2",
+   "R3",
+   "R4"
+  ]
+ },
+ "comfort": {
+  "pages": {
+   "questions": {
+    "mark": "not marked",
+    "size": {
+     "items": 3,
+     "words": 441
+    },
+    "waitMs": 59478,
+    "changes": 0
+   },
+   "plan": {
+    "mark": "not marked",
+    "size": {
+     "items": 4,
+     "words": 877
+    },
+    "waitMs": 0,
+    "changes": 2
+   },
+   "result": {
+    "mark": "not marked",
+    "size": {
+     "items": 4,
+     "words": 903
+    },
+    "waitMs": 0,
+    "changes": 1
+   }
+  },
+  "rounds": 1,
+  "unclear": 0
+ },
+ "setup": {
+  "system": "linux",
+  "claude": "unknown",
+  "checks": [
+   "test"
+  ]
+ },
+ "value": {
+  "caught": {
+   "before": {
+    "critical": 0,
+    "medium": 0,
+    "minor": 0,
+    "unknown": 0,
+    "missing": [
+     "questions"
+    ]
+   },
+   "after": {
+    "critical": 0,
+    "medium": 0,
+    "minor": 0,
+    "unknown": 0,
+    "missing": []
+   }
+  },
+  "agreed": "unknown",
+  "change": {
+   "files": 11,
+   "added": 146,
+   "removed": 9,
+   "newTests": 0
+  },
+  "cost": {
+   "tokens": "unknown",
+   "workMs": 1129050,
+   "waitMs": 214662
+  },
+  "steps": {
+   "questions": {
+    "caught": "unknown",
+    "tokens": "unknown",
+    "workMs": 391975
+   },
+   "plan": {
+    "rounds": 2,
+    "caught": {
+     "critical": 0,
+     "medium": 0,
+     "minor": 0,
+     "unknown": 0
+    },
+    "tokens": "unknown",
+    "workMs": 222248
+   },
+   "tests": {
+    "redFirst": 0,
+    "of": 1,
+    "tokens": "unknown",
+    "workMs": 0
+   },
+   "build": {
+    "tokens": "unknown",
+    "workMs": 0
+   },
+   "verify": {
+    "caught": {
+     "critical": 0,
+     "medium": 0,
+     "minor": 0,
+     "unknown": 0
+    },
+    "tokens": "unknown",
+    "workMs": 0
+   },
+   "mutate": {
+    "runs": 0,
+    "killed": 0,
+    "survived": 0,
+    "caught": {
+     "critical": 0,
+     "medium": 0,
+     "minor": 0,
+     "unknown": 0
+    },
+    "ms": 0
+   },
+   "review": {
+    "rounds": 1,
+    "caught": {
+     "critical": 0,
+     "medium": 0,
+     "minor": 0,
+     "unknown": 0
+    },
+    "tokens": "unknown",
+    "workMs": 145362
+   }
+  },
+  "rework": {
+   "ms": 0,
+   "share": 0,
+   "tokens": "unknown",
+   "tokenShare": "unknown"
+  }
+ }
+}

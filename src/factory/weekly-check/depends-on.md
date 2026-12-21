@@ -1,39 +1,20 @@
 # What the kit depends on
 
-What the kit's code reads from Claude Code. A change to any line is the first thing the weekly report names. A test
-(`factory/test/weekly.test.js`) checks this list against the code: a new field the hooks read must be added here.
+What the kit's code reads from Claude Code. A change to any line is the first thing the weekly report names.
 
-## Hook events (one launcher each, `guards/launch.js`)
+## Hook events (one hook, `core/hook.js`)
 
-- `UserPromptSubmit`: approvals, receipts, the per-turn text (its cap: `contextBudget.perTurnChars`).
-- `PreToolUse`: the guard and the rules; exit code 2 blocks; `hookSpecificOutput.additionalContext` adds text.
-- `Stop`: the proof (checks green before a turn ends); `systemMessage` reaches the user. A `Stop` that passes also starts the user's wait, marked with its step
-  and cause (a planned stop, a question, or the turn ended with nothing asked); the next `UserPromptSubmit` ends it. The flow
-  record's unplanned stops count on `Stop` firing once each time the main agent's turn ends.
-- `SubagentStart`, `SubagentStop` (`session_id`, `agent_id`): the ledger of helper agents still at work; while one runs, a
-  `Stop` counts no red round (3 stops or 30 minutes per helper at most). Never blocks. For a `codebase-owner` (the supervisor)
-  also `agent_type` and, at the stop, `agent_transcript_path`: a verdict counts only inside a run the hooks saw, and its
-  transcript must hold the Write of the verdict (`workflow/hooks/flow-witness.js`).
-- `PreCompact` (`trigger`: `manual` for a typed /compact, `auto`; `custom_instructions`: the user's own words, left as they are):
-  its plain stdout at exit 0 becomes instructions for the summary, capped at 10,000 characters; the flow says what to keep (step,
-  task, decisions, notes). Never blocks (`workflow/hooks/flow-compact.js`).
-- `SessionStart` (matcher `compact`; `source`: `compact`): its `additionalContext` (in `hookSpecificOutput`) gives the flow's state
-  back after a compaction. Never blocks. Nothing in the kit starts a compaction or changes when one happens: only the user types /compact.
-  The flow record counts each compaction from the session file's `compactMetadata` (trigger, size before and after).
+- `UserPromptSubmit`: `prompt` (the owner's whole message `go` approves); plain stdout at exit 0 is added to the turn.
+- `PreToolUse`: the safety rules and the no-change-before-approval rule; exit code 2 blocks; `onFailure` (`"block"`) makes a crashed hook block.
 
 ## Hook input fields
 
-`session_id`, `cwd`, `prompt`, `hook_event_name`, `tool_name`, `tool_input` (`file_path`, `content`, `command`, `old_string`,
-`new_string`, `edits`, `replace_all`, `notebook_path`, `new_source`), `agent_id` and `agent_type` (who wrote what: independence),
-`transcript_path` (also how `install.js --doctor` tells a real Claude Code firing from a test; a user message the supervisor's
-plan change answers must be a `type: "user"` entry there without `isMeta` or a scheduled marker), `stop_hook_active` (a stop
-that follows a hook's own send-back). The environment variable `CLAUDE_PROJECT_DIR`.
+`prompt`, `cwd`, `tool_name`, `tool_input` (`file_path`, `notebook_path`, `command`, `content`, `new_string`, `edits`). The environment
+variable `CLAUDE_PROJECT_DIR`.
 
 ## Hook settings keys
 
-`matcher` (Edit, Write, MultiEdit, NotebookEdit, Bash, PowerShell, Agent, Task, and the prompt-scheduling tools CronCreate,
-ScheduleWakeup, RemoteTrigger and MCP send-later or trigger tools, which the guard blocks while a flow is open), `timeout`, `onFailure` (`"block"`), `disableAllHooks`
-(also in `settings.local.json` and the user's `~/.claude/settings.json`).
+`matcher` (Edit, Write, MultiEdit, NotebookEdit, Bash, PowerShell), `onFailure` (`"block"`), `disableAllHooks`.
 
 ## Skills and agents
 

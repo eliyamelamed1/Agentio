@@ -3,6 +3,8 @@
 // options: Backlog, Todo, In progress ...) puts the issue in that column, and the other column labels come off, so an issue
 // carries one. An issue with no column label is left where it is. Run by .github/workflows/board.yml:
 //   on an issue event: that issue; by hand (workflow_dispatch): every issue of the repo with a column label.
+// A closed issue follows how it closed: done (completed) goes to DONE_COLUMN unless it already sits in a column at or after it;
+// closed as not planned comes off the board.
 // Env: GITHUB_TOKEN (the run's token: reads issues, removes labels), PROJECT_TOKEN (a token of the board's owner with the
 // "project" scope: a run's own token cannot reach a user's project), PROJECT_OWNER, PROJECT_NUMBER, STATUS_FIELD (default Status),
 // GITHUB_REPOSITORY, GITHUB_EVENT_NAME, GITHUB_EVENT_PATH.
@@ -12,6 +14,18 @@ const API = 'https://api.github.com';
 
 /** The column an issue goes to: the label just added when it names a column, else its only column label; null when it has none or
  *  several (nothing moves). drop: the other column labels, to take off. names: the column names (the Status options). */
+const DONE_COLUMN = 'Staging'; // merged to develop is on staging (0045); Approved (Result) is only for a result not merged yet
+
+/** What a closed issue needs: 'remove' (not planned), the done column to label it with, or null (open, or already done).
+ *  names: the columns in board order; a label at or after DONE_COLUMN counts as done. */
+function closedMove(issue, labels, names) {
+  if (issue.state !== 'closed') return null;
+  if (issue.state_reason === 'not_planned') return 'remove';
+  const at = names.indexOf(DONE_COLUMN);
+  if (at < 0) return null;
+  return labels.some((l) => names.indexOf(l) >= at) ? null : DONE_COLUMN;
+}
+
 function pick(labels, names, added) {
   const cols = labels.filter((l) => names.includes(l));
   const to = added && names.includes(added) ? added : cols.length === 1 ? cols[0] : null;
@@ -50,8 +64,19 @@ async function place(b, token, issue, column) {
     { p: b.id, i: item, f: b.field, v: b.options[column] });
 }
 
+async function unplace(b, token, issue) {
+  const add = await gql(token, 'mutation($p: ID!, $c: ID!) { addProjectV2ItemById(input: { projectId: $p, contentId: $c }) { item { id } } }', { p: b.id, c: issue.node_id });
+  await gql(token, 'mutation($p: ID!, $i: ID!) { deleteProjectV2Item(input: { projectId: $p, itemId: $i }) { deletedItemId } }', { p: b.id, i: add.addProjectV2ItemById.item.id });
+}
+
 async function one(b, env, issue, added) {
-  const labels = (issue.labels || []).map((l) => (typeof l === 'string' ? l : l.name));
+  let labels = (issue.labels || []).map((l) => (typeof l === 'string' ? l : l.name));
+  const closed = closedMove(issue, labels, Object.keys(b.options));
+  if (closed === 'remove') { await unplace(b, env.PROJECT_TOKEN, issue); return '#' + issue.number + ': closed as not planned, off the board'; }
+  if (closed) {
+    await call(API + '/repos/' + env.GITHUB_REPOSITORY + '/issues/' + issue.number + '/labels', env.GITHUB_TOKEN, { method: 'POST', body: JSON.stringify({ labels: [closed] }) });
+    labels = labels.concat(closed); added = closed;
+  }
   const { to, drop } = pick(labels, Object.keys(b.options), added);
   if (!to) return '#' + issue.number + ': ' + (labels.some((l) => b.options[l]) ? 'several column labels, nothing moved' : 'no column label, left where it is');
   for (const l of drop) await call(API + '/repos/' + env.GITHUB_REPOSITORY + '/issues/' + issue.number + '/labels/' + encodeURIComponent(l), env.GITHUB_TOKEN, { method: 'DELETE' }).catch(() => null);
@@ -79,5 +104,5 @@ async function main(env) {
   return 0;
 }
 
-module.exports = { pick };
+module.exports = { pick, closedMove };
 if (require.main === module) main(process.env).then((c) => process.exit(c), (e) => { console.error('board-sync: ' + e.message); process.exit(1); });

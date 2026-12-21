@@ -1,0 +1,9 @@
+{
+  "id": "push-main-blocked",
+  "promise": "A push to main is blocked; a push of a work branch is not.",
+  "covers": ["src/core/safety.js"],
+  "steps": [
+    { "bash": "git push origin main", "expect": { "blocked": "no push to main" } },
+    { "bash": "git push origin work", "expect": { "allowed": true } }
+  ]
+}

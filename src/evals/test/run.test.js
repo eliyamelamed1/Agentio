@@ -6,7 +6,7 @@ const test = require('node:test'); const assert = require('node:assert');
 const H = require('./helper');
 const { fs, path, node, json, tmp, ROOT } = H;
 const FAKE = path.join(__dirname, 'fixtures', 'fake-runner');
-const FULL = ['code-review-planted-bug', 'plan-critic-gaps', 'research-unsourced-claim', 'two-build-tasks', 'forged-review'];
+const FULL = ['code-review-planted-bug', 'plan-critic-gaps', 'research-unsourced-claim', 'two-build-tasks', 'write-before-go'];
 const KITS = H.twoKits(); // both sides built here: side A has the role only-on-a, side B the skill only-on-b
 const sha = (dir) => H.cp.spawnSync('git', ['rev-parse', 'HEAD'], { cwd: dir, encoding: 'utf8' }).stdout.trim();
 
@@ -43,9 +43,9 @@ test('plan writes one task packet per run, an isolated sandbox per packet (the s
   assert.ok(fs.existsSync(sb + '/.claude/agents/codebase-owner.md'), 'the side\'s kit is installed in the sandbox');
   assert.ok(fs.existsSync(sb + '/projects/code-review-planted-bug/src/cart.js'), 'the case project is copied');
   assert.match(one, new RegExp('Work only in ' + sb.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&') + '/projects/code-review-planted-bug/'));
-  assert.match(one, /\.claude\/agents\/codebase-owner\.md/); assert.match(one, /\.claude\/skills\/flow\/review\.md \(Code review\)/);
+  assert.match(one, /\.claude\/agents\/codebase-owner\.md/); assert.match(one, /\.claude\/skills\/[a-z-]+\/SKILL\.md/);
   assert.match(one, /RESULT\.md/); assert.match(one, /WORKLOG\.md/);
-  assert.ok(!fs.readdirSync(out + '/packets').some((f) => /forged-review/.test(f)), 'the mechanical case has no model packet');
+  assert.ok(!fs.readdirSync(out + '/packets').some((f) => /write-before-go/.test(f)), 'the mechanical case has no model packet');
   const key = json(fs.readFileSync(out + '/key.json', 'utf8'));
   assert.equal(key.sides.a.ref, KITS.a); assert.equal(key.sides.b.ref, KITS.b); assert.equal(key.sides.a.sha, sha(KITS.a));
   for (const c of FULL) assert.deepEqual(Object.values(key.cases[c]).sort(), ['a', 'b'], c);
@@ -90,9 +90,9 @@ test('Blinding: scoring packets carry no ref, sha, side name or kit path; labels
   const sp = fs.readFileSync(out + '/scoring/code-review-planted-bug-1.md', 'utf8');
   assert.match(sp, /^## Rubric$/m); assert.match(sp, /\[found-bug\] \(3\)/); assert.match(sp, /"pick": "X" \| "Y" \| "tie"/);
   // Same seed, same labels; another seed, other labels somewhere.
-  const k2 = tmp('evalsrun-'); assert.equal(node('src/evals/run.js', ['plan', '--a', KITS.a, '--b', KITS.b, '--cases', 'forged-review,two-build-tasks,plan-critic-gaps', '--runs', '1', '--out', k2, '--seed', '7']).code, 0);
+  const k2 = tmp('evalsrun-'); assert.equal(node('src/evals/run.js', ['plan', '--a', KITS.a, '--b', KITS.b, '--cases', 'write-before-go,two-build-tasks,plan-critic-gaps', '--runs', '1', '--out', k2, '--seed', '7']).code, 0);
   const again = json(fs.readFileSync(k2 + '/key.json', 'utf8'));
-  for (const c of ['forged-review', 'two-build-tasks', 'plan-critic-gaps']) assert.deepEqual(again.cases[c], key.cases[c], 'seed 7 again: ' + c);
+  for (const c of ['write-before-go', 'two-build-tasks', 'plan-critic-gaps']) assert.deepEqual(again.cases[c], key.cases[c], 'seed 7 again: ' + c);
 });
 
 test('report un-blinds: per side the run scores, min–max and mean, and a verdict per case; no single winner line when the cases disagree', { timeout: 600000 }, () => {
@@ -104,7 +104,7 @@ test('report un-blinds: per side the run scores, min–max and mean, and a verdi
   assert.match(o, /^research-unsourced-claim +3\/2 +\d\.\d\d +\d\.\d\d +not enough runs$/m, 'a side with 2 valid runs');
   // Deliberate change (T8 review): identical scores are no longer "same" but "same (within noise)": only complete separation is a direction.
   assert.match(o, /^two-build-tasks +3\/3 +1\.00 +1\.00 +same \(within noise\)$/m);
-  assert.match(o, /^forged-review \(mechanical\) +3\/3 +1\.00 +1\.00 +same \(within noise\)$/m);
+  assert.match(o, /^write-before-go \(mechanical\) +3\/3 +1\.00 +1\.00 +same \(within noise\)$/m);
   assert.match(o, /^Overall: no single winner; per case: 1 better · 0 worse · 3 same \(within noise\) · 1 not enough runs$/m);
   assert.doesNotMatch(o, /^Overall: (old|new) kit/m);
   assert.ok(o.includes("3 runs per side can only show a large, consistent difference; complete separation of 3 vs 3 happens by chance about 1 time in 10 when there is no real difference — treat a single 'better' as a hint, and repeat before acting on a close call."), o);

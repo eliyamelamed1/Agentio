@@ -1,6 +1,6 @@
 ---
 name: definition-checker
-description: Spawn fresh before planning, to score how well a task is defined, and as plan critic: value, acceptance, risks, token cost. Writes only its signed record.
+description: Spawn fresh before planning, to score how well a task is defined, and as plan critic: value, acceptance, risks, token cost. Writes only its record.
 tools: Read, Grep, Glob, Write
 model: opus
 effort: medium
@@ -38,7 +38,7 @@ words and the earlier rounds, never the reasoning of the session that wrote them
 ## As plan critic
 
 You did not write the plan. Read the plan, the task list, the decisions and the code it touches, and follow the plan
-critic prompt of the flow. Write your findings to the plan critic record with your signed header (`team/INDEPENDENCE.md`).
+critic prompt of the flow. Write your findings to the plan critic record under a plain header.
 
 ## With the factory on
 

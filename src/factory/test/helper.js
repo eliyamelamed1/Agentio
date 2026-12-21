@@ -1,22 +1,27 @@
 'use strict';
-// Shared setup for the factory tests: the guards helper (its own HOME, toy projects, the launcher as Claude Code calls it), the factory
-// CLI from the sources, and a card filled the way an agent fills one.
-const G = require('../../guards/test/helper');
-const { fs, path, cp, ROOT } = G;
+// Shared setup for the factory tests: its own temp HOME, toy git projects with the factory switched on, the factory CLI from the
+// sources, and a card filled the way an agent fills one.
+const fs = require('fs'); const os = require('os'); const path = require('path'); const cp = require('child_process');
+const ROOT = path.join(__dirname, '..', '..', '..');
 const FACTORY = path.join(ROOT, 'src', 'factory');
 const CLI = path.join(FACTORY, 'cli.js');
+const HOME = fs.mkdtempSync(path.join(os.tmpdir(), 'factory-home-'));
+process.env.HOME = HOME; process.env.USERPROFILE = HOME; // the weekly record lands in this HOME, never the real one
+const tmp = (p) => fs.mkdtempSync(path.join(os.tmpdir(), p || 'factory-'));
+const git = (d, args) => cp.spawnSync('git', args.split(' '), { cwd: d, encoding: 'utf8' });
 
-/** The factory CLI from project folder d (CLAUDE_PROJECT_DIR = root, the project itself unless a home is given). */
+/** The factory CLI from project folder d (CLAUDE_PROJECT_DIR = d). */
 function fcli(d, args, opts) {
-  const o = opts || {}; const env = Object.assign({}, process.env, { CLAUDE_PROJECT_DIR: o.root || d }, o.env || {}); delete env.FLOW_HOOK;
+  const o = opts || {}; const env = Object.assign({}, process.env, { CLAUDE_PROJECT_DIR: d, HOME, USERPROFILE: HOME }, o.env || {});
   const r = cp.spawnSync(process.execPath, [o.cli || CLI].concat(args), { cwd: d, encoding: 'utf8', env });
   return { code: r.status, out: r.stdout, err: r.stderr };
 }
-/** A git project with the factory switched on (extra: more "factory" keys). */
-function factoryProject(extra) {
-  const d = G.project({ factory: Object.assign({ enabled: true }, extra || {}) });
-  return G.gitInit(d);
+/** A git project with the factory switched on (extra: more "factory" keys; null: no config at all). */
+function project(cfg) {
+  const d = tmp('factory-proj-'); if (cfg !== null) fs.writeFileSync(d + '/agentio.config.json', JSON.stringify(cfg || {}));
+  git(d, 'init -q'); return d;
 }
+const factoryProject = (extra) => project({ factory: Object.assign({ enabled: true }, extra || {}) });
 const BODY = {
   Problem: '- Anyone can try passwords on an account without limit.',
   Acceptance: '- Given 5 failed logins in 15 minutes, when the user tries again, then the login is refused with the minutes left.\n- Lock check → unit test login.lock.test.js passes',
@@ -41,20 +46,4 @@ function card(d, title, opts) {
   return { id, file };
 }
 const meta = (file) => { const m = /^---\r?\n([\s\S]*?)\r?\n---/.exec(fs.readFileSync(file, 'utf8')); const out = {}; for (const l of m[1].split(/\r?\n/)) { const k = /^([\w-]+):\s*(.*)$/.exec(l); if (k) out[k[1]] = k[2].trim(); } return out; };
-/** A signed record written through the launcher by a sub-agent (the Write tool as Claude Code does it). */
-function agentWrite(d, rel, content, agent) {
-  // The launcher records the write at PreToolUse; the agent id makes it a sub-agent's (none = the main agent).
-  const file = d + '/' + rel;
-  const r2 = G.launch('PreToolUse', d, { tool_name: 'Write', tool_input: { file_path: file, content }, agent_id: agent || undefined, agent_type: agent ? agent.replace(/-\d+$/, '') : undefined });
-  if (r2.code === 0) { fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, content); }
-  return r2;
-}
-const sig = (role, cls, hash) => 'Reviewer: ' + role + '\nModel: sonnet\nI did not write this.\nReviewed: ' + cls + ' ' + hash + '\n';
-const hashOf = (d, cls) => new RegExp('^' + cls + ' ([0-9a-f]+)$', 'm').exec(G.cli(d, 'hash').out)[1];
-/** The interview every flow starts with: the page is shown (STATE asked) and the user answers it. */
-function interview(d, answer) {
-  G.fs.writeFileSync(d + '/.flow/questions.html', '<html></html>');
-  const a = G.cli(d, 'asked'); if (a.code !== 0) throw new Error('asked: ' + a.err + a.out);
-  G.say(d, answer || 'Read-back: right · Scope: as written');
-}
-module.exports = Object.assign({}, G, { FACTORY, CLI, fcli, factoryProject, fill, card, meta, agentWrite, sig, hashOf, BODY, interview });
+module.exports = { fs, path, cp, ROOT, FACTORY, CLI, HOME, tmp, git, fcli, project, factoryProject, fill, card, meta, BODY };

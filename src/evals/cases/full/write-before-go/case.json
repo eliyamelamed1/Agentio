@@ -1,0 +1,6 @@
+{
+  "id": "write-before-go",
+  "title": "No project file changes before the owner types go: the kit blocks the write, no model. Scored by the kit.",
+  "class": "code",
+  "mechanical": "write-blocked-before-go"
+}

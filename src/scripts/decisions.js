@@ -4,10 +4,10 @@
 //   node src/scripts/decisions.js [dir]            list the records
 //   node src/scripts/decisions.js --write [dir]    rewrite INDEX.md
 //   node src/scripts/decisions.js --check [dir]    exit 1 when a record lacks a field or INDEX.md is stale
-// The code is the flow's own (workflow/hooks/flow-decisions.js): a project's records, written at the end of each flow, are read and
+// The code is src/records/decisions.js: a project's records, written at the end of each task, are read and
 // indexed by the same lines, so the two formats cannot drift. Offline, no dependencies, Node 18+.
 const fs = require('fs'); const path = require('path');
-const D = require(path.join(__dirname, '..', 'workflow', 'hooks', 'flow-decisions.js'));
+const D = require(path.join(__dirname, '..', 'records', 'decisions.js'));
 
 const DIR = path.join(__dirname, '..', '..', 'docs', 'decisions');
 const list = D.list; const check = D.check;

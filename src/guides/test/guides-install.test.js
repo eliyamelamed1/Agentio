@@ -58,7 +58,6 @@ test('Home mode: tokens stay, one header line sits right after the frontmatter, 
   assert.match(read(w.dir + '/.claude/skills/git/SKILL.md'), /\{\{config\.branches\.develop\}\}/);
   assert.ok(G.HOME_HEADER.includes('{{config.') && G.HOME_HEADER.includes('agentio.config.json'));
   const before = snapshot(w.dir, '', {}); r = w.run('--home', w.dir); assert.equal(r.status, 0); assert.deepEqual(snapshot(w.dir, '', {}), before);
-  assert.equal(w.run('--home', '--cloud', w.dir).status, 0, 'a cloud home gets them too'); assert.ok(read(w.dir + '/.claude/skills/git/SKILL.md').includes(G.HOME_HEADER));
 });
 test('--home --check covers the guides: it passes, then fails with the file named when a guide copy is edited, deleted or added to', () => {
   const w = world(); assert.equal(w.run('--home', w.dir).status, 0);
@@ -84,13 +83,6 @@ test('--remove keeps the installed guide files (its meaning is unchanged); the u
 test('This repo\'s committed .claude/ holds the guides', () => {
   for (const g of guides) assert.ok(fs.existsSync(ROOT + '/.claude/skills/' + g.name + '/SKILL.md'), g.name);
 });
-test('Guide .md files are not protected kit files; guides/lib.js is, like install.js', () => {
-  const guard = read(path.join(ROOT, 'src', 'workflow', 'hooks', 'flow-guard.js'));
-  const m = /const KIT_SOURCE = (\/.*\/);/.exec(guard); assert.ok(m, 'KIT_SOURCE found'); const re = eval(m[1]);
-  assert.ok(re.test('src/guides/lib.js')); assert.ok(re.test('install.js'));
-  for (const f of ['src/guides/testing/SKILL.md', 'src/guides/INDEX.md', 'src/guides/README.md', 'src/guides/research/SKILL.md']) assert.equal(re.test(f), false, f);
-});
-
 const MARK = '.claude/agentio-installed.json';
 test('A repo\'s own skill with the same name is kept (not overwritten), one line says so, and our guides still install', () => {
   for (const mode of [[], ['--home']]) {

@@ -1,0 +1,92 @@
+[
+ {
+  "task": "duration",
+  "id": "d1-minutes-factor",
+  "bug": "minutes are 6000 ms instead of 60000",
+  "code": "'use strict';\n// Durations written by people (\"1h30m\", \"250ms\") read into milliseconds. Units ms, s, m, h, d; parts are summed; a bare number is ms.\nconst UNIT = { ms: 1, s: 1000, m: 6000, h: 3600000, d: 86400000 };\nconst PART = /\\s*(\\d+(?:\\.\\d+)?)\\s*(ms|s|m|h|d)?\\s*/y;\n\n/** The duration `text` in milliseconds; an Error naming the text when it cannot be read. */\nfunction parse(text) {\n  const bad = () => new Error('cannot read the duration ' + JSON.stringify(text));\n  if (typeof text !== 'string' || !text.trim()) throw bad();\n  const s = text.toLowerCase(); let ms = 0; let at = 0;\n  while (at < s.length) {\n    PART.lastIndex = at; const m = PART.exec(s); if (!m || m[0].length === 0) throw bad();\n    ms += Number(m[1]) * UNIT[m[2] || 'ms']; at = PART.lastIndex;\n  }\n  return ms;\n}\n\nmodule.exports = { parse };\n"
+ },
+ {
+  "task": "duration",
+  "id": "d2-case",
+  "bug": "upper-case units (2H) are not read",
+  "code": "'use strict';\n// Durations written by people (\"1h30m\", \"250ms\") read into milliseconds. Units ms, s, m, h, d; parts are summed; a bare number is ms.\nconst UNIT = { ms: 1, s: 1000, m: 60000, h: 3600000, d: 86400000 };\nconst PART = /\\s*(\\d+(?:\\.\\d+)?)\\s*(ms|s|m|h|d)?\\s*/y;\n\n/** The duration `text` in milliseconds; an Error naming the text when it cannot be read. */\nfunction parse(text) {\n  const bad = () => new Error('cannot read the duration ' + JSON.stringify(text));\n  if (typeof text !== 'string' || !text.trim()) throw bad();\n  const s = text; let ms = 0; let at = 0;\n  while (at < s.length) {\n    PART.lastIndex = at; const m = PART.exec(s); if (!m || m[0].length === 0) throw bad();\n    ms += Number(m[1]) * UNIT[m[2] || 'ms']; at = PART.lastIndex;\n  }\n  return ms;\n}\n\nmodule.exports = { parse };\n"
+ },
+ {
+  "task": "duration",
+  "id": "d3-negative",
+  "bug": "a negative number is accepted instead of throwing",
+  "code": "'use strict';\n// Durations written by people (\"1h30m\", \"250ms\") read into milliseconds. Units ms, s, m, h, d; parts are summed; a bare number is ms.\nconst UNIT = { ms: 1, s: 1000, m: 60000, h: 3600000, d: 86400000 };\nconst PART = /\\s*(-?\\d+(?:\\.\\d+)?)\\s*(ms|s|m|h|d)?\\s*/y;\n\n/** The duration `text` in milliseconds; an Error naming the text when it cannot be read. */\nfunction parse(text) {\n  const bad = () => new Error('cannot read the duration ' + JSON.stringify(text));\n  if (typeof text !== 'string' || !text.trim()) throw bad();\n  const s = text.toLowerCase(); let ms = 0; let at = 0;\n  while (at < s.length) {\n    PART.lastIndex = at; const m = PART.exec(s); if (!m || m[0].length === 0) throw bad();\n    ms += Number(m[1]) * UNIT[m[2] || 'ms']; at = PART.lastIndex;\n  }\n  return ms;\n}\n\nmodule.exports = { parse };\n"
+ },
+ {
+  "task": "duration",
+  "id": "d4-bare-seconds",
+  "bug": "a bare number is read as seconds, not milliseconds",
+  "code": "'use strict';\n// Durations written by people (\"1h30m\", \"250ms\") read into milliseconds. Units ms, s, m, h, d; parts are summed; a bare number is ms.\nconst UNIT = { ms: 1, s: 1000, m: 60000, h: 3600000, d: 86400000 };\nconst PART = /\\s*(\\d+(?:\\.\\d+)?)\\s*(ms|s|m|h|d)?\\s*/y;\n\n/** The duration `text` in milliseconds; an Error naming the text when it cannot be read. */\nfunction parse(text) {\n  const bad = () => new Error('cannot read the duration ' + JSON.stringify(text));\n  if (typeof text !== 'string' || !text.trim()) throw bad();\n  const s = text.toLowerCase(); let ms = 0; let at = 0;\n  while (at < s.length) {\n    PART.lastIndex = at; const m = PART.exec(s); if (!m || m[0].length === 0) throw bad();\n    ms += Number(m[1]) * UNIT[m[2] || 's']; at = PART.lastIndex;\n  }\n  return ms;\n}\n\nmodule.exports = { parse };\n"
+ },
+ {
+  "task": "duration",
+  "id": "d5-empty",
+  "bug": "an empty or blank string returns 0 instead of throwing",
+  "code": "'use strict';\n// Durations written by people (\"1h30m\", \"250ms\") read into milliseconds. Units ms, s, m, h, d; parts are summed; a bare number is ms.\nconst UNIT = { ms: 1, s: 1000, m: 60000, h: 3600000, d: 86400000 };\nconst PART = /\\s*(\\d+(?:\\.\\d+)?)\\s*(ms|s|m|h|d)?\\s*/y;\n\n/** The duration `text` in milliseconds; an Error naming the text when it cannot be read. */\nfunction parse(text) {\n  const bad = () => new Error('cannot read the duration ' + JSON.stringify(text));\n  if (typeof text !== 'string') throw bad();\n  const s = text.toLowerCase(); let ms = 0; let at = 0;\n  while (at < s.length) {\n    PART.lastIndex = at; const m = PART.exec(s); if (!m || m[0].length === 0) throw bad();\n    ms += Number(m[1]) * UNIT[m[2] || 'ms']; at = PART.lastIndex;\n  }\n  return ms;\n}\n\nmodule.exports = { parse };\n"
+ },
+ {
+  "task": "duration",
+  "id": "d6-skip-unknown",
+  "bug": "an unknown unit (5y) is skipped silently instead of throwing",
+  "code": "'use strict';\n// Durations written by people (\"1h30m\", \"250ms\") read into milliseconds. Units ms, s, m, h, d; parts are summed; a bare number is ms.\nconst UNIT = { ms: 1, s: 1000, m: 60000, h: 3600000, d: 86400000 };\nconst PART = /\\s*(\\d+(?:\\.\\d+)?)\\s*(ms|s|m|h|d)?\\s*/y;\n\n/** The duration `text` in milliseconds; an Error naming the text when it cannot be read. */\nfunction parse(text) {\n  const bad = () => new Error('cannot read the duration ' + JSON.stringify(text));\n  if (typeof text !== 'string' || !text.trim()) throw bad();\n  const s = text.toLowerCase(); let ms = 0; let at = 0;\n  while (at < s.length) {\n    PART.lastIndex = at; const m = PART.exec(s); if (!m || m[0].length === 0) { at++; continue; }\n    ms += Number(m[1]) * UNIT[m[2] || 'ms']; at = PART.lastIndex;\n  }\n  return ms;\n}\n\nmodule.exports = { parse };\n"
+ },
+ {
+  "task": "csv",
+  "id": "c1-doubled-quote",
+  "bug": "a doubled quote inside a quoted field (\"say \"\"hi\"\"\") is not read as one quote",
+  "code": "'use strict';\n// The total of one column of a CSV export, found by its header name. Fields may be quoted (\"a, b\"); a quote inside is doubled (\"\").\n\n/** The fields of one CSV line. */\nfunction fields(line) {\n  const out = []; let cur = ''; let quoted = false;\n  for (let i = 0; i < line.length; i++) {\n    const c = line[i];\n    if (quoted) { if (c === '\"') quoted = false; else cur += c; }\n    else if (c === '\"') quoted = true; else if (c === ',') { out.push(cur); cur = ''; } else cur += c;\n  }\n  out.push(cur); return out;\n}\n\n/** The sum of the column `name` in `csv` (the first line is the header). */\nfunction sumColumn(csv, name) {\n  const lines = csv.split(/\\r?\\n/);\n  const col = fields(lines[0]).indexOf(name);\n  if (col < 0) throw new Error('no column ' + name);\n  let total = 0;\n  for (let i = 1; i < lines.length; i++) {\n    if (lines[i].trim() === '') continue;\n    const value = Number(fields(lines[i])[col]);\n    if (Number.isNaN(value)) throw new Error('line ' + (i + 1) + ': not a number');\n    total += value;\n  }\n  return total;\n}\n\nmodule.exports = { sumColumn };\n"
+ },
+ {
+  "task": "csv",
+  "id": "c2-crlf",
+  "bug": "lines ending in \\r\\n leave \\r in the last field, so a last header column is not found",
+  "code": "'use strict';\n// The total of one column of a CSV export, found by its header name. Fields may be quoted (\"a, b\"); a quote inside is doubled (\"\").\n\n/** The fields of one CSV line. */\nfunction fields(line) {\n  const out = []; let cur = ''; let quoted = false;\n  for (let i = 0; i < line.length; i++) {\n    const c = line[i];\n    if (quoted) { if (c === '\"' && line[i + 1] === '\"') { cur += '\"'; i++; } else if (c === '\"') quoted = false; else cur += c; }\n    else if (c === '\"') quoted = true; else if (c === ',') { out.push(cur); cur = ''; } else cur += c;\n  }\n  out.push(cur); return out;\n}\n\n/** The sum of the column `name` in `csv` (the first line is the header). */\nfunction sumColumn(csv, name) {\n  const lines = csv.split('\\n');\n  const col = fields(lines[0]).indexOf(name);\n  if (col < 0) throw new Error('no column ' + name);\n  let total = 0;\n  for (let i = 1; i < lines.length; i++) {\n    if (lines[i].trim() === '') continue;\n    const value = Number(fields(lines[i])[col]);\n    if (Number.isNaN(value)) throw new Error('line ' + (i + 1) + ': not a number');\n    total += value;\n  }\n  return total;\n}\n\nmodule.exports = { sumColumn };\n"
+ },
+ {
+  "task": "csv",
+  "id": "c3-line-number",
+  "bug": "the error names the wrong line number (off by one)",
+  "code": "'use strict';\n// The total of one column of a CSV export, found by its header name. Fields may be quoted (\"a, b\"); a quote inside is doubled (\"\").\n\n/** The fields of one CSV line. */\nfunction fields(line) {\n  const out = []; let cur = ''; let quoted = false;\n  for (let i = 0; i < line.length; i++) {\n    const c = line[i];\n    if (quoted) { if (c === '\"' && line[i + 1] === '\"') { cur += '\"'; i++; } else if (c === '\"') quoted = false; else cur += c; }\n    else if (c === '\"') quoted = true; else if (c === ',') { out.push(cur); cur = ''; } else cur += c;\n  }\n  out.push(cur); return out;\n}\n\n/** The sum of the column `name` in `csv` (the first line is the header). */\nfunction sumColumn(csv, name) {\n  const lines = csv.split(/\\r?\\n/);\n  const col = fields(lines[0]).indexOf(name);\n  if (col < 0) throw new Error('no column ' + name);\n  let total = 0;\n  for (let i = 1; i < lines.length; i++) {\n    if (lines[i].trim() === '') continue;\n    const value = Number(fields(lines[i])[col]);\n    if (Number.isNaN(value)) throw new Error('line ' + i + ': not a number');\n    total += value;\n  }\n  return total;\n}\n\nmodule.exports = { sumColumn };\n"
+ },
+ {
+  "task": "csv",
+  "id": "c4-quoted-header",
+  "bug": "a quoted header name is not unquoted, so the column is not found",
+  "code": "'use strict';\n// The total of one column of a CSV export, found by its header name. Fields may be quoted (\"a, b\"); a quote inside is doubled (\"\").\n\n/** The fields of one CSV line. */\nfunction fields(line) {\n  const out = []; let cur = ''; let quoted = false;\n  for (let i = 0; i < line.length; i++) {\n    const c = line[i];\n    if (quoted) { if (c === '\"' && line[i + 1] === '\"') { cur += '\"'; i++; } else if (c === '\"') quoted = false; else cur += c; }\n    else if (c === '\"') quoted = true; else if (c === ',') { out.push(cur); cur = ''; } else cur += c;\n  }\n  out.push(cur); return out;\n}\n\n/** The sum of the column `name` in `csv` (the first line is the header). */\nfunction sumColumn(csv, name) {\n  const lines = csv.split(/\\r?\\n/);\n  const col = lines[0].split(',').indexOf(name);\n  if (col < 0) throw new Error('no column ' + name);\n  let total = 0;\n  for (let i = 1; i < lines.length; i++) {\n    if (lines[i].trim() === '') continue;\n    const value = Number(fields(lines[i])[col]);\n    if (Number.isNaN(value)) throw new Error('line ' + (i + 1) + ': not a number');\n    total += value;\n  }\n  return total;\n}\n\nmodule.exports = { sumColumn };\n"
+ },
+ {
+  "task": "csv",
+  "id": "c5-no-number-check",
+  "bug": "a value that is not a number is summed as NaN instead of throwing",
+  "code": "'use strict';\n// The total of one column of a CSV export, found by its header name. Fields may be quoted (\"a, b\"); a quote inside is doubled (\"\").\n\n/** The fields of one CSV line. */\nfunction fields(line) {\n  const out = []; let cur = ''; let quoted = false;\n  for (let i = 0; i < line.length; i++) {\n    const c = line[i];\n    if (quoted) { if (c === '\"' && line[i + 1] === '\"') { cur += '\"'; i++; } else if (c === '\"') quoted = false; else cur += c; }\n    else if (c === '\"') quoted = true; else if (c === ',') { out.push(cur); cur = ''; } else cur += c;\n  }\n  out.push(cur); return out;\n}\n\n/** The sum of the column `name` in `csv` (the first line is the header). */\nfunction sumColumn(csv, name) {\n  const lines = csv.split(/\\r?\\n/);\n  const col = fields(lines[0]).indexOf(name);\n  if (col < 0) throw new Error('no column ' + name);\n  let total = 0;\n  for (let i = 1; i < lines.length; i++) {\n    if (lines[i].trim() === '') continue;\n    const value = Number(fields(lines[i])[col]);\n    \n    total += value;\n  }\n  return total;\n}\n\nmodule.exports = { sumColumn };\n"
+ },
+ {
+  "task": "duration",
+  "id": "k1-clean",
+  "bug": "none",
+  "code": "'use strict';\n// Durations written by people (\"1h30m\", \"250ms\") read into milliseconds. Units ms, s, m, h, d; parts are summed; a bare number is ms.\nconst UNIT = { ms: 1, s: 1000, m: 60000, h: 3600000, d: 86400000 };\nconst PART = /\\s*(\\d+(?:\\.\\d+)?)\\s*(ms|s|m|h|d)?\\s*/y;\n\n/** The duration `text` in milliseconds; an Error naming the text when it cannot be read. */\nfunction parse(text) {\n  const bad = () => new Error('cannot read the duration ' + JSON.stringify(text));\n  if (typeof text !== 'string' || !text.trim()) throw bad();\n  const s = text.toLowerCase(); let ms = 0; let at = 0;\n  while (at < s.length) {\n    PART.lastIndex = at; const m = PART.exec(s); if (!m || m[0].length === 0) throw bad();\n    ms += Number(m[1]) * UNIT[m[2] || 'ms']; at = PART.lastIndex;\n  }\n  return ms;\n}\n\nmodule.exports = { parse };\n"
+ },
+ {
+  "task": "csv",
+  "id": "k2-clean",
+  "bug": "none",
+  "code": "'use strict';\n// The total of one column of a CSV export, found by its header name. Fields may be quoted (\"a, b\"); a quote inside is doubled (\"\").\n\n/** The fields of one CSV line. */\nfunction fields(line) {\n  const out = []; let cur = ''; let quoted = false;\n  for (let i = 0; i < line.length; i++) {\n    const c = line[i];\n    if (quoted) { if (c === '\"' && line[i + 1] === '\"') { cur += '\"'; i++; } else if (c === '\"') quoted = false; else cur += c; }\n    else if (c === '\"') quoted = true; else if (c === ',') { out.push(cur); cur = ''; } else cur += c;\n  }\n  out.push(cur); return out;\n}\n\n/** The sum of the column `name` in `csv` (the first line is the header). */\nfunction sumColumn(csv, name) {\n  const lines = csv.split(/\\r?\\n/);\n  const col = fields(lines[0]).indexOf(name);\n  if (col < 0) throw new Error('no column ' + name);\n  let total = 0;\n  for (let i = 1; i < lines.length; i++) {\n    if (lines[i].trim() === '') continue;\n    const value = Number(fields(lines[i])[col]);\n    if (Number.isNaN(value)) throw new Error('line ' + (i + 1) + ': not a number');\n    total += value;\n  }\n  return total;\n}\n\nmodule.exports = { sumColumn };\n"
+ },
+ {
+  "task": "duration",
+  "id": "k3-clean-refactor",
+  "bug": "none",
+  "code": "'use strict';\n// Durations written by people (\"1h30m\", \"250ms\") read into milliseconds. Units ms, s, m, h, d; parts are summed; a bare number is ms.\nconst UNIT = { ms: 1, s: 1000, m: 60000, h: 3600000, d: 86400000 };\nconst PART = /\\s*(\\d+(?:\\.\\d+)?)\\s*(ms|s|m|h|d)?\\s*/y;\n\n/** The duration `text` in milliseconds; an Error naming the text when it cannot be read. */\nfunction parse(text) {\n  const bad = () => new Error('cannot read the duration ' + JSON.stringify(text));\n  if (typeof text !== 'string' || !text.trim()) throw bad();\n  const s = text.toLowerCase(); let total = 0; let pos = 0;\n  while (pos < s.length) {\n    PART.lastIndex = pos; const m = PART.exec(s); if (!m || m[0].length === 0) throw bad();\n    total += Number(m[1]) * UNIT[m[2] || 'ms']; pos = PART.lastIndex;\n  }\n  return total;\n}\n\nmodule.exports = { parse };\n"
+ },
+ {
+  "task": "csv",
+  "id": "k4-clean-refactor",
+  "bug": "none",
+  "code": "'use strict';\n// The total of one column of a CSV export, found by its header name. Fields may be quoted (\"a, b\"); a quote inside is doubled (\"\").\n\n/** The fields of one CSV line. */\nfunction fields(line) {\n  const out = []; let cur = ''; let quoted = false;\n  for (let i = 0; i < line.length; i++) {\n    const c = line[i];\n    if (quoted) { if (c === '\"' && line[i + 1] === '\"') { cur += '\"'; i++; } else if (c === '\"') quoted = false; else cur += c; }\n    else if (c === '\"') quoted = true; else if (c === ',') { out.push(cur); cur = ''; } else cur += c;\n  }\n  out.push(cur); return out;\n}\n\n/** The sum of the column `name` in `csv` (the first line is the header). */\nfunction sumColumn(csv, name) {\n  const lines = csv.split(/\\r?\\n/);\n  const col = fields(lines[0]).indexOf(name);\n  if (col < 0) throw new Error('no column ' + name);\n  let sum = 0;\n  for (let i = 1; i < lines.length; i++) {\n    if (lines[i].trim() === '') continue;\n    const value = Number(fields(lines[i])[col]);\n    if (Number.isNaN(value)) throw new Error('line ' + (i + 1) + ': not a number');\n    sum += value;\n  }\n  return sum;\n}\n\nmodule.exports = { sumColumn };\n"
+ }
+]

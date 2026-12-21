@@ -1,7 +1,7 @@
 'use strict';
 // The board action (.github/scripts/board-sync.js): which column an issue goes to from its labels.
 const test = require('node:test'); const assert = require('node:assert'); const path = require('path');
-const { pick } = require(path.join(__dirname, '..', '.github', 'scripts', 'board-sync.js'));
+const { pick, closedMove } = require(path.join(__dirname, '..', '.github', 'scripts', 'board-sync.js'));
 
 const COLS = ['Backlog', 'Todo', 'Task enrichment (interview + plan)', 'In progress', 'Production'];
 
@@ -15,4 +15,16 @@ test('Without a column label just added: the only column label decides; none or 
   assert.deepEqual(pick(['bug'], COLS, null), { to: null, drop: [] });
   assert.deepEqual(pick(['Todo', 'Backlog'], COLS, null), { to: null, drop: [] });
   assert.deepEqual(pick(['todo'], COLS, 'todo'), { to: null, drop: [] }, 'names match exactly, case included');
+});
+
+const ALL = ['Backlog', 'Todo', 'In progress', 'Approved (Result)', 'Staging', 'Production'];
+test('A closed issue: done goes to Staging (merged to develop is on staging) unless already there or later; not planned comes off; open stays', () => {
+  assert.equal(closedMove({ state: 'closed', state_reason: 'completed' }, ['In progress'], ALL), 'Staging');
+  assert.equal(closedMove({ state: 'closed', state_reason: 'completed' }, ['bug'], ALL), 'Staging');
+  assert.equal(closedMove({ state: 'closed', state_reason: 'completed' }, ['Staging'], ALL), null);
+  assert.equal(closedMove({ state: 'closed', state_reason: 'completed' }, ['Approved (Result)'], ALL), 'Staging', 'a result that waited for the owner moves on when it closes');
+  assert.equal(closedMove({ state: 'closed', state_reason: 'completed' }, ['Production'], ALL), null);
+  assert.equal(closedMove({ state: 'closed', state_reason: 'not_planned' }, ['Backlog'], ALL), 'remove');
+  assert.equal(closedMove({ state: 'open', state_reason: null }, ['In progress'], ALL), null);
+  assert.equal(closedMove({ state: 'closed', state_reason: 'completed' }, ['In progress'], ['Todo', 'In progress']), null, 'no done column: nothing');
 });

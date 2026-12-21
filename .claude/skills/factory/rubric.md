@@ -15,7 +15,7 @@ another, add a note) instead of writing from scratch.
 | n/a | does not apply, with a one-line reason; left out of the score |
 
 `understanding = sum ÷ (3 × points checked) × 100`, rounded down. **Bar:** 90% (95% for the top risk tier), every checked
-point at 2 or more. The bar is never 100%: it is a tripwire, not a lock. The questions page shows the score and what is still
+point at 2 or more. The bar is never 100%: it is a tripwire, not a lock. The question round shows the score and what is still
 unknown.
 
 ## Filled by
@@ -60,4 +60,4 @@ the point it changes. An added idea becomes scope; a skipped one is noted on the
 ## Never asked
 
 What the code, the docs or the decisions index answers: look it up and show it as proposed. What a decision record already
-settled, or rejected: list it under "decided" on the questions page instead.
+settled, or rejected: list it as decided in the round instead.

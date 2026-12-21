@@ -9,7 +9,7 @@ Values written as `{{config.…}}` in this guide come from the current project's
 # Git conventions
 
 This project: the integration branch is `{{config.branches.develop}}`, the production branch is
-`{{config.branches.main}}` (a flow's work reaches it only through `STATE ship` and GitHub's required checks). Gate: lint (`{{config.commands.lint}}`),
+`{{config.branches.main}}` (reached only by the release PR from the integration branch; a task's work lands on the integration branch through a PR and GitHub's required checks). Gate: lint (`{{config.commands.lint}}`),
 typecheck (`{{config.commands.typecheck}}`), tests (`{{config.commands.test}}`).
 
 ## Commits — Conventional Commits
@@ -54,11 +54,9 @@ git fetch origin && git log --oneline HEAD..origin/<integration-branch>
   integration branch → (maintainer promotes) integration branch → production branch.**
 - Feature branches: `type/short-desc` (`feat/password-reset`, `fix/csv-header-scan`).
 - **PRs target the integration branch**, not the production branch, unless told otherwise.
-- **A flow's work** ships after its final approval with `STATE ship`: it pushes the work branch, opens the PR to
-  `{{config.branches.main}}` and turns auto-merge on behind GitHub's required checks. A PR that changes the checks
-  themselves is merged by the owner. Never a raw `gh pr merge`; a plain push to a shipped branch turns auto-merge
-  off until the next `STATE ship`.
-- **A split plan** ships part by part, each from its own branch stacked on the one before: `STATE ship --part N`.
+- **A task's work** ships on its own branch: push it, open the PR to `{{config.branches.develop}}` (a config that names no develop branch, or an origin that has none: to the production branch) only when the task says so. Never a raw `gh pr merge` while checks are red. A PR that changes the checks themselves is merged by the owner. The owner alone releases the integration branch to the production branch.
+- **A hotfix** takes the same path: a PR to the integration branch, then the normal release PR. Nobody bypasses the
+  required checks, admins included; never push to either branch.
 
 ## Before committing
 
@@ -75,7 +73,7 @@ git fetch origin && git log --oneline HEAD..origin/<integration-branch>
 
 ## Merging a pull request
 
-A flow's PR merges by itself once its required checks are green (`STATE ship`). For any other:
+A PR merges once its required checks are green:
 
 1. Get a green result for the PR's current head commit: the project's local suite record when it
    defines one, otherwise every required CI job `completed` and `success` (a running job is not green).

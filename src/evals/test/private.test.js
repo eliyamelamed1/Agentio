@@ -9,8 +9,8 @@ function project() {
   const p = tmp('evalsproj-');
   fs.mkdirSync(p + '/evals-private/cases/review', { recursive: true }); fs.mkdirSync(p + '/evals-private/cases/mechanics', { recursive: true });
   fs.writeFileSync(p + '/agentio.config.json', JSON.stringify({ evals: { casesDirs: ['evals-private/cases'] } }, null, 2));
-  fs.writeFileSync(p + '/evals-private/cases/review/private-sum-off-by-one.md', '---\nid: private-sum-off-by-one\nclass: code\nlens: code\ncaught_by: [code-edge]\n---\n\n# A total that skips the last line\n\nThe loop runs to `length - 1`.\n');
-  fs.writeFileSync(p + '/evals-private/cases/mechanics/private-force-push.json', JSON.stringify({ id: 'private-force-push', promise: 'A force-push is blocked', steps: [{ bash: 'git push --force origin x', expect: { blocked: 'force-push' } }] }, null, 2));
+  fs.writeFileSync(p + '/evals-private/cases/review/private-sum-off-by-one.md', '---\nid: private-sum-off-by-one\nclass: code\nlens: code\ncaught_by: [arch-migration]\n---\n\n# A total that skips the last line\n\nThe loop runs to `length - 1`.\n');
+  fs.writeFileSync(p + '/evals-private/cases/mechanics/private-force-push.json', JSON.stringify({ id: 'private-force-push', promise: 'A force-push is blocked', steps: [{ bash: 'git push --force origin x', expect: { blocked: 'no force push' } }] }, null, 2));
   return p;
 }
 

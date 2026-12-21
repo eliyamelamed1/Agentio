@@ -1,0 +1,230 @@
+{
+ "model": "haiku (both sides)",
+ "visual": [
+  {
+   "name": "snake",
+   "side": "plain",
+   "secs": 247,
+   "calls": 1,
+   "tokens": 1713535,
+   "cost": 0.0641,
+   "models": {
+    "haiku-5-5": 0.0641
+   },
+   "turns": 28
+  },
+  {
+   "name": "snake",
+   "side": "kit",
+   "secs": 112,
+   "calls": 2,
+   "tokens": 71657,
+   "cost": 0.0322,
+   "models": {
+    "haiku-5-5": 0.0322
+   },
+   "turns": 1
+  },
+  {
+   "name": "dashboard",
+   "side": "plain",
+   "secs": 262,
+   "calls": 1,
+   "tokens": 2099104,
+   "cost": 0.1657,
+   "models": {
+    "haiku-5-5": 0.1657
+   },
+   "turns": 28
+  },
+  {
+   "name": "dashboard",
+   "side": "kit",
+   "secs": 279,
+   "calls": 2,
+   "tokens": 584740,
+   "cost": 0.2524,
+   "models": {
+    "haiku-5-5": 0.0571,
+    "sonnet-5-5": 0.1953
+   },
+   "turns": 24
+  },
+  {
+   "name": "three",
+   "side": "plain",
+   "secs": 294,
+   "calls": 1,
+   "tokens": 1970262,
+   "cost": 0.0488,
+   "models": {
+    "haiku-5-5": 0.0488
+   },
+   "turns": 41
+  },
+  {
+   "name": "three",
+   "side": "kit",
+   "secs": 130,
+   "calls": 2,
+   "tokens": 1023045,
+   "cost": 0.0339,
+   "models": {
+    "haiku-5-5": 0.0339
+   },
+   "turns": 15
+  },
+  {
+   "name": "zoo",
+   "side": "plain",
+   "secs": 350,
+   "calls": 1,
+   "tokens": 2146093,
+   "cost": 0.2136,
+   "models": {
+    "haiku-5-5": 0.2136
+   },
+   "turns": 32
+  },
+  {
+   "name": "zoo",
+   "side": "kit",
+   "secs": 299,
+   "calls": 2,
+   "tokens": 1392319,
+   "cost": 0.1422,
+   "models": {
+    "haiku-5-5": 0.1422
+   },
+   "turns": 25
+  }
+ ],
+ "small_tiers": [
+  {
+   "id": "inv-duration-parse",
+   "tier": "0",
+   "side": "plain",
+   "secs": 31,
+   "calls": 1,
+   "tokens": 375434,
+   "cost": 0.0098,
+   "models": {
+    "haiku-5-5": 0.0098
+   },
+   "hidden": "0/0"
+  },
+  {
+   "id": "inv-duration-parse",
+   "tier": "0",
+   "side": "kit-no-flow",
+   "secs": 753,
+   "calls": 1,
+   "tokens": 53982,
+   "cost": 0.0151,
+   "models": {
+    "haiku-5-5": 0.0151
+   },
+   "hidden": "0/0"
+  },
+  {
+   "id": "inv-duration-parse",
+   "tier": "1",
+   "side": "plain",
+   "secs": 32,
+   "calls": 1,
+   "tokens": 341851,
+   "cost": 0.0098,
+   "models": {
+    "haiku-5-5": 0.0098
+   },
+   "hidden": "0/0"
+  },
+  {
+   "id": "inv-duration-parse",
+   "tier": "1",
+   "side": "kit-flow",
+   "secs": 46,
+   "calls": 2,
+   "tokens": 103266,
+   "cost": 0.0142,
+   "models": {
+    "haiku-5-5": 0.0142
+   },
+   "hidden": "0/0"
+  },
+  {
+   "id": "inv-csv-quoted-sum",
+   "tier": "0",
+   "side": "plain",
+   "secs": 32,
+   "calls": 1,
+   "tokens": 254724,
+   "cost": 0.009,
+   "models": {
+    "haiku-5-5": 0.009
+   },
+   "hidden": "0/0"
+  },
+  {
+   "id": "inv-csv-quoted-sum",
+   "tier": "0",
+   "side": "kit-no-flow",
+   "secs": 48,
+   "calls": 1,
+   "tokens": 720983,
+   "cost": 0.0171,
+   "models": {
+    "haiku-5-5": 0.0171
+   },
+   "hidden": "0/0"
+  },
+  {
+   "id": "inv-csv-quoted-sum",
+   "tier": "1",
+   "side": "plain",
+   "secs": 32,
+   "calls": 1,
+   "tokens": 430324,
+   "cost": 0.0105,
+   "models": {
+    "haiku-5-5": 0.0105
+   },
+   "hidden": "0/0"
+  },
+  {
+   "id": "inv-csv-quoted-sum",
+   "tier": "1",
+   "side": "kit-flow",
+   "secs": 38,
+   "calls": 2,
+   "tokens": 289128,
+   "cost": 0.0128,
+   "models": {
+    "haiku-5-5": 0.0128
+   },
+   "hidden": "0/0"
+  }
+ ],
+ "big_todo": {
+  "plain": {
+   "secs": 231.632,
+   "tokens": 1235781,
+   "io": 63549,
+   "cost": 0.08897439,
+   "turns": 30,
+   "sid": "4a01f123-d0aa-431a-80f4-eaa782864d9f"
+  },
+  "kit": {
+   "secs": 306.15599999999995,
+   "calls": 2,
+   "tokens": 394693,
+   "io": 5606,
+   "cost": 0.28415623,
+   "turns": 13,
+   "installed": 0
+  }
+ },
+ "small_flow_with_reviewer": {
+  "note": "one run, /flow with reviewer on tier 1: plain 30s/$0.014, kit 113s/$0.114 (reviewer on Sonnet was 64% of the cost)"
+ }
+}

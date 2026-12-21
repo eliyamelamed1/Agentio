@@ -1,0 +1,709 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Regional sales dashboard 2026</title>
+<meta name="description" content="Revenue, costs and profit by region for 2026, with a region filter, sortable table and dark mode.">
+<script>
+/* Apply the saved theme before first paint so there is no flash. */
+(function () {
+  try {
+    var t = localStorage.getItem('sales-dashboard-theme');
+    if (t === 'light' || t === 'dark') document.documentElement.setAttribute('data-theme', t);
+  } catch (e) { /* storage unavailable: follow the system setting */ }
+})();
+</script>
+<style>
+/* ---------- Tokens: light (default) ---------- */
+:root {
+  color-scheme: light;
+  --page: #f9f9f9;
+  --surface: #ffffff;
+  --text: #191919;
+  --text-2: #666666;
+  --grid: #e7e7e7;
+  --axis: #c2c2c2;
+  --border: rgba(11, 11, 11, 0.10);
+  --hover: rgba(11, 11, 11, 0.045);
+  --focus: #1757ac;
+  --shadow: 0 1px 2px rgba(11, 11, 11, 0.04), 0 6px 20px rgba(11, 11, 11, 0.05);
+  --s1: #257de0; /* North America */
+  --s2: #f47230; /* EMEA */
+  --s3: #00b894; /* APAC */
+  --s4: #f2a600; /* LATAM */
+}
+/* ---------- Tokens: dark, following the OS until the viewer chooses ---------- */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --page: #0b0b0b;
+    --surface: #191919;
+    --text: #efefef;
+    --text-2: #9c9c9c;
+    --grid: #303030;
+    --axis: #474747;
+    --border: rgba(255, 255, 255, 0.10);
+    --hover: rgba(255, 255, 255, 0.05);
+    --focus: #338ced;
+    --shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
+    --s1: #338ced;
+    --s2: #e76624;
+    --s3: #00a888;
+    --s4: #d28e05;
+  }
+}
+/* ---------- Tokens: dark, chosen by the viewer's toggle ---------- */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --page: #0b0b0b;
+  --surface: #191919;
+  --text: #efefef;
+  --text-2: #9c9c9c;
+  --grid: #303030;
+  --axis: #474747;
+  --border: rgba(255, 255, 255, 0.10);
+  --hover: rgba(255, 255, 255, 0.05);
+  --focus: #338ced;
+  --shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
+  --s1: #338ced;
+  --s2: #e76624;
+  --s3: #00a888;
+  --s4: #d28e05;
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0;
+  background: var(--page);
+  color: var(--text);
+  font: 16px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+.wrap { max-width: 1180px; margin: 0 auto; padding: 24px 16px 48px; }
+.sr-only {
+  position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+  overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0;
+}
+:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+
+/* ---------- Masthead & theme toggle ---------- */
+.masthead {
+  display: flex; flex-wrap: wrap; gap: 16px 24px;
+  justify-content: space-between; align-items: flex-start; margin-bottom: 20px;
+}
+.eyebrow {
+  margin: 0; font-size: .8125rem; font-weight: 600;
+  letter-spacing: .06em; text-transform: uppercase; color: var(--text-2);
+}
+h1 {
+  margin: 4px 0; font-size: clamp(1.5rem, 4vw, 2rem);
+  line-height: 1.2; font-weight: 700; letter-spacing: -.01em;
+}
+.sub { margin: 0; color: var(--text-2); max-width: 60ch; }
+.btn {
+  display: inline-flex; align-items: center; gap: 10px;
+  min-height: 44px; padding: 0 16px 0 14px; border-radius: 999px;
+  border: 1px solid var(--border); background: var(--surface); color: var(--text);
+  font: inherit; font-weight: 600; cursor: pointer; box-shadow: var(--shadow);
+}
+.btn:hover { background: var(--hover); }
+.switch {
+  position: relative; width: 36px; height: 20px; border-radius: 10px;
+  background: var(--axis); flex: none; transition: background .2s;
+}
+.switch::after {
+  content: ""; position: absolute; top: 2px; left: 2px;
+  width: 16px; height: 16px; border-radius: 50%;
+  background: #ffffff; transition: transform .2s;
+}
+.btn[aria-pressed="true"] .switch { background: var(--s1); }
+.btn[aria-pressed="true"] .switch::after { transform: translateX(16px); }
+
+/* ---------- Filter ---------- */
+.toolbar {
+  display: flex; flex-wrap: wrap; align-items: flex-end;
+  gap: 8px 16px; margin-bottom: 16px;
+}
+.field { display: flex; flex-direction: column; gap: 6px; flex: 0 1 260px; min-width: 0; width: 100%; max-width: 320px; }
+.field label { font-size: .875rem; font-weight: 600; color: var(--text-2); }
+select {
+  width: 100%; min-height: 44px; padding: 0 12px; font: inherit; font-size: 16px;
+  color: var(--text); background: var(--surface);
+  border: 1px solid var(--axis); border-radius: 10px;
+}
+.filter-note { margin: 0; padding-bottom: 10px; color: var(--text-2); font-size: .9375rem; }
+
+/* ---------- KPI cards ---------- */
+.kpis { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-bottom: 16px; }
+@media (min-width: 960px) { .kpis { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; } }
+.card {
+  min-width: 0; padding: 16px; background: var(--surface);
+  border: 1px solid var(--border); border-radius: 14px; box-shadow: var(--shadow);
+}
+.kpi-label { margin: 0; font-size: .875rem; font-weight: 600; color: var(--text-2); }
+.kpi-value {
+  margin: 6px 0 2px; font-size: clamp(1.375rem, 4.5vw, 1.875rem);
+  font-weight: 650; line-height: 1.2; overflow-wrap: anywhere;
+}
+.kpi-value.small { font-size: clamp(1.125rem, 4vw, 1.5rem); }
+.kpi-sub { margin: 0; font-size: .8125rem; color: var(--text-2); }
+.kpi-sub .arrow { margin-right: 2px; }
+
+/* ---------- Chart cards ---------- */
+.charts { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; margin-bottom: 16px; }
+@media (min-width: 900px) { .charts { grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); } }
+.card-head { display: flex; flex-direction: column; gap: 2px; margin-bottom: 12px; }
+h2 { margin: 0; font-size: 1.0625rem; font-weight: 650; }
+.caption { margin: 0; font-size: .875rem; color: var(--text-2); }
+.plot { position: relative; min-width: 0; }
+.plot svg { display: block; }
+.legend {
+  list-style: none; margin: 12px 0 0; padding: 0;
+  display: flex; flex-wrap: wrap; gap: 6px 16px;
+  font-size: .875rem; color: var(--text-2);
+}
+.legend[hidden] { display: none; }
+.legend li { display: inline-flex; align-items: center; gap: 8px; }
+
+/* Series colours: each class sets --c; marks and keys read it. */
+.s1 { --c: var(--s1); }
+.s2 { --c: var(--s2); }
+.s3 { --c: var(--s3); }
+.s4 { --c: var(--s4); }
+.key { display: inline-block; flex: none; width: 12px; height: 12px; border-radius: 3px; background: var(--c); }
+
+/* SVG parts */
+.grid { stroke: var(--grid); stroke-width: 1; }
+.base { stroke: var(--axis); stroke-width: 1; }
+.tick { fill: var(--text-2); font-size: 12px; font-variant-numeric: tabular-nums; }
+.bar { fill: var(--c); }
+.line { fill: none; stroke: var(--c); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.dot { fill: var(--c); stroke: var(--surface); stroke-width: 2; }
+.hit { outline: none; }
+.hitbox { fill: transparent; }
+.hit:hover .hitbox, .hit:focus .hitbox { fill: var(--hover); }
+.hit:focus-visible .hitbox { stroke: var(--focus); stroke-width: 2; }
+.cross { stroke: var(--axis); stroke-width: 1; visibility: hidden; }
+.hit:hover .cross, .hit:focus .cross { visibility: visible; }
+
+/* Tooltip */
+.tip {
+  position: absolute; top: 0; left: 0; z-index: 2; pointer-events: none;
+  min-width: 170px; max-width: 240px; padding: 8px 10px; border-radius: 10px;
+  background: var(--surface); color: var(--text); border: 1px solid var(--border);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.16); font-size: .8125rem;
+}
+.tip[hidden] { display: none; }
+.tip-title { margin: 0 0 4px; font-weight: 650; }
+.tip ul { list-style: none; margin: 0; padding: 0; }
+.tip li { display: flex; align-items: center; gap: 6px; white-space: nowrap; }
+.tip li b { margin-left: auto; padding-left: 12px; font-variant-numeric: tabular-nums; }
+
+/* ---------- Table ---------- */
+.table-wrap {
+  max-height: 440px; overflow: auto; border: 1px solid var(--border); border-radius: 10px;
+}
+table { width: 100%; min-width: 600px; border-collapse: collapse; font-size: .9375rem; }
+th, td { padding: 10px 12px; text-align: left; white-space: nowrap; border-bottom: 1px solid var(--grid); }
+thead th {
+  position: sticky; top: 0; z-index: 1; background: var(--surface);
+  border-bottom: 1px solid var(--axis); vertical-align: bottom;
+}
+th.num, td.num { text-align: right; font-variant-numeric: tabular-nums; }
+th button {
+  display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 4px 2px;
+  background: none; border: 0; font: inherit; font-weight: 650; color: var(--text); cursor: pointer;
+}
+th.num button { justify-content: flex-end; width: 100%; }
+th button:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; border-radius: 4px; }
+.arrow { width: 1ch; font-size: .7rem; color: var(--text-2); }
+tbody tr:hover { background: var(--hover); }
+tbody th { font-weight: 600; }
+.region-cell { display: inline-flex; align-items: center; gap: 8px; }
+.table-wrap:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+.footnote { margin: 20px 0 0; font-size: .8125rem; color: var(--text-2); }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::after { transition: none !important; }
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header class="masthead">
+    <div>
+      <p class="eyebrow">Sales &middot; 2026</p>
+      <h1>Regional sales dashboard</h1>
+      <p class="sub">Revenue, costs and profit for four regions, January to December 2026. Sample data for demonstration.</p>
+    </div>
+    <button type="button" class="btn" id="theme-toggle" aria-pressed="false">
+      <span class="switch" aria-hidden="true"></span>
+      <span>Dark mode</span>
+    </button>
+  </header>
+
+  <div class="toolbar">
+    <div class="field">
+      <label for="region">Region</label>
+      <select id="region">
+        <option value="all">All regions</option>
+        <option value="na">North America</option>
+        <option value="emea">EMEA</option>
+        <option value="apac">APAC</option>
+        <option value="latam">LATAM</option>
+      </select>
+    </div>
+    <p class="filter-note" id="filter-note" aria-live="polite"></p>
+  </div>
+
+  <section class="kpis" aria-label="Key figures">
+    <article class="card">
+      <p class="kpi-label">Total revenue</p>
+      <p class="kpi-value" id="kpi-revenue"></p>
+      <p class="kpi-sub" id="kpi-revenue-sub"></p>
+    </article>
+    <article class="card">
+      <p class="kpi-label">Profit</p>
+      <p class="kpi-value" id="kpi-profit"></p>
+      <p class="kpi-sub" id="kpi-profit-sub"></p>
+    </article>
+    <article class="card">
+      <p class="kpi-label">Best region by profit</p>
+      <p class="kpi-value small" id="kpi-best"></p>
+      <p class="kpi-sub" id="kpi-best-sub"></p>
+    </article>
+    <article class="card">
+      <p class="kpi-label">Month-over-month growth</p>
+      <p class="kpi-value" id="kpi-growth"></p>
+      <p class="kpi-sub" id="kpi-growth-sub"></p>
+    </article>
+  </section>
+
+  <section class="charts" aria-label="Charts">
+    <article class="card" aria-labelledby="bar-title">
+      <div class="card-head">
+        <h2 id="bar-title">Revenue by month</h2>
+        <p class="caption" id="bar-caption"></p>
+      </div>
+      <div class="plot" id="bar-plot">
+        <div id="bar-svg"></div>
+        <div class="tip" id="bar-tip" hidden></div>
+      </div>
+      <ul class="legend" id="bar-legend"></ul>
+    </article>
+
+    <article class="card" aria-labelledby="line-title">
+      <div class="card-head">
+        <h2 id="line-title">Profit by month</h2>
+        <p class="caption" id="line-caption"></p>
+      </div>
+      <div class="plot" id="line-plot">
+        <div id="line-svg"></div>
+        <div class="tip" id="line-tip" hidden></div>
+      </div>
+      <ul class="legend" id="line-legend"></ul>
+    </article>
+  </section>
+
+  <section class="card" aria-labelledby="table-title">
+    <div class="card-head">
+      <h2 id="table-title">Region by month</h2>
+      <p class="caption">Select a column heading to sort. Amounts in $K. Scroll sideways on small screens.</p>
+    </div>
+    <div class="table-wrap" tabindex="0" role="region" aria-labelledby="table-title">
+      <table>
+        <caption class="sr-only">Revenue, costs, profit and margin by region and month, 2026</caption>
+        <thead>
+          <tr>
+            <th scope="col" data-key="month" aria-sort="ascending"><button type="button" data-sort="month">Month <span class="arrow" aria-hidden="true"></span></button></th>
+            <th scope="col" data-key="region" aria-sort="none"><button type="button" data-sort="region">Region <span class="arrow" aria-hidden="true"></span></button></th>
+            <th scope="col" data-key="revenue" class="num" aria-sort="none"><button type="button" data-sort="revenue">Revenue <span class="arrow" aria-hidden="true"></span></button></th>
+            <th scope="col" data-key="costs" class="num" aria-sort="none"><button type="button" data-sort="costs">Costs <span class="arrow" aria-hidden="true"></span></button></th>
+            <th scope="col" data-key="profit" class="num" aria-sort="none"><button type="button" data-sort="profit">Profit <span class="arrow" aria-hidden="true"></span></button></th>
+            <th scope="col" data-key="margin" class="num" aria-sort="none"><button type="button" data-sort="margin">Margin <span class="arrow" aria-hidden="true"></span></button></th>
+          </tr>
+        </thead>
+        <tbody id="table-body"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <p class="footnote">Figures are invented sample data. Profit is revenue minus costs. Margin is profit divided by revenue.</p>
+</div>
+
+<script type="application/json" id="dashboard-data">{"months":["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"],"regions":[{"id":"na","name":"North America","revenue":[482,495,527,573,578,540,555,574,628,662,637,748],"costs":[305,319,331,373,359,348,346,364,412,410,402,492]},{"id":"emea","name":"EMEA","revenue":[337,321,359,379,382,355,361,391,425,428,403,455],"costs":[233,216,241,263,266,235,249,264,292,289,282,318]},{"id":"apac","name":"APAC","revenue":[272,270,314,328,338,322,332,351,371,384,409,435],"costs":[196,194,231,243,246,239,243,263,264,274,305,312]},{"id":"latam","name":"LATAM","revenue":[139,138,161,168,173,161,153,173,184,193,184,198],"costs":[112,113,125,135,137,129,125,141,144,158,147,157]}]}</script>
+<script>
+(function () {
+  'use strict';
+
+  var DATA = JSON.parse(document.getElementById('dashboard-data').textContent);
+  var MONTHS = DATA.months;
+  var REGIONS = DATA.regions.map(function (r, index) {
+    return {
+      id: r.id, name: r.name, revenue: r.revenue, costs: r.costs,
+      index: index, slot: index + 1,
+      profit: r.revenue.map(function (v, i) { return v - r.costs[i]; })
+    };
+  });
+
+  var NF = new Intl.NumberFormat('en-US');
+  var STORE_KEY = 'sales-dashboard-theme';
+  var state = { region: 'all', sort: { key: 'month', dir: 'asc' } };
+
+  function $(sel) { return document.querySelector(sel); }
+  function sum(a) { return a.reduce(function (s, x) { return s + x; }, 0); }
+  function fmtInt(v) { return NF.format(Math.round(v)); }
+  function fmtK(v) { return '$' + fmtInt(v) + 'K'; }
+  function fmtM(v) { return v >= 1000 ? '$' + (v / 1000).toFixed(2) + 'M' : fmtK(v); }
+  function fmtAxis(v) { return v === 0 ? '$0' : v >= 1000 ? '$' + +(v / 1000).toFixed(1) + 'M' : '$' + v + 'K'; }
+  function pct(v) { return (v * 100).toFixed(1) + '%'; }
+  function esc(s) {
+    return String(s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+  function selected() {
+    return state.region === 'all' ? REGIONS : REGIONS.filter(function (r) { return r.id === state.region; });
+  }
+  function monthly(key, regs) {
+    return MONTHS.map(function (_, i) { return sum(regs.map(function (r) { return r[key][i]; })); });
+  }
+
+  /* Round tick step to 1, 2, 2.5 or 5 x 10^n so axes read cleanly. */
+  function niceTicks(min, max) {
+    var n = 4;
+    var span = (max - min) || 1;
+    var raw = span / n;
+    var p = Math.pow(10, Math.floor(Math.log10(raw)));
+    var f = raw / p;
+    var step = (f <= 1 ? 1 : f <= 2 ? 2 : f <= 2.5 ? 2.5 : f <= 5 ? 5 : 10) * p;
+    var k0 = Math.floor(min / step), k1 = Math.ceil(max / step);
+    if (k1 === k0) k1 = k0 + 1;
+    var ticks = [];
+    for (var k = k0; k <= k1; k++) ticks.push(+(k * step).toFixed(6));
+    return ticks;
+  }
+
+  /* ---------- KPIs, captions, filter note ---------- */
+  function setText(sel, text) { $(sel).textContent = text; }
+
+  function renderKPIs() {
+    var regs = selected();
+    var rev = sum(regs.map(function (r) { return sum(r.revenue); }));
+    var cost = sum(regs.map(function (r) { return sum(r.costs); }));
+    var profit = rev - cost;
+    var companyProfit = sum(REGIONS.map(function (r) { return sum(r.profit); }));
+    var best = regs.slice().sort(function (a, b) { return sum(b.profit) - sum(a.profit); })[0];
+    var bestProfit = sum(best.profit);
+    var mon = monthly('revenue', regs);
+    var growth = (mon[11] - mon[10]) / mon[10];
+
+    setText('#kpi-revenue', fmtM(rev));
+    setText('#kpi-revenue-sub', 'Costs ' + fmtM(cost));
+    setText('#kpi-profit', fmtM(profit));
+    setText('#kpi-profit-sub', 'Margin ' + pct(profit / rev));
+    setText('#kpi-best', best.name);
+    setText('#kpi-best-sub', fmtM(bestProfit) + ' profit, ' + pct(bestProfit / companyProfit) + ' of company profit');
+    var up = growth >= 0;
+    $('#kpi-growth').innerHTML = '<span aria-hidden="true">' + (up ? '\u25B2' : '\u25BC') + '</span> ' +
+      (up ? 'Up ' : 'Down ') + Math.abs(growth * 100).toFixed(1) + '%';
+    setText('#kpi-growth-sub', 'December revenue vs November');
+  }
+
+  function renderCaptions() {
+    var regs = selected();
+    var all = state.region === 'all';
+    setText('#filter-note', all ? 'Showing all four regions' : 'Showing ' + regs[0].name + ' only');
+    setText('#bar-caption', all ? 'Stacked by region. Hover or focus a month for details.' : regs[0].name + '. Hover or focus a month for details.');
+    setText('#line-caption', all ? 'Revenue minus costs, one line per region.' : regs[0].name + '. Revenue minus costs.');
+  }
+
+  function renderLegend(el, regs) {
+    el.hidden = regs.length < 2;
+    el.innerHTML = regs.map(function (r) {
+      return '<li><span class="key s' + r.slot + '" aria-hidden="true"></span>' + esc(r.name) + '</li>';
+    }).join('');
+  }
+
+  /* ---------- Shared chart helpers ---------- */
+  function layout(host) {
+    var w = Math.max(280, Math.floor(host.clientWidth));
+    var h = w < 480 ? 240 : 300;
+    var m = { l: 52, r: 8, t: 12, b: 28 };
+    var iw = w - m.l - m.r;
+    return { w: w, h: h, m: m, ih: h - m.t - m.b, band: iw / MONTHS.length };
+  }
+
+  function axes(ticks, y, L) {
+    var out = '';
+    ticks.forEach(function (t) {
+      var yy = y(t).toFixed(1);
+      out += '<line class="' + (t === 0 ? 'base' : 'grid') + '" x1="' + L.m.l + '" x2="' + (L.w - L.m.r) +
+        '" y1="' + yy + '" y2="' + yy + '"/>';
+      out += '<text class="tick" x="' + (L.m.l - 8) + '" y="' + (+yy + 4) + '" text-anchor="end">' + fmtAxis(t) + '</text>';
+    });
+    return out;
+  }
+
+  function monthLabels(x, L) {
+    return MONTHS.map(function (mon, i) {
+      return '<text class="tick" x="' + x(i).toFixed(1) + '" y="' + (L.h - 8) + '" text-anchor="middle">' + mon + '</text>';
+    }).join('');
+  }
+
+  function barPath(x, y, w, h, rounded) {
+    if (!rounded) return 'M' + x + ',' + (y + h) + 'V' + y + 'H' + (x + w) + 'V' + (y + h) + 'Z';
+    var r = Math.min(4, w / 2, h / 2);
+    return 'M' + x + ',' + (y + h) + 'V' + (y + r) + 'Q' + x + ',' + y + ' ' + (x + r) + ',' + y +
+      'H' + (x + w - r) + 'Q' + (x + w) + ',' + y + ' ' + (x + w) + ',' + (y + r) + 'V' + (y + h) + 'Z';
+  }
+
+  /* One tooltip per chart. Hovering or focusing a month's group shows it. */
+  function bindChart(container, tipFor, xFor) {
+    container._tipFor = tipFor;
+    container._xFor = xFor;
+    if (container._bound) return;
+    container._bound = true;
+    var show = function (e) {
+      var g = e.target.closest && e.target.closest('.hit');
+      if (g) showTip(container, +g.getAttribute('data-i'));
+    };
+    container.addEventListener('pointerover', show);
+    container.addEventListener('focusin', show);
+    container.addEventListener('pointerleave', function (e) {
+      if (e.pointerType !== 'touch') hideTip(container);
+    });
+    container.addEventListener('focusout', function () { hideTip(container); });
+  }
+  function showTip(container, i) {
+    var plot = container.parentElement;
+    var tip = plot.querySelector('.tip');
+    tip.innerHTML = container._tipFor(i);
+    tip.hidden = false;
+    var tw = tip.offsetWidth;
+    var x = container._xFor(i);
+    var left = Math.min(Math.max(0, x - tw / 2), plot.clientWidth - tw);
+    tip.style.left = Math.max(0, left).toFixed(1) + 'px';
+  }
+  function hideTip(container) {
+    container.parentElement.querySelector('.tip').hidden = true;
+  }
+
+  /* ---------- Revenue bars (stacked by region when all are shown) ---------- */
+  function renderBars() {
+    var container = $('#bar-svg');
+    var regs = selected();
+    var totals = monthly('revenue', regs);
+    var ticks = niceTicks(0, Math.max.apply(null, totals));
+    var top = ticks[ticks.length - 1];
+    var L = layout(container.parentElement);
+    var bw = Math.min(24, L.band * 0.6);
+    var y = function (v) { return L.m.t + L.ih - (v / top) * L.ih; };
+    var x = function (i) { return L.m.l + L.band * (i + 0.5); };
+
+    var svg = axes(ticks, y, L) + monthLabels(x, L);
+    MONTHS.forEach(function (mon, i) {
+      var stack = regs.filter(function (r) { return r.revenue[i] > 0; });
+      var acc = 0, bars = '';
+      stack.forEach(function (r, k) {
+        var v = r.revenue[i];
+        var yTop = y(acc + v), yBot = y(acc);
+        acc += v;
+        var t = yTop + (k < stack.length - 1 ? 1 : 0);   /* 1px inset per shared edge: 2px gap */
+        var b = yBot - (k > 0 ? 1 : 0);
+        if (b - t <= 0) return;
+        bars += '<path class="bar s' + r.slot + '" d="' + barPath(x(i) - bw / 2, t, bw, b - t, k === stack.length - 1) + '"/>';
+      });
+      var label = mon + ': ' + regs.map(function (r) { return r.name + ' ' + fmtK(r.revenue[i]); }).join(', ') +
+        '. Total ' + fmtK(totals[i]);
+      svg += '<g class="hit" role="img" tabindex="0" data-i="' + i + '" aria-label="' + esc(label) + '">' +
+        '<rect class="hitbox" x="' + (L.m.l + L.band * i).toFixed(1) + '" y="' + L.m.t + '" width="' + L.band.toFixed(1) +
+        '" height="' + L.ih + '"/>' + bars + '</g>';
+    });
+
+    container.innerHTML = '<svg width="' + L.w + '" height="' + L.h + '" viewBox="0 0 ' + L.w + ' ' + L.h +
+      '" role="group" aria-label="Revenue by month, ' + (state.region === 'all' ? 'stacked by region' : regs[0].name) + '">' +
+      svg + '</svg>';
+
+    bindChart(container, function (i) {
+      return '<p class="tip-title">' + MONTHS[i] + ' 2026: ' + fmtK(totals[i]) + '</p><ul>' +
+        regs.map(function (r) {
+          return '<li><span class="key s' + r.slot + '"></span>' + esc(r.name) + '<b>' + fmtK(r.revenue[i]) + '</b></li>';
+        }).join('') + '</ul>';
+    }, x);
+    renderLegend($('#bar-legend'), regs);
+  }
+
+  /* ---------- Profit lines (one per region when all are shown) ---------- */
+  function renderLines() {
+    var container = $('#line-svg');
+    var regs = selected();
+    var all = regs.reduce(function (acc, r) { return acc.concat(r.profit); }, []);
+    var ticks = niceTicks(Math.min(0, Math.min.apply(null, all)), Math.max(0, Math.max.apply(null, all)));
+    var lo = ticks[0], hi = ticks[ticks.length - 1];
+    var L = layout(container.parentElement);
+    var y = function (v) { return L.m.t + L.ih - ((v - lo) / (hi - lo)) * L.ih; };
+    var x = function (i) { return L.m.l + L.band * (i + 0.5); };
+
+    var svg = axes(ticks, y, L) + monthLabels(x, L);
+    regs.forEach(function (r) {
+      var d = r.profit.map(function (v, i) { return (i ? 'L' : 'M') + x(i).toFixed(1) + ',' + y(v).toFixed(1); }).join(' ');
+      svg += '<path class="line s' + r.slot + '" d="' + d + '"/>';
+    });
+    regs.forEach(function (r) {
+      r.profit.forEach(function (v, i) {
+        svg += '<circle class="dot s' + r.slot + '" cx="' + x(i).toFixed(1) + '" cy="' + y(v).toFixed(1) + '" r="4"/>';
+      });
+    });
+    MONTHS.forEach(function (mon, i) {
+      var profits = regs.map(function (r) { return r.profit[i]; });
+      var label = mon + ': ' + regs.map(function (r, k) { return r.name + ' ' + fmtK(profits[k]); }).join(', ');
+      svg += '<g class="hit" role="img" tabindex="0" data-i="' + i + '" aria-label="' + esc(label) + '">' +
+        '<rect class="hitbox" x="' + (L.m.l + L.band * i).toFixed(1) + '" y="' + L.m.t + '" width="' + L.band.toFixed(1) +
+        '" height="' + L.ih + '"/>' +
+        '<line class="cross" x1="' + x(i).toFixed(1) + '" x2="' + x(i).toFixed(1) + '" y1="' + L.m.t + '" y2="' + (L.m.t + L.ih) + '"/>' +
+        '</g>';
+    });
+
+    container.innerHTML = '<svg width="' + L.w + '" height="' + L.h + '" viewBox="0 0 ' + L.w + ' ' + L.h +
+      '" role="group" aria-label="Profit by month, ' + (state.region === 'all' ? 'one line per region' : regs[0].name) + '">' +
+      svg + '</svg>';
+
+    bindChart(container, function (i) {
+      return '<p class="tip-title">' + MONTHS[i] + ' 2026 profit</p><ul>' +
+        regs.map(function (r) {
+          return '<li><span class="key s' + r.slot + '"></span>' + esc(r.name) + '<b>' + fmtK(r.profit[i]) + '</b></li>';
+        }).join('') + '</ul>';
+    }, x);
+    renderLegend($('#line-legend'), regs);
+  }
+
+  function renderCharts() {
+    renderBars();
+    renderLines();
+  }
+
+  /* ---------- Sortable table: region by month ---------- */
+  var SORT_GET = {
+    month: function (r) { return r.m; },
+    region: function (r) { return r.region; },
+    revenue: function (r) { return r.rev; },
+    costs: function (r) { return r.cost; },
+    profit: function (r) { return r.pr; },
+    margin: function (r) { return r.mg; }
+  };
+
+  function renderTable() {
+    var rows = [];
+    selected().forEach(function (r) {
+      MONTHS.forEach(function (mon, i) {
+        var rev = r.revenue[i], cost = r.costs[i], pr = rev - cost;
+        rows.push({ m: i, month: mon, region: r.name, slot: r.slot, ri: r.index, rev: rev, cost: cost, pr: pr, mg: rev ? pr / rev : 0 });
+      });
+    });
+    var key = state.sort.key, sign = state.sort.dir === 'asc' ? 1 : -1;
+    var get = SORT_GET[key];
+    rows.sort(function (a, b) {
+      var va = get(a), vb = get(b);
+      var c = typeof va === 'string' ? va.localeCompare(vb) : va - vb;
+      if (c) return c * sign;
+      return (a.m - b.m) || (a.ri - b.ri);   /* stable tie-break: month, then region */
+    });
+
+    $('#table-body').innerHTML = rows.map(function (r) {
+      return '<tr>' +
+        '<th scope="row">' + r.month + '</th>' +
+        '<td><span class="region-cell"><span class="key s' + r.slot + '" aria-hidden="true"></span>' + esc(r.region) + '</span></td>' +
+        '<td class="num">' + fmtInt(r.rev) + '</td>' +
+        '<td class="num">' + fmtInt(r.cost) + '</td>' +
+        '<td class="num">' + fmtInt(r.pr) + '</td>' +
+        '<td class="num">' + pct(r.mg) + '</td>' +
+        '</tr>';
+    }).join('');
+    updateSortHeaders();
+  }
+
+  function updateSortHeaders() {
+    document.querySelectorAll('thead th[data-key]').forEach(function (th) {
+      var active = th.getAttribute('data-key') === state.sort.key;
+      th.setAttribute('aria-sort', active ? (state.sort.dir === 'asc' ? 'ascending' : 'descending') : 'none');
+      th.querySelector('.arrow').textContent = active ? (state.sort.dir === 'asc' ? '\u25B2' : '\u25BC') : '';
+    });
+  }
+
+  /* ---------- Wiring ---------- */
+  function renderAll() {
+    renderKPIs();
+    renderCaptions();
+    renderCharts();
+    renderTable();
+  }
+
+  $('#region').addEventListener('change', function (e) {
+    state.region = e.target.value;
+    renderAll();
+  });
+
+  $('thead').addEventListener('click', function (e) {
+    var btn = e.target.closest('button[data-sort]');
+    if (!btn) return;
+    var key = btn.getAttribute('data-sort');
+    if (state.sort.key === key) {
+      state.sort.dir = state.sort.dir === 'asc' ? 'desc' : 'asc';
+    } else {
+      state.sort = { key: key, dir: 'asc' };
+    }
+    renderTable();
+  });
+
+  /* Theme: the OS setting applies until the viewer picks one; the pick is remembered. */
+  var themeBtn = $('#theme-toggle');
+  var systemDark = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
+  function currentTheme() {
+    return document.documentElement.getAttribute('data-theme') || (systemDark && systemDark.matches ? 'dark' : 'light');
+  }
+  function syncTheme() {
+    themeBtn.setAttribute('aria-pressed', String(currentTheme() === 'dark'));
+  }
+  themeBtn.addEventListener('click', function () {
+    var next = currentTheme() === 'dark' ? 'light' : 'dark';
+    document.documentElement.setAttribute('data-theme', next);
+    try { localStorage.setItem(STORE_KEY, next); } catch (e) { /* not persisted: still works for this visit */ }
+    syncTheme();
+  });
+  if (systemDark) {
+    var onSystemChange = function () { if (!document.documentElement.getAttribute('data-theme')) syncTheme(); };
+    if (systemDark.addEventListener) systemDark.addEventListener('change', onSystemChange);
+  }
+
+  /* Tapping outside a chart clears its tooltip (touch devices have no hover). */
+  document.addEventListener('pointerdown', function (e) {
+    if (!e.target.closest('.plot')) {
+      hideTip($('#bar-svg'));
+      hideTip($('#line-svg'));
+    }
+  });
+
+  /* Redraw charts when their width changes (rotation, window resize). */
+  var raf = 0;
+  var scheduleCharts = function () {
+    cancelAnimationFrame(raf);
+    raf = requestAnimationFrame(renderCharts);
+  };
+  if ('ResizeObserver' in window) {
+    var ro = new ResizeObserver(scheduleCharts);
+    ro.observe($('#bar-plot'));
+    ro.observe($('#line-plot'));
+  } else {
+    window.addEventListener('resize', scheduleCharts);
+  }
+
+  syncTheme();
+  renderAll();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,46 @@
+name: board-pages
+
+# The live board on GitHub Pages (issue 108): docs/board.html (as index.html) and board.json, built from the open issues, their column labels,
+# task-links blocks and Flow state comments (src/scripts/board/data.js). Runs on every issue, label or comment change and every 10 minutes.
+# Needs the repository setting Pages → Source = GitHub Actions (owner only).
+on:
+  issues:
+    types: [opened, edited, reopened, closed, labeled, unlabeled]
+  issue_comment:
+    types: [created, edited, deleted]
+  schedule:
+    - cron: '*/10 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: board-pages
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: |
+            src/scripts/board
+            docs/board.html
+      - name: Board data
+        run: mkdir -p _site && cp docs/board.html _site/index.html && node src/scripts/board/data.js "$GITHUB_REPOSITORY" > _site/board.json
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+      - id: deploy
+        uses: actions/deploy-pages@v4

@@ -1,0 +1,40 @@
+name: auto-merge
+
+# Merges into develop every open pull request that STATE ship labeled `auto-merge` once GitHub reports it clean (develop's required
+# checks passed), with no click, also when the pull request was green before anyone asked (issue 125). The decision and the merge are
+# src/scripts/board/auto-merge.js, run from develop's own copy: this workflow has no pull_request trigger, so a pull request's branch
+# never runs its own copy with this token. A pull request that changes an owner-only file (the safety list, the files that decide the
+# checks, the board scripts) is left for the owner. After a merge the script starts board, board-pages, release and ci, which a merge by
+# this token would not start.
+on:
+  workflow_run:
+    workflows: [ci]
+    types: [completed]
+  schedule:
+    - cron: '*/15 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+  actions: write
+
+concurrency:
+  group: auto-merge
+
+jobs:
+  merge:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: develop
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - name: Merge the green labeled pull requests into develop
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          TRUNK: develop
+        run: node src/scripts/board/auto-merge.js

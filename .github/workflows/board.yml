@@ -4,7 +4,7 @@ name: board
 # Needs the secret PROJECT_TOKEN: a token of the board's owner with the "project" scope. Without it the run says so and does nothing.
 on:
   issues:
-    types: [opened, reopened, labeled, unlabeled]
+    types: [opened, reopened, closed, labeled, unlabeled]
   workflow_dispatch:
 
 permissions:
