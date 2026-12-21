@@ -1,0 +1,843 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Mini Zoo</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+
+    :root {
+      --ink: #1f2a1c;
+      --paper: rgba(255, 250, 240, 0.93);
+      --accent: #e8711a;
+      --accent-ink: #ffffff;
+    }
+
+    html, body {
+      margin: 0;
+      height: 100%;
+      overflow: hidden;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      color: var(--ink);
+      background: #9fd8ff;
+    }
+
+    canvas#scene {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+      touch-action: none;
+    }
+
+    .panel {
+      position: fixed;
+      background: var(--paper);
+      border-radius: 14px;
+      box-shadow: 0 4px 18px rgba(0, 0, 0, 0.18);
+    }
+
+    .title {
+      top: 16px;
+      left: 16px;
+      max-width: calc(100vw - 32px);
+      padding: 10px 16px 12px;
+    }
+
+    .title h1 {
+      margin: 0;
+      font-size: clamp(1.6rem, 5vw, 2.6rem);
+      line-height: 1.1;
+      letter-spacing: 0.01em;
+    }
+
+    .title p {
+      margin: 4px 0 0;
+      font-size: 0.92rem;
+      line-height: 1.35;
+    }
+
+    .toolbar {
+      bottom: 16px;
+      left: 16px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      background: none;
+      box-shadow: none;
+    }
+
+    button {
+      font: inherit;
+      font-size: 1rem;
+      min-height: 44px;
+      padding: 0 18px;
+      border: 0;
+      border-radius: 999px;
+      background: var(--paper);
+      color: var(--ink);
+      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.2);
+      cursor: pointer;
+    }
+
+    button:focus-visible {
+      outline: 3px solid #ffd166;
+      outline-offset: 2px;
+    }
+
+    #back {
+      background: var(--accent);
+      color: var(--accent-ink);
+      font-weight: 600;
+    }
+
+    .card {
+      left: 16px;
+      right: 16px;
+      bottom: 72px;
+      max-height: 44vh;
+      overflow: auto;
+      padding: 16px 18px;
+    }
+
+    .card h2 {
+      margin: 0 0 8px;
+      font-size: 1.4rem;
+    }
+
+    .card dl {
+      margin: 0;
+      display: grid;
+      grid-template-columns: auto 1fr;
+      gap: 6px 12px;
+      font-size: 0.98rem;
+      line-height: 1.4;
+    }
+
+    .card dt {
+      font-weight: 700;
+    }
+
+    .card dd {
+      margin: 0;
+    }
+
+    #fallback {
+      position: fixed;
+      inset: 0;
+      display: grid;
+      place-items: center;
+      padding: 24px;
+      text-align: center;
+      font-size: 1.1rem;
+    }
+
+    body.night .panel {
+      --paper: rgba(30, 36, 56, 0.92);
+      --ink: #f3efe4;
+      box-shadow: 0 4px 18px rgba(0, 0, 0, 0.5);
+    }
+
+    body.night #daynight {
+      --paper: rgba(30, 36, 56, 0.92);
+      --ink: #f3efe4;
+    }
+
+    @media (min-width: 700px) {
+      .title {
+        max-width: 520px;
+      }
+
+      .card {
+        left: auto;
+        right: 24px;
+        bottom: 84px;
+        width: 360px;
+        max-height: 70vh;
+      }
+
+      .toolbar {
+        bottom: 24px;
+        left: 24px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <canvas id="scene" aria-label="3D mini zoo. Click an animal to learn about it."></canvas>
+
+  <header class="panel title">
+    <h1>Mini Zoo</h1>
+    <p>Drag to orbit · scroll or pinch to zoom · click an animal</p>
+  </header>
+
+  <div class="toolbar">
+    <button id="back" type="button" hidden>← Back to overview</button>
+    <button id="daynight" type="button" aria-pressed="false">🌙 Night</button>
+  </div>
+
+  <section id="card" class="panel card" aria-live="polite" hidden>
+    <h2 id="card-name"></h2>
+    <dl>
+      <dt>Habitat</dt><dd id="card-habitat"></dd>
+      <dt>Diet</dt><dd id="card-diet"></dd>
+      <dt>Fun fact</dt><dd id="card-fact"></dd>
+    </dl>
+  </section>
+
+  <div id="fallback" hidden>This zoo needs WebGL. Please try a current browser with hardware acceleration on.</div>
+
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "./node_modules/three/build/three.module.js",
+        "three/addons/": "./node_modules/three/examples/jsm/"
+      }
+    }
+  </script>
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+    import { easeInOutCubic, overviewDistance, stepNight } from './zoo-math.js';
+
+    // ---- layout ---------------------------------------------------------
+    const PATH_RADIUS = 14;
+    const PATH_HALF_WIDTH = 1.6;
+    const ENCLOSURE_RADIUS = 25;
+    const ENCLOSURE_HALF = 4.2;
+    const FENCE_HEIGHT = 1.5;
+    const SIGN_RADIUS = 17.5;
+    const SIGN_SIDE_OFFSET = 3.4;
+    const LAMP_RADIUS = 11.4;
+    const LAMP_COUNT = 6;
+    const VIEW_HALF_WIDTH = 30;
+    const VIEW_TARGET = new THREE.Vector3(0, 0.8, 0);
+    const FOCUS_BACK = 8.5;
+    const FOCUS_HEIGHT = 3.2;
+    const TWEEN_SECONDS = 1.6;
+    const NIGHT_RATE = 3;
+    const LAMP_PEAK = 45;
+
+    // ---- colours (preallocated, mutated in place each frame) ------------
+    const DAY_SKY = new THREE.Color(0x9fd8ff);
+    const NIGHT_SKY = new THREE.Color(0x0b1230);
+    const SUN_DAY = new THREE.Color(0xfff4e0);
+    const SUN_NIGHT = new THREE.Color(0x9fb7ff);
+    const BULB_OFF = new THREE.Color(0x8c8a7a);
+    const BULB_ON = new THREE.Color(0xffe6a0);
+    const skyColor = new THREE.Color().copy(DAY_SKY);
+
+    const SPECIES = [
+      {
+        name: 'Red fox',
+        angle: Math.PI / 2,
+        habitat: 'Forests, fields and towns across the Northern Hemisphere.',
+        diet: 'Omnivore: rodents, birds, insects, berries.',
+        fact: 'Foxes often pounce on prey hidden under snow, and studies suggest they line up the jump with Earth’s magnetic field.',
+        build: buildFox,
+      },
+      {
+        name: 'Emperor penguin',
+        angle: (7 * Math.PI) / 6,
+        habitat: 'Antarctic sea ice and the surrounding Southern Ocean.',
+        diet: 'Carnivore: fish, krill and squid.',
+        fact: 'Males keep each egg balanced on their feet through the Antarctic winter and go without food for about two months.',
+        build: buildPenguin,
+      },
+      {
+        name: 'African elephant',
+        angle: (11 * Math.PI) / 6,
+        habitat: 'Savannas, forests and wetlands of sub-Saharan Africa.',
+        diet: 'Herbivore: grasses, leaves, bark and fruit.',
+        fact: 'An elephant’s trunk has tens of thousands of muscles and no bones.',
+        build: buildElephant,
+      },
+    ];
+
+    // ---- renderer -------------------------------------------------------
+    const canvas = document.getElementById('scene');
+    const renderer = createRenderer();
+
+    function createRenderer() {
+      try {
+        return new THREE.WebGLRenderer({ canvas, antialias: true });
+      } catch {
+        return null;
+      }
+    }
+
+    function start() {
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      renderer.shadowMap.enabled = true;
+      renderer.shadowMap.type = THREE.PCFShadowMap;
+
+      const scene = new THREE.Scene();
+      scene.background = skyColor;
+      scene.fog = new THREE.Fog(skyColor, 70, 150);
+
+      const camera = new THREE.PerspectiveCamera(50, 1, 0.1, 400);
+
+      const controls = new OrbitControls(camera, canvas);
+      controls.enableDamping = false;
+      controls.enablePan = false;
+      controls.minDistance = 6;
+      controls.maxPolarAngle = Math.PI * 0.47;
+      controls.target.copy(VIEW_TARGET);
+
+      // ---- lights (count never changes, so no shader recompiles) ------
+      const hemi = new THREE.HemisphereLight(0xdff3ff, 0x4f7a2f, 1.1);
+      scene.add(hemi);
+
+      const sun = new THREE.DirectionalLight(SUN_DAY.clone(), 1.9);
+      sun.position.set(-20, 34, 16);
+      sun.castShadow = true;
+      sun.shadow.mapSize.set(2048, 2048);
+      sun.shadow.radius = 3;
+      sun.shadow.bias = -0.0005;
+      sun.shadow.normalBias = 0.03;
+      const sc = sun.shadow.camera;
+      sc.left = -36;
+      sc.right = 36;
+      sc.top = 36;
+      sc.bottom = -36;
+      sc.near = 1;
+      sc.far = 90;
+      sc.updateProjectionMatrix();
+      scene.add(sun);
+
+      // ---- ground and path --------------------------------------------
+      const ground = new THREE.Mesh(
+        new THREE.PlaneGeometry(220, 220),
+        mat(0x6aa84f),
+      );
+      ground.rotation.x = -Math.PI / 2;
+      ground.receiveShadow = true;
+      scene.add(ground);
+
+      const path = new THREE.Mesh(
+        new THREE.RingGeometry(PATH_RADIUS - PATH_HALF_WIDTH, PATH_RADIUS + PATH_HALF_WIDTH, 128),
+        mat(0xb8875a),
+      );
+      path.rotation.x = -Math.PI / 2;
+      path.position.y = 0.02;
+      path.receiveShadow = true;
+      scene.add(path);
+
+      // ---- trees (outside the enclosures) ------------------------------
+      for (let i = 0; i < 16; i++) {
+        const a = (i / 16) * Math.PI * 2 + 0.1;
+        const r = 36 + (i % 3) * 3.5;
+        buildTree(scene, Math.cos(a) * r, Math.sin(a) * r, 0.9 + (i % 4) * 0.12);
+      }
+
+      // ---- lamps along the path (built once; intensity animated) ------
+      const lampBulbMat = new THREE.MeshBasicMaterial({ color: BULB_OFF.clone() });
+      const lamps = [];
+      for (let i = 0; i < LAMP_COUNT; i++) {
+        const a = (i / LAMP_COUNT) * Math.PI * 2;
+        const x = Math.cos(a) * LAMP_RADIUS;
+        const z = Math.sin(a) * LAMP_RADIUS;
+        piece(scene, GEO.cylinder, mat(0x3a3f44), [x, 1.8, z], [0.09, 3.6, 0.09]);
+        piece(scene, GEO.sphere, lampBulbMat, [x, 3.75, z], [0.26, 0.26, 0.26]);
+        const light = new THREE.PointLight(0xffd889, 0, 18, 2);
+        light.position.set(x, 3.4, z);
+        scene.add(light);
+        lamps.push(light);
+      }
+
+      // ---- enclosures, signs and animals -------------------------------
+      const animalRoots = [];
+      const animated = [];
+      for (const def of SPECIES) {
+        const cx = Math.cos(def.angle) * ENCLOSURE_RADIUS;
+        const cz = Math.sin(def.angle) * ENCLOSURE_RADIUS;
+        const outX = Math.cos(def.angle);
+        const outZ = Math.sin(def.angle);
+        const tanX = -outZ;
+        const tanZ = outX;
+
+        scene.add(buildEnclosure(cx, cz));
+
+        const sign = buildSign(def.name);
+        sign.position.set(
+          outX * SIGN_RADIUS + tanX * SIGN_SIDE_OFFSET,
+          0,
+          outZ * SIGN_RADIUS + tanZ * SIGN_SIDE_OFFSET,
+        );
+        sign.lookAt(0, 0, 0);
+        scene.add(sign);
+
+        const { root, animate } = def.build();
+        root.position.set(cx, 0, cz);
+        // Face the path: local +z points at the origin.
+        root.rotation.y = Math.atan2(-cx, -cz);
+        scene.add(root);
+
+        const focusPos = new THREE.Vector3(
+          cx - outX * FOCUS_BACK,
+          FOCUS_HEIGHT,
+          cz - outZ * FOCUS_BACK,
+        );
+        const focusTarget = new THREE.Vector3(cx, 1.0, cz);
+        def.focusPos = focusPos;
+        def.focusTarget = focusTarget;
+        def.animate = animate;
+        root.userData.animal = def;
+        animalRoots.push(root);
+        animated.push(def);
+      }
+
+      // ---- camera views ------------------------------------------------
+      const overviewPos = new THREE.Vector3();
+      const view = { mode: 'overview', animal: null };
+      const tween = {
+        active: false,
+        t: 0,
+        fromPos: new THREE.Vector3(),
+        toPos: new THREE.Vector3(),
+        fromTarget: new THREE.Vector3(),
+        toTarget: new THREE.Vector3(),
+      };
+
+      function layoutForViewport() {
+        const aspect = window.innerWidth / window.innerHeight;
+        camera.aspect = aspect;
+        camera.fov = aspect < 1 ? 70 : 50;
+        camera.updateProjectionMatrix();
+        const d = overviewDistance(VIEW_HALF_WIDTH, camera.fov, aspect, 30);
+        overviewPos.set(0, VIEW_TARGET.y + d * 0.6, d * 0.8);
+        controls.maxDistance = d * 1.8;
+        if (view.mode === 'overview' && !tween.active) {
+          camera.position.copy(overviewPos);
+          controls.target.copy(VIEW_TARGET);
+        }
+      }
+
+      function flyTo(pos, target) {
+        tween.fromPos.copy(camera.position);
+        tween.fromTarget.copy(controls.target);
+        tween.toPos.copy(pos);
+        tween.toTarget.copy(target);
+        tween.t = 0;
+        tween.active = true;
+        controls.enabled = false;
+      }
+
+      function focusAnimal(def) {
+        if (view.mode === 'focus' && view.animal === def) return;
+        view.mode = 'focus';
+        view.animal = def;
+        showCard(def);
+        backBtn.hidden = false;
+        flyTo(def.focusPos, def.focusTarget);
+      }
+
+      function goOverview() {
+        if (view.mode === 'overview') return;
+        view.mode = 'overview';
+        view.animal = null;
+        card.hidden = true;
+        backBtn.hidden = true;
+        flyTo(overviewPos, VIEW_TARGET);
+      }
+
+      // ---- UI ----------------------------------------------------------
+      const backBtn = document.getElementById('back');
+      const dayNightBtn = document.getElementById('daynight');
+      const card = document.getElementById('card');
+      const cardName = document.getElementById('card-name');
+      const cardHabitat = document.getElementById('card-habitat');
+      const cardDiet = document.getElementById('card-diet');
+      const cardFact = document.getElementById('card-fact');
+
+      function showCard(def) {
+        cardName.textContent = def.name;
+        cardHabitat.textContent = def.habitat;
+        cardDiet.textContent = def.diet;
+        cardFact.textContent = def.fact;
+        card.hidden = false;
+      }
+
+      backBtn.addEventListener('click', goOverview);
+
+      let nightTarget = 0;
+      let nightAmount = 0;
+      dayNightBtn.addEventListener('click', () => {
+        nightTarget = nightTarget === 1 ? 0 : 1;
+        dayNightBtn.textContent = nightTarget === 1 ? '☀ Day' : '🌙 Night';
+        dayNightBtn.setAttribute('aria-pressed', String(nightTarget === 1));
+        document.body.classList.toggle('night', nightTarget === 1);
+      });
+
+      window.addEventListener('keydown', (event) => {
+        if (event.key === 'Escape') goOverview();
+      });
+
+      // ---- click versus drag -------------------------------------------
+      const ndc = new THREE.Vector2();
+      const raycaster = new THREE.Raycaster();
+      let pointers = 0;
+      let multiTouch = false;
+      let downX = 0;
+      let downY = 0;
+
+      canvas.addEventListener('pointerdown', (event) => {
+        if (pointers === 0) {
+          downX = event.clientX;
+          downY = event.clientY;
+          multiTouch = false;
+        } else {
+          multiTouch = true;
+        }
+        pointers++;
+      });
+
+      canvas.addEventListener('pointerup', (event) => {
+        pointers = Math.max(0, pointers - 1);
+        if (pointers === 0 && !multiTouch && Math.hypot(event.clientX - downX, event.clientY - downY) < 6) {
+          pickAt(event.clientX, event.clientY);
+        }
+      });
+
+      canvas.addEventListener('pointercancel', () => {
+        pointers = 0;
+        multiTouch = true;
+      });
+
+      function pickAt(clientX, clientY) {
+        const rect = canvas.getBoundingClientRect();
+        ndc.set(
+          ((clientX - rect.left) / rect.width) * 2 - 1,
+          -((clientY - rect.top) / rect.height) * 2 + 1,
+        );
+        raycaster.setFromCamera(ndc, camera);
+        const hits = raycaster.intersectObjects(animalRoots, true);
+        for (const hit of hits) {
+          let node = hit.object;
+          while (node && !node.userData.animal) node = node.parent;
+          if (node) {
+            focusAnimal(node.userData.animal);
+            return;
+          }
+        }
+      }
+
+      // ---- resize ------------------------------------------------------
+      window.addEventListener('resize', () => {
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        layoutForViewport();
+      });
+
+      layoutForViewport();
+      camera.position.copy(overviewPos);
+
+      // ---- frame loop (no allocations: vectors and colours are reused) --
+      let last = performance.now();
+      renderer.setAnimationLoop((now) => {
+        const dt = Math.min(0.05, (now - last) / 1000);
+        last = now;
+        const t = now / 1000;
+
+        for (const def of animated) def.animate(t);
+
+        if (tween.active) {
+          tween.t = Math.min(1, tween.t + dt / TWEEN_SECONDS);
+          const e = easeInOutCubic(tween.t);
+          camera.position.lerpVectors(tween.fromPos, tween.toPos, e);
+          camera.position.y += Math.sin(e * Math.PI) * 2.5; // gentle arc
+          controls.target.lerpVectors(tween.fromTarget, tween.toTarget, e);
+          if (tween.t === 1) {
+            tween.active = false;
+            controls.enabled = true;
+          }
+        }
+
+        nightAmount = stepNight(nightAmount, nightTarget, dt, NIGHT_RATE);
+        skyColor.lerpColors(DAY_SKY, NIGHT_SKY, nightAmount);
+        hemi.intensity = 1.1 + (0.25 - 1.1) * nightAmount;
+        sun.intensity = 1.9 + (0.2 - 1.9) * nightAmount;
+        sun.color.lerpColors(SUN_DAY, SUN_NIGHT, nightAmount);
+        lampBulbMat.color.lerpColors(BULB_OFF, BULB_ON, nightAmount);
+        for (const lamp of lamps) lamp.intensity = LAMP_PEAK * nightAmount;
+
+        controls.update();
+        renderer.render(scene, camera);
+      });
+
+    }
+
+    // ---- shared geometry and materials (built once) ---------------------
+    const GEO = {
+      sphere: new THREE.SphereGeometry(1, 16, 12),
+      cone: new THREE.ConeGeometry(1, 1, 10),
+      cylinder: new THREE.CylinderGeometry(1, 1, 1, 10),
+      box: new THREE.BoxGeometry(1, 1, 1),
+    };
+
+    function mat(color) {
+      return new THREE.MeshLambertMaterial({ color, flatShading: true });
+    }
+
+    const M = {
+      orange: mat(0xe2701f),
+      orangeDark: mat(0x9a4a14),
+      white: mat(0xfafafa),
+      ink: mat(0x1c1c22),
+      beak: mat(0xf5a524),
+      grey: mat(0x9499a0),
+      greyDark: mat(0x6e737a),
+      ivory: mat(0xf4ecd6),
+      fence: mat(0xa06d3e),
+      fenceDark: mat(0x6b4425),
+      floor: mat(0x8fc65c),
+      trunk: mat(0x6b4a2b),
+      leaves: mat(0x3f8f3a),
+      leavesLight: mat(0x52a847),
+    };
+
+    function piece(parent, geo, material, [x, y, z], [sx, sy, sz], [rx = 0, ry = 0, rz = 0] = []) {
+      const mesh = new THREE.Mesh(geo, material);
+      mesh.position.set(x, y, z);
+      mesh.scale.set(sx, sy, sz);
+      mesh.rotation.set(rx, ry, rz);
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      parent.add(mesh);
+      return mesh;
+    }
+
+    function group(parent, [x = 0, y = 0, z = 0] = []) {
+      const g = new THREE.Group();
+      g.position.set(x, y, z);
+      parent.add(g);
+      return g;
+    }
+
+    // ---- animals (built only from primitives and groups; front faces +z) --
+    function buildFox() {
+      const root = new THREE.Group();
+      const body = group(root, [0, 0.75, 0]);
+      piece(body, GEO.sphere, M.orange, [0, 0, 0], [0.42, 0.38, 0.72]);
+      piece(body, GEO.sphere, M.white, [0, -0.12, 0.5], [0.26, 0.22, 0.24]);
+
+      const legs = [[0.17, 0.4], [-0.17, 0.4], [0.17, -0.4], [-0.17, -0.4]];
+      for (const [x, z] of legs) piece(body, GEO.cylinder, M.orangeDark, [x, -0.36, z], [0.09, 0.78, 0.09]);
+
+      const head = group(body, [0, 0.38, 0.86]);
+      piece(head, GEO.sphere, M.orange, [0, 0, 0], [0.3, 0.27, 0.3]);
+      piece(head, GEO.cone, M.orange, [0, -0.02, 0.3], [0.14, 0.34, 0.14], [Math.PI / 2, 0, 0]);
+      piece(head, GEO.sphere, M.ink, [0.12, 0.05, 0.25], [0.035, 0.035, 0.035]);
+      piece(head, GEO.sphere, M.ink, [-0.12, 0.05, 0.25], [0.035, 0.035, 0.035]);
+      piece(head, GEO.cone, M.orange, [0.16, 0.3, -0.02], [0.11, 0.26, 0.09]);
+      piece(head, GEO.cone, M.orange, [-0.16, 0.3, -0.02], [0.11, 0.26, 0.09]);
+      piece(head, GEO.cone, M.white, [0, -0.1, 0.44], [0.05, 0.1, 0.05], [Math.PI / 2, 0, 0]);
+
+      const tail = group(body, [0, 0.05, -0.55]);
+      piece(tail, GEO.sphere, M.orange, [0, 0.05, -0.3], [0.2, 0.22, 0.42]);
+      piece(tail, GEO.sphere, M.white, [0, 0.05, -0.64], [0.17, 0.18, 0.18]);
+
+      return {
+        root,
+        animate(t) {
+          tail.rotation.y = Math.sin(t * 2.4) * 0.45;
+          tail.rotation.x = -0.45 + Math.sin(t * 1.2) * 0.08;
+        },
+      };
+    }
+
+    function buildPenguin() {
+      const root = new THREE.Group();
+      const inner = group(root);
+      piece(inner, GEO.sphere, M.ink, [0, 0.95, 0], [0.46, 0.78, 0.42]);
+      piece(inner, GEO.sphere, M.white, [0, 0.9, 0.16], [0.32, 0.7, 0.3]);
+      piece(inner, GEO.sphere, M.ink, [0, 1.8, 0], [0.36, 0.36, 0.36]);
+      piece(inner, GEO.sphere, M.white, [0, 1.78, 0.2], [0.24, 0.26, 0.16]);
+      piece(inner, GEO.cone, M.beak, [0, 1.74, 0.5], [0.1, 0.2, 0.1], [Math.PI / 2, 0, 0]);
+      piece(inner, GEO.sphere, M.ink, [0.12, 1.87, 0.3], [0.04, 0.04, 0.04]);
+      piece(inner, GEO.sphere, M.ink, [-0.12, 1.87, 0.3], [0.04, 0.04, 0.04]);
+      piece(inner, GEO.box, M.beak, [0.14, 0.03, 0.2], [0.16, 0.06, 0.34]);
+      piece(inner, GEO.box, M.beak, [-0.14, 0.03, 0.2], [0.16, 0.06, 0.34]);
+
+      const flipL = group(inner, [-0.44, 1.2, 0]);
+      piece(flipL, GEO.box, M.ink, [0, -0.36, 0], [0.12, 0.7, 0.26]);
+      const flipR = group(inner, [0.44, 1.2, 0]);
+      piece(flipR, GEO.box, M.ink, [0, -0.36, 0], [0.12, 0.7, 0.26]);
+
+      return {
+        root,
+        animate(t) {
+          const p = t * 4.5;
+          const s = Math.sin(p);
+          inner.rotation.z = s * 0.08;
+          inner.rotation.y = Math.sin(p * 0.5) * 0.12;
+          inner.position.y = Math.abs(s) * 0.03;
+          const flap = 0.35 + s * 0.2;
+          flipL.rotation.z = flap;
+          flipR.rotation.z = -flap;
+        },
+      };
+    }
+
+    function buildElephant() {
+      const root = new THREE.Group();
+      const body = group(root);
+      piece(body, GEO.sphere, M.grey, [0, 1.6, 0], [0.95, 0.85, 1.45]);
+      const legs = [[0.5, 0.75], [-0.5, 0.75], [0.5, -0.75], [-0.5, -0.75]];
+      for (const [x, z] of legs) piece(body, GEO.cylinder, M.greyDark, [x, 0.6, z], [0.26, 1.2, 0.26]);
+
+      const tail = group(body, [0, 1.75, -1.45]);
+      piece(tail, GEO.cylinder, M.greyDark, [0, -0.45, -0.02], [0.05, 0.9, 0.05], [0.2, 0, 0]);
+
+      const head = group(body, [0, 2.3, 1.05]);
+      piece(head, GEO.sphere, M.grey, [0, 0, 0], [0.7, 0.7, 0.7]);
+      piece(head, GEO.sphere, M.ink, [0.3, 0.15, 0.6], [0.05, 0.05, 0.05]);
+      piece(head, GEO.sphere, M.ink, [-0.3, 0.15, 0.6], [0.05, 0.05, 0.05]);
+      piece(head, GEO.cone, M.ivory, [0.22, -0.2, 0.7], [0.05, 0.5, 0.05], [Math.PI / 2 + 0.35, 0, 0]);
+      piece(head, GEO.cone, M.ivory, [-0.22, -0.2, 0.7], [0.05, 0.5, 0.05], [Math.PI / 2 + 0.35, 0, 0]);
+
+      const earL = group(head, [0.6, 0.15, -0.05]);
+      piece(earL, GEO.sphere, M.greyDark, [0.12, -0.02, 0], [0.06, 0.4, 0.36]);
+      const earR = group(head, [-0.6, 0.15, -0.05]);
+      piece(earR, GEO.sphere, M.greyDark, [-0.12, -0.02, 0], [0.06, 0.4, 0.36]);
+
+      const trunkPivot = group(head, [0, -0.25, 0.6]);
+      const radii = [0.2, 0.17, 0.14, 0.115, 0.09];
+      const segs = [];
+      let parent = trunkPivot;
+      for (let i = 0; i < radii.length; i++) {
+        const seg = group(parent, i === 0 ? [0, 0, 0] : [0, -0.22, 0.02]);
+        piece(seg, GEO.cylinder, M.grey, [0, -0.11, 0], [radii[i], 0.23, radii[i]]);
+        segs.push(seg);
+        parent = seg;
+      }
+
+      return {
+        root,
+        animate(t) {
+          trunkPivot.rotation.y = Math.sin(t * 1.3) * 0.5;
+          for (let i = 0; i < segs.length; i++) {
+            segs[i].rotation.x = -0.08 + Math.sin(t * 2.2 - i * 0.7) * 0.1;
+          }
+          const flap = Math.sin(t * 1.7) * 0.08;
+          earL.rotation.z = 0.12 + flap;
+          earR.rotation.z = -(0.12 + flap);
+          tail.rotation.z = Math.sin(t * 2.0) * 0.15;
+        },
+      };
+    }
+
+    // ---- enclosure, sign and scenery -----------------------------------
+    function buildEnclosure(cx, cz) {
+      const g = new THREE.Group();
+      g.position.set(cx, 0, cz);
+      const H = ENCLOSURE_HALF;
+
+      const floor = new THREE.Mesh(new THREE.PlaneGeometry(H * 2, H * 2), M.floor);
+      floor.rotation.x = -Math.PI / 2;
+      floor.position.y = 0.03;
+      floor.receiveShadow = true;
+      g.add(floor);
+
+      const corners = [[-H, -H], [H, -H], [H, H], [-H, H]];
+      const RAIL_T = 0.08;
+      for (let k = 0; k < 4; k++) {
+        const [ax, az] = corners[k];
+        const [bx, bz] = corners[(k + 1) % 4];
+        const alongX = k % 2 === 0;
+        const mx = (ax + bx) / 2;
+        const mz = (az + bz) / 2;
+        const len = 2 * H;
+        for (const railY of [0.45, 0.95, FENCE_HEIGHT - 0.08]) {
+          piece(
+            g,
+            GEO.box,
+            M.fence,
+            [mx, railY, mz],
+            alongX ? [len, RAIL_T, RAIL_T] : [RAIL_T, RAIL_T, len],
+          );
+        }
+        for (let i = 0; i < 4; i++) {
+          const px = ax + ((bx - ax) * i) / 4;
+          const pz = az + ((bz - az) * i) / 4;
+          piece(g, GEO.cylinder, M.fenceDark, [px, FENCE_HEIGHT / 2, pz], [0.13, FENCE_HEIGHT, 0.13]);
+        }
+      }
+      return g;
+    }
+
+    function buildSign(text) {
+      const sign = new THREE.Group();
+      const texture = makeSignTexture(text);
+      const faceMat = new THREE.MeshLambertMaterial({ map: texture });
+      piece(sign, GEO.box, M.fenceDark, [0, 1.9, 0], [3.0, 1.15, 0.1]);
+      piece(sign, GEO.cylinder, M.fenceDark, [-1.2, 0.8, 0], [0.12, 1.6, 0.12]);
+      piece(sign, GEO.cylinder, M.fenceDark, [1.2, 0.8, 0], [0.12, 1.6, 0.12]);
+      const front = new THREE.Mesh(new THREE.PlaneGeometry(2.8, 0.95), faceMat);
+      front.position.set(0, 1.9, 0.06);
+      sign.add(front);
+      const back = new THREE.Mesh(new THREE.PlaneGeometry(2.8, 0.95), faceMat);
+      back.position.set(0, 1.9, -0.06);
+      back.rotation.y = Math.PI;
+      sign.add(back);
+      return sign;
+    }
+
+    function makeSignTexture(text) {
+      const c = document.createElement('canvas');
+      c.width = 512;
+      c.height = 176;
+      const g = c.getContext('2d');
+      g.fillStyle = '#a06a3a';
+      g.fillRect(0, 0, c.width, c.height);
+      g.strokeStyle = 'rgba(60, 32, 12, 0.22)';
+      g.lineWidth = 3;
+      for (let y = 6; y < c.height; y += 14) {
+        g.beginPath();
+        g.moveTo(0, y);
+        g.lineTo(c.width, y + (y % 3));
+        g.stroke();
+      }
+      g.strokeStyle = '#4a2a12';
+      g.lineWidth = 12;
+      g.strokeRect(6, 6, c.width - 12, c.height - 12);
+
+      let size = 68;
+      g.font = `700 ${size}px system-ui, sans-serif`;
+      while (g.measureText(text).width > c.width - 70 && size > 24) {
+        size -= 4;
+        g.font = `700 ${size}px system-ui, sans-serif`;
+      }
+      g.textAlign = 'center';
+      g.textBaseline = 'middle';
+      g.lineWidth = 10;
+      g.strokeStyle = '#3b200c';
+      g.strokeText(text, c.width / 2, c.height / 2 + 4);
+      g.fillStyle = '#fff3da';
+      g.fillText(text, c.width / 2, c.height / 2 + 4);
+
+      const texture = new THREE.CanvasTexture(c);
+      texture.colorSpace = THREE.SRGBColorSpace;
+      texture.anisotropy = 4;
+      return texture;
+    }
+
+    function buildTree(scene, x, z, s) {
+      const g = group(scene, [x, 0, z]);
+      piece(g, GEO.cylinder, M.trunk, [0, 0.6 * s, 0], [0.18 * s, 1.2 * s, 0.18 * s]);
+      piece(g, GEO.cone, M.leaves, [0, 1.9 * s, 0], [1.0 * s, 1.9 * s, 1.0 * s]);
+      piece(g, GEO.cone, M.leavesLight, [0, 2.9 * s, 0], [0.7 * s, 1.4 * s, 0.7 * s]);
+    }
+
+    // Everything above is defined; start the zoo last.
+    if (renderer) {
+      start();
+    } else {
+      document.getElementById('fallback').hidden = false;
+    }
+  </script>
+</body>
+</html>

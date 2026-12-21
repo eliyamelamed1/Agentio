@@ -1,0 +1,12 @@
+{
+  "name": "app",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test test/zoo-math.test.mjs"
+  },
+  "dependencies": {
+    "three": "0.187.0"
+  }
+}

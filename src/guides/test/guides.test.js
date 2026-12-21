@@ -107,7 +107,7 @@ test('Skill descriptions fit the budget: name + description of every skill the k
 test('The flow skill description keeps its trigger phrases: the flow starting by itself is the owner\'s key requirement', () => {
   const d = G.parse(read(path.join(ROOT, 'src', 'workflow', 'skills', 'flow', 'SKILL.md'))).meta.description;
   assert.match(d, /Start it unasked/, 'starts without being asked');
-  for (const w of ['feature', 'refactor', 'research']) assert.match(d, new RegExp('\\b' + w + '\\b'), w);
+  for (const w of ['several files', 'research', 'design']) assert.match(d, new RegExp('\\b' + w + '\\b'), w);
   assert.match(d, /\/flow\b/, 'the command'); assert.match(d, /\bgo\b/, 'the owner\'s word');
   assert.match(d, /Not for quick questions/, 'what it is not for');
 });

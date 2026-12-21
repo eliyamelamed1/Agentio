@@ -1,0 +1,936 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Mini Zoo</title>
+<meta name="description" content="A low-poly 3D mini zoo built with three.js: orbit, zoom, meet the animals, and switch day and night.">
+<style>
+  :root {
+    --ink: #1d2a1f;
+    --ink-soft: #4a5a4d;
+    --panel: rgba(255, 255, 255, 0.9);
+    --accent: #d9661a;
+    --accent-ink: #ffffff;
+    --focus: #ffb703;
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    height: 100%;
+    overflow: hidden;
+    background: #9ad8ff;
+    color: var(--ink);
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  }
+  canvas#scene {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    display: block;
+    touch-action: none;
+  }
+  [hidden] { display: none !important; }
+
+  .hud {
+    position: fixed;
+    top: 16px;
+    left: 16px;
+    right: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    pointer-events: none;
+  }
+  .hud-row { display: flex; gap: 10px; align-items: flex-start; justify-content: space-between; }
+  .panel {
+    background: var(--panel);
+    border-radius: 14px;
+    padding: 10px 14px;
+    box-shadow: 0 4px 18px rgba(0, 0, 0, 0.18);
+    -webkit-backdrop-filter: blur(6px);
+    backdrop-filter: blur(6px);
+    pointer-events: auto;
+  }
+  .title-panel { flex: 1 1 auto; min-width: 0; }
+  h1 { margin: 0; font-size: 28px; line-height: 1.1; letter-spacing: 0.01em; }
+  .hint { margin: 4px 0 0; font-size: 13px; line-height: 1.35; color: var(--ink-soft); }
+
+  button {
+    font: inherit;
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--ink);
+    background: #ffffff;
+    border: 0;
+    border-radius: 999px;
+    padding: 9px 14px;
+    min-height: 40px;
+    cursor: pointer;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
+    pointer-events: auto;
+    white-space: nowrap;
+  }
+  button:hover { filter: brightness(0.97); }
+  button:active { transform: translateY(1px); }
+  button:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+
+  .day-btn { flex: 0 0 auto; }
+  .animal-nav { display: flex; gap: 8px; flex-wrap: wrap; pointer-events: auto; }
+  .animal-nav button { min-height: 36px; padding: 7px 12px; font-size: 13px; }
+
+  .card {
+    position: fixed;
+    left: 16px;
+    right: 16px;
+    bottom: 16px;
+    max-width: 380px;
+    margin: 0 auto;
+    max-height: 52vh;
+    overflow: auto;
+    background: #ffffff;
+    border-radius: 16px;
+    padding: 18px 20px 20px;
+    box-shadow: 0 12px 34px rgba(0, 0, 0, 0.28);
+    animation: card-in 0.35s ease-out;
+  }
+  .card h2 { margin: 0 0 6px; font-size: 22px; line-height: 1.2; }
+  .card .kicker { margin: 0 0 8px; font-size: 12px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent); }
+  .card dl { margin: 0; }
+  .card dt {
+    margin-top: 12px;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--ink-soft);
+  }
+  .card dd { margin: 3px 0 0; font-size: 15px; line-height: 1.45; }
+  .card .back-btn {
+    margin-top: 16px;
+    width: 100%;
+    background: var(--accent);
+    color: var(--accent-ink);
+    box-shadow: none;
+  }
+  @keyframes card-in {
+    from { opacity: 0; transform: translateY(12px); }
+    to { opacity: 1; transform: none; }
+  }
+  @media (min-width: 720px) {
+    .card {
+      left: auto;
+      right: 28px;
+      bottom: auto;
+      top: 50%;
+      width: 340px;
+      max-width: none;
+      margin: 0;
+      transform: translateY(-50%);
+      animation: card-in-wide 0.35s ease-out;
+    }
+    @keyframes card-in-wide {
+      from { opacity: 0; transform: translate(12px, -50%); }
+      to { opacity: 1; transform: translateY(-50%); }
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .card { animation: none; }
+  }
+</style>
+</head>
+<body>
+
+<canvas id="scene" aria-label="3D view of the mini zoo. Drag to orbit, scroll or pinch to zoom, click an animal to learn about it."></canvas>
+
+<header class="hud">
+  <div class="hud-row">
+    <div class="panel title-panel">
+      <h1>Mini Zoo</h1>
+      <p class="hint">Drag to orbit · scroll or pinch to zoom · click an animal to meet it</p>
+    </div>
+    <button class="day-btn" id="dayBtn" type="button" aria-pressed="false">Night mode</button>
+  </div>
+  <nav class="animal-nav panel" aria-label="Animals">
+    <button type="button" data-animal="fox">Fox</button>
+    <button type="button" data-animal="penguin">Penguin</button>
+    <button type="button" data-animal="elephant">Elephant</button>
+  </nav>
+</header>
+
+<aside class="card" id="card" role="dialog" aria-labelledby="cardName" aria-modal="false" hidden>
+  <p class="kicker">Meet the animal</p>
+  <h2 id="cardName"></h2>
+  <dl>
+    <dt>Habitat</dt>
+    <dd id="cardHabitat"></dd>
+    <dt>Diet</dt>
+    <dd id="cardDiet"></dd>
+    <dt>Fun fact</dt>
+    <dd id="cardFact"></dd>
+  </dl>
+  <button class="back-btn" id="backBtn" type="button">← Back to overview</button>
+</aside>
+
+<script type="importmap">
+{
+  "imports": {
+    "three": "./node_modules/three/build/three.module.js",
+    "three/addons/": "./node_modules/three/examples/jsm/"
+  }
+}
+</script>
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+/* ------------------------------------------------------------------ *
+ * Constants and content
+ * ------------------------------------------------------------------ */
+const ENCLOSURE_RADIUS = 28;   // distance from zoo centre to each enclosure
+const PATH_INNER = 17;         // dirt loop inner and outer radius
+const PATH_OUTER = 23;
+const FLIGHT_OVERVIEW_S = 1.6; // camera flight durations in seconds
+const FLIGHT_FOCUS_S = 1.4;
+const FLIGHT_INTRO_S = 2.6;
+const LAMP_INTENSITY = 70;
+
+const INFO = {
+  fox: {
+    name: 'Red fox',
+    sign: 'Red Fox',
+    habitat: 'Forests, grasslands and farmland across the Northern Hemisphere.',
+    diet: 'Omnivore: rodents, birds, insects, fruit and the odd egg.',
+    fact: 'Studies suggest foxes often line up their pounce with Earth’s magnetic field.',
+  },
+  penguin: {
+    name: 'Emperor penguin',
+    sign: 'Emperor Penguin',
+    habitat: 'Sea ice and the icy waters of Antarctica.',
+    diet: 'Carnivore: fish, squid and krill, hunted in deep dives.',
+    fact: 'Males keep the egg warm on their feet for about two months of Antarctic winter.',
+  },
+  elephant: {
+    name: 'African elephant',
+    sign: 'African Elephant',
+    habitat: 'Savannas, forests and wetlands of sub-Saharan Africa.',
+    diet: 'Herbivore: grasses, leaves, bark and fruit, up to around 150 kg a day.',
+    fact: 'An elephant’s trunk holds tens of thousands of muscles, enough to pick up a single leaf.',
+  },
+};
+
+// Enclosure layout: angle around the loop, the view the camera takes when focused,
+// and the floor colour. Local +z is the gate side, facing the path.
+const ENCLOSURES = [
+  { key: 'fox', angle: 0, floor: 0xcaa96c,
+    view: { pos: [0, 2.5, 6.9], target: [0, 1.0, 0] } },
+  { key: 'penguin', angle: (2 * Math.PI) / 3, floor: 0xeaf4f9,
+    view: { pos: [0, 2.7, 6.9], target: [0, 1.2, 0] } },
+  { key: 'elephant', angle: (4 * Math.PI) / 3, floor: 0x8f7d4f,
+    view: { pos: [0, 4.6, 9.4], target: [0, 2.2, 0] } },
+];
+
+/* ------------------------------------------------------------------ *
+ * Renderer, scene, camera
+ * ------------------------------------------------------------------ */
+const canvas = document.getElementById('scene');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.setSize(window.innerWidth, window.innerHeight, false);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.0;
+
+const scene = new THREE.Scene();
+const DAY_SKY = new THREE.Color(0x9ad8ff);
+const NIGHT_SKY = new THREE.Color(0x0b1433);
+const sky = new THREE.Color().copy(DAY_SKY);
+scene.background = sky;
+scene.fog = new THREE.Fog(sky, 120, 320);
+
+const camera = new THREE.PerspectiveCamera(50, window.innerWidth / window.innerHeight, 0.5, 700);
+
+const controls = new OrbitControls(camera, canvas);
+controls.enableDamping = true;
+controls.dampingFactor = 0.08;
+controls.enablePan = false;
+controls.minDistance = 6;
+controls.maxDistance = 200;
+controls.minPolarAngle = 0.2;
+controls.maxPolarAngle = Math.PI * 0.47;
+
+/* ------------------------------------------------------------------ *
+ * Lights (day/night driven each frame in applyDayNight)
+ * ------------------------------------------------------------------ */
+const HEMI_SKY_DAY = new THREE.Color(0xdff3ff);
+const HEMI_SKY_NIGHT = new THREE.Color(0x3a4f86);
+const HEMI_GND_DAY = new THREE.Color(0x4d6b35);
+const HEMI_GND_NIGHT = new THREE.Color(0x14202a);
+const SUN_DAY = new THREE.Color(0xfff1d6);
+const SUN_NIGHT = new THREE.Color(0x9fb8ff);
+
+const hemi = new THREE.HemisphereLight(HEMI_SKY_DAY, HEMI_GND_DAY, 1.0);
+scene.add(hemi);
+
+const sun = new THREE.DirectionalLight(SUN_DAY, 2.2);
+sun.position.set(26, 48, 32);
+sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+sun.shadow.camera.left = -44;
+sun.shadow.camera.right = 44;
+sun.shadow.camera.top = 44;
+sun.shadow.camera.bottom = -44;
+sun.shadow.camera.near = 1;
+sun.shadow.camera.far = 160;
+sun.shadow.bias = -0.0005;
+sun.shadow.normalBias = 0.03;
+sun.shadow.radius = 3;
+scene.add(sun, sun.target);
+
+/* ------------------------------------------------------------------ *
+ * Shared geometry, materials and helpers
+ * ------------------------------------------------------------------ */
+const G = {
+  sph: new THREE.SphereGeometry(1, 12, 9),
+  cyl: new THREE.CylinderGeometry(1, 1, 1, 10),
+  cone: new THREE.ConeGeometry(1, 1, 8),
+  box: new THREE.BoxGeometry(1, 1, 1),
+  plane: new THREE.PlaneGeometry(1, 1),
+  ring: new THREE.RingGeometry(PATH_INNER, PATH_OUTER, 128),
+};
+
+function std(color, opts = {}) {
+  return new THREE.MeshStandardMaterial({ color, roughness: 0.85, metalness: 0, flatShading: true, ...opts });
+}
+
+const MAT = {
+  foxOrange: std(0xe9731e),
+  foxDark: std(0x9c4a16),
+  foxWhite: std(0xfff4e6),
+  black: std(0x16181c),
+  eye: std(0x0c0c0c, { roughness: 0.3 }),
+  penBlack: std(0x1a1d22),
+  penWhite: std(0xf4f7fb),
+  penOrange: std(0xffa41b),
+  eleGrey: std(0x8f9398),
+  eleDark: std(0x6b7077),
+  ivory: std(0xf2ead5),
+  fence: std(0x9b6a3a),
+  wood: std(0x6e4424),
+  signWood: new THREE.MeshStandardMaterial({ color: 0xb98352, roughness: 0.9 }),
+  trunk: std(0x6b4a2c),
+  leafA: std(0x2f7d3a),
+  leafB: std(0x3c8f45),
+  lampPole: std(0x3a3d44),
+  pond: new THREE.MeshStandardMaterial({ color: 0x3d8fc1, roughness: 0.2, metalness: 0.1 }),
+  path: new THREE.MeshStandardMaterial({ color: 0xb0885a, roughness: 1 }),
+};
+const bulbMat = new THREE.MeshStandardMaterial({ color: 0xfff2c2, emissive: 0xffd27a, emissiveIntensity: 0 });
+
+// Place a primitive under `parent`. Scale and rotation are passed in so every
+// part reuses one of the shared geometries.
+function mk(geo, mat, parent, x, y, z, sx = 1, sy = 1, sz = 1, rx = 0, ry = 0, rz = 0) {
+  const m = new THREE.Mesh(geo, mat);
+  m.position.set(x, y, z);
+  m.scale.set(sx, sy, sz);
+  m.rotation.set(rx, ry, rz);
+  m.castShadow = true;
+  m.receiveShadow = true;
+  parent.add(m);
+  return m;
+}
+
+function mulberry32(seed) {
+  let a = seed >>> 0;
+  return function () {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+const rand = mulberry32(2026);
+
+function makeCanvas(w, h) {
+  const c = document.createElement('canvas');
+  c.width = w;
+  c.height = h;
+  return c;
+}
+
+function grassTexture() {
+  const c = makeCanvas(256, 256);
+  const g = c.getContext('2d');
+  g.fillStyle = '#5f9e3e';
+  g.fillRect(0, 0, 256, 256);
+  for (let i = 0; i < 2600; i++) {
+    g.fillStyle = rand() < 0.5 ? 'rgba(130,190,80,0.55)' : 'rgba(40,90,30,0.45)';
+    g.fillRect(rand() * 256, rand() * 256, 1 + rand() * 2, 2 + rand() * 3);
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.repeat.set(40, 40);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 8;
+  return t;
+}
+
+function signTexture(text) {
+  const c = makeCanvas(512, 256);
+  const g = c.getContext('2d');
+  g.fillStyle = '#b98352';
+  g.fillRect(0, 0, 512, 256);
+  for (let y = 0; y < 256; y += 32) {
+    g.fillStyle = (y / 32) % 2 ? '#a9743f' : '#c08c5a';
+    g.fillRect(0, y, 512, 32);
+    g.fillStyle = 'rgba(60,35,15,0.35)';
+    g.fillRect(0, y + 31, 512, 2);
+  }
+  g.strokeStyle = '#5a3416';
+  g.lineWidth = 14;
+  g.strokeRect(10, 10, 492, 236);
+  g.fillStyle = '#2b1808';
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  let size = 96;
+  g.font = `700 ${size}px Georgia, "Times New Roman", serif`;
+  while (g.measureText(text).width > 440 && size > 24) {
+    size -= 4;
+    g.font = `700 ${size}px Georgia, "Times New Roman", serif`;
+  }
+  g.fillText(text, 256, 130);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 8;
+  return t;
+}
+
+/* ------------------------------------------------------------------ *
+ * Ground, path, pond
+ * ------------------------------------------------------------------ */
+const GRASS_DAY = new THREE.Color(0xffffff);
+const GRASS_NIGHT = new THREE.Color(0x3c4f6e);
+const groundMat = new THREE.MeshStandardMaterial({ map: grassTexture(), roughness: 1 });
+
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(300, 300), groundMat);
+ground.rotation.x = -Math.PI / 2;
+ground.receiveShadow = true;
+scene.add(ground);
+
+const path = new THREE.Mesh(G.ring, MAT.path);
+path.rotation.x = -Math.PI / 2;
+path.position.y = 0.02;
+path.receiveShadow = true;
+scene.add(path);
+
+const pond = new THREE.Mesh(new THREE.CircleGeometry(6.5, 40), MAT.pond);
+pond.rotation.x = -Math.PI / 2;
+pond.position.y = 0.03;
+pond.receiveShadow = true;
+scene.add(pond);
+
+/* ------------------------------------------------------------------ *
+ * Animals (all built from primitives inside groups; faces +z)
+ * ------------------------------------------------------------------ */
+function buildFox() {
+  const root = new THREE.Group();
+  mk(G.sph, MAT.foxOrange, root, 0, 0.9, 0, 0.55, 0.5, 0.95);          // body
+  mk(G.sph, MAT.foxWhite, root, 0, 0.72, 0.58, 0.42, 0.38, 0.45);      // white chest
+  for (const [x, z] of [[-0.28, 0.5], [0.28, 0.5], [-0.28, -0.5], [0.28, -0.5]]) {
+    mk(G.cyl, MAT.foxDark, root, x, 0.32, z, 0.1, 0.64, 0.1);          // legs
+  }
+
+  const head = new THREE.Group();
+  head.position.set(0, 1.38, 0.85);
+  root.add(head);
+  mk(G.sph, MAT.foxOrange, head, 0, 0, 0, 0.42, 0.4, 0.42);            // head
+  mk(G.sph, MAT.foxWhite, head, 0, -0.13, 0.27, 0.24, 0.18, 0.24);     // muzzle
+  mk(G.cone, MAT.foxOrange, head, 0, -0.08, 0.5, 0.2, 0.55, 0.2, Math.PI / 2); // snout
+  mk(G.sph, MAT.black, head, 0, -0.08, 0.92, 0.07, 0.07, 0.07);        // nose
+  mk(G.cone, MAT.foxOrange, head, -0.22, 0.42, -0.06, 0.16, 0.45, 0.16, 0, 0, 0.2); // ears
+  mk(G.cone, MAT.foxOrange, head, 0.22, 0.42, -0.06, 0.16, 0.45, 0.16, 0, 0, -0.2);
+  mk(G.sph, MAT.eye, head, -0.17, 0.08, 0.33, 0.065, 0.065, 0.065);    // eyes
+  mk(G.sph, MAT.eye, head, 0.17, 0.08, 0.33, 0.065, 0.065, 0.065);
+
+  const tail = new THREE.Group();
+  tail.position.set(0, 1.05, -0.55);
+  tail.rotation.x = 0.5;
+  root.add(tail);
+  mk(G.sph, MAT.foxOrange, tail, 0, 0, -0.95, 0.36, 0.36, 0.8);        // bushy tail
+  mk(G.sph, MAT.foxWhite, tail, 0, 0, -1.6, 0.3, 0.3, 0.3);            // white tip
+
+  root.userData.update = (t) => {
+    tail.rotation.y = Math.sin(t * 2.2) * 0.35;
+    tail.rotation.x = 0.5 + Math.sin(t * 2.2) * 0.06;
+    head.rotation.z = Math.sin(t * 1.3) * 0.05;
+  };
+  return root;
+}
+
+function buildPenguin() {
+  const root = new THREE.Group();
+  const body = new THREE.Group();
+  root.add(body);
+  mk(G.sph, MAT.penBlack, body, 0, 1.05, 0, 0.72, 1.05, 0.7);          // black back
+  mk(G.sph, MAT.penWhite, body, 0, 1.0, 0.32, 0.5, 0.9, 0.38);         // white belly
+  mk(G.sph, MAT.penBlack, body, 0, 2.12, 0, 0.56, 0.56, 0.56);         // head
+  mk(G.sph, MAT.penWhite, body, 0, 2.08, 0.5, 0.36, 0.42, 0.2);        // face patch
+  mk(G.cone, MAT.penOrange, body, 0, 2.05, 0.82, 0.13, 0.42, 0.13, Math.PI / 2); // beak
+  mk(G.sph, MAT.penWhite, body, -0.2, 2.22, 0.45, 0.1, 0.1, 0.1);      // eyes
+  mk(G.sph, MAT.penWhite, body, 0.2, 2.22, 0.45, 0.1, 0.1, 0.1);
+  mk(G.sph, MAT.eye, body, -0.2, 2.22, 0.54, 0.05, 0.05, 0.05);
+  mk(G.sph, MAT.eye, body, 0.2, 2.22, 0.54, 0.05, 0.05, 0.05);
+  mk(G.box, MAT.penOrange, body, -0.22, 0.04, 0.3, 0.26, 0.08, 0.5);   // feet
+  mk(G.box, MAT.penOrange, body, 0.22, 0.04, 0.3, 0.26, 0.08, 0.5);
+
+  const flipL = new THREE.Group();
+  flipL.position.set(-0.7, 1.45, 0);
+  body.add(flipL);
+  mk(G.sph, MAT.penBlack, flipL, 0, -0.45, 0, 0.18, 0.78, 0.42);
+  const flipR = new THREE.Group();
+  flipR.position.set(0.7, 1.45, 0);
+  body.add(flipR);
+  mk(G.sph, MAT.penBlack, flipR, 0, -0.45, 0, 0.18, 0.78, 0.42);
+
+  root.userData.update = (t) => {
+    const s = Math.sin(t * 5.5);
+    body.rotation.z = s * 0.1;                     // waddle: rock side to side
+    body.position.y = Math.abs(s) * 0.06;          // and bob on each step
+    flipL.rotation.z = -0.25 - s * 0.25;           // flippers flap in step
+    flipR.rotation.z = 0.25 + s * 0.25;
+  };
+  return root;
+}
+
+function buildElephant() {
+  const root = new THREE.Group();
+  for (const [x, z] of [[-0.85, 0.95], [0.85, 0.95], [-0.85, -0.85], [0.85, -0.85]]) {
+    mk(G.cyl, MAT.eleGrey, root, x, 0.85, z, 0.38, 1.7, 0.38);         // legs
+    mk(G.cyl, MAT.eleDark, root, x, 0.05, z, 0.42, 0.1, 0.42);         // feet
+  }
+  mk(G.sph, MAT.eleGrey, root, 0, 2.55, 0, 1.35, 1.15, 1.6);           // body
+  mk(G.cyl, MAT.eleDark, root, 0, 2.5, -1.7, 0.06, 1.4, 0.06, -0.35);  // tail
+  mk(G.sph, MAT.eleDark, root, 0, 1.6, -2.0, 0.14, 0.14, 0.14);        // tail tuft
+
+  const head = new THREE.Group();
+  head.position.set(0, 3.25, 1.55);
+  root.add(head);
+  mk(G.sph, MAT.eleGrey, head, 0, 0, 0, 0.95, 0.95, 0.95);             // head
+  const earL = mk(G.sph, MAT.eleDark, head, -0.98, -0.2, -0.1, 0.12, 0.95, 0.85);  // large ears
+  const earR = mk(G.sph, MAT.eleDark, head, 0.98, -0.2, -0.1, 0.12, 0.95, 0.85);
+  mk(G.cone, MAT.ivory, head, -0.4, -0.6, 1.0, 0.1, 1.0, 0.1, 1.9);    // tusks
+  mk(G.cone, MAT.ivory, head, 0.4, -0.6, 1.0, 0.1, 1.0, 0.1, 1.9);
+  mk(G.sph, MAT.eye, head, -0.5, 0.3, 0.82, 0.08, 0.08, 0.08);         // eyes
+  mk(G.sph, MAT.eye, head, 0.5, 0.3, 0.82, 0.08, 0.08, 0.08);
+
+  // Trunk: a chain of segments, each hanging from the one above it.
+  const trunkRoot = new THREE.Group();
+  trunkRoot.position.set(0, -0.25, 0.92);
+  head.add(trunkRoot);
+  const segs = [
+    { r: 0.28, h: 0.8 }, { r: 0.22, h: 0.7 }, { r: 0.17, h: 0.6 }, { r: 0.12, h: 0.45 },
+  ];
+  const segGroups = [];
+  let parent = trunkRoot;
+  let offsetY = 0;
+  for (let i = 0; i < segs.length; i++) {
+    const g = new THREE.Group();
+    g.position.y = offsetY;
+    parent.add(g);
+    mk(G.cyl, MAT.eleGrey, g, 0, -segs[i].h / 2, 0, segs[i].r, segs[i].h, segs[i].r);
+    segGroups.push(g);
+    parent = g;
+    offsetY = -segs[i].h;
+  }
+
+  root.userData.update = (t) => {
+    trunkRoot.rotation.z = Math.sin(t * 1.5) * 0.3;          // the whole trunk swings
+    for (let i = 0; i < segGroups.length; i++) {
+      segGroups[i].rotation.z = Math.sin(t * 1.5 - i * 0.7) * 0.18; // and ripples down it
+      segGroups[i].rotation.x = 0.25;
+    }
+    earL.rotation.z = Math.sin(t * 1.5) * 0.06;
+    earR.rotation.z = -Math.sin(t * 1.5) * 0.06;
+  };
+  return root;
+}
+
+const BUILDERS = { fox: buildFox, penguin: buildPenguin, elephant: buildElephant };
+
+/* ------------------------------------------------------------------ *
+ * Enclosures, fences, signs
+ * ------------------------------------------------------------------ */
+function fenceRun(parent, x0, z0, x1, z1) {
+  const dx = x1 - x0;
+  const dz = z1 - z0;
+  const len = Math.hypot(dx, dz);
+  const ry = Math.atan2(-dz, dx);
+  const mx = (x0 + x1) / 2;
+  const mz = (z0 + z1) / 2;
+  mk(G.box, MAT.fence, parent, mx, 0.42, mz, len, 0.12, 0.12, 0, ry, 0);
+  mk(G.box, MAT.fence, parent, mx, 0.9, mz, len, 0.12, 0.12, 0, ry, 0);
+  const n = Math.max(1, Math.round(len / 2.5));
+  for (let i = 0; i <= n; i++) {
+    const f = i / n;
+    mk(G.cyl, MAT.wood, parent, x0 + dx * f, 0.65, z0 + dz * f, 0.1, 1.3, 0.1);
+  }
+}
+
+// Square fence of half-size h, with a gap of gateHalf either side of the middle of the +z side.
+function buildFence(parent, h, gateHalf) {
+  const corners = [[-h, -h], [h, -h], [h, h], [-h, h]];
+  for (let s = 0; s < 4; s++) {
+    const [ax, az] = corners[s];
+    const [bx, bz] = corners[(s + 1) % 4];
+    const len = Math.hypot(bx - ax, bz - az);
+    const spans = s === 2 ? [[0, 0.5 - gateHalf / len], [0.5 + gateHalf / len, 1]] : [[0, 1]];
+    for (const [t0, t1] of spans) {
+      fenceRun(parent,
+        ax + (bx - ax) * t0, az + (bz - az) * t0,
+        ax + (bx - ax) * t1, az + (bz - az) * t1);
+    }
+  }
+}
+
+function buildSign(text) {
+  const g = new THREE.Group();
+  mk(G.cyl, MAT.wood, g, 0, 0.8, 0, 0.08, 1.6, 0.08);                  // post
+  mk(G.box, MAT.signWood, g, 0, 1.55, 0, 2.4, 1.2, 0.12);              // board
+  const faceMat = new THREE.MeshStandardMaterial({ map: signTexture(text), roughness: 0.7 });
+  const front = new THREE.Mesh(G.plane, faceMat);
+  front.scale.set(2.2, 1.1, 1);
+  front.position.set(0, 1.55, 0.067);
+  front.receiveShadow = true;
+  const back = front.clone();
+  back.position.z = -0.067;
+  back.rotation.y = Math.PI;
+  g.add(front, back);
+  return g;
+}
+
+const animals = [];
+const animalsByKey = {};
+const animalRoots = [];
+const lampGroup = new THREE.Group();
+lampGroup.visible = false;
+scene.add(lampGroup);
+
+for (const spec of ENCLOSURES) {
+  const cx = Math.sin(spec.angle) * ENCLOSURE_RADIUS;
+  const cz = Math.cos(spec.angle) * ENCLOSURE_RADIUS;
+  const eg = new THREE.Group();
+  eg.position.set(cx, 0, cz);
+  eg.rotation.y = spec.angle + Math.PI;   // local +z (gate) faces the loop
+  scene.add(eg);
+
+  const floorMat = new THREE.MeshStandardMaterial({ color: spec.floor, roughness: 1 });
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(10, 10), floorMat);
+  floor.rotation.x = -Math.PI / 2;
+  floor.position.y = 0.025;
+  floor.receiveShadow = true;
+  eg.add(floor);
+
+  buildFence(eg, 5, 1.1);
+
+  const animalRoot = BUILDERS[spec.key]();
+  animalRoot.userData.key = spec.key;
+  eg.add(animalRoot);
+  animalRoots.push(animalRoot);
+
+  const sign = buildSign(INFO[spec.key].sign);
+  sign.position.set(3.2, 0, 5.9);
+  eg.add(sign);
+
+  const a = {
+    key: spec.key,
+    root: animalRoot,
+    group: eg,
+    view: { pos: new THREE.Vector3(...spec.view.pos), target: new THREE.Vector3(...spec.view.target) },
+  };
+  animals.push(a);
+  animalsByKey[spec.key] = a;
+}
+
+/* ------------------------------------------------------------------ *
+ * Trees, lamps and stars
+ * ------------------------------------------------------------------ */
+for (let i = 0; i < 30; i++) {
+  const ang = rand() * Math.PI * 2;
+  const r = 40 + rand() * 32;
+  const s = 0.8 + rand() * 0.7;
+  const x = Math.cos(ang) * r;
+  const z = Math.sin(ang) * r;
+  mk(G.cyl, MAT.trunk, scene, x, s, z, 0.25 * s, 2 * s, 0.25 * s);
+  mk(G.cone, MAT.leafA, scene, x, 3.3 * s, z, 1.6 * s, 3.0 * s, 1.6 * s);
+  mk(G.cone, MAT.leafB, scene, x, 4.9 * s, z, 1.15 * s, 2.3 * s, 1.15 * s);
+}
+
+const lamps = [];
+for (let i = 0; i < 6; i++) {
+  const a = (i / 6) * Math.PI * 2;
+  const x = Math.sin(a) * 14.8;
+  const z = Math.cos(a) * 14.8;
+  mk(G.cyl, MAT.lampPole, lampGroup, x, 1.6, z, 0.07, 3.2, 0.07);
+  mk(G.sph, bulbMat, lampGroup, x, 3.35, z, 0.3, 0.3, 0.3);
+  const light = new THREE.PointLight(0xffd58a, 0, 22, 2);
+  light.position.set(x, 3.1, z);
+  lampGroup.add(light);
+  lamps.push(light);
+}
+
+const STAR_COUNT = 500;
+const starPositions = new Float32Array(STAR_COUNT * 3);
+for (let i = 0; i < STAR_COUNT; i++) {
+  const theta = rand() * Math.PI * 2;
+  const y = 0.05 + rand() * 0.95;        // upper half of the sky only
+  const rr = Math.sqrt(1 - y * y) * 260;
+  starPositions[i * 3] = Math.cos(theta) * rr;
+  starPositions[i * 3 + 1] = y * 260;
+  starPositions[i * 3 + 2] = Math.sin(theta) * rr;
+}
+const starGeo = new THREE.BufferGeometry();
+starGeo.setAttribute('position', new THREE.BufferAttribute(starPositions, 3));
+const starMat = new THREE.PointsMaterial({
+  color: 0xffffff, size: 1.8, sizeAttenuation: false,
+  transparent: true, opacity: 0, depthWrite: false, fog: false,
+});
+const stars = new THREE.Points(starGeo, starMat);
+stars.frustumCulled = false;
+scene.add(stars);
+
+/* ------------------------------------------------------------------ *
+ * Day / night
+ * ------------------------------------------------------------------ */
+let dayT = 1;
+let dayTarget = 1;
+
+function applyDayNight(dt) {
+  dayT += (dayTarget - dayT) * Math.min(1, dt * 2.5);
+  if (Math.abs(dayT - dayTarget) < 0.001) dayT = dayTarget;
+  const d = dayT;
+  const n = 1 - d;
+
+  sky.copy(NIGHT_SKY).lerp(DAY_SKY, d);
+  scene.fog.color.copy(sky);
+  hemi.color.copy(HEMI_SKY_NIGHT).lerp(HEMI_SKY_DAY, d);
+  hemi.groundColor.copy(HEMI_GND_NIGHT).lerp(HEMI_GND_DAY, d);
+  hemi.intensity = 0.3 + 0.7 * d;
+  sun.color.copy(SUN_NIGHT).lerp(SUN_DAY, d);
+  sun.intensity = 0.3 + 1.9 * d;
+  groundMat.color.copy(GRASS_NIGHT).lerp(GRASS_DAY, d);
+
+  starMat.opacity = n;
+  bulbMat.emissiveIntensity = n * 2.5;
+  lampGroup.visible = n > 0.01;
+  lampGroup.scale.setScalar(Math.max(0.001, n));
+  const lampLevel = n * LAMP_INTENSITY;
+  for (let i = 0; i < lamps.length; i++) lamps[i].intensity = lampLevel;
+}
+
+/* ------------------------------------------------------------------ *
+ * Camera framing and flights
+ * ------------------------------------------------------------------ */
+const ORIGIN = new THREE.Vector3(0, 0, 0);
+const OVERVIEW_DIR = new THREE.Vector3(0, 0.62, 0.78).normalize();
+const overviewPos = new THREE.Vector3();
+
+// Distance that keeps the whole loop in view for the current aspect ratio.
+function computeOverview() {
+  const t = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+  const dist = Math.max(30 / (t * camera.aspect), 26 / t);
+  overviewPos.copy(OVERVIEW_DIR).multiplyScalar(dist);
+}
+
+const flight = {
+  active: false, t: 0, dur: 1, done: null,
+  fromP: new THREE.Vector3(), fromT: new THREE.Vector3(),
+  toP: new THREE.Vector3(), toT: new THREE.Vector3(),
+};
+const tmpP = new THREE.Vector3();
+const tmpT = new THREE.Vector3();
+
+function startFlight(toP, toT, dur, done) {
+  flight.fromP.copy(camera.position);
+  flight.fromT.copy(controls.target);
+  flight.toP.copy(toP);
+  flight.toT.copy(toT);
+  flight.t = 0;
+  flight.dur = dur;
+  flight.done = done;
+  flight.active = true;
+  controls.enabled = false;
+}
+
+function easeInOutCubic(x) {
+  return x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
+}
+
+function updateFlight(dt) {
+  if (!flight.active) return;
+  flight.t = Math.min(1, flight.t + dt / flight.dur);
+  const e = easeInOutCubic(flight.t);
+  camera.position.lerpVectors(flight.fromP, flight.toP, e);
+  controls.target.lerpVectors(flight.fromT, flight.toT, e);
+  camera.lookAt(controls.target);
+  if (flight.t >= 1) {
+    flight.active = false;
+    controls.enabled = true;
+    const done = flight.done;
+    flight.done = null;
+    if (done) done();
+  }
+}
+
+/* ------------------------------------------------------------------ *
+ * Interaction state: 'flying' | 'overview' | 'focus'
+ * ------------------------------------------------------------------ */
+let mode = 'flying';
+let focused = null;
+let userMoved = false;
+
+const card = document.getElementById('card');
+const cardName = document.getElementById('cardName');
+const cardHabitat = document.getElementById('cardHabitat');
+const cardDiet = document.getElementById('cardDiet');
+const cardFact = document.getElementById('cardFact');
+const backBtn = document.getElementById('backBtn');
+const dayBtn = document.getElementById('dayBtn');
+
+function showCard(a) {
+  const info = INFO[a.key];
+  cardName.textContent = info.name;
+  cardHabitat.textContent = info.habitat;
+  cardDiet.textContent = info.diet;
+  cardFact.textContent = info.fact;
+  card.hidden = false;
+  backBtn.focus({ preventScroll: true });
+}
+
+function hideCard() {
+  card.hidden = true;
+}
+
+function focusAnimal(a) {
+  hideCard();
+  focused = a;
+  mode = 'flying';
+  a.group.localToWorld(tmpP.copy(a.view.pos));
+  a.group.localToWorld(tmpT.copy(a.view.target));
+  startFlight(tmpP, tmpT, FLIGHT_FOCUS_S, () => {
+    mode = 'focus';
+    showCard(a);
+  });
+}
+
+function goOverview() {
+  if (!focused) return;
+  hideCard();
+  focused = null;
+  mode = 'flying';
+  computeOverview();
+  startFlight(overviewPos, ORIGIN, FLIGHT_OVERVIEW_S, () => {
+    mode = 'overview';
+    userMoved = false;
+  });
+}
+
+// Pick the animal under a pointer event, or null.
+const raycaster = new THREE.Raycaster();
+const ndc = new THREE.Vector2();
+function pick(e) {
+  const r = canvas.getBoundingClientRect();
+  ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+  raycaster.setFromCamera(ndc, camera);
+  const hits = raycaster.intersectObjects(animalRoots, true);
+  if (hits.length === 0) return null;
+  let o = hits[0].object;
+  while (o && !(o.userData && o.userData.key)) o = o.parent;
+  return o ? animalsByKey[o.userData.key] : null;
+}
+
+let downX = 0;
+let downY = 0;
+canvas.addEventListener('pointerdown', (e) => {
+  downX = e.clientX;
+  downY = e.clientY;
+});
+canvas.addEventListener('pointerup', (e) => {
+  if (e.button !== 0) return;
+  if (Math.hypot(e.clientX - downX, e.clientY - downY) > 6) return; // was a drag
+  const a = pick(e);
+  if (a && mode !== 'flying') focusAnimal(a);
+});
+canvas.addEventListener('pointermove', (e) => {
+  if (e.pointerType !== 'mouse') return;
+  canvas.style.cursor = pick(e) ? 'pointer' : '';
+});
+controls.addEventListener('start', () => { userMoved = true; });
+
+backBtn.addEventListener('click', goOverview);
+document.querySelectorAll('[data-animal]').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    const a = animalsByKey[btn.dataset.animal];
+    if (a && mode !== 'flying') focusAnimal(a);
+  });
+});
+window.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') goOverview();
+});
+
+dayBtn.addEventListener('click', () => {
+  dayTarget = dayTarget === 1 ? 0 : 1;
+  dayBtn.textContent = dayTarget === 1 ? 'Night mode' : 'Day mode';
+  dayBtn.setAttribute('aria-pressed', String(dayTarget === 0));
+});
+
+function onResize() {
+  const w = window.innerWidth;
+  const h = window.innerHeight;
+  renderer.setSize(w, h, false);
+  camera.aspect = w / h;
+  camera.updateProjectionMatrix();
+  if (mode === 'overview' && !userMoved) {
+    computeOverview();
+    camera.position.copy(overviewPos);
+    controls.target.copy(ORIGIN);
+    camera.lookAt(ORIGIN);
+  }
+}
+window.addEventListener('resize', onResize);
+
+/* ------------------------------------------------------------------ *
+ * Start: intro fly-in, then the render loop
+ * ------------------------------------------------------------------ */
+computeOverview();
+camera.position.copy(overviewPos).multiplyScalar(1.7);
+controls.target.copy(ORIGIN);
+camera.lookAt(ORIGIN);
+startFlight(overviewPos, ORIGIN, FLIGHT_INTRO_S, () => { mode = 'overview'; });
+
+let last = performance.now();
+function frame(now) {
+  const dt = Math.min(0.1, (now - last) / 1000);
+  last = now;
+  const t = now / 1000;
+
+  applyDayNight(dt);
+  updateFlight(dt);
+  for (let i = 0; i < animals.length; i++) animals[i].root.userData.update(t);
+  if (!flight.active) controls.update();
+  renderer.render(scene, camera);
+}
+renderer.setAnimationLoop(frame);
+
+// Expose a small hook for automated checks (no effect on the scene).
+window.miniZoo = {
+  camera, scene, animals,
+  focusAnimal: (k) => focusAnimal(animalsByKey[k]),
+  goOverview,
+  get mode() { return mode; },
+};
+</script>
+</body>
+</html>
