@@ -1,0 +1,529 @@
+{
+ "source": "https://github.com/Tencent-Hunyuan/ArtifactsBenchmark (dataset/artifacts_bench.json)",
+ "model": "haiku both sides; judge sonnet, blind",
+ "tasks": [
+  {
+   "index": 1121,
+   "class": "Game Development-Action/Rhythm",
+   "difficulty": "medium"
+  },
+  {
+   "index": 213,
+   "class": "Game Development-Puzzle",
+   "difficulty": "medium"
+  },
+  {
+   "index": 1538,
+   "class": "Game Development-Casual",
+   "difficulty": "medium"
+  },
+  {
+   "index": 45,
+   "class": "Game Development-Shooting",
+   "difficulty": "medium"
+  },
+  {
+   "index": 60,
+   "class": "Game Development-Sports",
+   "difficulty": "medium"
+  },
+  {
+   "index": 88,
+   "class": "Game Development-Role-Playing",
+   "difficulty": "medium"
+  },
+  {
+   "index": 1066,
+   "class": "Web Applications-Education/Learning",
+   "difficulty": "medium"
+  },
+  {
+   "index": 1474,
+   "class": "Web Applications-Education/Learning",
+   "difficulty": "medium"
+  }
+ ],
+ "runs": [
+  {
+   "index": 213,
+   "cls": "Game Development-Puzzle",
+   "side": "plain",
+   "secs": 133,
+   "calls": 1,
+   "cost": 0.0323,
+   "tokens": 847865,
+   "models": {
+    "haiku-5-5": 0.0323
+   },
+   "errors": [],
+   "judge": {
+    "total": 60,
+    "items": [
+     9,
+     6,
+     7,
+     8,
+     7,
+     1,
+     2,
+     7,
+     7,
+     6
+    ],
+    "notes": "The game is complete: card flips, match detection, 3 levels, scoring, a stars summary and a best-score record all work. Its landmarks are simple SVG icons with no tooltips, attribution or extra features. The flip animation takes 450ms. I checked only one screenshot (t1), which shows the face-down board at 0:03 with no cards flipped, so I couldn't see the flipped faces or the end-of-level dialog.",
+    "judgeCost": 0.2027
+   }
+  },
+  {
+   "index": 213,
+   "cls": "Game Development-Puzzle",
+   "side": "kit",
+   "secs": 177,
+   "calls": 2,
+   "cost": 0.1263,
+   "tokens": 321974,
+   "models": {
+    "haiku-5-5": 0.0415,
+    "sonnet-5-5": 0.0848
+   },
+   "errors": [],
+   "judge": {
+    "total": 61,
+    "items": [
+     9,
+     6,
+     1,
+     6,
+     7,
+     2,
+     10,
+     7,
+     7,
+     6
+    ],
+    "notes": "The memory mechanics are complete and the code is well structured. It uses emoji instead of real landmark images, has a single difficulty level and no progression, and offers no sounds or extra features.",
+    "judgeCost": 0.0687
+   }
+  },
+  {
+   "index": 1121,
+   "cls": "Game Development-Action/Rhythm",
+   "side": "kit",
+   "secs": 327,
+   "calls": 2,
+   "cost": 0.2378,
+   "tokens": 612166,
+   "models": {
+    "haiku-5-5": 0.2378
+   },
+   "errors": [],
+   "judge": {
+    "total": 62,
+    "items": [
+     7,
+     7,
+     5,
+     7,
+     7,
+     3,
+     6,
+     6,
+     7,
+     7
+    ],
+    "notes": "The game is solid and playable, with double-jump, dive, stomping on shells and planes, pits, a speed ramp and lives. The Inner Mongolia theme is thin (only a small yurt and dunes), there is no slide or ink ability, and the extras are modest.",
+    "judgeCost": 0.092
+   }
+  },
+  {
+   "index": 1538,
+   "cls": "Game Development-Casual",
+   "side": "plain",
+   "secs": 216,
+   "calls": 1,
+   "cost": 0.0455,
+   "tokens": 896286,
+   "models": {
+    "haiku-5-5": 0.0455
+   },
+   "errors": [],
+   "judge": {
+    "total": 73,
+    "items": [
+     9,
+     9,
+     8,
+     8,
+     8,
+     3,
+     9,
+     4,
+     8,
+     7
+    ],
+    "notes": "Complete, polished scoreboard with undo, persistence, a chroma-key filter and a separate overlay window. Its main weaknesses are that it has no automated tests or build process and that the chroma-key approximation is only a linear one.",
+    "judgeCost": 0.0964
+   }
+  },
+  {
+   "index": 1538,
+   "cls": "Game Development-Casual",
+   "side": "kit",
+   "secs": 192,
+   "calls": 2,
+   "cost": 0.0442,
+   "tokens": 250755,
+   "models": {
+    "haiku-5-5": 0.0442
+   },
+   "errors": [],
+   "judge": {
+    "total": 76,
+    "items": [
+     9,
+     9,
+     9,
+     8,
+     8,
+     6,
+     9,
+     4,
+     7,
+     7
+    ],
+    "notes": "Complete, robust scoreboard with undo, persistence, a separate display window, a chroma green background option, and a live preview; it has no tests or build process, and the screenshot shows an empty state.",
+    "judgeCost": 0.0949
+   }
+  },
+  {
+   "index": 1121,
+   "cls": "Game Development-Action/Rhythm",
+   "side": "plain",
+   "secs": 446,
+   "calls": 1,
+   "cost": 0.2503,
+   "tokens": 1425890,
+   "models": {
+    "haiku-5-5": 0.2503
+   },
+   "errors": [],
+   "judge": {
+    "total": 73,
+    "items": [
+     8,
+     8,
+     5,
+     8,
+     8,
+     5,
+     8,
+     7,
+     8,
+     8
+    ],
+    "notes": "Polished, complete parkour with working planes and stompable or inkable shells, but Inner Mongolia appears only as flavor text and plateau silhouettes, and the extras (ink stun, wrecks you can stand on) are modest.",
+    "judgeCost": 0.1273
+   }
+  },
+  {
+   "index": 60,
+   "cls": "Game Development-Sports",
+   "side": "kit",
+   "secs": 291,
+   "calls": 2,
+   "cost": 0.1569,
+   "tokens": 343808,
+   "models": {
+    "haiku-5-5": 0.1569
+   },
+   "errors": [],
+   "judge": {
+    "total": 71,
+    "items": [
+     8,
+     8,
+     6,
+     8,
+     7,
+     4,
+     8,
+     8,
+     6,
+     8
+    ],
+    "notes": "The game has a solid impulse-based collision system, a state-machine animation with pose blending, and clear event separation. Collision types are only differentiated by impact thresholds and tackle state, not by angle. It has no audio, slow-motion or camera effects, and the players are small. I judged this from the code and one screenshot (t1) and did not open the other two.",
+    "judgeCost": 0.115
+   }
+  },
+  {
+   "index": 45,
+   "cls": "Game Development-Shooting",
+   "side": "kit",
+   "secs": 434,
+   "calls": 2,
+   "cost": 0.3698,
+   "tokens": 463674,
+   "models": {
+    "haiku-5-5": 0.3698
+   },
+   "errors": [],
+   "judge": {
+    "total": 79,
+    "items": [
+     9,
+     8,
+     9,
+     8,
+     7,
+     6,
+     8,
+     8,
+     8,
+     8
+    ],
+    "notes": "The screenshot of the first district shows a polished game with a working HUD. The code has hitscan shooting, ammo reloads, four zombie types and four levels with weather. It also has spread-based aiming and synthesized audio. Some HUD text is truncated.",
+    "judgeCost": 0.15
+   }
+  },
+  {
+   "index": 45,
+   "cls": "Game Development-Shooting",
+   "side": "plain",
+   "secs": 478,
+   "calls": 1,
+   "cost": 0.2172,
+   "tokens": 1323775,
+   "models": {
+    "haiku-5-5": 0.2172
+   },
+   "errors": [],
+   "judge": {
+    "total": 78,
+    "items": [
+     9,
+     8,
+     8,
+     8,
+     7,
+     6,
+     8,
+     8,
+     8,
+     8
+    ],
+    "notes": "Complete, polished zombie shooter with four distinct levels and four zombie types. It has reload, ammo, combo and airdrop mechanics, procedural audio and a clean HUD; only the first screenshot was viewed.",
+    "judgeCost": 0.1619
+   }
+  },
+  {
+   "index": 88,
+   "cls": "Game Development-Role-Playing",
+   "side": "plain",
+   "secs": 172,
+   "calls": 1,
+   "cost": 0.0381,
+   "tokens": 1088687,
+   "models": {
+    "haiku-5-5": 0.0381
+   },
+   "errors": [],
+   "judge": {
+    "total": 59,
+    "items": [
+     6,
+     4,
+     6,
+     6,
+     6,
+     2,
+     7,
+     7,
+     8,
+     7
+    ],
+    "notes": "The game has a working rune-sequence study minigame, six spells with distinct particle effects, a six-quest chain, and clean code and theming. Casting is a plain button click, there is no sound, there are no mastery levels, and there are no standout innovative features.",
+    "judgeCost": 0.0966
+   }
+  },
+  {
+   "index": 60,
+   "cls": "Game Development-Sports",
+   "side": "plain",
+   "secs": 573,
+   "calls": 1,
+   "cost": 0.279,
+   "tokens": 2443896,
+   "models": {
+    "haiku-5-5": 0.279
+   },
+   "errors": [],
+   "judge": {
+    "total": 80,
+    "items": [
+     9,
+     9,
+     6,
+     9,
+     8,
+     6,
+     9,
+     8,
+     8,
+     8
+    ],
+    "notes": "Solid substepped circle physics with a state-machine animation layer, tackle/bump rules and particle and shake feedback; it has no slow motion, no audio and no angle-based collision variants.",
+    "judgeCost": 0.1511
+   }
+  },
+  {
+   "index": 88,
+   "cls": "Game Development-Role-Playing",
+   "side": "kit",
+   "secs": 224,
+   "calls": 2,
+   "cost": 0.0555,
+   "tokens": 96005,
+   "models": {
+    "haiku-5-5": 0.0555
+   },
+   "errors": [],
+   "judge": {
+    "total": 63,
+    "items": [
+     7,
+     3,
+     6,
+     6,
+     8,
+     2,
+     8,
+     8,
+     8,
+     7
+    ],
+    "notes": "Solid, well-structured and robust game with a quest chain, a spell-learning gate, and per-effect particles. Casting is a simple button or key press, and the game has no sound, spell combinations or other innovative features.",
+    "judgeCost": 0.1024
+   }
+  },
+  {
+   "index": 1066,
+   "cls": "Web Applications-Education/Learning",
+   "side": "plain",
+   "secs": 228,
+   "calls": 1,
+   "cost": 0.0561,
+   "tokens": 1722159,
+   "models": {
+    "haiku-5-5": 0.0561
+   },
+   "errors": [],
+   "judge": {
+    "total": 61,
+    "items": [
+     8,
+     6,
+     6,
+     3,
+     6,
+     3,
+     8,
+     7,
+     7,
+     7
+    ],
+    "notes": "The page has a solid conflict-avoiding auto-seating algorithm, swap editing and printable labels. It has no CSV or file import and no export, only print, and no label template customization. Judged from the code and one screenshot (t1); the other two were not viewed.",
+    "judgeCost": 0.0919
+   }
+  },
+  {
+   "index": 1066,
+   "cls": "Web Applications-Education/Learning",
+   "side": "kit",
+   "secs": 183,
+   "calls": 2,
+   "cost": 0.0484,
+   "tokens": 175349,
+   "models": {
+    "haiku-5-5": 0.0484
+   },
+   "errors": [],
+   "judge": {
+    "total": 60,
+    "items": [
+     6,
+     5,
+     5,
+     5,
+     6,
+     2,
+     9,
+     7,
+     8,
+     7
+    ],
+    "notes": "Proportional room allocation with round-robin group spreading, validation, plan preview, printable labels and CSV export all work. Labels can't be customized, there is no file import, no PDF export (printing only), and no standout extra features.",
+    "judgeCost": 0.084
+   }
+  },
+  {
+   "index": 1474,
+   "cls": "Web Applications-Education/Learning",
+   "side": "plain",
+   "secs": 219,
+   "calls": 1,
+   "cost": 0.0267,
+   "tokens": 1028891,
+   "models": {
+    "haiku-5-5": 0.0267
+   },
+   "errors": [],
+   "judge": {
+    "total": 54,
+    "items": [
+     5,
+     5,
+     5,
+     4,
+     6,
+     4,
+     7,
+     6,
+     7,
+     5
+    ],
+    "notes": "The page has a solid beginner tutorial with a generated video, embedded audio and a quiz. It has no map or weapon coverage and only light VALORANT theming. The video was still blank while rendering in the screenshot I viewed (the second of three), and the code was cut off, so scores are partly inferred.",
+    "judgeCost": 0.2702
+   }
+  },
+  {
+   "index": 1474,
+   "cls": "Web Applications-Education/Learning",
+   "side": "kit",
+   "secs": 167,
+   "calls": 2,
+   "cost": 0.0331,
+   "tokens": 1271774,
+   "models": {
+    "haiku-5-5": 0.0331
+   },
+   "errors": [],
+   "judge": {
+    "total": 50,
+    "items": [
+     4,
+     5,
+     4,
+     4,
+     5,
+     4,
+     7,
+     6,
+     6,
+     5
+    ],
+    "notes": "The page has tabbed sections, a canvas-recorded video, an embedded WAV, a crosshair demo and a quiz. It has no agent, map or weapon content, no progress tracking and no captions. The theming is only loosely VALORANT-like, and the light default theme is generic. I only viewed one of the three screenshots (t1), so these scores rest mostly on the code.",
+    "judgeCost": 0.2591
+   }
+  }
+ ]
+}
