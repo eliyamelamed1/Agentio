@@ -26,7 +26,7 @@ function main(argv, project) {
   }
   if (verb === 'next') { const s = S.next(project); log.event(project, 'phase', { phase: s.phase }); return S.line(s); }
   if (verb === 'status') return S.line(S.read(project)) || 'No task open.';
-  if (verb === 'done') { const s = S.done(project); if (s) log.event(project, 'done', { task: s.task }); return s ? 'Done: ' + s.task : 'No task open.'; }
+  if (verb === 'done') { const s = S.done(project); if (s) log.event(project, 'done', { task: s.task, tier: s.tier, issue: s.issue, minutes: s.startedAt ? Math.round((Date.now() - Date.parse(s.startedAt)) / 60000) : undefined }); return s ? 'Done: ' + s.task : 'No task open.'; }
   throw new Error('usage: start | tier | next | status | done');
 }
 

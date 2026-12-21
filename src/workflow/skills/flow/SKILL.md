@@ -19,6 +19,7 @@ Commands (run from the repo root): `node src/core/cli.js <verb>`
 
 ## Before "go"
 
+0. Tier 0 (small, clear, no risk, one or two files): no interview, no plan. `start "<task>" --approved`, then work as below.
 1. `start`. Read `docs/README.md` and `docs/decisions/INDEX.md`: never ask what is decided.
 2. Interview: ask only what the repo and the docs cannot answer. Few, concrete questions.
 3. Plan: goal, files, tests, risks, tier. Short. Docs may change; project files may not.
@@ -26,13 +27,13 @@ Commands (run from the repo root): `node src/core/cli.js <verb>`
 
 ## After "go"
 
-Work alone to the end: tests first for logic, build, run the repo's tests until green, commit, push the task branch. Decide unclear points yourself and write the choice in the commit or a decision record. Never ask the owner, never wait. Then `done`.
+Work alone to the end: tests first for logic, build, run only the tests of the files you changed until green (the full suite is GitHub's), commit, push the task branch. Decide unclear points yourself and write the choice in the commit or a decision record. Never ask the owner, never wait. Then `done`.
 
 The hook blocks five things only: secrets and env files, push to main or develop, force push, deleting the root, skipped tests or a bypassed git hook. If one blocks, take the safe way round it; do not retry the same call.
 
 ## Roles (fresh agents, never the one that wrote the work)
 
-- Before `done`, tier 1 and 2: spawn `codebase-owner` on the diff; fix what it finds. Tier 0: skip.
+- Before `done`, tier 1 and 2: spawn `codebase-owner` on the diff, one round; it also lists each removed or changed test line and what that leaves unchecked. Tier 0: skip.
 - A research task: `researcher` answers, `research-auditor` checks every claim before `done`.
 - A change the owner will see on a screen: `user-advocate` clicks through it first.
 
