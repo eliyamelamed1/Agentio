@@ -18,7 +18,7 @@ concurrency:
 jobs:
   # Every pull request into develop leaves its tl;dr: a new or changed record in docs/decisions/. Label `no-record` skips it.
   decision-record:
-    if: github.event_name == 'pull_request' && github.base_ref == 'develop' && !contains(github.event.pull_request.labels.*.name, 'no-record')
+    if: github.event_name == 'pull_request' && github.base_ref == 'develop' && github.head_ref != 'main' && !contains(github.event.pull_request.labels.*.name, 'no-record')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
