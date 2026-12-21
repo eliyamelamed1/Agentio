@@ -25,6 +25,8 @@ time the user asks.
 
 ## The report
 
+- Every proposed change carries two lines: `Predicts:` the effect you expect, and `Check:` how it will be seen later. A proposal with no prediction is not made.
+
 - At most 200 words, in the language of `config.language` (agentio.config.json).
 - Top line: the most important thing, or "nothing new that changes anything".
 - Up to 3 items, each: **what** · link · what it means for the kit · proposed change (small / medium / large) · risk if ignored.

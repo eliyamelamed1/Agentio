@@ -42,9 +42,9 @@
   "vendor": [],
   "hashes": {
     "agents/builder.md": "2ee3c07ad488006623fd21d49437aef7edd355f62216c03e26be8a170a49fee1",
-    "agents/codebase-owner.md": "87102476f04837241306fb846e148789e4264fafe7aaeb8fe4093d3b7cf72153",
-    "agents/definition-checker.md": "75c31f236b89c7bd55b44378f353c65dfe7a695a51abc64aa60d8a10e3889c42",
-    "agents/research-auditor.md": "a56dfca17ef59e6d469e026f2c7aa24a67ed24e61f16b9585df0c9666d5cf0a1",
+    "agents/codebase-owner.md": "01e5bf306f76fc228d436364fde1c49b5cdb43c5903f50a84795268b53a02568",
+    "agents/definition-checker.md": "60d667ad9010d60b30e4b8de6dc4f94a5e226c24462c5846145ea50441b59733",
+    "agents/research-auditor.md": "205bde19a573ba526331cc2b1e8ffe38d497dc90eeb243ae5c1021708ed433fd",
     "agents/researcher.md": "f508c1063999fe9e77a5958f651542e2a1d70eb86e4f8a9d54cbe64197ede399",
     "agents/user-advocate.md": "5e2dfbb40e62e1bc119ad5f8e933d7641b7f7e4147b0ba43ffa90f0330d78155",
     "skills/a11y-scan/SKILL.md": "9980edd5463f7eb67801e41cbfc14467aca1c107fd770fc94af9d8d278d9d471",

@@ -33,7 +33,7 @@ The hook blocks five things only: secrets and env files, push to main or develop
 
 ## Roles (fresh agents, never the one that wrote the work)
 
-- Before `done`, tier 1 and 2: spawn `codebase-owner` on the diff, one round; it also lists each removed or changed test line and what that leaves unchecked. Tier 0: skip.
+- Before `done`, tier 1 and 2: spawn `codebase-owner` on the diff (the model `src/team/models.json` gives a diff that touches securityPaths), one round; it also lists each removed or changed test line and what that leaves unchecked. Tier 0: skip.
 - A research task: `researcher` answers, `research-auditor` checks every claim before `done`.
 - A change the owner will see on a screen: `user-advocate` clicks through it first.
 

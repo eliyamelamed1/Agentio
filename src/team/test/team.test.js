@@ -157,14 +157,14 @@ test('The old roles\' homes: architecture and task-definition are guides; the fo
   for (const n of ['orchestrating', 'token-review', 'knowledge', 'kit-boundary']) assert.equal(G.listGuides().some((x) => x.name === n), false, n + ' was folded into an existing home');
 });
 
-test('T14 item 6: the model split. Builder on Sonnet unless the task is security, guard or installer; main review on Opus; re-checks on Sonnet; simple checks on Haiku', () => {
+test('T14 item 6: the model split. Builder on Sonnet unless the task is security, guard or installer; main review on Sonnet (Opus when the diff touches securityPaths); re-checks on Sonnet; simple checks on Haiku', () => {
   for (const t of [{ kind: 'feature', size: 'L' }, { size: 'XL' }, { kind: 'feature' }]) assert.equal(T.modelFor(t).model, 'sonnet', JSON.stringify(t) + ': a non-security build is not sent to Opus by its size');
   for (const kind of ['guard', 'installer', 'security']) assert.deepEqual(T.modelFor({ kind, size: 'S' }), { model: 'opus', effort: 'high', tier: 'security', source: 'kind' }, kind);
   assert.deepEqual(T.modelFor({ kind: 'feature', size: 'S', security: true }), { model: 'opus', effort: 'high', tier: 'security', source: 'security' }, 'a task that declares security');
   assert.equal(T.modelFor({ kind: 'feature', security: false }).model, 'sonnet');
   assert.equal(T.modelFor({ kind: 'feature', security: true, model: 'sonnet' }).model, 'opus', 'a card model below the security tier is refused when security applies'); assert.equal(T.modelFor({ kind: 'feature', security: 'true' }).model, 'opus', 'the string counts too'); assert.equal(T.modelFor({ kind: 'feature', security: true, model: 'fable' }).model, 'fable', 'a model above the tier is fine');
   assert.equal(T.modelFor({ kind: 'bug' }).tier, 'debug', 'T13: a bug is still debug on Opus'); assert.equal(T.modelFor({ kind: 'bug' }).model, 'opus');
-  assert.deepEqual(T.modelFor({ kind: 'review' }), { model: 'opus', effort: 'high', tier: 'review', source: 'kind' });
+  assert.deepEqual(T.modelFor({ kind: 'review' }), { model: 'sonnet', effort: 'high', tier: 'review', source: 'kind' });
   assert.deepEqual(T.modelFor({ kind: 'recheck' }), { model: 'sonnet', effort: 'medium', tier: 'recheck', source: 'kind' });
   assert.deepEqual(T.modelFor({ kind: 'check' }), { model: 'haiku', effort: 'low', tier: 'lookup', source: 'kind' });
   assert.deepEqual(T.checkRoles(), [], 'every role still uses a model/effort pair of the table');
