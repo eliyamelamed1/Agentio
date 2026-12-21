@@ -21,7 +21,7 @@ Commands (run from the repo root): `node src/core/cli.js <verb>`
 
 ## Before "go"
 
-0. Tier 0 (small, clear, no risk, one or two files): no interview, no plan. `start "<task>" --approved`, then work as below.
+0. A clear task with no risk, of any size: no interview, no plan. `start "<task>" --approved`, then work as below (decision 0060: interview and plan did not raise quality and cost 47% more). Interview and plan only when the task is unclear or risky.
 1. `start`. Read `docs/VISION.md`, `docs/README.md` and `docs/decisions/INDEX.md`: never ask what is decided. Research first checks `docs/research/INDEX.md`.
 2. Interview: ask only what the repo and the docs cannot answer. Few, concrete questions.
 3. Plan: goal, files, tests, risks, tier. Short. Docs may change; project files may not.
