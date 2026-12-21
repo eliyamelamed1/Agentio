@@ -42,6 +42,7 @@ function main(argv, project) {
   if (verb === 'report') {
     const f = path.join(project, '.agentio', 'log.jsonl'); const r = R.summarize(R.parse(fs.existsSync(f) ? fs.readFileSync(f, 'utf8') : ''));
     fs.mkdirSync(path.join(project, '.agentio'), { recursive: true }); fs.writeFileSync(path.join(project, '.agentio', 'report.json'), JSON.stringify(r, null, 2) + '\n');
+    fs.appendFileSync(path.join(project, '.agentio', 'reports.jsonl'), JSON.stringify(Object.assign({ at: new Date().toISOString() }, r)) + '\n'); // the local archive, sent to the private repo later (issue 157)
     return JSON.stringify(r);
   }
   if (verb === 'status') return S.line(S.read(project)) || 'No task open.';
