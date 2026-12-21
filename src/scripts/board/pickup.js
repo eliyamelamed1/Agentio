@@ -25,7 +25,7 @@ function fromIssue(i, comments) {
 // The title is anyone's text and ends up on a shell line: only letters, digits, spaces and plain punctuation stay.
 const plain = (t) => String(t).replace(/[^\p{L}\p{N} .,:#~'()\-_/+]/gu, ' ').replace(/[()]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 120);
 const promptFor = (c) => 'Board pickup: build issue #' + c.number + ' (' + plain(c.title) + '), mode ' + c.mode + '. Run the flow on it: '
-  + 'STATE start feature "' + plain(c.title) + '" --issue ' + c.number + ', then follow the flow skill to the end.';
+  + 'node src/core/cli.js start "' + plain(c.title) + '" --issue ' + c.number + ', then follow the flow skill to the end.';
 /** cards → { start, waiting, skipped, running }: at most `max` cards running at once, the oldest (lowest number) first. */
 function pick(cards, opts) {
   const max = (opts && opts.max) || MAX;

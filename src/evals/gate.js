@@ -1,10 +1,10 @@
 #!/usr/bin/env node
 'use strict';
 // The retro gate: a retro rule that makes things worse does not stay (evals/README.md, docs/decisions/0013).
-//   node src/evals/gate.js --since <ref> [--base <snapshot.json>] [--flow <.flow dir>] [--project <dir>]
+//   node src/evals/gate.js --since <ref> [--base <snapshot.json>] [--flow <.agentio dir>] [--project <dir>]
 //   node src/evals/gate.js --snapshot <file>      the skill text as it is now (the engine takes it when a flow enters retro)
 // Runs Level 1 (evals/check.js) on the kit before the change and after it. Before: the tree with the changed skill files at their
-// earlier text (the snapshot's, else the ref's); that run is cached out of the repo (~/.claude/flow-state/evals-cache/). After: the
+// earlier text (the snapshot's, else the ref's); that run is cached out of the repo (~/.claude/agentio-state/evals-cache/). After: the
 // tree as it is. Level 1 scores what the SOURCES install (evals/check.js installs them afresh), so an edit of workflow/skills/flow/review.md
 // counts even while .claude/ is stale. If any case got worse, or the cost went over budget, it names the cases, restores ONLY the skill files that changed
 // (to the snapshot's text, else the ref's), keeps the rejected text in <flow>/rejected-rule.md, and exits 1. Otherwise it exits 0.
@@ -36,7 +36,7 @@ if (opt('--snapshot')) {
 const REF = opt('--since'); if (!REF) fail('give --since <ref> (or --snapshot <file>).');
 if (!E.shaOf(DIR, REF)) fail('unknown ref ' + REF + ' in ' + DIR);
 const BASE = opt('--base') ? JSON.parse(fs.readFileSync(path.resolve(opt('--base')), 'utf8')) : null;
-const FLOW = path.resolve(opt('--flow') || path.join(DIR, '.flow'));
+const FLOW = path.resolve(opt('--flow') || path.join(DIR, '.agentio'));
 const atRef = (rel) => { const r = E.git(DIR, ['show', REF + ':' + rel]); return r.status === 0 ? r.stdout : null; };
 const refFiles = () => { const r = E.git(DIR, ['ls-tree', '-r', '--name-only', '-z', REF]); return r.stdout.split('\0').filter(Boolean).filter(SKILL_TEXT); };
 // The earlier text of every candidate file (null: the file did not exist then), and the set this change touched.
@@ -58,7 +58,7 @@ function level1(tree) {
   const r = cp.spawnSync(process.execPath, args, { encoding: 'utf8', env, maxBuffer: 64 * 1024 * 1024, timeout: 600000 });
   try { return JSON.parse(r.stdout); } catch (e) { fail('Level 1 could not run on ' + tree + ': ' + (r.stderr || r.stdout).slice(0, 400)); }
 }
-const cacheDir = path.join(os.homedir(), '.claude', 'flow-state', 'evals-cache');
+const cacheDir = path.join(os.homedir(), '.claude', 'agentio-state', 'evals-cache');
 const key = E.sha1(E.treeKey(prior) + '\n' + E.treeKey(E.EVALS) + '\n' + (opt('--project') || ''));
 const cacheFile = path.join(cacheDir, key + '.json');
 let old = null; let how = 'ran';

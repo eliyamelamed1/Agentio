@@ -1,7 +1,7 @@
 'use strict';
 // weekly-check: the kit remembers when it last looked at what is new for coding agents. No scheduler and no hook: the weekly-check
 // skill runs when the owner asks, and records its end with `cli.js weekly-check done|failed|status`. One record kept out of the
-// repo, per home (or per repo when there is no home): ~/.claude/flow-state/weekly-check-<id>.json { since, lastRun, lastOffered,
+// repo, per home (or per repo when there is no home): ~/.claude/agentio-state/weekly-check-<id>.json { since, lastRun, lastOffered,
 // lastOfferedSession, skippedUntil }. Due when everyDays passed since the last run (or since the record was first made).
 //   done    lastRun = now          failed  nothing recorded          status  when it is due
 const fs = require('fs'); const path = require('path'); const crypto = require('crypto');

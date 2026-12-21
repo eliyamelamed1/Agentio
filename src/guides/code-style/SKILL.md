@@ -70,4 +70,4 @@ over 140 characters it cannot fix are notes on the result page, never a failure.
 
 Before delivering, re-scan the diff for: bare numeric literals outside a consts file, hardcoded
 user-facing strings outside the copy/i18n module, leftover commented-out code, casing
-consistent with the table above, and the readable-code notes in `.flow/VERIFY.md`.
+consistent with the table above.

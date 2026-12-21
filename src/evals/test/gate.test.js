@@ -15,19 +15,19 @@ test('A retro edit that drops a checklist line is rolled back: the case is named
   // The retro: one harmless line in SKILL.md, one weakening edit in the task-definition guide.
   fs.appendFileSync(k + '/src/workflow/skills/flow/SKILL.md', '\n- Read the lessons twice.\n'); dropLines(k + '/' + REVIEW, '[def-acceptance]');
   const weakened = fs.readFileSync(k + '/' + REVIEW, 'utf8');
-  const r = node('src/evals/gate.js', ['--since', 'HEAD', '--base', snap, '--flow', k + '/.flow'], { base: k });
+  const r = node('src/evals/gate.js', ['--since', 'HEAD', '--base', snap, '--flow', k + '/.agentio'], { base: k });
   assert.equal(r.code, 1, r.out + r.err);
   assert.match(r.out, /^\[evals-gate\] A retro rule made 1 case worse: plan-no-acceptance \(covered → missed\)\.$/m);
-  assert.match(r.out, /^Rolled back to the text before this retro: src\/guides\/task-definition\/SKILL\.md, src\/workflow\/skills\/flow\/SKILL\.md. The rejected text is in \.flow\/rejected-rule\.md\.$/m);
+  assert.match(r.out, /^Rolled back to the text before this retro: src\/guides\/task-definition\/SKILL\.md, src\/workflow\/skills\/flow\/SKILL\.md. The rejected text is in \.agentio\/rejected-rule\.md\.$/m);
   assert.equal(fs.readFileSync(k + '/' + REVIEW, 'utf8'), orig, 'the guide is back');
   assert.doesNotMatch(fs.readFileSync(k + '/src/workflow/skills/flow/SKILL.md', 'utf8'), /Read the lessons twice/, 'every file of this retro goes back with it');
   assert.match(fs.readFileSync(k + '/src/guides/testing/SKILL.md', 'utf8'), /A build-phase line the gate must not touch/, 'a change from before the retro stays');
   assert.equal(fs.readFileSync(k + '/notes.txt', 'utf8'), 'build output\n', 'a file that is not skill text is never touched');
-  const rej = fs.readFileSync(k + '/.flow/rejected-rule.md', 'utf8');
+  const rej = fs.readFileSync(k + '/.agentio/rejected-rule.md', 'utf8');
   assert.match(rej, /^## src\/guides\/task-definition\/SKILL\.md$/m); assert.match(rej, /^- removed: .*\[def-acceptance\]/m); assert.match(rej, /^\+ added: - Read the lessons twice\.$/m);
   assert.ok(weakened.length < orig.length);
   // Run again: nothing of this retro is left, so nothing to check.
-  const again = node('src/evals/gate.js', ['--since', 'HEAD', '--base', snap, '--flow', k + '/.flow'], { base: k }); assert.equal(again.code, 0, again.out);
+  const again = node('src/evals/gate.js', ['--since', 'HEAD', '--base', snap, '--flow', k + '/.agentio'], { base: k }); assert.equal(again.code, 0, again.out);
   assert.match(again.out, /^\[evals-gate\] No skill text changed in this retro: nothing to check\.$/m);
 });
 
@@ -35,11 +35,11 @@ test('A retro edit that keeps or improves every case stays; the "before" run is 
   const k = kitCopy({ git: true }); const snap = H.tmp('evalssnap-') + '/base.json';
   node('src/evals/gate.js', ['--snapshot', snap], { base: k });
   fs.appendFileSync(k + '/' + REVIEW, '\n- One more harmless line.\n');
-  let r = node('src/evals/gate.js', ['--since', 'HEAD', '--base', snap, '--flow', k + '/.flow'], { base: k });
+  let r = node('src/evals/gate.js', ['--since', 'HEAD', '--base', snap, '--flow', k + '/.agentio'], { base: k });
   assert.equal(r.code, 0, r.out + r.err); assert.match(r.out, /^\[evals-gate\] Kept: no case is worse and the cost is within budget \(\d+ cases\)\.$/m);
   assert.match(fs.readFileSync(k + '/' + REVIEW, 'utf8'), /One more harmless line/);
-  const cache = path.join(H.HOME, '.claude', 'flow-state', 'evals-cache'); assert.ok(fs.readdirSync(cache).length >= 1, 'cached under the flow state');
-  r = node('src/evals/gate.js', ['--since', 'HEAD', '--base', snap, '--flow', k + '/.flow'], { base: k }); assert.match(r.out, /before: cached/);
+  const cache = path.join(H.HOME, '.claude', 'agentio-state', 'evals-cache'); assert.ok(fs.readdirSync(cache).length >= 1, 'cached under the flow state');
+  r = node('src/evals/gate.js', ['--since', 'HEAD', '--base', snap, '--flow', k + '/.agentio'], { base: k }); assert.match(r.out, /before: cached/);
 });
 
 test('--since <ref> alone: skill text changed since the ref is checked and restored to the ref\'s content', { timeout: 600000 }, () => {

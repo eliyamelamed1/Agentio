@@ -71,8 +71,8 @@ tests; `node src/evals/compare.js <results.json>` gives the verdict by a fixed r
 ## The retro gate
 
 `node src/evals/gate.js --since <ref>` runs Level 1 before (the skill text at the ref, or as it was when retro began; cached under
-`~/.claude/flow-state/evals-cache/`) and after. A case that got worse, or a cost over budget: it names the cases, restores the
-skill files that changed (only those: `.md` of skills, roles and guides), keeps the rejected text in `.flow/rejected-rule.md`,
+`~/.claude/agentio-state/evals-cache/`) and after. A case that got worse, or a cost over budget: it names the cases, restores the
+skill files that changed (only those: `.md` of skills, roles and guides), keeps the rejected text in `.agentio/rejected-rule.md`,
 and exits 1. It scores what the sources install, so an edit of a guide or role file alone counts. A reworded line that
 covers a case is allowed and listed ("Changed wording (allowed) of lines that cover: ..."). In the kit's own repo the engine runs it when the flow leaves retro, and the flow cannot leave while it fails.
 

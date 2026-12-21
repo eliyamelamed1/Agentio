@@ -54,7 +54,6 @@ function edges(root, file, text, all) {
   }
   // '/guards/launch.js', 'evals/check.js': a path string of a kit file.
   for (const m of text.matchAll(/['"`/]((?:[\w.-]+\/)*[\w.-]+\.(?:js|json|md|html))['"`]/g)) tryPath(m[1].replace(/^\//, ''), ups);
-  // The engine's own loaders: L.guard('independence'), engine('flow-lib').
   for (const m of text.matchAll(/\b(?:guard|engine)\(\s*['"]([\w-]+)['"]\s*\)/g)) for (const b of ['src/guards']) tryPath(b + '/' + m[1], ['']);
   return Array.from(out);
 }
