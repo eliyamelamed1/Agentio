@@ -13,7 +13,7 @@ function read(project) {
 }
 function write(project, state) {
   fs.mkdirSync(dirOf(project), { recursive: true });
-  fs.writeFileSync(path.join(dirOf(project), '.gitignore'), '*\n'); // like .flow/: never committed
+  fs.writeFileSync(path.join(dirOf(project), '.gitignore'), '*\n'); // never committed
   fs.writeFileSync(fileOf(project), JSON.stringify(state, null, 2) + '\n');
   return state;
 }

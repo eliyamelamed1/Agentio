@@ -5,8 +5,8 @@ const fs = require('fs'); const os = require('os'); const path = require('path')
 const norm = (p) => String(p || '').replace(/\\/g, '/');
 const lower = (p) => (process.platform === 'win32' || process.platform === 'darwin' ? String(p).toLowerCase() : String(p));
 const readJson = (file, fallback) => { try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch (e) { return fallback; } };
-/** ~/.claude/flow-state: records kept out of the repo (the weekly check's memory). */
-const stateHome = (home) => norm(home || os.homedir()) + '/.claude/flow-state';
+/** ~/.claude/agentio-state: records kept out of the repo (the weekly check's memory). */
+const stateHome = (home) => norm(home || os.homedir()) + '/.claude/agentio-state';
 /** A per-project record file in stateHome. */
 const statePath = (dir, home) => stateHome(home) + '/' + crypto.createHash('sha1').update(lower(norm(path.resolve(dir)))).digest('hex').slice(0, 16) + '.json';
 /** The project: CLAUDE_PROJECT_DIR when set, else the folder the command runs in. */

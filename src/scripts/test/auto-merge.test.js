@@ -28,7 +28,7 @@ test('auto-merge: an owner-only file → skip, naming the file', () => {
     const d = decide(pr(), ['src/ok.js', f], 'develop');
     assert.equal(d.action, 'skip', f); assert.match(d.why, new RegExp(f.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
   }
-  assert.ok(!ownerOnly('.env.example')); assert.ok(!ownerOnly('src/workflow/hooks/flow-ship.js'));
+  assert.ok(!ownerOnly('.env.example')); assert.ok(!ownerOnly('src/core/cli.js'));
   assert.ok(!ownerOnly('.claude/hooks/x.js'), 'the installed copy merges with its sources: CI checks it matches them (review of #125)');
 });
 

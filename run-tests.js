@@ -19,11 +19,8 @@
 // AGENTIO_KEEP_TMP=1, and the kept path is printed. AGENTIO_OWN_TMP names it, so a file can check what it left there (test/tmp-record.js). (`node --test <file>` alone does not go through here and still leaves its dirs.)
 //   node run-tests.js --part k/n  every n-th test file (k from 1): run the whole set in n parts, one at a time
 //   node run-tests.js --only <file> [<file> ...]  these test files (one, or several in one run), no extras, with its own temp dir like every file: the way to run one test file while
-//                                building (the guard blocks `node --test <file>` on a file that names a hook). Writes no times and marks nothing green.
+//                                building . Writes no times and marks nothing green.
 // Each other run writes its times to os.tmpdir()/agentio-test-times.json (node src/scripts/test-times.js --last prints the slowest).
-// Hook calls: the tests call the hooks, the launcher and flow-state.js of the sources inside the test process (test/inproc.js), not in a
-// node process each. AGENTIO_TEST_SPAWN=1 node run-tests.js ... starts a real process for every one of them, as before; the installed-kit
-// layer (test/installed/) always does, and workflow/hooks/test/inproc.test.js runs each command both ways and compares the answers.
 const fs = require('fs'); const os = require('os'); const path = require('path'); const cp = require('child_process');
 const ROOT = __dirname;
 const SKIP = new Set(['node_modules', '.git', 'fixtures', 'vendor']);
@@ -64,8 +61,7 @@ const argv = process.argv.slice(2);
 const opt = (k) => { const i = argv.indexOf(k); return i >= 0 ? argv[i + 1] : null; };
 const set = opt('--set');
 if (set && set !== 'windows') { console.error('run-tests: unknown --set ' + set + ' (known: windows)'); process.exit(2); }
-// --only: one file and nothing else. It never marks anything green: no times file (not the flow's verified state, not the push gate's
-// record either: neither is written by this runner, only by flow-state.js verify and guards/prepush.js), and its summary says "only".
+// --only: one file and nothing else. It never marks anything green: no times file, and its summary says "only".
 // Several files: a list after --only (up to the next --option), or --only again; they run in this one run, on its workers.
 const only = []; argv.forEach((a, i) => { if (a === '--only') for (let j = i + 1; j < argv.length && !argv[j].startsWith('--'); j++) only.push(path.resolve(argv[j])); });
 const mode = only.length ? 'only' : argv.includes('--quick') ? 'quick' : argv.includes('--changed') ? 'changed' : 'full';
