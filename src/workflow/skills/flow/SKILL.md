@@ -30,4 +30,10 @@ Work alone to the end: tests first for logic, build, run the repo's tests until 
 
 The hook blocks five things only: secrets and env files, push to main or develop, force push, deleting the root, skipped tests or a bypassed git hook. If one blocks, take the safe way round it; do not retry the same call.
 
+## Roles (fresh agents, never the one that wrote the work)
+
+- Before `done`, tier 1 and 2: spawn `codebase-owner` on the diff; fix what it finds. Tier 0: skip.
+- A research task: `researcher` answers, `research-auditor` checks every claim before `done`.
+- A change the owner will see on a screen: `user-advocate` clicks through it first.
+
 Open a pull request or merge only when the task says so.

@@ -29,15 +29,7 @@
     "skillDescriptionChars": 4920,
     "agentDescriptionChars": 1150,
     "alwaysLoadedTotalChars": 6800,
-    "perTurnChars": 2000,
-    "roleChars": {
-      "builder": 47200,
-      "codebase-owner": 32700,
-      "definition-checker": 12600,
-      "research-auditor": 5700,
-      "researcher": 6700,
-      "user-advocate": 7600
-    }
+    "perTurnChars": 2000
   },
   "factory": {
     "enabled": false,
@@ -51,6 +43,5 @@
   "vendor": [],
   "evals": {
     "casesDirs": []
-  },
-  "rules": {}
+  }
 }
