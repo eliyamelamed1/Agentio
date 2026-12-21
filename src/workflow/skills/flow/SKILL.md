@@ -21,14 +21,14 @@ Commands (run from the repo root): `node src/core/cli.js <verb>`
 ## Before "go"
 
 0. Tier 0 (small, clear, no risk, one or two files): no interview, no plan. `start "<task>" --approved`, then work as below.
-1. `start`. Read `docs/README.md` and `docs/decisions/INDEX.md`: never ask what is decided.
+1. `start`. Read `docs/VISION.md`, `docs/README.md` and `docs/decisions/INDEX.md`: never ask what is decided. Research first checks `docs/research/INDEX.md`.
 2. Interview: ask only what the repo and the docs cannot answer. Few, concrete questions.
 3. Plan: goal, files, tests, risks, tier. Short. Docs may change; project files may not.
 4. Stop. The owner types `go` as the whole message. Nothing else counts.
 
 ## After "go"
 
-Work alone to the end: tests first for logic, build, run only the tests of the files you changed until green (the full suite is GitHub's), commit, push the task branch. Decide unclear points yourself and write the choice in the commit or a decision record. Never ask the owner, never wait. Then `done`.
+Work alone to the end: tests first for logic, build, run only the tests of the files you changed until green (the full suite is GitHub's), commit, push the task branch. Decide unclear points yourself and write the choice in the commit or a decision record. Never ask the owner, never wait. Before `done`, write down what you decided without being asked: one record in `docs/decisions/` per hard-to-reverse choice (Decision, Why, Rejected, Date; then `node src/scripts/decisions.js --write`), and for research a document in `docs/research/` with its line in the index. Then `done`.
 
 The hook blocks five things only: secrets and env files, push to main or develop, force push, deleting the root, skipped tests or a bypassed git hook. If one blocks, take the safe way round it; do not retry the same call.
 

@@ -27,7 +27,7 @@ flowchart LR
 | [`src/evals/`](src/evals/) | Did a change to the kit help? Cases, cost, blind runs against plain Claude | Ready |
 | [`src/records/`](src/records/) | The decision-record reader and the owner-only file list used by the decisions script and auto-merge | Ready |
 
-Why the kit is built the way it is: the decision records in [docs/decisions/](docs/decisions/).
+Where it is going: [docs/VISION.md](docs/VISION.md). Why it is built the way it is: the decision records in [docs/decisions/](docs/decisions/). Research already done: [docs/research/INDEX.md](docs/research/INDEX.md).
 
 ## The core in short
 

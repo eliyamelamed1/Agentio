@@ -4,6 +4,8 @@ The project's knowledge in one place: what was decided and why, what we know (me
 
 ## Vision
 
+The long version: [VISION.md](VISION.md).
+
 What the owner wants long term. Every plan is checked against it; a plan that goes against a line says so and why (`spec.against`). 
 
 - Tests must not hold up development: local runs are the task's own tests; GitHub runs everything (0026).
@@ -42,6 +44,7 @@ Source: the owner's answers in the comments of issues 29 to 42 (15 Dec), and thi
 | Retro log of the old kit (history; the new core writes none) | [docs/retro/](retro/INDEX.md) |
 | Measurements: the old kit's flow stats, and the comparisons | `docs/flow-stats/`, [hooks-effectiveness-2026-12-14.md](hooks-effectiveness-2026-12-14.md), [flow-vs-prompt-2026-12-16.md](flow-vs-prompt-2026-12-16.md); the new core's numbers: `node src/core/cli.js report`, `node src/scripts/improve.js` |
 | Research: what self-improving harness papers teach Agentio, ranked changes, the loop | [meta-harness-2026-12-18.md](meta-harness-2026-12-18.md) |
+| Research already done, one document per question | [research/INDEX.md](research/INDEX.md) |
 | Checking the kit by hand in a real session | [VERIFY.md](VERIFY.md) |
 | The rebuild of 21 Dec: what stayed, what went, the choices | [rebuild-2026-12-21/MAP.md](rebuild-2026-12-21/MAP.md), [DECISIONS.md](rebuild-2026-12-21/DECISIONS.md) |
 
