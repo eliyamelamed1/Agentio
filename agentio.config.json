@@ -29,7 +29,7 @@
     "alwaysLoadedChars": 12000,
     "skillDescriptionChars": 4920,
     "agentDescriptionChars": 1150,
-    "alwaysLoadedTotalChars": 6800,
+    "alwaysLoadedTotalChars": 7000,
     "perTurnChars": 2000
   },
   "factory": {
@@ -41,7 +41,7 @@
       "everyDays": 7
     }
   },
-  "vendor": [],
+  "vendor": ["update-design-log"],
   "evals": {
     "casesDirs": []
   }

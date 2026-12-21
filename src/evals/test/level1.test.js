@@ -152,5 +152,7 @@ test('install --check and check.js print the same always-loaded total', { timeou
   const chk = /^Cost +always-loaded (\d+) \/ (\d+)/m.exec(node('src/evals/check.js', ['--no-record']).out); assert.ok(chk);
   // check.js measures what the sources install, --check the installed copy: they differ only while .claude/ is not freshly installed.
   if (/^\s*(waiting|differs)\s+\.claude\//m.test(inst.out + inst.err)) { assert.ok(Number(m[1]) <= Number(m[2]), inst.out); assert.ok(Number(chk[1]) <= Number(chk[2]), chk[0]); }
+  // The kit's own config may opt into vendored skills (agentio.config.json vendor); check.js measures what a plain install ships, so the home copy is that plus them.
+  else if ((JSON.parse(fs.readFileSync(path.join(ROOT, 'agentio.config.json'), 'utf8')).vendor || []).length) assert.ok(Number(m[1]) >= Number(chk[1]), m[1] + ' < ' + chk[1]);
   else assert.equal(Number(m[1]), Number(chk[1]));
 });
