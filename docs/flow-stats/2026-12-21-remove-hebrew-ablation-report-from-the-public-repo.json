@@ -1,0 +1,488 @@
+{
+ "v": 2,
+ "date": "2026-12-21",
+ "type": "bug",
+ "card": null,
+ "mode": "auto",
+ "closed": "stopped",
+ "way": "loose",
+ "project": {
+  "kind": "other",
+  "kindFrom": "files",
+  "languages": [
+   "JavaScript",
+   "HTML",
+   "Shell"
+  ],
+  "files": 878
+ },
+ "workMs": 87571,
+ "waitMs": 4906,
+ "totalMs": 92477,
+ "stops": 0,
+ "unplanned": [
+  {
+   "step": "questions",
+   "cause": "turn ended",
+   "ms": 4906
+  }
+ ],
+ "phases": {
+  "questions": {
+   "workMs": 20832,
+   "waitMs": 4906,
+   "visits": 1,
+   "agents": 0,
+   "tokens": {
+    "input": 8,
+    "output": 1661,
+    "cacheRead": 916912,
+    "cacheWrite": 5880
+   },
+   "model": "claude-sonnet-5-5",
+   "helpers": {}
+  },
+  "reproduce": {
+   "workMs": 10325,
+   "waitMs": 0,
+   "visits": 1,
+   "agents": 0,
+   "tokens": {
+    "input": 10,
+    "output": 1265,
+    "cacheRead": 1166218,
+    "cacheWrite": 2946
+   },
+   "model": "claude-sonnet-5-5",
+   "helpers": {}
+  },
+  "tests": {
+   "workMs": 25107,
+   "waitMs": 0,
+   "visits": 1,
+   "agents": 0,
+   "tokens": {
+    "input": 7,
+    "output": 521,
+    "cacheRead": 940438,
+    "cacheWrite": 1278
+   },
+   "model": "claude-sonnet-5-5",
+   "helpers": {}
+  },
+  "build": {
+   "workMs": 31307,
+   "waitMs": 0,
+   "visits": 1,
+   "agents": 0,
+   "tokens": {
+    "input": 15,
+    "output": 3008,
+    "cacheRead": 1899715,
+    "cacheWrite": 4483
+   },
+   "model": "claude-sonnet-5-5",
+   "helpers": {}
+  }
+ },
+ "reviews": {
+  "rounds": 0,
+  "failRounds": 0,
+  "byLens": {}
+ },
+ "findingCategories": {},
+ "findings": {
+  "total": 0,
+  "real": 0,
+  "judged": 0,
+  "severity": {},
+  "perReviewHour": null
+ },
+ "escapes": {
+  "lensFailAfterPass": 0,
+  "reopened": 0,
+  "total": 0
+ },
+ "files": [
+  "docs/ablation-2026-12-20/REPORT-he.md",
+  "src/scripts/test/facts.test.js"
+ ],
+ "estimate": {
+  "totalMin": null,
+  "actualMin": 1,
+  "tasks": [
+   {
+    "id": "T1",
+    "estimateMin": null,
+    "actualMin": 1,
+    "redFirst": true
+   }
+  ],
+  "missing": 1
+ },
+ "runs": [
+  {
+   "what": "red",
+   "ms": 9380,
+   "ok": false
+  },
+  {
+   "what": "red",
+   "ms": 7657,
+   "ok": false
+  }
+ ],
+ "testMs": 17037,
+ "agents": {
+  "count": 0,
+  "models": {}
+ },
+ "pace": {
+  "none": false,
+  "by": null
+ },
+ "retro": {
+  "kept": 0,
+  "rolledBack": 0
+ },
+ "sealBreaks": 3,
+ "blocks": {
+  "flow-guard": 4
+ },
+ "hooks": {
+  "flow-guard": {
+   "helped": 0,
+   "friction": 0,
+   "deadEnd": 2
+  }
+ },
+ "cost": {
+  "alwaysLoaded": 6576,
+  "perTurn": 950
+ },
+ "kit": {
+  "sha": "5ccfdbf611dd",
+  "files": "4f7ac7ae8726"
+ },
+ "texts": {
+  "task": "Remove Hebrew ablation report from the public repo; it blocks the guide build",
+  "plan": [],
+  "agreed": [],
+  "decision": [
+   "Three task tiers: rules propose, owner confirms",
+   "A task has a task tier 0, 1 or 2, given by fixed rules (STATE tier: files, risk, clarity, steps), not by the agent's judgement; risk, an unclear task or 3 or more files is tier 2.",
+   "STATE start saves the tier and its reason (--tier N --why text) in the state and the timeline, and the result page shows it; in part 1 it changes no phase, review or approval.",
+   "The word tier alone means two things: the task tier and the factory card's risk tier; the pages and the glossary say Task tier and Risk tier.",
+   "Why: The experiment found the same hidden-test results at 10-50x the time for the full flow, so depth must come from rules that can be repeated and measured. Part 1 only records and shows the tier, so nothing can be bypa",
+   "Rejected: The agent judging the tier alone: not repeatable, cannot be measured",
+   "Rejected: Changing the phases in the same task: over the 60 minute and 400 line limit, and hard to undo",
+   "Rejected: A new separate log for the tier: the existing stats and timeline already hold the flow's record"
+  ],
+  "advice": [],
+  "lessons": [],
+  "pace": [],
+  "marks": [],
+  "unclear": []
+ },
+ "usage": {
+  "files": {
+   "sessions": 1,
+   "helpers": 1,
+   "missing": 1
+  },
+  "total": {
+   "input": 40,
+   "output": 6455,
+   "cacheRead": 4923283,
+   "cacheWrite": 14587
+  },
+  "byStep": {
+   "questions": {
+    "input": 8,
+    "output": 1661,
+    "cacheRead": 916912,
+    "cacheWrite": 5880
+   },
+   "reproduce": {
+    "input": 10,
+    "output": 1265,
+    "cacheRead": 1166218,
+    "cacheWrite": 2946
+   },
+   "tests": {
+    "input": 7,
+    "output": 521,
+    "cacheRead": 940438,
+    "cacheWrite": 1278
+   },
+   "build": {
+    "input": 15,
+    "output": 3008,
+    "cacheRead": 1899715,
+    "cacheWrite": 4483
+   }
+  },
+  "byTask": {
+   "T1": {
+    "input": 22,
+    "output": 3529,
+    "cacheRead": 2840153,
+    "cacheWrite": 5761
+   }
+  },
+  "byModel": {
+   "claude-sonnet-5-5": {
+    "input": 40,
+    "output": 6455,
+    "cacheRead": 4923283,
+    "cacheWrite": 14587
+   }
+  },
+  "byAgent": {
+   "main": {
+    "input": 40,
+    "output": 6455,
+    "cacheRead": 4923283,
+    "cacheWrite": 14587
+   }
+  },
+  "rows": [
+   {
+    "step": "questions",
+    "task": null,
+    "agent": "main",
+    "model": "claude-sonnet-5-5",
+    "input": 8,
+    "output": 1661,
+    "cacheRead": 916912,
+    "cacheWrite": 5880
+   },
+   {
+    "step": "reproduce",
+    "task": null,
+    "agent": "main",
+    "model": "claude-sonnet-5-5",
+    "input": 10,
+    "output": 1265,
+    "cacheRead": 1166218,
+    "cacheWrite": 2946
+   },
+   {
+    "step": "tests",
+    "task": "T1",
+    "agent": "main",
+    "model": "claude-sonnet-5-5",
+    "input": 7,
+    "output": 521,
+    "cacheRead": 940438,
+    "cacheWrite": 1278
+   },
+   {
+    "step": "build",
+    "task": "T1",
+    "agent": "main",
+    "model": "claude-sonnet-5-5",
+    "input": 15,
+    "output": 3008,
+    "cacheRead": 1899715,
+    "cacheWrite": 4483
+   }
+  ],
+  "tasks": [
+   {
+    "id": "T1",
+    "planned": {
+     "model": "unknown",
+     "effort": "unknown"
+    },
+    "real": {
+     "model": "claude-sonnet-5-5",
+     "effort": "unknown"
+    },
+    "tokens": {
+     "input": 22,
+     "output": 3529,
+     "cacheRead": 2840153,
+     "cacheWrite": 5761
+    }
+   }
+  ],
+  "compactions": []
+ },
+ "loosened": [],
+ "notes": {
+  "of": 1,
+  "written": 1,
+  "missing": []
+ },
+ "comfort": {
+  "pages": {
+   "questions": {
+    "mark": "not marked",
+    "size": null,
+    "waitMs": 0,
+    "changes": 0
+   },
+   "plan": {
+    "mark": "not marked",
+    "size": null,
+    "waitMs": 0,
+    "changes": 0
+   },
+   "result": {
+    "mark": "not marked",
+    "size": null,
+    "waitMs": 0,
+    "changes": 0
+   }
+  },
+  "rounds": 0,
+  "unclear": 0
+ },
+ "setup": {
+  "system": "linux",
+  "claude": "2.1.353",
+  "checks": [
+   "test"
+  ]
+ },
+ "value": {
+  "caught": {
+   "before": {
+    "critical": 0,
+    "medium": 0,
+    "minor": 0,
+    "unknown": 0,
+    "missing": [
+     "questions"
+    ]
+   },
+   "after": {
+    "critical": 0,
+    "medium": 0,
+    "minor": 0,
+    "unknown": 0,
+    "missing": []
+   }
+  },
+  "agreed": "unknown",
+  "change": {
+   "files": 3,
+   "added": 8,
+   "removed": 93,
+   "newTests": 0
+  },
+  "cost": {
+   "tokens": {
+    "input": 40,
+    "output": 6455,
+    "cacheRead": 4923283,
+    "cacheWrite": 14587
+   },
+   "workMs": 87571,
+   "waitMs": 4906
+  },
+  "steps": {
+   "questions": {
+    "caught": "unknown",
+    "tokens": {
+     "input": 8,
+     "output": 1661,
+     "cacheRead": 916912,
+     "cacheWrite": 5880
+    },
+    "workMs": 20832
+   },
+   "plan": {
+    "rounds": 0,
+    "caught": {
+     "critical": 0,
+     "medium": 0,
+     "minor": 0,
+     "unknown": 0
+    },
+    "tokens": {
+     "input": 0,
+     "output": 0,
+     "cacheRead": 0,
+     "cacheWrite": 0
+    },
+    "workMs": 0
+   },
+   "tests": {
+    "redFirst": 1,
+    "of": 1,
+    "tokens": {
+     "input": 7,
+     "output": 521,
+     "cacheRead": 940438,
+     "cacheWrite": 1278
+    },
+    "workMs": 25107
+   },
+   "build": {
+    "tokens": {
+     "input": 15,
+     "output": 3008,
+     "cacheRead": 1899715,
+     "cacheWrite": 4483
+    },
+    "workMs": 31307
+   },
+   "verify": {
+    "caught": {
+     "critical": 0,
+     "medium": 0,
+     "minor": 0,
+     "unknown": 0
+    },
+    "tokens": {
+     "input": 0,
+     "output": 0,
+     "cacheRead": 0,
+     "cacheWrite": 0
+    },
+    "workMs": 0
+   },
+   "mutate": {
+    "runs": 0,
+    "killed": 0,
+    "survived": 0,
+    "caught": {
+     "critical": 0,
+     "medium": 0,
+     "minor": 0,
+     "unknown": 0
+    },
+    "ms": 0
+   },
+   "review": {
+    "rounds": 0,
+    "caught": {
+     "critical": 0,
+     "medium": 0,
+     "minor": 0,
+     "unknown": 0
+    },
+    "tokens": {
+     "input": 0,
+     "output": 0,
+     "cacheRead": 0,
+     "cacheWrite": 0
+    },
+    "workMs": 0
+   }
+  },
+  "rework": {
+   "ms": 0,
+   "share": 0,
+   "tokens": {
+    "input": 0,
+    "output": 0,
+    "cacheRead": 0,
+    "cacheWrite": 0
+   },
+   "tokenShare": 0
+  }
+ }
+}
