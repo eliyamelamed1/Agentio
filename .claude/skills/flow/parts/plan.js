@@ -246,6 +246,20 @@ const scriptOf = (reply) => '(function(){'
 // ctx (optional) = { reply, modules, missed, type }: reply is the word Approve copies ("/flow ok"; a chat passes "ok"); modules { m, dir }
 // | { none: true } (the "What we change" picture); missed the content of
 // .flow/plan-missed.json (the files the plan missed, under their tickets); type the flow's type (a research plan has no picture line).
+/** The task tier line of a page (0, 1 or 2 and its reason, as text); nothing for a flow with none. Not the factory card's risk tier. */
+function tierLine(c) {
+  let s = c && c.flow && c.flow.state; // the result page's context carries the flow state
+  const dir = c && (c.dir || (c.modules && c.modules.dir)); // the plan page's does not: read the state copy in .flow/
+  if (!s && c.taskTier === undefined && dir) {
+    try { s = JSON.parse(require('fs').readFileSync(path.join(dir, '.flow', 'state.json'), 'utf8')); } catch (e) { s = null; }
+  }
+  const n = c && c.taskTier !== undefined ? c.taskTier : s && s.taskTier;
+  if (n !== 0 && n !== 1 && n !== 2) return '';
+  const w = c.taskTier !== undefined ? c.taskTierWhy : s && s.taskTierWhy;
+  const why = typeof w === 'string' ? w.trim().slice(0, 200) : '';
+  return '<p class="tierline" style="margin:0 0 12px;font-size:14px"><b>Task tier ' + n + '</b>' + (why ? ' · ' + esc(why) : '') + '</p>';
+}
+
 function planPage(data, ctx) {
   const c = ctx || {};
   const errs = validate('plan', data);
@@ -259,10 +273,10 @@ function planPage(data, ctx) {
   const right = '<div class="b"><p class="colhead2">Work breakdown</p>' + specSection(data) + ticketsSection(data, ms)
     + changePicture('plan', data, c) + '</div>';
   const html = shell({
-    title: 'Plan: ' + title, task: title, stage: 'plan', done: ['interview'], body: (ms.length || against ? MISS_CSS : '') + '<div class="cols2">' + left + right + '</div>',
+    title: 'Plan: ' + title, task: title, stage: 'plan', done: ['interview'], body: (ms.length || against ? MISS_CSS : '') + tierLine(c) + '<div class="cols2">' + left + right + '</div>',
     buttons: [{ label: 'Change plan', id: 'chg', kind: 'secondary' }, { label: 'Implement', id: 'impl', kind: 'secondary' }, { label: 'Auto', id: 'ok', kind: 'primary' }], script: scriptOf(text(c.reply) || REPLY),
   });
   return require('./interview-live.js').stagePage(html, 'plan'); // the interview's look, on every page (owner, 18 Dec)
 }
 
-module.exports = { planPage, notDoing, mins };
+module.exports = { planPage, notDoing, mins, tierLine };

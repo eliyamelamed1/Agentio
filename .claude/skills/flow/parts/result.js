@@ -216,7 +216,7 @@ function resultPage(data, ctx) {
   const task = text(data.title);
   let html = shell({
     title: 'Result: ' + task, task, stage: 'result', done: ['interview', 'plan', 'build'],
-    body: CSS + (shots.length ? PICS_CSS : '') + '<div class="cols2">' + left + right + '</div><script>\n' + noteLine + '\n' + itemsLine + '\n</script>',
+    body: CSS + (shots.length ? PICS_CSS : '') + require('./plan.js').tierLine(c) + '<div class="cols2">' + left + right + '</div><script>\n' + noteLine + '\n' + itemsLine + '\n</script>',
     buttons: [{ label: 'Not approved', id: 'notok', kind: 'secondary' }, { label: 'Approve', id: 'approve', kind: 'primary' }], script: scriptOf(reply),
   });
   // a page that leaves out a record of what was done past a rule is refused (flow-loose.js pageProblems)

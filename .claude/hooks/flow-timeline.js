@@ -46,7 +46,7 @@ function begin(dir, state) {
   const old = read(dir);
   if (old.length) { try { fs.writeFileSync(histFile(dir), JSON.stringify(history(dir).concat(summarize(old)).slice(-HISTORY))); } catch (e) { /* only a record */ } }
   for (const f of [file(dir), liveFile(dir)]) fs.rmSync(f, { force: true });
-  add(dir, { k: 'start', type: state.type, phase: state.phase, card: state.card ? { id: state.card.id, tier: state.card.tier } : null, logs: LOGS });
+  add(dir, { k: 'start', type: state.type, phase: state.phase, card: state.card ? { id: state.card.id, tier: state.card.tier } : null, taskTier: state.taskTier, taskTierWhy: state.taskTierWhy, logs: LOGS });
 }
 /** The events a flow counts from its start on; a flow whose start event does not list one reads it as unknown, never 0. */
 const LOGS = ['critic', 'mutate', 'comfort'];

@@ -4,7 +4,7 @@
  "type": "refactor",
  "card": null,
  "mode": "plan",
- "closed": "open",
+ "closed": "done",
  "way": "loose",
  "project": {
   "kind": "other",
@@ -16,10 +16,10 @@
   ],
   "files": 879
  },
- "workMs": 951312,
- "waitMs": 12622651,
- "totalMs": 13573963,
- "stops": 7,
+ "workMs": 1420326,
+ "waitMs": 13692547,
+ "totalMs": 15112873,
+ "stops": 20,
  "unplanned": [
   {
    "step": "questions",
@@ -157,15 +157,31 @@
    "helpers": {}
   },
   "retro": {
-   "workMs": 11728,
+   "workMs": 60175,
    "waitMs": 0,
    "visits": 1,
    "agents": 1,
    "tokens": {
-    "input": 25,
-    "output": 7677,
-    "cacheRead": 3436785,
-    "cacheWrite": 78826
+    "input": 30,
+    "output": 8852,
+    "cacheRead": 4448592,
+    "cacheWrite": 80909
+   },
+   "model": "claude-sonnet-5-5",
+   "helpers": {
+    "general-purpose · unknown · unknown": 1
+   }
+  },
+  "explain": {
+   "workMs": 420567,
+   "waitMs": 1069896,
+   "visits": 1,
+   "agents": 1,
+   "tokens": {
+    "input": 117,
+    "output": 31458,
+    "cacheRead": 11274617,
+    "cacheWrite": 200067
    },
    "model": "claude-sonnet-5-5",
    "helpers": {
@@ -222,8 +238,8 @@
  },
  "escapes": {
   "lensFailAfterPass": 0,
-  "reopened": 0,
-  "total": 0
+  "reopened": 13,
+  "total": 13
  },
  "files": [
   "src/workflow/hooks/flow-tier.js",
@@ -249,7 +265,7 @@
  ],
  "estimate": {
   "totalMin": 58,
-  "actualMin": 16,
+  "actualMin": 24,
   "tasks": [
    {
     "id": "T1",
@@ -318,15 +334,30 @@
    "what": "verify test",
    "ms": 318,
    "ok": true
+  },
+  {
+   "what": "verify test",
+   "ms": 315,
+   "ok": true
+  },
+  {
+   "what": "verify test",
+   "ms": 350,
+   "ok": true
+  },
+  {
+   "what": "verify test",
+   "ms": 367,
+   "ok": true
   }
  ],
- "testMs": 2279,
+ "testMs": 3311,
  "agents": {
-  "count": 7,
+  "count": 8,
   "models": {
    "definition-checker · opus": 3,
    "codebase-owner · opus": 3,
-   "general-purpose · unknown": 1
+   "general-purpose · unknown": 2
   }
  },
  "pace": {
@@ -334,20 +365,26 @@
   "by": "sub-agent"
  },
  "retro": {
-  "kept": 0,
+  "kept": 1,
   "rolledBack": 0
  },
  "sealBreaks": 0,
  "blocks": {
-  "flow-guard": 10
+  "flow-guard": 11
  },
- "hooks": null,
+ "hooks": {
+  "flow-guard": {
+   "helped": 0,
+   "friction": 0,
+   "deadEnd": 2
+  }
+ },
  "cost": {
   "alwaysLoaded": 6580,
   "perTurn": 950
  },
  "kit": {
-  "sha": "11a1e6f72b84",
+  "sha": "9dbf55854d8c",
   "files": "c8048f5b400b"
  },
  "texts": {
@@ -374,7 +411,11 @@
    "Rejected: Changing the phases in the same task: over the 60 minute and 400 line limit, and hard to undo",
    "Rejected: A new separate log for the tier: the existing stats and timeline already hold the flow's record"
   ],
-  "advice": [],
+  "advice": [
+   "The plan stage lists files that check the work (build-page.js, agentio.config*.json) as items for you, not as task files",
+   "The self-check before review runs the two size tests when a start line grows",
+   "A docs page is listed in a plan only if its visible text or layout changes, so the screenshot gate does not fire for nothing"
+  ],
   "lessons": [
    "A plan that adds text to the always-loaded no-flow line checks the two size tests first (independence.test.js: 520 characters; project-packs: 6520 always-loaded); the caps live in those tests, not in the config, and the ",
    "A plan never lists a file that checks the work (build-page.js, agentio.config*.json); a task that needs one parks that point at the plan stage.",
@@ -396,14 +437,14 @@
  "usage": {
   "files": {
    "sessions": 1,
-   "helpers": 22,
-   "missing": 15
+   "helpers": 32,
+   "missing": 24
   },
   "total": {
-   "input": 482,
-   "output": 159727,
-   "cacheRead": 37590066,
-   "cacheWrite": 846490
+   "input": 604,
+   "output": 192360,
+   "cacheRead": 49876490,
+   "cacheWrite": 1048640
   },
   "byStep": {
    "questions": {
@@ -443,10 +484,16 @@
     "cacheWrite": 132
    },
    "retro": {
-    "input": 25,
-    "output": 7677,
-    "cacheRead": 3436785,
-    "cacheWrite": 78826
+    "input": 30,
+    "output": 8852,
+    "cacheRead": 4448592,
+    "cacheWrite": 80909
+   },
+   "explain": {
+    "input": 117,
+    "output": 31458,
+    "cacheRead": 11274617,
+    "cacheWrite": 200067
    }
   },
   "byTask": {
@@ -477,10 +524,10 @@
   },
   "byModel": {
    "claude-sonnet-5-5": {
-    "input": 258,
-    "output": 86499,
-    "cacheRead": 32324506,
-    "cacheWrite": 433908
+    "input": 380,
+    "output": 119132,
+    "cacheRead": 44610930,
+    "cacheWrite": 636058
    },
    "claude-opus-5-5": {
     "input": 224,
@@ -491,10 +538,10 @@
   },
   "byAgent": {
    "main": {
-    "input": 252,
-    "output": 83707,
-    "cacheRead": 32197802,
-    "cacheWrite": 364878
+    "input": 362,
+    "output": 114399,
+    "cacheRead": 44074181,
+    "cacheWrite": 534361
    },
    "definition-checker": {
     "input": 88,
@@ -509,10 +556,10 @@
     "cacheWrite": 237579
    },
    "general-purpose": {
-    "input": 6,
-    "output": 2792,
-    "cacheRead": 126704,
-    "cacheWrite": 69030
+    "input": 18,
+    "output": 4733,
+    "cacheRead": 536749,
+    "cacheWrite": 101697
    }
   },
   "rows": [
@@ -611,10 +658,20 @@
     "task": null,
     "agent": "main",
     "model": "claude-sonnet-5-5",
-    "input": 19,
-    "output": 4885,
-    "cacheRead": 3310081,
-    "cacheWrite": 9796
+    "input": 24,
+    "output": 6060,
+    "cacheRead": 4321888,
+    "cacheWrite": 11879
+   },
+   {
+    "step": "explain",
+    "task": null,
+    "agent": "main",
+    "model": "claude-sonnet-5-5",
+    "input": 105,
+    "output": 29517,
+    "cacheRead": 10864572,
+    "cacheWrite": 167400
    },
    {
     "step": "plan",
@@ -645,6 +702,16 @@
     "output": 2792,
     "cacheRead": 126704,
     "cacheWrite": 69030
+   },
+   {
+    "step": "explain",
+    "task": null,
+    "agent": "general-purpose",
+    "model": "claude-sonnet-5-5",
+    "input": 12,
+    "output": 1941,
+    "cacheRead": 410045,
+    "cacheWrite": 32667
    }
   ],
   "tasks": [
@@ -717,7 +784,16 @@
     }
    }
   ],
-  "compactions": []
+  "compactions": [
+   {
+    "step": "explain",
+    "task": null,
+    "agent": "main",
+    "trigger": "automatic",
+    "preTokens": 365345,
+    "postTokens": 35044
+   }
+  ]
  },
  "loosened": [
   {
@@ -731,6 +807,18 @@
   },
   {
    "kind": "test-changed"
+  },
+  {
+   "kind": "test-changed"
+  },
+  {
+   "kind": "test-changed"
+  },
+  {
+   "kind": "after-review"
+  },
+  {
+   "kind": "after-review"
   },
   {
    "kind": "test-changed"
@@ -766,9 +854,12 @@
    },
    "result": {
     "mark": "not marked",
-    "size": null,
-    "waitMs": 0,
-    "changes": 0
+    "size": {
+     "items": 5,
+     "words": 1664
+    },
+    "waitMs": 1069896,
+    "changes": 13
    }
   },
   "rounds": 1,
@@ -800,22 +891,25 @@
     "missing": []
    }
   },
-  "agreed": "unknown",
+  "agreed": {
+   "proven": 0,
+   "of": 5
+  },
   "change": {
    "files": 19,
-   "added": 238,
+   "added": 248,
    "removed": 9,
    "newTests": 4
   },
   "cost": {
    "tokens": {
-    "input": 482,
-    "output": 159727,
-    "cacheRead": 37590066,
-    "cacheWrite": 846490
+    "input": 604,
+    "output": 192360,
+    "cacheRead": 49876490,
+    "cacheWrite": 1048640
    },
-   "workMs": 951312,
-   "waitMs": 12622651
+   "workMs": 1420326,
+   "waitMs": 13692547
   },
   "steps": {
    "questions": {
