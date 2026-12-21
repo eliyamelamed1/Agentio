@@ -15,19 +15,11 @@ test('The real repo passes the scan: no private fact outside the config, the lic
   const r = S.scanRepo(ROOT);
   assert.deepEqual(r.findings.map((f) => f.file + ':' + f.line + ' ' + f.pattern + ' ' + f.text), []);
 });
-test('Hebrew is allowed only in the kit\'s own UI string files and their tests, nothing wider (owner, 18 Dec)', () => {
-  const allow = JSON.parse(fs.readFileSync(path.join(ROOT, 'src', 'scripts', 'facts-allow.json'), 'utf8')).allow.filter((a) => a.pattern === 'hebrew' && /Hebrew UI/.test(a.reason)); // the language switch's entries (older ones keep their own reasons)
-  assert.deepEqual(allow.map((a) => a.path).sort(), ['.claude/skills/flow/parts/interview-chat.js', '.claude/skills/flow/parts/interview-he.json', '.claude/skills/flow/parts/interview-live.js', 'src/workflow/skills/flow/parts/interview-chat.js', 'src/workflow/skills/flow/parts/interview-he.json', 'src/workflow/skills/flow/parts/interview-live.js',
-    'src/workflow/skills/flow/test/interview-look.test.js', 'src/workflow/skills/flow/test/pages-look.test.js']);
-  for (const a of allow) assert.ok(!/[*?]/.test(a.path) && /Hebrew UI/.test(a.reason), a.path + ': an exact path with its reason');
-  // Every Hebrew entry with a glob: the engine's approval words (older), and the built pages' goldens, which carry the look's own strings
-  // (the look is the default, owner 18 Dec). Nothing wider.
-  const globs = JSON.parse(fs.readFileSync(path.join(ROOT, 'src', 'scripts', 'facts-allow.json'), 'utf8')).allow.filter((a) => a.pattern === 'hebrew' && /[*?]/.test(a.path));
-  assert.deepEqual(globs.map((a) => a.path), ['**/hooks/flow-lib.js', 'src/workflow/skills/flow/test/fixtures/pages/*.html']);
-  assert.match(globs[1].reason, /goldens of the built pages/);
-  const d = tmp(); put(d, 'src/notes.md', 'note ' + HEB + '\n'); put(d, 'src/workflow/skills/flow/parts/interview-he.json', '{"a":"' + HEB + '"}\n');
-  const r = S.scanRepo(d, { allow });
-  assert.deepEqual(r.findings.map((f) => f.file + ' ' + f.pattern), ['src/notes.md hebrew'], 'any other file with Hebrew still fails');
+test('No file is allowed to hold Hebrew: the public repo carries none (the old UI string files went with the old flow pages)', () => {
+  const allow = JSON.parse(fs.readFileSync(path.join(ROOT, 'src', 'scripts', 'facts-allow.json'), 'utf8')).allow.filter((a) => a.pattern === 'hebrew');
+  assert.deepEqual(allow, []);
+  const d = tmp(); put(d, 'src/notes.md', 'note ' + HEB + '\n');
+  assert.deepEqual(S.scanRepo(d, { allow: [] }).findings.map((f) => f.file + ' ' + f.pattern), ['src/notes.md hebrew']);
 });
 
 test('Any Agentio file that matches a private-fact pattern outside the config and allowlist fails the scan and names file, line and pattern', () => {
@@ -105,9 +97,9 @@ test('The real allowlist: README covers only the credit line and the clone URL; 
   // docs/: only the overview page's clone URL (the repo lives under the owner's account), line-specific like the README's.
   const docs = a.filter((e) => /^docs\//.test(e.path));
   // ...and the trusted list of the flow reports, which is data: the owner's GitHub login, on its one "users" line.
-  assert.deepEqual(docs.map((e) => e.path), ['docs/overview.html', 'docs/flow-reports/trusted.json'], 'the only allowlist entries under docs/ are the overview page and the trusted list');
+  assert.deepEqual(docs.map((e) => e.path), ['docs/flow-reports/trusted.json'], 'the only allowlist entry under docs/ is the trusted list');
   assert.ok(docs.every((e) => !e.anyLine && e.lineRe), 'every docs/ entry is line-specific');
-  assert.ok(/git clone/.test(docs[0].lineRe), 'the overview entry covers the clone line only'); assert.ok(/"users"/.test(docs[1].lineRe), 'the trusted-list entry covers the users line only');
+  assert.ok(/"users"/.test(docs[0].lineRe), 'the trusted-list entry covers the users line only');
   assert.equal(S.scanText('docs/flow-reports/trusted.json', ' "_help": "' + FIRST + ' did a thing"', a).length, 1, 'another line of the trusted list with the name fails');
   assert.equal(S.scanText('docs/overview.html', 'Also ' + FIRST + ' did a thing', a).length, 1, 'another overview line with the name fails');
   assert.equal(fs.existsSync(path.join(ROOT, 'docs', 'plan')), false, 'the plan used to build the kit is not kept in the public repo');
@@ -156,10 +148,6 @@ test('The allowlist file is small, every entry has a reason and is still needed,
   assert.ok(a.length <= 30, 'allowlist has ' + a.length + ' entries');
   for (const e of a) { assert.ok(e.reason && e.reason.length > 10, JSON.stringify(e)); assert.doesNotMatch(e.path, /^src\/guides\//, 'guides carry no private fact: ' + e.path); }
   assert.deepEqual(S.scanRepo(ROOT).unusedAllow, []);
-});
-test('Protected: the scanner and its allowlist are kit files while a flow is open', () => {
-  const m = /const KIT_SOURCE = (\/.*\/);/.exec(fs.readFileSync(path.join(ROOT, 'src', 'workflow', 'hooks', 'flow-guard.js'), 'utf8')); assert.ok(m); const re = eval(m[1]);
-  assert.ok(re.test('src/scripts/facts-scan.js')); assert.ok(re.test('src/scripts/facts-allow.json')); assert.equal(re.test('src/scripts/other.js'), false);
 });
 test('The scan lists files the way git does (tracked and new, not ignored), and a plain folder is walked', () => {
   const d = tmp(); cp.spawnSync('git', ['init', '-q'], { cwd: d });

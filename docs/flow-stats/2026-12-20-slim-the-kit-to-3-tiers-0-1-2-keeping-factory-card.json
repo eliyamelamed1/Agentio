@@ -1,0 +1,1017 @@
+{
+ "v": 2,
+ "date": "2026-12-20",
+ "type": "refactor",
+ "card": null,
+ "mode": "plan",
+ "closed": "done",
+ "way": "loose",
+ "project": {
+  "kind": "other",
+  "kindFrom": "files",
+  "languages": [
+   "JavaScript",
+   "HTML",
+   "Shell"
+  ],
+  "files": 879
+ },
+ "workMs": 1420326,
+ "waitMs": 13692547,
+ "totalMs": 15112873,
+ "stops": 20,
+ "unplanned": [
+  {
+   "step": "questions",
+   "cause": "turn ended",
+   "ms": 538679
+  },
+  {
+   "step": "questions",
+   "cause": "turn ended",
+   "ms": 75750
+  },
+  {
+   "step": "questions",
+   "cause": "turn ended",
+   "ms": 84433
+  },
+  {
+   "step": "questions",
+   "cause": "turn ended",
+   "ms": 138089
+  },
+  {
+   "step": "questions",
+   "cause": "turn ended",
+   "ms": 166727
+  },
+  {
+   "step": "questions",
+   "cause": "turn ended",
+   "ms": 11644
+  },
+  {
+   "step": "verify",
+   "cause": "turn ended",
+   "ms": 830308
+  },
+  {
+   "step": "verify",
+   "cause": "turn ended",
+   "ms": 110425
+  },
+  {
+   "step": "verify",
+   "cause": "turn ended",
+   "ms": 116628
+  }
+ ],
+ "phases": {
+  "questions": {
+   "workMs": 121144,
+   "waitMs": 1030590,
+   "visits": 1,
+   "agents": 0,
+   "tokens": {
+    "input": 37,
+    "output": 12309,
+    "cacheRead": 2895884,
+    "cacheWrite": 45545
+   },
+   "model": "claude-sonnet-5-5",
+   "helpers": {}
+  },
+  "plan": {
+   "workMs": 430875,
+   "waitMs": 10534700,
+   "visits": 1,
+   "agents": 3,
+   "tokens": {
+    "input": 138,
+    "output": 52924,
+    "cacheRead": 7246741,
+    "cacheWrite": 384565
+   },
+   "model": "claude-opus-5-5",
+   "helpers": {
+    "definition-checker · opus · medium": 3
+   }
+  },
+  "tests": {
+   "workMs": 18213,
+   "waitMs": 0,
+   "visits": 1,
+   "agents": 0,
+   "tokens": {
+    "input": 6,
+    "output": 2652,
+    "cacheRead": 681719,
+    "cacheWrite": 3317
+   },
+   "model": "claude-sonnet-5-5",
+   "helpers": {}
+  },
+  "build": {
+   "workMs": 175188,
+   "waitMs": 0,
+   "visits": 1,
+   "agents": 0,
+   "tokens": {
+    "input": 75,
+    "output": 22765,
+    "cacheRead": 10012741,
+    "cacheWrite": 58246
+   },
+   "model": "claude-sonnet-5-5",
+   "helpers": {}
+  },
+  "verify": {
+   "workMs": 189036,
+   "waitMs": 1057361,
+   "visits": 1,
+   "agents": 3,
+   "tokens": {
+    "input": 199,
+    "output": 61160,
+    "cacheRead": 12989448,
+    "cacheWrite": 275859
+   },
+   "model": "claude-opus-5-5",
+   "helpers": {
+    "codebase-owner · opus · high": 3
+   }
+  },
+  "review": {
+   "workMs": 5128,
+   "waitMs": 0,
+   "visits": 1,
+   "agents": 0,
+   "tokens": {
+    "input": 2,
+    "output": 240,
+    "cacheRead": 326748,
+    "cacheWrite": 132
+   },
+   "model": "claude-sonnet-5-5",
+   "helpers": {}
+  },
+  "retro": {
+   "workMs": 60175,
+   "waitMs": 0,
+   "visits": 1,
+   "agents": 1,
+   "tokens": {
+    "input": 30,
+    "output": 8852,
+    "cacheRead": 4448592,
+    "cacheWrite": 80909
+   },
+   "model": "claude-sonnet-5-5",
+   "helpers": {
+    "general-purpose · unknown · unknown": 1
+   }
+  },
+  "explain": {
+   "workMs": 420567,
+   "waitMs": 1069896,
+   "visits": 1,
+   "agents": 1,
+   "tokens": {
+    "input": 117,
+    "output": 31458,
+    "cacheRead": 11274617,
+    "cacheWrite": 200067
+   },
+   "model": "claude-sonnet-5-5",
+   "helpers": {
+    "general-purpose · unknown · unknown": 1
+   }
+  }
+ },
+ "reviews": {
+  "rounds": 1,
+  "failRounds": 0,
+  "byLens": {
+   "code": {
+    "rounds": 1,
+    "fail": 0,
+    "findings": 10,
+    "sev": {
+     "low": 6,
+     "medium": 1
+    },
+    "real": 0,
+    "judged": 0,
+    "reviewMs": 5128,
+    "round1": 10,
+    "later": 0,
+    "afterPass": 0,
+    "critAfterPass": 0
+   }
+  }
+ },
+ "findingCategories": {
+  "code-plan-match": 1,
+  "code-test-removed": 1,
+  "code-edge": 1,
+  "code-weak-test": 1,
+  "code-stale-docs": 1,
+  "code-extra-files": 1,
+  "sec-exposure": 2,
+  "sec-authz": 1,
+  "sec-injection": 1,
+  "sec-input": 1,
+  "sec-secrets": 1,
+  "sec-file-shell": 1,
+  "sec-deps": 1
+ },
+ "findings": {
+  "total": 10,
+  "real": 0,
+  "judged": 0,
+  "severity": {
+   "low": 6,
+   "medium": 1
+  },
+  "perReviewHour": 7020.3
+ },
+ "escapes": {
+  "lensFailAfterPass": 0,
+  "reopened": 13,
+  "total": 13
+ },
+ "files": [
+  "src/workflow/hooks/flow-tier.js",
+  "src/workflow/hooks/test/flow-tier.test.js",
+  "src/workflow/hooks/flow-state.js",
+  "src/workflow/hooks/flow-timeline.js",
+  "src/workflow/hooks/test/flow-tier-state.test.js",
+  "src/workflow/hooks/flow-turn.js",
+  "src/workflow/hooks/test/flow-tier-message.test.js",
+  "agentio.config.example.json",
+  "agentio.config.json",
+  "src/workflow/skills/flow/parts/plan.js",
+  "src/workflow/skills/flow/parts/result.js",
+  "src/workflow/skills/flow/test/tier-pages.test.js",
+  "src/workflow/skills/flow/SKILL.md",
+  "src/workflow/skills/flow/pages.md",
+  "src/workflow/README.md",
+  "GLOSSARY.md",
+  "docs/decisions/0052-three-task-tiers-rules-propose-owner-confirms.md",
+  "docs/decisions/INDEX.md",
+  "docs/guide.html",
+  "docs/overview.html"
+ ],
+ "estimate": {
+  "totalMin": 58,
+  "actualMin": 24,
+  "tasks": [
+   {
+    "id": "T1",
+    "estimateMin": 8,
+    "actualMin": 0,
+    "redFirst": true
+   },
+   {
+    "id": "T2",
+    "estimateMin": 18,
+    "actualMin": 1,
+    "redFirst": true
+   },
+   {
+    "id": "T3",
+    "estimateMin": 12,
+    "actualMin": 1,
+    "redFirst": true
+   },
+   {
+    "id": "T4",
+    "estimateMin": 20,
+    "actualMin": 5,
+    "redFirst": true
+   }
+  ],
+  "missing": 0
+ },
+ "runs": [
+  {
+   "what": "red",
+   "ms": 414,
+   "ok": false
+  },
+  {
+   "what": "red",
+   "ms": 311,
+   "ok": false
+  },
+  {
+   "what": "red",
+   "ms": 160,
+   "ok": false
+  },
+  {
+   "what": "red",
+   "ms": 200,
+   "ok": false
+  },
+  {
+   "what": "red",
+   "ms": 208,
+   "ok": false
+  },
+  {
+   "what": "verify test",
+   "ms": 301,
+   "ok": true
+  },
+  {
+   "what": "verify test",
+   "ms": 367,
+   "ok": true
+  },
+  {
+   "what": "verify test",
+   "ms": 318,
+   "ok": true
+  },
+  {
+   "what": "verify test",
+   "ms": 315,
+   "ok": true
+  },
+  {
+   "what": "verify test",
+   "ms": 350,
+   "ok": true
+  },
+  {
+   "what": "verify test",
+   "ms": 367,
+   "ok": true
+  }
+ ],
+ "testMs": 3311,
+ "agents": {
+  "count": 8,
+  "models": {
+   "definition-checker · opus": 3,
+   "codebase-owner · opus": 3,
+   "general-purpose · unknown": 2
+  }
+ },
+ "pace": {
+  "none": false,
+  "by": "sub-agent"
+ },
+ "retro": {
+  "kept": 1,
+  "rolledBack": 0
+ },
+ "sealBreaks": 0,
+ "blocks": {
+  "flow-guard": 11
+ },
+ "hooks": {
+  "flow-guard": {
+   "helped": 0,
+   "friction": 0,
+   "deadEnd": 2
+  }
+ },
+ "cost": {
+  "alwaysLoaded": 6580,
+  "perTurn": 950
+ },
+ "kit": {
+  "sha": "9dbf55854d8c",
+  "files": "c8048f5b400b"
+ },
+ "texts": {
+  "task": "Slim the kit to 3 tiers (0/1/2) keeping factory cards and risk tiers; add local telemetry and propose-only weekly improver",
+  "plan": [
+   "Pick the depth of a task from fixed rules, save the reason, show it on the pages",
+   "A 2-minute fix goes through the same long path as a risky change; the experiment found the same test results at 10-50x the time.",
+   "A command runs fixed rules and prints a task tier 0, 1 or 2 with its reason; start saves both; the plan page shows them and your plan approval confirms."
+  ],
+  "agreed": [
+   "When a task touches 1-2 files with no risk → it runs with no interview, no plan page and no separate reviewer",
+   "When a task is a feature of a few steps → one planner writes a short plan, you approve it, then build and check",
+   "When a task touches 3+ files or a risky area → full path: interview, plan, build, separate reviewer, result page",
+   "When a task grows past its tier mid-work → it stops and proposes the higher tier; it never drops a tier alone",
+   "When a task ends → minutes, tokens, tier and stages are added to the central log; a weekly job only proposes changes"
+  ],
+  "decision": [
+   "Three task tiers: rules propose, owner confirms",
+   "A task has a task tier 0, 1 or 2, given by fixed rules (STATE tier: files, risk, clarity, steps), not by the agent's judgement; risk, an unclear task or 3 or more files is tier 2.",
+   "STATE start saves the tier and its reason (--tier N --why text) in the state and the timeline, and the result page shows it; in part 1 it changes no phase, review or approval.",
+   "The word tier alone means two things: the task tier and the factory card's risk tier; the pages and the glossary say Task tier and Risk tier.",
+   "Why: The experiment found the same hidden-test results at 10-50x the time for the full flow, so depth must come from rules that can be repeated and measured. Part 1 only records and shows the tier, so nothing can be bypa",
+   "Rejected: The agent judging the tier alone: not repeatable, cannot be measured",
+   "Rejected: Changing the phases in the same task: over the 60 minute and 400 line limit, and hard to undo",
+   "Rejected: A new separate log for the tier: the existing stats and timeline already hold the flow's record"
+  ],
+  "advice": [
+   "The plan stage lists files that check the work (build-page.js, agentio.config*.json) as items for you, not as task files",
+   "The self-check before review runs the two size tests when a start line grows",
+   "A docs page is listed in a plan only if its visible text or layout changes, so the screenshot gate does not fire for nothing"
+  ],
+  "lessons": [
+   "A plan that adds text to the always-loaded no-flow line checks the two size tests first (independence.test.js: 520 characters; project-packs: 6520 always-loaded); the caps live in those tests, not in the config, and the ",
+   "A plan never lists a file that checks the work (build-page.js, agentio.config*.json); a task that needs one parks that point at the plan stage.",
+   "A file written for the owner in a public repo goes through `node src/scripts/facts-scan.js` before it is committed (English only).",
+   "The no-flow hook line is at its size limit; any new text there must be paid for by shortening another sentence.",
+   "`STATE tier` takes `<files> <risk> <clear> [steps]` with yes/no, high/low and clear/unclear words.",
+   "Measured: the task tier part 1 needed 3 plan-critic rounds and 2 code-review rounds (source: this flow's timeline).",
+   "Open question: should the hook compute the task tier itself instead of taking `--tier N` from the agent (the security review: a risky task can be labelled tier 0)? To be answered before part 2 lets a tier lower any revie",
+   "Open question: where should the tier rules' risk flag come from (the card's risk tier, or a path list)?"
+  ],
+  "pace": [
+   "Change: in the plan self-check of the plan skill, add a line: \"list every file you will edit that is a checker file (build-page.js, agentio.config*.json) and ask for the user at the plan stop, with the reason\" · Saves: o",
+   "Change: in `## Self-check before review` of review.md, add: \"if you made a start line or preamble longer, run the size tests (independence.test.js, project-packs) before review\" · Saves: one failed code review round · Ri",
+   "Change: in the plan skill, add: \"list a docs page only if its visible text or layout changes; for a page that changes only in source, write 'no visible change'\" · Saves: the screenshot wait in verify (part of the 18m) wh"
+  ],
+  "marks": [],
+  "unclear": []
+ },
+ "usage": {
+  "files": {
+   "sessions": 1,
+   "helpers": 32,
+   "missing": 24
+  },
+  "total": {
+   "input": 604,
+   "output": 192360,
+   "cacheRead": 49876490,
+   "cacheWrite": 1048640
+  },
+  "byStep": {
+   "questions": {
+    "input": 37,
+    "output": 12309,
+    "cacheRead": 2895884,
+    "cacheWrite": 45545
+   },
+   "plan": {
+    "input": 138,
+    "output": 52924,
+    "cacheRead": 7246741,
+    "cacheWrite": 384565
+   },
+   "tests": {
+    "input": 6,
+    "output": 2652,
+    "cacheRead": 681719,
+    "cacheWrite": 3317
+   },
+   "build": {
+    "input": 75,
+    "output": 22765,
+    "cacheRead": 10012741,
+    "cacheWrite": 58246
+   },
+   "verify": {
+    "input": 199,
+    "output": 61160,
+    "cacheRead": 12989448,
+    "cacheWrite": 275859
+   },
+   "review": {
+    "input": 2,
+    "output": 240,
+    "cacheRead": 326748,
+    "cacheWrite": 132
+   },
+   "retro": {
+    "input": 30,
+    "output": 8852,
+    "cacheRead": 4448592,
+    "cacheWrite": 80909
+   },
+   "explain": {
+    "input": 117,
+    "output": 31458,
+    "cacheRead": 11274617,
+    "cacheWrite": 200067
+   }
+  },
+  "byTask": {
+   "T1": {
+    "input": 8,
+    "output": 2855,
+    "cacheRead": 910815,
+    "cacheWrite": 4312
+   },
+   "T2": {
+    "input": 25,
+    "output": 6944,
+    "cacheRead": 3110536,
+    "cacheWrite": 17525
+   },
+   "T3": {
+    "input": 13,
+    "output": 3529,
+    "cacheRead": 1773020,
+    "cacheWrite": 10067
+   },
+   "T4": {
+    "input": 234,
+    "output": 73249,
+    "cacheRead": 17889537,
+    "cacheWrite": 305518
+   }
+  },
+  "byModel": {
+   "claude-sonnet-5-5": {
+    "input": 380,
+    "output": 119132,
+    "cacheRead": 44610930,
+    "cacheWrite": 636058
+   },
+   "claude-opus-5-5": {
+    "input": 224,
+    "output": 73228,
+    "cacheRead": 5265560,
+    "cacheWrite": 412582
+   }
+  },
+  "byAgent": {
+   "main": {
+    "input": 362,
+    "output": 114399,
+    "cacheRead": 44074181,
+    "cacheWrite": 534361
+   },
+   "definition-checker": {
+    "input": 88,
+    "output": 29175,
+    "cacheRead": 2424583,
+    "cacheWrite": 175003
+   },
+   "codebase-owner": {
+    "input": 136,
+    "output": 44053,
+    "cacheRead": 2840977,
+    "cacheWrite": 237579
+   },
+   "general-purpose": {
+    "input": 18,
+    "output": 4733,
+    "cacheRead": 536749,
+    "cacheWrite": 101697
+   }
+  },
+  "rows": [
+   {
+    "step": "questions",
+    "task": null,
+    "agent": "main",
+    "model": "claude-sonnet-5-5",
+    "input": 37,
+    "output": 12309,
+    "cacheRead": 2895884,
+    "cacheWrite": 45545
+   },
+   {
+    "step": "plan",
+    "task": null,
+    "agent": "main",
+    "model": "claude-sonnet-5-5",
+    "input": 50,
+    "output": 23749,
+    "cacheRead": 4822158,
+    "cacheWrite": 209562
+   },
+   {
+    "step": "tests",
+    "task": "T1",
+    "agent": "main",
+    "model": "claude-sonnet-5-5",
+    "input": 6,
+    "output": 2652,
+    "cacheRead": 681719,
+    "cacheWrite": 3317
+   },
+   {
+    "step": "build",
+    "task": "T1",
+    "agent": "main",
+    "model": "claude-sonnet-5-5",
+    "input": 2,
+    "output": 203,
+    "cacheRead": 229096,
+    "cacheWrite": 995
+   },
+   {
+    "step": "build",
+    "task": "T2",
+    "agent": "main",
+    "model": "claude-sonnet-5-5",
+    "input": 25,
+    "output": 6944,
+    "cacheRead": 3110536,
+    "cacheWrite": 17525
+   },
+   {
+    "step": "build",
+    "task": "T3",
+    "agent": "main",
+    "model": "claude-sonnet-5-5",
+    "input": 13,
+    "output": 3529,
+    "cacheRead": 1773020,
+    "cacheWrite": 10067
+   },
+   {
+    "step": "build",
+    "task": "T4",
+    "agent": "main",
+    "model": "claude-sonnet-5-5",
+    "input": 35,
+    "output": 12089,
+    "cacheRead": 4900089,
+    "cacheWrite": 29659
+   },
+   {
+    "step": "verify",
+    "task": "T4",
+    "agent": "main",
+    "model": "claude-sonnet-5-5",
+    "input": 63,
+    "output": 17107,
+    "cacheRead": 10148471,
+    "cacheWrite": 38280
+   },
+   {
+    "step": "review",
+    "task": null,
+    "agent": "main",
+    "model": "claude-sonnet-5-5",
+    "input": 2,
+    "output": 240,
+    "cacheRead": 326748,
+    "cacheWrite": 132
+   },
+   {
+    "step": "retro",
+    "task": null,
+    "agent": "main",
+    "model": "claude-sonnet-5-5",
+    "input": 24,
+    "output": 6060,
+    "cacheRead": 4321888,
+    "cacheWrite": 11879
+   },
+   {
+    "step": "explain",
+    "task": null,
+    "agent": "main",
+    "model": "claude-sonnet-5-5",
+    "input": 105,
+    "output": 29517,
+    "cacheRead": 10864572,
+    "cacheWrite": 167400
+   },
+   {
+    "step": "plan",
+    "task": null,
+    "agent": "definition-checker",
+    "model": "claude-opus-5-5",
+    "input": 88,
+    "output": 29175,
+    "cacheRead": 2424583,
+    "cacheWrite": 175003
+   },
+   {
+    "step": "verify",
+    "task": "T4",
+    "agent": "codebase-owner",
+    "model": "claude-opus-5-5",
+    "input": 136,
+    "output": 44053,
+    "cacheRead": 2840977,
+    "cacheWrite": 237579
+   },
+   {
+    "step": "retro",
+    "task": null,
+    "agent": "general-purpose",
+    "model": "claude-sonnet-5-5",
+    "input": 6,
+    "output": 2792,
+    "cacheRead": 126704,
+    "cacheWrite": 69030
+   },
+   {
+    "step": "explain",
+    "task": null,
+    "agent": "general-purpose",
+    "model": "claude-sonnet-5-5",
+    "input": 12,
+    "output": 1941,
+    "cacheRead": 410045,
+    "cacheWrite": 32667
+   }
+  ],
+  "tasks": [
+   {
+    "id": "T1",
+    "planned": {
+     "model": "unknown",
+     "effort": "unknown"
+    },
+    "real": {
+     "model": "claude-sonnet-5-5",
+     "effort": "unknown"
+    },
+    "tokens": {
+     "input": 8,
+     "output": 2855,
+     "cacheRead": 910815,
+     "cacheWrite": 4312
+    }
+   },
+   {
+    "id": "T2",
+    "planned": {
+     "model": "unknown",
+     "effort": "unknown"
+    },
+    "real": {
+     "model": "claude-sonnet-5-5",
+     "effort": "unknown"
+    },
+    "tokens": {
+     "input": 25,
+     "output": 6944,
+     "cacheRead": 3110536,
+     "cacheWrite": 17525
+    }
+   },
+   {
+    "id": "T3",
+    "planned": {
+     "model": "unknown",
+     "effort": "unknown"
+    },
+    "real": {
+     "model": "claude-sonnet-5-5",
+     "effort": "unknown"
+    },
+    "tokens": {
+     "input": 13,
+     "output": 3529,
+     "cacheRead": 1773020,
+     "cacheWrite": 10067
+    }
+   },
+   {
+    "id": "T4",
+    "planned": {
+     "model": "unknown",
+     "effort": "unknown"
+    },
+    "real": {
+     "model": "claude-opus-5-5",
+     "effort": "unknown"
+    },
+    "tokens": {
+     "input": 234,
+     "output": 73249,
+     "cacheRead": 17889537,
+     "cacheWrite": 305518
+    }
+   }
+  ],
+  "compactions": [
+   {
+    "step": "explain",
+    "task": null,
+    "agent": "main",
+    "trigger": "automatic",
+    "preTokens": 365345,
+    "postTokens": 35044
+   }
+  ]
+ },
+ "loosened": [
+  {
+   "kind": "no-flow"
+  },
+  {
+   "kind": "test-changed"
+  },
+  {
+   "kind": "test-changed"
+  },
+  {
+   "kind": "test-changed"
+  },
+  {
+   "kind": "test-changed"
+  },
+  {
+   "kind": "test-changed"
+  },
+  {
+   "kind": "after-review"
+  },
+  {
+   "kind": "after-review"
+  },
+  {
+   "kind": "test-changed"
+  },
+  {
+   "kind": "test-changed"
+  }
+ ],
+ "notes": {
+  "of": 4,
+  "written": 4,
+  "missing": []
+ },
+ "comfort": {
+  "pages": {
+   "questions": {
+    "mark": "not marked",
+    "size": {
+     "items": 7,
+     "words": 862
+    },
+    "waitMs": 15268,
+    "changes": 0
+   },
+   "plan": {
+    "mark": "not marked",
+    "size": {
+     "items": 4,
+     "words": 1451
+    },
+    "waitMs": 10534700,
+    "changes": 6
+   },
+   "result": {
+    "mark": "not marked",
+    "size": {
+     "items": 5,
+     "words": 1664
+    },
+    "waitMs": 1069896,
+    "changes": 13
+   }
+  },
+  "rounds": 1,
+  "unclear": 0
+ },
+ "setup": {
+  "system": "linux",
+  "claude": "2.1.353",
+  "checks": [
+   "test"
+  ]
+ },
+ "value": {
+  "caught": {
+   "before": {
+    "critical": 0,
+    "medium": 0,
+    "minor": 0,
+    "unknown": 0,
+    "missing": [
+     "questions"
+    ]
+   },
+   "after": {
+    "critical": 0,
+    "medium": 1,
+    "minor": 6,
+    "unknown": 3,
+    "missing": []
+   }
+  },
+  "agreed": {
+   "proven": 0,
+   "of": 5
+  },
+  "change": {
+   "files": 19,
+   "added": 248,
+   "removed": 9,
+   "newTests": 4
+  },
+  "cost": {
+   "tokens": {
+    "input": 604,
+    "output": 192360,
+    "cacheRead": 49876490,
+    "cacheWrite": 1048640
+   },
+   "workMs": 1420326,
+   "waitMs": 13692547
+  },
+  "steps": {
+   "questions": {
+    "caught": "unknown",
+    "tokens": {
+     "input": 37,
+     "output": 12309,
+     "cacheRead": 2895884,
+     "cacheWrite": 45545
+    },
+    "workMs": 121144
+   },
+   "plan": {
+    "rounds": 3,
+    "caught": {
+     "critical": 0,
+     "medium": 0,
+     "minor": 0,
+     "unknown": 0
+    },
+    "tokens": {
+     "input": 138,
+     "output": 52924,
+     "cacheRead": 7246741,
+     "cacheWrite": 384565
+    },
+    "workMs": 430875
+   },
+   "tests": {
+    "redFirst": 4,
+    "of": 4,
+    "tokens": {
+     "input": 6,
+     "output": 2652,
+     "cacheRead": 681719,
+     "cacheWrite": 3317
+    },
+    "workMs": 18213
+   },
+   "build": {
+    "tokens": {
+     "input": 75,
+     "output": 22765,
+     "cacheRead": 10012741,
+     "cacheWrite": 58246
+    },
+    "workMs": 175188
+   },
+   "verify": {
+    "caught": {
+     "critical": 0,
+     "medium": 0,
+     "minor": 0,
+     "unknown": 0
+    },
+    "tokens": {
+     "input": 199,
+     "output": 61160,
+     "cacheRead": 12989448,
+     "cacheWrite": 275859
+    },
+    "workMs": 189036
+   },
+   "mutate": {
+    "runs": 1,
+    "killed": 1,
+    "survived": 0,
+    "caught": {
+     "critical": 0,
+     "medium": 0,
+     "minor": 0,
+     "unknown": 0
+    },
+    "ms": 633
+   },
+   "review": {
+    "rounds": 1,
+    "caught": {
+     "critical": 0,
+     "medium": 1,
+     "minor": 6,
+     "unknown": 3
+    },
+    "tokens": {
+     "input": 2,
+     "output": 240,
+     "cacheRead": 326748,
+     "cacheWrite": 132
+    },
+    "workMs": 5128
+   }
+  },
+  "rework": {
+   "ms": 0,
+   "share": 0,
+   "tokens": {
+    "input": 0,
+    "output": 0,
+    "cacheRead": 0,
+    "cacheWrite": 0
+   },
+   "tokenShare": 0
+  }
+ }
+}

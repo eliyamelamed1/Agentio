@@ -1,6 +1,6 @@
 'use strict';
 // The shared half of the evals (evals/README.md): the cases and their checks, the checklist ids, what a reviewer of a class receives,
-// the cost (guards/context.js), a kit tree exported from git, and the score record with its compare. Offline, no dependencies, Node 18+.
+// the cost (names and descriptions of the installed skills and agents), a kit tree exported from git, and the score record with its compare. Offline, no dependencies, Node 18+.
 const fs = require('fs'); const os = require('os'); const path = require('path'); const cp = require('child_process'); const crypto = require('crypto');
 
 const EVALS = __dirname; const KIT = path.resolve(__dirname, '..', '..');
@@ -37,7 +37,6 @@ function caseRoots(project) {
   const add = (d, cfg, source) => { const dirs = cfg.evals && Array.isArray(cfg.evals.casesDirs) ? cfg.evals.casesDirs : []; for (const x of dirs) if (typeof x === 'string' && x.trim()) roots.push({ root: d, dir: path.resolve(d, x), source }); };
   if (p) {
     const cfg = cfgOf(p); add(p, cfg, 'project');
-    if (cfg.home === true) for (const n of require(path.join(KIT, 'src', 'workflow', 'hooks', 'agentio-packs.js')).projectNames(p).names) add(path.join(p, 'projects', n), cfgOf(path.join(p, 'projects', n)), 'project ' + n);
   }
   return roots;
 }
@@ -226,7 +225,7 @@ function sourceFiles(kit) {
 function installedFromSources(kit, home) {
   const h = crypto.createHash('sha1'); for (const f of sourceFiles(kit)) h.update(f + '\0' + sha1(fs.readFileSync(path.join(kit, f))) + '\n');
   const dir = path.join(os.tmpdir(), 'agentio-evals-install', h.digest('hex').slice(0, 20));
-  if (fs.existsSync(path.join(dir, '.claude', 'skills', 'flow', 'review.md'))) return norm(dir);
+  if (fs.existsSync(path.join(dir, '.claude', 'core', 'hook.js'))) return norm(dir);
   const t = tmp('evalsinstall-'); const hm = home || tmp('evalsinstallhome-');
   const env = Object.assign({}, process.env, { HOME: hm, USERPROFILE: hm }); delete env.CLAUDE_PROJECT_DIR; delete env.FLOW_HOOK;
   const r = cp.spawnSync(process.execPath, [path.join(kit, 'install.js'), t], { encoding: 'utf8', env });
@@ -249,12 +248,18 @@ function treeKey(dir) {
 }
 
 // ---- cost ----
-/** What loads on every turn for that kit, from its own guards/context.js: always-loaded total and the hooks' text per turn. */
+/** What loads on every turn for an installed kit: the name and description of every skill and agent (always loaded), and per turn the
+ *  one phase line the hook adds (core/state.js line). Budgets: agentio.config.json contextBudget of the kit. */
 function cost(kitRoot, target) {
-  const C = require(path.join(kitRoot, fs.existsSync(path.join(kitRoot, 'src', 'guards', 'context.js')) ? 'src/guards' : '.claude/guards', 'context.js'));
-  const m = C.measure(target || kitRoot);
-  return { alwaysLoaded: m.totals.total, perTurn: m.totals.hookFlow, skills: m.totals.skills, agents: m.totals.agents, rules: m.totals.rules, hookNoFlow: m.totals.hookNoFlow,
-    budget: { alwaysLoaded: m.budget.alwaysLoadedTotalChars, perTurn: m.budget.perTurnChars }, over: m.over };
+  const dir = path.join(target || kitRoot, '.claude'); const nd = (f) => { const m = /^---\r?\n([\s\S]*?)\r?\n---/.exec(read(f) || ''); return m ? m[1].split(/\r?\n/).filter((l) => /^(name|description):/.test(l)).join('\n').length : 0; }; // as install.js --check counts
+  let skills = 0; for (const d of list(path.join(dir, 'skills'), /^[a-z0-9-]+$/)) skills += nd(path.join(dir, 'skills', d, 'SKILL.md'));
+  let agents = 0; for (const f of list(path.join(dir, 'agents'), /\.md$/)) agents += nd(path.join(dir, 'agents', f));
+  let perTurn = 0; try { perTurn = (require(path.join(dir, 'core', 'state.js')).line({ task: 'x'.repeat(200), phase: 'interview', approved: false, tier: 2 }) || '').length + 1; } catch (e) { perTurn = 0; }
+  let b = {}; try { b = JSON.parse(read(path.join(kitRoot, 'agentio.config.json')) || '{}').contextBudget || {}; } catch (e) { b = {}; }
+  const budget = { alwaysLoaded: b.alwaysLoadedTotalChars || 0, perTurn: b.perTurnChars || 0 }; const total = skills + agents; const over = [];
+  if (budget.alwaysLoaded && total > budget.alwaysLoaded) over.push('always-loaded ' + total + ' > ' + budget.alwaysLoaded + ' (contextBudget.alwaysLoadedTotalChars)');
+  if (budget.perTurn && perTurn > budget.perTurn) over.push('per turn ' + perTurn + ' > ' + budget.perTurn + ' (contextBudget.perTurnChars)');
+  return { alwaysLoaded: total, perTurn, skills, agents, budget, over };
 }
 
 // ---- the score record ----
@@ -284,13 +289,8 @@ function compare(base, now, reviewCases) {
   out.cost = { from: (base && base.cost) || {}, to: now.cost };
   return out;
 }
-/** The open flow in a kit (a home: in any of its projects), read with the kit's own engine; null when none. */
-function openFlow(kitRoot) {
-  try {
-    const L = require(path.join(kitRoot, 'src', 'workflow', 'hooks', 'flow-lib.js')); const Hm = require(path.join(kitRoot, 'src', 'workflow', 'hooks', 'flow-home.js'));
-    return (Hm.isHome(kitRoot) ? Hm.projects(kitRoot) : [kitRoot]).find((d) => { const s = L.readState(d); return !!(s && (s.corrupt || L.isOn(s))); }) || null;
-  } catch (e) { return null; }
-}
+/** The open task in a kit (.agentio/state.json, the new core); null when none. */
+function openFlow(kitRoot) { return fs.existsSync(path.join(kitRoot, '.agentio', 'state.json')) ? kitRoot : null; }
 
 /** What `node src/evals/check.js --compare` reads (it is built on this file; scripts/guide.js shows it as the form check of these paths). */
 const CHECKED = { cmd: 'node src/evals/check.js --compare', reads: ['src/evals/cases', 'src/evals/baseline.json', 'src/guides'] };

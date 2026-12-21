@@ -23,13 +23,11 @@ function fakeJira(opts) {
   return { fetch, calls };
 }
 
-test('With no tracker in the config, an approved card runs to its gate with files only', async () => {
+test('With no tracker in the config, a card runs its life cycle with files only', async () => {
   const a = T.adapter(undefined, {}); assert.equal(a.name, 'none');
   assert.equal(await a.create({ meta: { id: '0001' } }), null); assert.equal(await a.update({ meta: {} }, { status: 'done' }), null); assert.equal(a.link({ meta: {} }), null);
-  // The whole life cycle on files: new → start → plan ok → explain ok, and nothing waits for a tracker.
-  const d = factoryProject(); const c = card(d, 'Files only'); assert.equal(fcli(d, ['start', c.id]).code, 0);
-  H.cli(d, 'next'); H.setState(d, { phase: 'explain' }); H.cli(d, 'decision', '--none', 'x'); fs.writeFileSync(d + '/.flow/explain.html', '<html>');
-  assert.match(H.say(d, 'ok').out, /Approved by the user's message: the result/);
+  // The life cycle on files: new → start → set done, and nothing waits for a tracker.
+  const d = factoryProject(); const c = card(d, 'Files only'); assert.equal(fcli(d, ['start', c.id]).code, 0); assert.equal(fcli(d, ['set', c.id, 'status', 'done']).code, 0);
   const m = meta(c.file); assert.equal(m.status, 'done'); assert.equal(m.tracker, ''); assert.equal(m.trackerPending, undefined);
   assert.match(fcli(d, ['sync']).out, /^No tracker in agentio\.config\.json: the cards are the record\.$/m);
 });
@@ -51,7 +49,7 @@ test('With Jira in the config, the same card also updates its ticket', async () 
 test('sync: each status change waits on the card until the tracker took it; a network failure is one warning line and a retry noted, never a block', async () => {
   const d = factoryProject({ tracker: JIRA }); const c = card(d, 'Sync me');
   const F = require(path.join(H.FACTORY, 'lib.js'));
-  F.setStatus(d, c.id, 'building', { at: new Date().toISOString(), prompt: 'ok' }); assert.equal(meta(c.file).trackerPending, 'building'); // as the engine does: with the plan approval's receipt
+  F.setStatus(d, c.id, 'building'); assert.equal(meta(c.file).trackerPending, 'building');
   const down = fakeJira({ down: true }); const out = [];
   const r1 = await F.sync(d, { fetch: down.fetch, env: ENV, say: (l) => out.push(l) });
   assert.equal(r1.failed, 1); assert.deepEqual(out, ['[factory] tracker: card 0001: getaddrinfo ENOTFOUND example.atlassian.net. Kept on the card; the next sync retries.']);
@@ -79,7 +77,6 @@ test('A token key in the tracker config is refused when the config loads: every 
     const r = fcli(d, args); assert.equal(r.code, 1, args[0]);
     assert.match(r.err, /^\[factory\] factory\.tracker has a "token" key: never put a token in agentio\.config\.json\. Remove the key and set the environment variable T_JIRA_TOKEN\.$/m, args[0]);
   }
-  const s = H.cli(d, 'start', 'feature', 'x', '--card', '1'); assert.equal(s.code, 1); assert.match(s.err, /factory\.tracker has a "token" key/);
   assert.equal(fs.existsSync(d + '/backlog'), false, 'nothing made');
 });
 
@@ -90,27 +87,4 @@ test('A plain-http baseUrl is refused unless it is localhost or 127.0.0.1', asyn
     await assert.rejects(T.adapter(Object.assign({}, JIRA, { baseUrl: url }), { fetch: fakeJira().fetch, env: ENV }).create({ meta: { title: 'x' } }), /baseUrl must start with https:\/\//);
   }
   for (const url of ['http://localhost:8080', 'http://127.0.0.1:5000', 'https://example.atlassian.net']) assert.equal(fcli(factoryProject({ tracker: Object.assign({}, JIRA, { baseUrl: url }) }), ['list']).code, 0, url);
-});
-
-test('sync sends a status only when the engine\'s receipts back it: a hand-edited "done" is not sent', async () => {
-  const d = factoryProject({ tracker: JIRA }); const c = card(d, 'Sync me'); const F = require(path.join(H.FACTORY, 'lib.js'));
-  fs.writeFileSync(c.file, fs.readFileSync(c.file, 'utf8').replace(/^tracker(Pending|Retry):.*\n/gm, '').replace(/^status: .*$/m, 'status: done').replace(/^tracker:.*$/m, 'tracker: PROJ-12\ntrackerPending: done'));
-  const j = fakeJira(); const out = []; await F.sync(d, { fetch: j.fetch, env: ENV, say: (l) => out.push(l) });
-  assert.ok(out.includes('[factory] Card 0001: the tracker change to done is not backed by the engine (no receipt): dropped, not sent.'), out.join('\n'));
-  assert.equal(j.calls.filter((x) => /transitions/.test(x.url) && x.method === 'POST').length, 0, 'nothing moved');
-  assert.equal(meta(c.file).trackerPending, undefined); assert.equal(meta(c.file).status, 'intake');
-});
-
-test('A stopped card: sync moves its ticket back when the status map has ready, else notes it on the card', async () => {
-  const F = require(path.join(H.FACTORY, 'lib.js'));
-  for (const [map, moved] of [[Object.assign({ ready: 'To Do' }, JIRA.statusMap, { building: 'In Progress' }), true], [JIRA.statusMap, false]]) {
-    const d = factoryProject({ tracker: Object.assign({}, JIRA, { statusMap: map }) }); const c = card(d, 'Stop with ticket'); assert.equal(fcli(d, ['start', c.id]).code, 0);
-    F.setStatus(d, c.id, 'building', { at: new Date().toISOString(), prompt: 'ok' });
-    const up = fakeJira(); await F.sync(d, { fetch: up.fetch, env: ENV, say: () => {} }); // the ticket is In Progress
-    assert.match(H.say(d, '/flow stop').out, /back to ready/); assert.equal(meta(c.file).status, 'ready'); assert.equal(meta(c.file).trackerPending, 'ready');
-    const out = []; await F.sync(d, { fetch: up.fetch, env: ENV, say: (l) => out.push(l) }); const m = meta(c.file);
-    assert.equal(m.trackerPending, undefined, 'sent');
-    if (moved) { assert.match(out.join('\n'), /PROJ-12: In Progress → To Do/); assert.equal(m.trackerNote, undefined); }
-    else { assert.match(m.trackerNote, /ticket PROJ-12 was not moved back to ready: no status for ready in factory\.tracker\.statusMap/); assert.equal(m.stopped, undefined); }
-  }
 });

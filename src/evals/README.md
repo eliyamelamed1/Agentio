@@ -11,9 +11,9 @@ the orchestrating session spawns, or by a signed-in `claude -p` when one answers
 |---|---|---|
 | Command | `node src/evals/check.js [--compare]` | `node src/evals/run.js plan · score-plan · report` |
 | Model | none; seconds; also run by `node run-tests.js` | fresh agents; many tokens; 3 runs per side per case |
-| Mechanics | scripted cases through a really installed kit: blocked with a reason id, allowed, text shown | one case (a forged review) scored by the kit itself |
+| Mechanics | scripted cases through a really installed kit: blocked with a reason id, allowed, text shown | one case (a write before go) scored by the kit itself |
 | Reviewers | **coverage**: is the reviewer of that class told to look for the planted defect? | **behaviour**: did a fresh agent with that kit version find it? |
-| Cost | always-loaded and per-turn characters (`src/guards/context.js`); over budget fails | the same per side, plus tool calls, blocks and wall time from each run's work log |
+| Cost | always-loaded and per-turn characters (the names and descriptions of the installed skills and agents, as `install.js --check` counts them); over budget fails | the same per side, plus tool calls, blocks and wall time from each run's work log |
 | Tells you | a checklist line, a guard or a budget got weaker | which kit version does the task better, or that the difference is noise |
 | Cannot tell you | whether a model follows the line | anything from one run: models differ run to run |
 
@@ -23,7 +23,7 @@ the orchestrating session spawns, or by a signed-in `claude -p` when one answers
   cost. `--compare` says better, same or worse per case against `baseline.json` and fails on worse. `--json` for tools.
 - Coverage is derived from what a reviewer receives, read from a fresh install of the kit's sources (cached by their hash), never
   from a possibly stale `.claude/`; not from a hand list either: the role whose `reviews:` names the class, the
-  guides its file names in backticks, and the `review.md` prompt that names the role (only the lens's own prompt when there is
+  guides its file names in backticks, and, when a `review.md` exists, the prompt that names the role (only the lens's own prompt when there is
   one: a security case counts only what the security reviewer is told). Each checklist line carries an id, `[sec-input]`;
   a case lists the ids that must reach its reviewer (`caught_by`). Delete a checklist line and the score drops and names the
   case. An id no case uses is listed in `UNCOVERED.md`, with the reason. An id is defined once (two lines with one id fail, both
@@ -73,7 +73,7 @@ tests; `node src/evals/compare.js <results.json>` gives the verdict by a fixed r
 `node src/evals/gate.js --since <ref>` runs Level 1 before (the skill text at the ref, or as it was when retro began; cached under
 `~/.claude/flow-state/evals-cache/`) and after. A case that got worse, or a cost over budget: it names the cases, restores the
 skill files that changed (only those: `.md` of skills, roles and guides), keeps the rejected text in `.flow/rejected-rule.md`,
-and exits 1. It scores what the sources install, so an edit of `src/workflow/skills/flow/review.md` alone counts. A reworded line that
+and exits 1. It scores what the sources install, so an edit of a guide or role file alone counts. A reworded line that
 covers a case is allowed and listed ("Changed wording (allowed) of lines that cover: ..."). In the kit's own repo the engine runs it when the flow leaves retro, and the flow cannot leave while it fails.
 
 ## Your own cases

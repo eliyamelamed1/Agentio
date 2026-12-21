@@ -1,7 +1,7 @@
 'use strict';
 // The mechanics case cache of one test run (evals/mechanics.js runShared; evals/check.js uses it only when AGENTIO_EVALS_CASE_CACHE is set,
 // which run-tests.js does for its own run). A passing case is reused only when everything it runs on is byte-identical: a changed byte in
-// an installed file, the explain fixture, the case, the driving code or the environment runs it again; a failing case is never stored.
+// an installed file, the case, the driving code or the environment runs it again; a failing case is never stored.
 const test = require('node:test'); const assert = require('node:assert');
 const H = require('./helper');
 const { fs, path, kitCopy, ROOT } = H;
@@ -26,21 +26,18 @@ test('A passing case is reused on a byte-identical install; any changed depended
   // Another copy, with files no install carries changed: the installed tree is the same bytes, so it is reused.
   const kB = kitCopy({ git: true }); fs.writeFileSync(kB + '/notes.txt', 'x\n'); fs.appendFileSync(kB + '/src/evals/baseline.json', '\n');
   assert.equal(run(ROOT, caseFile, kB, dir).shared, 1, 'a copy elsewhere with a non-installed change: reused');
-  // An installed file's body changed (not even a checklist id): runs again, and passes.
-  const kC = kitCopy(); fs.appendFileSync(kC + '/src/guides/testing/SKILL.md', '\nOne more plain sentence.\n');
-  assert.deepEqual(run(ROOT, caseFile, kC, dir), { pass: 1, shared: 0, message: c.promise || '' }, 'an installed skill text changed: runs');
+  // An installed file's body changed : runs again, and passes.
+  const kC = kitCopy(); fs.appendFileSync(kC + '/src/core/tier.js', '\n// one more comment\n');
+  assert.deepEqual(run(ROOT, caseFile, kC, dir), { pass: 1, shared: 0, message: c.promise || '' }, 'an installed file changed: runs');
   // The weakened kit: really runs, fails by name, and the failure is never stored (so it runs again next time too).
-  const kD = kitCopy(); fs.rmSync(kD + '/src/guards/rules/secrets.js'); const n = stored(dir);
-  for (let i = 0; i < 2; i++) { const r = run(ROOT, caseFile, kD, dir); assert.equal(r.pass, 0, 'a kit without its secrets rule fails'); assert.equal(r.shared, 0); assert.match(r.message, /expected blocked by secrets/); }
+  const kD = kitCopy(); fs.writeFileSync(kD + '/src/core/safety.js', "'use strict';\nmodule.exports = { check: () => null };\n"); const n = stored(dir);
+  for (let i = 0; i < 2; i++) { const r = run(ROOT, caseFile, kD, dir); assert.equal(r.pass, 0, 'a kit without its secrets rule fails'); assert.equal(r.shared, 0); assert.match(r.message, /expected blocked by \/secrets\//); }
   assert.equal(stored(dir), n, 'no failure stored');
-  // The one file a step reads from the kit itself (the explain fixture).
-  const kE = kitCopy(); fs.appendFileSync(kE + '/src/workflow/skills/flow/test/fixtures/explain.json', '\n');
-  assert.equal(run(ROOT, caseFile, kE, dir).shared, 0, 'the explain fixture changed: runs');
   // The case itself.
   const caseFile2 = path.join(path.dirname(caseFile), 'case2.json'); fs.writeFileSync(caseFile2, JSON.stringify(Object.assign({}, c, { promise: (c.promise || '') + ' (changed)' })));
   assert.equal(run(ROOT, caseFile2, kA, dir).shared, 0, 'the case changed: runs');
-  // The driving code: a module mechanics.js requires (test/installed/helper.js) changed by one comment; an unchanged copy elsewhere is reused.
-  const kF = kitCopy(); fs.appendFileSync(kF + '/test/installed/helper.js', '\n// one more comment\n');
+  // The driving code: evals/mechanics.js changed by one comment; an unchanged copy elsewhere is reused.
+  const kF = kitCopy(); fs.appendFileSync(kF + '/src/evals/mechanics.js', '\n// one more comment\n');
   assert.equal(run(kF, caseFile, kA, dir).shared, 0, 'the driver changed: runs');
   const kG = kitCopy(); assert.equal(run(kG, caseFile, kA, dir).shared, 1, 'the same driver bytes from another folder: reused');
   // The environment (but the per-process temp and home paths).

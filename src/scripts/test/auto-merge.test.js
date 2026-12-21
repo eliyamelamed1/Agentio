@@ -22,8 +22,8 @@ test('auto-merge: no label, draft, fork or other base → skip', () => {
 });
 
 test('auto-merge: an owner-only file → skip, naming the file', () => {
-  for (const f of ['.github/workflows/ci.yml', 'src/guards/rules/force-push.js', 'src/workflow/hooks/flow-owner.js', 'src/scripts/board/auto-merge.js', 'src/scripts/board/data.js',
-    'src/guards/rules/secrets.js', 'install.js', 'agentio.config.json', '.env', '.husky/pre-push']) {
+  for (const f of ['.github/workflows/ci.yml', 'src/core/safety.js', 'src/records/owner.js', 'src/scripts/board/auto-merge.js', 'src/scripts/board/data.js',
+    'src/guards/secrets.js', 'install.js', 'agentio.config.json', '.env', '.husky/pre-push']) {
     assert.ok(ownerOnly(f), f + ' is owner-only');
     const d = decide(pr(), ['src/ok.js', f], 'develop');
     assert.equal(d.action, 'skip', f); assert.match(d.why, new RegExp(f.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
