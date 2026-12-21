@@ -126,4 +126,6 @@ test('cli: next measures the tier from the changed files and raises it, never lo
   const r = JSON.parse(cli.main(['report'], d));
   assert.strictEqual(r.tasks, 1); assert.strictEqual(r.tierGrew, 1); assert.deepStrictEqual(r.byTier, { 2: 1 });
   assert.ok(!fs.readFileSync(d + '/.agentio/report.json', 'utf8').includes('private words'), 'no task text in the report');
+  cli.main(['report'], d); const arch = fs.readFileSync(d + '/.agentio/reports.jsonl', 'utf8').trim().split('\n');
+  assert.strictEqual(arch.length, 2, 'every report is kept in the local archive'); assert.ok(JSON.parse(arch[0]).at);
 });
