@@ -28,7 +28,7 @@ Commands (run from the repo root): `node src/core/cli.js <verb>`
 
 ## After "go"
 
-Work alone to the end: tests first for logic, build, run only the tests of the files you changed until green (the full suite is GitHub's), commit, push the task branch. Decide unclear points yourself and write the choice in the commit or a decision record. Never ask the owner, never wait. Before `done`, write down what you decided without being asked: one record in `docs/decisions/` per hard-to-reverse choice (Decision, Why, Rejected, Date; then `node src/scripts/decisions.js --write`), and for research a document in `docs/research/` with its line in the index. Then `done`.
+Work alone to the end: tests first for logic, build, run only the tests of the files you changed until green (the full suite is GitHub's), commit, push the task branch. Decide unclear points yourself and write the choice in the commit or a decision record. Never ask the owner, never wait. Before `done`, write down what you decided without being asked: one record in `docs/decisions/` per hard-to-reverse choice (Decision, Why, Rejected, Date, Status: Draft|Approved|Superseded by NNNN, Depth: path to the research doc, eval run or commit with the full detail, or "none"; then `node src/scripts/decisions.js --write`), and for research a document in `docs/research/` with its line in the index. Then `done`.
 
 The hook blocks five things only: secrets and env files, push to main or develop, force push, deleting the root, skipped tests or a bypassed git hook. If one blocks, take the safe way round it; do not retry the same call.
 
