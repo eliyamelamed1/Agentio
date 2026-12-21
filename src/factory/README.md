@@ -2,36 +2,28 @@
 
 Question it answers: where does work come from, and where does it go?
 
-An add-on on top of [`/flow`](../workflow/): a **card** (one task, one file in the project) goes in, the flow builds it, the
-user's three stops decide, a **decision record** stays. Off unless the project's `agentio.config.json` says
-`"factory": { "enabled": true }`; without it, plain `/flow` runs exactly as before. Why: [record 0009](../../docs/decisions/0009-factory-is-opt-in-cards-are-files.md).
+Cards, risk tiers and tracker sync, standing alone beside the [core](../core/README.md). A **card** (one task, one Markdown file in
+the project) is defined and approved by the owner, `cli.js start <id>` opens the task in the core
+(`core/cli.js start "<title>" --issue <id>`: it begins in build, already approved), and the card's status is a plain field on the
+file. Off unless the project's `agentio.config.json` says `"factory": { "enabled": true }`; without it, a plain task runs as
+always. Why: [record 0009](../../docs/decisions/0009-factory-is-opt-in-cards-are-files.md).
 
 ```mermaid
 flowchart LR
-  N["FACTORY new<br/>card: intake"] --> Q["1 · Questions<br/>intake round, score"]:::you --> P["2 · Plan<br/>Gate A"]:::you
-  P --> B[Build · verify] --> R["Review<br/>lenses by tier"] --> X["3 · Explain<br/>Gate B"]:::you --> D["done + decision record<br/>(+ ticket moved)"]
-  classDef you fill:#fdeee2,stroke:#a8400a,color:#1a2424
+  N["FACTORY new<br/>intake"] --> R["check<br/>ready"] --> B["start<br/>building (core: build)"] --> D["set done"]
 ```
 
-| Gate | Is the flow's | Shows | The card becomes |
-|---|---|---|---|
-| intake round | questions stop | the questions page, with the understanding score and what is already decided | `ready` (no open question); a typed plain question there is a message, not the answers |
-| Gate A | plan stop | the plan page | `building` |
-| Gate B | explain stop | the explain page, with each acceptance line proven or not, the approvals' receipts, what was not verified | `done` |
+The statuses are `intake`, `ready`, `building`, `done`, `dropped`; no engine sets them, `cli.js set` and `start` do. There is no
+auto-pass: the owner always checks the result ([record 0011](../../docs/decisions/0011-the-result-is-always-shown-to-the-user.md)).
+Settings (`agentio.config.json`, `"factory"`): `enabled`, `cardsDir` (default `backlog`), `tiers` (each with its review `lenses`),
+`tracker` (`{ "type": "jira", ... }`, optional; https only), `weeklyCheck.everyDays` (default 7).
 
-No fourth stop, and no auto-pass: the user always checks the result ([record 0011](../../docs/decisions/0011-the-result-is-always-shown-to-the-user.md)).
-Card statuses after `ready` are set by the engine only, on the user's approvals. Settings (`agentio.config.json`, `"factory"`):
-`enabled`, `cardsDir` (default `backlog`), `tiers` (each with its review `lenses`), `tracker` (`{ "type": "jira", ... }`, optional;
-https only), `weeklyCheck.everyDays` (default 7). `paths.decisions` (default `docs/decisions`) is where every flow, factory or not,
-keeps its one decision record. In a home, a project without its own `paths.<name>` uses the home's; the home's `factory` never
-reaches a project: a project has the factory only with a `factory` of its own.
+Honest limits: `weekly-check done` is the agent's word that it ran the check; nothing proves it did. Review lenses are the agent's
+practice; nothing enforces them.
 
-Honest limits: `weekly-check done` is the agent's word that it ran the check; nothing proves it did. In weak mode (the hooks name
-no agent) the tier's lens records are checked by their headers and hashes only.
-
-**weekly-check** lives here too ([record 0010](../../docs/decisions/0010-weekly-check-lives-in-the-kit.md)): once a week, with no
-flow open, one line asks the agent to look at what is new for coding agents and report what the kit should change. Nothing is
-added to a turn when it is not due.
+**weekly-check** lives here too ([record 0010](../../docs/decisions/0010-weekly-check-lives-in-the-kit.md)): about once a week the
+owner asks the agent to look at what is new for coding agents and report what the kit should change. `weekly-check status` says
+when it is due; nothing is added to a turn.
 
 **The flow reports table** (only in the Agentio repo, where `src/scripts/flow-reports.js` exists): users who switched reporting on
 post one comment per flow in their own "Flow reports" issue. `node src/scripts/flow-reports.js` reads the issues of the users in
@@ -46,7 +38,7 @@ check never does. The weekly check runs the script and shows its table.
 The factory takes the generic parts of a working team's factory and drops everything that named its product, people, tracker
 site, rulebook or lessons: the **intake rubric** and its understanding score (`rubric.md`); the **task card** and its readiness
 check (`templates/card.md`, `cards.js`); the **risk tiers** and the review depth each needs (`risk-tiers.md`,
-`templates/risk-tiers.json`); the **gates**, mapped onto the flow's existing stops instead of new pages (`lib.js`); the
+`templates/risk-tiers.json`); the
 **ticket mover**, as an optional tracker adapter with an injectable fetch (`trackers/`); **decision records** kept per flow;
 and the **round page's** agree / disagree / expand, as the questions page's marked pick, other options and a note. New here: the
 weekly check and its memory.
@@ -59,13 +51,13 @@ Generated by `node src/factory/contents.js --write`; a test fails when a file ha
 | file | what | idea from |
 |---|---|---|
 | `README.md` | This page: what the factory is, its contents | new |
-| `SKILL.md` | The skill `factory`: card life cycle, commands, how cards map onto the three stops | a working team's factory, made generic |
+| `SKILL.md` | The skill `factory`: card life cycle, commands, intake | a working team's factory, made generic |
 | `cards.js` | Card files: parse, write, list, the readiness check (sections, tier, testable acceptance, open questions) | a working team's task card, made generic |
 | `cli.js` | The commands: new, list, show, set, check, start, status, sync, weekly-check | new |
 | `contents.js` | Generates this table (kit-only, not installed) | new |
-| `kit.js` | Finds the engine (installed or in the sources) so the rest names no hook file | new |
-| `lib.js` | What the engine calls at each stop: start, leaving questions, plan ok, review, explain, done; tracker sync | a working team's gates, mapped onto the flow's stops |
-| `risk-tiers.md` | What each risk tier means, its review lenses (one record, one agent each) | a working team's risk tiers, made generic |
+| `kit.js` | Small shim: paths, config, slug, the team library | new |
+| `lib.js` | Settings, risk tiers, card status and tracker sync | a working team's gates, made generic |
+| `risk-tiers.md` | What each risk tier means and its review lenses | a working team's risk tiers, made generic |
 | `rubric.md` | The definition rubric the `definition-checker` scores (14 points, the understanding score and its bar) | a working team's intake rubric, made generic |
 | `templates/card.md` | The empty card: frontmatter and the five sections | a working team's task card, made generic |
 | `templates/risk-tiers.json` | The tiers as data: names, what each takes, its review lenses; overridable per project | a working team's risk tiers, made generic |
@@ -73,7 +65,7 @@ Generated by `node src/factory/contents.js --write`; a test fails when a file ha
 | `trackers/jira.js` | Jira Cloud: create a ticket, move it through the transition to the mapped status | a working team's ticket-moving script, made generic |
 | `trackers/none.js` | The default: files only, nothing sent | new |
 | `weekly-check/SKILL.md` | The skill `weekly-check`: what is new for coding agents, what the kit should change; report only | new (the user asked for it in the kit) |
-| `weekly-check/depends-on.md` | What the kit's code reads from Claude Code; a test keeps it in step with the code | new |
+| `weekly-check/depends-on.md` | What the kit reads from Claude Code, to check each week | new |
 | `weekly-check/sources.json` | What the weekly check reads, primary sources first; editable | new |
-| `weekly.js` | The weekly check's memory: due, offered, done, skipped; per home; and the list of what the kit depends on | new (the user asked for it in the kit) |
+| `weekly.js` | The weekly check's memory: due, done, status; per home | new (the user asked for it in the kit) |
 <!-- /contents -->

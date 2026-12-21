@@ -11,26 +11,22 @@ const SKIP = new Set(['.git', 'node_modules', 'projects', '.claude', 'temp', '.f
 const norm = (p) => String(p).replace(/\\/g, '/');
 // Where the kit's tests live: each top folder (module) keeps its tests in its own test/ folder; test/ at the root holds the tests of the
 // root files (install.js, run-tests.js), the installed-kit layer and the helpers every test shares.
-const TEST_DIRS = ['test', 'src/workflow', 'src/guards/test', 'src/factory/test', 'src/evals/test', 'src/team/test', 'src/guides/test', 'src/scripts/test'];
+const TEST_DIRS = ['test', 'src/core/test', 'src/records/test', 'src/factory/test', 'src/evals/test', 'src/team/test', 'src/guides/test', 'src/scripts/test'];
 const isTest = (f) => /\.test\.js$/.test(f) && TEST_DIRS.some((d) => f.startsWith(d + '/')) && !/\/fixtures\//.test(f);
 // What a static scan cannot see, as explicit areas: [pattern, tests (regexes over test paths, or 'mention'), guide check?].
 // 'direct': the tests that import the file themselves. A 4th item true: the area alone decides (no transitive import map).
 // 'mention': the tests whose text names the changed file's base name in quotes (a rule id, a guide name).
 const AREAS = [
-  // A rule is loaded with its whole folder by the launcher, so every launcher test reaches it; its own tests are the ones naming it.
-  [/^src\/guards\/rules\/[^/]+\.js$/, ['mention', 'direct'], false, true],
-  [/^src\/guides\//, [/^src\/guides\/test\//, /^src\/scripts\/test\/guide\.test\.js$/, 'mention'], true],
+  [/^src\/guides\//, [/^src\/guides\/test\//, 'mention'], true],
   [/^src\/vendor\//, [/^(test|src\/scripts\/test)\/vendor[\w-]*\.test\.js$/], true],
-  [/^src\/team\/(roles\/|roles\.json|models\.json|MODELS\.md|INDEPENDENCE\.md|README\.md)/, [/^src\/team\/test\//, /^src\/workflow\/hooks\/test\/independence[\w-]*\.test\.js$/], true],
+  [/^src\/team\/(roles\/|roles\.json|models\.json|MODELS\.md|INDEPENDENCE\.md|README\.md)/, [/^src\/team\/test\//], true],
   [/^docs\/decisions\//, [/^src\/scripts\/test\/decisions\.test\.js$/], true],
   [/^docs\/[^/]+\.md$/, [/^src\/scripts\/test\/facts\.test\.js$/, 'mention'], true],
   [/^src\/evals\/(cases\/|CASES\.md|UNCOVERED\.md|baseline\.json|SKILL\.md|README\.md)/, [/^src\/evals\/test\/level1\.test\.js$/], true],
   [/^src\/factory\/(templates\/|trackers\/|weekly-check\/|[^/]+\.md$)/, [/^src\/factory\/test\//], true],
-  [/^src\/(workflow|factory|team|guides|evals)\/.*\.md$|^README\.md$|^src\/guards\/README\.md$/, ['mention'], true],
-  [/^src\/chat-pack\//, [/^src\/scripts\/test\/chat-pack\.test\.js$/], false],
-  [/^src\/scripts\/(guide|guide-html)\.js$|^src\/scripts\/guide-enforcement\.json$|^docs\/guide\.html$/, [/^src\/scripts\/test\/guide\.test\.js$/], true],
+  [/^src\/(workflow|core|factory|team|guides|evals)\/.*\.md$|^README\.md$/, ['mention'], true],
   [/^src\/scripts\/(facts-scan\.js|facts-allow\.json)$/, [/^src\/scripts\/test\/facts\.test\.js$/], false],
-  [/^(agentio\.config(\.example)?\.json|\.gitignore|LICENSE)$/, [/^test\/(install|home-install)\.test\.js$/, /^src\/scripts\/test\/(guide|facts)\.test\.js$/], true],
+  [/^(agentio\.config(\.example)?\.json|\.gitignore|LICENSE)$/, [/^test\/(install|home-install)\.test\.js$/, /^src\/scripts\/test\/facts\.test\.js$/], true],
   [/(^|\/)fixtures\//, ['fixtures'], false],
 ];
 
@@ -59,7 +55,7 @@ function edges(root, file, text, all) {
   // '/guards/launch.js', 'evals/check.js': a path string of a kit file.
   for (const m of text.matchAll(/['"`/]((?:[\w.-]+\/)*[\w.-]+\.(?:js|json|md|html))['"`]/g)) tryPath(m[1].replace(/^\//, ''), ups);
   // The engine's own loaders: L.guard('independence'), engine('flow-lib').
-  for (const m of text.matchAll(/\b(?:guard|engine)\(\s*['"]([\w-]+)['"]\s*\)/g)) for (const b of ['src/guards', 'src/workflow/hooks']) tryPath(b + '/' + m[1], ['']);
+  for (const m of text.matchAll(/\b(?:guard|engine)\(\s*['"]([\w-]+)['"]\s*\)/g)) for (const b of ['src/guards']) tryPath(b + '/' + m[1], ['']);
   return Array.from(out);
 }
 function treeKey(root, files) { const h = crypto.createHash('sha1'); for (const f of files) { try { const st = fs.statSync(path.join(root, f)); h.update(f + ':' + st.size + ':' + st.mtimeMs + '\n'); } catch (e) { /* gone */ } } return h.digest('hex').slice(0, 16); }

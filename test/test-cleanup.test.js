@@ -7,7 +7,7 @@
 const test = require('node:test'); const assert = require('node:assert');
 const fs = require('fs'); const os = require('os'); const path = require('path'); const cp = require('child_process');
 const ROOT = path.resolve(__dirname, '..');
-const FILES = ['test/install.test.js', 'test/home-install.test.js', 'src/guides/test/guides-install.test.js', 'src/team/test/team-install.test.js', 'src/scripts/test/chat-pack.test.js'];
+const FILES = ['test/install.test.js', 'test/home-install.test.js', 'test/doctor.test.js', 'src/guides/test/guides-install.test.js', 'src/team/test/team-install.test.js'];
 const SAMPLE = path.join(ROOT, 'test', 'fixtures', 'tmp-record-sample.js');
 const KEEP = new Set(['agentio-hooktext']);
 /** The sample file with node --test in a temp dir of its own; own: whether AGENTIO_OWN_TMP names it (as run-tests.js does). */

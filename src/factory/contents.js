@@ -10,14 +10,14 @@ const fs = require('fs'); const path = require('path');
 const FROM_TEAM = 'a working team\'s factory, made generic';
 const ABOUT = {
   'README.md': ['This page: what the factory is, its contents', 'new'],
-  'SKILL.md': ['The skill `factory`: card life cycle, commands, how cards map onto the three stops', FROM_TEAM],
+  'SKILL.md': ['The skill `factory`: card life cycle, commands, intake', FROM_TEAM],
   'rubric.md': ['The definition rubric the `definition-checker` scores (14 points, the understanding score and its bar)', 'a working team\'s intake rubric, made generic'],
-  'risk-tiers.md': ['What each risk tier means, its review lenses (one record, one agent each)', 'a working team\'s risk tiers, made generic'],
+  'risk-tiers.md': ['What each risk tier means and its review lenses', 'a working team\'s risk tiers, made generic'],
   'cli.js': ['The commands: new, list, show, set, check, start, status, sync, weekly-check', 'new'],
-  'lib.js': ['What the engine calls at each stop: start, leaving questions, plan ok, review, explain, done; tracker sync', 'a working team\'s gates, mapped onto the flow\'s stops'],
+  'lib.js': ['Settings, risk tiers, card status and tracker sync', 'a working team\'s gates, made generic'],
   'cards.js': ['Card files: parse, write, list, the readiness check (sections, tier, testable acceptance, open questions)', 'a working team\'s task card, made generic'],
-  'kit.js': ['Finds the engine (installed or in the sources) so the rest names no hook file', 'new'],
-  'weekly.js': ['The weekly check\'s memory: due, offered, done, skipped; per home; and the list of what the kit depends on', 'new (the user asked for it in the kit)'],
+  'kit.js': ['Small shim: paths, config, slug, the team library', 'new'],
+  'weekly.js': ['The weekly check\'s memory: due, done, status; per home', 'new (the user asked for it in the kit)'],
   'contents.js': ['Generates this table (kit-only, not installed)', 'new'],
   'templates/card.md': ['The empty card: frontmatter and the five sections', 'a working team\'s task card, made generic'],
   'templates/risk-tiers.json': ['The tiers as data: names, what each takes, its review lenses; overridable per project', 'a working team\'s risk tiers, made generic'],
@@ -26,7 +26,7 @@ const ABOUT = {
   'trackers/jira.js': ['Jira Cloud: create a ticket, move it through the transition to the mapped status', 'a working team\'s ticket-moving script, made generic'],
   'weekly-check/SKILL.md': ['The skill `weekly-check`: what is new for coding agents, what the kit should change; report only', 'new (the user asked for it in the kit)'],
   'weekly-check/sources.json': ['What the weekly check reads, primary sources first; editable', 'new'],
-  'weekly-check/depends-on.md': ['What the kit\'s code reads from Claude Code; a test keeps it in step with the code', 'new'],
+  'weekly-check/depends-on.md': ['What the kit reads from Claude Code, to check each week', 'new'],
 };
 const README = path.join(__dirname, 'README.md'); const MARK = /(<!-- contents -->\n)[\s\S]*?(<!-- \/contents -->)/;
 /** Every file under factory/, with "/" (its own tests in test/ are not shipped and not listed). */

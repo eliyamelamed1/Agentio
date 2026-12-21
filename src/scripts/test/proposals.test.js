@@ -24,7 +24,7 @@ test('a check mostly judged friction over enough flows gives one proposal, opene
 });
 
 test('each other rule fires over its minimum and not under it; titles and bodies pass the report scrub', () => {
-  const { scrub } = require('../../workflow/hooks/flow-report');
+  const scrub = (line) => (/[\u0590-\u05FF]|\/home\/|[A-Za-z]:\\Users/.test(line) ? line : null); // no Hebrew, no personal paths
   const { bodyOf } = require('../proposals');
   const rec = (i) => ({ file: 'f' + i, type: 'feature', workMs: 1000, testMs: 200, phases: { build: { workMs: 500 }, plan: { workMs: 100 } },
     reviews: { byLens: { code: { rounds: 1, findings: 0 }, security: { rounds: 1, findings: 0 } } }, comfort: { pages: { plan: { mark: i % 2 ? 'long' : 'unclear' } } } });

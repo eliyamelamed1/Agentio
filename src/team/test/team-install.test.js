@@ -20,13 +20,13 @@ function snapshot(dir, rel, acc) {
 }
 const roles = T.listRoles(); const withBlock = roles.filter((r) => G.tokens(r.text).length);
 
-test('Repo mode: every role lands in .claude/agents/ with its project block filled from the repo config; guard and table land too', () => {
+test('Repo mode: every role lands in .claude/agents/ with its project block filled from the repo config; the model table lands too', () => {
   const w = world(); fs.writeFileSync(w.dir + '/agentio.config.json', JSON.stringify({ commands: { test: 'make check' }, paths: { source: 'lib', docs: 'notes' }, urls: { testSite: 'https://test.example' } }));
   const r = w.run(w.dir); assert.equal(r.status, 0, r.stderr + r.stdout);
   for (const role of roles) { const t = read(w.dir + '/.claude/agents/' + role.name + '.md'); assert.ok(t.startsWith('---\nname: ' + role.name + '\n'), role.name); assert.doesNotMatch(t, /\{\{config\./, role.name); }
   assert.ok(withBlock.length >= 3, 'some roles have a project block');
   assert.ok(roles.some((x) => read(w.dir + '/.claude/agents/' + x.name + '.md').includes('https://test.example')));
-  for (const f of ['hooks/independence.js', 'team/lib.js', 'team/models.json']) assert.ok(fs.existsSync(w.dir + '/.claude/' + f), f);
+  for (const f of ['core/hook.js', 'guards/secrets.js', 'team/lib.js', 'team/models.json']) assert.ok(fs.existsSync(w.dir + '/.claude/' + f), f);
   assert.deepEqual(JSON.parse(read(w.dir + '/.claude/agentio-installed.json')).agents, roles.map((x) => x.name).sort());
   assert.match(r.stdout, /6 roles as agents/);
 });
@@ -39,10 +39,10 @@ test('Home mode: tokens stay with the header line; --home twice is byte-identica
   let r = w.run('--home', '--check', w.dir); assert.equal(r.status, 1); assert.match(r.stdout + r.stderr, /differs\s+\.claude\/agents\/builder\.md/);
   assert.equal(w.run('--home', w.dir).status, 0); fs.rmSync(f);
   r = w.run('--home', '--check', w.dir); assert.equal(r.status, 1); assert.match(r.stdout + r.stderr, /missing\s+\.claude\/agents\/builder\.md/);
-  assert.equal(w.run('--home', w.dir).status, 0); fs.appendFileSync(w.dir + '/.claude/hooks/independence.js', '//x');
-  r = w.run('--home', '--check', w.dir); assert.equal(r.status, 1); assert.match(r.stdout + r.stderr, /differs\s+\.claude\/hooks\/independence\.js/);
-  assert.equal(w.run('--home', w.dir).status, 0); fs.writeFileSync(w.dir + '/.claude/team/extra.js', 'x');
-  r = w.run('--home', '--check', w.dir); assert.equal(r.status, 1); assert.match(r.stdout + r.stderr, /extra\s+\.claude\/team\/extra\.js/);
+  assert.equal(w.run('--home', w.dir).status, 0); fs.appendFileSync(w.dir + '/.claude/core/hook.js', '//x');
+  r = w.run('--home', '--check', w.dir); assert.equal(r.status, 1); assert.match(r.stdout + r.stderr, /differs\s+\.claude\/core\/hook\.js/);
+  assert.equal(w.run('--home', w.dir).status, 0); fs.writeFileSync(w.dir + '/.claude/core/extra.js', 'x');
+  r = w.run('--home', '--check', w.dir); assert.equal(r.status, 1); assert.match(r.stdout + r.stderr, /extra\s+\.claude\/core\/extra\.js/);
 });
 test('A repo\'s own agent with the same name is kept, one line says so, the others install and the manifest leaves it out', () => {
   for (const mode of [[], ['--home']]) {
@@ -58,10 +58,6 @@ test('A repo\'s own agent with the same name is kept, one line says so, the othe
 });
 test('This repo\'s committed .claude/ holds the roles as agents', () => {
   for (const role of roles) assert.ok(fs.existsSync(ROOT + '/.claude/agents/' + role.name + '.md'), role.name);
-});
-test('The chat pack carries the model table, so a chat plan page falls back to it too', () => {
-  const out = tmp('agentiochat-'); const w = world(); assert.equal(w.run('--chat', out).status, 0);
-  const z = read(out + '/flow-chat.skill'); for (const n of ['flow-chat/team/lib.js', 'flow-chat/team/models.json']) assert.ok(z.includes(n), n);
 });
 test('Item 4: a repo\'s own file under another file name with one of our names (frontmatter name:) is kept, ours is not installed', () => {
   const guide = G.listGuides()[0].name;
@@ -121,7 +117,7 @@ test('Upgrade: an obsolete guide of ours goes the same way; --check names an obs
   fs.mkdirSync(w.dir + '/.claude/skills/old-guide', { recursive: true }); fs.writeFileSync(w.dir + '/.claude/skills/old-guide/SKILL.md', '---\nname: old-guide\n---\n');
   fs.writeFileSync(w.dir + '/.claude/agents/cto.md', '---\nname: cto\n---\nold\n');
   const c = w.run('--home', '--check', w.dir); assert.equal(c.status, 1);
-  assert.match(c.stderr, /extra\s+\.claude\/agents\/cto\.md \(a role the kit no longer has\)/); assert.match(c.stderr, /extra\s+\.claude\/skills\/old-guide \(a guide the kit no longer has\)/);
+  assert.match(c.stderr, /extra\s+\.claude\/agents\/cto\.md \(the kit no longer has it\)/); assert.match(c.stderr, /extra\s+\.claude\/skills\/old-guide \(the kit no longer has it\)/);
   const r = w.run('--home', w.dir); assert.equal(r.status, 0);
   assert.equal(fs.existsSync(w.dir + '/.claude/skills/old-guide'), false); assert.equal(fs.existsSync(w.dir + '/.claude/agents/cto.md'), false);
   assert.match(r.stdout, /^Removed 1 of our guides the kit no longer has: old-guide\.$/m); assert.match(r.stdout, /^Removed 1 of our roles the kit no longer has: cto\.$/m);

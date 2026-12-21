@@ -2,7 +2,7 @@
 // What the installer copies: the kit's files into <target>/.claude/, the guides as skills, the roles as agents (with a manifest of
 // what is ours), the config, and the home's own markers.
 const fs = require('fs'); const path = require('path'); const crypto = require('crypto');
-const { ROOT, KIT, fwd, die } = require('./util');
+const { ROOT, fwd, die } = require('./util');
 const G = require(path.join(ROOT, 'src', 'guides', 'lib.js'));
 const V = require(path.join(ROOT, 'src', 'scripts', 'vendor.js'));
 
@@ -12,21 +12,14 @@ const V = require(path.join(ROOT, 'src', 'scripts', 'vendor.js'));
 const noTests = (rel) => rel === 'test';
 const FACTORY_SKILL = ['SKILL.md', 'rubric.md', 'risk-tiers.md'];
 const KIT_PARTS = [
-  { from: path.join(KIT, 'hooks'), to: path.join('hooks'), skip: noTests },
-  { from: path.join(KIT, 'skills', 'flow'), to: path.join('skills', 'flow'), skip: noTests },
-  // Other people's skills (vendor/): only the ones the flow calls, with their licenses, inside the flow skill's folder (the paths its text
-  // uses). Mirrored: the folder is all ours. Every other vendored skill is opt-in (SETS.vendor below).
-  { from: path.join(ROOT, 'src', 'vendor'), to: path.join('skills', 'flow', 'vendor'), skip: V.flowSkip(), mirror: true },
-  // The independence guard runs beside the hooks; the model table and its reader serve the plan page and the guard (team/INDEPENDENCE.md).
-  // Only the top-level guards/independence.js goes here (flow-lib's guard() finds it beside the hooks); guards/rules/independence.js
-  // is a rule like any other and goes with the rules below.
-  { from: path.join(ROOT, 'src', 'guards'), to: path.join('hooks'), skip: (rel) => rel !== 'independence.js' },
-  // The launcher (the one command per event in settings.json), its rules, the receipts, the pre-push gate, the context budget.
-  // Mirrored: the folder is all ours, so a rule the kit no longer has does not keep running from an older copy.
-  { from: path.join(ROOT, 'src', 'guards'), to: path.join('guards'), skip: (rel) => rel === 'independence.js' || rel === 'README.md' || noTests(rel), mirror: true },
+  // The core: the one hook (core/hook.js) and the state, safety and telemetry files it loads. Mirrored: the folder is all ours.
+  { from: path.join(ROOT, 'src', 'core'), to: 'core', skip: (rel) => noTests(rel) || rel === 'README.md', mirror: true },
+  // The secret patterns core/safety.js reads (../guards/secrets.js from the installed core).
+  { from: path.join(ROOT, 'src', 'guards'), to: 'guards', skip: (rel) => rel !== 'secrets.js', mirror: true },
+  // The flow skill: interview and plan until "go", then alone to the end. Mirrored: an older engine's files in it go.
+  { from: path.join(ROOT, 'src', 'workflow', 'skills', 'flow'), to: path.join('skills', 'flow'), skip: null, mirror: true },
   { from: path.join(ROOT, 'src', 'team'), to: path.join('team'), skip: (rel) => !['lib.js', 'models.json', 'roles.json', 'INDEPENDENCE.md'].includes(rel) },
-  // The factory add-on: its code and templates (mirrored: all ours), its two skills. Off in a project until its config enables it;
-  // the weekly check's rule runs from guards/rules/ like any rule. README.md and contents.js stay in the kit.
+  // The factory add-on: its code and templates (mirrored: all ours), its two skills. Off in a project until its config enables it.
   { from: path.join(ROOT, 'src', 'factory'), to: path.join('factory'), skip: (rel) => !(/^[^/]+\.js$/.test(rel) || /^(trackers|templates)(\/|$)/.test(rel)) || rel === 'contents.js', mirror: true },
   { from: path.join(ROOT, 'src', 'factory'), to: path.join('skills', 'factory'), skip: (rel) => !FACTORY_SKILL.includes(rel) },
   { from: path.join(ROOT, 'src', 'factory', 'weekly-check'), to: path.join('skills', 'weekly-check'), skip: null },
@@ -36,15 +29,21 @@ const KIT_PARTS = [
 /** Every kit file the installer places: { part, rel (under the part's folder), src, dst (under .claude/, with "/") }. The one list
  *  both the copy and --check walk, so --check can never expect less than the install places, or the other way round. */
 const kitFiles = () => KIT_PARTS.flatMap((p) => listRel(p.from, p.skip, '', []).map((rel) => ({ part: p, rel, src: path.join(p.from, rel), dst: fwd(path.join(p.to, rel)) })));
-const isLessons = (k) => k.part.to === path.join('skills', 'flow') && k.rel === 'LESSONS.md';
+const isLessons = () => false; // the old flow skill's LESSONS.md is gone with the old engine
 const ROLES = path.join(ROOT, 'src', 'team', 'roles'); // installed as Claude Code sub-agents in .claude/agents/
-/** The kit's files into the repo. LESSONS.md and the config are the repo's own once they exist. Returns true when the config was made. */
+/** The old engine's files under .claude/hooks/ (flow-*.js, agentio-*.js, independence.js) are ours and no longer used: removed. The
+ *  user's own hooks there stay. */
+function retireOldEngine(c) {
+  const dir = path.join(c, 'hooks'); if (!fs.existsSync(dir)) return;
+  for (const f of listRel(dir, null, '', [])) if (/^(flow-[^/]*|agentio-[^/]*|independence\.js)$/.test(f)) fs.rmSync(path.join(dir, f), { force: true });
+  pruneEmpty(dir, false);
+}
+/** The kit's files into the repo. The config is the repo's own once it exists. Returns true when the config was made. */
 function copyKit(repo) {
   const c = path.join(repo, '.claude');
-  const keepLessons = fs.existsSync(path.join(c, 'skills', 'flow', 'LESSONS.md'));
   const files = kitFiles();
+  retireOldEngine(c);
   for (const k of files) {
-    if (keepLessons && isLessons(k)) continue;
     const dst = path.join(c, k.dst); fs.mkdirSync(path.dirname(dst), { recursive: true }); fs.copyFileSync(k.src, dst);
   }
   for (const p of KIT_PARTS.filter((x) => x.mirror)) { const want = files.filter((k) => k.part === p).map((k) => k.rel); for (const f of listRel(path.join(c, p.to), null, '', [])) if (!want.includes(f)) fs.rmSync(path.join(c, p.to, f), { force: true }); pruneEmpty(path.join(c, p.to), true); }
@@ -125,12 +124,6 @@ function agentOutputs(repo, home) {
 function vendorOutputs(repo, home) {
   const cfg = readConfig(repo); let list = cfg ? cfg.c.vendor : undefined;
   const bad = V.validateOptIn(list); if (bad) die(bad + '. Nothing was changed.');
-  // A home installs the union of its own list and each project's (projects/<name>/agentio.config.json "vendor", decision 0017).
-  if (home) for (const p of require(path.join(KIT, 'hooks', 'agentio-packs.js')).projectNames(repo).names) {
-    const pc = readConfig(path.join(repo, 'projects', p)); const pl = pc ? pc.c.vendor : undefined;
-    const pb = V.validateOptIn(pl); if (pb) die('projects/' + p + '/agentio.config.json: ' + pb + '. Nothing was changed.');
-    if (pl && pl.length) list = Array.from(new Set((list || []).concat(pl)));
-  }
   const taken = G.listGuides().map((g) => g.name).concat(G.reservedNames());
   for (const n of list || []) if (taken.includes(n)) die('"vendor" names `' + n + '`, which is the name of a guide or a skill of the kit. Nothing was changed.');
   return V.optInOutputs(list);

@@ -40,7 +40,6 @@ Source: the owner's answers in the comments of issues 29 to 42 (15 Dec), and thi
 | Factory (cards, risk tiers) | [src/factory/README.md](../src/factory/README.md) |
 | Evals (cases, how skill text is scored) | [src/evals/README.md](../src/evals/README.md), [src/evals/CASES.md](../src/evals/CASES.md) |
 | Third-party skills and their licenses | [src/vendor/README.md](../src/vendor/README.md) |
-| The guide page and overview (generated) | `docs/guide.html`, `docs/overview.html`: `node src/scripts/guide.js` |
 | Retro log: each flow's lessons, what it measured, what it left open; the owner's answers per issue | [docs/retro/](retro/INDEX.md), `docs/retro/issues/<n>.md` (`node src/scripts/issue-notes.js <n>` in the pull request that closes it) |
 | Weekly retro reviews: conclusions over the retro entries, lessons turned into issues | `docs/retro/reviews/<date>.md` (`node src/scripts/retro-review.js`, run by the weekly check) |
 | Flow stats and measurements | `docs/flow-stats/`, [hooks-effectiveness-2026-12-14.md](hooks-effectiveness-2026-12-14.md), [flow-vs-prompt-2026-12-16.md](flow-vs-prompt-2026-12-16.md) |

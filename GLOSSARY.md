@@ -145,8 +145,6 @@ _Avoid_: plugin, bundle
 A how-to folder under `src/guides/` (testing, git, styling) that an agent reads when the task matches. It is advice; it blocks nothing.
 _Avoid_: skill (for these folders), doc
 
-**Guide page**:
-`docs/guide.html`, the page built from the repo that shows every part of the **kit** (0014). Never called "the guide".
 
 **Vendor skill**:
 A third-party skill copied under `src/vendor/` where its licence allows (0012).

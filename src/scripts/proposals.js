@@ -6,7 +6,7 @@
 //   node src/scripts/proposals.js [--dry] [project dir ...]   default: this folder, or in a home every project under projects/
 // Without `gh` signed in (or with --dry) it prints the proposals, one line each, for the weekly report.
 const fs = require('fs'); const path = require('path'); const cp = require('child_process');
-const ST = require(path.join(__dirname, '..', 'workflow', 'hooks', 'flow-stats.js'));
+const ST = require(path.join(__dirname, '..', 'records', 'stats.js'));
 const { repoOf } = require('./retro-issues');
 
 const MIN = 8; const MIN_PAGES = 3; const PHASE_SHARE = 0.3; const TEST_SHARE = 0.1;

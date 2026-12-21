@@ -5,7 +5,7 @@ const H = require('./helper');
 const { fs, path, fcli, factoryProject, card, meta } = H;
 
 test('The factory is off unless agentio.config.json enables it: new, list and start refuse and point to plain /flow', () => {
-  const d = H.gitInit(H.project());
+  const d = H.project({});
   for (const args of [['new', 'x'], ['list'], ['start', '1']]) {
     const r = fcli(d, args); assert.equal(r.code, 1, args.join(' '));
     assert.match(r.err, /^\[factory\] The factory is off for this project: set "factory": \{ "enabled": true \} in agentio\.config\.json\. Plain \/flow works without it\./m);
@@ -46,7 +46,7 @@ test('list and show: one line per card; show gives the card and the model its ki
 
 test('set: each field is validated; the card keeps its body and updated moves', () => {
   const d = factoryProject(); fcli(d, ['new', 'A task']); const f = d + '/backlog/0001-a-task.md'; const before = fs.readFileSync(f, 'utf8');
-  const bad = [[['set', '1', 'tier', 'urgent'], /tier must be one of: low, medium, high/], [['set', '1', 'status', 'finished'], /status must be one of: intake, ready, dropped \(building, gate-b and done are set by the engine\)\./],
+  const bad = [[['set', '1', 'tier', 'urgent'], /tier must be one of: low, medium, high/], [['set', '1', 'status', 'finished'], /status must be one of: intake, ready, building, done, dropped\./],
     [['set', '1', 'kind', 'party'], /kind must be one of: .*feature.*bug/], [['set', '1', 'status', 'dropped'], /give the reason: set 0001 status dropped "<reason>"/], [['set', '1', 'size', 'XXL'], /size must be one of: XS, S, M, L, XL/], [['set', '1', 'colour', 'red'], /field must be one of: title, status, tier, kind, size, tracker/],
     [['set', '1', 'status', 'ready'], /Card 0001 cannot be ready:/]];
   for (const [args, re] of bad) { const r = fcli(d, args); assert.equal(r.code, 1, args.join(' ')); assert.match(r.err, re, args.join(' ')); }
@@ -73,43 +73,34 @@ test('check: required sections filled, a tier, testable acceptance, and no open 
   assert.equal(fcli(d, ['set', '1', 'status', 'ready']).code, 0);
 });
 
-// ---- card status is the engine's ----
-const L = H.L;
-test('set may set only intake, ready (the check passes) and dropped (with a reason); building, gate-b and done are the engine\'s', () => {
+// ---- card status is a plain field ----
+test('set status: intake, ready (the check passes), building, done, and dropped (with a reason)', () => {
   const d = factoryProject(); const c = card(d, 'A task', { tier: 'low' });
-  for (const st of ['building', 'gate-b', 'done']) {
-    const r = fcli(d, ['set', c.id, 'status', st]); assert.equal(r.code, 1, st);
-    assert.match(r.err, new RegExp('^\\[factory\\] status ' + st + ' is set by the engine on the user\'s approvals \\(plan ok: building; explain page: gate-b; explain ok: done\\)\\. set may set: intake, ready, dropped\\.$', 'm'));
-    assert.equal(meta(c.file).status, 'intake', st + ' not set');
-  }
   assert.equal(fcli(d, ['set', c.id, 'status', 'ready']).code, 0); assert.equal(meta(c.file).status, 'ready');
+  for (const st of ['building', 'done']) { assert.equal(fcli(d, ['set', c.id, 'status', st]).code, 0, st); assert.equal(meta(c.file).status, st); }
   const dr = fcli(d, ['set', c.id, 'status', 'dropped', 'not needed any more']); assert.equal(dr.code, 0, dr.err);
   assert.match(dr.out, /^Card 0001: status = dropped \(not needed any more\)\.$/m); assert.equal(meta(c.file).dropReason, 'not needed any more');
+  assert.equal(fcli(d, ['set', c.id, 'status', 'gate-b']).code, 1, 'gate-b is gone');
 });
 
-test('While a flow is open for a card, set status is refused: close or reset the flow first', () => {
-  const d = factoryProject(); const c = card(d, 'A task', { tier: 'low' }); assert.equal(fcli(d, ['start', c.id]).code, 0);
-  for (const args of [['dropped', 'gave up'], ['intake'], ['ready']]) {
-    const r = fcli(d, ['set', c.id, 'status'].concat(args)); assert.equal(r.code, 1, args[0]);
-    assert.match(r.err, /a flow is open for card 0001 \(phase questions\): the engine sets its status\. Close the flow first \(the user: \/flow stop\) or reset it \(\/flow reset\), then set the status\./);
-  }
+test('start: the core opens the task for the card (core/cli.js start "<title>" --issue <id>) and the card is building', () => {
+  const d = factoryProject(); const c = card(d, 'A task', { tier: 'low' });
+  const r = fcli(d, ['start', c.id]); assert.equal(r.code, 0, r.err);
+  assert.equal(meta(c.file).status, 'building');
+  const st = JSON.parse(fs.readFileSync(d + '/.agentio/state.json', 'utf8'));
+  assert.equal(st.task, 'A task'); assert.equal(st.issue, 1); assert.equal(st.phase, 'build'); assert.equal(st.approved, true);
+  assert.match(fcli(d, ['start', c.id]).err, /card 0001 is building; only an intake or ready card starts\./);
+  const n = card(d, 'No tier', { tier: null }); assert.match(fcli(d, ['start', n.id]).err, /A card with no risk tier is refused at intake\. Set it: .* set 0002 tier <low\|medium\|high>/);
+  const e = factoryProject(); fcli(e, ['new', 'x']); assert.match(fcli(e, ['start', '1']).err, /No risk tier|no risk tier/i);
+  assert.equal(fs.existsSync(e + '/.agentio'), false, 'a refused start opens nothing');
 });
 
-test('A hand edit of the card file that claims a later status is put back on the next command, with one line', () => {
-  const d = factoryProject(); const c = card(d, 'A task', { tier: 'low' }); assert.equal(fcli(d, ['set', c.id, 'status', 'ready']).code, 0);
-  fs.writeFileSync(c.file, fs.readFileSync(c.file, 'utf8').replace(/^status: ready$/m, 'status: done'));
-  const r = fcli(d, ['list']); assert.equal(r.code, 0, r.err);
-  assert.match(r.out, /^\[factory\] Card 0001 said status done, which only the engine sets on the user's approvals: put back to ready\.$/m);
-  assert.equal(meta(c.file).status, 'ready'); assert.doesNotMatch(fcli(d, ['list']).out, /put back/, 'said once');
-  // In a flow, the engine's next also puts it back.
-  assert.equal(fcli(d, ['start', c.id]).code, 0); H.interview(d); fs.writeFileSync(c.file, fs.readFileSync(c.file, 'utf8').replace(/^status: \S+$/m, 'status: gate-b'));
-  assert.match(H.cli(d, 'next').out + H.cli(d, 'status').out, /Card 0001 said status gate-b/);
-});
-
-test('Once the plan is approved the state\'s tier is the truth: a card that says another is rewritten', () => {
-  const d = factoryProject(); const c = card(d, 'Tiered', { tier: 'medium' }); assert.equal(fcli(d, ['start', c.id]).code, 0);
-  H.setState(d, { approvals: { plan: true, explain: false }, phase: 'tests' }); assert.equal(fcli(d, ['set', c.id, 'tier', 'low']).code, 0);
-  const r = fcli(d, ['list']); assert.match(r.out, /^\[factory\] Card 0001 said tier low; the approved plan holds medium: rewritten\.$/m); assert.equal(meta(c.file).tier, 'medium');
+test('The core cli is beside the factory in both layouts: src/core and installed .claude/core', () => {
+  assert.ok(fs.existsSync(path.join(H.FACTORY, '..', 'core', 'cli.js')));
+  const root = H.tmp('layout-'); for (const n of ['core', 'factory']) fs.cpSync(path.join(H.ROOT, 'src', n), path.join(root, '.claude', n), { recursive: true });
+  const d = factoryProject(); const c = card(d, 'Installed', { tier: 'low' });
+  const r = fcli(d, ['start', c.id], { cli: path.join(root, '.claude', 'factory', 'cli.js') }); assert.equal(r.code, 0, r.err);
+  assert.equal(JSON.parse(fs.readFileSync(d + '/.agentio/state.json', 'utf8')).issue, 1);
 });
 
 test('The kind list names each kind once (research was listed twice)', () => {
@@ -119,8 +110,7 @@ test('The kind list names each kind once (research was listed twice)', () => {
 });
 
 test('One slug for the kit: card file names use the decision records\' slug', () => {
-  const C = require(path.join(H.FACTORY, 'cards.js')); const D = require(path.join(H.ROOT, 'src', 'workflow', 'hooks', 'flow-decisions.js'));
+  const C = require(path.join(H.FACTORY, 'cards.js')); const D = require(path.join(H.ROOT, 'src', 'records', 'decisions.js'));
   assert.equal(C.slug('Lock Accounts — after 5 failed logins!'), D.slug('Lock Accounts — after 5 failed logins!', 50, 'task'));
   assert.equal(C.slug('***'), 'task'); assert.equal(C.slug('x'.repeat(80)).length, 50);
-  assert.doesNotMatch(fs.readFileSync(path.join(H.FACTORY, 'cards.js'), 'utf8'), /normalize\('NFKD'\)/, 'no second slug');
 });

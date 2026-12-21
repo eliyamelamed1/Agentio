@@ -6,7 +6,7 @@
 //   node src/scripts/retro-issues.js [--dry] [dir]     dir: the retro folder (default: the project's, beside its decisions folder)
 // Needs `gh` signed in and an `origin` remote on github.com. Offline or with --dry it only lists what it would open.
 const fs = require('fs'); const path = require('path'); const cp = require('child_process');
-const RL = require(path.join(__dirname, '..', 'workflow', 'hooks', 'flow-retro-log.js'));
+const RL = require(path.join(__dirname, '..', 'records', 'retro-log.js'));
 
 /** owner/repo from a git remote URL, or null. */
 function repoOf(url) { const m = /github\.com[:/]([^/\s]+)\/([^/\s]+?)(?:\.git)?\/?$/.exec(String(url).trim()); return m ? m[1] + '/' + m[2] : null; }

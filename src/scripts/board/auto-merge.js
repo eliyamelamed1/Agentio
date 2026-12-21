@@ -9,7 +9,7 @@
 // Run by the Action from develop's own copy, never the pull request's (workflow_run, schedule, dispatch: no pull_request trigger).
 const path = require('path');
 // Whether a changed file is the owner's to merge: the one list STATE ship reads too (flow-owner.js: no requires of its own).
-const { ownerMerges: ownerOnly } = require(path.join(__dirname, '..', '..', 'workflow', 'hooks', 'flow-owner.js'));
+const { ownerMerges: ownerOnly } = require(path.join(__dirname, '..', '..', 'records', 'owner.js'));
 
 const LABEL = 'auto-merge';
 const FOLLOW_UP = ['board.yml', 'board-pages.yml', 'release.yml', 'ci.yml'];

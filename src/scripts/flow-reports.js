@@ -18,13 +18,13 @@
 // reads from GitHub (issue list, api GET) with the GitHub tool's own sign-in. Offline, no dependencies, Node 18+.
 const fs = require('fs'); const os = require('os'); const path = require('path'); const cp = require('child_process');
 const KIT = path.resolve(__dirname, '..', '..');
-const { REPO } = require(path.join(KIT, 'src', 'workflow', 'hooks', 'flow-report-send.js')); const TITLE = 'Flow reports'; const HEAD = '<!-- agentio flow report v1 -->';
+const { REPO } = require(path.join(KIT, 'src', 'records', 'gh.js')); const TITLE = 'Flow reports'; const HEAD = '<!-- agentio flow report v1 -->';
 const KINDS = ['game', 'web app', 'mobile app', 'tool', 'library', 'other']; // flow-report.js KINDS
 const PAGES = ['questions', 'plan', 'result']; const MARKS = ['clear', 'long', 'unclear', 'missing', 'not marked']; // flow-report.js comfortOf
 const SYSTEMS = ['windows', 'mac', 'linux']; const CHECKS = ['test', 'typecheck', 'lint', 'e2e']; // flow-report.js setupOf
 const MIN_USERS = 4; const CALL_MS = 30000; const TOTAL_MS = 180000; const TEXTS_MAX = 70000; const M = 60000;
 const other = 'other';
-const rules = () => { try { return fs.readdirSync(path.join(KIT, 'src', 'guards', 'rules')).filter((f) => f.endsWith('.js')).map((f) => f.slice(0, -3)); } catch (e) { return []; } }; // the checks: one file each
+const rules = () => ['secrets', 'env-files', 'push-main', 'force-push', 'rm-root', 'no-skip-tests', 'no-bypass']; // the checks: one file each
 const textsFile = () => path.join(os.homedir(), '.claude', 'flow-state', 'flow-report-texts.txt');
 
 class Stop extends Error {}

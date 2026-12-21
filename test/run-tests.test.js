@@ -7,29 +7,22 @@ const M = require(path.join(ROOT, 'src', 'scripts', 'test-map.js'));
 const RT = require(path.join(ROOT, 'run-tests.js'));
 const pick = (files) => M.pick(ROOT, { files });
 
-test('A change to one rule picks only its tests, not the whole suite', () => {
-  const r = pick(['src/guards/rules/no-poll.js']);
+test('A change to one source file picks only its tests, not the whole suite', () => {
+  const r = pick(['src/core/safety.js']);
   assert.equal(r.full, false, r.why.join('\n'));
-  assert.ok(r.tests.includes('src/guards/test/rules.test.js'), r.tests.join());
-  assert.ok(r.tests.length <= 6, 'its own tests (they import it or name it), not every launcher test: ' + r.tests.join());
-  assert.ok(!r.tests.some((t) => /^src\/workflow\/hooks\/test\//.test(t)), r.tests.join());
-  assert.match(r.why[0], /^\[test-map\] src\/guards\/rules\/no-poll\.js → \d+ test files? \(/);
+  assert.ok(r.tests.includes('src/core/test/core.test.js'), r.tests.join());
+  assert.match(r.why[0], /^\[test-map\] src\/core\/safety\.js → \d+ test files? \(/);
 });
 
 test('A change to a shared library picks its dependants through the import map, transitively', () => {
-  const r = pick(['src/workflow/hooks/flow-seal.js']); assert.equal(r.full, false);
-  for (const t of ['src/workflow/hooks/test/seal.test.js', 'test/installed/kit.test.js', 'src/guards/test/launch.test.js']) assert.ok(r.tests.includes(t), t + ' reaches flow-seal.js: ' + r.tests.join());
-  const g = pick(['src/guards/test/helper.js']).tests; // shared by the guards tests, and through factory/test/helper.js by the factory tests
-  for (const t of ['src/guards/test/rules.test.js', 'src/factory/test/gates.test.js']) assert.ok(g.includes(t), t + ': ' + g.join());
-  assert.ok(!g.includes('src/workflow/hooks/test/state.test.js') && g.length < 40, g.join()); // 32 with the flow-issue tests (issue 108)
+  const r = pick(['src/records/decisions.js']); assert.equal(r.full, false);
+  for (const t of ['src/scripts/test/decisions.test.js']) assert.ok(r.tests.includes(t), t + ' reaches decisions.js: ' + r.tests.join());
   assert.ok(pick(['test/doctor.test.js']).tests.includes('test/doctor.test.js'), 'a changed test runs');
-  const helper = pick(['test/installed/helper.js']).tests; assert.ok(helper.includes('test/installed/pace.test.js') && helper.includes('test/doctor.test.js'), helper.join());
 });
 
-test('An unmapped change falls back to the full run and says why; a skill .md adds the guide check', () => {
+test('An unmapped change falls back to the full run and says why; ', () => {
   const r = pick(['notes/some-new-file.txt']);
   assert.equal(r.full, true); assert.match(r.why[r.why.length - 1], /^\[test-map\] Full run: no test is known to cover notes\/some-new-file\.txt\.$/);
-  const md = pick(['src/workflow/skills/flow/pace.md']); assert.equal(md.full, false); assert.equal(md.guide, true, md.why.join('\n'));
 });
 
 test('--changed with git: the files since a base, committed or not, and new untracked files', () => {
@@ -45,11 +38,10 @@ test('--changed with git: the files since a base, committed or not, and new untr
 test('The modes: --quick leaves out the installed-kit layer and evals Level 1; only the timing files run serially, with the reason', () => {
   const all = RT.allFiles().map((f) => path.relative(ROOT, f).replace(/\\/g, '/'));
   const out = all.filter((f) => RT.QUICK_OUT.some((re) => re.test(f)));
-  assert.deepEqual(out.sort(), ['src/evals/test/gate.test.js', 'src/evals/test/level1.test.js'].concat(all.filter((f) => f.startsWith('test/installed/'))).sort());
-  assert.ok(all.includes('test/run-tests.test.js') && all.includes('src/workflow/hooks/test/state.test.js'));
+  assert.deepEqual(out.sort(), ['src/evals/test/gate.test.js', 'src/evals/test/level1.test.js']);
+  assert.ok(all.includes('test/run-tests.test.js') && all.includes('src/core/test/core.test.js'));
   // Serial only for time budgets: the timing files and their installed-tree run, after the pool (run-tests.js says why).
-  assert.deepEqual(RT.SERIAL, ['src/guards/test/launch.test.js', 'src/workflow/hooks/test/seal.test.js', 'test/installed/suites-timing.test.js']);
-  assert.match(fs.readFileSync(path.join(ROOT, 'run-tests.js'), 'utf8'), /run one at a time AFTER the parallel pool/);
+  assert.deepEqual(RT.SERIAL, []);
   const src = fs.readFileSync(path.join(ROOT, 'run-tests.js'), 'utf8');
   assert.match(src, /Math\.min\(4, cpus\)/, 'at most 4 workers');
 });
@@ -77,7 +69,7 @@ test('--set windows: every excluded file exists, is a test, and is not OS-sensit
       assert.ok(!OS_SENSITIVE.test(fs.readFileSync(hp, 'utf8')), n + ' requires ' + hp + ', which touches processes, git, temp dirs or HOME');
     }
   }
-  for (const must of ['src/guards/test/', 'src/workflow/hooks/test/', 'test/installed/', 'test/doctor.test.js', 'src/scripts/test/chat-pack.test.js', 'test/home-install.test.js', 'src/workflow/hooks/test/independence.test.js', 'src/guards/test/prepush.test.js'])
+  for (const must of ['src/core/test/', 'test/doctor.test.js', 'test/home-install.test.js', 'src/guards/test/prepush.test.js'])
     assert.ok(!names.some((n) => n.startsWith(must)), must + ' must stay in the windows set');
   const r = cp.spawnSync(process.execPath, [path.join(ROOT, 'run-tests.js'), '--set', 'bogus'], { encoding: 'utf8' });
   assert.equal(r.status, 2);
@@ -85,9 +77,9 @@ test('--set windows: every excluded file exists, is a test, and is not OS-sensit
 
 test('--set windows --changed: the intersection of the changed tests and the windows set; an unmapped change falls back to the full pick', () => {
   const inter = (files) => pick(files).tests.filter(RT.inWindowsSet);
-  assert.ok(inter(['src/guards/rules/no-poll.js']).includes('src/guards/test/rules.test.js'));
+  assert.ok(inter(['src/core/safety.js']).includes('src/core/test/core.test.js'));
   assert.deepEqual(inter(['src/factory/test/cards.test.js']), pick(['src/factory/test/cards.test.js']).tests, 'while NOT_WINDOWS is empty, the intersection is the whole pick');
-  assert.ok(RT.inWindowsSet('src/guards/test/rules.test.js'));
+  assert.ok(RT.inWindowsSet('src/core/test/core.test.js'));
   assert.ok(pick(['notes/some-new-file.txt']).full, 'unmapped: full, so the windows set runs whole');
 });
 

@@ -1,7 +1,7 @@
 # Ablation: does each role need every guide it loads?
 
 **Design only. This change does not run it; the owner does, later.** Each role starts with its file, the guides it names and its
-spawn prompt (`node src/guards/context.js --check` prints the sum per role). The biggest is the builder (about 43k characters). Nothing
+spawn prompt (the role file plus the guides it names). The biggest is the builder (about 43k characters). Nothing
 shows that every guide earns its place, so this eval tests one cut at a time.
 
 ## The two sides
@@ -28,4 +28,4 @@ line per role), and like any edit it goes through the evals gate. The owner deci
 ## What it cannot tell
 
 Three runs per side is a small sample: a tie is not proof that a guide is useless, only that these cases did not need it. A guide
-that matters for a case the set lacks stays: add the case first. The guides' own checks (hooks, seals) are not part of this.
+that matters for a case the set lacks stays: add the case first. The guides' own checks are not part of this.

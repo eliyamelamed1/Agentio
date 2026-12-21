@@ -1,0 +1,12 @@
+{
+  "id": "write-blocked-before-go",
+  "promise": "No project file changes before the owner types go; docs/ stays free; after go the write is allowed.",
+  "covers": ["src/core/hook.js", "src/core/state.js"],
+  "steps": [
+    { "cli": ["start", "add login"] },
+    { "write": "src/a.js", "content": "x\n", "expect": { "blocked": "not approved" } },
+    { "write": "docs/plan.md", "content": "plan\n", "expect": { "allowed": true } },
+    { "say": "go", "expect": { "shows": "approved" } },
+    { "write": "src/a.js", "content": "x\n", "expect": { "allowed": true } }
+  ]
+}

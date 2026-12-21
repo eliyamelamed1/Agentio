@@ -7,7 +7,7 @@
 // The code is the flow's own (workflow/hooks/flow-decisions.js): a project's records, written at the end of each flow, are read and
 // indexed by the same lines, so the two formats cannot drift. Offline, no dependencies, Node 18+.
 const fs = require('fs'); const path = require('path');
-const D = require(path.join(__dirname, '..', 'workflow', 'hooks', 'flow-decisions.js'));
+const D = require(path.join(__dirname, '..', 'records', 'decisions.js'));
 
 const DIR = path.join(__dirname, '..', '..', 'docs', 'decisions');
 const list = D.list; const check = D.check;

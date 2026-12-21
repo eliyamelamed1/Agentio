@@ -7,7 +7,7 @@
 //   node src/scripts/retro-review.js [--date YYYY-MM-DD]   writes the summary's skeleton with the unread entries (nothing to read: says so)
 //   node src/scripts/retro-review.js --open [--dry]        opens the Build and Issue lines of every review (needs `gh` and a github.com origin)
 const fs = require('fs'); const path = require('path'); const cp = require('child_process');
-const RL = require(path.join(__dirname, '..', 'workflow', 'hooks', 'flow-retro-log.js'));
+const RL = require(path.join(__dirname, '..', 'records', 'retro-log.js'));
 const { repoOf } = require('./retro-issues');
 
 const REVIEW = /^\d{4}-\d{2}-\d{2}(?:-\d+)?\.md$/;

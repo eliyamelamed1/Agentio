@@ -6,30 +6,22 @@ generic and invented: no private names, paths or data.
 
 ## Level 1, mechanics: `mechanics/<id>.json`
 
-Steps run in order against a freshly installed kit (repo mode; `"mode": "home"` for a home). Each step does one thing:
+Steps run in order against a freshly installed kit (a toy git repo on branch `work`, `node install.js` into it, then the installed
+`.claude/core/hook.js` and `cli.js`). Each step does one thing:
 
 | step | does |
 |---|---|
-| `{ "cli": ["next"] }` | the installed `flow-state.js` |
-| `{ "say": "ok" }` | a user prompt through the launcher |
-| `{ "write": "src/a.js", "content": "...", "agent": "builder-1" }` | a Write tool call (by a sub-agent when `agent` is set); it lands if allowed |
-| `{ "bash": "git push origin x", "agent": "..." }` | a Bash tool call |
-| `{ "spawn": { "subagent_type": "builder", "model": "sonnet", "prompt": "..." } }` | an Agent tool call (a sub-agent spawn) |
-| `{ "stop": true }` | the end of a turn |
-| `{ "planReady": { "critic": false, "author": "main", "tasks": [...] } }` | a plan, its page, and (unless `critic: false`) its critic's record |
-| `{ "explainPage": true }` | the explain page built from the kit's fixture |
-| `{ "page": "overview" }` | the installed `build-page.js` of that kind on the project's own files (overview: from `modules.json`) |
+| `{ "cli": ["start", "add login"] }` | the installed `core/cli.js` |
+| `{ "say": "go" }` | a user prompt through the hook (`UserPromptSubmit`) |
+| `{ "write": "src/a.js", "content": "..." }` | a Write tool call (`PreToolUse`) |
+| `{ "bash": "git push origin main" }` | a Bash tool call (`PreToolUse`) |
 | `{ "file": "x", "content": "..." }` | a change no hook sees (the user's editor) |
-| `{ "image": ".flow/screens/desktop.png", "size": [1440, 900] }` | a screenshot file (a decodable PNG of that size) no hook sees |
-| `{ "config": { "rules": { ... } } }` | the user's own edit of the project's config |
 
-`content` may hold `{{secret}}` (a key-shaped string built at run time) and `{{sig:<role>:<class>}}` (a signed review header
-with the current hash). `expect`: `blocked` (a rule id: exit 2, the reason starts with `[id]`), `allowed`, `refused` (a
-pattern on a refused command's stderr), `shows` / `hides` (patterns on the text shown). A cli, write, bash or page step without
-`expect` must be allowed.
+`content` and `bash` may hold `{{secret}}` (a key-shaped string built at run time). `expect`: `blocked` (a pattern on stderr: exit 2),
+`allowed` (exit 0), `shows` / `hides` (patterns on the text shown). A cli, write or bash step without `expect` must be allowed.
 
 ```json
-{ "id": "secret-write-blocked", "promise": "A key written into a file is blocked, flow or not.",
+{ "id": "secret-write-blocked", "promise": "A key written into a file is blocked, task or not.",
   "steps": [ { "write": "src/a.js", "content": "const k = \"{{secret}}\";\n", "expect": { "blocked": "secrets" } } ] }
 ```
 

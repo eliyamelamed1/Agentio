@@ -5,7 +5,7 @@
 //   node src/scripts/issue-notes.js <number>     writes docs/retro/issues/<number>.md (the retro folder's issues/ subfolder)
 // Comments kept: those that start with "Owner" (interview answers, rules) or "Enriched plan". Needs `gh` and a github.com origin.
 const fs = require('fs'); const path = require('path'); const cp = require('child_process');
-const RL = require(path.join(__dirname, '..', 'workflow', 'hooks', 'flow-retro-log.js'));
+const RL = require(path.join(__dirname, '..', 'records', 'retro-log.js'));
 const { repoOf } = require('./retro-issues');
 
 const KEEP = /^(?:#+\s*)?(?:Owner\b|Enriched plan\b|Interview answers\b)/i; // a comment may start with its heading ("## Enriched plan", "## Interview answers")
