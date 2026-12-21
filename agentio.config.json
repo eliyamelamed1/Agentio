@@ -48,6 +48,7 @@
     "casesDirs": []
   },
   "telemetry": {
-    "repo": null
+    "repo": "eliyamelamed1/Agentio",
+    "branch": "telemetry"
   }
 }

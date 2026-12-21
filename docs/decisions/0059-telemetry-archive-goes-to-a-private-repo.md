@@ -6,3 +6,7 @@
 - **Date:** 2026-12-21
 - **Status:** Approved
 - **Depth:** src/core/send.js
+
+## Decisions
+
+- Same day, the owner's choice: the kit's own reports go to this repo, on a branch of their own (`telemetry`, never main or develop). They are public: counts and medians only, no text, no names, no paths.
