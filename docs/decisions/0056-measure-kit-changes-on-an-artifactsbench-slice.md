@@ -1,4 +1,4 @@
-# 0055 Kit steps are judged on an ArtifactsBench slice, three runs per side
+# 0056 Kit steps are judged on an ArtifactsBench slice, three runs per side
 
 - **Decision:** Today's slice (8 tasks, one run per side, blind judge) showed no quality gain for the kit (65.3 against 67.3); a kit step is kept or dropped on the same slice with three runs per side and the judge order swapped.
 - **Why:** One run per task cannot separate the sides; the slice is public, cheap (about $4) and judged blind.

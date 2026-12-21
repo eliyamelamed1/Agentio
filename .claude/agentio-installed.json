@@ -39,7 +39,9 @@
     "researcher",
     "user-advocate"
   ],
-  "vendor": [],
+  "vendor": [
+    "update-design-log"
+  ],
   "hashes": {
     "agents/builder.md": "2ee3c07ad488006623fd21d49437aef7edd355f62216c03e26be8a170a49fee1",
     "agents/codebase-owner.md": "5a563c87329fdf519651fc55ae42bc35b9c2c5e4054c8563d0f85611d6b0e8d4",
@@ -76,6 +78,9 @@
     "skills/task-definition/SKILL.md": "75402fbc3976338bed0ffc9ef71382890a17ae3a57c73ab1b2c96a1a4605a585",
     "skills/testing/SKILL.md": "54cf9da27aab2d2ef961bf7db9afece6a3cdfabddc986e6b5cdd842b549bdcb3",
     "skills/typescript/SKILL.md": "cd3d66b6ab0689060aa2fb1e80911d9ad5673487584ebb5eeab66013f7aca73a",
+    "skills/update-design-log/LICENSE": "5b6927250f912562628edf302e876012b78dec5cf2634ccef7bacf65b5ba73f5",
+    "skills/update-design-log/SKILL.md": "3b28be4eb4a5575403076acd6654da97303b83f57e9e40c776b7f4effff2f838",
+    "skills/update-design-log/SOURCE.md": "46279e96dfa84c8db3caa018d0ffc6d8871c0e19b1abfaf4ec75e857fd581240",
     "skills/ux-audit/SKILL.md": "d6355bffc61504ecc13993455bde1826b9b272eec09c3db5a17385fccb8367fb"
   }
 }
