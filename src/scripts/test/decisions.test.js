@@ -52,3 +52,14 @@ test('docs/decisions/README.md says the format in at most 10 lines; the root REA
   assert.match(r.join('\n'), /Decision.*Why.*Rejected.*Date/s); assert.match(r.join('\n'), /node src\/scripts\/decisions\.js --write/);
   assert.match(read(path.join(ROOT, 'README.md')), /\]\(docs\/decisions\/\)/);
 });
+test('The flow skill asks for Status and Depth; a record that has them passes the check, and a Depth path must exist', () => {
+  const skill = read(path.join(ROOT, 'src', 'workflow', 'skills', 'flow', 'SKILL.md'));
+  assert.match(skill, /Status: Draft\|Approved\|Superseded by NNNN/); assert.match(skill, /Depth: path to/);
+  const d = TMP.make('decisions-depth-'); const rec = '# 0001 Test\n\n- **Decision:** a\n- **Why:** b\n- **Rejected:** c\n- **Date:** 2026-12-21\n- **Status:** Approved\n- **Depth:** none\n';
+  fs.writeFileSync(path.join(d, '0001-test.md'), rec); fs.writeFileSync(path.join(d, 'INDEX.md'), D.indexText(D.list(d)));
+  assert.deepEqual(D.check(d), []);
+  for (const r of D.list(DIR)) { // real records: a Depth that is a path must exist
+    const m = /^- \*\*Depth:\*\* (\S+)/m.exec(r.text);
+    if (m && m[1] !== 'none') assert.ok(fs.existsSync(path.join(ROOT, m[1].replace(/[`,.]$/, ''))), r.file + ' Depth path missing: ' + m[1]);
+  }
+});

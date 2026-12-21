@@ -234,6 +234,13 @@
       "license": "Apache-2.0",
       "status": "link-only",
       "reason": "not copied: a child skill of `neon` that was not asked for here (its license, Apache-2.0, would allow copying it)"
+    },
+    {
+      "name": "update-design-log",
+      "owner": "orrozen",
+      "upstream": "https://github.com/orrozen/cdd-starter/tree/a40c75db4b28e8f18bf5435f061df81cf9971555/.claude/skills/update-design-log",
+      "license": "MIT",
+      "status": "vendored"
     }
   ]
 }
