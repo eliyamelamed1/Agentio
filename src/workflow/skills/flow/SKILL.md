@@ -17,7 +17,7 @@ Commands (run from the repo root): `node src/core/cli.js <verb>`
 | `status` | Print the phase line. |
 | `done` | Close the task; logs tier and minutes. |
 | `report` | Anonymized numbers of the log (counts and medians, no text) to `.agentio/report.json`. Each run is also appended to `.agentio/reports.jsonl` (kept locally until the private repo exists). Nothing is sent. |
-| `send` | The archive to the owner's private telemetry repo (`telemetry.repo` in agentio.config.json); without one, nothing leaves. |
+| `send` | The archive to the telemetry repo and branch (`telemetry` in agentio.config.json; branch `telemetry`, never main or develop); without a repo, nothing leaves. |
 
 ## Before "go"
 
