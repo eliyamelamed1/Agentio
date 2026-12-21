@@ -9,3 +9,4 @@ One short document per question, so research is never redone. Before researching
 | What do self-improving harness papers teach us? | [meta-harness-2026-12-18.md](../meta-harness-2026-12-18.md) | 2026-12-18 |
 | Which lessons of the old kit still matter for the core? | [old-kit-lessons-2026-12-21.md](old-kit-lessons-2026-12-21.md) | 2026-12-21 |
 | Does the new kit cost more than plain Claude, and what does each build? | [kit-vs-plain-2026-12-21/](kit-vs-plain-2026-12-21/README.md) | 2026-12-21 |
+| On ArtifactsBench tasks, does the kit build better than plain Claude? | [artifactsbench-slice-2026-12-21/](artifactsbench-slice-2026-12-21/README.md) | 2026-12-21 |
