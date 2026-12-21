@@ -25,7 +25,7 @@ flowchart LR
 | [`src/vendor/`](src/vendor/) | Other people's skills copied where their license allows (unedited, with their LICENSE and a source line); the rest are links. Opt-in install | Ready |
 | [`src/factory/`](src/factory/) | Opt-in cards: intake checks, risk tiers, an optional tracker, and the weekly check | Ready |
 | [`src/evals/`](src/evals/) | Did a change to the kit help? Cases, cost, blind runs against plain Claude | Ready |
-| [`src/records/`](src/records/) | Readers of decision records, flow stats and retro logs for the record scripts | Ready |
+| [`src/records/`](src/records/) | The decision-record reader and the owner-only file list used by the decisions script and auto-merge | Ready |
 
 Why the kit is built the way it is: the decision records in [docs/decisions/](docs/decisions/).
 
@@ -34,7 +34,9 @@ Why the kit is built the way it is: the decision records in [docs/decisions/](do
 - One approval. The owner's whole message `go` (also `ok`, `approve`) approves the plan. Before it only `docs/` can change. After it: no stops, no scope rules, no mode pick.
 - Five safety rules, and nothing else blocks: secrets and env files; a push to main or develop; a force push; deleting the root or home; skipped tests or a bypassed git hook. The shell is not a sandbox: these are best effort on the command text.
 - State is one file, `.agentio/state.json`, never committed. Events go to `.agentio/log.jsonl`.
-- Task tier 0, 1 or 2 from fixed rules: `node src/core/cli.js tier <files> <risk> <clear> [steps]`.
+- Task tier 0, 1 or 2 from fixed rules: `node src/core/cli.js tier <files> <risk> <clear> [steps]`. It is measured again when build ends (changed files, risky paths) and only goes up. Tier 0 skips the interview and plan.
+- Numbers: `node src/core/cli.js report` writes counts and medians (no text) to `.agentio/report.json`; `node src/scripts/improve.js` turns them into propose-only suggestions, each with a prediction and how to check it. Nothing is sent anywhere.
+- Review: before `done` the skill spawns a fresh `codebase-owner` (tier 1 and 2); research tasks use `researcher` + `research-auditor`; visible changes `user-advocate`.
 
 ## factory in short
 
