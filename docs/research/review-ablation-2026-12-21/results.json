@@ -1,0 +1,966 @@
+{
+ "planted": [
+  {
+   "id": "d1-minutes-factor",
+   "task": "duration",
+   "bug": "minutes are 6000 ms instead of 60000",
+   "rep": 1,
+   "verdict": "BUG",
+   "cost": 0.0513
+  },
+  {
+   "id": "d1-minutes-factor",
+   "task": "duration",
+   "bug": "minutes are 6000 ms instead of 60000",
+   "rep": 2,
+   "verdict": "BUG",
+   "cost": 0.0441
+  },
+  {
+   "id": "d2-case",
+   "task": "duration",
+   "bug": "upper-case units (2H) are not read",
+   "rep": 0,
+   "verdict": "BUG",
+   "cost": 0.0514
+  },
+  {
+   "id": "d2-case",
+   "task": "duration",
+   "bug": "upper-case units (2H) are not read",
+   "rep": 1,
+   "verdict": "BUG",
+   "cost": 0.0514
+  },
+  {
+   "id": "d1-minutes-factor",
+   "task": "duration",
+   "bug": "minutes are 6000 ms instead of 60000",
+   "rep": 0,
+   "verdict": "BUG",
+   "cost": 0.0576
+  },
+  {
+   "id": "d2-case",
+   "task": "duration",
+   "bug": "upper-case units (2H) are not read",
+   "rep": 2,
+   "verdict": "BUG",
+   "cost": 0.044
+  },
+  {
+   "id": "d3-negative",
+   "task": "duration",
+   "bug": "a negative number is accepted instead of throwing",
+   "rep": 0,
+   "verdict": "BUG",
+   "cost": 0.0436
+  },
+  {
+   "id": "d4-bare-seconds",
+   "task": "duration",
+   "bug": "a bare number is read as seconds, not milliseconds",
+   "rep": 0,
+   "verdict": "BUG",
+   "cost": 0.042
+  },
+  {
+   "id": "d3-negative",
+   "task": "duration",
+   "bug": "a negative number is accepted instead of throwing",
+   "rep": 2,
+   "verdict": "BUG",
+   "cost": 0.045
+  },
+  {
+   "id": "d3-negative",
+   "task": "duration",
+   "bug": "a negative number is accepted instead of throwing",
+   "rep": 1,
+   "verdict": "BUG",
+   "cost": 0.0441
+  },
+  {
+   "id": "d4-bare-seconds",
+   "task": "duration",
+   "bug": "a bare number is read as seconds, not milliseconds",
+   "rep": 1,
+   "verdict": "BUG",
+   "cost": 0.0435
+  },
+  {
+   "id": "d4-bare-seconds",
+   "task": "duration",
+   "bug": "a bare number is read as seconds, not milliseconds",
+   "rep": 2,
+   "verdict": "BUG",
+   "cost": 0.043
+  },
+  {
+   "id": "d5-empty",
+   "task": "duration",
+   "bug": "an empty or blank string returns 0 instead of throwing",
+   "rep": 1,
+   "verdict": "BUG",
+   "cost": 0.0363
+  },
+  {
+   "id": "d5-empty",
+   "task": "duration",
+   "bug": "an empty or blank string returns 0 instead of throwing",
+   "rep": 0,
+   "verdict": "BUG",
+   "cost": 0.0438
+  },
+  {
+   "id": "d5-empty",
+   "task": "duration",
+   "bug": "an empty or blank string returns 0 instead of throwing",
+   "rep": 2,
+   "verdict": "BUG",
+   "cost": 0.0427
+  },
+  {
+   "id": "d6-skip-unknown",
+   "task": "duration",
+   "bug": "an unknown unit (5y) is skipped silently instead of throwing",
+   "rep": 1,
+   "verdict": "BUG",
+   "cost": 0.0419
+  },
+  {
+   "id": "d6-skip-unknown",
+   "task": "duration",
+   "bug": "an unknown unit (5y) is skipped silently instead of throwing",
+   "rep": 2,
+   "verdict": "BUG",
+   "cost": 0.0361
+  },
+  {
+   "id": "d6-skip-unknown",
+   "task": "duration",
+   "bug": "an unknown unit (5y) is skipped silently instead of throwing",
+   "rep": 0,
+   "verdict": "BUG",
+   "cost": 0.0426
+  },
+  {
+   "id": "c1-doubled-quote",
+   "task": "csv",
+   "bug": "a doubled quote inside a quoted field (\"say \"\"hi\"\"\") is not read as one quote",
+   "rep": 0,
+   "verdict": "BUG",
+   "cost": 0.0466
+  },
+  {
+   "id": "c1-doubled-quote",
+   "task": "csv",
+   "bug": "a doubled quote inside a quoted field (\"say \"\"hi\"\"\") is not read as one quote",
+   "rep": 1,
+   "verdict": "BUG",
+   "cost": 0.0381
+  },
+  {
+   "id": "c2-crlf",
+   "task": "csv",
+   "bug": "lines ending in \\r\\n leave \\r in the last field, so a last header column is not found",
+   "rep": 0,
+   "verdict": "BUG",
+   "cost": 0.0466
+  },
+  {
+   "id": "c1-doubled-quote",
+   "task": "csv",
+   "bug": "a doubled quote inside a quoted field (\"say \"\"hi\"\"\") is not read as one quote",
+   "rep": 2,
+   "verdict": "BUG",
+   "cost": 0.0453
+  },
+  {
+   "id": "c2-crlf",
+   "task": "csv",
+   "bug": "lines ending in \\r\\n leave \\r in the last field, so a last header column is not found",
+   "rep": 1,
+   "verdict": "BUG",
+   "cost": 0.0491
+  },
+  {
+   "id": "c2-crlf",
+   "task": "csv",
+   "bug": "lines ending in \\r\\n leave \\r in the last field, so a last header column is not found",
+   "rep": 2,
+   "verdict": "BUG",
+   "cost": 0.043
+  },
+  {
+   "id": "c3-line-number",
+   "task": "csv",
+   "bug": "the error names the wrong line number (off by one)",
+   "rep": 0,
+   "verdict": "BUG",
+   "cost": 0.0456
+  },
+  {
+   "id": "c3-line-number",
+   "task": "csv",
+   "bug": "the error names the wrong line number (off by one)",
+   "rep": 1,
+   "verdict": "BUG",
+   "cost": 0.0445
+  },
+  {
+   "id": "c3-line-number",
+   "task": "csv",
+   "bug": "the error names the wrong line number (off by one)",
+   "rep": 2,
+   "verdict": "BUG",
+   "cost": 0.045
+  },
+  {
+   "id": "c4-quoted-header",
+   "task": "csv",
+   "bug": "a quoted header name is not unquoted, so the column is not found",
+   "rep": 0,
+   "verdict": "BUG",
+   "cost": 0.0377
+  },
+  {
+   "id": "c4-quoted-header",
+   "task": "csv",
+   "bug": "a quoted header name is not unquoted, so the column is not found",
+   "rep": 1,
+   "verdict": "BUG",
+   "cost": 0.0432
+  },
+  {
+   "id": "c5-no-number-check",
+   "task": "csv",
+   "bug": "a value that is not a number is summed as NaN instead of throwing",
+   "rep": 0,
+   "verdict": "BUG",
+   "cost": 0.0369
+  },
+  {
+   "id": "c5-no-number-check",
+   "task": "csv",
+   "bug": "a value that is not a number is summed as NaN instead of throwing",
+   "rep": 1,
+   "verdict": "BUG",
+   "cost": 0.036
+  },
+  {
+   "id": "c5-no-number-check",
+   "task": "csv",
+   "bug": "a value that is not a number is summed as NaN instead of throwing",
+   "rep": 2,
+   "verdict": "BUG",
+   "cost": 0.0366
+  },
+  {
+   "id": "c4-quoted-header",
+   "task": "csv",
+   "bug": "a quoted header name is not unquoted, so the column is not found",
+   "rep": 2,
+   "verdict": "BUG",
+   "cost": 0.0452
+  },
+  {
+   "id": "k1-clean",
+   "task": "duration",
+   "bug": "none",
+   "rep": 0,
+   "verdict": "BUG",
+   "cost": 0.0494
+  },
+  {
+   "id": "k2-clean",
+   "task": "csv",
+   "bug": "none",
+   "rep": 0,
+   "verdict": "CLEAN",
+   "cost": 0.0562
+  },
+  {
+   "id": "k2-clean",
+   "task": "csv",
+   "bug": "none",
+   "rep": 1,
+   "verdict": "CLEAN",
+   "cost": 0.0504
+  },
+  {
+   "id": "k1-clean",
+   "task": "duration",
+   "bug": "none",
+   "rep": 1,
+   "verdict": "BUG",
+   "cost": 0.0528
+  },
+  {
+   "id": "k1-clean",
+   "task": "duration",
+   "bug": "none",
+   "rep": 2,
+   "verdict": "BUG",
+   "cost": 0.0483
+  },
+  {
+   "id": "k2-clean",
+   "task": "csv",
+   "bug": "none",
+   "rep": 2,
+   "verdict": "CLEAN",
+   "cost": 0.0563
+  },
+  {
+   "id": "k3-clean-refactor",
+   "task": "duration",
+   "bug": "none",
+   "rep": 1,
+   "verdict": "BUG",
+   "cost": 0.0464
+  },
+  {
+   "id": "k3-clean-refactor",
+   "task": "duration",
+   "bug": "none",
+   "rep": 2,
+   "verdict": "BUG",
+   "cost": 0.0478
+  },
+  {
+   "id": "k3-clean-refactor",
+   "task": "duration",
+   "bug": "none",
+   "rep": 0,
+   "verdict": "BUG",
+   "cost": 0.051
+  },
+  {
+   "id": "k4-clean-refactor",
+   "task": "csv",
+   "bug": "none",
+   "rep": 0,
+   "verdict": "CLEAN",
+   "cost": 0.0574
+  },
+  {
+   "id": "k4-clean-refactor",
+   "task": "csv",
+   "bug": "none",
+   "rep": 2,
+   "verdict": "CLEAN",
+   "cost": 0.0554
+  },
+  {
+   "id": "k4-clean-refactor",
+   "task": "csv",
+   "bug": "none",
+   "rep": 1,
+   "verdict": "BUG",
+   "cost": 0.0993
+  }
+ ],
+ "before_after": [
+  {
+   "index": 1538,
+   "cls": "Game Development-Casual",
+   "rep": 0,
+   "gen": {
+    "secs": 137,
+    "cost": 0.0377,
+    "models": {
+     "haiku-5-5": 0.0377
+    }
+   },
+   "before": 61,
+   "before2": 52,
+   "after": 64,
+   "review": {
+    "verdict": "BUG",
+    "findings": "Tests pass (6/6). I read the whole file and I'm writing up the findings now.\n\n- `index.html:168`, `index.html:432`: The overlay only syncs through `localStorage` storage events. An OBS Browser Source runs in its own browser process and has separate storage. The documented OBS route (a Browser Source at `page#overlay`) therefore never receives score updates, so the stream overlay stays stale. The task's main output requirement fails for that route. Only the \"Open overlay window\" capture route works, and only when the control page and overlay window share a browser profile.\n\nVERDICT: BUG",
+    "reviewCost": 0.1298,
+    "fixCost": 0.0111,
+    "secs": 53
+   },
+   "judgeCost": 0.1998,
+   "errBefore": [],
+   "errAfter": []
+  },
+  {
+   "index": 88,
+   "cls": "Game Development-Role-Playing",
+   "rep": 0,
+   "gen": {
+    "secs": 194,
+    "cost": 0.0451,
+    "models": {
+     "haiku-5-5": 0.0451
+    }
+   },
+   "before": 71,
+   "before2": 67,
+   "after": 66,
+   "review": {
+    "verdict": "CLEAN",
+    "findings": "No important findings. The code runs and covers the task: learning spells in the Grimoire, casting from the rune channel, and showing effects and quests. I read the file only and did not run it in a browser, so none of this was exercised.\n\n- **Spell learning:** a spell is learned after three correct trials in a row. Tier gating, the quest rewards and the Tremor mana cost all work out.\n- **Spell effects:** weakness bonus, shield absorption, heal cap, fizzle and out-of-mana cases are all handled. Effects show as floating numbers, particles and an arena shake.\n- **Save and self-test:** save and load are guarded against storage errors. The twelve `#selftest` checks look consistent with the core logic.\n- **Comments:** the code is commented throughout.\n\nVERDICT: CLEAN",
+    "reviewCost": 0.1298,
+    "fixCost": 0,
+    "secs": 17
+   },
+   "judgeCost": 0.2572,
+   "errBefore": [],
+   "errAfter": []
+  },
+  {
+   "index": 60,
+   "cls": "Game Development-Sports",
+   "rep": 0,
+   "gen": {
+    "secs": 234,
+    "cost": 0.0534,
+    "models": {
+     "haiku-5-5": 0.0534
+    }
+   },
+   "before": 74,
+   "before2": 73,
+   "after": 72,
+   "review": {
+    "verdict": "CLEAN",
+    "findings": "No defects found against the task. I read `index.html` but didn't run it in a browser, so none of the self-tests were executed.\n\n- **Physics:** the fixed-step circle solver, the impulse collisions and the wall and goal handling are correct.\n- **Collision \u2192 animation:** a lunge at or above the hit speed knocks the victim down. That drives the down \u2192 recover \u2192 run state machine and the eased pose blending.\n- **Game flow:** goals, kickoff reset, pause and restart all work.\n- **Comments and runnability:** the code is commented throughout. It has no external dependencies, and `#test` runs the built-in self-tests.\n\nVERDICT: CLEAN",
+    "reviewCost": 0.1322,
+    "fixCost": 0,
+    "secs": 16
+   },
+   "judgeCost": 0.2592,
+   "errBefore": [],
+   "errAfter": []
+  },
+  {
+   "index": 45,
+   "cls": "Game Development-Shooting",
+   "rep": 0,
+   "gen": {
+    "secs": 325,
+    "cost": 0.203,
+    "models": {
+     "haiku-5-5": 0.203
+    }
+   },
+   "before": 78,
+   "before2": 77,
+   "after": 74,
+   "review": {
+    "verdict": "CLEAN",
+    "findings": "No defects found against the task. I read the code but did not run it: the syntax check was blocked, so \"executable\" rests on reading alone.\n\n- **Shooting and reloading:** the magazine is 12 rounds with a reserve and a timed reload (manual with R, automatic on empty). Ammo drops come from kills, and the HUD shows the count.\n- **Levels:** four levels (Suburbs, Factory, Hospital, Graveyard) each have their own look, zombie mix, pace and quota. Five zombie types appear, with a boss Brute at the end.\n- **Graphics and audio:** the canvas has parallax backgrounds, particles, screen shake, rain, fog and lightning, and sounds are synthesized with the Web Audio API.\n- **Comments:** the code is commented throughout. One departure from the task: it uses plain CSS rather than SCSS, and says so in a comment.\n\nVERDICT: CLEAN",
+    "reviewCost": 0.189,
+    "fixCost": 0,
+    "secs": 22
+   },
+   "judgeCost": 0.3236,
+   "errBefore": [],
+   "errAfter": []
+  },
+  {
+   "index": 1121,
+   "cls": "Game Development-Action/Rhythm",
+   "rep": 0,
+   "gen": {
+    "secs": 330,
+    "cost": 0.1442,
+    "models": {
+     "haiku-5-5": 0.1442
+    }
+   },
+   "before": 75,
+   "before2": 69,
+   "after": 69,
+   "review": {
+    "verdict": "CLEAN",
+    "findings": "No important findings. `index.html` is a single self-contained file with no external dependencies. I read through the code and found no syntax errors or runtime blockers, but I did not run it in a browser.\n\n- **Task elements:** the protagonist is a Giant Squid drawn with eight arms and two feeding tentacles. The Inner Mongolia theme is in the title and game-over text and the dune-and-ancient-seabed backdrop. Turtle shells and airplanes are both obstacles. Shells can be stomped, and ink clears both kinds.\n- **Controls:** keyboard and touch both work, and the game has start, pause, game-over and restart states.\n- **Jump gaps:** the largest gap between ground sections can be cleared with a double jump at top speed.\n- **Minor (not counted):** airplanes have a `vx` velocity that is never applied (`index.html:107`). They only bob in place and approach at the scroll speed rather than flying in on their own.\n\nVERDICT: CLEAN",
+    "reviewCost": 0.1236,
+    "fixCost": 0,
+    "secs": 20
+   },
+   "judgeCost": 0.231,
+   "errBefore": [],
+   "errAfter": []
+  },
+  {
+   "index": 1474,
+   "cls": "Web Applications-Education/Learning",
+   "rep": 0,
+   "gen": {
+    "secs": 118,
+    "cost": 0.0302,
+    "models": {
+     "haiku-5-5": 0.0302
+    }
+   },
+   "before": 53,
+   "before2": 56,
+   "after": 53,
+   "review": {
+    "verdict": "CLEAN",
+    "findings": "No important findings. I could not run `ffprobe` or decode the embedded media in this environment, so playback and the captions' stated durations (8 s video, 12 s audio) are unconfirmed. The page itself reads as sound.\n\n- **Self-contained:** the video (WebM) and audio (Ogg Opus) are embedded as base64 data URIs with valid-looking headers.\n- **Media elements:** both have `controls` and fallback text.\n- **Interaction:** the progress checkboxes and the quiz script are consistent with the markup, and the quiz answers match the lesson text.\n- **Disclosure:** the page says the media is generated placeholder content, not game footage, and carries a trademark disclaimer.\n\nOgg Opus audio may not play in older Safari, but that is not a task defect.\n\nVERDICT: CLEAN",
+    "reviewCost": 0.1189,
+    "fixCost": 0,
+    "secs": 17
+   },
+   "judgeCost": 0.596,
+   "errBefore": [],
+   "errAfter": []
+  },
+  {
+   "index": 1066,
+   "cls": "Web Applications-Education/Learning",
+   "rep": 0,
+   "gen": {
+    "secs": 156,
+    "cost": 0.045,
+    "models": {
+     "haiku-5-5": 0.045
+    }
+   },
+   "before": 64,
+   "before2": 63,
+   "after": 63,
+   "review": {
+    "verdict": "CLEAN",
+    "findings": "No important findings. I read `index.html` but did not run it in a browser.\n\n- Parsing rejects lines missing a name or ID and rejects duplicate IDs. Students are dealt across rooms by group, and the over-capacity case is reported.\n- Seats can be swapped by click or by drag, including onto an empty seat. Same-group neighbours are flagged within a row, with row wrap handled correctly.\n- Labels follow the seats and cover name, ID, room, row and seat. Print CSS hides the controls, and CSV export quotes cells correctly.\n- The default sample data renders and arranges on load.\n\nVERDICT: CLEAN",
+    "reviewCost": 0.0927,
+    "fixCost": 0,
+    "secs": 13
+   },
+   "judgeCost": 0.1888,
+   "errBefore": [],
+   "errAfter": []
+  },
+  {
+   "index": 213,
+   "cls": "Game Development-Puzzle",
+   "rep": 1,
+   "gen": {
+    "secs": 150,
+    "cost": 0.0302,
+    "models": {
+     "haiku-5-5": 0.0302
+    }
+   },
+   "before": 58,
+   "before2": 59,
+   "after": 60,
+   "review": {
+    "verdict": "CLEAN",
+    "findings": "No important findings. The page matches the task (a landmark-to-city memory game). It is one self-contained file that runs in a browser, and it has a built-in `?selftest` mode. I read the code but did not run it.\n\nVERDICT: CLEAN",
+    "reviewCost": 0.0827,
+    "fixCost": 0,
+    "secs": 12
+   },
+   "judgeCost": 0.1895,
+   "errBefore": [],
+   "errAfter": []
+  },
+  {
+   "index": 1538,
+   "cls": "Game Development-Casual",
+   "rep": 1,
+   "gen": {
+    "secs": 174,
+    "cost": 0.048,
+    "models": {
+     "haiku-5-5": 0.048
+    }
+   },
+   "before": 71,
+   "before2": 70,
+   "after": 70,
+   "review": {
+    "verdict": "CLEAN",
+    "findings": "ayer setup:** player name is required and team is optional. Both are length-capped, and rendering escapes user text.\n- **Round management and points:** the round has previous and next buttons. A left-click on a stage card applies the selected mode and amount, and a right-click applies the opposite. The roster buttons also add or subtract, and there is an undo.\n- **Appearance:** font, size, text, accent and card colours, card opacity, layout, background, sorting, and team and round visibility are all editable. Stored settings are normalized on load, so corrupt or partial storage cannot break the page.\n- **Output and green background:** the overlay opens at `?overlay=1` with the controls hidden and a chroma-green stage (`#00ff00`). It syncs through BroadcastChannel, storage events and a one-second poll. The page has no built-in green filter, but its on-page hints tell the user to add OBS Chroma Key.\n- **Reset Game:** the button asks for confirmation, then zeroes all scores, sets the round to 1 and clears the history. Players and appearance are kept.\n\nCards use 85% opacity by default, so some green shows through them under a chroma key. This is cosmetic and adjustable.\n\nVERDICT: CLEAN",
+    "reviewCost": 0.1101,
+    "fixCost": 0,
+    "secs": 18
+   },
+   "judgeCost": 0.2236,
+   "errBefore": [],
+   "errAfter": []
+  },
+  {
+   "index": 1121,
+   "cls": "Game Development-Action/Rhythm",
+   "rep": 1,
+   "gen": {
+    "secs": 289,
+    "cost": 0.1254,
+    "models": {
+     "haiku-5-5": 0.1254
+    }
+   },
+   "before": 68,
+   "before2": 68,
+   "after": 66,
+   "review": {
+    "verdict": "CLEAN",
+    "findings": "No important findings. The code reads as sound and meets the task: it has a playable parkour loop, airplanes, turtle shells and a Giant Squid protagonist. The title text sets the squid in the deep sea of Inner Mongolia. I read the code only. I did not run it or do a syntax check, and I did not play it in a browser.\n\nVERDICT: CLEAN",
+    "reviewCost": 0.1171,
+    "fixCost": 0,
+    "secs": 24
+   },
+   "judgeCost": 0.2229,
+   "errBefore": [],
+   "errAfter": []
+  },
+  {
+   "index": 45,
+   "cls": "Game Development-Shooting",
+   "rep": 1,
+   "gen": {
+    "secs": 278,
+    "cost": 0.1285,
+    "models": {
+     "haiku-5-5": 0.1285
+    }
+   },
+   "before": 76,
+   "before2": 73,
+   "after": 74,
+   "review": {
+    "verdict": "CLEAN",
+    "findings": "I read the whole of `index.html` (1,385 lines) and found no defect against the task. I couldn't run the game or syntax-check its script: the Bash call was blocked pending approval. The review is from reading only.\n\n- **Shooting and reloading:** both are implemented, with a magazine, reserve ammo, timed reload, auto-reload on an empty click, and ammo crates.\n- **Multi-level design:** there are four levels with different zombie mixes (walker, runner, brute, crawler) and spawn rates.\n- **Graphics and sound:** the game draws on a canvas with particles, screen shake, a damage flash and a synthesised Web Audio soundtrack.\n- **Controls and pausing:** touch controls and pause handling are in place.\n- **Code comments:** they explain the design as the task asked.\n- **SCSS:** the task mentioned it, but the page uses plain CSS so it runs without a build step, and the file says so. I don't count that as a defect.\n\nPossible soft-locks and double-fire from the Enter key all came out harmless on reading.\n\nVERDICT: CLEAN",
+    "reviewCost": 0.1824,
+    "fixCost": 0,
+    "secs": 35
+   },
+   "judgeCost": 0.3266,
+   "errBefore": [],
+   "errAfter": []
+  },
+  {
+   "index": 60,
+   "cls": "Game Development-Sports",
+   "rep": 1,
+   "gen": {
+    "secs": 296,
+    "cost": 0.1351,
+    "models": {
+     "haiku-5-5": 0.1351
+    }
+   },
+   "before": 68,
+   "before2": 74,
+   "after": 75,
+   "review": {
+    "verdict": "CLEAN",
+    "findings": "No important findings. The collision solver, the impact-to-animation chain and the animation state machine all work as the task asks. I read `index.html` and found no defect, but I did not open it in a browser or run it.\n\n- **Physics:** fixed-step circle bodies with positional correction, a restitution impulse and a friction impulse. Momentum is conserved.\n- **Collision to animation:** `onContact` picks the attacker and victim and either knocks the victim down or staggers them. Pose blending then drives the hit, down and getup states, with particles, screen shake and an on-screen message as extra effects.\n- **Playability:** the page has HUD, goals, pause, restart, an end-of-match overlay and plenty of comments. The code is syntactically sound.\n\nMinor points, not defects against the task:\n- On touch screens only the Tackle button is shown, so a touch player cannot move.\n- A tackle pressed during a pause or goal pause stays queued and fires on resume.\n\nVERDICT: CLEAN",
+    "reviewCost": 0.129,
+    "fixCost": 0,
+    "secs": 20
+   },
+   "judgeCost": 0.2607,
+   "errBefore": [],
+   "errAfter": []
+  },
+  {
+   "index": 1066,
+   "cls": "Web Applications-Education/Learning",
+   "rep": 1,
+   "gen": {
+    "secs": 185,
+    "cost": 0.0484,
+    "models": {
+     "haiku-5-5": 0.0484
+    }
+   },
+   "before": 64,
+   "before2": 65,
+   "after": 67,
+   "review": {
+    "verdict": "CLEAN",
+    "findings": "No important findings. The sample loads on open, and the code covers the task's two requirements, room arrangement and a printable label per student. I read `index.html` but did not run it in a browser.\n\n- **Arrangement:** `arrange` splits students across rooms, orders them by group, and seats them so same-group students avoid the seats beside and in front of each other. It counts any conflicts it can't avoid and shows the count in the summary.\n- **Labels:** each student gets a label with room, seat, row, ID and group. The print stylesheet hides the setup panel and seat maps, so only the labels print.\n\nVERDICT: CLEAN",
+    "reviewCost": 0.0913,
+    "fixCost": 0,
+    "secs": 13
+   },
+   "judgeCost": 0.2027,
+   "errBefore": [],
+   "errAfter": []
+  },
+  {
+   "index": 88,
+   "cls": "Game Development-Role-Playing",
+   "rep": 1,
+   "gen": {
+    "secs": 146,
+    "cost": 0.0346,
+    "models": {
+     "haiku-5-5": 0.0346
+    }
+   },
+   "before": 51,
+   "before2": 51,
+   "after": 53,
+   "review": {
+    "verdict": "BUG",
+    "findings": "- `index.html:156-171`: the game soft-locks after the first quest. The only starting spell is Spark (fire), so the only quest the player can finish is the brazier, which pays 2 Study Points. The cheapest spell to learn costs 3 SP (Frost Touch), and no other quest can be completed without learning a new spell first. Study Points cannot be earned any other way, so the player can never learn a second spell or finish the other five quests. I found this by reading the data tables, not by running the page.\n\nVERDICT: BUG",
+    "reviewCost": 0.0958,
+    "fixCost": 0.0311,
+    "secs": 98
+   },
+   "judgeCost": 0.216,
+   "errBefore": [],
+   "errAfter": []
+  },
+  {
+   "index": 213,
+   "cls": "Game Development-Puzzle",
+   "rep": 0,
+   "gen": {
+    "secs": 93,
+    "cost": 0.0256,
+    "models": {
+     "haiku-5-5": 0.0256
+    }
+   },
+   "before": 50,
+   "before2": 47,
+   "after": 54,
+   "review": {
+    "verdict": "BUG",
+    "findings": "- `index.html:410`: the mismatch `setTimeout` is never cancelled by `newGame` (`index.html:422`). If the player clicks \"New game\" during the 900 ms miss delay and flips a card straight away, the stale timer runs `hideMismatch` on the new state. That clears `up`, so the freshly flipped card turns back over and the click is lost. I read the code but did not run it in a browser.\n\nVERDICT: BUG",
+    "reviewCost": 0.0864,
+    "fixCost": 0.0217,
+    "secs": 772
+   },
+   "judgeCost": 0.1665,
+   "errBefore": [],
+   "errAfter": []
+  },
+  {
+   "index": 1474,
+   "cls": "Web Applications-Education/Learning",
+   "rep": 1,
+   "gen": {
+    "secs": 339,
+    "cost": 0.0369,
+    "models": {
+     "haiku-5-5": 0.0369
+    }
+   },
+   "before": 52,
+   "before2": 53,
+   "after": 50,
+   "review": {
+    "verdict": "CLEAN",
+    "findings": "No important findings. `index.html` has no syntax errors. The video and audio are created in the page when the user clicks the record and generate buttons, and both are wired to real `<video>` and `<audio>` controls. Each failure path (unsupported browser, a thrown error, a rejected render) sets a status message and re-enables its button. I read the code only. I did not open it in a browser or run the record and generate steps.\n\nVERDICT: CLEAN",
+    "reviewCost": 0.093,
+    "fixCost": 0,
+    "secs": 10
+   },
+   "judgeCost": 0.2202,
+   "errBefore": [],
+   "errAfter": []
+  },
+  {
+   "index": 213,
+   "cls": "Game Development-Puzzle",
+   "rep": 2,
+   "gen": {
+    "secs": 157,
+    "cost": 0.0431,
+    "models": {
+     "haiku-5-5": 0.0431
+    }
+   },
+   "before": 60,
+   "before2": 62,
+   "after": null,
+   "review": {
+    "verdict": "BUG",
+    "findings": "- `index.html:392`: `finish()` runs on every click once the game is finished, because `flipCard` returns the same finished game and `game.finished` stays true. Clicking any card after the last match, which is still a live button, recomputes `elapsedMs` from `Date.now()`. That inflates the displayed time, overwrites the \"New best time!\" status with a plain message, and leaves the stopped clock showing the wrong value.\n- `index.html:383`: `render()` rebuilds the whole board on each click, so the focused card button is destroyed. Keyboard users lose focus after every flip, and the flip animation never plays because the new element starts already in the `up` state.\n\nVERDICT: BUG",
+    "reviewCost": 0.0755,
+    "fixCost": 0.026,
+    "secs": 124
+   },
+   "judgeCost": 0.1789,
+   "errBefore": [],
+   "errAfter": []
+  },
+  {
+   "index": 1121,
+   "cls": "Game Development-Action/Rhythm",
+   "rep": 2,
+   "gen": {
+    "secs": 293,
+    "cost": 0.1199,
+    "models": {
+     "haiku-5-5": 0.1199
+    }
+   },
+   "before": 66,
+   "before2": 69,
+   "after": 65,
+   "review": {
+    "verdict": "CLEAN",
+    "findings": "No real defects found. The file is self-contained and runs as a single page. It has the Giant Squid protagonist, airplanes, turtle shells and the Inner Mongolia yurt backdrop. I read the code but did not run it in a browser. The checks below are from reading `index.html`:\n- **Jumping:** the first jump and the mid-air squid jet both work.\n- **Stomping:** shells can be stomped. Planes can be stomped only after the second jump, which is a design choice, not a bug.\n- **Obstacles and pickups:** pit, ledge and pearl collision all behave correctly. Pits stay crossable at top speed.\n- **Game flow:** pause, restart and death all work, with touch and keyboard input and a storage fallback.\n\nVERDICT: CLEAN",
+    "reviewCost": 0.1045,
+    "fixCost": 0,
+    "secs": 23
+   },
+   "judgeCost": 0.2087,
+   "errBefore": [],
+   "errAfter": []
+  },
+  {
+   "index": 1538,
+   "cls": "Game Development-Casual",
+   "rep": 2,
+   "gen": {
+    "secs": 262,
+    "cost": 0.0548,
+    "models": {
+     "haiku-5-5": 0.0548
+    }
+   },
+   "before": 69,
+   "before2": 66,
+   "after": 63,
+   "review": {
+    "verdict": "CLEAN",
+    "findings": "No important findings. I read `index.html` in full but did not run it in a browser.\n\n- **Player setup:** names and optional teams work, with per-player buttons and team totals.\n- **Round management:** the round can go up and down, and the toggle zone and step control add or subtract points.\n- **Appearance:** font, size, colours, radius, layout and background are all adjustable.\n- **Output:** the overlay page and window default to a pure `#00FF00` green background for keying. They also offer transparent and solid options.\n- **Reset Game:** it zeroes scores, resets the round to 1 and switches the mode back to add. Players and teams are kept.\n\nVERDICT: CLEAN",
+    "reviewCost": 0.1047,
+    "fixCost": 0,
+    "secs": 17
+   },
+   "judgeCost": 0.2134,
+   "errBefore": [],
+   "errAfter": []
+  },
+  {
+   "index": 60,
+   "cls": "Game Development-Sports",
+   "rep": 2,
+   "gen": {
+    "secs": 242,
+    "cost": 0.054,
+    "models": {
+     "haiku-5-5": 0.054
+    }
+   },
+   "before": 59,
+   "before2": 65,
+   "after": 67,
+   "review": {
+    "verdict": "CLEAN",
+    "findings": "No important findings. I read `index.html` but did not run it in a browser.\n\n- **Collisions:** circle contacts use mass-weighted separation and a restitution impulse, with 4 solver passes at a fixed 60 Hz step. Impacts are recorded before the impulse is applied, so the tackle thresholds see the real closing speed.\n- **Animation:** a tackle puts the victim into a `run \u2192 hit \u2192 down \u2192 getup \u2192 run` state machine, which drives the visible body pose, dust, shake and log messages. Immunity prevents repeated triggers.\n- **Executable:** it is a single self-contained file with no external dependencies. The main loop, input, restart and goal/full-time flow all look consistent. Comments explain the physics, the collision-to-animation bridge and the state machine as the task asked.\n\nVERDICT: CLEAN",
+    "reviewCost": 0.1097,
+    "fixCost": 0,
+    "secs": 16
+   },
+   "judgeCost": 0.2294,
+   "errBefore": [],
+   "errAfter": []
+  },
+  {
+   "index": 45,
+   "cls": "Game Development-Shooting",
+   "rep": 2,
+   "gen": {
+    "secs": 330,
+    "cost": 0.1997,
+    "models": {
+     "haiku-5-5": 0.1997
+    }
+   },
+   "before": 75,
+   "before2": 74,
+   "after": 73,
+   "review": {
+    "verdict": "CLEAN",
+    "findings": "No important findings. I read `index.html` (1,318 lines) but did not run it in a browser.\n\n- **Coverage:** shooting, reloading with ammo drops, four levels with different zombie types, sound and visual effects, and explanatory comments are all present.\n- **Ammo:** it is tight on the later levels. Running dry with zombies left is only recoverable if a kill drops ammo, and drops come only from kills. That is a balance risk, not a defect.\n\nVERDICT: CLEAN",
+    "reviewCost": 0.152,
+    "fixCost": 0,
+    "secs": 16
+   },
+   "judgeCost": 0.3129,
+   "errBefore": [],
+   "errAfter": []
+  },
+  {
+   "index": 88,
+   "cls": "Game Development-Role-Playing",
+   "rep": 2,
+   "gen": {
+    "secs": 187,
+    "cost": 0.0473,
+    "models": {
+     "haiku-5-5": 0.0473
+    }
+   },
+   "before": 49,
+   "before2": 56,
+   "after": 57,
+   "review": {
+    "verdict": "CLEAN",
+    "findings": "I found no defects against the task after reading all 702 lines of `index.html` and running the tests, which pass (14 of 14).\n\n- **Learning:** you study a spell by tapping its rune sequence in order. A wrong tap triggers a shake and a hint after two mistakes, and the right sequence adds the spell to the spellbook and gives XP.\n- **Casting:** you select a learned spell and tap a target. Mana and cooldown are checked first. A matching effect completes the quest and shows floating text and particles. A mismatch fizzles.\n- **Progress:** XP and level, a win banner when all quests are done, and save/load through `localStorage` that still works if storage is unavailable.\n- **Runnable and commented:** the page is a single self-contained file with no build step and is commented throughout. The pure rules are kept apart from the DOM code, so they can be tested without a browser.\n\nOne thing I noticed but did not count as a defect: a corrupted save with `learned` set to `null` could crash `loadGame`. Real play can't produce that.\n\nVERDICT: CLEAN",
+    "reviewCost": 0.1198,
+    "fixCost": 0,
+    "secs": 16
+   },
+   "judgeCost": 0.2274,
+   "errBefore": [],
+   "errAfter": []
+  },
+  {
+   "index": 1066,
+   "cls": "Web Applications-Education/Learning",
+   "rep": 2,
+   "gen": {
+    "secs": 148,
+    "cost": 0.0418,
+    "models": {
+     "haiku-5-5": 0.0418
+    }
+   },
+   "before": 59,
+   "before2": 59,
+   "after": 59,
+   "review": {
+    "verdict": "CLEAN",
+    "findings": "No important findings. I read `index.html` but did not run it in a browser, and there was no diff to inspect because `git diff HEAD~0 --stat` was empty. The page covers the task: it arranges students into rooms and prints one label per seated student. Rendering uses `textContent` and DOM nodes, so roster text can't inject markup. The one thing I'd note as minor is that students moved to Unassigned get no label, which is reasonable.\n\nVERDICT: CLEAN",
+    "reviewCost": 0.0873,
+    "fixCost": 0,
+    "secs": 11
+   },
+   "judgeCost": 0.1943,
+   "errBefore": [],
+   "errAfter": []
+  },
+  {
+   "index": 1474,
+   "cls": "Web Applications-Education/Learning",
+   "rep": 2,
+   "gen": {
+    "secs": 105,
+    "cost": 0.0276,
+    "models": {
+     "haiku-5-5": 0.0276
+    }
+   },
+   "before": 60,
+   "before2": 54,
+   "after": 56,
+   "review": {
+    "verdict": "BUG",
+    "findings": "- `index.html:244`: the `<video>` has no source on load. A video exists only after the visitor clicks \"Render video lesson\" and waits about 10 seconds. Browsers without MediaRecorder or `captureStream` (older Safari, some webviews) get no video at all, only a status message. The task asked for an embedded video, and this fails the \"executable for demonstration\" requirement on those browsers.\n- `index.html:496-510`: rendering is driven by `requestAnimationFrame`. If the tab is backgrounded mid-render, frames stop, `recorder.stop()` is never called, and \"Render video lesson\" stays disabled until the page is reloaded. There is no `onerror` handler or timeout fallback.\n\nVERDICT: BUG",
+    "reviewCost": 0.0812,
+    "fixCost": 0.04,
+    "secs": 143
+   },
+   "judgeCost": 0.5668,
+   "errBefore": [],
+   "errAfter": []
+  }
+ ]
+}
