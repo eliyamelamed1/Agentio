@@ -41,7 +41,6 @@ Source: the owner's answers in the comments of issues 29 to 42 (15 Dec), and thi
 | Evals (cases, how skill text is scored) | [src/evals/README.md](../src/evals/README.md), [src/evals/CASES.md](../src/evals/CASES.md) |
 | Third-party skills and their licenses | [src/vendor/README.md](../src/vendor/README.md) |
 | Retro log: each flow's lessons, what it measured, what it left open; the owner's answers per issue | [docs/retro/](retro/INDEX.md), `docs/retro/issues/<n>.md` (`node src/scripts/issue-notes.js <n>` in the pull request that closes it) |
-| Weekly retro reviews: conclusions over the retro entries, lessons turned into issues | `docs/retro/reviews/<date>.md` (`node src/scripts/retro-review.js`, run by the weekly check) |
 | Flow stats and measurements | `docs/flow-stats/`, [hooks-effectiveness-2026-12-14.md](hooks-effectiveness-2026-12-14.md), [flow-vs-prompt-2026-12-16.md](flow-vs-prompt-2026-12-16.md) |
 | Research: what self-improving harness papers teach Agentio, ranked changes, the loop | [meta-harness-2026-12-18.md](meta-harness-2026-12-18.md) |
 | The flow's pages (approved design) | [design/pages/](design/pages/) (reference pages, `STANDARD.md` wording and frame rules), [decision 0040](decisions/0040-flow-pages-are-one-structured-document-in-one-frame.md) |
@@ -105,4 +104,3 @@ Open questions, each with how it will be answered. An answered one moves to "Wha
 
 Every flow's retro is kept in [docs/retro/](retro/INDEX.md) by the engine (0033); read the newest entries when a task touches the same area. At retro, write new lines under "For the knowledge map" in `.flow/RETRO.md`: a new fact with its source, a new open question with how it will be answered, or a question now answered. After the user approves the result page, add them here (one file, no flow needed). Link to the source; never copy a doc here.
 
-The weekly check turns the flow numbers into proposals (`node src/scripts/proposals.js`, 0034): each opens one Backlog issue; the owner moves what they want to Todo. It also reviews the retro log every week (`docs/retro/reviews/`, 0035): a lesson good enough becomes a Todo issue the agent builds itself.

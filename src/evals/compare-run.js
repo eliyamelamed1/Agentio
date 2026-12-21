@@ -16,7 +16,7 @@ const ROOT = path.resolve(__dirname, '..', '..'); const CASES = path.join(__dirn
 const SPEC = JSON.parse(fs.readFileSync(path.join(__dirname, 'compare-spec.json'), 'utf8'));
 const TOOLS = 'Read,Edit,Write,Grep,Glob,Agent,Skill,TodoWrite,Bash(node:*),Bash(npm:*),Bash(git:*),Bash(ls:*),Bash(cat:*),Bash(cd:*),Bash(mkdir:*),Bash(find:*),Bash(grep:*),Bash(head:*),Bash(wc:*)';
 // The kit's own files: left out of the diff the judge reads (they would tell the side) and of the changed lines.
-const KIT_PATHS = ['.claude', '.flow', 'agentio.config.json', 'modules.json', 'docs/flow-stats', 'docs/flow-reports', 'docs/decisions', 'docs/guide.html', 'docs/overview.html', 'CLAUDE.md', 'AGENTS.md'];
+const KIT_PATHS = ['.claude', '.flow', 'agentio.config.json', 'modules.json', 'docs/flow-stats', 'docs/decisions', 'docs/guide.html', 'docs/overview.html', 'CLAUDE.md', 'AGENTS.md'];
 const STAND_IN_CALLS = 11; // the first prompt and up to 10 owner stops
 
 const argv = process.argv.slice(2); const cmd = argv[0];

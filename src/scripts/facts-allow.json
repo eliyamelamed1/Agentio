@@ -30,18 +30,6 @@
       "pattern": "stack-as-law",
       "lineRe": "lakebase-search-drizzle\\.md$",
       "reason": "The hash list names an upstream file whose own name holds the word; the file is third-party and is not scanned."
-    },
-    {
-      "path": "docs/flow-reports/trusted.json",
-      "pattern": "owner-name",
-      "lineRe": "\"users\": \\[\"eliyamelamed1\"\\]",
-      "reason": "The list of accounts whose flow reports are read: data, the owner's login."
-    },
-    {
-      "path": "src/records/gh.js",
-      "pattern": "owner-name",
-      "lineRe": "^const REPO = 'eliyamelamed1/Agentio'",
-      "reason": "The default repository the record scripts talk to: this repo, under the owner's account."
     }
   ]
 }
