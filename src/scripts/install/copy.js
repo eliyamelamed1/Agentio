@@ -18,7 +18,7 @@ const KIT_PARTS = [
   { from: path.join(ROOT, 'src', 'guards'), to: 'guards', skip: (rel) => rel !== 'secrets.js', mirror: true },
   // The flow skill: interview and plan until "go", then alone to the end. Mirrored: an older engine's files in it go.
   { from: path.join(ROOT, 'src', 'workflow', 'skills', 'flow'), to: path.join('skills', 'flow'), skip: null, mirror: true },
-  { from: path.join(ROOT, 'src', 'team'), to: path.join('team'), skip: (rel) => !['lib.js', 'models.json', 'roles.json', 'INDEPENDENCE.md'].includes(rel) },
+  { from: path.join(ROOT, 'src', 'team'), to: path.join('team'), skip: (rel) => !['lib.js', 'models.json', 'roles.json', 'INDEPENDENCE.md'].includes(rel), mirror: true },
   // The factory add-on: its code and templates (mirrored: all ours), its two skills. Off in a project until its config enables it.
   { from: path.join(ROOT, 'src', 'factory'), to: path.join('factory'), skip: (rel) => !(/^[^/]+\.js$/.test(rel) || /^(trackers|templates)(\/|$)/.test(rel)) || rel === 'contents.js', mirror: true },
   { from: path.join(ROOT, 'src', 'factory'), to: path.join('skills', 'factory'), skip: (rel) => !FACTORY_SKILL.includes(rel) },
