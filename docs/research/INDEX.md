@@ -10,3 +10,4 @@ One short document per question, so research is never redone. Before researching
 | Which lessons of the old kit still matter for the core? | [old-kit-lessons-2026-12-21.md](old-kit-lessons-2026-12-21.md) | 2026-12-21 |
 | Does the new kit cost more than plain Claude, and what does each build? | [kit-vs-plain-2026-12-21/](kit-vs-plain-2026-12-21/README.md) | 2026-12-21 |
 | On ArtifactsBench tasks, does the kit build better than plain Claude? | [artifactsbench-slice-2026-12-21/](artifactsbench-slice-2026-12-21/README.md) | 2026-12-21 |
+| Is the code reviewer worth it? | [review-ablation-2026-12-21/](review-ablation-2026-12-21/README.md) | 2026-12-21 |
