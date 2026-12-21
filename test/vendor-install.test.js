@@ -119,6 +119,6 @@ test('A home installs opted-in vendored skills the same way', () => {
   assert.ok(fs.existsSync(w.repo + '/.claude/skills/prototype/SKILL.md')); assert.equal(w.run('--home', '--check', w.repo).status, 0);
 });
 
-test('The kit\'s own config opts into nothing', () => {
-  const cfg = json(path.join(ROOT, 'agentio.config.json')); assert.ok(!cfg.vendor || cfg.vendor.length === 0);
+test('The kit\'s own config opts into update-design-log only (owner, 21 Dec: design logs land in this repo until another is added)', () => {
+  const cfg = json(path.join(ROOT, 'agentio.config.json')); assert.deepEqual(cfg.vendor, ['update-design-log']);
 });
