@@ -41,8 +41,9 @@ test('done records the run; failed records nothing; status says when it is due',
 
 test('The record is per home, not per project: the CLI in a project of a home writes the home\'s', () => {
   const home = H.tmp('wkhome-'); fs.writeFileSync(home + '/agentio.config.json', '{"home": true}'); fs.mkdirSync(home + '/projects/app/.git', { recursive: true });
-  assert.equal(W.rootOf(home + '/projects/app'), home); assert.equal(W.rootOf(home), home);
-  const plain = H.project({}); fs.mkdirSync(plain + '/src'); assert.equal(W.rootOf(plain + '/src'), plain);
+  const n = (p) => String(p).replace(/\\/g, '/');
+  assert.equal(W.rootOf(home + '/projects/app'), n(home)); assert.equal(W.rootOf(home), n(home));
+  const plain = H.project({}); fs.mkdirSync(plain + '/src'); assert.equal(W.rootOf(plain + '/src'), n(plain));
 });
 
 test('The weekly-check skill: report only, primary sources, depends-on.md lists what the kit reads from Claude Code', () => {
