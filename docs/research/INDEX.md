@@ -12,3 +12,4 @@ One short document per question, so research is never redone. Before researching
 | On ArtifactsBench tasks, does the kit build better than plain Claude? | [artifactsbench-slice-2026-12-21/](artifactsbench-slice-2026-12-21/README.md) | 2026-12-21 |
 | Is the code reviewer worth it? | [review-ablation-2026-12-21/](review-ablation-2026-12-21/README.md) | 2026-12-21 |
 | Which kit steps raise quality? | [steps-ablation-2026-12-21/](steps-ablation-2026-12-21/README.md) | 2026-12-21 |
+| Does the kit remember decisions between sessions? | [memory-two-sessions-2026-12-22/](memory-two-sessions-2026-12-22/README.md) | 2026-12-22 |
