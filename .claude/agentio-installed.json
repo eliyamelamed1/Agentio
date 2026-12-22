@@ -32,9 +32,7 @@
     "ux-audit"
   ],
   "agents": [
-    "builder",
     "codebase-owner",
-    "definition-checker",
     "research-auditor",
     "researcher",
     "user-advocate"
@@ -43,9 +41,7 @@
     "update-design-log"
   ],
   "hashes": {
-    "agents/builder.md": "2ee3c07ad488006623fd21d49437aef7edd355f62216c03e26be8a170a49fee1",
-    "agents/codebase-owner.md": "5a563c87329fdf519651fc55ae42bc35b9c2c5e4054c8563d0f85611d6b0e8d4",
-    "agents/definition-checker.md": "60d667ad9010d60b30e4b8de6dc4f94a5e226c24462c5846145ea50441b59733",
+    "agents/codebase-owner.md": "08fe35eacfda9bc92055b317495bc4bb333b04007aafcd6bfdbbed129b56d9bd",
     "agents/research-auditor.md": "205bde19a573ba526331cc2b1e8ffe38d497dc90eeb243ae5c1021708ed433fd",
     "agents/researcher.md": "f508c1063999fe9e77a5958f651542e2a1d70eb86e4f8a9d54cbe64197ede399",
     "agents/user-advocate.md": "5e2dfbb40e62e1bc119ad5f8e933d7641b7f7e4147b0ba43ffa90f0330d78155",

@@ -28,8 +28,8 @@
   "contextBudget": {
     "alwaysLoadedChars": 12000,
     "skillDescriptionChars": 4920,
-    "agentDescriptionChars": 1150,
-    "alwaysLoadedTotalChars": 7000,
+    "agentDescriptionChars": 850,
+    "alwaysLoadedTotalChars": 6800,
     "perTurnChars": 2000
   },
   "factory": {
