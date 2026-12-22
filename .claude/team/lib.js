@@ -112,10 +112,8 @@ function readmeText(roles) {
     + '| role | when | model | applies | writes | reviews |\n|---|---|---|---|---|---|\n'
     + roles.map((r) => '| ' + r.name + ' | ' + esc(r.description) + ' | ' + roleModel(r) + ' | ' + r.applies + ' | ' + (r.writes.join(', ') || '—') + ' | ' + (r.reviews.join(', ') || '—') + ' |').join('\n') + '\n\n'
     + '## Honest limits\n\n'
-    + '- Merged roles lose their separate tool limits: one builder holds the tools that the server, client and test roles each held alone.\n'
     + '- The skill text that replaced a role (testing, architecture, task-definition ...) loads into the main session\'s context when used, not into a fresh one.\n'
     + '- No role is auto-delegated by its description: the flow spawns each agent by name, so an agent the flow does not name is not used.\n'
-    + '- The builder\'s effort (`modelFor`) cannot be fixed in its file: the flow passes it only if the Agent tool has an effort setting, else it is written in the first line of the task and followed by instruction, not enforced.\n';
 }
 function modelsText(T) {
   const rev = (map, tier) => Object.keys(map).filter((k) => map[k] === tier).join(', ');

@@ -17,10 +17,11 @@ Commands (run from the repo root): `node src/core/cli.js <verb>`
 | `status` | Print the phase line. |
 | `done` | Close the task; logs tier and minutes. |
 | `report` | Anonymized numbers of the log (counts and medians, no text) to `.agentio/report.json`. Each run is also appended to `.agentio/reports.jsonl` (kept locally until the private repo exists). Nothing is sent. |
+| `send` | The archive to the telemetry repo and branch (`telemetry` in agentio.config.json; branch `telemetry`, never main or develop); without a repo, nothing leaves. |
 
 ## Before "go"
 
-0. Tier 0 (small, clear, no risk, one or two files): no interview, no plan. `start "<task>" --approved`, then work as below.
+0. A clear task with no risk, of any size: no interview, no plan. `start "<task>" --approved`, then work as below (decision 0060: interview and plan did not raise quality and cost 47% more). Interview and plan only when the task is unclear or risky.
 1. `start`. Read `docs/VISION.md`, `docs/README.md` and `docs/decisions/INDEX.md`: never ask what is decided. Research first checks `docs/research/INDEX.md`.
 2. Interview: ask only what the repo and the docs cannot answer. Few, concrete questions.
 3. Plan: goal, files, tests, risks, tier. Short. Docs may change; project files may not.

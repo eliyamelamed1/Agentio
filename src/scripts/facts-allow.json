@@ -30,6 +30,12 @@
       "pattern": "stack-as-law",
       "lineRe": "lakebase-search-drizzle\\.md$",
       "reason": "The hash list names an upstream file whose own name holds the word; the file is third-party and is not scanned."
+    },
+    {
+      "path": "agentio.config.json",
+      "pattern": "owner-name",
+      "lineRe": "^\\s*\"repo\": \"eliyamelamed1/Agentio\",?$",
+      "reason": "The kit's own telemetry goes to this repo (it lives under the owner's account), on the telemetry branch."
     }
   ]
 }

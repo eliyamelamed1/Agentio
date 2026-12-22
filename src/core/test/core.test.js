@@ -129,3 +129,22 @@ test('cli: next measures the tier from the changed files and raises it, never lo
   cli.main(['report'], d); const arch = fs.readFileSync(d + '/.agentio/reports.jsonl', 'utf8').trim().split('\n');
   assert.strictEqual(arch.length, 2, 'every report is kept in the local archive'); assert.ok(JSON.parse(arch[0]).at);
 });
+
+test('send: nothing leaves without a telemetry repo; with one, the archive goes to reports/<hash>.jsonl and no path or name is in it', () => {
+  const { send, idOf } = require('../send'); const d = tmp(); const calls = [];
+  const gh = (args, input) => { calls.push({ args, input }); const a = args.join(' '); if (args.includes('PUT') || a.includes('git/refs')) return { status: 0, stdout: '{}' }; if (a.endsWith('--jq .default_branch')) return { status: 0, stdout: 'main\n' }; if (a.includes('/branches/main')) return { status: 0, stdout: 'abc123\n' }; return { status: 1, stdout: '', stderr: 'Not Found' }; };
+  assert.match(send(d, gh).line, /No telemetry repo/); assert.strictEqual(calls.length, 0);
+  fs.writeFileSync(d + '/agentio.config.json', JSON.stringify({ telemetry: { repo: 'owner/traces' } }));
+  assert.match(send(d, gh).line, /Nothing to send/);
+  fs.mkdirSync(d + '/.agentio', { recursive: true }); fs.writeFileSync(d + '/.agentio/reports.jsonl', JSON.stringify({ at: 't', tasks: 2 }) + '\n');
+  const r = send(d, gh); assert.ok(r.ok, r.line); assert.match(r.line, /Sent 1 reports to owner\/traces, branch telemetry/);
+  assert.ok(calls.some((c) => c.args.join(' ').includes('ref=refs/heads/telemetry')), 'the branch is made from the default branch');
+  const put = calls.find((c) => c.args.includes('PUT')); assert.ok(put.args.join(' ').includes('repos/owner/traces/contents/reports/' + idOf(d) + '.jsonl'));
+  const body = JSON.parse(put.input); assert.strictEqual(body.branch, 'telemetry'); assert.ok(!Buffer.from(body.content, 'base64').toString().includes(d), 'no path in the payload'); assert.ok(!put.args.join(' ').includes(d));
+  fs.writeFileSync(d + '/.agentio/reports.jsonl', 'not json\n'); assert.match(send(d, gh).line, /not a report/);
+});
+
+test('send: the branch is never main, master or develop', () => {
+  const { branchOf } = require('../send'); const d = tmp();
+  for (const [b, want] of [[undefined, 'telemetry'], ['main', 'telemetry'], ['develop', 'telemetry'], ['stats', 'stats']]) { fs.writeFileSync(d + '/agentio.config.json', JSON.stringify({ telemetry: { repo: 'o/r', branch: b } })); assert.strictEqual(branchOf(d), want, String(b)); }
+});

@@ -1,0 +1,722 @@
+[
+ {
+  "index": 1066,
+  "cls": "Web Applications-Education/Learning",
+  "rep": 0,
+  "direct": {
+   "secs": 93,
+   "cost": 0.0278,
+   "calls": 1,
+   "score": 55
+  },
+  "flow": {
+   "secs": 140,
+   "cost": 0.0404,
+   "calls": 2,
+   "score": 57
+  },
+  "result": {
+   "cost": 0.0173,
+   "secs": 44,
+   "note": "ceholder was cut off on the phone. It now reads \"Blank = random each time\", with a visible line under the label saying the same seed gives the same arrangement.\n\n**Checked after the fixes:**\n- No JavaScript errors and no horizontal scroll at either width.\n- The same seed reproduces the same arrangement.\n- The error message for too few seats shows and hides the output.\n- Print emulation shows labels only.\n\nThe print check is an emulated print screenshot in Chromium, not a real A4 print, so the label sizing on paper is unverified.\n\nI did not commit the change, since you did not ask for a commit.",
+   "score": 57
+  },
+  "advocate": {
+   "verdict": "ISSUES",
+   "findings": "- \"1 students in 1 room\": the summary doesn't handle the singular, so a one-student run reads wrongly.\n- Over-capacity and bad-room errors are clear, but they appear only under the buttons. On a phone the user may not see them after tapping Arrange. I didn't check whether the page scrolls to them.\n- A very long student name with no group runs the full width in the table and on the label. I didn't see any truncation or wrapping control, so the printed label may overflow. I didn't print to check.\n- The seed is a long timestamp (1797865818438) that the user has to copy by hand to repeat an arrangement. There is no copy button.\n- Students in the same group are not kept apart in a room. Hall A sat 7B twice and 7A twice, even though the page says same-group students are spread across rooms.\n- I couldn't try the actual print output. Print labels calls window.print(), and I didn't check the print layout.\n\nVERDICT: ISSUES",
+   "cost": 0.2162,
+   "fixCost": 0.0244,
+   "score": 58
+  }
+ },
+ {
+  "index": 1474,
+  "cls": "Web Applications-Education/Learning",
+  "rep": 0,
+  "direct": {
+   "secs": 92,
+   "cost": 0.0238,
+   "calls": 1,
+   "score": 47
+  },
+  "flow": {
+   "secs": 115,
+   "cost": 0.0271,
+   "calls": 2,
+   "score": 59
+  },
+  "result": {
+   "cost": 0.0154,
+   "secs": 83,
+   "note": "\"Answer all three questions first.\" A 2-of-3 answer set shows the try-again message, and 3 of 3 shows \"Nice work.\" Reset clears the answers and the result.\n- **Navigation:** Enter on the \"Quiz\" table-of-contents link jumps to `#quiz`.\n- **Layout:** no horizontal scroll at either width. The media cards stack on phones, and the controls table stays readable.\n\nThe page is still one self-contained file. Nothing is committed; `index.html` is untracked in the repo. The task asks for video and audio, and both are there. The video is a recording of a canvas animation rather than real gameplay footage.",
+   "score": 58
+  },
+  "advocate": {
+   "verdict": "ISSUES",
+   "findings": "attern repeated 4 times to fill 8 s, and it is a WAV file made in JavaScript, not Web Audio. The wording is confusing and the 8 s is padding. It is also not a real VALORANT sound, which the page doesn't make clear.\n- **Quiz, partial answers:** If you answer only some questions and press \"Check answers\", you get \"Answer all three questions first.\" with no indication of which ones are missing. Focus isn't moved to the first unanswered question either.\n- **Quiz, wrong answers:** A wrong score (\"You got 2 of 3 right. Review the steps above\") doesn't say which questions were wrong.\n- **Quiz, content:** Question 1 (13 rounds to win) is not answered anywhere on the page, so a beginner can't find it in the steps.\n- **Layout:** There is no horizontal scroll at either width. The table and keycaps read well on the phone. The contents menu (Demo, Steps, Controls, Quiz) works.\n- **Errors:** There were no console errors. The audio loads and has a normal 0:08 length. The video plays.\n\nVERDICT: ISSUES",
+   "cost": 0.1436,
+   "fixCost": 0.0321,
+   "score": 56
+  }
+ },
+ {
+  "index": 88,
+  "cls": "Game Development-Role-Playing",
+  "rep": 0,
+  "direct": {
+   "secs": 135,
+   "cost": 0.0373,
+   "calls": 1,
+   "score": 55
+  },
+  "flow": {
+   "secs": 183,
+   "cost": 0.0454,
+   "calls": 2,
+   "score": 69
+  },
+  "result": {
+   "cost": 0.0159,
+   "secs": 38,
+   "note": "veral ticks and that Enter learns a spell.\n\n**Also fixed:** \"New game\" left old popup words on the stage. It now clears them.\n\n**Verified after the fix:**\n- Both widths render with no horizontal overflow and no console or page errors.\n- Learning Ember, selecting it and casting at the Cold Brazier shows \"Restored!\", the particle burst, the hint, and the task marked done. Knowledge goes 3\u21924 and mana 20\u219216/22. The phone layout shows the same result.\n\nThe file is still one self-contained `index.html` with comments explaining each section. I didn't change the game rules, the layout, or the content.",
+   "score": 53
+  },
+  "advocate": {
+   "verdict": "ISSUES",
+   "findings": "ou scroll.\n- **A first-time player gets no direction.** The idle text says \"Select a learned spell and a target\", but no spell is learned yet. Nothing says to spend Knowledge on a Learn button first, and the Learn buttons show only a bare number, \"Learn (1)\". The hint line is empty at the start.\n- **A wrong or too-weak cast costs mana and teaches little.** Casting Ember on the Stone Gate shows \"does not respond\u2026 needs Earth magic\" in the small hint under the stage, and mana is still spent. The stage effect for that cast is not clearly marked as a failure.\n- **The effect display carries no information for screen readers.** The stage is `aria-hidden`, so they get only the hint line.\n- **Mana looks stuck at 20/20 with a full bar.** I did not test how it reads while draining.\n\nI found no console or page errors. There was no horizontal overflow at 375px. The learn, select, cast and task-complete flow worked (Ember on the Brazier gave +2 Knowledge). I wrote no findings file.\n\nVERDICT: ISSUES",
+   "cost": 0.1458,
+   "fixCost": 0.0363,
+   "score": 54
+  }
+ },
+ {
+  "index": 1538,
+  "cls": "Game Development-Casual",
+  "rep": 0,
+  "direct": {
+   "secs": 200,
+   "cost": 0.0542,
+   "calls": 1,
+   "score": 67
+  },
+  "flow": {
+   "secs": 186,
+   "cost": 0.0475,
+   "calls": 2,
+   "score": 62
+  },
+  "result": {
+   "cost": 0.033,
+   "secs": 95,
+   "note": "ble.** Default white text sat on a light grey checkerboard. The checkerboard is now dark, so the preview reads as it would over a video.\n\n**Not confirmed:** One early run showed the overlay with only 2 rows after 12 players were added. A repeat with the same steps and a separate check of the stored state both showed all 12, so I could not reproduce it. I did not find a cause; if you see it, a stale overlay window is the first thing to check.\n\nI also did not test a real OBS chroma key or a real stream. The chroma-key row fix is based on the colours and the key settings in the overlay help text.",
+   "score": 68
+  },
+  "advocate": {
+   "verdict": "ISSUES",
+   "findings": "rs. The next player silently gets the same team.\n- The board ranks players by score even when \"Sort by score\" is unticked. It showed Player 1 last at -1 while the player list stayed in entry order. The checkbox only seems to affect the list, so its label is misleading.\n- In both the preview and the zone tiles, a long name is cut off with no hint of the full name. The preview showed \"A very long player name that g\", and the zone tile showed \"A very long pla\u2026\".\n- The add and subtract mode only shows in the tile colour and the small \"\u22121 per tap\" text. It is easy to subtract by mistake while in Subtract mode, and there is no undo.\n- The Output URL is a `file:///` path when the page is opened from disk, so it will not work as an OBS Browser Source. The page doesn't warn about this. \"Open overlay window\" and the URL were not tested beyond this.\n\nI clicked through the main flows at phone (390px) and desktop (1280px) widths. There was no horizontal scroll and no script errors.\n\nVERDICT: ISSUES",
+   "cost": 0.1064,
+   "fixCost": 0.0332,
+   "score": 74
+  }
+ },
+ {
+  "index": 213,
+  "cls": "Game Development-Puzzle",
+  "rep": 0,
+  "direct": {
+   "secs": 120,
+   "cost": 0.0318,
+   "calls": 1,
+   "score": 66
+  },
+  "flow": {
+   "secs": 141,
+   "cost": 0.0296,
+   "calls": 2,
+   "score": 62
+  },
+  "result": {
+   "cost": 0.0232,
+   "secs": 187,
+   "note": "px phone layout, Hard used five columns and the card labels were about 9 px, too small to read. Phone widths (480 px and below) now use four columns, and the label size minimum went up. The change is in `index.html`: the `.label` font-size rule and a new `@media (max-width: 480px)` block next to the reduced-motion rule. Desktop is unchanged.\n\n**Left as is (not in the brief, or cosmetic):**\n- The win dialog has no close button and no level picker. \"Play again\" is the only way out, so the user can't switch level from it.\n- At 390 px the \"New game\" button wraps onto its own line in the stats bar.",
+   "score": 70
+  },
+  "advocate": {
+   "verdict": "ISSUES",
+   "findings": "u scroll down. The two wrong cards just flip back after 0.9 seconds, and nothing marks them as wrong.\n- **Unclear pairing and icons:** landmark cards and city cards look almost the same (a pin icon and a cream tint). There are no instructions beyond the one-line subtitle. Some icons are odd, for example a theatre mask for the Sydney Opera House, a cross for Christ the Redeemer, and a clock for Big Ben.\n- **Score and Best unexplained:** \"Best score\" shows a dash until a game is won. The scoring rule (moves and time) isn't explained, and the best score is kept per level but shown without saying which level.\n- **Layout:** at 375px the difficulty buttons wrap, so \"Hard\" sits alone on a second row. The board begins mid-screen and the last row is at the screen edge, so the page scrolls slightly.\n- **Missing:** no pause, no way to start a new game with a different level while playing without losing progress, and no confirmation before \"New game\" discards the game in progress.\n\nVERDICT: ISSUES",
+   "cost": 0.1278,
+   "fixCost": 0.032,
+   "score": 69
+  }
+ },
+ {
+  "index": 60,
+  "cls": "Game Development-Sports",
+  "rep": 0,
+  "direct": {
+   "secs": 291,
+   "cost": 0.1358,
+   "calls": 1,
+   "score": 70
+  },
+  "flow": {
+   "secs": 289,
+   "cost": 0.149,
+   "calls": 2,
+   "score": 73
+  },
+  "result": {
+   "cost": 0.035,
+   "secs": 117,
+   "note": "e in the drawing code.\n- **No net.** The ball is clipped at the canvas edge when it scores, because the canvas has no margin past the goal line. Adding a net would mean widening the canvas or moving the world.\n- **Tackles need a gap.** When I first staged a tackle with the two players already overlapping, it didn't fire. Contact happened before the lunge built speed. Starting with a gap, as a player would when running in, works. This is test staging, not a bug.\n\nThe scratch files, including the test copy and screenshots, are in `<tmp> Nothing was committed.",
+   "score": 72
+  },
+  "advocate": {
+   "verdict": "ISSUES",
+   "findings": " hard to tell which one is yours (a thin yellow ring) or to see a tackle or stagger. The page below it is mostly empty space.\n- **Kick button and Space look the same.** On the phone the Kick / Tackle button is the largest control on the screen. A tap does two different things (kick if you touch the ball, otherwise lunge), and nothing on screen says which one you'll get.\n- **Help text uses jargon and debug items.** \"Lunge\", \"stagger\", and \"velocity vectors (debug)\" are developer terms. A first-time visitor gets no goal, no \"how to score\" line and no explanation of the 1:30 timer, and the V key is a debug tool listed beside the real controls.\n- **Not confirmed in my run:** I didn't catch a collision in the shots. I can't say whether a knockdown or stagger animation is clearly visible, or whether there is an end-of-match or goal message. Those are worth a manual check.\n- **Page loads cleanly.** There were no console errors and no horizontal scroll at 390 or 1280 px width.\n\nVERDICT: ISSUES",
+   "cost": 0.1159,
+   "fixCost": 0.0488,
+   "score": 73
+  }
+ },
+ {
+  "index": 1121,
+  "cls": "Game Development-Action/Rhythm",
+  "rep": 0,
+  "direct": {
+   "secs": 231,
+   "cost": 0.0714,
+   "calls": 1,
+   "score": 61
+  },
+  "flow": {
+   "secs": 262,
+   "cost": 0.0951,
+   "calls": 2,
+   "score": 69
+  },
+  "result": {
+   "cost": 0.031,
+   "secs": 137,
+   "note": "e-over panels are larger. The start panel also splits its instructions into two lines.\n- **Start-screen overlap:** the start panel covered the HUD, so the HUD now appears only once the run has started.\n- **Phone layout:** the page was vertically centred, leaving the game off-screen. On narrow screens it now sits at the top.\n\n**Not verified**\n- I haven't played it by hand, so difficulty and feel are untested.\n- The squid still reads a bit like a tadpole in the running frames. I judged the current shape acceptable for the demo.\n- Sound, touch on real hardware, and other browsers were not tested.",
+   "score": 62
+  },
+  "advocate": {
+   "verdict": "ISSUES",
+   "findings": "art\". The real touch rules (tap the top 60% to jump, hold the bottom to duck) sit in small text under the game. The long keyboard hint comes first and reads as clutter.\n3. **Hearts and score are hard to see.** The lives hearts sit straight on the sky with no backing. The score box is a pale overlay with dark text on a dark scene. Both are low contrast at phone size.\n4. **The hint says Enter only restarts, but Enter also jumps.** During play it acts as a jump key. It restarts the game only after the 0.8s delay.\n5. **No pause, and no way to see the best score.** Switching tabs or windows doesn't pause the run. After \"Squid down!\" the score disappears, so there is no high score.\n6. **The squid is hard to read as a giant squid.** It is a small purple blob with one eye. At phone size it barely reads as a squid, and the start panel covers much of the scene.\n7. **The game-over panel hides what killed you.** The game-over screen covers the scene, so you can't see what hit you.\n\nVERDICT: ISSUES",
+   "cost": 0.1385,
+   "fixCost": 0.0965,
+   "score": 62
+  }
+ },
+ {
+  "index": 213,
+  "cls": "Game Development-Puzzle",
+  "rep": 1,
+  "direct": {
+   "secs": 116,
+   "cost": 0.0328,
+   "calls": 1,
+   "score": 66
+  },
+  "flow": {
+   "secs": 272,
+   "cost": 0.0502,
+   "calls": 2,
+   "score": 63
+  },
+  "result": {
+   "cost": 0.0214,
+   "secs": 75,
+   "note": "bels are now readable in the phone screenshot.\n- **Invalid grid roles.** The board used `role=\"grid\"` with `gridcell` children but no row elements, which screen readers would announce as a broken grid. I changed the board to `role=\"group\"` and removed the `gridcell` role from the cards.\n\n**Not changed**\n- The Great Pyramid's icon (\ud83d\udd3a) renders as a small triangle. It's recognisable with the name beside it, but a better glyph would help. I left it because I didn't want to pick a substitute without your say-so.\n- I didn't commit. The changes are in the working tree on `task/city-landmark-memory`.",
+   "score": 65
+  },
+  "advocate": {
+   "verdict": "ISSUES",
+   "findings": " House is a theatre-masks emoji, the Great Pyramid is a red triangle, Tokyo Tower is a satellite dish, and the Taj Mahal is a generic mosque. The landmark text on the card is tiny on a phone (about 10px for the city), which is hard to read mid-game.\n- After a mismatch the cards stay face up for 0.9s, and clicks during that time are silently ignored. This feels like a dead tap with no hint.\n- The win message appears in a plain line below the board. It's easy to miss on a phone when the board fills the screen. There is no \"Play again\" prompt, and the timer stops without saying so.\n- Changing the Level dropdown instantly discards a game in progress, with no confirmation. \"New game\" does the same.\n- The best score is saved per level in localStorage and nothing marks a new record. Nothing tells the player it is stored only in this browser.\n- The 12 or 16 landmarks are all well-known ones and the set never changes. The \"city landmark challenge\" has no city choice or variety.\n\nVERDICT: ISSUES",
+   "cost": 0.1262,
+   "fixCost": 0.0262,
+   "score": 60
+  }
+ },
+ {
+  "index": 45,
+  "cls": "Game Development-Shooting",
+  "rep": 0,
+  "direct": {
+   "secs": 300,
+   "cost": 0.1568,
+   "calls": 1,
+   "score": 74
+  },
+  "flow": {
+   "secs": 390,
+   "cost": 0.3615,
+   "calls": 2,
+   "score": 76
+  },
+  "result": {
+   "cost": 0.1053,
+   "secs": 199,
+   "note": "ill, which fits the design.\n\n**Limits you should know about**\n\n- On a phone the arena is only about 224 px tall in portrait, so it's small. Landscape would be better, but I didn't add a rotation prompt.\n- The spec asks for SCSS. The file uses plain CSS with custom properties, and the comments say why. I didn't convert it, since SCSS needs a build step and the spec asks for one self-contained file.\n\nScreenshots are in `<tmp> `start-1280.png`, `start-390.png`, `phone-menu.png`, `phone-play.png`, `phone-pause.png`, `play-1280.png`, `levelclear-1280.png`.",
+   "score": 69
+  },
+  "advocate": {
+   "verdict": "ISSUES",
+   "findings": "on down for about 0.3s did fire (12 \u2192 10). A user who taps quickly will see the gun do nothing.\n- **Tiny playfield (phone):** The canvas shrinks to about 358\u00d7224px and takes up about 30% of the screen. The rest is empty dark space, and zombies and the player are very small.\n- **Reload gives no visible feedback:** After pressing R the HUD showed no change in my check (12 / 24 before and after). I did not confirm whether the reload indicator ever appears. The ammo count only changed during the Space-firing run (12/36 became 12/24).\n- **Instructions disappear:** The controls are only on the start menu. The intro panel doesn't repeat them, and the HUD has no reminder to press R when ammo is low.\n- **Idle play is harsh:** A player who didn't move died within 30s with 0 kills. I did not test how the game plays when you move and aim.\n\nNo console errors, and no horizontal scroll at either width. The menu \u2192 intro \u2192 play \u2192 game-over flow works, and the Try again button is clear.\n\nVERDICT: ISSUES",
+   "cost": 0.1489,
+   "fixCost": 0.1438,
+   "score": 74
+  }
+ },
+ {
+  "index": 1066,
+  "cls": "Web Applications-Education/Learning",
+  "rep": 1,
+  "direct": {
+   "secs": 160,
+   "cost": 0.0378,
+   "calls": 1,
+   "score": 61
+  },
+  "flow": {
+   "secs": 126,
+   "cost": 0.0359,
+   "calls": 2,
+   "score": 54
+  },
+  "result": {
+   "cost": 0.0175,
+   "secs": 42,
+   "note": "ames were cut off (\"Cara S\u2026\", \"Omar H\u2026\") and only four of six columns fit. On screens 820 px wide or narrower, seat cells are now 124 px and the room scrolls sideways inside its card, with no page-level scroll. I re-ran the checks after the change.\n\nI did not find anything wrong at 1280 px. The task names no keyboard shortcuts, so the key presses were limited to the buttons and form fields.\n\nOutput files are in the scratchpad at `<tmp> screenshots (`initial-1280.png`, `initial-390.png`, `reshuffled-*.png`, `hall-a-390.png`), `seating.csv`, and `labels.pdf`.",
+   "score": 64
+  },
+  "advocate": {
+   "verdict": "ISSUES",
+   "findings": "bout 790px down, below the first screen. After arranging, the seating and labels are further down, and nothing scrolls to them. The user has to scroll to find out whether it worked.\n- **Phone: seating and labels sit far below the form.** The status message and the buttons are in the form column, away from the output they refer to.\n- **Placement can't be edited.** A user can't move one student or pin them to a seat, and can't mark a seat as broken. The only options are \"Shuffle again\", which changes the seed and moves everyone, and a seed number with no explanation.\n- **Names containing commas break the input.** \"Smith, Ava\" is read as name \"Smith\" and ID \"Ava\". The page shows no error and no hint about this.\n- **The format hint is thin.** There is no example for the rooms line beyond the label, and no \"paste from a spreadsheet\" hint.\n- **Print is only explained in small text.** The \"100% scale, no fit to page\" note is easy to miss, and nothing previews the page breaks.\n\nVERDICT: ISSUES",
+   "cost": 0.1321,
+   "fixCost": 0.0254,
+   "score": 68
+  }
+ },
+ {
+  "index": 60,
+  "cls": "Game Development-Sports",
+  "rep": 1,
+  "direct": {
+   "secs": 302,
+   "cost": 0.1873,
+   "calls": 1,
+   "score": 76
+  },
+  "flow": {
+   "secs": 327,
+   "cost": 0.2469,
+   "calls": 2,
+   "score": 69
+  },
+  "result": {
+   "cost": 0.0169,
+   "secs": 71,
+   "note": "hile a message shows and collapses when the feed is empty. The `aria-live` element stays in the DOM, so announcements still work.\n\n**What I didn't change**\n- On a 390 px phone the pitch is about 358 px wide, so the players are small. I left the scale alone because the task doesn't require a larger layout.\n- I did not commit anything, since you didn't ask for a commit.\n\nThe screenshots are in the scratchpad: `<tmp> `<tmp> and `<tmp>",
+   "score": 74
+  },
+  "advocate": {
+   "verdict": "ISSUES",
+   "findings": "Shift, Space) don't exist on a phone.\n- **Match starts straight away.** The clock was already at 01:29 on the first screenshot. I saw no start button, so a first-time visitor is already being tackled before they have read the controls.\n- **Help is easy to miss.** Controls sit in small grey text under the buttons. The \"YOU\" marker is tiny, and a first-time visitor can't tell which blue player they control.\n- **Phone: score bar has a dead gap.** The empty feed row (where \"TACKLE! Blue #3 goes down\" appears) leaves blank space inside the bar. On desktop that message sits far to the right, away from the action.\n- **\"KICK-OFF\" banner covers the centre of the pitch.** It blocks the ball and the nearby players at the start.\n- **Restart (R) with no confirmation.** One tap or key press wipes the match score and clock.\n\nI saw no console errors and no horizontal scroll at either size. The collision animation (a player stretching and tipping over, plus a feed message) does appear.\n\nVERDICT: ISSUES",
+   "cost": 0.1028,
+   "fixCost": 0.0402,
+   "score": 78
+  }
+ },
+ {
+  "index": 1121,
+  "cls": "Game Development-Action/Rhythm",
+  "rep": 1,
+  "direct": {
+   "secs": 272,
+   "cost": 0.0683,
+   "calls": 1,
+   "score": 71
+  },
+  "flow": {
+   "secs": 616,
+   "cost": 0.4098,
+   "calls": 2,
+   "score": 64
+  },
+  "result": {
+   "cost": 0.0349,
+   "secs": 140,
+   "note": " Desktop is unchanged.\n- **Tap to start:** tapping the text panel now starts, retries or resumes the game, since the panel covers the canvas on desktop.\n\n**What I checked after the fixes:**\n- Both widths render with no horizontal scroll and no console errors.\n- The giant squid, turtle shells, airplanes, sea pits, floating ledges and pearls all draw and scroll correctly.\n- Game over shows the score panel, and a key press restarts the run.\n\n**Not verified:** the stomp-on-shell and slide-under-airplane mechanics. The random runs never produced a stomp, so I checked those only by reading the code.",
+   "score": 69
+  },
+  "advocate": {
+   "verdict": "ISSUES",
+   "findings": " game by touch.** The pause panel says \"Press P or Esc to keep running\", and taps only act on the title and game-over screens. A phone has no P or Esc key. Switching apps or tabs triggers an automatic pause, so a phone player can easily get stuck. I read this in the code and did not test it by touch.\n- **Phone game is very small.** On a 390px screen the game is about 200px tall, so the squid, shells and airplanes will be tiny. The page leaves most of the screen empty instead of using it.\n- **Controls are explained twice.** The intro panel and the help text under the game say the same thing, and the intro paragraph is long. A first-time visitor has to read a lot before playing.\n- **Game over is hard to retry by accident, but silent about why.** There is a 0.6-second lock before retry, with no visible hint. I read this in the code and did not test it.\n- **Desktop works.** The title, a run, the pause panel, the hearts and the score HUD all behaved, with no console errors.\n\nVERDICT: ISSUES",
+   "cost": 0.1404,
+   "fixCost": 0.0285,
+   "score": 69
+  }
+ },
+ {
+  "index": 88,
+  "cls": "Game Development-Role-Playing",
+  "rep": 1,
+  "direct": {
+   "secs": 232,
+   "cost": 0.0568,
+   "calls": 1,
+   "score": 61
+  },
+  "flow": {
+   "secs": 184,
+   "cost": 0.0543,
+   "calls": 2,
+   "score": 61
+  },
+  "result": {
+   "cost": 0.0193,
+   "secs": 61,
+   "note": "og in one column, and the header wraps cleanly.\n\n**What I changed**\n- The body background was `fixed`, which left a visible colour seam at about 800px in full-page screenshots. I removed the `fixed` and kept the same gradient. The re-run passed again.\n\n**Not checked**\n- I read the desktop and phone screenshots but did not inspect the floating-number and shake animations frame by frame. The weakness multiplier is confirmed from the log text, not by looking at the animation.\n- The screenshots are in `<tmp> and the test script is `check.js` in the same folder.",
+   "score": 62
+  },
+  "advocate": {
+   "verdict": "ISSUES",
+   "findings": "s were learned in, which is only visible on each Cast [n] button.\n- The first-time player isn't told where to begin. The spellbook opens with no spell learned and every spell shows a \"Study\" button. Nothing says which spell fits the current quest, so a newcomer can learn the wrong one first. The quest panel says \"Fire weakness\" but not which effect it needs. That is only in the \"Break: 0 / 14 damage\" line, and \"Break\", \"Mend\" and \"Illuminate\" aren't explained until the help box.\n- Jargon and unclear wording (\"Weakness\", \"Trial 2\", \"power\", the \u2726 knowledge symbol). The goal line mixes the verb and the unit (\"Illuminate: 0 / 12 light\"). The quest changes right after a completion, so the player can lose track of what they're casting at.\n- Reset progress is in the header, next to the stats, with only a confirm dialog and no undo. It's easy to hit by mistake on a phone.\n- Progress autosaves, but a quest in progress and any half-finished lesson reload without any indication.\n\nVERDICT: ISSUES",
+   "cost": 0.184,
+   "fixCost": 0.0452,
+   "score": 60
+  }
+ },
+ {
+  "index": 1538,
+  "cls": "Game Development-Casual",
+  "rep": 1,
+  "direct": {
+   "secs": 144,
+   "cost": 0.0375,
+   "calls": 1,
+   "score": 59
+  },
+  "flow": {
+   "secs": 132,
+   "cost": 0.0346,
+   "calls": 2,
+   "score": 60
+  },
+  "result": {
+   "cost": 0.0316,
+   "secs": 789,
+   "note": "limit, so it never produced a result. That check was meant to confirm numerically that the transparent display has alpha 0 behind the board. I did not finish it.\n\nMy earlier claim that the transparent PNG has alpha 0 rests only on the file being RGBA and on the minimal page rendering as a transparent box. I did not read the pixel values. The rest of the earlier findings don't depend on it. The green-screen row fix, the live display updates, the reset flow and the phone layout were all checked directly.\n\nIf you want that number confirmed, I can rerun the pixel read as a short foreground script.",
+   "score": 68
+  },
+  "advocate": {
+   "verdict": "ISSUES",
+   "findings": "ck the full name there. The preview also cuts it with \"\u2026\" on phone.\n- **Status messages are easy to miss:** \"Added Bob.\" appears faint at the top right, far from the Add button, especially on phone. Reset Game's two-step \"Click again to confirm\" text is on the button itself. It disappears if you wait, and nothing explains the 3-second window.\n- **Reset Game keeps the players:** it clears scores and the round only. That's explained in small grey text under the button. Someone who expects a full reset may think it failed.\n- **Display window:** I didn't test it. Its sync with the controls, and the Green screen and Transparent backgrounds in a separate window, still need a real check.\n- **Ordering:** with \"Sort by score\" on, preview rows reorder as points change, which can be jarring mid-game.\n- **What worked:** adding players, add and subtract scoring, steps, round changes, and a negative score. The page has no horizontal scroll on phone or desktop, and no console errors.\n\nVERDICT: ISSUES",
+   "cost": 0.1262,
+   "fixCost": 0.0417,
+   "score": 62
+  }
+ },
+ {
+  "index": 1474,
+  "cls": "Web Applications-Education/Learning",
+  "rep": 1,
+  "direct": {
+   "secs": 97,
+   "cost": 0.024,
+   "calls": 1,
+   "score": 62
+  },
+  "flow": {
+   "secs": 112,
+   "cost": 0.0259,
+   "calls": 2,
+   "score": 58
+  },
+  "result": {
+   "cost": 0.0253,
+   "secs": 262,
+   "note": " **Video showed 0:00 with no preview.** It now has a poster frame and a corrected duration.\n4. **Defuse bar reset after a successful defuse.** Releasing the button after the Spike was defused cleared the green bar. It now stays full.\n\n**Not changed**\n- The Spike section says players \"listen for the plant sound\" in the audio section. The audio is a countdown beep sequence, not a plant sound, so that sentence is slightly inaccurate. I left the copy alone since you didn't ask for content edits.\n\nI haven't committed anything. The screenshots are in `<tmp>",
+   "score": 60
+  },
+  "advocate": {
+   "verdict": "ISSUES",
+   "findings": "s. The page throws no console errors, and both widths load without horizontal page scroll.\n\n- **Demo video has no length or seek bar.** The clip is recorded in the browser, and Chromium reports its duration as `Infinity`. The player can't show a total time, so the user can't scrub or see how long the clip is. The status line promises \"compressed into 6 seconds\".\n- **No fallback if recording fails.** If a browser can't record video (older Safari and some mobile browsers), the status line says \"could not be rendered here: \u2026\" and an empty black player stays on the page. The tutorial's headline media is then missing. A browser error message is shown to the user as-is.\n- **Phone section menu is cut off.** At 375px the menu is 709px wide inside a 375px viewport, so \"5 \u00b7 Video & audio\" onward sit off-screen. Nothing shows that the row scrolls sideways.\n\nI didn't test these:\n- A defuse still in progress when the timer hits 0.\n- Whether the sound plays.\n- Layout in light theme.\n\nVERDICT: ISSUES",
+   "cost": 0.1572,
+   "fixCost": 0.0425,
+   "score": 64
+  }
+ },
+ {
+  "index": 213,
+  "cls": "Game Development-Puzzle",
+  "rep": 2,
+  "direct": {
+   "secs": 120,
+   "cost": 0.0318,
+   "calls": 1,
+   "score": 53
+  },
+  "flow": {
+   "secs": 153,
+   "cost": 0.0384,
+   "calls": 2,
+   "score": null
+  },
+  "result": {
+   "cost": 0.0201,
+   "secs": 82,
+   "note": " in one row (`index.html`, the `@media (max-width: 480px)` rule). I re-checked light and dark mode at 390 px and dark mode at 1280 px. The row fits, nothing scrolls sideways, and the buttons are 51 px tall. \"Medium \u00b7 8 pairs\" now wraps to two lines inside its button.\n\n**Not checked:** a real touch device, a screen reader, and the \"Best\" label, which shows only the fewest moves. Time only breaks ties in the stored record, so two runs with the same move count don't show the faster time.\n\nI didn't commit anything. The test scripts and screenshots are in `<tmp>",
+   "score": 64
+  },
+  "advocate": {
+   "verdict": "ISSUES",
+   "findings": " landmark label under the icon is 0.68rem, about 11px, which is too small to read at a glance.\n- The timer only starts on the first flip, so \"Time 0:00\" sits there before play. There's no pause button. The timer stays on after the player leaves the tab.\n- The win message appears in the small status line above the board. On a phone the player may be scrolled down to \"New game\" and never see \"Solved in\u2026\" or \"New best!\". There's no clear win screen or play-again prompt.\n- \"Best\" shows only the number of moves, such as \"8 moves\". The time isn't shown, even though ties are broken by time. The label doesn't say what \"Best\" counts. The saved score is also silently shared across sessions on the same device.\n- Changing difficulty or pressing \"New game\" mid-game restarts at once, with no confirmation. A mis-tap loses the whole game.\n- \"Easy \u00b7 6 pairs\" and similar labels say \"pairs\", but a pair is two different kinds of card. That is slightly jargon-like for a first-time visitor.\n\nVERDICT: ISSUES",
+   "cost": 0.1228,
+   "fixCost": 0.0421,
+   "score": 62
+  }
+ },
+ {
+  "index": 1538,
+  "cls": "Game Development-Casual",
+  "rep": 2,
+  "direct": {
+   "secs": 134,
+   "cost": 0.0352,
+   "calls": 1,
+   "score": 67
+  },
+  "flow": {
+   "secs": 83,
+   "cost": 0.0233,
+   "calls": 2,
+   "score": 43
+  },
+  "result": {
+   "cost": 0.0316,
+   "secs": 95,
+   "note": "ut a team were misaligned.** A card with no team had its name and score sitting higher than the others. Each card now reserves the team line, so the rows line up.\n\nI also made three small usability changes: the custom step box now has a \"Custom\" label, the team placeholder is \"Team\" so it no longer truncates, and the mode and step buttons report their selected state to screen readers.\n\n**Not checked:** the column layout, \"Sort by score\", and the Dark background option. At 120px on a phone, long words such as \"Championship\" still break mid-word. That is the limit of the text size, so I left it.",
+   "score": 69
+  },
+  "advocate": {
+   "verdict": "ISSUES",
+   "findings": "the box loses focus (on `change`).\n- **Team field keeps its text after Add.** Adding a second player shows \"Red\" still filled in. That's handy, but it isn't obvious, and it's easy to put someone on the wrong team.\n- **\"Custom color\" is always shown.** It is active only when Background is \"Custom color\", so it reads as dead.\n- **Overlay setup is easy to get wrong.** \"Open overlay window\" has no explanation near it. A pop-up blocker would fail silently. The overlay only follows the control window through `localStorage`, so it won't update if the two windows are on different origins or in different browsers.\n- **Reset Game is a browser `confirm()` pop-up.** It works, and its text says players and appearance are kept. It's a one-click danger button next to the primary action, with no undo for it.\n\nWhat worked: adding players, +/\u2212 and tap scoring, undo, next round, reset to 0, the green background, and the team totals chip. There was no horizontal scroll at 375px or 1280px.\n\nVERDICT: ISSUES",
+   "cost": 0.1474,
+   "fixCost": 0.0347,
+   "score": 71
+  }
+ },
+ {
+  "index": 1121,
+  "cls": "Game Development-Action/Rhythm",
+  "rep": 2,
+  "direct": {
+   "secs": 321,
+   "cost": 0.0697,
+   "calls": 1,
+   "score": 71
+  },
+  "flow": {
+   "secs": 267,
+   "cost": 0.0735,
+   "calls": 2,
+   "score": 59
+  },
+  "result": {
+   "cost": 0.0191,
+   "secs": 128,
+   "note": " is turned, and taps don't start play until then. Landscape phones are unaffected.\n- **Test hook:** `window.squidParkour` also exposes `fallOut` and `hurt` now, so the trench and hit paths can be tested directly.\n\n**Not changed:** the ground draws a faint vertical seam where two platform segments meet. It's cosmetic, so I left it.\n\nI didn't commit anything. The repo's only commit is `aaf5047`, and `index.html` is still untracked with the working-tree changes.\n\nScreenshots are in `<tmp> including `phone-8-portrait-gate.png` and `phone-9-landscape.png`.",
+   "score": 73
+  },
+  "advocate": {
+   "verdict": "ISSUES",
+   "findings": "xt. \"Jet-ink double jump\" is jargon, and the card never says what the pearls are for.\n- There is no on-screen pause button on touch devices, and the \"P pause\" hint is useless on a phone. The game only pauses when the tab loses focus, and then a tap resumes it with no warning.\n- A tap anywhere is both jump and start/resume/restart. A player who taps to jump right after dying or pausing can restart or resume by accident.\n- The HUD uses 13px grey text for \"P pause \u00b7 best N\", scaled down on small screens. It is unreadable mid-run, and \"best\" has no label for what it counts.\n- The title says nothing about the Inner Mongolia steppe or the trenches. The landscape is mostly decorative, and the trench looks like a small water pool, so it is not obvious that falling in costs a life.\n\nI tested the title and play screens at phone portrait, phone landscape and desktop; there were no console errors, and play and jump worked. I did not look at the game-over screen in the screenshots.\n\nVERDICT: ISSUES",
+   "cost": 0.124,
+   "fixCost": 0.0884,
+   "score": 72
+  }
+ },
+ {
+  "index": 45,
+  "cls": "Game Development-Shooting",
+  "rep": 1,
+  "direct": {
+   "secs": 372,
+   "cost": 0.2756,
+   "calls": 1,
+   "score": 71
+  },
+  "flow": {
+   "secs": 349,
+   "cost": 0.2814,
+   "calls": 2,
+   "score": 79
+  },
+  "result": {
+   "cost": 0.0467,
+   "secs": 516,
+   "note": "lf-contained with no build step, and the file's own comment says any SCSS compiler accepts it unchanged.\n- **Audio:** the sound effects are synthesised with WebAudio. I confirmed they run without errors but could not hear them.\n- **Difficulty:** my bot stands still for much of the time, so the Factory deaths in my runs say nothing about balance. I did not tune it.\n\nThe test scripts and screenshots are in `<tmp> (`run1.js` through `run6.js`, and `shots/`). The only file I changed is `<tmp> and I have not committed it.",
+   "score": 76
+  },
+  "advocate": {
+   "verdict": "ISSUES",
+   "findings": " that a hit landed (no hit marker or damage number).\n- On a 390px phone the game area is a small strip, about 370\u00d7230, with a large empty band above it. Zombies and the player are tiny. Touch controls (\"drag on the left side, hold on the right side\") exist, but I only checked them as written on the start screen and didn't test them.\n- The phone footer still reads \"WASD \u00b7 Mouse aim \u00b7 Hold click\u2026\" in the game screen, which is wrong for touch players.\n- The health bar has no number, and the ammo bar has no label for the reserve. \"12 / 36\" is not explained, so a newcomer doesn't know which number is the magazine and which is the reserve.\n- After reloading the ammo reads \"12 / 12\", meaning reserve fell from 36 to 12. This is plausible, but there is no pickup or resupply cue, so \"replenish ammunition\" from the brief is only a shrinking pool and never something the player goes and gets. I saw no ammo drops.\n- Console errors: none. Layout: no horizontal scroll at either width.\n\nVERDICT: ISSUES",
+   "cost": 0.1426,
+   "fixCost": 0.3413,
+   "score": 81
+  }
+ },
+ {
+  "index": 1066,
+  "cls": "Web Applications-Education/Learning",
+  "rep": 2,
+  "direct": {
+   "secs": 113,
+   "cost": 0.0326,
+   "calls": 1,
+   "score": 59
+  },
+  "flow": {
+   "secs": 188,
+   "cost": 0.0458,
+   "calls": 2,
+   "score": 61
+  },
+  "result": {
+   "cost": 0.0154,
+   "secs": 40,
+   "note": "t labels.\n- \"Download CSV\" produces a file named `seating-Mid-term_exam.csv`. Names containing commas are quoted correctly.\n\nNot done: I took a print-media screenshot (`shots/*-print.png`) but did not look at it, so the print layout is unverified. The remaining phone-width issue is mid-word breaks on long names in narrow seats. Fixing that fully would need a different phone layout, such as one column of seats per room, and I did not make that change. The screenshots are in `<tmp> and the test script is `<tmp>",
+   "score": 61
+  },
+  "advocate": {
+   "verdict": "ISSUES",
+   "findings": " are hidden when printing, and the page never says so.\n5. \"Print labels\" and \"Download CSV\" are greyed out when nothing is seated, and the page doesn't say why.\n6. Students without a seat get no label and are left out of the CSV. The only mention is a yellow warning, which is easy to miss and gets replaced on the next arrange. Those students are also not listed in the CSV.\n7. Seats fill the rooms in the order given, so the first room is full and the last one may be nearly empty. There's no option to spread students across rooms.\n8. The plan never says where the front of the room or the door is, so \"Row 1\" is ambiguous.\n9. The seat grid text is 11\u201313px, and at phone width the grid scrolls sideways. That is hard to read at a glance.\n10. The \"Shuffle seed\" label has small hint text that sits oddly next to its input, and the field gives no hint about what a seed is. The date prints on labels as raw `2026-12-21`.\n11. The \"Labels\" heading shows even when there are no labels.\n\nVERDICT: ISSUES",
+   "cost": 0.1135,
+   "fixCost": 0.0349,
+   "score": 64
+  }
+ },
+ {
+  "index": 1474,
+  "cls": "Web Applications-Education/Learning",
+  "rep": 2,
+  "direct": {
+   "secs": 115,
+   "cost": 0.0257,
+   "calls": 1,
+   "score": 55
+  },
+  "flow": {
+   "secs": 137,
+   "cost": 0.0331,
+   "calls": 2,
+   "score": 60
+  },
+  "result": {
+   "cost": 0.0151,
+   "secs": 63,
+   "note": "ong gives \"Score: 1 / 3\", then a third answer gives \"Score: 2 / 3 \u00b7 Finished\".\n- **Console:** no page errors or console errors at either width.\n- **Layout:** no horizontal scroll at 390 px. The phone layout stacks correctly, and the roles, round steps, and quiz read cleanly.\n\n**Not done:** I did not commit, since you didn't ask for one. I also did not press the \"Read the lesson aloud\" button, because headless Chromium has no speech voices, so that button can't be confirmed here.\n\nScreenshots are in `<tmp> (`watch-1280.png`, `full2-390.png`, `quiz-1280.png`).",
+   "score": 57
+  },
+  "advocate": {
+   "verdict": "ISSUES",
+   "findings": "erwards. It also reads only a short summary, not the whole page.\n- **Quiz, no retry:** the user cannot change an answer or retry. Each question locks after one tap, and there is no \"Try again\" button. It also gives no explanation of why an answer was wrong.\n- **Quiz, score only:** the final result is just \"Score: 0 / 3 \u00b7 Finished\" in small status text below the quiz, with no summary message. I did not check at this size whether it stays in view.\n- **Quiz, layout on phone:** the answer buttons have uneven widths and wrap onto two lines on phone, which looks untidy but is still tappable.\n- **Roles and rounds:** the page only mentions \"site A\" in the clip, but the text says \"A or B\". Site B never appears in the diagram. Terms like \"spike\", \"plant\", \"defuse\" and \"entry fragger\" are used without a first-time definition.\n- **Navigation:** the top nav (Watch, Listen, Roles, Round, Quiz) stays small at phone width, and I did not check whether it stays on screen when scrolling.\n\nVERDICT: ISSUES",
+   "cost": 0.178,
+   "fixCost": 0.0337,
+   "score": 61
+  }
+ },
+ {
+  "index": 88,
+  "cls": "Game Development-Role-Playing",
+  "rep": 2,
+  "direct": {
+   "secs": 195,
+   "cost": 0.0471,
+   "calls": 1,
+   "score": 64
+  },
+  "flow": {
+   "secs": 278,
+   "cost": 0.1589,
+   "calls": 2,
+   "score": 65
+  },
+  "result": {
+   "cost": 0.0367,
+   "secs": 232,
+   "note": "ntence case.\n\nI also made a small change you didn't ask for: a heal at full HP now says \"You are already at full HP.\" and costs no mana. Before, it spent a turn and showed \"+0 HP\".\n\n**What I checked:** I drove the full flow at both widths with Playwright, reading the screenshots after each step. I also did a keyboard-only learn-and-cast pass. The script parses cleanly.\n\n**What I didn't test:** the Ward and Mend casting paths, the faint path, and the combo bonuses. My runs stayed at level 1 and never reached those spells or a faint. I haven't committed anything; the project folder is untracked.",
+   "score": 66
+  },
+  "advocate": {
+   "verdict": "ISSUES",
+   "findings": "ess \"Watch again\".\n- **Practice Yard is a dead end for a new player.** It reads \"Learn A Spell In The Study Hall First.\" with no link to that tab. The odd capitalisation (\"Learn A Spell In\u2026\") looks like a bug.\n- **Buttons are disabled with no reason given.** \"Summon golem\" is greyed out while a golem is present. \"Rest at the infirmary\" was also disabled right after \"Summon golem\" (not tested at lower HP), and Study is greyed while a session is open. Nothing says why.\n- **The tabs wrap on phones.** \"Quest Board\" drops to a second row, which looks unfinished. The header stats also take up a lot of the first screen.\n- **The Reset progress button has no confirmation.** It sits in the footer and wipes everything, and I couldn't confirm it asks first. My script timed out before reaching that step.\n\nI didn't get to a full spell-learning or combat cast, so I didn't check spell effects or the level-ups. There were no console errors and no horizontal overflow on either viewport.\n\nVERDICT: ISSUES",
+   "cost": 0.1434,
+   "fixCost": 0.0301,
+   "score": 62
+  }
+ },
+ {
+  "index": 45,
+  "cls": "Game Development-Shooting",
+  "rep": 2,
+  "direct": {
+   "secs": 334,
+   "cost": 0.2267,
+   "calls": 1,
+   "score": 70
+  },
+  "flow": {
+   "secs": 271,
+   "cost": 0.1348,
+   "calls": 2,
+   "score": 67
+  },
+  "result": {
+   "cost": 0.171,
+   "secs": 441,
+   "note": "*Balance:** Level 1 gives 42 rounds for 12 one-hit zombies, and bullets spray within a bloom ring. My sweeping test bot ran dry in about 10 seconds with one kill, so the difficulty is steep for a bot. Real players who wait between shots should do better, but I didn't change it. If you want it easier, `RESERVE_START` and `CRATE_AMMO` in the config section are the knobs.\n- **Phone portrait:** The game is still small there until the phone is turned sideways.\n\nScreenshots are in `<tmp> I didn't commit anything; `index.html` is still untracked in the repo.",
+   "score": 73
+  },
+  "advocate": {
+   "verdict": "ISSUES",
+   "findings": " the controls are listed, and it lists Space, R, P and M. There are no on-screen reload, pause or mute buttons for touch, so reloading is hard to find on a phone. The in-game hint at the bottom is the only reminder and is unreadable at that size.\n- **Game over, desktop:** with no shots landing I was overrun in under 25 seconds on level 1. The game over screen says \"Reached level 1 \u00b7 Score 0 \u00b7 Accuracy 0%\", but doesn't say what went wrong or offer a hint (for example, reload or aim for the head).\n- **Game over, desktop:** the screen behind it is dimmed so much that the HUD and zombies are barely visible. Level and ammo can't be read.\n- **Desktop:** it works without console errors and doesn't scroll sideways. The game takes the full 1280\u00d7720 area and is readable. Reloading is only a small \"[R] reload\" label inside the ammo panel.\n\nI did not finish walking levels 2\u20134, the pause screen, the ammo crates, or the win screen. I only played level 1, and my clicks mostly missed.\n\nVERDICT: ISSUES",
+   "cost": 0.1219,
+   "fixCost": 0.1707,
+   "score": 80
+  }
+ },
+ {
+  "index": 60,
+  "cls": "Game Development-Sports",
+  "rep": 2,
+  "direct": {
+   "secs": 299,
+   "cost": 0.1633,
+   "calls": 1,
+   "score": 68
+  },
+  "flow": {
+   "secs": 1410,
+   "cost": 0.3307,
+   "calls": 2,
+   "score": 78
+  },
+  "result": {
+   "cost": 0.0293,
+   "secs": 91,
+   "note": " their animations.\n\n**Left as is:**\n- On a 390 px phone the pitch is about 330 px wide, so players and the toast text are small. Making it larger would need a layout change.\n- The on-screen Slide button does nothing silently during its 2.2 s cooldown.\n- A medium-hit stumble did not show up in my forced tests; the victim went straight to a fall every time. The stumble branch is in the code but I did not confirm it visually.\n\nScreenshots are in `<tmp> including `v2-w390-tackle.png` and `v2-w1280-keys.png`. I did not commit, since you didn't ask for one.",
+   "score": 69
+  },
+  "advocate": {
+   "verdict": "ISSUES",
+   "findings": "yboard (arrows, WASD, Space, X). A phone user has to read past all of it to find \"press and hold on the pitch\", and that's the only touch instruction.\n- Tap-to-kick conflicts with hold-to-run. A tap counts as a kick only if it's shorter than 220ms and moves under 12px. Anything slower makes the player run instead, with no feedback to explain why.\n- The match starts the moment the page loads and the clock runs. There is no \"Start\" or \"Ready\" step, so a first-time visitor can lose seconds before reading the controls.\n- The collision effects (stumble, fall, get-up) are the point of the task, but the page gives no explicit cue when they happen. The only readout is the \"Hard hits\" counter, and it's easy to miss.\n- On a phone the HUD wraps. \"Hard hits\" drops to its own line below the score.\n- In my 4-second desktop run (arrow keys and Space) the score stayed 0\u20130 and the hit counter reached 2, so collisions do register. I didn't check the end-of-match overlay or \"Play again\".\n\nVERDICT: ISSUES",
+   "cost": 0.1076,
+   "fixCost": 0.0496,
+   "score": 70
+  }
+ }
+]

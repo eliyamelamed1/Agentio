@@ -42,9 +42,8 @@ test('Every caught_by id exists in a checklist; every checklist id is used by a 
 
 test('Coverage is derived from what the reviewer receives: the role of the class and the guides it links', { timeout: 600000 }, () => {
   const n = now(); const byId = (id) => n.coverage.cases.find((c) => c.id === id);
-  const plan = byId('plan-no-acceptance'); assert.ok(plan.files.some((f) => /agents\/definition-checker\.md$/.test(f)), plan.files.join(', '));
+  const plan = byId('plan-no-acceptance'); assert.ok(plan.files.some((f) => /agents\/codebase-owner\.md$/.test(f)), plan.files.join(', '));
   assert.ok(plan.files.some((f) => /skills\/task-definition\/SKILL\.md$/.test(f)), 'linked guide: ' + plan.files.join(', '));
-  assert.ok(!plan.files.some((f) => /codebase-owner/.test(f)), 'a plan critic does not get the code reviewer\'s file');
 });
 
 test('Weakening a checklist guide lowers the score and names the missed case: one checklist line deleted', { timeout: 600000 }, () => {
