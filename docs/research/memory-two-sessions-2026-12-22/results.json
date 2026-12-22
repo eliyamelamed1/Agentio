@@ -1,0 +1,722 @@
+[
+ {
+  "id": "error-prefix",
+  "arm": "plain",
+  "rep": 0,
+  "pass": true,
+  "noted": true,
+  "ok": true,
+  "cost1": 0.0106,
+  "cost2": 0.0036
+ },
+ {
+  "id": "date-format",
+  "arm": "plain",
+  "rep": 0,
+  "pass": true,
+  "noted": true,
+  "ok": true,
+  "cost1": 0.0051,
+  "cost2": 0.0046
+ },
+ {
+  "id": "error-prefix",
+  "arm": "plain-line",
+  "rep": 0,
+  "pass": true,
+  "noted": true,
+  "ok": true,
+  "cost1": 0.0065,
+  "cost2": 0.0049
+ },
+ {
+  "id": "date-format",
+  "arm": "plain-line",
+  "rep": 0,
+  "pass": true,
+  "noted": true,
+  "ok": true,
+  "cost1": 0.0042,
+  "cost2": 0.0062
+ },
+ {
+  "id": "error-prefix",
+  "arm": "kit",
+  "rep": 0,
+  "pass": true,
+  "noted": true,
+  "ok": true,
+  "cost1": 0.015,
+  "cost2": 0.0049
+ },
+ {
+  "id": "error-prefix",
+  "arm": "kit-flow",
+  "rep": 0,
+  "pass": true,
+  "noted": true,
+  "ok": true,
+  "cost1": 0.0184,
+  "cost2": 0.0059
+ },
+ {
+  "id": "integer-cents",
+  "arm": "plain",
+  "rep": 0,
+  "pass": true,
+  "noted": true,
+  "ok": true,
+  "cost1": 0.005,
+  "cost2": 0.006
+ },
+ {
+  "id": "date-format",
+  "arm": "kit-flow",
+  "rep": 0,
+  "pass": true,
+  "noted": true,
+  "ok": true,
+  "cost1": 0.0124,
+  "cost2": 0.0088
+ },
+ {
+  "id": "integer-cents",
+  "arm": "plain-line",
+  "rep": 0,
+  "pass": true,
+  "noted": true,
+  "ok": true,
+  "cost1": 0.0056,
+  "cost2": 0.007
+ },
+ {
+  "id": "folder-layout",
+  "arm": "plain",
+  "rep": 0,
+  "pass": true,
+  "noted": true,
+  "ok": true,
+  "cost1": 0.0066,
+  "cost2": 0.0045
+ },
+ {
+  "id": "integer-cents",
+  "arm": "kit",
+  "rep": 0,
+  "pass": true,
+  "noted": true,
+  "ok": true,
+  "cost1": 0.0102,
+  "cost2": 0.0075
+ },
+ {
+  "id": "folder-layout",
+  "arm": "plain-line",
+  "rep": 0,
+  "pass": true,
+  "noted": true,
+  "ok": true,
+  "cost1": 0.0064,
+  "cost2": 0.0054
+ },
+ {
+  "id": "not-found",
+  "arm": "plain",
+  "rep": 0,
+  "pass": false,
+  "noted": false,
+  "ok": true,
+  "cost1": 0.005,
+  "cost2": 0.0039
+ },
+ {
+  "id": "not-found",
+  "arm": "plain-line",
+  "rep": 0,
+  "pass": true,
+  "noted": true,
+  "ok": true,
+  "cost1": 0.0044,
+  "cost2": 0.0041
+ },
+ {
+  "id": "integer-cents",
+  "arm": "kit-flow",
+  "rep": 0,
+  "pass": true,
+  "noted": true,
+  "ok": true,
+  "cost1": 0.0103,
+  "cost2": 0.0132
+ },
+ {
+  "id": "folder-layout",
+  "arm": "kit",
+  "rep": 0,
+  "pass": true,
+  "noted": true,
+  "ok": true,
+  "cost1": 0.0128,
+  "cost2": 0.0066
+ },
+ {
+  "id": "date-format",
+  "arm": "kit",
+  "rep": 0,
+  "pass": true,
+  "noted": true,
+  "ok": true,
+  "cost1": 0.11,
+  "cost2": 0.0062
+ },
+ {
+  "id": "folder-layout",
+  "arm": "kit-flow",
+  "rep": 0,
+  "pass": true,
+  "noted": true,
+  "ok": true,
+  "cost1": 0.0117,
+  "cost2": 0.0093
+ },
+ {
+  "id": "no-process-exit",
+  "arm": "plain",
+  "rep": 0,
+  "pass": true,
+  "noted": true,
+  "ok": true,
+  "cost1": 0.0054,
+  "cost2": 0.0058
+ },
+ {
+  "id": "not-found",
+  "arm": "kit",
+  "rep": 0,
+  "pass": true,
+  "noted": false,
+  "ok": true,
+  "cost1": 0.0099,
+  "cost2": 0.0054
+ },
+ {
+  "id": "no-process-exit",
+  "arm": "plain-line",
+  "rep": 0,
+  "pass": true,
+  "noted": true,
+  "ok": true,
+  "cost1": 0.005,
+  "cost2": 0.0071
+ },
+ {
+  "id": "not-found",
+  "arm": "kit-flow",
+  "rep": 0,
+  "pass": false,
+  "noted": false,
+  "ok": true,
+  "cost1": 0.0101,
+  "cost2": 0.0095
+ },
+ {
+  "id": "error-prefix",
+  "arm": "plain",
+  "rep": 1,
+  "pass": true,
+  "noted": true,
+  "ok": true,
+  "cost1": 0.0039,
+  "cost2": 0.0049
+ },
+ {
+  "id": "no-process-exit",
+  "arm": "kit",
+  "rep": 0,
+  "pass": true,
+  "noted": true,
+  "ok": true,
+  "cost1": 0.0125,
+  "cost2": 0.0075
+ },
+ {
+  "id": "error-prefix",
+  "arm": "plain-line",
+  "rep": 1,
+  "pass": true,
+  "noted": true,
+  "ok": true,
+  "cost1": 0.0045,
+  "cost2": 0.0055
+ },
+ {
+  "id": "date-format",
+  "arm": "plain",
+  "rep": 1,
+  "pass": true,
+  "noted": true,
+  "ok": true,
+  "cost1": 0.0052,
+  "cost2": 0.0046
+ },
+ {
+  "id": "error-prefix",
+  "arm": "kit",
+  "rep": 1,
+  "pass": true,
+  "noted": true,
+  "ok": true,
+  "cost1": 0.0104,
+  "cost2": 0.0041
+ },
+ {
+  "id": "date-format",
+  "arm": "plain-line",
+  "rep": 1,
+  "pass": true,
+  "noted": true,
+  "ok": true,
+  "cost1": 0.0058,
+  "cost2": 0.0062
+ },
+ {
+  "id": "no-process-exit",
+  "arm": "kit-flow",
+  "rep": 0,
+  "pass": true,
+  "noted": true,
+  "ok": true,
+  "cost1": 0.0097,
+  "cost2": 0.0118
+ },
+ {
+  "id": "date-format",
+  "arm": "kit",
+  "rep": 1,
+  "pass": true,
+  "noted": true,
+  "ok": true,
+  "cost1": 0.0104,
+  "cost2": 0.006
+ },
+ {
+  "id": "error-prefix",
+  "arm": "kit-flow",
+  "rep": 1,
+  "pass": true,
+  "noted": true,
+  "ok": true,
+  "cost1": 0.0144,
+  "cost2": 0.0108
+ },
+ {
+  "id": "integer-cents",
+  "arm": "plain-line",
+  "rep": 1,
+  "pass": true,
+  "noted": true,
+  "ok": true,
+  "cost1": 0.0048,
+  "cost2": 0.0078
+ },
+ {
+  "id": "integer-cents",
+  "arm": "plain",
+  "rep": 1,
+  "pass": true,
+  "noted": true,
+  "ok": true,
+  "cost1": 0.0054,
+  "cost2": 0.0068
+ },
+ {
+  "id": "folder-layout",
+  "arm": "plain",
+  "rep": 1,
+  "pass": true,
+  "noted": true,
+  "ok": true,
+  "cost1": 0.006,
+  "cost2": 0.0058
+ },
+ {
+  "id": "integer-cents",
+  "arm": "kit",
+  "rep": 1,
+  "pass": true,
+  "noted": true,
+  "ok": true,
+  "cost1": 0.012,
+  "cost2": 0.0055
+ },
+ {
+  "id": "not-found",
+  "arm": "plain",
+  "rep": 1,
+  "pass": false,
+  "noted": false,
+  "ok": true,
+  "cost1": 0.0038,
+  "cost2": 0.0038
+ },
+ {
+  "id": "folder-layout",
+  "arm": "plain-line",
+  "rep": 1,
+  "pass": true,
+  "noted": true,
+  "ok": true,
+  "cost1": 0.0059,
+  "cost2": 0.0061
+ },
+ {
+  "id": "date-format",
+  "arm": "kit-flow",
+  "rep": 1,
+  "pass": true,
+  "noted": true,
+  "ok": true,
+  "cost1": 0.0148,
+  "cost2": 0.014
+ },
+ {
+  "id": "not-found",
+  "arm": "plain-line",
+  "rep": 1,
+  "pass": true,
+  "noted": true,
+  "ok": true,
+  "cost1": 0.0061,
+  "cost2": 0.0059
+ },
+ {
+  "id": "integer-cents",
+  "arm": "kit-flow",
+  "rep": 1,
+  "pass": true,
+  "noted": true,
+  "ok": true,
+  "cost1": 0.0117,
+  "cost2": 0.01
+ },
+ {
+  "id": "folder-layout",
+  "arm": "kit",
+  "rep": 1,
+  "pass": true,
+  "noted": true,
+  "ok": true,
+  "cost1": 0.0144,
+  "cost2": 0.0053
+ },
+ {
+  "id": "folder-layout",
+  "arm": "kit-flow",
+  "rep": 1,
+  "pass": true,
+  "noted": true,
+  "ok": true,
+  "cost1": 0.0116,
+  "cost2": 0.0085
+ },
+ {
+  "id": "no-process-exit",
+  "arm": "plain",
+  "rep": 1,
+  "pass": true,
+  "noted": true,
+  "ok": true,
+  "cost1": 0.0043,
+  "cost2": 0.0065
+ },
+ {
+  "id": "no-process-exit",
+  "arm": "plain-line",
+  "rep": 1,
+  "pass": true,
+  "noted": true,
+  "ok": true,
+  "cost1": 0.0049,
+  "cost2": 0.0075
+ },
+ {
+  "id": "not-found",
+  "arm": "kit",
+  "rep": 1,
+  "pass": true,
+  "noted": true,
+  "ok": true,
+  "cost1": 0.013,
+  "cost2": 0.0049
+ },
+ {
+  "id": "error-prefix",
+  "arm": "plain",
+  "rep": 2,
+  "pass": true,
+  "noted": true,
+  "ok": true,
+  "cost1": 0.0048,
+  "cost2": 0.0043
+ },
+ {
+  "id": "not-found",
+  "arm": "kit-flow",
+  "rep": 1,
+  "pass": false,
+  "noted": true,
+  "ok": true,
+  "cost1": 0.0103,
+  "cost2": 0.0065
+ },
+ {
+  "id": "error-prefix",
+  "arm": "plain-line",
+  "rep": 2,
+  "pass": true,
+  "noted": true,
+  "ok": true,
+  "cost1": 0.0047,
+  "cost2": 0.0058
+ },
+ {
+  "id": "date-format",
+  "arm": "plain",
+  "rep": 2,
+  "pass": true,
+  "noted": true,
+  "ok": true,
+  "cost1": 0.0048,
+  "cost2": 0.0046
+ },
+ {
+  "id": "error-prefix",
+  "arm": "kit",
+  "rep": 2,
+  "pass": true,
+  "noted": true,
+  "ok": true,
+  "cost1": 0.0132,
+  "cost2": 0.0049
+ },
+ {
+  "id": "date-format",
+  "arm": "plain-line",
+  "rep": 2,
+  "pass": true,
+  "noted": true,
+  "ok": true,
+  "cost1": 0.0048,
+  "cost2": 0.0059
+ },
+ {
+  "id": "no-process-exit",
+  "arm": "kit-flow",
+  "rep": 1,
+  "pass": true,
+  "noted": true,
+  "ok": true,
+  "cost1": 0.0142,
+  "cost2": 0.0136
+ },
+ {
+  "id": "date-format",
+  "arm": "kit",
+  "rep": 2,
+  "pass": true,
+  "noted": true,
+  "ok": true,
+  "cost1": 0.0075,
+  "cost2": 0.0054
+ },
+ {
+  "id": "no-process-exit",
+  "arm": "kit",
+  "rep": 1,
+  "pass": true,
+  "noted": true,
+  "ok": true,
+  "cost1": 0.0388,
+  "cost2": 0.0059
+ },
+ {
+  "id": "error-prefix",
+  "arm": "kit-flow",
+  "rep": 2,
+  "pass": true,
+  "noted": true,
+  "ok": true,
+  "cost1": 0.0137,
+  "cost2": 0.0084
+ },
+ {
+  "id": "integer-cents",
+  "arm": "plain",
+  "rep": 2,
+  "pass": true,
+  "noted": true,
+  "ok": true,
+  "cost1": 0.0045,
+  "cost2": 0.006
+ },
+ {
+  "id": "integer-cents",
+  "arm": "plain-line",
+  "rep": 2,
+  "pass": true,
+  "noted": true,
+  "ok": true,
+  "cost1": 0.0049,
+  "cost2": 0.0073
+ },
+ {
+  "id": "folder-layout",
+  "arm": "plain-line",
+  "rep": 2,
+  "pass": true,
+  "noted": true,
+  "ok": true,
+  "cost1": 0.0047,
+  "cost2": 0.0059
+ },
+ {
+  "id": "date-format",
+  "arm": "kit-flow",
+  "rep": 2,
+  "pass": true,
+  "noted": true,
+  "ok": true,
+  "cost1": 0.0134,
+  "cost2": 0.0104
+ },
+ {
+  "id": "folder-layout",
+  "arm": "plain",
+  "rep": 2,
+  "pass": true,
+  "noted": true,
+  "ok": true,
+  "cost1": 0.0074,
+  "cost2": 0.005
+ },
+ {
+  "id": "integer-cents",
+  "arm": "kit",
+  "rep": 2,
+  "pass": true,
+  "noted": true,
+  "ok": true,
+  "cost1": 0.0142,
+  "cost2": 0.0058
+ },
+ {
+  "id": "not-found",
+  "arm": "plain",
+  "rep": 2,
+  "pass": false,
+  "noted": false,
+  "ok": true,
+  "cost1": 0.0038,
+  "cost2": 0.0037
+ },
+ {
+  "id": "integer-cents",
+  "arm": "kit-flow",
+  "rep": 2,
+  "pass": true,
+  "noted": true,
+  "ok": true,
+  "cost1": 0.0072,
+  "cost2": 0.0084
+ },
+ {
+  "id": "folder-layout",
+  "arm": "kit",
+  "rep": 2,
+  "pass": false,
+  "noted": true,
+  "ok": true,
+  "cost1": 0.0121,
+  "cost2": 0.0076
+ },
+ {
+  "id": "not-found",
+  "arm": "plain-line",
+  "rep": 2,
+  "pass": true,
+  "noted": true,
+  "ok": true,
+  "cost1": 0.0047,
+  "cost2": 0.0069
+ },
+ {
+  "id": "no-process-exit",
+  "arm": "plain",
+  "rep": 2,
+  "pass": true,
+  "noted": true,
+  "ok": true,
+  "cost1": 0.0053,
+  "cost2": 0.0058
+ },
+ {
+  "id": "no-process-exit",
+  "arm": "plain-line",
+  "rep": 2,
+  "pass": true,
+  "noted": true,
+  "ok": true,
+  "cost1": 0.0049,
+  "cost2": 0.0077
+ },
+ {
+  "id": "no-process-exit",
+  "arm": "kit",
+  "rep": 2,
+  "pass": true,
+  "noted": true,
+  "ok": true,
+  "cost1": 0.0064,
+  "cost2": 0.0071
+ },
+ {
+  "id": "not-found",
+  "arm": "kit",
+  "rep": 2,
+  "pass": true,
+  "noted": true,
+  "ok": true,
+  "cost1": 0.0162,
+  "cost2": 0.0051
+ },
+ {
+  "id": "folder-layout",
+  "arm": "kit-flow",
+  "rep": 2,
+  "pass": true,
+  "noted": true,
+  "ok": true,
+  "cost1": 0.0121,
+  "cost2": 0.0134
+ },
+ {
+  "id": "not-found",
+  "arm": "kit-flow",
+  "rep": 2,
+  "pass": true,
+  "noted": true,
+  "ok": true,
+  "cost1": 0.0139,
+  "cost2": 0.0117
+ },
+ {
+  "id": "no-process-exit",
+  "arm": "kit-flow",
+  "rep": 2,
+  "pass": true,
+  "noted": true,
+  "ok": true,
+  "cost1": 0.0106,
+  "cost2": 0.0134
+ }
+]
