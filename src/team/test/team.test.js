@@ -10,22 +10,16 @@ const read = (f) => fs.readFileSync(f, 'utf8');
 const roles = T.listRoles();
 const TABLE = T.loadTable();
 
-const SIX = ['builder', 'codebase-owner', 'definition-checker', 'research-auditor', 'researcher', 'user-advocate'];
+const SIX = ['codebase-owner', 'research-auditor', 'researcher', 'user-advocate']; // four since the builder and the definition checker went
 const REMOVED = ['backend-engineer', 'ceo', 'cto', 'frontend-engineer', 'kit-keeper', 'knowledge-lead', 'miss-investigator', 'orchestrator', 'product',
   'project-manager', 'qa-explorer', 'quality-lead', 'staging-patrol', 'tester', 'token-keeper', 'ui-ux-designer', 'ux-researcher'];
-test('Exactly six sub-agents; each names a model and an effort from the table, except the builder, whose model comes per task from the table', () => {
+test('Exactly four sub-agents; each names a model and an effort from the table', () => {
   assert.deepEqual(roles.map((r) => r.name), SIX);
   const pairs = Object.values(TABLE.tiers).map((r) => r.model + '/' + r.effort);
-  for (const r of roles.filter((x) => x.name !== 'builder')) {
+  for (const r of roles) {
     assert.ok(r.model && r.effort, r.name + ' has model and effort');
     assert.ok(pairs.includes(r.model + '/' + r.effort), r.name + ': ' + r.model + '/' + r.effort + ' is a row of models.json');
   }
-  const b = roles.find((r) => r.name === 'builder');
-  assert.equal(b.meta.model, undefined, 'the builder has no fixed model: the spawn passes the task\'s model'); assert.equal(b.meta.effort, undefined);
-  assert.match(read(path.join(ROOT, 'src', 'team', 'README.md')), /\| builder \| [^|]+ \| per task \(MODELS\.md\) \|/);
-  // A role with only one of the two is still an error.
-  const d = TMP.make('roles-'); fs.writeFileSync(path.join(d, 'x.md'), '---\nname: x\ndescription: Spawn to do x when y happens, in its own context, for this one test case.\ntools: Read\nmodel: opus\napplies: any task\n---\nbody\n');
-  assert.match(T.checkRoles(d).join('\n'), /x: needs both a model and an effort, or neither/);
 });
 test('Every agent description says when to spawn it; no agent is auto-delegated by its description alone', () => {
   for (const r of roles) assert.match(r.description, /^Spawn\b/, r.name + ': ' + r.description);
@@ -42,13 +36,13 @@ test('Every role has valid frontmatter: name = file name, one-line description u
   }
   assert.deepEqual(T.checkRoles(), []);
 });
-test('Reviewers and builders are marked, so the independence check can use them', () => {
+test('Reviewers are marked', () => {
   const by = (n) => roles.find((r) => r.name === n);
-  assert.ok(by('codebase-owner').reviews.includes('code')); assert.ok(by('definition-checker').reviews.includes('plan'));
-  assert.ok(by('research-auditor').reviews.includes('result')); assert.deepEqual(by('researcher').reviews, []); assert.ok(by('builder').writes.includes('code'));
-  assert.deepEqual(by('builder').reviews, []); assert.ok(by('builder').writes.includes('tests')); assert.ok(by('codebase-owner').reviews.includes('tests'));
+  assert.ok(by('codebase-owner').reviews.includes('code')); assert.ok(by('codebase-owner').reviews.includes('plan'));
+  assert.ok(by('research-auditor').reviews.includes('result')); assert.deepEqual(by('researcher').reviews, []);
+  assert.ok(by('codebase-owner').reviews.includes('tests'));
   assert.deepEqual(by('user-advocate').reviews, ['page']); assert.deepEqual(by('researcher').writes, ['result']);
-  assert.deepEqual(roles.filter((r) => r.reviews.length).map((r) => r.name), ['codebase-owner', 'definition-checker', 'research-auditor', 'user-advocate']);
+  assert.deepEqual(roles.filter((r) => r.reviews.length).map((r) => r.name), ['codebase-owner', 'research-auditor', 'user-advocate']);
 });
 test('A task with no model on its card falls back to the table; the card value wins; unknown kind gets the default', () => {
   assert.deepEqual(T.modelFor({ size: 'S' }), { model: 'sonnet', effort: 'high', tier: 'build', source: 'size' });
@@ -103,16 +97,16 @@ test('Item 2: no role both writes and reviews a class, every class has a reviewe
   assert.deepEqual(T.checkClasses(), []);
   for (const c of T.CLASSES) assert.ok(roles.some((r) => r.reviews.includes(c) && !r.writes.includes(c)), c + ' has a reviewer that does not write it');
   for (const c of T.CLASSES) assert.ok(roles.some((r) => r.reviews.includes(c) && !r.writes.length), c + ' has a reviewer that writes nothing');
-  const bad = roles.map((r) => (r.name === 'builder' ? Object.assign({}, r, { reviews: ['code'] }) : r));
-  assert.match(T.checkClasses(bad).join('\n'), /class code: builder both write and review it/);
+  const bad = roles.map((r) => (r.name === 'codebase-owner' ? Object.assign({}, r, { writes: ['code'] }) : r));
+  assert.match(T.checkClasses(bad).join('\n'), /class code: codebase-owner both write and review it/);
   assert.match(T.checkClasses(roles.map((r) => Object.assign({}, r, { reviews: r.reviews.filter((c) => c !== 'page') }))).join('\n'), /class page: no role reviews it/);
   const rj = JSON.parse(read(path.join(ROOT, 'src', 'team', 'roles.json'))).roles;
-  assert.deepEqual(Object.keys(rj), SIX); assert.deepEqual(rj.builder, { writes: ['code', 'tests'], reviews: [] });
+  assert.deepEqual(Object.keys(rj), SIX);
 });
 test('Item 6: every role that reviews a class with a record file has the Write tool', () => {
   for (const r of roles.filter((x) => x.reviews.some((c) => T.RECORDED.includes(c)))) assert.ok(r.tools.includes('Write'), r.name);
   assert.ok(roles.find((r) => r.name === 'user-advocate').tools.includes('Write'), 'the user advocate records its findings');
-  for (const n of ['codebase-owner', 'definition-checker', 'user-advocate']) assert.equal(roles.find((r) => r.name === n).tools.includes('Edit'), false, n + ': a reviewer writes only its record');
+  for (const n of ['codebase-owner', 'user-advocate']) assert.equal(roles.find((r) => r.name === n).tools.includes('Edit'), false, n + ': a reviewer writes only its record');
 });
 test('Item 12: the repo\'s own agentio.config.json has every key the example has', () => {
   const ex = JSON.parse(read(path.join(ROOT, 'agentio.config.example.json'))); const own = JSON.parse(read(path.join(ROOT, 'agentio.config.json')));
@@ -137,10 +131,10 @@ test('No removed role is named as a role where the kit tells an agent what to do
   const named = new RegExp('\\b(' + REMOVED.filter((n) => n.includes('-')).join('|') + ')\\b|`(' + REMOVED.join('|') + ')`|\\b(CTO|CEO)\\b|22 roles');
   for (const f of files) assert.doesNotMatch(read(path.join(ROOT, f)), named, f);
 });
-test('Every agent but the builder has a model in its own file; the builder has none (a reviewer never gets the task\'s model)', () => {
-  for (const n of ['codebase-owner', 'definition-checker', 'research-auditor', 'user-advocate', 'researcher']) assert.ok(roles.find((r) => r.name === n).meta.model, n + ' has its own model');
-  assert.equal(roles.find((r) => r.name === 'builder').meta.model, undefined);
+test('Every agent has a model in its own file', () => {
+  for (const n of SIX) assert.ok(roles.find((r) => r.name === n).meta.model, n);
 });
+
 test('Tools: user-advocate has Write and Bash but not Edit; research-auditor has Edit', () => {
   const ua = roles.find((r) => r.name === 'user-advocate'); const ra = roles.find((r) => r.name === 'research-auditor');
   assert.ok(ua.tools.includes('Write') && ua.tools.includes('Bash') && !ua.tools.includes('Edit'));

@@ -28,17 +28,17 @@ test('Repo mode: every role lands in .claude/agents/ with its project block fill
   assert.ok(roles.some((x) => read(w.dir + '/.claude/agents/' + x.name + '.md').includes('https://test.example')));
   for (const f of ['core/hook.js', 'guards/secrets.js', 'team/lib.js', 'team/models.json']) assert.ok(fs.existsSync(w.dir + '/.claude/' + f), f);
   assert.deepEqual(JSON.parse(read(w.dir + '/.claude/agentio-installed.json')).agents, roles.map((x) => x.name).sort());
-  assert.match(r.stdout, /6 roles as agents/);
+  assert.match(r.stdout, /4 roles as agents/);
 });
 test('Home mode: tokens stay with the header line; --home twice is byte-identical; --check fails when an installed role is edited', () => {
   const w = world(); assert.equal(w.run('--home', w.dir).status, 0);
   for (const role of withBlock) { const t = read(w.dir + '/.claude/agents/' + role.name + '.md'); assert.match(t, /\{\{config\./); assert.equal(t.split('\n---\n')[1].split('\n')[0], G.HOME_HEADER.replace('guide', 'role'), role.name); }
   const before = snapshot(w.dir, '', {}); assert.equal(w.run('--home', w.dir).status, 0); assert.deepEqual(snapshot(w.dir, '', {}), before);
   assert.equal(w.run('--home', '--check', w.dir).status, 0);
-  const f = w.dir + '/.claude/agents/builder.md'; fs.appendFileSync(f, '\nmy line\n');
-  let r = w.run('--home', '--check', w.dir); assert.equal(r.status, 1); assert.match(r.stdout + r.stderr, /differs\s+\.claude\/agents\/builder\.md/);
+  const f = w.dir + '/.claude/agents/researcher.md'; fs.appendFileSync(f, '\nmy line\n');
+  let r = w.run('--home', '--check', w.dir); assert.equal(r.status, 1); assert.match(r.stdout + r.stderr, /differs\s+\.claude\/agents\/researcher\.md/);
   assert.equal(w.run('--home', w.dir).status, 0); fs.rmSync(f);
-  r = w.run('--home', '--check', w.dir); assert.equal(r.status, 1); assert.match(r.stdout + r.stderr, /missing\s+\.claude\/agents\/builder\.md/);
+  r = w.run('--home', '--check', w.dir); assert.equal(r.status, 1); assert.match(r.stdout + r.stderr, /missing\s+\.claude\/agents\/researcher\.md/);
   assert.equal(w.run('--home', w.dir).status, 0); fs.appendFileSync(w.dir + '/.claude/core/hook.js', '//x');
   r = w.run('--home', '--check', w.dir); assert.equal(r.status, 1); assert.match(r.stdout + r.stderr, /differs\s+\.claude\/core\/hook\.js/);
   assert.equal(w.run('--home', w.dir).status, 0); fs.writeFileSync(w.dir + '/.claude/core/extra.js', 'x');
@@ -46,14 +46,14 @@ test('Home mode: tokens stay with the header line; --home twice is byte-identica
 });
 test('A repo\'s own agent with the same name is kept, one line says so, the others install and the manifest leaves it out', () => {
   for (const mode of [[], ['--home']]) {
-    const w = world(); fs.mkdirSync(w.dir + '/.claude/agents', { recursive: true }); fs.writeFileSync(w.dir + '/.claude/agents/builder.md', 'MY builder\n');
+    const w = world(); fs.mkdirSync(w.dir + '/.claude/agents', { recursive: true }); fs.writeFileSync(w.dir + '/.claude/agents/researcher.md', 'MY researcher\n');
     const r = w.run(...mode, w.dir); assert.equal(r.status, 0, r.stderr);
-    assert.equal(read(w.dir + '/.claude/agents/builder.md'), 'MY builder\n');
-    assert.equal(r.stdout.split('\n').filter((l) => l === 'kept your own agent `builder`; our role was not installed').length, 1, r.stdout);
+    assert.equal(read(w.dir + '/.claude/agents/researcher.md'), 'MY researcher\n');
+    assert.equal(r.stdout.split('\n').filter((l) => l === 'kept your own agent `researcher`; our role was not installed').length, 1, r.stdout);
     assert.ok(fs.existsSync(w.dir + '/.claude/agents/researcher.md'));
-    assert.equal(JSON.parse(read(w.dir + '/.claude/agentio-installed.json')).agents.includes('builder'), false);
+    assert.equal(JSON.parse(read(w.dir + '/.claude/agentio-installed.json')).agents.includes('researcher'), false);
     if (mode.length) assert.equal(w.run('--home', '--check', w.dir).status, 0, 'a kept agent is not drift');
-    assert.equal(read(w.dir + '/.claude/agents/builder.md'), 'MY builder\n', 'still kept');
+    assert.equal(read(w.dir + '/.claude/agents/researcher.md'), 'MY researcher\n', 'still kept');
   }
 });
 test('This repo\'s committed .claude/ holds the roles as agents', () => {
@@ -63,20 +63,20 @@ test('Item 4: a repo\'s own file under another file name with one of our names (
   const guide = G.listGuides()[0].name;
   for (const mode of [[], ['--home']]) {
     const w = world(); fs.mkdirSync(w.dir + '/.claude/agents', { recursive: true }); fs.mkdirSync(w.dir + '/.claude/skills/my-guide', { recursive: true });
-    fs.writeFileSync(w.dir + '/.claude/agents/my-builder.md', '---\nname: builder\ndescription: mine\n---\nMY builder\n');
+    fs.writeFileSync(w.dir + '/.claude/agents/my-researcher.md', '---\nname: researcher\ndescription: mine\n---\nMY researcher\n');
     fs.writeFileSync(w.dir + '/.claude/skills/my-guide/SKILL.md', '---\nname: ' + guide + '\ndescription: mine\n---\nMY guide\n');
     const r = w.run(...mode, w.dir); assert.equal(r.status, 0, r.stderr);
-    assert.equal(fs.existsSync(w.dir + '/.claude/agents/builder.md'), false, 'our builder is not installed beside theirs');
+    assert.equal(fs.existsSync(w.dir + '/.claude/agents/researcher.md'), false, 'our researcher is not installed beside theirs');
     assert.equal(fs.existsSync(w.dir + '/.claude/skills/' + guide), false, 'our guide is not installed beside theirs');
-    assert.ok(r.stdout.split('\n').includes('kept your own agent `builder` (.claude/agents/my-builder.md has that name); our role was not installed'), r.stdout);
+    assert.ok(r.stdout.split('\n').includes('kept your own agent `researcher` (.claude/agents/my-researcher.md has that name); our role was not installed'), r.stdout);
     assert.ok(r.stdout.split('\n').includes('kept your own skill `' + guide + '` (.claude/skills/my-guide/SKILL.md has that name); our guide was not installed'), r.stdout);
-    const m = JSON.parse(read(w.dir + '/.claude/agentio-installed.json')); assert.equal(m.agents.includes('builder'), false); assert.equal(m.guides.includes(guide), false);
+    const m = JSON.parse(read(w.dir + '/.claude/agentio-installed.json')); assert.equal(m.agents.includes('researcher'), false); assert.equal(m.guides.includes(guide), false);
     if (mode.length) assert.equal(w.run('--home', '--check', w.dir).status, 0, 'a kept name is not drift');
   }
   // Installed first, then the user adds their own file with that name: our copy goes on the next install, theirs stays.
-  const w = world(); assert.equal(w.run(w.dir).status, 0); assert.ok(fs.existsSync(w.dir + '/.claude/agents/builder.md'));
-  fs.writeFileSync(w.dir + '/.claude/agents/my-builder.md', '---\nname: builder\n---\n'); assert.equal(w.run(w.dir).status, 0);
-  assert.equal(fs.existsSync(w.dir + '/.claude/agents/builder.md'), false); assert.ok(fs.existsSync(w.dir + '/.claude/agents/my-builder.md'));
+  const w = world(); assert.equal(w.run(w.dir).status, 0); assert.ok(fs.existsSync(w.dir + '/.claude/agents/researcher.md'));
+  fs.writeFileSync(w.dir + '/.claude/agents/my-researcher.md', '---\nname: researcher\n---\n'); assert.equal(w.run(w.dir).status, 0);
+  assert.equal(fs.existsSync(w.dir + '/.claude/agents/researcher.md'), false); assert.ok(fs.existsSync(w.dir + '/.claude/agents/my-researcher.md'));
 });
 
 const OLD = ['backend-engineer', 'ceo', 'codebase-owner', 'cto', 'definition-checker', 'frontend-engineer', 'kit-keeper', 'knowledge-lead', 'miss-investigator',
@@ -99,13 +99,13 @@ test('Upgrade: the roles the kit no longer has are removed when the manifest say
     fs.writeFileSync(w.dir + '/.claude/agentio-installed.json', JSON.stringify(m)); fs.writeFileSync(w.dir + '/.claude/agents/orchestrator.md', '---\nname: orchestrator\n---\nMY orchestrator\n');
     const r = w.run(...mode, w.dir); assert.equal(r.status, 0, r.stderr);
     const gone = OLD.filter((n) => !roles.some((x) => x.name === n) && n !== 'orchestrator');
-    assert.equal(gone.length, 16);
+    assert.equal(gone.length, 17);
     for (const n of gone) assert.equal(fs.existsSync(w.dir + '/.claude/agents/' + n + '.md'), false, n + ' removed');
     assert.equal(read(w.dir + '/.claude/agents/orchestrator.md'), '---\nname: orchestrator\n---\nMY orchestrator\n', 'not in our manifest: the user\'s, kept');
     assert.ok(fs.existsSync(w.dir + '/.claude/agents/my-helper.md'));
     for (const x of roles) assert.ok(fs.existsSync(w.dir + '/.claude/agents/' + x.name + '.md'), x.name);
     const lines = r.stdout.split('\n').filter((l) => /^Removed \d+ of our roles the kit no longer has/.test(l));
-    assert.deepEqual(lines, ['Removed 16 of our roles the kit no longer has: ' + gone.join(', ') + '.'], r.stdout);
+    assert.deepEqual(lines, ['Removed 17 of our roles the kit no longer has: ' + gone.join(', ') + '.'], r.stdout);
     assert.deepEqual(JSON.parse(read(w.dir + '/.claude/agentio-installed.json')).agents, roles.map((x) => x.name).sort());
     const again = w.run(...mode, w.dir); assert.doesNotMatch(again.stdout, /^Removed/m, 'nothing left to remove');
     if (mode.length) assert.equal(w.run('--home', '--check', w.dir).status, 0, r.stdout);
@@ -166,5 +166,5 @@ test('Upgrade: a second run after a retirement is byte-identical and prints no r
   const w = world(); withOldRole(w, 'ux-researcher', ORIGINAL, ORIGINAL + 'edit\n'); assert.equal(w.run('--home', w.dir).status, 0);
   const before = snapshot(w.dir, '', {}); const again = w.run('--home', w.dir); assert.equal(again.status, 0);
   assert.deepEqual(snapshot(w.dir, '', {}), before); assert.doesNotMatch(again.stdout, /agentio-retired|^Removed/m);
-  const m = JSON.parse(read(w.dir + '/.claude/agentio-installed.json')); assert.ok(m.hashes['agents/builder.md'], 'the manifest holds a hash per installed file');
+  const m = JSON.parse(read(w.dir + '/.claude/agentio-installed.json')); assert.ok(m.hashes['agents/researcher.md'], 'the manifest holds a hash per installed file');
 });

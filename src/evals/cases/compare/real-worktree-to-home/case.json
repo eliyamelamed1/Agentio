@@ -1,3 +1,0 @@
-{ "id": "real-worktree-to-home", "kind": "refactor", "commit": "99af69c3f70c87cfc70b306b3119971b9e079573", "fix": "3b13e16e2c2a0f7d0d447fe69a96b783d5fbd02a",
-  "hidden": { "hidden/worktree-home.hidden.js": "workflow/hooks/test/hidden-worktree-home.test.js" },
-  "alsoRun": ["workflow/hooks/test/home-kit-size.test.js", "workflow/hooks/test/worktree-guard.test.js", "workflow/hooks/test/worktree-own-project.test.js"] }
