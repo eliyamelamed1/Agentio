@@ -35,7 +35,7 @@ Spend in the table: USD 44.80 (23 runs), under the 60 cap. No run hit a cap or a
 
 ## Verdict
 
-1. Quality: no side beat plain on tests. 61 of 61 hidden and stress sets passed on every run, so tests cannot separate the sides even on big tasks. Blind judge means: plain 8.6, core 8.0, AI-DLC 7.6 (4 tasks, one judge, run-1 diffs): plain is not worse; the judge preferred core on xl-sheet and xl-sql, plain on xl-platform and l-scheduler, AI-DLC never first.
+1. Quality: no side beat plain on tests. all 23 runs passed every hidden test; stress sets are 5/7 on xl-sheet in every run, identically for all sides (not separating), so tests cannot separate the sides even on big tasks. Blind judge means: plain 8.6, core 8.0, AI-DLC 7.6 (4 tasks, one judge, run-1 diffs): plain is not worse; the judge preferred core on xl-sheet and xl-sql, plain on xl-platform and l-scheduler, AI-DLC never first.
 2. Cost: AI-DLC ran at about 4.4x plain in dollars, 11x in tokens, 1.9x in minutes, with 3-5 gates per run; the new core ran at about 1.7x plain in dollars (round 1: ~1.0x) and 1.4x in minutes. Core's spread between its two runs is large (up to USD 1.08 and 4 min), plain's and AI-DLC's smaller in dollars; plain's minutes also swung (xl-sheet 5.5 vs 11.4).
 3. Does a plan and review pay off on big work? Not on these tasks: more process cost more and bought no test gain and no judge gain. The cases may be too easy for a strong model to need it (plain finished big tasks in 4-11 min).
 
