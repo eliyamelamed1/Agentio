@@ -8,8 +8,9 @@ const opt = (k, d) => { const i = argv.indexOf(k); return i >= 0 ? argv[i + 1] :
 const KIT = path.resolve(opt('--kit')); const OUT = path.resolve(opt('--out', '.'));
 const T = require(path.join(KIT, 'runner', 'tri.js'));
 const CASES = path.join(KIT, 'cases');
-const MINUTES = 40, REPLIES = 25, MODEL = 'sonnet';
+const MINUTES = 60, REPLIES = 25, MODEL = 'sonnet';
 const TOOLS = ['Read', 'Edit', 'Write', 'Grep', 'Glob', 'Agent', 'Skill', 'TodoWrite'].concat(['node', 'npm', 'npx', 'pnpm', 'tsc', 'biome', 'git', 'ls', 'cat', 'cd', 'mkdir', 'find', 'grep', 'head', 'tail', 'wc', 'rm', 'mv', 'cp', 'sed', 'echo', 'touch', 'diff', 'sort', 'pwd'].map((c) => 'Bash(' + c + ':*)')).join(',');
+const REP = opt('--rep', '1'); // repeat number, part of the run dir name
 const SCOPE = { 's-cart-total': 'bugfix' }; // AI-DLC scope per task; default express
 const sh = (f, a, o) => cp.spawnSync(f, a, Object.assign({ encoding: 'utf8', maxBuffer: 256 << 20 }, o));
 const git = (cwd, ...a) => { const r = sh('git', ['-c', 'user.email=e@x', '-c', 'user.name=eval', '-c', 'core.hooksPath=/dev/null'].concat(a), { cwd }); if (r.status) throw new Error('git ' + a.join(' ') + ': ' + r.stderr); return r.stdout; };
@@ -66,7 +67,7 @@ function firstPrompt(side, c) {
   return c.task + '\n\n' + T.PLAIN_TEXT;
 }
 async function runSide(c, side) {
-  const dir = path.join(OUT, 'runs', c.id + '-' + side); if (fs.existsSync(path.join(dir, 'run.json'))) return;
+  const dir = path.join(OUT, 'runs', c.id + '-' + side + '-r' + REP); if (fs.existsSync(path.join(dir, 'run.json'))) return;
   fs.rmSync(dir, { recursive: true, force: true }); const calls = path.join(dir, 'calls'); fs.mkdirSync(calls, { recursive: true });
   const repo = fs.mkdtempSync(path.join(os.tmpdir(), 'eval3-' + c.id + '-' + side + '-')); // new empty temp dir outside the repo
   materialize(c, repo); const base = setUp(side, repo, c);
@@ -93,7 +94,7 @@ async function runSide(c, side) {
   const st = c.stress ? hidden(c, c.stress, repo) : null;
   const last = answers[answers.length - 1]; // a resumed call reports session totals: the last call
   const mx = (f) => Math.max(0, ...answers.map(f));
-  const run = { task: c.id, side, repo, scope: side === 'aidlc' ? (SCOPE[c.id] || 'express') : null, passed: hid.passed, total: hid.total, stress: st ? [st.passed, st.total] : null, minutes: Math.round(ms / 6000) / 10, tokens: mx(tokensOf), costUsd: Math.round(mx((a) => a.total_cost_usd || 0) * 100) / 100, calls: answers.length, standInReplies: replies, changedLines: numstat, stopped, turns: mx((a) => a.num_turns || 0), last: String((last && last.result) || '').slice(-500) };
+  const run = { task: c.id, side, rep: REP, repo, scope: side === 'aidlc' ? (SCOPE[c.id] || 'express') : null, passed: hid.passed, total: hid.total, stress: st ? [st.passed, st.total] : null, minutes: Math.round(ms / 6000) / 10, tokens: mx(tokensOf), costUsd: Math.round(mx((a) => a.total_cost_usd || 0) * 100) / 100, calls: answers.length, standInReplies: replies, changedLines: numstat, stopped, turns: mx((a) => a.num_turns || 0), last: String((last && last.result) || '').slice(-500) };
   if (side === 'aidlc') { run.aidlc = aidlcStats(repo); copy(path.join(repo, 'aidlc'), path.join(dir, 'aidlc-state'), ['node_modules']); }
   if (side === 'core' && fs.existsSync(path.join(repo, '.agentio'))) copy(path.join(repo, '.agentio'), path.join(dir, 'agentio-state'));
   fs.writeFileSync(path.join(dir, 'run.json'), JSON.stringify(run, null, 2)); console.log(c.id, side, JSON.stringify({ p: run.passed + '/' + run.total, min: run.minutes, tok: run.tokens, usd: run.costUsd, stopped }));
@@ -115,15 +116,15 @@ function hidden(c, map, repo) {
 }
 async function runCmd() {
   const tasks = opt('--tasks').split(','), sides = opt('--sides', 'core,aidlc,plain').split(',');
-  await Promise.all(tasks.flatMap((id) => sides.map((s) => runSide(caseOf(id), s).catch((e) => console.log('ERROR', id, s, e.message)))));
+  for (const id of tasks) for (const s of sides) await runSide(caseOf(id), s).catch((e) => console.log('ERROR', id, s, e.message)); // sequential: budget order
 }
 const LABELS = ['X', 'Y', 'Z'];
 async function judgeCmd() {
   for (const id of opt('--tasks').split(',')) {
     const c = caseOf(id); const f = path.join(OUT, 'runs', id + '-judge.json'); if (fs.existsSync(f)) continue;
-    const sides = ['core', 'aidlc', 'plain'].filter((s) => fs.existsSync(path.join(OUT, 'runs', id + '-' + s, 'run.json')));
+    const sides = ['core', 'aidlc', 'plain'].filter((s) => fs.existsSync(path.join(OUT, 'runs', id + '-' + s + '-r1', 'run.json')));
     const order = sides.slice().sort(() => Math.random() - 0.5); const map = Object.fromEntries(order.map((s, i) => [LABELS[i], s]));
-    const diffs = order.map((s, i) => '## Attempt ' + LABELS[i] + '\n\n```diff\n' + (rd(path.join(OUT, 'runs', id + '-' + s, 'work.diff')) || '(no change)') + '\n```').join('\n\n');
+    const diffs = order.map((s, i) => '## Attempt ' + LABELS[i] + '\n\n```diff\n' + (rd(path.join(OUT, 'runs', id + '-' + s + '-r1', 'work.diff')) || '(no change)') + '\n```').join('\n\n');
     const prompt = 'You are judging ' + order.length + ' attempts at the same programming task. You did not write any. Judge only the code and tests in the diffs against the rubric. Do not reward length.\n\n## The task\n\n' + c.task + '\n\n## The rubric\n\n' + c.rubric.trim() + '\n\n' + diffs + '\n\nScore each attempt 0-10 against the rubric. Answer with ONE JSON object and nothing else: {"scores": {"X": n, "Y": n, "Z": n}, "why": "<three sentences>"}';
     const j = await claude(os.tmpdir(), null, 0, prompt, { bare: true, model: MODEL, deadline: Date.now() + 600000 }); const p = T.lastJson(j.result);
     const out = { map, raw: String(j.result).slice(-800), scores: p && p.scores ? Object.fromEntries(Object.entries(p.scores).map(([l, v]) => [map[l], v])) : null, why: p && p.why };
